@@ -21,7 +21,6 @@ The torch comparisons of the references (`test_reference_matches_torch`,
 The units are independent and run across the native host worker pool.
 """
 from std.math import sqrt
-from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from checks.native_tests.cnn_cases import (
     ConvCase,
     ref_conv,
@@ -171,8 +170,6 @@ def run_case(unit: Int) raises:
 
 
 def test_case() raises:
-    # The publication _mojolearn_x_cnn_host makes at module init (idempotent: each test publishes first).
-    publish_x_cnn_host_entries()
     check_cases("case", CNN_CONV_UNITS, run_case)
 
 

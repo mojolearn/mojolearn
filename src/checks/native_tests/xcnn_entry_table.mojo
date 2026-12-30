@@ -1,39 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The convolution family's native entry table, reached natively (lane
-calltable-xcnn, 2026-11-11).
+"""The convolution family's CPU entry (x_cnn/host/entry_runs_host.mojo `x_cnn_host_entry_v1`).
 
-Ordered preconditions first (they share the one process table): a caller
-refuses before publication, then the publication `_mojolearn_x_cnn_host`
-makes at module init (`publish_x_cnn_host_entries`), then an unknown
-operation refuses through the entry's sink. Then one case per published
-operation code (`XC_OP_COUNT`), each through `xcnn_entry_call` and the
-published pointer, with literal expected words, the run's own refusal text,
-or, for the GPU image's operations, the host image's refusal ("the CNN
-binding has no x_cnn_<name>", the text the missing Python entry raised). No
-Python participates.
+An unknown operation refuses through the entry's sink. One case per operation
+code (`XC_OP_COUNT`), each with literal expected words, the run's own refusal
+text, or, for a GPU column's operations, the CPU column's refusal ("the CNN
+binding has no x_cnn_<name>").
 
 The cases are independent units: on the host column they run across the
-native host worker pool; on a device column one after another. Run in a
-fresh process (the first check needs an unpublished table).
+native host worker pool; on a device column one after another.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.entry_table import entry_ref_same
+from core.entry_table import EntryRef, entry_ref_call
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cnn.xcnn_entry_table import (
-    XcnnEntryKey, xcnn_entry_ref, xcnn_entry_call, xcnn_table_entry, XC_ENTRY_ABI, XC_OP_COUNT,
+    XC_OP_COUNT,
     XC_RES_ALLOC, XC_RES_ALLOC_NOFILL, XC_RES_FREE, XC_RES_UPLOAD, XC_RES_DOWNLOAD, XC_GEMM, XC_CONV2D_FORWARD, XC_CONV2D_BACKWARD, XC_MAXPOOL2D_FORWARD, XC_MAXPOOL2D_BACKWARD, XC_AVGPOOL2D_FORWARD, XC_AVGPOOL2D_BACKWARD, XC_RELU_FORWARD, XC_RELU_BACKWARD, XC_ADD, XC_MUL, XC_LINEAR_FORWARD, XC_LINEAR_BACKWARD, XC_BATCHNORM_FORWARD, XC_BATCHNORM_BACKWARD, XC_DROPOUT2D, XC_SPMM, XC_GCN_NORM, XC_PAD2D_FORWARD, XC_PAD2D_BACKWARD, XC_ADAPTIVE_POOL, XC_GRAPH_OP, XC_CSR_BUILD, XC_CSR_UPLOAD, XC_PERM_GATHER, XC_VALS_T, XC_GCN_LOOPS, XC_GCN_BACKWARD_T, XC_SAGE_BACKWARD_T, XC_GEMM_M, XC_CONV2D_FORWARD_M, XC_CONV2D_BACKWARD_M, XC_MAXPOOL2D_FORWARD_M, XC_MAXPOOL2D_BACKWARD_M, XC_AVGPOOL2D_FORWARD_M, XC_AVGPOOL2D_BACKWARD_M, XC_MAP2_M, XC_LINEAR_FORWARD_M, XC_BATCHNORM_FORWARD_M, XC_BATCHNORM_BACKWARD_M, XC_DROPOUT2D_M, XC_SPMM_M, XC_ADAPTIVE_POOL_M, XC_GRAPH_OP_M, XC_GCN_NORM_M, XC_PAD2D_M, XC_CHAN_COPY_M,
 )
-from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
+from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1
 
 comptime XCNN_ENTRY_CASES = 52
-
-
-def _key() -> XcnnEntryKey:
-    return XcnnEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
 
 
 def _f32(mut l: List[Float32]) -> Int:
@@ -46,7 +34,7 @@ def _i32(mut l: List[Int32]) -> Int:
 
 def _call(op: Int, addrs: List[Int], ints: List[Int]) raises -> Int:
     var floats = List[Float64]()
-    return xcnn_entry_call(xcnn_entry_ref(_key()), op, addrs, ints, floats)
+    return entry_ref_call(EntryRef(x_cnn_host_entry_v1, 0), op, addrs, ints, floats)
 
 
 def _same(got: List[Float32], expected: List[Float32], what: String) raises:
@@ -81,32 +69,7 @@ def _pool_words() -> List[Int]:
     return w^
 
 
-def precondition_unpublished() raises:
-    try:
-        _ = _call(XC_RES_ALLOC, List[Int](), [1])
-    except problem:
-        _refuses(problem, "provider is not published")
-        return
-    raise Error("an unpublished x_cnn table did not refuse")
-
-
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: the table resolves once into a ref that a
-    connection owner reuses (the same pointer and layout word every time),
-    and a layout mismatch refuses at resolution, never at a call."""
-    var first = xcnn_entry_ref(_key())
-    var second = xcnn_entry_ref(_key())
-    require(entry_ref_same(first, second), "x_cnn: a second resolution returned another entry")
-    try:
-        _ = xcnn_table_entry(_key(), 0, String(XC_ENTRY_ABI), XC_OP_COUNT + 1)
-        raise Error("x_cnn: a layout mismatch did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-        require("ABI schema differs" in String(problem), "x_cnn: unexpected refusal: " + String(problem))
-
-
-def preconditions_published() raises:
-    ref_resolution()
+def test_unknown_operation() raises:
     try:
         _ = _call(XC_OP_COUNT + 7, List[Int](), List[Int]())
     except problem:
@@ -301,7 +264,7 @@ def case_batchnorm_backward() raises:
 def case_dropout2d() raises:
     var floats: List[Float64] = [0.5]
     try:
-        _ = xcnn_entry_call(xcnn_entry_ref(_key()), XC_DROPOUT2D, [0, 0, 0], [1, 1, 1, -1, 0, 0, 0], floats)
+        _ = entry_ref_call(EntryRef(x_cnn_host_entry_v1, 0), XC_DROPOUT2D, [0, 0, 0], [1, 1, 1, -1, 0, 0, 0], floats)
     except problem:
         _refuses(problem, "x_cnn dropout2d: negative parameter")
         return
@@ -639,13 +602,7 @@ def run_case(unit: Int) raises:
     raise Error("unknown x_cnn entry case " + String(unit))
 
 
-def test_unpublished_then_published_operations() raises:
-    """One test, in this order: the first call needs the process table unpublished (TestSuite may run any
-    test alone)."""
-    precondition_unpublished()
-    # The publication _mojolearn_x_cnn_host makes at module init.
-    publish_x_cnn_host_entries()
-    preconditions_published()
+def test_operations() raises:
     comptime if TARGET_COLUMN == COLUMN_CPU:
         check_cases("case", XCNN_ENTRY_CASES, run_case)
     else:

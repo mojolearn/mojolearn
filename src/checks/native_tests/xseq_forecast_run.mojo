@@ -12,11 +12,9 @@ The cases are independent units and run across the native host worker pool.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from sequence.xseq_forecast_run import (
-    forecast_run_letter, forecast_run_index, forecast_run_copy_f32_words, forecast_run_theta_check_n,
-    forecast_run_theta_mask, forecast_run_theta_codes,
+    forecast_run_letter, forecast_run_theta_check_n, forecast_run_theta_codes,
     forecast_run_ets_check_n, forecast_run_ets_season, forecast_run_ets_needs_positive,
     forecast_run_ets_check_positive, forecast_run_ets_check_tiny, forecast_run_ets_check_counts,
-    forecast_run_ets_mask, forecast_run_ets_words,
 )
 # lane seams (2026-12-10): the Croston and GARCH runs moved unchanged to the ForecastX member's module
 from tsa.xseq_forecast_x_run import (
@@ -26,7 +24,7 @@ from tsa.xseq_forecast_x_run import (
     forecast_run_garch_stall,
 )
 
-comptime XSEQ_FORECAST_RUN_CASES = 13
+comptime XSEQ_FORECAST_RUN_CASES = 11
 
 
 def _refuses(problem: Error, text: String) raises:
@@ -36,26 +34,14 @@ def _refuses(problem: Error, text: String) raises:
 def run_case(unit: Int) raises:
     if unit == 0:
         require(forecast_run_letter("MAN", 1) == "A" and forecast_run_letter("MAN", 2) == "N", "spec letters")
-        require(forecast_run_index("NAM", "M") == 2 and forecast_run_index("AM", "A") == 0, "letter index")
     elif unit == 1:
-        var src: List[Float32] = [1.5, 2.5, 3.5]
-        var dst = List[Float32](length=3, fill=0.0)
-        forecast_run_copy_f32_words(Int(dst.unsafe_ptr()), Int(src.unsafe_ptr()), 0)
-        require(dst[0] == 0.0, "zero-word copy writes nothing")
-        forecast_run_copy_f32_words(Int(dst.unsafe_ptr()), Int(src.unsafe_ptr()), 3)
-        require(dst[0] == 1.5 and dst[2] == 3.5, "copied words")
-        _ = src
-        _ = dst
-    elif unit == 2:
         forecast_run_theta_check_n(4)
         try:
             forecast_run_theta_check_n(3)
             require(False, "three observations accepted")
         except problem:
             _refuses(problem, "Theta: each series needs more than 3 observations")
-        require(forecast_run_theta_mask(True, False, True) == 5 and forecast_run_theta_mask(False, True, False) == 2,
-                "theta mask")
-    elif unit == 3:
+    elif unit == 2:
         var info = List[Float32](length=16, fill=0.0)
         info[4] = 2.9
         info[12] = 1.0
@@ -114,15 +100,7 @@ def run_case(unit: Int) raises:
             require(False, "seasonal parameter count accepted")
         except problem:
             _refuses(problem, "ETS: 9 parameters for 10 observations (the reference needs n > parameters + 1)")
-    elif unit == 9:
-        require(forecast_run_ets_mask(False, True, True, False) == 6 and forecast_run_ets_mask(True, False, False, True) == 9,
-                "ets mask")
-        var words = forecast_run_ets_words(2, 10, 3, "MAN", True, 5, "M", 4)
-        var expected: List[Int] = [2, 10, 3, 1, 1, 1, 5, 2, 4]
-        require(len(words) == len(expected), "ets word count")
-        for i in range(len(expected)):  # driver-loop: over nine literal words
-            require(words[i] == expected[i], "ets word " + String(i))
-    elif unit == 10:
+    elif unit == 3:
         require(forecast_run_round_half_even(2.5) == 2 and forecast_run_round_half_even(3.5) == 4, "ties to even")
         require(forecast_run_round_half_even(-2.5) == -2 and forecast_run_round_half_even(2.6) == 3, "round words")
         require(forecast_run_round_half_even(2.4) == 2, "round down")
@@ -131,7 +109,7 @@ def run_case(unit: Int) raises:
             require(False, "overflow accepted")
         except problem:
             _refuses(problem, "OverflowError: round() of the GARCH stall drop exceeds the integer word")
-    elif unit == 11:
+    elif unit == 9:
         forecast_run_garch_check_n(10)
         forecast_run_garch_check_finite(True)
         try:

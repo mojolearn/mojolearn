@@ -23,10 +23,8 @@ of the backward pass, DEVIATION 5700). The weight-gradient reduction is the
 pinned GEMM's (TN over the N*OH*OW rows, DEVIATION 5701).
 """
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from core.philox import philox4x32_10
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_rsqrt, identical_sqrt
-from gemm.contract import GEMM_NUMERICAL_PROFILE
 from core.lse_line import lse_line_best, lse_line_park_sum, lse_load, lse_log_total, lse_rest_at, lse_total
 # lane nf-neural-ops (2026-12-01, round 2): the graph bodies shared with mojolearn.neuralops (one body per operation)
 from neuralops.no_fold import NoFold
@@ -668,8 +666,8 @@ def seq_mean(values: List[Float32], n: Int) -> Float32:
 # every shape and every core count (IDENTITY_PATHS row 7's rule; DEVIATION
 # 5702). PyTorch's reference (aten/src/ATen/native/cuda/Normalization.cuh)
 # uses Welford partials across a block, a schedule of its own.
-# Under IDENTICAL the reductions are the BLOCKED folds below (BN_FOLD_BLOCK):
-# fixed blocks whose size depends on N * HW alone, on every column.
+# Under IDENTICAL the reductions are the grid statistics below
+# (IDN_BN_GRID_STATS): fixed chunks and one tree, on every column.
 comptime BN_MEAN = 0
 comptime BN_VAR = 1
 comptime BN_INVSTD = 2
@@ -774,9 +772,9 @@ def bn_bwd_red_at(c: Int, x: FP, g: FP, aux: FP, f3: FP, q: IP, p: IP):
     aux.unsafe_store(_bn(aux, BN_SUMGX, c, C), sgx)
 
 
-# lane idn-loss-norm-folds (2026-10-04): the BLOCKED per-channel folds,
-# IDENTICAL only, on every column (the device launches these one thread per
-# element, the host calls the same functions). A channel's count = N * HW
+# lane idn-loss-norm-folds (2026-10-04): the BLOCKED per-channel folds of the
+# rank-n batch, group and instance norms (autograd/rankn_conv_ops.mojo; the 1-D
+# and 2-D layers run IDN_BN_GRID_STATS below), on every column. A channel's count = N * HW
 # values, in the same (n, hw) order, are cut into consecutive blocks of
 # bn_fold_block(count) values; each block is one ascending chain from +0.0
 # (one thread per (channel, block)), and the channel's block partials are
@@ -786,9 +784,6 @@ def bn_bwd_red_at(c: Int, x: FP, g: FP, aux: FP, f3: FP, q: IP, p: IP):
 # chain's. It replaced one thread folding a whole channel.
 # TOMBSTONE: MOJOLEARN_BN_FOLD_BLOCK_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_BN_FOLD_BLOCK_OFF.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
-from autograd.neural_fast_nvamd import NF_BN_FOLD_BLOCK  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
-comptime BN_FOLD_BLOCK = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BN_FOLD_BLOCK)
-
 # TOMBSTONE: MOJOLEARN_NI17_BALANCED_NORM (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_NI17_BALANCED_NORM.patch; record in docs/TOMBSTONES.md.
 
@@ -919,12 +914,11 @@ def bn_blk_red_fin_at(c: Int, part: FP, aux: FP, f2: FP, f3: FP, q: IP, p: IP):
 # IDENTICAL default 2026-10-11 (lane/w2-decide-neural; A/B on main c8ef6c66d,
 # one run per arm: batchnorm1d 0.471 (NV 0.589, AMD 0.354), batchnorm2d 0.486
 # (NV 0.647, AMD 0.326), resnet-block 0.916; ids nv2 v0087, amd a1669). Bits
-# CHANGE versus BN_FOLD_BLOCK, NV == AMD on every cell. The quality cell was
+# CHANGE versus the blocked folds above, NV == AMD on every cell. The quality cell was
 # broken for both arms (fixture env bug, fixed c8ff77698); the quality re-race
 # is nv2 v0137 (A) / v0138 (B), amd a1719 (A) / a1720 (B): the promotion stands
-# unless it shows a quality drop. `-D MOJOLEARN_IDN_BN_GRID_STATS_OFF` restores
-# the BN_FOLD_BLOCK folds. BatchNorm's per-channel statistics as
-# coalesced two-level folds. Structural reason: the BN_FOLD_BLOCK folds run
+# unless it shows a quality drop. BatchNorm's per-channel statistics as
+# coalesced two-level folds. Structural reason: the blocked folds run
 # one thread per (channel, block) over a block of up to sqrt(count) words, a
 # serial dependent chain of ~512 adds on ~25k threads; the time is that
 # chain's latency, not bandwidth (51 MB x 9 passes is 0.1-0.2 ms). Here a
@@ -939,11 +933,13 @@ def bn_blk_red_fin_at(c: Int, part: FP, aux: FP, f2: FP, f3: FP, q: IP, p: IP):
 # shared memory; the host twin runs the same lane sums and the same tree in
 # registers, so NVIDIA, AMD and the host give the same words. Two passes
 # kept (mean, then sum (x - mean)^2), the formula is unchanged; only the fold
-# shape changes, so bits CHANGE versus BN_FOLD_BLOCK on every column
+# shape changes, so bits CHANGE versus the blocked folds on every column
 # together. Expected: BN2d AMD 2.2 -> ~1.0 ms, BN1d 2.1 -> ~1.0, NV 1.2 ->
 # ~0.9 / 1.6 -> ~1.1; resnet-block gets it twice.
+# TOMBSTONE: MOJOLEARN_IDN_BN_GRID_STATS_OFF (old path of a decided A/B: the layers' blocked folds) deleted 2026-12-30 by lane/w1134; code recoverable at the parent of the commit docs/TOMBSTONES.md names.
+# Restore: git apply experiments/removed/MOJOLEARN_IDN_BN_GRID_STATS_OFF.patch; record in docs/TOMBSTONES.md.
 from autograd.neural_fast_nvamd import NF_BN_GRID_STATS  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
-comptime IDN_BN_GRID_STATS = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BN_GRID_STATS) and not is_defined["MOJOLEARN_IDN_BN_GRID_STATS_OFF"]()
+comptime IDN_BN_GRID_STATS = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BN_GRID_STATS
 comptime BN_GS_LANES = 256
 comptime BN_GS_PER = 4
 comptime BN_GS_CHUNK = BN_GS_LANES * BN_GS_PER
@@ -1779,41 +1775,6 @@ def fold_plan(count: Int, div: Int, index: Int) -> List[Int32]:
 
 # TOMBSTONE: the classifier device epoch's element functions (epoch_key, epoch_rows_prm, epoch_rows_at, epoch_row_val, the double-float32 adam_hyper_at / adam_hyper_base and their helpers) and MOJOLEARN_IDN_CNN_EPOCH_DEV_OFF deleted 2026-11-09 by lane/x8-cnn-on-executor (the classifier trains through Program.fit: OP_MLP_PERM order, the session optimizer's step_lr scalars); code recoverable at f59d913b0b.
 # Restore: git apply experiments/removed/X8_CNN_HAND_EPOCH.patch
-
-
-def neural_numerical_profile() -> String:
-    """Shared compiled arithmetic descriptor for layer/state provenance.
-
-    Physical scheduling arms intentionally do not change this descriptor.
-    NI08 GEMM, NI17 normalization/pooling and NI57 graph changes do, as do
-    the existing alternate loss/normalization fold versions. This is
-    metadata, not a claim of compiled or measured cross-vendor identity.
-    """
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        return "mojolearn.x_cnn.fast"
-    var result = String("mojolearn.x_cnn.identical.v1;gemm=") + String(GEMM_NUMERICAL_PROFILE)
-    result += ";bn-block=" + String(Int(BN_FOLD_BLOCK))
-    result += ";norm-ni17=0"
-    result += ";gap-block=" + String(Int(IDN_GAP_BLOCK_FOLD))
-    result += ";graph-ni57=0"
-    result += ";loss-device=" + String(Int(IDN_XENT_DEV_FOLD))
-    result += ";loss-leaf=" + String(LOSS_FOLD_BLOCK)
-    return result
-
-
-def idn2_flags() -> Int:
-    """The lane fam2-neural switches this build has on (both bindings export
-    it as `x_cnn_idn2_flags`): bit 0 IDN_XENT_DEV_FOLD, bit 1 reserved
-    (0: IDN_CNN_EPOCH_DEV was deleted with the classifier's device epoch),
-    bit 2 IDN_GCN_LOOPS_DEV (lane fix-n1-lm-neural); bits 3 and 4 are
-    reserved (0: the IDN_XENT_FOLD_BLOCK_256 arm and the IDN_ALL_OFF build
-    were deleted on 2026-11-15)."""
-    var f = 0
-    comptime if IDN_XENT_DEV_FOLD:
-        f |= 1
-    comptime if IDN_GCN_LOOPS_DEV:
-        f |= 4
-    return f
 
 
 # NN14: bounded forward/recompute and virtual-im2col backward (deleted).

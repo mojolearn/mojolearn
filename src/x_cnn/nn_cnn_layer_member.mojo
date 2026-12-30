@@ -531,7 +531,7 @@ def _entry(call: _CallP) -> EntryRef:
 
 
 def _three(shape: List[Int]) -> List[Int]:
-    """(N, C, 1, L) as (N, C, L) (`conv_run_three`)."""
+    """(N, C, 1, L) as (N, C, L)."""
     return [shape[0], shape[1], shape[3]]
 
 

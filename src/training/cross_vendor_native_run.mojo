@@ -248,18 +248,6 @@ def _cross_nap(seconds: Float64):
     _ = len(remaining)
 
 
-def cross_ready_wait(cell_address: Int, unlimited: Bool, timeout: Float64) raises -> Bool:
-    """Poll the readiness word at `cell_address` (0 clear, 1 set) each
-    millisecond; False when `timeout` seconds pass first."""
-    var cell = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=cell_address)
-    var start = transport_clock()
-    while cell[0] == 0:  # driver-loop: over native readiness wait notifications
-        if not unlimited and transport_clock() - start >= timeout:
-            return False
-        _cross_nap(0.001)
-    return True
-
-
 # ------------------------------------------------------------ coordinator
 struct CrossCoordinatorState(Movable):
     """One Coordinator: its admitted configuration, the connected group as

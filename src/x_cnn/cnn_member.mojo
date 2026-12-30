@@ -2,8 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """CNNClassifier as a MEMBER (core/member_abi.mojo).
 
-One entry, `cnn_member_v2`, published by each `_mojolearn_x_sequence` image
-(`cnn_member_publish`, beside the MLP member): CNN_FIT, CNN_OPEN and
+One entry, `cnn_member_v2`: CNN_FIT, CNN_OPEN and
 CNN_PREDICT run on the x_sequence model descriptor entry of the model's
 tier and device, as the estimator's own door
 (bindings/xcnn_classifier_native_door.mojo) runs them. It calls the
@@ -92,9 +91,8 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_CLASSIFIER, MEMBER_CAN_STEPS, MEMBER_FIT_CHECKPOINT, MEMBER_I64,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
-from core.member_families import MEMBER_FAMILY_CNN
 from training.mlp_member import _entropy_seed
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -712,13 +710,3 @@ def cnn_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def cnn_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's CNN member entry. One line in each
-    `_mojolearn_x_sequence` image's module initialization, after its glue
-    entry is published. A build with no GPU vendor (`vendor` < 0) publishes
-    nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_CNN](mode, vendor, publisher, cnn_member_v2)

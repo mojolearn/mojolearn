@@ -13,15 +13,13 @@ residency words the door used. The boundary reads the layer's fields,
 admits and allocates every buffer (addresses and handles arrive as words),
 releases the GIL around the entry calls here, and writes the fields back.
 """
-from core.hotpath_impl import _cast_from, HP_I32
 from core.entry_table import EntryRef
 from x_cnn.xcnn_entry_table import (
     XC_MAXPOOL2D_FORWARD, XC_MAXPOOL2D_FORWARD_M, XC_AVGPOOL2D_FORWARD, XC_AVGPOOL2D_FORWARD_M,
     XC_MAXPOOL2D_BACKWARD, XC_MAXPOOL2D_BACKWARD_M, XC_AVGPOOL2D_BACKWARD, XC_AVGPOOL2D_BACKWARD_M, XC_DROPOUT2D,
-    XC_DROPOUT2D_M, XC_RES_DOWNLOAD, XC_ADAPTIVE_POOL, XC_ADAPTIVE_POOL_M, XC_MAP2_M, XC_MUL, XC_RES_ALLOC,
-    XC_RES_ALLOC_NOFILL, XC_RES_FREE,
+    XC_DROPOUT2D_M, XC_RES_DOWNLOAD, XC_ADAPTIVE_POOL, XC_ADAPTIVE_POOL_M, XC_MAP2_M, XC_MUL,
 )
-from x_cnn.door_run import xcnn_run_call_f, xcnn_run_fixed, xcnn_run_fixed2, xcnn_run_call
+from x_cnn.door_run import xcnn_run_call_f, xcnn_run_fixed, xcnn_run_fixed2
 from x_cnn.shape_words import pool_params, PP_OH, PP_OW
 
 
@@ -71,23 +69,6 @@ def pool_run_out_words(words: List[Int], shape: List[Int]) raises -> List[Int]:
     return [shape[0], shape[1], Int(prm[PP_OH]), Int(prm[PP_OW])]
 
 
-def pool_run_flat_rest(shape: List[Int]) -> Int:
-    """The words of one sample: the product of every dimension after the
-    first (`out.reshape(out.shape[0], -1)`, `Conv2d.fit`'s record)."""
-    var rest = 1
-    for i in range(1, len(shape)):  # driver-loop: over shape words
-        rest *= shape[i]
-    return rest
-
-
-def pool_run_row_dims(rows: Int, sample: List[Int]) -> List[Int]:
-    """A row input's shape: the row count, then the layer's `input_shape`."""
-    var dims: List[Int] = [rows]
-    for i in range(len(sample)):  # driver-loop: over the admitted sample shape words
-        dims.append(sample[i])
-    return dims^
-
-
 # ---------------------------------------------------------------- checks (refusal texts unchanged)
 
 def pool_run_check_nchw(shape: List[Int], name: String) raises:
@@ -98,11 +79,6 @@ def pool_run_check_nchw(shape: List[Int], name: String) raises:
 def pool_run_check_ncl(shape: List[Int], name: String) raises:
     if len(shape) != 3:
         raise Error("mojolearn: " + name + ".forward takes (N, C, L)")
-
-
-def pool_run_check_backward_ncl(shape: List[Int]) raises:
-    if len(shape) != 3:
-        raise Error("mojolearn: one-dimensional pool backward takes (N, C, L)")
 
 
 def pool_run_check_saved(shape: List[Int]) raises:
@@ -147,13 +123,6 @@ def pool_run_check_count(count: Int, expected: Int) raises:
 def pool_run_check_output(h: Int, w: Int) raises:
     if h <= 0 or w <= 0:
         raise Error("mojolearn: adaptive output_size must be positive")
-
-
-def pool_run_cache_matches(cached: List[Int], k: List[Int]) raises -> Bool:
-    """Whether the adaptive pool's cached inner pool has kernel `k`."""
-    if len(cached) != 2:
-        raise Error("TypeError: adaptive pool cache must contain two dimensions")
-    return cached[0] == k[0] and cached[1] == k[1]
 
 
 # ---------------------------------------------------------------- Dropout2d words
@@ -214,38 +183,6 @@ def pool_run_adaptive_words(shape: List[Int], o: List[Int], maxed: Bool, backwar
     return [shape[0], shape[1], shape[2], shape[3], o[0], o[1], mode]
 
 
-def pool_run_cast_indices(code: Int, item: Int, src: Int, dst: Int, count: Int) raises:
-    """A caller's adaptive pool indices (numeric dtype `code`, item size
-    `item`, C order) as int32 words, with the layer's refusals."""
-    var refused = 0
-    if code == 0 or code == 2:
-        refused = _cast_from[DType.uint8](src, HP_I32, dst, count)
-    elif code == 1:
-        refused = _cast_from[DType.int8](src, HP_I32, dst, count)
-    elif code == 3:
-        refused = _cast_from[DType.int16](src, HP_I32, dst, count)
-    elif code == 4:
-        refused = _cast_from[DType.uint16](src, HP_I32, dst, count)
-    elif code == 5 or (code == 7 and item == 4):
-        refused = _cast_from[DType.int32](src, HP_I32, dst, count)
-    elif code == 6 or (code == 8 and item == 4):
-        refused = _cast_from[DType.uint32](src, HP_I32, dst, count)
-    elif code == 7 or code == 9:
-        refused = _cast_from[DType.int64](src, HP_I32, dst, count)
-    elif code == 8 or code == 10:
-        refused = _cast_from[DType.uint64](src, HP_I32, dst, count)
-    elif code == 11:
-        refused = _cast_from[DType.float32](src, HP_I32, dst, count)
-    elif code == 12:
-        refused = _cast_from[DType.float64](src, HP_I32, dst, count)
-    elif code == 23:
-        refused = _cast_from[DType.float16](src, HP_I32, dst, count)
-    else:
-        raise Error("TypeError: adaptive pool indices require a native numeric dtype")
-    if refused != 0:
-        raise Error("TypeError: adaptive pool indices do not fit int32")
-
-
 # ---------------------------------------------------------------- native entries
 # The caller keeps every addressed buffer alive and has released the GIL.
 # `dev` is the `_m` residency word the door used.
@@ -288,62 +225,6 @@ def pool_run_avg_backward(entry: EntryRef, g: Int, dx: Int, words: List[Int]) ra
 def pool_run_avg_backward_m(entry: EntryRef, dev: Int, g: Int, dx: Int, words: List[Int]) raises:
     var req_addrs: Array[Int, 2] = [g, dx]
     _ = xcnn_run_fixed(entry, XC_AVGPOOL2D_BACKWARD_M, req_addrs, pool_run_m(dev, words))
-
-
-# ---------------------------------------------------------------- resident output made in the entry's window
-# Lane FW-CNN (wave 6): bindings/xcnn_pool_native_door.mojo `_max_forward_res`, `_avg_forward_res` and the resident
-# branch of `_pool_backward2d` composed three typed steps in the door's GIL window (the output's allocation, the
-# entry, the free when the entry raised: fx-cnn-layers 2026-11-18, audit N1). MOVED here unchanged: the same
-# allocation operation (`nofill`: the unfilled one under the resident glue, as `xcnn_alloc_op` chose), the same
-# count word, entry, residency word and free. The caller adopts the returned handle into its tensor object.
-
-def _pool_run_new(entry: EntryRef, nofill: Bool, count: Int) raises -> Int:
-    var words: List[Int] = [count]
-    return xcnn_run_call(entry, XC_RES_ALLOC_NOFILL if nofill else XC_RES_ALLOC, List[Int](), words)
-
-
-def _pool_run_free(entry: EntryRef, h: Int) raises:
-    var addrs: List[Int] = [h]
-    _ = xcnn_run_call(entry, XC_RES_FREE, addrs, List[Int]())
-
-
-def pool_run_max_forward_new(entry: EntryRef, nofill: Bool, count: Int, x: Int, h: Int, words: List[Int]) raises -> Int:
-    """MaxPool2d's resident forward into a new resident output of `count` words (every word the pool stores):
-    x, the output and the winners `h` resident (residency 7). Returns the output's handle."""
-    var y = _pool_run_new(entry, nofill, count)
-    try:
-        pool_run_max_forward_m(entry, 7, x, y, h, words)
-    except error:
-        _pool_run_free(entry, y)
-        raise error
-    return y
-
-
-def pool_run_avg_forward_new(entry: EntryRef, nofill: Bool, count: Int, x: Int, words: List[Int]) raises -> Int:
-    """AvgPool2d's resident forward into a new resident output (residency 3)."""
-    var y = _pool_run_new(entry, nofill, count)
-    try:
-        pool_run_avg_forward_m(entry, 3, x, y, words)
-    except error:
-        _pool_run_free(entry, y)
-        raise error
-    return y
-
-
-def pool_run_backward_new(entry: EntryRef, nofill: Bool, count: Int, maxed: Bool, g: Int, h: Int,
-                          words: List[Int]) raises -> Int:
-    """A 2-D pool's resident backward into a new resident input gradient (every word the gather stores): max
-    against the resident winners `h` (residency 7), average with residency 3."""
-    var dx = _pool_run_new(entry, nofill, count)
-    try:
-        if maxed:
-            pool_run_max_backward_m(entry, 7, g, h, dx, words)
-        else:
-            pool_run_avg_backward_m(entry, 3, g, dx, words)
-    except error:
-        _pool_run_free(entry, dx)
-        raise error
-    return dx
 
 
 def pool_run_dropout(entry: EntryRef, x: Int, y: Int, mask: Int, words: List[Int], p: Float64) raises:

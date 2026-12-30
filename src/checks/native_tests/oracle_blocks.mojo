@@ -15,7 +15,7 @@ The cases call the host bodies the CPU bindings run with the GIL released:
     caches, y, eleven absent option addresses; backward: x, nine weights, dy, ten gradients).
   - Mamba1Block / Mamba2Block: mamba/host/mamba_host_shell_impl.mojo `_mamba1_run` / `_mamba2_run` (the per-call
     state body: x, the weights, the state pieces, y, the reports) and `_mamba1_backward_run` /
-    `_mamba2_backward_run` (x, the weights, dy, the gradients), as `mamba_decode_sessions.mojo` calls them.
+    `_mamba2_backward_run` (x, the weights, dy, the gradients).
   - Sequential: the description, predict and fit words the Sequential door sends, through
     training_sequential_common.mojo `SeqModel` (autograd/model.mojo model_predict, autograd/model_execution.mojo
     model_fit_native) on a HostExec; a fit starts from the planted parameters as a resumed fit with zero optimizer

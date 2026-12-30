@@ -1,6 +1,6 @@
 --- a/x_cnn/host/binding_entries_impl.mojo	2026-11-22 12:33:47
 +++ b/x_cnn/host/binding_entries_impl.mojo	2026-11-22 12:36:15
-@@ -9,7 +9,7 @@
+@@ -10,7 +10,7 @@
  (x_cnn/checks/sabotage/coverage_host_binding_entries_impl.patch) moves
  every word one ulp here.
  """
@@ -35,4 +35,4 @@
 +        p[i] = _sab_ulp32(p[i])
  
  
- def check_labels_below(py_: IP, n: Int, k: Int) raises:
+ def csr_checked(csr_address: Int, n: Int, F: Int, nnz: Int, mode: Int) raises -> Tuple[List[Int32], List[Int32]]:

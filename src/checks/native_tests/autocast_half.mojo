@@ -41,7 +41,7 @@ from sequence.ops import FP, Args
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 from sequence.model_resident_host import _lookup as _host_lookup, _adopt as _host_adopt  # lane fp16-storage-1
 from sequence.model_resident_host import model_resident_host_unpin
-from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY
+from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY, seq_resident_owner_died
 
 
 def _fail(message: String) raises:
@@ -351,4 +351,12 @@ def test_kept_float32_block_and_host_store() raises:
         _fail("the host store block holds " + String(kept_value) + ", want 0.25")
     if _host_lookup(key, 8, 2) != 0:
         _fail("a new token found the old host block")
+    # a freed model's block leaves the host store at its next call (a member's FREE posts the owner's death)
+    var second: List[Float32] = [Float32(1.0), Float32(2.0)]
+    if _host_adopt(key, 9, 2, second^) == 0:
+        _fail("the host store kept nothing under the third token")
+    model_resident_host_unpin(key)
+    seq_resident_owner_died(key - SEQ_RESIDENT_HALF_KEY)
+    if _host_lookup(key, 9, 2) != 0:
+        _fail("a freed model's host block was still kept")
     print("AUTOCAST_HALF kept float32", hex(hw[0]))

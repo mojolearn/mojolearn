@@ -1,0 +1,218 @@
+diff --git a/src/x_cnn/device.mojo b/src/x_cnn/device.mojo
+index 0956153db4..874b6605eb 100644
+--- a/src/x_cnn/device.mojo
++++ b/src/x_cnn/device.mojo
+@@ -60,7 +60,8 @@ from x_cnn.ops import (
+     relu_fwd_at, relu_bwd_at, relu_val, conv_relu_out_at, add_at, bias_rows_at, linear_bias_val, softmax_xent_row_at, seq_mean,
+     bn_eval_stats_at, bn_apply_at, bn_running_at, bn_bwd_dx_at, bn_bwd_eval_dx_at,
+     dropout2d_at, mul_at, spmm_at, gcn_deg_at, gcn_norm_at,
+-    DROPOUT2D_CH_MASK, dropout2d_chan_at, dropout2d_apply_at,
++    BN_FOLD_BLOCK, bn_fold_blocks, bn_blk_sum_at, bn_blk_mean_at, bn_blk_sq_at, bn_blk_var_at,
++    bn_blk_red_at, bn_blk_red_fin_at, DROPOUT2D_CH_MASK, dropout2d_chan_at, dropout2d_apply_at,
+     pad_fwd_at, pad_bwd_at, adapt_avg_fwd_at, adapt_avg_bwd_at, adapt_max_fwd_at, adapt_max_bwd_at,
+     sage_max_fwd_at, sage_max_bwd_at, l2norm_fwd_at, l2norm_bwd_at,
+     sage_softmax_fwd_at, sage_softmax_bwd_at, graph_op_reads_csr, graph_op_backward, GRAPH_OP_SOFTMAX, GRAPH_OP_SOFTMAX_BWD,
+@@ -71,7 +72,7 @@ from x_cnn.ops import IDN_GAP_BLOCK_FOLD, gap_fold_blocks, adapt_avg_blk_at, ada
+ # lane bn-grid-stats (2026-10-11, G5): coalesced two-level BN statistics folds
+ from x_cnn.ops import (
+     IDN_BN_GRID_STATS, BN_GS_LANES, bn_gs_chunks, bn_gs_lane, bn_gs_mean_at, bn_gs_var_at, bn_gs_red_fin_at,
+-    bn_gs_var_running_at,
++    bn_gs_var_running_at, bn_blk_var_running_at,
+ )
+ # lane fam2-neural (2026-10-04): the device loss fold
+ from x_cnn.ops import IDN_XENT_DEV_FOLD, LOSS_FOLD_BLOCK, blk_fold_at, fold_plan
+@@ -1594,7 +1595,7 @@ def softmax_xent_device(logits: List[Float32], labels: List[Int32], n: Int, k: I
+ # (git show f0782afb06:docs/lanes/progress/cnn-apple2.md); same words either way.
+ # No size bound: the element launch gives a channel one thread, this one BN_TPB threads that load it together while one
+ # folds, so it does the same adds with fewer waits at any N * HW; a channel shorter than BN_TILE is one short round.
+-# Only `fast` on Apple compiles it: `identical` takes IDN_BN_GRID_STATS (x_cnn/ops.mojo). A small
++# Only `fast` on Apple compiles it: `identical` takes IDN_BN_GRID_STATS or BN_FOLD_BLOCK (x_cnn/ops.mojo). A small
+ # batch (N * HW under BN_TILE) is not timed: docs/plans/OPEN_WORK_0.9.2.md section G.
+ # TOMBSTONE: MOJOLEARN_XCNN_NO_BN_BLOCK (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
+ # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_BN_BLOCK.patch
+@@ -1770,8 +1771,9 @@ def batchnorm_forward_m(a: List[Int], dev: Int, prm: List[Int32], training: Bool
+         ctx.enqueue_copy(dst_buf=da, src_ptr=FP(unsafe_from_address=aux_src))
+     var dp = put_prm(ctx, 3, prm)
+     var dout = m_out(ctx, 4, a[3], total, isdev(dev, 3))
+-    # the grid statistics' chunk partials (x_cnn/ops.mojo IDN_BN_GRID_STATS); one word when the single chain runs
+-    var nblk = 1
++    # lane idn-loss-norm-folds: the blocked folds' partials (x_cnn/ops.mojo
++    # BN_FOLD_BLOCK), C * NB words; one word when the single chain runs
++    var nblk = C * bn_fold_blocks(Int(prm[0]) * Int(prm[2])) if BN_FOLD_BLOCK else 1
+     comptime if IDN_BN_GRID_STATS:
+         nblk = C * bn_gs_chunks(Int(prm[0]) * Int(prm[2]))
+     var dpart = ws(ctx, 5, nblk)
+@@ -1782,13 +1784,18 @@ def batchnorm_forward_m(a: List[Int], dev: Int, prm: List[Int32], training: Bool
+             ctx.enqueue_function[bn_gs_chunk_kernel[1]](fp(dx), fp(dx), fp(da), fp(dpart), ip(dp), grid_dim=(nblk, 1, 1), block_dim=(BN_GS_LANES, 1, 1))
+             # lane fb15-sync-counts: the running update rides this launch (x_cnn/ops.mojo)
+             launch[bn_gs_var_running_at](ctx, fp(dpart), fp(da), fp(dr), fp(da), ip(dp), ip(dp), C)
++        elif BN_FOLD_BLOCK:
++            launch[bn_blk_sum_at](ctx, fp(dx), fp(dpart), fp(dpart), fp(dpart), ip(dp), ip(dp), nblk)
++            launch[bn_blk_mean_at](ctx, fp(dpart), fp(da), fp(da), fp(da), ip(dp), ip(dp), C)
++            launch[bn_blk_sq_at](ctx, fp(dx), fp(dpart), fp(da), fp(da), ip(dp), ip(dp), nblk)
++            launch[bn_blk_var_running_at](ctx, fp(dpart), fp(da), fp(dr), fp(da), ip(dp), ip(dp), C)
+         else:
+             ctx.enqueue_function[bn_stats_block_kernel](fp(dx), fp(da), ip(dp), grid_dim=(C, 1, 1), block_dim=(BN_TPB, 1, 1))
+     else:
+         launch[bn_eval_stats_at](ctx, fp(dr), fp(da), fp(da), fp(da), ip(dp), ip(dp), C)
+     launch[bn_apply_at](ctx, fp(dx), fp(da), fp(dout), fp(dout), ip(dp), ip(dp), total)
+-    comptime if not IDN_BN_GRID_STATS:
+-        # (the grid statistics ran it inside their variance launch)
++    comptime if not IDN_BN_GRID_STATS and not BN_FOLD_BLOCK:
++        # (the blocked and grid statistics ran it inside their variance launch)
+         if training:
+             launch[bn_running_at](ctx, fp(dr), fp(da), fp(da), fp(da), ip(dp), ip(dp), C)
+     m_fetch(ctx, dout, a[3], total, isdev(dev, 3))
+@@ -1835,14 +1842,18 @@ def batchnorm_backward_m(a: List[Int], dev: Int, prm: List[Int32], training: Boo
+     var da = m_in(ctx, 2, a[2], na, isdev(dev, 2))
+     var dp = put_prm(ctx, 3, prm)
+     var dout = m_out(ctx, 4, a[3], total, isdev(dev, 3))
+-    # the grid statistics' partials [sum_g C * NB | sum_gx C * NB]
+-    var nblk = 1
++    # lane idn-loss-norm-folds: blocked folds (x_cnn/ops.mojo BN_FOLD_BLOCK),
++    # partials [sum_g C * NB | sum_gx C * NB]
++    var nblk = C * bn_fold_blocks(Int(prm[0]) * Int(prm[2])) if BN_FOLD_BLOCK else 1
+     comptime if IDN_BN_GRID_STATS:
+         nblk = C * bn_gs_chunks(Int(prm[0]) * Int(prm[2]))
+     var dpart = ws(ctx, 5, 2 * nblk)
+     comptime if IDN_BN_GRID_STATS:
+         ctx.enqueue_function[bn_gs_chunk_kernel[2]](fp(dx), fp(dg), fp(da), fp(dpart), ip(dp), grid_dim=(nblk, 1, 1), block_dim=(BN_GS_LANES, 1, 1))
+         launch[bn_gs_red_fin_at](ctx, fp(dpart), fp(da), fp(da), fp(da), ip(dp), ip(dp), C)
++    elif BN_FOLD_BLOCK:
++        launch[bn_blk_red_at](ctx, fp(dx), fp(dg), fp(da), fp(dpart), ip(dp), ip(dp), nblk)
++        launch[bn_blk_red_fin_at](ctx, fp(dpart), fp(da), fp(da), fp(da), ip(dp), ip(dp), C)
+     else:
+         ctx.enqueue_function[bn_bwd_red_block_kernel](fp(dx), fp(dg), fp(da), ip(dp), grid_dim=(C, 1, 1), block_dim=(BN_TPB, 1, 1))
+     if training:
+diff --git a/src/x_cnn/host/ops_host.mojo b/src/x_cnn/host/ops_host.mojo
+index 1ba7460548..977b62b158 100644
+--- a/src/x_cnn/host/ops_host.mojo
++++ b/src/x_cnn/host/ops_host.mojo
+@@ -37,6 +37,8 @@ from x_cnn.ops import (
+     relu_fwd_at, relu_bwd_at, add_at, bias_rows_at, softmax_xent_row_at, seq_mean,
+     bn_stats_at, bn_eval_stats_at, bn_apply_at, bn_running_at, bn_bwd_red_at, bn_bwd_dx_at, bn_bwd_eval_dx_at,
+     dropout2d_at, mul_at, spmm_at, gcn_deg_at, gcn_norm_at,
++    BN_FOLD_BLOCK, bn_fold_blocks, bn_blk_sum_at, bn_blk_mean_at, bn_blk_sq_at, bn_blk_var_at,
++    bn_blk_red_at, bn_blk_red_fin_at,
+     IDN_BN_GRID_STATS, bn_gs_chunks, bn_gs_sum_host_at, bn_gs_sq_host_at, bn_gs_red_host_at,
+     bn_gs_mean_at, bn_gs_var_at, bn_gs_red_fin_at,
+     pad_fwd_at, pad_bwd_at, adapt_avg_fwd_at, adapt_avg_bwd_at, adapt_max_fwd_at, adapt_max_bwd_at,
+@@ -715,7 +717,9 @@ def batchnorm_forward_into(x: FP, running: FP, aux: FP, dst: FP, prm: List[Int32
+     var C = Int(prm[1])
+     var total = Int(prm[0]) * C * Int(prm[2])
+     var ps = prm.copy()
+-    var nblk = 1
++    # lane idn-loss-norm-folds: the device's blocked folds (x_cnn/ops.mojo
++    # BN_FOLD_BLOCK), the same element functions
++    var nblk = C * bn_fold_blocks(Int(prm[0]) * Int(prm[2])) if BN_FOLD_BLOCK else 1
+     # lane bn-grid-stats (G5): the device chunk blocks' twin (x_cnn/ops.mojo
+     # IDN_BN_GRID_STATS), the same lane sums and tree
+     comptime if IDN_BN_GRID_STATS:
+@@ -727,6 +731,11 @@ def batchnorm_forward_into(x: FP, running: FP, aux: FP, dst: FP, prm: List[Int32
+             run[bn_gs_mean_at](hp(part), aux, aux, aux, hi(ps), hi(ps), C)
+             run[bn_gs_sq_host_at](x, hp(part), aux, aux, hi(ps), hi(ps), nblk)
+             run[bn_gs_var_at](hp(part), aux, aux, aux, hi(ps), hi(ps), C)
++        elif BN_FOLD_BLOCK:
++            run[bn_blk_sum_at](x, hp(part), hp(part), hp(part), hi(ps), hi(ps), nblk)
++            run[bn_blk_mean_at](hp(part), aux, aux, aux, hi(ps), hi(ps), C)
++            run[bn_blk_sq_at](x, hp(part), aux, aux, hi(ps), hi(ps), nblk)
++            run[bn_blk_var_at](hp(part), aux, aux, aux, hi(ps), hi(ps), C)
+         else:
+             run[bn_stats_at](x, aux, aux, aux, hi(ps), hi(ps), C)
+     else:
+@@ -743,13 +752,16 @@ def batchnorm_backward_into(x: FP, g: FP, aux: FP, dst: FP, prm: List[Int32], tr
+     var C = Int(prm[1])
+     var total = Int(prm[0]) * C * Int(prm[2])
+     var ps = prm.copy()
+-    var nblk = 1
++    var nblk = C * bn_fold_blocks(Int(prm[0]) * Int(prm[2])) if BN_FOLD_BLOCK else 1
+     comptime if IDN_BN_GRID_STATS:
+         nblk = C * bn_gs_chunks(Int(prm[0]) * Int(prm[2]))
+     var part = zeros(2 * nblk)
+     comptime if IDN_BN_GRID_STATS:
+         run[bn_gs_red_host_at](x, g, aux, hp(part), hi(ps), hi(ps), nblk)
+         run[bn_gs_red_fin_at](hp(part), aux, aux, aux, hi(ps), hi(ps), C)
++    elif BN_FOLD_BLOCK:
++        run[bn_blk_red_at](x, g, aux, hp(part), hi(ps), hi(ps), nblk)
++        run[bn_blk_red_fin_at](hp(part), aux, aux, aux, hi(ps), hi(ps), C)
+     else:
+         run[bn_bwd_red_at](x, g, aux, aux, hi(ps), hi(ps), C)
+     if training:
+diff --git a/src/x_cnn/ops.mojo b/src/x_cnn/ops.mojo
+index 06500697ea..8b40a5ba0d 100644
+--- a/src/x_cnn/ops.mojo
++++ b/src/x_cnn/ops.mojo
+@@ -23,6 +23,7 @@ of the backward pass, DEVIATION 5700). The weight-gradient reduction is the
+ pinned GEMM's (TN over the N*OH*OW rows, DEVIATION 5701).
+ """
+ from std.memory import bitcast
++from std.sys.compile import is_defined
+ from core.philox import philox4x32_10
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_rsqrt, identical_sqrt
+ from core.lse_line import lse_line_best, lse_line_park_sum, lse_load, lse_log_total, lse_rest_at, lse_total
+@@ -666,8 +667,8 @@ def seq_mean(values: List[Float32], n: Int) -> Float32:
+ # every shape and every core count (IDENTITY_PATHS row 7's rule; DEVIATION
+ # 5702). PyTorch's reference (aten/src/ATen/native/cuda/Normalization.cuh)
+ # uses Welford partials across a block, a schedule of its own.
+-# Under IDENTICAL the reductions are the grid statistics below
+-# (IDN_BN_GRID_STATS): fixed chunks and one tree, on every column.
++# Under IDENTICAL the reductions are the BLOCKED folds below (BN_FOLD_BLOCK):
++# fixed blocks whose size depends on N * HW alone, on every column.
+ comptime BN_MEAN = 0
+ comptime BN_VAR = 1
+ comptime BN_INVSTD = 2
+@@ -772,9 +773,9 @@ def bn_bwd_red_at(c: Int, x: FP, g: FP, aux: FP, f3: FP, q: IP, p: IP):
+     aux.unsafe_store(_bn(aux, BN_SUMGX, c, C), sgx)
+ 
+ 
+-# lane idn-loss-norm-folds (2026-10-04): the BLOCKED per-channel folds of the
+-# rank-n batch, group and instance norms (autograd/rankn_conv_ops.mojo; the 1-D
+-# and 2-D layers run IDN_BN_GRID_STATS below), on every column. A channel's count = N * HW
++# lane idn-loss-norm-folds (2026-10-04): the BLOCKED per-channel folds,
++# IDENTICAL only, on every column (the device launches these one thread per
++# element, the host calls the same functions). A channel's count = N * HW
+ # values, in the same (n, hw) order, are cut into consecutive blocks of
+ # bn_fold_block(count) values; each block is one ascending chain from +0.0
+ # (one thread per (channel, block)), and the channel's block partials are
+@@ -784,6 +785,9 @@ def bn_bwd_red_at(c: Int, x: FP, g: FP, aux: FP, f3: FP, q: IP, p: IP):
+ # chain's. It replaced one thread folding a whole channel.
+ # TOMBSTONE: MOJOLEARN_BN_FOLD_BLOCK_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
+ # Restore: git apply experiments/removed/MOJOLEARN_BN_FOLD_BLOCK_OFF.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
++from autograd.neural_fast_nvamd import NF_BN_FOLD_BLOCK  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
++comptime BN_FOLD_BLOCK = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BN_FOLD_BLOCK)
++
+ # TOMBSTONE: MOJOLEARN_NI17_BALANCED_NORM (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
+ # Restore: git apply experiments/removed/MOJOLEARN_NI17_BALANCED_NORM.patch; record in docs/TOMBSTONES.md.
+ 
+@@ -914,11 +918,12 @@ def bn_blk_red_fin_at(c: Int, part: FP, aux: FP, f2: FP, f3: FP, q: IP, p: IP):
+ # IDENTICAL default 2026-10-11 (lane/w2-decide-neural; A/B on main c8ef6c66d,
+ # one run per arm: batchnorm1d 0.471 (NV 0.589, AMD 0.354), batchnorm2d 0.486
+ # (NV 0.647, AMD 0.326), resnet-block 0.916; ids nv2 v0087, amd a1669). Bits
+-# CHANGE versus the blocked folds above, NV == AMD on every cell. The quality cell was
++# CHANGE versus BN_FOLD_BLOCK, NV == AMD on every cell. The quality cell was
+ # broken for both arms (fixture env bug, fixed c8ff77698); the quality re-race
+ # is nv2 v0137 (A) / v0138 (B), amd a1719 (A) / a1720 (B): the promotion stands
+-# unless it shows a quality drop. BatchNorm's per-channel statistics as
+-# coalesced two-level folds. Structural reason: the blocked folds run
++# unless it shows a quality drop. `-D MOJOLEARN_IDN_BN_GRID_STATS_OFF` restores
++# the BN_FOLD_BLOCK folds. BatchNorm's per-channel statistics as
++# coalesced two-level folds. Structural reason: the BN_FOLD_BLOCK folds run
+ # one thread per (channel, block) over a block of up to sqrt(count) words, a
+ # serial dependent chain of ~512 adds on ~25k threads; the time is that
+ # chain's latency, not bandwidth (51 MB x 9 passes is 0.1-0.2 ms). Here a
+@@ -933,13 +938,11 @@ def bn_blk_red_fin_at(c: Int, part: FP, aux: FP, f2: FP, f3: FP, q: IP, p: IP):
+ # shared memory; the host twin runs the same lane sums and the same tree in
+ # registers, so NVIDIA, AMD and the host give the same words. Two passes
+ # kept (mean, then sum (x - mean)^2), the formula is unchanged; only the fold
+-# shape changes, so bits CHANGE versus the blocked folds on every column
++# shape changes, so bits CHANGE versus BN_FOLD_BLOCK on every column
+ # together. Expected: BN2d AMD 2.2 -> ~1.0 ms, BN1d 2.1 -> ~1.0, NV 1.2 ->
+ # ~0.9 / 1.6 -> ~1.1; resnet-block gets it twice.
+-# TOMBSTONE: MOJOLEARN_IDN_BN_GRID_STATS_OFF (old path of a decided A/B: the layers' blocked folds) deleted 2026-12-30 by lane/w1134; code recoverable at the parent of the commit docs/TOMBSTONES.md names.
+-# Restore: git apply experiments/removed/MOJOLEARN_IDN_BN_GRID_STATS_OFF.patch; record in docs/TOMBSTONES.md.
+ from autograd.neural_fast_nvamd import NF_BN_GRID_STATS  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+-comptime IDN_BN_GRID_STATS = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BN_GRID_STATS
++comptime IDN_BN_GRID_STATS = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BN_GRID_STATS) and not is_defined["MOJOLEARN_IDN_BN_GRID_STATS_OFF"]()
+ comptime BN_GS_LANES = 256
+ comptime BN_GS_PER = 4
+ comptime BN_GS_CHUNK = BN_GS_LANES * BN_GS_PER

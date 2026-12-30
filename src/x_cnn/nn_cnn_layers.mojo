@@ -38,7 +38,7 @@ call the x_cnn entry of its library's column (core/member_route_rows_nncnn.mojo)
               chain (`_forward_chain`, `_block_backward_chain`: every intermediate resident). A forward or a backward
               then moves over the bus what the Python resident route moves: the caller's input up and the answer down
               (plus BatchNorm's O(C) aux words of `_prep`, which Python sends per forward too, and a grouped
-              convolution's weight rows, which Python's grouped route reads from the host per group too). The same
+              convolution's weight rows and weight gradients, one group at a time, as Python's grouped route). The same
               element functions on the same words as the host-address forms (x_cnn/device.mojo :2250-2260), so the
               bits are the Python GPU route's.
 
@@ -61,18 +61,18 @@ from x_cnn.door_run import xcnn_size, xcnn_run_call, xcnn_run_upload
 from x_cnn.conv_run import (
     ConvGeom, conv_run_explicit, conv_run_conv_pad, conv_run_words, conv_run_padded, conv_run_out, conv_run_pad_params,
     conv_run_check_rank, conv_run_check_channels, conv_run_check_grad, conv_run_fan, conv_run_bound,
-    conv_run_check_ncl, conv_run_check_ncl_grad, conv_run_relu_forward, conv_run_relu_backward, conv_run_add,
+    conv_run_check_ncl, conv_run_relu_forward, conv_run_relu_backward, conv_run_add,
     conv_run_check_relu, conv_run_pad_m, conv_run_backward_m, conv_run_map2_m, conv_run_check_block_grad,
     conv_run_check_identity, conv_run_spatial,
 )
 from x_cnn.conv_layer_run import (
     conv_layer_forward_host_run, conv_layer_backward_host_run, conv_layer_forward_dev_run,
-    conv_layer_groups_forward_dev_run, conv_layer_block_conv_run, conv_layer_sum_relu_run,
-    conv_layer_block_relu_grad_run,
+    conv_layer_groups_forward_dev_run, conv_layer_groups_backward_dev_run, conv_layer_block_conv_run,
+    conv_layer_sum_relu_run, conv_layer_block_relu_grad_run,
 )
 from x_cnn.pool_run import (
     PoolSettings, pool_run_words, pool_run_out_words, pool_run_check_nchw, pool_run_check_ncl,
-    pool_run_check_backward_ncl, pool_run_check_saved, pool_run_check_adaptive_saved, pool_run_check_shape,
+    pool_run_check_saved, pool_run_check_adaptive_saved, pool_run_check_shape,
     pool_run_check_count, pool_run_check_output, pool_run_dropout_shape, pool_run_dropout_words,
     pool_run_adaptive_divides, pool_run_adaptive_kernel, pool_run_adaptive_words, pool_run_max_forward,
     pool_run_max_backward, pool_run_avg_forward, pool_run_avg_backward, pool_run_dropout, pool_run_mul,
@@ -90,7 +90,6 @@ from x_cnn.nn_cnn_admit import (
 )
 
 comptime NnF32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime NnI32P = MutPointer[Int32, MutUntrackedOrigin]
 
 #: The library's column is a GPU one: the resident forms (module note THE TWO COLUMNS). Every resident call below sits
 #: under `comptime if NN_CNN_DEVICE`, so the CPU library compiles none of them.
@@ -109,12 +108,6 @@ def nn_copy_in(address: Int, count: Int) -> List[Float32]:
     if count > 0:
         unsafe_memcpy(dest=kept.unsafe_ptr(), src=NnF32P(unsafe_from_address=address), count=count)
     return kept^
-
-
-def nn_copy_out(address: Int, values: List[Float32]):
-    """`values` into the caller's buffer at `address`."""
-    if len(values) > 0:
-        unsafe_memcpy(dest=NnF32P(unsafe_from_address=address), src=values.unsafe_ptr(), count=len(values))
 
 
 def nn_addr(values: List[Float32]) -> Int:
@@ -230,6 +223,8 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
     var dxp_dev: NnDev
     var xg_dev: NnDev
     var yg_dev: NnDev
+    var dxg_dev: NnDev           # a grouped backward's one group of the (padded) input gradient
+    var dx_dev: NnDev            # its whole input gradient, when the caller's is a host buffer
     var o_dev: NnDev
     var gw_dev: NnDev
     var gb_dev: NnDev
@@ -278,6 +273,8 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         self.dxp_dev = NnDev()
         self.xg_dev = NnDev()
         self.yg_dev = NnDev()
+        self.dxg_dev = NnDev()
+        self.dx_dev = NnDev()
         self.o_dev = NnDev()
         self.gw_dev = NnDev()
         self.gb_dev = NnDev()
@@ -370,12 +367,11 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         GPU column it is the resident kept input (one upload, the caller's input)."""
         self.keep(x, xs, owned^)
         comptime if NN_CNN_DEVICE:
-            if self.groups == 1:
-                try:
-                    _ = self.x_dev.put(entry, x, xcnn_size(xs))
-                except error:
-                    raise nn_cnn_py_error(error)
-                self.x_dev_live = True
+            try:
+                _ = self.x_dev.put(entry, x, xcnn_size(xs))
+            except error:
+                raise nn_cnn_py_error(error)
+            self.x_dev_live = True
 
     def weights_changed(mut self):
         """weight / bias_ were replaced (set_weights, load_state_dict, an import): the pinned copy is stale and is
@@ -419,8 +415,7 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         var xp_addr = nn_addr(xp) if self.explicit else x
         try:
             conv_layer_forward_host_run(entry, x, xp_addr, self.explicit, pad_words, nn_addr(self.weight),
-                                        nn_addr(self.bias_), y, ps, oshape, self.groups, cg, og, self.per_group(), prm,
-                                        False)
+                                        nn_addr(self.bias_), y, ps, oshape, self.groups, cg, og, self.per_group(), prm)
         except error:
             raise nn_cnn_py_error(error)
         _ = xp^
@@ -485,12 +480,20 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
             if self.groups == 1:
                 self._backward_dev(entry, g, xs, dx)
                 return
-        self._backward_host(entry, g, gs, xs, dx)
+            # grouped: the host gradient up once, every group on the device, dx down once
+            try:
+                var gh = self.o_dev.put(entry, g, xcnn_size(gs))
+                var dxh = self.dx_dev.get(entry, xcnn_size(xs))
+                self._backward_groups_dev(entry, gh, gs, xs, dxh)
+                pool_run_download(entry, dxh, dx, xcnn_size(xs))
+            except error:
+                raise nn_cnn_py_error(error)
+        else:
+            self._backward_host(entry, g, gs, xs, dx)
 
     def _backward_host(mut self, entry: EntryRef, g: Int, gs: List[Int], xs: List[Int], dx: Int) raises:
-        """The host backward (`_conv_backward_host` :312-400): the explicit pad of the kept input, every group, the
-        pad's backward; the gradients into fresh zeroed blocks (on a GPU column: a grouped convolution's backward,
-        the host route Python's grouped backward of a host gradient takes)."""
+        """The host backward (`_conv_backward_host` :312-400, CPU column): the explicit pad of the kept input, every
+        group, the pad's backward; the gradients into fresh zeroed blocks."""
         var ps = conv_run_padded(self.explicit, self.pads, xs)
         var pad_words = List[Int]()
         if self.explicit:
@@ -504,25 +507,62 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         var db = List[Float32](length=self.outc, fill=Float32(0))
         nn_zero(dx, xcnn_size(xs))
         var x_addr = self.x_read()
-        var x_back = List[Float32]()
-        if self.x_ext != 0:
-            # lane nn-graph2: a grouped layer's device-tensor input read back for the host route (Python's grouped
-            # backward runs on host words too)
-            x_back = List[Float32](length=xcnn_size(xs), fill=Float32(0))
-            pool_run_download(entry, self.x_ext, nn_addr(x_back), xcnn_size(xs))
-            x_addr = nn_addr(x_back)
         var xp_addr = nn_addr(xp) if self.explicit else x_addr
         var dxp_addr = nn_addr(dxp) if self.explicit else dx
         try:
             conv_layer_backward_host_run(entry, x_addr, xp_addr, self.explicit, pad_words, nn_addr(self.weight), g,
                                          dxp_addr, nn_addr(dw), nn_addr(db), dx, ps, gs, self.groups, cg, og,
-                                         len(self.weight) // self.groups, prm, False, False)
+                                         len(self.weight) // self.groups, prm)
         except error:
             raise nn_cnn_py_error(error)
         _ = xp^
         _ = dxp^
-        _ = x_back^
         _ = self.x.unsafe_ptr()
+        _ = self.weight.unsafe_ptr()
+        self.grad_weight = dw^
+        if self.bias:
+            self.grad_bias = db^
+        else:
+            self.grad_bias = List[Float32](length=self.outc, fill=Float32(0))
+        self.grads_dev = False
+        self.has_grad = True
+
+    def kept_dev(mut self, entry: EntryRef, xs: List[Int]) raises -> Int:
+        """The kept input's resident words (GPU column): the device tensor it came as (lane nn-graph2: read in
+        place), else the layer's resident copy, uploaded here only when the forward did not leave it there."""
+        if self.x_ext != 0:
+            return self.x_ext
+        if not self.x_dev_live:
+            _ = self.x_dev.put(entry, self.x_read(), xcnn_size(xs))
+            self.x_dev_live = True
+        return self.x_dev.handle
+
+    def _backward_groups_dev(mut self, entry: EntryRef, gh: Int, gs: List[Int], xs: List[Int], dxh: Int) raises:
+        """The resident backward of a grouped convolution (`_conv_backward_tensor`, groups > 1): the explicit pad of
+        the resident kept input, every group through the layer's xg / yg / dxg slots (its weight rows and its weight
+        and bias gradients on the host, as the grouped forward's weight rows are), the pad's backward into the
+        resident `dxh`. `gh`: the resident output gradient (extents `gs`)."""
+        var ps = conv_run_padded(self.explicit, self.pads, xs)
+        var prm = conv_run_words(self.geom(), ps)
+        var dw = List[Float32](length=len(self.weight), fill=Float32(0))
+        var db = List[Float32](length=self.outc, fill=Float32(0))
+        var xh = self.kept_dev(entry, xs)
+        var xg = self.xg_dev.get(entry, xcnn_size(ps) // self.groups)
+        var gg = self.yg_dev.get(entry, xcnn_size(gs) // self.groups)
+        var dxg = self.dxg_dev.get(entry, xcnn_size(ps) // self.groups)
+        var xph = xh
+        var dxph = dxh
+        var pad_words = List[Int]()
+        var pad_back = List[Int]()
+        if self.explicit:
+            xph = self.xp_dev.get(entry, xcnn_size(ps))
+            dxph = self.dxp_dev.get(entry, xcnn_size(ps))
+            pad_words = conv_run_pad_params(xs, self.pads, self.mode, 0)
+            pad_back = conv_run_pad_params(xs, self.pads, self.mode, 1)
+        conv_layer_groups_backward_dev_run(entry, xh, xph, self.explicit, pad_words, xg, gh, gg, dxg, dxph,
+                                           nn_addr(self.weight), nn_addr(dw), nn_addr(db), ps, gs, self.inc,
+                                           self.outc, self.groups, self.outc // self.groups,
+                                           len(self.weight) // self.groups, prm, dxh, pad_back)
         _ = self.weight.unsafe_ptr()
         self.grad_weight = dw^
         if self.bias:
@@ -540,12 +580,7 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         var ps = conv_run_padded(self.explicit, self.pads, xs)
         var prm = conv_run_words(self.geom(), ps)
         try:
-            var xh = self.x_ext  # lane nn-graph2: a device-tensor input is read in place
-            if xh == 0:
-                if not self.x_dev_live:
-                    _ = self.x_dev.put(entry, self.x_read(), xcnn_size(xs))
-                    self.x_dev_live = True
-                xh = self.x_dev.handle
+            var xh = self.kept_dev(entry, xs)
             self.pin(entry)
             var gw = self.gw_dev.get(entry, len(self.weight))
             var gb = self.gb_dev.get(entry, self.outc)
@@ -623,8 +658,8 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         device tensor `dxh` (the kept input's shape): Python's `_conv_backward_tensor` of a DeviceTensor. groups == 1:
         the kept input (a device tensor `x_ext`, else the layer's resident copy), the pinned weights, residency 63 (x,
         w, g, dx and the weight gradients resident; with an explicit pad: the padded input and dx resident, the pad's
-        backward resident, residency 3); groups > 1: Python's grouped host route on read-back words, dx written back
-        once. The weight gradients stay resident until read (`sync`). CPU column: the host backward in place."""
+        backward resident, residency 3), the weight gradients resident until read (`sync`); groups > 1:
+        `_backward_groups_dev`. CPU column: the host backward in place."""
         if not self.has_x:
             raise Error("RuntimeError: convolution backward needs a prior forward or an explicit x")
         var xs = self.x_shape.copy()
@@ -634,40 +669,28 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
         except error:
             raise nn_cnn_py_error(error)
         comptime if NN_CNN_DEVICE:
-            if self.groups == 1:
+            try:
+                if self.groups > 1:
+                    self._backward_groups_dev(entry, gh, gs, xs, dxh)
+                    return
                 var ps = conv_run_padded(self.explicit, self.pads, xs)
                 var prm = conv_run_words(self.geom(), ps)
-                try:
-                    var xh = self.x_ext
-                    if xh == 0:
-                        if not self.x_dev_live:
-                            _ = self.x_dev.put(entry, self.x_read(), xcnn_size(xs))
-                            self.x_dev_live = True
-                        xh = self.x_dev.handle
-                    self.pin(entry)
-                    var gw = self.gw_dev.get(entry, len(self.weight))
-                    var gb = self.gb_dev.get(entry, self.outc)
-                    if self.explicit:
-                        var xph = self.xp_dev.get(entry, xcnn_size(ps))
-                        var dxph = self.dxp_dev.get(entry, xcnn_size(ps))
-                        conv_run_pad_m(entry, xh, xph, 3, conv_run_pad_params(xs, self.pads, self.mode, 0))
-                        conv_run_backward_m(entry, xph, self.w_dev.handle, gh, dxph, gw, gb, 63, prm)
-                        conv_run_pad_m(entry, dxph, dxh, 3, conv_run_pad_params(xs, self.pads, self.mode, 1))
-                    else:
-                        conv_run_backward_m(entry, xh, self.w_dev.handle, gh, dxh, gw, gb, 63, prm)
-                except error:
-                    raise nn_cnn_py_error(error)
-                self.grads_dev = True
-                self.has_grad = True
-                return
-            # grouped: the host route on the gradient's words, dx written back once
-            var g_host = List[Float32](length=xcnn_size(gs), fill=Float32(0))
-            var dx_host = List[Float32](length=xcnn_size(xs), fill=Float32(0))
-            pool_run_download(entry, gh, nn_addr(g_host), xcnn_size(gs))
-            self._backward_host(entry, nn_addr(g_host), gs, xs, nn_addr(dx_host))
-            xcnn_run_upload(entry, dxh, nn_addr(dx_host), xcnn_size(xs))
-            _ = g_host^
-            _ = dx_host^
+                var xh = self.kept_dev(entry, xs)
+                self.pin(entry)
+                var gw = self.gw_dev.get(entry, len(self.weight))
+                var gb = self.gb_dev.get(entry, self.outc)
+                if self.explicit:
+                    var xph = self.xp_dev.get(entry, xcnn_size(ps))
+                    var dxph = self.dxp_dev.get(entry, xcnn_size(ps))
+                    conv_run_pad_m(entry, xh, xph, 3, conv_run_pad_params(xs, self.pads, self.mode, 0))
+                    conv_run_backward_m(entry, xph, self.w_dev.handle, gh, dxph, gw, gb, 63, prm)
+                    conv_run_pad_m(entry, dxph, dxh, 3, conv_run_pad_params(xs, self.pads, self.mode, 1))
+                else:
+                    conv_run_backward_m(entry, xh, self.w_dev.handle, gh, dxh, gw, gb, 63, prm)
+            except error:
+                raise nn_cnn_py_error(error)
+            self.grads_dev = True
+            self.has_grad = True
         else:
             self._backward_host(entry, gh, gs, xs, dxh)
 
@@ -695,6 +718,8 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
             self.dxp_dev.free(entry)
             self.xg_dev.free(entry)
             self.yg_dev.free(entry)
+            self.dxg_dev.free(entry)
+            self.dx_dev.free(entry)
             self.o_dev.free(entry)
             self.gw_dev.free(entry)
             self.gb_dev.free(entry)

@@ -1,28 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The CPU training image's Mamba entry has no Mamba-3 prefill session,
-checked natively on the CPU column (lane mamba3-prefill-handle, 2026-11-12;
-narrowed 2026-11-25 by lane owned-weights-deletion, when the host sessions,
-which only ever held the NN40 owned snapshot, were deleted).
+"""The CPU column's Mamba entry has no Mamba-3 prefill session.
 
-The publication `_mojolearn_mamba_host` makes at module init
-(`publish_neural_mamba_host`, repeated as a second init repeats it); then one
-case per rule of the host Mamba entry (mamba/host/native_block_dispatch.mojo):
-the capability bits are zero (no session prefill, no optional reports) and
-refuse arguments; every former session operation (reserve, release, the owned
-ops 8/9/15/16/17, close, create, info) refuses as unavailable before reading
-any word; the native owner (core/mamba3_prefill_session.mojo) cannot open a
-session on this image. No numerical body runs. No Python participates.
-
-Run in a fresh process.
+One case per rule of the host Mamba entry (mamba/host/native_block_dispatch.mojo
+`mamba_host_block_v1`): the capability bits are zero (no session prefill, no
+optional reports) and refuse arguments; every former session operation (reserve,
+release, the owned ops 8/9/15/16/17, close, create, info) refuses as unavailable
+before reading any word. No numerical body runs.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_call
 from transformer.neural_entry_table import (
-    NeuralEntryKey,
-    neural_ref,
-    NEURAL_TABLE_MAMBA_TRAIN,
     NEURAL_MAMBA_RESERVE,
     NEURAL_MAMBA_RELEASE,
     NEURAL_MAMBA3_SESSION_CLOSE,
@@ -30,22 +18,17 @@ from transformer.neural_entry_table import (
     NEURAL_MAMBA3_SESSION_INFO,
     NEURAL_MAMBA3_SESSION_CAPS,
 )
-from mamba.mamba3_prefill_session import Mamba3PrefillHandle
-from mamba.host.neural_entry_host import publish_neural_mamba_host
+from mamba.host.native_block_dispatch import mamba_host_block_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require, check_cases_serial
 
 
 # ---- The host column (was mamba3_prefill_session_cpu_suite.mojo) ----
-comptime MAMBA3_SESSION_CASES = 4
-
-
-def _entry() raises -> EntryRef:
-    return neural_ref[NEURAL_TABLE_MAMBA_TRAIN](NeuralEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+comptime MAMBA3_SESSION_CASES = 3
 
 
 def _call(op: Int, a: List[Int], words: List[Int]) raises -> Int:
-    return entry_ref_call(_entry(), op, a, words, List[Float64]())
+    return entry_ref_call(EntryRef(mamba_host_block_v1, 0), op, a, words, List[Float64]())
 
 
 def _expect(op: Int, a: List[Int], words: List[Int], text: String) raises:
@@ -79,19 +62,10 @@ def run_case(unit: Int) raises:
             else:
                 _expect(ops[i], fake, words, "unavailable operation")
     else:
-        # The native owner cannot open a session on the host image.
-        try:
-            var owner = Mamba3PrefillHandle(_entry())
-            _ = owner^
-        except problem:
-            require("unavailable operation" in String(problem), "unexpected refusal: " + String(problem))
-            return
-        raise Error("a Mamba-3 prefill session opened on the host image")
+        raise Error("unknown Mamba-3 host session case")
 
 
 def _run_cpu() raises:
-    publish_neural_mamba_host()
-    publish_neural_mamba_host()
     # check_cases_serial runs the cases in order: cases share the image's registry, one after another
     def ordered_case(unit: Int) raises:
         run_case(unit)

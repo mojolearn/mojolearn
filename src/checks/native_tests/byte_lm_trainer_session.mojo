@@ -7,9 +7,9 @@ session entry (`core/byte_lm_entry_table_sessions.mojo`), ported from
 `test_byte_lm_session.py` and `test_byte_lm_surface.py` (lane tmig-lm-1,
 2026-11-14).
 
-The cases take the table key, so the host column (vendor word 0, published
-by `publish_byte_lm_host_entries`) and a GPU column (published by
-`publish_byte_lm_entries`) run the same units. Each unit opens its own
+The cases take the session entry, so the host column
+(`byte_lm_host_sessions_v1`) and a GPU column (`byte_lm_sessions_v1`) run the
+same units. Each unit opens its own
 sessions with the trainer's default shape and optimizer
 (`LanguageModelTrainer`: AdamW lr 1e-3, betas (0.9, 0.999), eps 1e-8,
 weight decay 0.01) and hands the trainer operations the descriptors the
@@ -64,18 +64,15 @@ run). Every claim is bit for bit.
 from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.state_registry import StateHandle
-from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_vendor_word
 from training.byte_lm_entry_table_sessions import (
-    byte_lm_sessions_ref,
     byte_lm_resident_open,
     byte_lm_resident_run,
     byte_lm_resident_close,
 )
 from training.byte_lm_config import ByteConfig
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from training.byte_lm_host_glue_entry import publish_byte_lm_host_entries
-from checks.vendor import COMPILED_VENDOR
-from training.byte_lm_glue_entry import publish_byte_lm_entries
+from training.byte_lm_host_session_entry import byte_lm_host_sessions_v1
+from training.byte_lm_session_entry import byte_lm_sessions_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, fixture_i32
 from std.sys.compile import is_defined
@@ -201,10 +198,9 @@ struct Resident(Movable):
     var completed: Int
     var opened: Bool
 
-    def __init__(out self, key: ByteLmEntryKey, cfg: ByteConfig, var p: List[Float32]) raises:
+    def __init__(out self, entry: EntryRef, cfg: ByteConfig, var p: List[Float32]) raises:
         var n = cfg.n_total()
         require(len(p) == n, "fixture parameters are not the registry size")
-        var entry = byte_lm_sessions_ref(key)
         var handle = byte_lm_resident_open(entry)
         self.entry = entry
         self.handle = handle^
@@ -330,13 +326,13 @@ struct Resident(Movable):
         return out^
 
 
-def steps_equal_single_steps(key: ByteLmEntryKey, n_steps: Int) raises:
+def steps_equal_single_steps(entry: EntryRef, n_steps: Int) raises:
     """test_train_steps_equals_single_steps[n_steps]."""
     var cfg = session_shape()
     var n = cfg.n_total()
     var width = cfg.batch * (cfg.length + 1)
-    var many = Resident(key, cfg, weights(n, 0))
-    var single = Resident(key, cfg, weights(n, 0))
+    var many = Resident(entry, cfg, weights(n, 0))
+    var single = Resident(entry, cfg, weights(n, 0))
     try:
         var ids = batches(cfg, n_steps, 1)
         var result = many.step(ids, n_steps, False)
@@ -352,13 +348,13 @@ def steps_equal_single_steps(key: ByteLmEntryKey, n_steps: Int) raises:
         single.close()
 
 
-def steps_on_an_open_session(key: ByteLmEntryKey) raises:
+def steps_on_an_open_session(entry: EntryRef) raises:
     """test_train_steps_on_an_open_session_runs_the_multi_step_operation."""
     var cfg = session_shape()
     var n = cfg.n_total()
     var width = cfg.batch * (cfg.length + 1)
-    var many = Resident(key, cfg, weights(n, 0))
-    var single = Resident(key, cfg, weights(n, 0))
+    var many = Resident(entry, cfg, weights(n, 0))
+    var single = Resident(entry, cfg, weights(n, 0))
     try:
         var first = batches(cfg, 1, 2)
         var rest = batches(cfg, 3, 3)
@@ -377,10 +373,10 @@ def steps_on_an_open_session(key: ByteLmEntryKey) raises:
         single.close()
 
 
-def evaluate_preserves_state(key: ByteLmEntryKey) raises:
+def evaluate_preserves_state(entry: EntryRef) raises:
     """test_evaluate_preserves_all_state_and_has_no_gradient_output."""
     var cfg = session_shape()
-    var model = Resident(key, cfg, weights(cfg.n_total(), 23))
+    var model = Resident(entry, cfg, weights(cfg.n_total(), 23))
     try:
         var ids = arange_ids(cfg.batch, cfg.length + 1)
         _ = model.step(ids, 1, False)
@@ -392,10 +388,10 @@ def evaluate_preserves_state(key: ByteLmEntryKey) raises:
         model.close()
 
 
-def logits_change_no_state(key: ByteLmEntryKey) raises:
+def logits_change_no_state(entry: EntryRef) raises:
     """test_logits_change_no_state_and_do_not_advance_the_step (resident)."""
     var cfg = session_shape()
-    var model = Resident(key, cfg, weights(cfg.n_total(), 17))
+    var model = Resident(entry, cfg, weights(cfg.n_total(), 17))
     try:
         _ = model.step(arange_ids(cfg.batch, cfg.length + 1), 1, False)
         var before = model.export_state()
@@ -410,11 +406,11 @@ def logits_change_no_state(key: ByteLmEntryKey) raises:
         model.close()
 
 
-def full_is_lean_plus_export(key: ByteLmEntryKey) raises:
+def full_is_lean_plus_export(entry: EntryRef) raises:
     """test_full_result_on_a_resident_session_is_the_lean_step_plus_the_gradient_export."""
     var cfg = session_shape()
-    var full = Resident(key, cfg, weights(cfg.n_total(), 29))
-    var lean = Resident(key, cfg, weights(cfg.n_total(), 29))
+    var full = Resident(entry, cfg, weights(cfg.n_total(), 29))
+    var lean = Resident(entry, cfg, weights(cfg.n_total(), 29))
     try:
         var ids = arange_ids(cfg.batch, cfg.length + 1)
         var full_result = full.step(ids, 1, True)
@@ -426,7 +422,7 @@ def full_is_lean_plus_export(key: ByteLmEntryKey) raises:
         lean.close()
 
 
-def save_load_equals_continue(key: ByteLmEntryKey) raises:
+def save_load_equals_continue(entry: EntryRef) raises:
     """Save, load, continue equals continue (lane oracle-G4c, 2026-12-04; `export_state` then `load_state_dict`):
     a session trained two steps exports its state; a fresh session admitted with that state (parameters, both
     moments, flags and the completed count, the words the door's `load_state` hands a new session) and the
@@ -435,11 +431,11 @@ def save_load_equals_continue(key: ByteLmEntryKey) raises:
     var n = cfg.n_total()
     var width = cfg.batch * (cfg.length + 1)
     var ids = batches(cfg, 3, 5)
-    var kept = Resident(key, cfg, weights(n, 3))
+    var kept = Resident(entry, cfg, weights(n, 3))
     try:
         _ = kept.step(slice_ids(ids, 0, 2 * width), 2, False)
         var saved = kept.export_state()
-        var loaded = Resident(key, cfg, saved.p.copy())
+        var loaded = Resident(entry, cfg, saved.p.copy())
         try:
             loaded.m = saved.m.copy()
             loaded.v = saved.v.copy()
@@ -457,45 +453,41 @@ def save_load_equals_continue(key: ByteLmEntryKey) raises:
         kept.close()
 
 
-def run_case(key: ByteLmEntryKey, unit: Int) raises:
+def run_case(entry: EntryRef, unit: Int) raises:
     if unit < 3:
         var counts: List[Int] = [1, 2, 4]
-        steps_equal_single_steps(key, counts[unit])
+        steps_equal_single_steps(entry, counts[unit])
     elif unit == 3:
-        steps_on_an_open_session(key)
+        steps_on_an_open_session(entry)
     elif unit == 4:
-        evaluate_preserves_state(key)
+        evaluate_preserves_state(entry)
     elif unit == 5:
-        logits_change_no_state(key)
+        logits_change_no_state(entry)
     elif unit == 6:
-        full_is_lean_plus_export(key)
+        full_is_lean_plus_export(entry)
     elif unit == 7:
-        save_load_equals_continue(key)
+        save_load_equals_continue(entry)
     else:
         raise Error("unknown byte LM trainer session case")
 
 
 def _host_case(unit: Int) raises:
-    run_case(ByteLmEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), unit)
+    run_case(EntryRef(byte_lm_host_sessions_v1, 0), unit)
 
 
 def _cpu_cases() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    publish_byte_lm_host_entries()
     check_cases("byte_lm_trainer_session", BYTE_LM_TRAINER_SESSION_CASES, _host_case)
 
 
 def _gpu_cases() raises:
     comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # discovery instantiates every module function
         comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-        var vendor = byte_lm_vendor_word(COMPILED_VENDOR)
-        require(vendor > 0, "byte_lm_trainer_session_gpu needs a GPU build (cuda, hip or metal)")
-        publish_byte_lm_entries()
         var failed = String("")
         var count = 0
         for unit in range(BYTE_LM_TRAINER_SESSION_CASES):  # driver-loop: over the cases on the one device
             try:
-                run_case(ByteLmEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor), unit)
+                run_case(EntryRef(byte_lm_sessions_v1, 0), unit)
             except error:
                 count += 1
                 failed += "\n      byte_lm_trainer_session row " + String(unit) + ": " + String(error)
@@ -591,14 +583,14 @@ def same_word(a: Float32, b: Float32, label: String) raises:
                     + String(b) + " (word " + String(bitcast[DType.uint32](b)) + ")")
 
 
-def routes_case(key: ByteLmEntryKey, unit: Int) raises:
+def routes_case(entry: EntryRef, unit: Int) raises:
     var cfg = shape()
     var n = cfg.n_total()
     var width = cfg.batch * (cfg.length + 1)
     if unit == 0 or unit == 1:
         var initial = fixture_f32(ROUTES_DIR + "initial.f32", n)
         var stack = fixture_i32(ROUTES_DIR + "batches.i32", 3 * width)
-        var column = Resident(key, cfg, initial.copy())
+        var column = Resident(entry, cfg, initial.copy())
         try:
             if unit == 0:
                 var batch0 = slice_ids(stack, 0, width)
@@ -623,7 +615,7 @@ def routes_case(key: ByteLmEntryKey, unit: Int) raises:
         var flat = fixture_f32(HOST6_DIR + "flat.f32", n)
         var ids6 = fixture_i32(HOST6_DIR + "ids.i32", 6 * (cfg.length + 1))
         var stateless = Stateless(cfg, flat.copy())
-        var resident = Resident(key, cfg, flat^)
+        var resident = Resident(entry, cfg, flat^)
         try:
             for k in range(3):  # driver-loop: over the fixture's training steps (each depends on the last)
                 var ids = slice_ids(ids6, k * width, width)
@@ -641,23 +633,19 @@ def routes_case(key: ByteLmEntryKey, unit: Int) raises:
 
 
 def _host_routes_case(unit: Int) raises:
-    routes_case(ByteLmEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), unit)
+    routes_case(EntryRef(byte_lm_host_sessions_v1, 0), unit)
 
 
 def test_routes() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-        publish_byte_lm_host_entries()
         check_cases("byte_lm_trainer_routes", ROUTES_CASES_CPU, _host_routes_case)
     else:
-        var vendor = byte_lm_vendor_word(COMPILED_VENDOR)
-        require(vendor > 0, "byte_lm_trainer_routes needs a GPU build (cuda, hip or metal)")
-        publish_byte_lm_entries()
         var failed = String("")
         var count = 0
         for unit in range(ROUTES_CASES_GPU):  # driver-loop: over the cases on the one device
             try:
-                routes_case(ByteLmEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor), unit)
+                routes_case(EntryRef(byte_lm_sessions_v1, 0), unit)
             except error:
                 count += 1
                 failed += "\n      byte_lm_trainer_routes row " + String(unit) + ": " + String(error)

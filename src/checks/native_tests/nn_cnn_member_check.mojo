@@ -27,7 +27,6 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import OracleCase, oracle_read, oracle_index, oracle_check_out, widen
 from checks.native_tests.cnn_cases import cnn_entry, addr
 from core.default_stream import default_stream_get, default_stream_put
-from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS,
@@ -391,7 +390,6 @@ def _unit(unit: Int) raises:
 
 
 def test_nn_cnn_member() raises:
-    publish_x_cnn_host_entries()
     require(len(oracle_index("cnn")) == 10, "src/checks/oracle_fixtures/cnn/INDEX lists 10 files")
     check_cases("nn-cnn member", _UNITS, _unit)
 

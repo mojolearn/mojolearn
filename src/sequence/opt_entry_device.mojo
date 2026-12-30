@@ -1,17 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The sequence optimizer entry of the device binding `_mojolearn_x_sequence`
-and its table publication (lane calltable-byte-lm, 2026-11-11). ABI in
-`sequence/opt_entry_abi.mojo`. The same compiled functions and argument
-words as providers/python/sequence_opt_public_pyapi.mojo."""
+"""The sequence optimizer entry of a GPU column. ABI in
+`sequence/opt_entry_abi.mojo`."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from checks.vendor import COMPILED_VENDOR
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
-from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, byte_lm_vendor_word, BYTE_LM_TABLE_SEQ_OPT
 from sequence.opt_entry_abi import (
-    SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
+    SO_OP_COUNT, SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
     SO_IMPORT, SO_CLOSE, SO_DEV_CALLER, SO_STEP2, SO_STEP2_MAXIMIZE, SO_LAMB_CLIP, SO_UNSCALE, seq_opt_rest,
 )
 from sequence.seq_tensor import seq_tensor_adopt, seq_tensor_disown
@@ -129,7 +124,7 @@ def seq_opt_device_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
 
 def _seq_opt_device_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """Entry 0 of the sequence optimizer table (`SEQ_OPT_ABI`)."""
+    """A GPU column's sequence optimizer entry (sequence/opt_entry_abi.mojo)."""
     try:
         if op < 0 or op >= SO_OP_COUNT:
             raise Error("sequence optimizer entry: unknown operation " + String(op))
@@ -146,28 +141,3 @@ def _seq_opt_device_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct SeqOptEntriesOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of the device optimizer table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime SEQ_OPT_ENTRIES_OWNER = SharedSlot[SeqOptEntriesOwner, "MojolearnSeqOptEntriesOwnerV1"]
-
-
-def publish_seq_opt_entries() raises:
-    """Publish at module init of `_mojolearn_x_sequence` under its compiled
-    tier and vendor. Vendor word 0 (cpu) belongs to the host binding; a build
-    with no GPU vendor publishes nothing."""
-    var word = byte_lm_vendor_word(COMPILED_VENDOR)
-    if word <= 0:
-        return
-    var owner = SEQ_OPT_ENTRIES_OWNER.get_or_create_ptr()
-    var key = ByteLmEntryKey(Int(GLOBAL_NUMERIC_MODE), word)
-    byte_lm_table_publish[BYTE_LM_TABLE_SEQ_OPT](key, Int(owner), [String(SEQ_OPT_ABI)], [SO_OP_COUNT],
-        [seq_opt_device_v1])

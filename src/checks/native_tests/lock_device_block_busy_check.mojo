@@ -13,20 +13,14 @@ reservation and the refusals perform no device work (as checks/native_tests/tran
 Run risk (nothing here was compiled or run): `check_cases`' closure captures by `imm` as lock_device_threads.mojo does.
 """
 from std.atomic import Atomic, Ordering
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
 from core.entry_table import EntryRef, entry_ref_call
 from transformer.neural_entry_table import (
-    NeuralEntryKey,
-    neural_entry_vendor,
-    neural_ref,
-    NEURAL_TABLE_BLOCK_FORWARD,
     NEURAL_BLOCK_RESERVE,
     NEURAL_BLOCK_RELEASE,
     NEURAL_BLOCK_SESSION_CLOSE,
     NEURAL_BLOCK_SESSION_CREATE,
 )
-from transformer.neural_entry_device import publish_neural_transformer_device
+from transformer.native_block_dispatch import transformer_block_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 
@@ -34,25 +28,19 @@ comptime _UNITS = 8
 comptime _BUSY_TEXT = "transformer: session is busy or closed"
 
 
-def _entry() raises -> EntryRef:
-    var vendor = neural_entry_vendor(String(COMPILED_VENDOR))
-    require(vendor > 0, "the block busy check runs on a GPU column")
-    return neural_ref[NEURAL_TABLE_BLOCK_FORWARD](NeuralEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor))
-
-
 def _call(op: Int, handle: Int) raises -> Int:
     var words: List[Int] = [handle]
-    return entry_ref_call(_entry(), op, List[Int](), words, List[Float64]())
+    return entry_ref_call(EntryRef(transformer_block_v1, 0), op, List[Int](), words, List[Float64]())
 
 
 def _create() raises -> Int:
-    var handle = entry_ref_call(_entry(), NEURAL_BLOCK_SESSION_CREATE, List[Int](), List[Int](), List[Float64]())
+    var handle = entry_ref_call(EntryRef(transformer_block_v1, 0), NEURAL_BLOCK_SESSION_CREATE, List[Int](),
+                                List[Int](), List[Float64]())
     require(handle > 0, "create returned no handle")
     return handle
 
 
 def test_reserve_once_across_threads() raises:
-    publish_neural_transformer_device()
     var h = _create()
     var won = List[Int64](length=1, fill=Int64(0))
     var won_at = Int(won.unsafe_ptr())
@@ -74,7 +62,6 @@ def test_reserve_once_across_threads() raises:
 
 
 def test_close_races_reserve() raises:
-    publish_neural_transformer_device()
     var h = _create()
     # word 0: reserves let in; word 1: closes that succeeded
     var counts = List[Int64](length=2, fill=Int64(0))

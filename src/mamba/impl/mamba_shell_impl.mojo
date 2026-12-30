@@ -8,43 +8,26 @@ Python boundary in `bindings/_mojolearn_mamba.mojo` calls. Nothing here
 touches Python: every entry takes buffer addresses, Ints and typed sessions.
 """
 
-from core.hostptr import f32_ptr, read_f32, copy_f32
+from core.hostptr import f32_ptr
 from std.memory import bitcast, unsafe_memcpy
 from std.time import perf_counter_ns
 from std.sys.compile import is_defined
 from mamba.impl.ops.mamba3_siso import m3_phase_tick
-from std.os import abort
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.neural_context import neural_ctx, neural_device_plan
-from core.device_plan import DevicePlan
+from core.neural_context import neural_ctx
 from core.device_scan import device_first_nonfinite
 # One process-lifetime DeviceContext per binding and tier (core/neural_context.mojo).
 comptime _NEURAL_CTX = "MojolearnNeuralMambaContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralMambaContextFastV3"
-from checks.vendor import COMPILED_VENDOR
 
-from mamba.mamba1_shape import (
-    D_CONV,
-    D_STATE,
-    MambaDims,
-    MambaWeights,
-)
 from mamba.impl.modeling.modeling_mamba import (
     MAMBA_GUARD,
-    mamba_block_forward,
     mamba_copy_in,
     mamba_device_alloc,
-    mamba_download,
-    mamba_upload,
-    mamba_zeros,
-    MambaDeviceStages,
-    MambaDeviceState,
-    MambaDeviceWeights,
 )
-from mamba.impl.modules.mamba_simple import mamba_step
 from mamba.impl.mamba_block_program import MambaBlockProgram, mamba_block_call, mamba_block_backward_call_abi
 from autograd.block_step_ops import OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP
 #: lane afn-mamba (2026-10-03): IDN_MAMBA_ARENA makes
@@ -54,26 +37,7 @@ from autograd.block_step_ops import OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP
 from mamba.impl.modules.afn_defines import IDN_MAMBA_ALLOC_NOWAIT
 from mamba.impl.modules.afn_defines import IDN_MAMBA3_REPORTS_ON_REQUEST
 from mamba.impl.modules.afn_defines import IDN_M3_SESSION_STAGE_REUSE
-from mamba.impl.modules.afn_arena import MambaArena
-from mamba.impl.modeling.modeling_mamba import mamba1_arena_floats
-from mamba.impl.modules.mamba2 import mamba2_arena_floats, mamba2_arena_work_floats
-from mamba.impl.modules.mamba3 import mamba3_arena_floats
-from mamba.mamba2_shape import (
-    M2_CHUNK_SIZE,
-    M2_D_CONV,
-    M2_D_STATE,
-    M2_HEADDIM,
-    Mamba2Dims,
-    Mamba2Weights,
-)
-from mamba.impl.modules.mamba2 import (
-    Mamba2DeviceStages,
-    Mamba2DeviceState,
-    Mamba2DeviceWeights,
-    mamba2_block_forward,
-)
 from mamba.mamba3_shape import (
-    M3_CHUNK_SIZE,
     M3_D_STATE,
     M3_HEADDIM,
     M3_NUM_ROPE_ANGLES,
@@ -101,29 +65,8 @@ def _f32_ptr(addr: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
     return f32_ptr(addr)
 
 
-def _read_f32(addr: Int, n: Int) raises -> List[Float32]:
-    return read_f32(addr, max(0, n))
-
-
-def _write_f32(addr: Int, values: List[Float32]) raises:
-    copy_f32(values.unsafe_ptr(), _f32_ptr(addr), len(values))
-
-
 # TOMBSTONE: MOJOLEARN_MAMBA3_LEGACY_DIRECT_TRANSFER (unmeasured old path: Mamba-3 transfers through host lists) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at 9c516e8231.
 # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_LEGACY_DIRECT_TRANSFER.patch
-comptime M3_DIRECT_TRANSFER = True
-
-
-def _m3_read_f32(addr: Int, n: Int) raises -> List[Float32]:
-    return read_f32(addr, n)
-
-
-def _m3_write_f32(addr: Int, values: List[Float32]) raises:
-    var p = _f32_ptr(addr)
-    if len(values) > 0:
-        unsafe_memcpy(dest=p, src=values.unsafe_ptr(), count=len(values))
-
-
 def _m3_upload_addr[wait: Bool = True](ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
     """`wait=False` (lane/neural-apple, 2026-09-28) enqueues the copy and
     returns: the caller's array outlives the call, every reader is enqueued
