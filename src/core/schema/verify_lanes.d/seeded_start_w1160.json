@@ -52,6 +52,18 @@
              {"method": "step", "values": [{"key": "state", "ref": "$s"}], "arrays": [{"key": "ids", "dtype": "I32", "shape": [1, 1], "data": [0]}]},
              {"on": "$s", "method": "to_text", "digest": true}]},
 
+  {"lane": "identity.w1160.causal-lm.to-text-not-loaded", "old_case": "lane w1160: CausalLM.to_text before its weights are loaded", "profile": "identity",
+   "note": "A CausalLM made from a plan (width 1, one layer, two tokens) with no weights given: to_text answers and is not refused. By definition, stated by hand: what the plan and the settings say, and that the weights are not loaded; no device, which is resolved with the weights. Fault arm w1160-unloaded-text: the plan's sizes left out, WRONG.",
+   "expect": [{"name": "value", "text": "CausalLM(model_type='mamba', layers=1, d_model=1, vocab=2, weight_format='float32', weights not loaded)"}],
+   "make": [{"estimator": "ModelPlan", "construct": {"kind": "mamba1", "n_layers": 1, "d_model": 1, "vocab_size": 2, "norm_eps": 1e-05, "embed_name": "e", "head_name": "h", "model_type": "mamba", "layer_map": "[[\"norm.weight\", \"l.{i}.norm\", null]]"}},
+            {"estimator": "CausalLM", "refs": {"plan": 0}}],
+   "estimator": "CausalLM", "refs": {"plan": 0}, "construct": {}, "fit": false,
+   "calls": [{"method": "to_text", "digest": true},
+             {"make": "CausalLMState", "values": [{"key": "batch_size", "kind": "int", "integer": 1}, {"key": "max_tokens", "kind": "int", "integer": 8}, {"key": "owner", "ref": "make:1"}], "as": "$t"},
+             {"on": "$t", "method": "to_text"}],
+   "digests": [
+    {"lane": "identity.w1160.causal-lm-state.to-text-not-loaded", "digest_call": 2, "old_case": "lane w1160: CausalLMState.to_text before its layers are loaded", "note": "By definition, stated by hand: the batch and the capacity it was made with, and that its layers are not loaded. Fault arm w1160-unloaded-text: max_tokens=1 for 8, WRONG.", "expect": {"name": "value", "text": "CausalLMState(batch_size=1, max_tokens=8, layers not loaded)"}}]},
+
   {"lane": "identity.w1160.tokenizer.to-text", "old_case": "lane w1160: models.Tokenizer.to_text of the light vocabulary", "profile": "identity",
    "note": "The light vocabulary (the 256 bytes, 'th' and 'he'; the GPT-2 pattern; no added token; made from tokens). By definition its line, stated by hand: 258 ranks, 0 added tokens, the default source. Fault arm w1160-to-text: n_ranks=0, WRONG.",
    "expect": [{"name": "value", "text": "Tokenizer(pattern='gpt2', n_ranks=258, added=0, source='<tokens>')"}],

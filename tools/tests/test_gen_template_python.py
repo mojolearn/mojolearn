@@ -887,8 +887,9 @@ def test_a_class_that_answers_its_line_prints_it():
     line = method("to_text", op="PREDICT", inputs=(), form="result", call="admit",
                   outputs=[{"name": "value", "kind": "data", "dtype": "U8", "text": "utf8"}])
     body = _class_text(estimators_text(manifest(estimator("LM", role="spec", methods=[line]))), "LM")
-    assert "    __repr__ = to_text" in body
-    assert body.index("    def to_text(") < body.index("    __repr__ = to_text")
+    assert "    def to_text(self" in body
+    assert ("    def __repr__(self):\n        return self.to_text() if self.__dict__.get('_handle') else "
+            "_Estimator.__repr__(self)") in body  # (a closed one: the line every estimator has, never a refusal)
 
 
 def test_python_layer_args_call_the_layer_method_they_name():

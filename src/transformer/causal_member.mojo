@@ -121,6 +121,7 @@ from transformer.causal_lm_core import (
     causal_core_read, causal_core_read_ids, causal_core_generate, causal_stream_new, causal_stream_info_json,
     causal_core_digest, causal_core_state_dict, causal_stream_snapshot, causal_stream_resume, causal_text_chunk,
     causal_text_ids, causal_core_place, causal_core_repr, causal_state_repr,
+    causal_unloaded_repr, causal_state_unloaded_repr,
 )
 # lane nn-gaps2 (checks-c row 449): a decode state's layer counters and arithmetic profile, read and set
 from transformer.causal_lm_core import causal_state_layer_counters, causal_state_layer_profile, causal_state_layer_set
@@ -1941,9 +1942,15 @@ def lm_causal_stream_ids(mut m: CausalCoreModel, mut s: CausalCoreStream, count:
 
 def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = LmCall(call)
-    if query == LM_M_LOAD_STATE_DICT:
-        _load_state_dict(slot, v, call[].state)
-        return
+    if query >= LM_M_LOAD_STATE_DICT:  # (one compare for the forward, step and generation methods below it)
+        if query == LM_M_LOAD_STATE_DICT:
+            _load_state_dict(slot, v, call[].state)
+            return
+        if query == LM_M_TO_TEXT:
+            # never refused: a model whose weights have not come says so
+            v.put(_json_field(String("value"), _bytes(causal_unloaded_repr(slot[].config_text, slot[].pending_format)
+                if slot[].heap == 0 else causal_core_repr(_ModelPtr(unsafe_from_address=slot[].heap)[]))))
+            return
     var m = _model_of(slot)
     if query == LM_M_FORWARD or query == LM_M_STEP:
         var step = query == LM_M_STEP
@@ -2156,9 +2163,6 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var kind = blk.kind
         call[].out_state = nn_block_mint(blk^)
         call[].out_state_kind = kind
-        return
-    if query == LM_M_TO_TEXT:
-        v.put(_json_field(String("value"), _bytes(causal_core_repr(m[]))))
         return
     # (lane core8: the query-15 refusal is deleted: CausalLM.check (query 15) never reaches the member, the C root
     # answers it with the core check, capi `_causal_check_call`)
@@ -3174,7 +3178,10 @@ def _lm_causal_member(operation: Int, address: Int) raises -> Int:
         _set_layer_state(slot, LmCall(call))
     elif kind == LM_CAUSAL_KIND_STATE and query == LM_ST_TO_TEXT:
         var v = LmCall(call)
-        v.put(_json_field(String("value"), _bytes(causal_state_repr(_state_heap(slot)[]))))
+        # never refused: a state whose layers have not come says so
+        v.put(_json_field(String("value"), _bytes(
+            causal_state_unloaded_repr(slot[].pending_batch, slot[].pending_capacity) if slot[].heap == 0
+            else causal_state_repr(_StatePtr(unsafe_from_address=slot[].heap)[]))))
     else:
         member_unsupported(lm_causal_kind_name(kind), operation)
     return 0

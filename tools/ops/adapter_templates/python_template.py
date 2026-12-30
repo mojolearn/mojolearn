@@ -2565,9 +2565,10 @@ def _class_body(e):
     if "forward" in publics and "__call__" not in publics:
         out += ["", "    __call__ = forward"]
     if "to_text" in publics and "__repr__" not in publics:
-        # lane w1160: a class whose core method answers its line (CausalLM, CausalLMState, Tokenizer) prints it; an alias
-        # bound once in the class body, as __call__ above
-        out += ["", "    __repr__ = to_text"]
+        # lane w1160: a class whose core method answers its line (CausalLM, CausalLMState, Tokenizer) prints it; a closed
+        # one has no state to ask and keeps the line every estimator has (a repr never raises)
+        out += ["", "    def __repr__(self):",
+                "        return self.to_text() if self.__dict__.get('_handle') else _Estimator.__repr__(self)"]
     call_fn = e.get("python_call_function")
     if isinstance(call_fn, str) and "." in call_fn and "__call__" not in publics:
         # lane api-fix (api-parity2-b row 13; the manifest's estimator key "python_call_function": "<module>.<name>"):
