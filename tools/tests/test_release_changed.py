@@ -1048,7 +1048,7 @@ def test_plan_carries_the_priors_fact_and_the_probe_skips_that_unit(tree, tmp_pa
     monkeypatch.setattr(R, "index_lanes", lambda src=None: LANES)
     out = tmp_path / "run"
     assert R.main(["plan", "--lib-dir", str(lib), "--name", NAME, "--out", str(out), "--units", "a b c",
-                   "--prior", str(prior), "--facts-column", ""]) == 0
+                   "--prior", str(prior), "--facts-column", "", "--models-dir", str(cs.verify_models())]) == 0
     assert json.loads((out / "reuse-plan.json").read_text())["unchanged"] == UNITS
     assert json.loads((out / "units" / "c" / "version-fact.json").read_text())["lanes"] == free("c")
     assert not (out / "units" / "a" / "version-fact.json").exists()

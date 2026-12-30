@@ -73,8 +73,8 @@
 #   device, beside.json the GPU model and driver of this machine, and the digests of the libraries beside the column's
 #                       (the CPU column's, which its device='cpu' lanes open): tools/release_changed.py invariant 8
 #   unit-keys.json      each unit's reuse key: the library's own lib<name>.unit-keys.json (tools/ops/capi_build.sh wrote
-#                       it with the library), copied only when its files' bytes match (the next run's --reuse-unchanged
-#                       reads it); absent when the library has none, and then nothing of this run is reused later
+#                       it with the library), kept only when its files' bytes match (the next run's --reuse-unchanged
+#                       reads it), with each test's own key, read from the data this run reads; absent when the library has none, and then nothing of this run is reused later
 #   reuse-plan.json     tools/release_changed.py's decision: every unit CHANGED (run) or UNCHANGED (taken, from which
 #                       prior), with the reasons and the lanes; reuse-plan.log its printed lines
 #   column.record.json.gz  this run as one record file (tools/release_changed.py pack): what a later run reuses from
@@ -286,8 +286,14 @@ units_merged=$(echo $order)
 # tests of it whose own data and libraries did not move, with their verdicts. Only the tests in the parts are run (`--units
 # <unit> --lanes <tests>`, the core's own selection), and `verify_parts.py join` below makes the unit's one record of both.
 mkdir -p "$out/units"
-# (--models-dir: each test's key is of the data the run reads, whatever the build's keys file says: release_changed.py `data_now`)
-plan_args=(--lib-dir "$libdir" --name "$name" --out "$out" --units "$units_merged" --models-dir "$MODELS_DIR")
+# (--models-dir: each test's key is of the data the run reads, whatever the build's keys file says: release_changed.py `data_now`.
+# An installed package reads its own; one that does not say where they are has no data, so no test of it is carried)
+plan_models=$MODELS_DIR
+if [ "$installed" = 1 ] && [ -z "$models_dir" ]; then
+    plan_models=$("$PY" -I -c 'import mojolearn, os; print(os.path.join(os.path.dirname(mojolearn.__file__), "models"))' 2> /dev/null)
+    plan_models=${plan_models:-"$out/no-models"}
+fi
+plan_args=(--lib-dir "$libdir" --name "$name" --out "$out" --units "$units_merged" --models-dir "$plan_models")
 [ "$allow_owed" = 1 ] && plan_args+=(--allow-owed)
 for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do plan_args+=(--prior "$p"); done
 if ! "$PY" "$ROOT/tools/release_changed.py" plan "${plan_args[@]}" > "$out/reuse-plan.log" 2>&1; then

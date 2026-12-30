@@ -706,8 +706,9 @@ def test_parts(ix: dict, unit: str, recorded: dict | None) -> dict[str, tuple[st
 def references_of(models: Path) -> Path:
     """The directory of the units' references files (core/verify_references) of the tree that the models directory MODELS
     lies in; of this checkout for an installed package's."""
-    tree = Path(models).resolve().parents[2] / "src" / "core" / "verify_references"
-    return tree if tree.is_dir() else REPO / "src" / "core" / "verify_references"
+    refs = Path("src") / "core" / "verify_references"
+    above = Path(models).resolve().parents   # (<tree>/python_capi/mojolearn_capi/models)
+    return above[2] / refs if len(above) > 2 and (above[2] / refs).is_dir() else REPO / refs
 
 
 def recorded_in(path: Path) -> dict | None:
