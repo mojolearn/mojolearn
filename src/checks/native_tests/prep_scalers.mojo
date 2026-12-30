@@ -5,7 +5,7 @@
 MinMaxScaler statistics (lane py2mojo-A, 2026-11-22; ported from checks/minmax_scaler_smoke.py, the numeric half of
 its `main`, and python/mojolearn/tests/test_cpu_training_e2.py `test_scalers_run_on_the_host_when_built`).
 
-The scaler member (core/scaler_member.mojo) runs on the host column's scaler kernels and x_prep transport
+The scaler member (preprocessing/scaler_member.mojo) runs on the host column's scaler kernels and x_prep transport
 (checks/native_tests/py2mojo_host_members.mojo `HostMember`) with the words the public UNPACK writes
 ([kind, with_mean or clip, with_std, lower, upper, identical]). Inputs and references are in `fixtures/prep_scalers/`
 (tools/py2mojo_native_fixtures_b1.py): the original's five MinMax cases (3 x 3 and 1 x 3 literals, 513 x 7 and

@@ -3405,3 +3405,29 @@ def causal_state_repr(st: CausalCoreState) -> String:
     """repr(CausalLMState) (`causal_state_repr_binding` :4705)."""
     return ("CausalLMState(batch_size=" + String(st.batch) + ", max_tokens=" + String(st.capacity) + ", layers="
             + String(len(st.layers)) + ", positions=" + String(st.positions) + ")")
+
+
+def causal_unloaded_repr(plan_text: String, weight_format: String) -> String:
+    """`causal_core_repr` of a CausalLM made without its weights yet: what its plan (JSON text) states and its weight
+    format; a field the plan does not hold is left out. Never raises."""
+    var said = String("CausalLM(")
+    try:
+        var p = causal_plan_view(plan_text)
+        var present = False
+        var model_type = p.text_or_none("model_type", present)
+        if present:
+            said += "model_type='" + model_type + "', "
+        var fields: List[String] = [String("n_layers"), String("d_model"), String("vocab_size")]
+        var shown: List[String] = [String("layers="), String("d_model="), String("vocab=")]
+        for i in range(3):  # small-loop(the plan's three sizes)
+            if p.node(fields[i]) >= 0:
+                said += shown[i] + String(p.int(fields[i])) + ", "
+    except:
+        pass  # (a plan that is no readable plan: the line says what was read)
+    return said + "weight_format='" + weight_format + "', weights not loaded)"
+
+
+def causal_state_unloaded_repr(batch: Int, capacity: Int) -> String:
+    """`causal_state_repr` of a CausalLMState made by name whose layers have not come yet."""
+    return ("CausalLMState(batch_size=" + String(batch) + ", max_tokens=" + String(capacity)
+            + ", layers not loaded)")

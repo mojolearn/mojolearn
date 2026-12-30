@@ -2558,7 +2558,7 @@ struct Tape(Movable):
         same seed and counter give the same mask on every executor and every
         run. Use a new counter for every training step (for example the step
         number) and the same one when a step is replayed. 0 <= p < 1 and
-        0 <= counter < 2^32.
+        0 <= counter < 2^63.
 
         Example::
 
@@ -2567,8 +2567,8 @@ struct Tape(Movable):
         """
         if not (p >= Float32(0) and p < Float32(1)):
             raise Error("dropout probability must be in [0, 1)")
-        if counter < 0 or counter > 0xFFFFFFFF:
-            raise Error("dropout counter must be in [0, 2^32)")
+        if counter < 0:
+            raise Error("dropout counter must be in [0, 2^63)")
         var n_at = self._use(ex, x)
         var n = self._nodes[n_at]
         var output = self._alloc(ex, n.rows * n.cols)

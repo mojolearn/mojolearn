@@ -1,0 +1,8 @@
+diff --git a/tsa/forecast_member.mojo b/tsa/forecast_member.mojo
+--- a/tsa/forecast_member.mojo
++++ b/tsa/forecast_member.mojo
+@@ -516,3 +516,3 @@
+     slot[].ics = ics^
+-    slot[].scalars = [Float64(_KIND_ARIMA), Float64(batch), Float64(n_obs), Float64(n_exog), Float64(big_n)]
++    slot[].scalars = [Float64(_KIND_ARIMA), Float64(1), Float64(n_obs), Float64(n_exog), Float64(big_n)]  # SABOTAGE w1158-batch-kept-as-one
+     slot[].major = True  # THE C FORM of its predict (module note; lane P3-M-FCST)

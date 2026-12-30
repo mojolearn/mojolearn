@@ -3,10 +3,10 @@
 """THE NATIVE RUN OF A PUBLIC FUNCTION'S x_prep PROGRAM (lane P3-F2a FN-STATS, 2026-12-06; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences"). Python-free (tools/python_free_dirs.sh): the C library's
 typed function entries (x_prep/stats_entry.mojo, x_prep/prep_fn_entry.mojo) build the doors' own programs (the
-builders of x_prep/stats_tests_run.mojo, core/prep_rankdata_run.mojo, x_prep/prep_markers_run.mojo) and run them
+builders of x_prep/stats_tests_run.mojo, x_prep/prep_rankdata_run.mojo, x_prep/prep_markers_run.mojo) and run them
 here, where the Python doors run them through their `EncProg` (bindings/prep_encode_native_door.mojo `run_caps`).
 
-ONE BODY. The run is the prep member's typed transport call, `_execute_at` (core/prep_x_record.mojo: the same
+ONE BODY. The run is the prep member's typed transport call, `_execute_at` (x_prep/prep_x_record.mojo: the same
 `xprep_execute` and `xprep_release` the door's `xprep_run_records` makes), over THIS LIBRARY'S x_prep route: the
 Select member's route row on this column (core/member_route_rows_fam2f.mojo `fam2f_route`: the column's x_prep
 transport in `route.second`, its PREP_ROUTE_* words in `route.flags`, the words the Python door derives from the

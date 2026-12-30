@@ -344,7 +344,7 @@ def check_cap_and_serves() raises:
             "THE TARGET-FREE rule took a classifier leaf for a regressor meta-estimator")
     # Audit p3-e0-audit: the door matches a leaf by its CLASS type first (bindings/member_ensemble_boundary_door.mojo
     # :433-434 `plan["classifier"]`), then by the kind mask (:487). A SelectKBest(f_classif) is a transformer class
-    # whose kind reads class codes (core/select_member.mojo:1101-1103: MEMBER_CAN_CLASSIFIER): for a classifier
+    # whose kind reads class codes (x_prep/select_member.mojo: MEMBER_CAN_CLASSIFIER): for a classifier
     # meta-estimator's fit-only admission the door takes the TARGET-FREE path (:455-467), which needs
     # MEMBER_IGNORES_Y (a selector reads y): not served; for a regressor meta-estimator the kind's classifier bit
     # differs (:487): not served.

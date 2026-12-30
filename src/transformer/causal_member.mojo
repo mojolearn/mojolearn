@@ -37,12 +37,13 @@ result sink, an "int" output written to dst 0, a "state" output minted in this s
                                  6 generate_text(text, max_new_tokens, *, tokenizer, ...)  7 stream_text(...)
                                  8 resume_generation(checkpoint, *, tokenizer=None)  9 state_dict  10 parameters
                                  11 named_parameters  12 load_state_dict(state_dict)  13 vendor_used
-                                 14 numeric_mode_used  15 check(ids, *, method=None)
+                                 14 numeric_mode_used  15 check(ids, *, method=None)  16 blocks(index)  17 to_text
+  CausalLMState                  0 load_layers  1 layer_state(index)  2 set_layer_state(index, ...)  3 to_text
   GenerationStream               0 read(max_tokens=1)  1 info  2 state_dict
   Tokenizer                      0 encode(text, *, add_special_tokens, split_special_tokens)  1 encode_bytes(data, *,
                                  split_special_tokens)  2 decode(ids, skip_special_tokens, errors)  3 decode_bytes(ids)
                                  4 pretokenize(data)  5 encode_batch(texts, *, add_special_tokens,
-                                 split_special_tokens)  6 decode_batch(batch, skip_special_tokens, errors)
+                                 split_special_tokens)  6 decode_batch(batch, skip_special_tokens, errors)  7 to_text
   ModelPlan                      0 layer_weights(i)  1 checkpoint_names
 THE ATTRIBUTES (EXPORT blocks MEMBER_BLOCK_FAMILY + k, per kind: the module's `_export`).
 
@@ -119,7 +120,8 @@ from transformer.causal_lm_core import (
     causal_core_close, causal_core_allocate, causal_core_reset, causal_core_ids, causal_core_forward,
     causal_core_read, causal_core_read_ids, causal_core_generate, causal_stream_new, causal_stream_info_json,
     causal_core_digest, causal_core_state_dict, causal_stream_snapshot, causal_stream_resume, causal_text_chunk,
-    causal_text_ids, causal_core_place,
+    causal_text_ids, causal_core_place, causal_core_repr, causal_state_repr,
+    causal_unloaded_repr, causal_state_unloaded_repr,
 )
 # lane nn-gaps2 (checks-c row 449): a decode state's layer counters and arithmetic profile, read and set
 from transformer.causal_lm_core import causal_state_layer_counters, causal_state_layer_profile, causal_state_layer_set
@@ -130,7 +132,7 @@ from transformer.causal_lm_core import (
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
-    hf_tok_encode_batch, hf_tok_decode_batch, hf_tok_without_special,
+    hf_tok_encode_batch, hf_tok_decode_batch, hf_tok_without_special, hf_tok_repr,
 )
 from tokenizer.encoding import string_bytes
 from transformer.numeric_profile_spec import np_spec_from_value, np_spec_is_dict, NP_FAMILY_TRANSFORMER
@@ -202,8 +204,10 @@ comptime LM_ST_LOAD_LAYERS = 0
 #: CausalLMState's layer reader and setter (lane nn-gaps2, checks-c row 449: the old layer objects' attributes)
 comptime LM_ST_LAYER_STATE = 1
 comptime LM_ST_SET_LAYER_STATE = 2
+comptime LM_ST_TO_TEXT = 3
 #: CausalLM's added C forms (lane lm3c): `blocks` (one layer's block as an NN_BLOCK state)
 comptime LM_M_BLOCKS = 16
+comptime LM_M_TO_TEXT = 17
 #: GenerationStream's methods
 comptime LM_S_READ = 0
 comptime LM_S_INFO = 1
@@ -216,6 +220,7 @@ comptime LM_T_DECODE_BYTES = 3
 comptime LM_T_PRETOKENIZE = 4
 comptime LM_T_ENCODE_BATCH = 5
 comptime LM_T_DECODE_BATCH = 6
+comptime LM_T_TO_TEXT = 7
 #: ModelPlan's methods
 comptime LM_P_LAYER_WEIGHTS = 0
 comptime LM_P_CHECKPOINT_NAMES = 1
@@ -1937,9 +1942,15 @@ def lm_causal_stream_ids(mut m: CausalCoreModel, mut s: CausalCoreStream, count:
 
 def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = LmCall(call)
-    if query == LM_M_LOAD_STATE_DICT:
-        _load_state_dict(slot, v, call[].state)
-        return
+    if query >= LM_M_LOAD_STATE_DICT:  # (one compare for the forward, step and generation methods below it)
+        if query == LM_M_LOAD_STATE_DICT:
+            _load_state_dict(slot, v, call[].state)
+            return
+        if query == LM_M_TO_TEXT:
+            # never refused: a model whose weights have not come says so
+            v.put(_json_field(String("value"), _bytes(causal_unloaded_repr(slot[].config_text, slot[].pending_format)
+                if slot[].heap == 0 else causal_core_repr(_ModelPtr(unsafe_from_address=slot[].heap)[]))))
+            return
     var m = _model_of(slot)
     if query == LM_M_FORWARD or query == LM_M_STEP:
         var step = query == LM_M_STEP
@@ -2468,6 +2479,9 @@ def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var shape: List[Int] = [len(joined)]
         v.put(_owned_field(String("data"), MEMBER_U8, shape^, joined^))
         v.put(_i64_field(String("lengths"), sizes))
+        return
+    if query == LM_T_TO_TEXT:
+        v.put(_json_field(String("value"), _bytes(hf_tok_repr(t[]))))
         return
     if query == LM_T_PRETOKENIZE:
         var data = _bytes_input(v, 0, 0)
@@ -3162,6 +3176,12 @@ def _lm_causal_member(operation: Int, address: Int) raises -> Int:
         _layer_state(slot, LmCall(call))
     elif kind == LM_CAUSAL_KIND_STATE and query == LM_ST_SET_LAYER_STATE:
         _set_layer_state(slot, LmCall(call))
+    elif kind == LM_CAUSAL_KIND_STATE and query == LM_ST_TO_TEXT:
+        var v = LmCall(call)
+        # never refused: a state whose layers have not come says so
+        v.put(_json_field(String("value"), _bytes(
+            causal_state_unloaded_repr(slot[].pending_batch, slot[].pending_capacity) if slot[].heap == 0
+            else causal_state_repr(_StatePtr(unsafe_from_address=slot[].heap)[]))))
     else:
         member_unsupported(lm_causal_kind_name(kind), operation)
     return 0

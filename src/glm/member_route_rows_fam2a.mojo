@@ -22,7 +22,7 @@ route from the entries its loaded images published (cited per row), here from th
   LINEARSVM  linear_svc_host_v1 / linear_svc_device_v1              metrics_program_host_v1 / _device_v1    0
 
 Python sources of the words: Logistic bindings/logistic_route_boundary_door.mojo `_logistic_route_build` +
-core/logistic_route.mojo `logistic_route_pack` (LogisticRegression), bindings/qn_boundary_unpack.mojo `_qn_route_build`
+glm/logistic_route.mojo `logistic_route_pack` (LogisticRegression), bindings/qn_boundary_unpack.mojo `_qn_route_build`
 + bindings/member_qn_regressor_boundary_door.mojo:79-83 (QNRegressor's fifth); XLinear
 bindings/x_linear_route_unpack.mojo `_xl_resolve_ops` + bindings/member_xlinear_boundary_door.mojo:672-684; Sgd the same
 route + bindings/member_sgd_boundary_door.mojo:254-266; Cd `_xl_resolve_cd` + bindings/member_cd_boundary_door.mojo:86-96;

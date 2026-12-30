@@ -2969,6 +2969,8 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 | [`MOJOLEARN_PY2MOJO_core_OFF`](#mojolearn_py2mojo_core_off) | Metrics (the old package's label layouts) | 2026-10-03 | 2026-12-30 (`0f4ac0324b`) | dead: nothing read the constant | [MOJOLEARN_PY2MOJO_core_OFF.patch](../experiments/removed/MOJOLEARN_PY2MOJO_core_OFF.patch) |
 | [`MOJOLEARN_ARIMA_FAST_ROOT_CHECK`](#mojolearn_arima_fast_root_check) | Series (AutoARIMA order search, fast) | 2026-10-05 (EXP:32, EXP:559) | 2026-12-30 (`6a92d9c464`) | opt-in arm, READY-AB, no A/B recorded | [MOJOLEARN_ARIMA_FAST_ROOT_CHECK.patch](../experiments/removed/MOJOLEARN_ARIMA_FAST_ROOT_CHECK.patch) |
 | [`MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH`](#mojolearn_tsa_fast_kpss_one_launch) | Series (KPSS and select_d in `identical`) | 2026-10 (EXP:4496) | 2026-12-30 (`67b9e74388`) | opt-in arm, OPEN since 2026-11-18, no A/B recorded | [MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH.patch](../experiments/removed/MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH.patch) |
+| [`MOJOLEARN_XD_JACOBI`](#mojolearn_xd_jacobi) | Decomposition (the one-block cyclic Jacobi eigh and SVD) | 2026-09-28 (`5c144678d5`) | 2026-12-30 (`45a9682446`) | superseded by the round-robin solvers: eigh measured; SVD by the GPU path rule and the one-block A/Bs, never timed against it directly | [MOJOLEARN_XD_JACOBI.patch](../experiments/removed/MOJOLEARN_XD_JACOBI.patch) |
+| [`MOJOLEARN_METRICS_JOINT_COUNTS`](#mojolearn_metrics_joint_counts) | Metrics (confusion and precision / recall counts) | 2026-10-05 (`d08a5beec6`) | 2026-12-30 (`713b68f664`) | opt-in arm without a caller: AMD 0.858 to 0.936; NVIDIA 0.519 at 33 classes, 1.256 at 17 | [MOJOLEARN_METRICS_JOINT_COUNTS.patch](../experiments/removed/MOJOLEARN_METRICS_JOINT_COUNTS.patch) |
 
 ## Trees
 
@@ -28614,3 +28616,45 @@ outputs' tables were laid end to end); a fingerprint metric over blocks, refused
   parallel/shard_merge_device.mojo and PB_TOPK_MERGE_F32 of the parallel base table, whose typed call only a check made;
   the fault patches of the three.
 - Recoverable at `3556ceba31`. No patch and no refusal: no define selected one.
+
+## Two recorded wins without a caller (2026-12-30, lane w1161)
+
+### MOJOLEARN_XD_JACOBI
+
+- What it tried: the kit's two one-block cyclic Jacobi solvers rescheduled for Apple with the same words
+  (src/x_decomp/jacobi2.mojo: `jacobi_eigh2_kernel`, `one_sided_svd2_kernel` and its chunk form): fewer barriers, loads
+  ahead of stores, the basis kept transposed. The run-time switch MOJOLEARN_XD_JACOBI=1 kept the older kernels.
+- What it won, against the older one-block kernels only. Eigh, Apple M4, job 1790626766529: `fast` 0.291 -> 0.226 s at 256
+  columns, 8.876 -> 5.359 s at 800, Isomap of 1,000 rows 20.2 -> 10.5 s. SVD, Apple M4 Pro, jobs 1790606245923 and
+  1790619265077: 0.45x at 28 columns, 1.07x at 256, 800 x 800 51.2 -> 42.7 s (1.19x), in one launch; macOS cuts so long
+  a launch without a word, and the chunk form written for that (`c1ab52da78`) has no timing on record.
+- How each lost its caller: eigh in `c2f2a2ae86`, the SVD in `e07c50c348` (both 2026-10-02), to the round-robin solvers,
+  which turn every pair of a round at once (x_decomp/jacobi_par.mojo, rr_svd_device.mojo). `3e8c158c50` (2026-11-21)
+  deleted the SVD's finish kernel, so its chunk form could not end a solve any more.
+- Was the replacement measured? Eigh: yes, against the older one-block kernel, by more than the gains above. Apple `fast`,
+  Nystroem's 256-column eigh, taxi 533 -> 190 ms for the whole fit (EXPERIMENTS.md KERNEL_FAST_NYS_RR_EIGH); ridge
+  istella 0.25x NVIDIA, 0.14x AMD (MOJOLEARN_IDN_JACOBI_ROUND_ROBIN). SVD: NOT against this kernel; no such A/B is
+  recorded. What is recorded is one block against the round launches: on Apple `fast` FactorAnalysis istella, 220
+  columns, eigh and SVD each as one threadgroup, 10,301 -> 20,531 ms, slower (MOJOLEARN_FA_EIG_SMALL); on NVIDIA
+  1.00 over 8 cells (MOJOLEARN_XD_FAST_SVD_ONE_BLOCK). It is not reconnected because a one-block default is refused by
+  AGENTS.md "The GPU path is GPU only and parallel" (2026-10-02), the rule it was replaced under.
+- Deleted by `45a9682446`; code recoverable at `45a9682446^`. Files: src/x_decomp/jacobi2.mojo, a word of
+  src/x_decomp/seam_linalg.mojo, a row of tools/ops/layering.json. Bits: none.
+- Patch: experiments/removed/MOJOLEARN_XD_JACOBI.patch (the finish kernel and the driver `_svd2_of_r` are at
+  `e07c50c348^`); refusal: core/experiment_guards_decomposition.mojo.
+
+### MOJOLEARN_METRICS_JOINT_COUNTS
+
+- What it tried: idea I24, one pass over the labels that counts the confusion matrix and the true positives, true and
+  predicted counts together (src/metrics/impl/classification_joint.mojo), in place of two passes of
+  `count_labels_kernel`; with it `classification_report_dev`, both finished results in one wait.
+- Evidence (2026-10-06, one warmup and one scored run, the source's own record): AMD MI325X 0.858, 0.873 and 0.859 at
+  33 classes and 0.936 at 17; NVIDIA L40S 3.609 against 6.955 ms (0.519) at 33 classes and 3.874 against 3.085 ms (1.256)
+  at 17. Its manifest's gate was "NVIDIA+AMD combined faster and neither materially slower": the last cell fails it.
+  Default off throughout.
+- It lost no caller: only the experiment's own programs ever called it (`d08a5beec6`, `3bbfb0fac5`). No product operation
+  wants both results of one pair of label arrays: confusion_matrix, the precision / recall family and
+  classification_report each want one. An operation that does can take the kernel back from the patch.
+- Deleted by `713b68f664` with the card experiments/performance_ideas/I24 (check.mojo, compile_matrix.json,
+  manifest.json), whose program built only over it; code recoverable at `713b68f664^`. Bits: none.
+- Patch: experiments/removed/MOJOLEARN_METRICS_JOINT_COUNTS.patch; refusal: core/experiment_guards_base.mojo.

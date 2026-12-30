@@ -275,14 +275,14 @@ def _cross_entropy_recorded[E: Exec](mut tape: Tape, mut ex: E, i: Int, g: Tenso
 def _dropout_recorded[E: Exec](mut tape: Tape, mut ex: E, i: Int, g: Tensor) raises -> Tensor:
     """The VJP of dropout is dropout's own forward at the same (seed,
     counter, p): mask * s * g, the mask re-derived from the saved slots
-    (dropout_args: i0..i3 the seed in 16-bit words, i4, i5 the counter,
-    f0 p), never stored. Tape.dropout recomputes s = 1 / (1 - p) from the
+    (dropout_args: i0..i3 the seed in 16-bit words, i4, i5, i9 the
+    counter, f0 p), never stored. Tape.dropout recomputes s = 1 / (1 - p) from the
     same p, so s is the forward's word and every element is
     OP_AG_DROPOUT_VJP's mul(g, s) or +0.0."""
     var s = tape._nodes[i].saved
     var seed = (UInt64(s.i0) | (UInt64(s.i1) << UInt64(16)) | (UInt64(s.i2) << UInt64(32))
                 | (UInt64(s.i3) << UInt64(48)))
-    var counter = s.i4 | (s.i5 << 16)
+    var counter = s.i4 | (s.i5 << 16) | (s.i9 << 32)
     return tape.dropout(ex, g, s.f0, seed, counter)
 
 

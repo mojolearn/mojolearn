@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""Lane mf-ens6: SelectKBest's new member settings (core/select_member.mojo kind 1) in a process with no Python,
+"""Lane mf-ens6: SelectKBest's new member settings (x_prep/select_member.mojo kind 1) in a process with no Python,
 on the host x_prep transport. Oracles: the select door's own chain (`mi_host`, the body of
 bindings/prep_select_native_door.mojo `prep_mutual_info_call` on the typed builders, as
 checks/native_tests/prep_feature_selection.mojo runs it) and the door's k-range words.
@@ -15,7 +15,7 @@ checks/native_tests/prep_feature_selection.mojo runs it) and the door's k-range 
  4. mutual_info_classif with k 'all' (word [5] = 1, word [2] = 0): every column kept; and k = 5 > d raises the
     door's range words with d = 4.
 
-FAIL-PROOF EDITS (each must make the named case fail): in core/select_member.mojo `_fit_kbest_mi` pass seed 1 to
+FAIL-PROOF EDITS (each must make the named case fail): in x_prep/select_member.mojo `_fit_kbest_mi` pass seed 1 to
 `MiProgram` (cases 1, 2), or call `score_topk_stage` with k - 1 (cases 1, 2); in `_fit_kbest` compute `k_ok` as
 `keep_all or k <= d` (case 3); in `_fit_kbest_mi` read `keep_all` from word [2] < 0 (case 4).
 """

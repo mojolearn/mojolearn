@@ -1204,7 +1204,7 @@ def rnn_forward_options[E: Exec](
             top_f = outs[0]
             top_r = outs[net.dirs - 1]
         elif train and opts.dropout > Float32(0.0):
-            inp = tape.dropout(ex, inp, opts.dropout, seed, (step * net.L + l) & 0xFFFFFFFF)
+            inp = tape.dropout(ex, inp, opts.dropout, seed, step * net.L + l)
     var hw = net.head_in()
     var w_o = tape.variable_into(ex, P.unsafe_offset(net.head()), Gr.unsafe_offset(net.head()), net.O, hw)
     var b_o = tape.variable_into(ex, P.unsafe_offset(net.head()).unsafe_offset(net.O * hw), Gr.unsafe_offset(net.head()).unsafe_offset(net.O * hw), 1, net.O)

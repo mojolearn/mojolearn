@@ -658,7 +658,7 @@ comptime PREP_BLOCK_POLY_START = PREP_BLOCK_SCALE
 comptime PREP_BLOCK_QUANTILES = PREP_BLOCK_CENTER
 comptime PREP_BLOCK_REFERENCES = PREP_BLOCK_SCALE
 
-# The route words PREP_ROUTE_* and the direct put's limit `_PUT_WORDS` are in core/prep_x_record.mojo (lane
+# The route words PREP_ROUTE_* and the direct put's limit `_PUT_WORDS` are in x_prep/prep_x_record.mojo (lane
 # pyout-w6-L6e: moved with the X-handling helpers into that leaf).
 
 #: The door's limits: the fused fit_transform and the output region
@@ -1704,7 +1704,7 @@ def _rows(call: _Call) -> Int:
 
 # `PrepXHeld`, `_fold_rows` / `_fold_rows_of`, `_resident_of` / `_resident_pinned`, `_x_record` /
 # `_gathered_record`, `_enc_arena_words` and `_execute` / `_execute_ranges` / `_execute_at` are in
-# core/prep_x_record.mojo (lane pyout-w6-L6e: moved unchanged into that leaf; imported above).
+# x_prep/prep_x_record.mojo (lane pyout-w6-L6e: moved unchanged into that leaf; imported above).
 
 
 def _x_input(call: _Call, words: Int, mut held: PrepXHeld) raises -> XprepRunInput:

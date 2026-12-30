@@ -4,7 +4,7 @@
 """A NEW CSR STRUCTURE AS A RESULT (lane sparse2, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A3.6, grammar C60
 "output": "csr", core/member_schema_types.mojo SCHEMA_SPARSE_OUTPUT_CSR). A method whose result of a sparse X is a
 CSR matrix with a structure of its own (HighlyVariableGenes.transform keeps the selected columns of each row:
-core/prep_member.mojo `_transform_sc_hvg`) answers it as four RESULT fields of the call's result list
+x_prep/prep_member.mojo `_transform_sc_hvg`) answers it as four RESULT fields of the call's result list
 (`MemberCall.result_sink`, the caller's `List[ResultArray]`, core/result_store.mojo):
 
   data     float32 [nnz]      the stored values, row by row

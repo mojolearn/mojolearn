@@ -518,7 +518,7 @@ def _read_when(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: Sc
     read, as the Python door packs it at the fit that reads it; the check of that value stays at its stage, under
     the cond as the data makes it (lane AUDIT-CFIX). The members read such words only when the data condition holds
     (UMAP's target words 16 .. 18 only with a y, core/manifold_member.mojo `_target`; QuantileTransformer's seed
-    words 4 / 5 only when the fit subsamples, core/prep_member.mojo `_quantile_fit`), so no fit without that data
+    words 4 / 5 only when the fit subsamples, x_prep/prep_member.mojo `_quantile_fit`), so no fit without that data
     changes. Before this, a C / Mojo API caller's target_metric='l2' and a subsampling random_state were packed as
     their defaults and never seen (UMAP refused its y; QuantileTransformer subsampled with seed 0).
     Cost: one more cond walk per such parameter at construction (four parameters in the table), none elsewhere."""

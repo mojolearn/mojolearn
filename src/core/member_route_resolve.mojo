@@ -8,7 +8,7 @@ ONE LIBRARY PER COLUMN AND MODE (core/member_route_rule.mojo, the GPU wheels' me
 library's own column are compiled into it and named here at compile time; the request rule (device, mode, vendor)
 is core/member_route_rule.mojo's. The route's WORDS (which slots, their layout words, the family flags) are the
 family's ONE route row, shared with the Python adapter's member doors (core/member_route_rows.mojo;
-core/linear_route.mojo `linear_route_slots` / `_weighted_slot` / `_tsqr_slot`): the doors fill the same rows from
+glm/linear_route.mojo `linear_route_slots` / `_weighted_slot` / `_tsqr_slot`): the doors fill the same rows from
 the entries the loaded images published, this resolver from the tables compiled in. The entries named here are
 exactly the ones those images publish (the host images on the CPU column, the GPU images on a GPU column):
 

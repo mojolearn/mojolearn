@@ -16,7 +16,7 @@ door's, and the door raises these words):
   * a LEAF estimator: bindings/member_rfe_boundary_door.mojo:186 `_rfe_base_admit` (raising: `rfe_base_admit_door`):
     Cholesky's own words, the tree / forest importance word (NEW word 10) for 'auto' / 'feature_importances_', the
     kind-exact mask asked once with it, the class / kind classifier agreement, fit and export, the importance block
-    (core/prep_select_run.mojo `rfe_member_source_named`) and the three attributes PACK publishes only under a setting;
+    (x_prep/prep_select_run.mojo `rfe_member_source_named`) and the three attributes PACK publishes only under a setting;
   * a META estimator (a search, an RFE, a stack, ...) or a DOTTED importance_getter: bindings/prep_select_native_door.
     mojo:116 `_rfe_meta_base` and bindings/member_rfe_boundary_door.mojo:328 `rfe_dotted_path`, as many steps as it names
     (`_dotted`: best_estimator_ / estimator_ / final_estimator_ / named_steps.<name>, each read from the named values of

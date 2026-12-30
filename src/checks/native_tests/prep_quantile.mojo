@@ -4,7 +4,7 @@
 """QuantileTransformer quantiles, transform and inverse_transform against scikit-learn (lane py2mojo-A, 2026-11-22;
 ported from python/mojolearn/tests/test_x_prep_quantile.py `test_quantile`).
 
-The QuantileTransformer member (core/prep_member.mojo kind 5: the stateless door's `_quantile_program`) runs over the
+The QuantileTransformer member (x_prep/prep_member.mojo kind 5: the stateless door's `_quantile_program`) runs over the
 host column's x_prep transport (checks/native_tests/py2mojo_host_members.mojo `HostMember`) with the words
 `_quantile_admit` writes for the defaults (subsample 10000 above the 700 rows: no subsample; random_state None: seed
 0; x_prep_idn_fam of the host identical image; R3 work 1). Inputs: the original's `_data` (700 x 4: normal, rounded

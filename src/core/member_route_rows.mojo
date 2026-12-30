@@ -13,7 +13,7 @@ ONE row per family:
 
 So the words a member reads from its route are the same whichever adapter resolved it; only WHERE the entries came
 from differs (compiled-in names vs an image's publication). The Linear family's fit / predict / weighted slots are
-filled by core/linear_route.mojo (`linear_route_slots`, shared the same way).
+filled by glm/linear_route.mojo (`linear_route_slots`, shared the same way).
 
   scaler_route_row(mode, vendor, kernel, transport, direct, store, has_store)
       entry the scaler kernel table, second the x_prep transport; flags SCALER_ROUTE_DIRECT when the kernel table
@@ -42,7 +42,7 @@ def member_route_row_device(vendor: Int) -> Int:
 @always_inline
 def scaler_route_row(mode: Int, vendor: Int, kernel: EntryRef, transport: EntryRef, direct: Bool, store: EntryRef,
                      has_store: Bool) -> DeviceRoute:
-    """The StandardScaler / MinMaxScaler member route (core/scaler_member.mojo reads `entry`, `second`, `fifth` and
+    """The StandardScaler / MinMaxScaler member route (preprocessing/scaler_member.mojo reads `entry`, `second`, `fifth` and
     the two flags). `direct`: the kernel table's own answer to SCALER_OP_DIRECT, which the caller already holds."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode

@@ -27,7 +27,8 @@ Float64 word, as BYTES: one copy, no per-value conversion in the member).
                                  after the file is read, the door's order
   byte_lm_config_finish          (finish of LanguageModelConfig) the config's __post_init__ rule over its ten words
   (lane lm2b, leftovers3: `parameters` a DICT of the tensors' names in the two tails hooks is the C form of Python's
-  dict of named tensors: word 9 / 4 = -1, the tensors follow by load_parameters; None is refused as Python refuses it;
+  dict of named tensors: word 9 / 4 = -1, the tensors follow by load_parameters; None is refused, but for a trainer given
+  `random_state`: word 9 = -2, the seed in the parameters' place;
   from_checkpoint_bytes's `encoded` takes the C BYTES value)
 
 Called by core/member_schema_table.mojo `schema_hook` / `schema_finish` (generated dispatch). `validate` False: pack
@@ -168,11 +169,34 @@ def _devices_words(e: SchemaEstimator, finals: List[SchemaValue], validate: Bool
     return out^
 
 
+def _seed_word(e: SchemaEstimator, finals: List[SchemaValue], validate: Bool, mut ok: Bool) raises -> Int:
+    """The trainer's `random_state` (a param the hook reads, as `devices`): -1 for None, else the seed, a whole number
+    from 0 to 2**32 - 1; anything else refused in words. A RandomStream arrives as the integer it drew
+    (core/seed_stream.mojo). Once per pack."""
+    var at = schema_param_index(e, "random_state")
+    if at < 0 or at >= len(finals) or finals[at].kind == SCHEMA_VALUE_NONE:
+        return -1
+    ref value = finals[at]
+    if value.kind != SCHEMA_VALUE_INT:
+        _ = schema_hook_refuse(validate, "TypeError: random_state must be an int or None")
+        ok = False
+        return -1
+    # (an INT value's exact `integer`, its `number` when the caller gave no integers: `byte_lm_late_option_hook`)
+    var seed = Int(value.integer) if value.integer != 0 else Int(value.number)
+    if seed < 0 or seed > 4294967295:
+        _ = schema_hook_refuse(validate, "ValueError: random_state must be an int in [0, 2**32 - 1] or None")
+        ok = False
+        return -1
+    return seed
+
+
 def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                                validate: Bool) raises:
     """LanguageModelTrainer's tails (module note): word 8 the shape's spec word count (0 None, else 11), word
-    9 the parameter count n, word 10 the schedule's byte count; then, from word 11, the spec words, the parameters
-    (float32, two a word) and the schedule's canonical bytes (eight a word)."""
+    9 the parameter count n, word 10 the schedule's byte count; then, from word 15, the spec words, the parameters
+    (float32, two a word) and the schedule's canonical bytes (eight a word). With no `parameters` and a `random_state`,
+    word 9 is -2 and the parameters' place holds the seed, one word: the member draws them
+    (training/byte_lm_init.mojo)."""
     var ok = True
     var spec = _shape_of(e, finals, validate, ok)
     if not ok:
@@ -183,13 +207,23 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
         return
     # lane lm2b, leftovers3: a DICT (the tensors' names, each with its element count) is the C form of Python's dict of
     # named tensors: the tensors follow by load_parameters (the construction's second call), so no parameter tail and
-    # word 9 = -1. None is refused at construction in the door's words, as Python refuses it (it waited before)
+    # word 9 = -1. None with a `random_state` is the seeded start (word 9 = -2); None alone is refused, so a trainer made
+    # again without the parameters it was given (a dict is not kept: clone, set_params) never starts from drawn ones
     var awaiting = finals[p].kind == SCHEMA_VALUE_DICT
-    if finals[p].kind == SCHEMA_VALUE_NONE:
-        _ = schema_hook_refuse(validate, "TypeError: Byte-LM parameters must be a float32 buffer")
+    var seed = _seed_word(e, finals, validate, ok)
+    if not ok:
+        return
+    var seeded = finals[p].kind == SCHEMA_VALUE_NONE
+    if seeded and seed < 0:
+        _ = schema_hook_refuse(validate, "TypeError: Byte-LM parameters must be a float32 buffer, or None with a "
+            + "random_state, the seed they are drawn from")
+        return
+    if seed >= 0 and not seeded:
+        _ = schema_hook_refuse(validate, "ValueError: Byte-LM parameters and random_state were both given: random_state "
+            + "is the seed of parameters that are not given")
         return
     var parameters = List[Float32]()
-    if not awaiting:
+    if not awaiting and not seeded:
         parameters = _parameter_f32(finals[p], shape.n_total(), "Byte-LM parameters", True, validate, ok)
     if not ok:
         return
@@ -208,12 +242,14 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
         return
     member_words_least(words, _TRAINER_WORDS)
     schema_word_put(words, 8, Float64(len(spec)))
-    schema_word_put(words, 9, -1.0 if awaiting else Float64(len(parameters)))
+    schema_word_put(words, 9, -2.0 if seeded else (-1.0 if awaiting else Float64(len(parameters))))
     schema_word_put(words, 10, Float64(schedule.byte_length()))
     schema_word_put(words, _DEVICES_WORD, Float64(len(devices)))
     words.resize(_TRAINER_WORDS, 0.0)  # the tails start at word 15, whatever an earlier pack of this hook left
     for i in range(len(spec)):  # small-loop(the spec's words)
         words.append(spec[i])
+    if seeded:
+        words.append(Float64(seed))
     member_words_append_f32(words, Int(parameters.unsafe_ptr()), len(parameters))
     member_words_append_text(words, schedule)
     for i in range(len(devices)):  # small-loop(lane w540-p4: the device indices, the last tail)
