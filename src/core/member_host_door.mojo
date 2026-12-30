@@ -1790,14 +1790,17 @@ def _y_wide(family: Int) -> Bool:
     return (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_PLS
             or family == MEMBER_FAMILY_GBDT or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
             or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE
-            or family == MEMBER_FAMILY_MLP)  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
+            or family == MEMBER_FAMILY_MLP  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
+            or family == MEMBER_FAMILY_DUMMY)  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
 
 
 @always_inline
 def _label_columns(family: Int) -> Bool:
     """The families whose fit reads SEVERAL columns of class codes in a slot, rows x outputs int32 words (lane w1090i): the
-    forests, the extra-trees and the single trees (ensemble/forest_member_run.mojo `_fit_handed`)."""
-    return family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE
+    forests, the extra-trees and the single trees (ensemble/forest_member_run.mojo `_fit_handed`), and DummyClassifier
+    (lane w1132c)."""
+    return (family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE
+            or family == MEMBER_FAMILY_DUMMY)
 
 
 def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, plain: Bool, labels: Bool,
@@ -2435,7 +2438,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # (audit w1090g: targets alone. Class codes with their count, which a search's admission coded on the
             # device, `_y_stays`, are int32 words that no test reads and nothing turns into numbers)
             handed_targets(plan.route, call.x, call.y, est, y_left,
-                           plan.family == MEMBER_FAMILY_GBDT
+                           plan.family == MEMBER_FAMILY_GBDT or plan.family == MEMBER_FAMILY_DUMMY  # (which reads no X)
                            or (plan.family == MEMBER_FAMILY_LINEAR_EXT and kind == _Y_FIRST_KIND_RANSAC),
                            plan.family)  # (the family's own words of a non-finite y: `handed_y_words`)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by

@@ -1,12 +1,13 @@
 --- a/x_prep/dummy_member.mojo
 +++ b/x_prep/dummy_member.mojo
-@@ -576,13 +576,15 @@
-     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-     if operation == MEMBER_OP_FIT:
-         comptime if DEVICE:
--            _fit[DmDevice, True](slot, call)
-+            # SABOTAGE w743a-dummy-on-host: a GPU library's fit served by the host column
-+            _fit[DmHost, True](slot, call)
+@@ -640,13 +640,15 @@
+             try:
+-                _fit[DmDevice, True](slot, call)
++                # SABOTAGE w743a-dummy-on-host: a GPU library's fit served by the host column
++                _fit[DmHost, True](slot, call)
+             finally:
+                 call[].y = y
+                 call[].weights = weights
          else:
              _fit[DmHost, False](slot, call)
      elif (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
@@ -17,4 +18,3 @@
 +            _predict[DmHost, True](slot, call, operation)
          else:
              _predict[DmHost, False](slot, call, operation)
-     elif operation == MEMBER_OP_EXPORT:
