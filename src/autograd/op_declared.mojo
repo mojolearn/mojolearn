@@ -43,19 +43,39 @@ WHAT A NODE'S VALUE LIVES IN (`op_lifetime`, lane w1130; the memory plan, autogr
 `program_placement`, reads it): when may the storage of an operand be taken by a later node?
   OPL_OWN         once the operation has run (its launches are queued), nothing reads its operands through it again, and
                   its value and its scratch are storage of its own. An operand's storage is free after its last such
-                  reader.
+                  reader. It writes no operand.
   OPL_SHARES      its value may be, or may later be filled from, an operand's words (a transpose and a permute are
-                  pending views read through strides, a reshape and a detach share the buffer, a narrow and an expansion
-                  keep where they were read from), or this file does not say that it is not. Its operands live as long
+                  pending views read through strides, a reshape and a detach share the buffer, an expansion that repeats
+                  nothing is its operand reshaped), or this file does not say that it is not. Its operands live as long
                   as its value does. The safe answer for an operation that only computes: it holds storage longer, never
-                  less long than it must.
-  OPL_UNDECLARED  the operation may keep an operand (a class loss's codes are searched at the next read-back), may write
-                  one in place (a step's state, an embedding with max_norm, a function's INOUT array), or carries state:
-                  its operands and its value keep their storage to the end of the run, and so does every node that reads
-                  an operand it may write.
-The answer is a declaration about the operation, with the operand count and the presence of floating-point words the two
-things of the node it may depend on (a concatenation of ONE tensor is that tensor; an embedding with two floats has a
-max_norm).
+                  less long than it must. It writes no operand.
+  OPL_KEEPS       an operand is read again after the operation has run (a class loss's codes are searched at the next
+                  read-back): its operands and its value keep their storage to the end of the run. It writes no operand.
+  OPL_UNDECLARED  the operation may write an operand in place (a step's state, an embedding with max_norm, a function's
+                  INOUT array), carries state, or was not read: its operands and its value keep their storage to the end
+                  of the run, and NO value of the program gives its storage back before the last such operation has run.
+                  THE REASON FOR THE SECOND HALF (lane w1130a): an in-place write finds the views of the written tensor,
+                  and what the tensor is a view of, by the ADDRESSES of the graph's nodes (autograd/tape.mojo
+                  `_write_chain`, `_holder`, `_bump`); a node whose value died would answer for the value that took its
+                  storage, and the write would be carried into words that are another value's by then. No pass merges two
+                  nodes across such an operation, nor rewrites a value it may write (`program_optimize.mojo`
+                  `_written_values`).
+The answer is a declaration about the operation, with three things of the node it may depend on: the operand count (a
+concatenation of ONE tensor is that tensor), the number of floating-point words (an embedding with two has a max_norm)
+and the first integer word (a batch norm's and an instance norm's "training", which alone updates the running statistics).
+THE OPERATIONS THAT STAY OPL_UNDECLARED, AND WHY:
+  81..86, 280..282            the block steps, the token picks and the beam: they write their state operand in place
+  89                          fixed15's head: its weights are planes adopted by address
+  88, 90, 91, 93, 94, 190, 191 the tuned blocks (small MLP, CNN, byte embedding) and the recurrent layers: composite
+                              forwards over several modules, not read
+  118, 119, 120, 126          a scan, a checkpointed segment, a custom operation: they run a program of their own, which may
+                              hold any operation of this list
+  160, 162 in training        the running statistics are written in place (301, message passing with a batch norm, too)
+  171..174, 184..186, 264     the CTC loss, the state-space scans, the soft-target losses, the spectral block: composite
+                              forwards, not read
+  300..302                    message passing: 301 as above, the others not read
+  310, 311                    a public function or an estimator and one more output of its call: it may write an INOUT
+                              array, answer an operand itself, and lend an operand to a store
 
 THE FAMILY (`op_family`, `op_family_name`): which unit owns the operation's mathematics (docs/ARCHITECTURE.md, "Where a
 thing lives"). A rewrite that joins two operations into one kernel depends on the families of both, and on nothing
@@ -105,6 +125,7 @@ comptime OPD_TENSOR_LAST = 76
 comptime OPL_UNDECLARED = 0
 comptime OPL_OWN = 1
 comptime OPL_SHARES = 2
+comptime OPL_KEEPS = 3
 
 #: the families (docs/ARCHITECTURE.md, "The shape": the family units, and the shared core's own tensor operations)
 comptime OPF_UNKNOWN = 0
@@ -138,15 +159,27 @@ def op_declares(code: Int) -> Int:
     return word
 
 
-def op_lifetime(code: Int, operands: Int, floats: Int) -> Int:
-    """How long operation `code`, of `operands` operands and `floats` floating-point words, needs its operands' storage
-    (OPL_*; module note). Read, for each OPL_OWN, in its forward: every output is `Tape._alloc` or `Tape.reserve`
-    storage, and a pending view it makes on the way is of its own words."""
-    if code <= 0 or code == 28 or code == 47:
-        return OPL_UNDECLARED  # 28: cross_entropy, whose codes the deferred check reads again
+def op_is_view(code: Int, operands: Int) -> Bool:
+    """Whether the value of operation `code` is a VIEW of its first operand as PyTorch has it, however the tape keeps it: an
+    in-place write of either is the other's (autograd/tape.mojo `written_in_place`). transpose, both reshapes, detach,
+    permute, a concatenation of one tensor, a narrow (kept as a copy) and an expansion (kept as a copy)."""
+    return (code == OPC_TRANSPOSE or code == OPC_RESHAPE or code == OPC_RESHAPE_N or code == OPC_PERMUTE or code == 29
+            or code == 40 or code == OPC_EXPAND or (code == 39 and operands == 1))
+
+
+def op_lifetime(code: Int, operands: Int, floats: Int, first: Int) -> Int:
+    """How long operation `code`, of `operands` operands and `floats` floating-point words, `first` its first integer word
+    (0: it has none), needs its operands' storage (OPL_*; module note). Read, for each OPL_OWN, in its forward: every output
+    is `Tape._alloc` or `Tape.reserve` storage, and a pending view it makes on the way is of its own words."""
+    if code <= 0 or code == 47:
+        return OPL_UNDECLARED  # (no operation)
+    if code == 28 or code == 87 or code == 95 or code == 168 or code == 175:
+        # the class losses (cross_entropy, the language model's head, a weighted loss, nll_loss, cross_entropy's general
+        # form): the deferred check reads their codes again
+        return OPL_KEEPS
     if (code == OPC_TRANSPOSE or code == OPC_RESHAPE or code == OPC_RESHAPE_N or code == OPC_PERMUTE or code == 29
-            or code == 40 or code == OPC_EXPAND):
-        return OPL_SHARES
+            or code == OPC_EXPAND):
+        return OPL_SHARES  # (40, a narrow, is a copy: only an in-place write of either side reads the other again)
     if code == 32:  # embedding: two floats are max_norm and its norm, which rescale the table in place
         return OPL_OWN if floats == 0 else OPL_UNDECLARED
     if code == 39:  # concat
@@ -157,13 +190,23 @@ def op_lifetime(code: Int, operands: Int, floats: Int) -> Int:
         return OPL_OWN
     if code >= 77 and code <= 80:
         return OPL_OWN  # rms_norm, rotary, the transformer's projection and softmax
+    # scatter and segments (113..117), attention over q, k, v (122), sequence_mask, topk, gather, logsumexp and
+    # embedding_bag's ids (180..183, 187), the special functions, likelihoods and draws (240..248), non-maximum
+    # suppression (250, 251), the transforms and their adjoints (260..263, 265..268), the row and pair adjoints (312, 313):
+    # each answers storage it reserved
+    if ((code >= 113 and code <= 117) or code == 122 or (code >= 180 and code <= 183) or code == 187
+            or (code >= 240 and code <= 248) or code == 250 or code == 251 or (code >= 260 and code <= 263)
+            or (code >= 265 and code <= 268) or code == 312 or code == 313):
+        return OPL_OWN
+    if code == 160 or code == 162:  # batch norm, instance norm: `first` 1 updates the running statistics in place
+        return OPL_UNDECLARED if first == 1 else OPL_SHARES
     # Sequential's layers that are handed the tape, the executor and their operands and nothing of the session: the
     # convolutions (130..135), the pools (140..149), resampling and padding (150..155), group norm, prelu, mish, attention
-    # and the positional encoding (161, 163..166), sequence_mask, topk, gather, logsumexp and flip (180..183, 189). They
-    # keep nothing and write no operand; whether one answers an operand's own words is not said. Batch and instance norm
-    # (160, 162) write the running statistics; the losses with codes, the scans and the rest stay undeclared.
-    if ((code >= 130 and code <= 135) or (code >= 140 and code <= 155) or code == 161 or (code >= 163 and code <= 166)
-            or (code >= 180 and code <= 183) or code == 189):
+    # and the positional encoding (161, 163..166), the elementwise losses (167 smooth_l1, 169 kl_div, 170 binary
+    # cross-entropy) and flip (189). They keep nothing and write no operand; whether one answers an operand's own words is
+    # not said. 314, the wide operation, may answer the field an earlier function kept beside its operand.
+    if ((code >= 130 and code <= 135) or (code >= 140 and code <= 155) or code == 161 or (code >= 163 and code <= 167)
+            or code == 169 or code == 170 or code == 189 or code == 314):
         return OPL_SHARES
     return OPL_UNDECLARED
 
