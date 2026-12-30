@@ -103,6 +103,26 @@ def _lap[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut timers: LoopT
         timers.lap(name)
 
 
+def _land[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], dsts: List[FP], srcs: List[FP], counts: List[Int],
+) raises:
+    """`counts[k]` words of the executor buffer `srcs[k]` into the host memory `dsts[k]`, for every k, with ONE wait
+    (lane w1122: each copy queued behind the work that writes its buffer, `Exec.download_async`, then one `sync`; a
+    host executor copies at once and waits for nothing). A failure drains the queue before it is raised, so no queued
+    copy writes a `dst` after its owner is gone. Once per loop run."""
+    try:
+        for k in range(len(dsts)):  # driver-loop: over the loop's final state tensors (one queued copy each)
+            if counts[k] > 0:
+                s.ex.download_async(dsts[k], srcs[k], counts[k])
+        s.ex.sync()
+    except error:
+        try:
+            s.ex.sync()
+        except:
+            pass  # the failure below is the one the caller sees
+        raise error^
+
+
 def _free_loop_owners[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], extras: List[FP], scratch: List[FP], scratch_n: List[Int],
 ):
@@ -622,28 +642,42 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                 raise Error("control-flow condition must be finite")
             stopped = mirror[LOOP_STOPPED] != Float32(0.0)
             timers.report()
+            # lane w1122 (the planner's inventory, A2): the final state and the token record come home with ONE wait
+            # (`_land`); before, one wait a state tensor and one for the record. Their host arrays are in `result`
+            # (a List's words do not move with it) before any copy is queued.
+            var landed = List[FP](capacity=len(buffers) + 1)
+            var sources = List[FP](capacity=len(buffers) + 1)
+            var counts = List[Int](capacity=len(buffers) + 1)
             for k in range(len(buffers)):  # driver-loop: over final state download
                 var a = HostArray(shapes[k])
                 a.int_words = body.in_kinds[k] == PROGRAM_IN_IDS
-                s[].ex.download(FP(unsafe_from_address=Int(a.data.unsafe_ptr())), buffers[k], shapes[k].count())
+                landed.append(FP(unsafe_from_address=Int(a.data.unsafe_ptr())))
+                sources.append(buffers[k])
+                counts.append(shapes[k].count())
                 result.outputs.append(a^)
             if plan.history:
                 var rows = iterations if maximum > 0 else 0
                 var h = HostArray(ShapeN.matrix(rows, per_token))
                 h.int_words = body.in_kinds[0] == PROGRAM_IN_IDS
                 if rows > 0:
-                    s[].ex.download(FP(unsafe_from_address=Int(h.data.unsafe_ptr())), record, rows * per_token)
+                    landed.append(FP(unsafe_from_address=Int(h.data.unsafe_ptr())))
+                    sources.append(record)
+                    counts.append(rows * per_token)
                 result.history.append(h^)
+            _land(s[], landed, sources, counts)
         else:
             var take_body = _predicate(s[], condition, condition_replay, buffers, shapes, temps)
             var outputs = _execute(s[], body, body_replay, buffers, shapes, temps) if take_body else _execute(
                 s[], other, other_replay, buffers, shapes, temps)
+            # lane w1122: the branch's outputs with ONE wait (`OpsSession.download_all`); before, one an output
+            var landed = List[FP](capacity=len(outputs))
             for k in range(len(outputs)):  # driver-loop: over selected branch outputs
                 var slot = s[]._slot(outputs[k])
                 var a = HostArray(s[].shapes[slot])
                 a.int_words = s[].int_words[slot]  # lane w878: an output of int32 words is answered as int32
-                s[].download(outputs[k], FP(unsafe_from_address=Int(a.data.unsafe_ptr())))
+                landed.append(FP(unsafe_from_address=Int(a.data.unsafe_ptr())))
                 result.outputs.append(a^)
+            s[].download_all(outputs, landed)
     except err:
         s[]._drop_temps(temps)
         swap(held, s[].tape)

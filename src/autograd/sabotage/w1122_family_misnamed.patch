@@ -1,0 +1,12 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -117,7 +117,7 @@
+             return OPF_NEURAL
+         if code == 47:
+             return OPF_UNKNOWN
+-        return OPF_TENSOR
++        return OPF_NEURAL  # SABOTAGE w1122-family-misnamed (lane w1122): a tensor operation says another family
+     if code == 118 or code == 119 or code == 120 or code == 126:
+         return OPF_CONTROL
+     if code <= 191:
