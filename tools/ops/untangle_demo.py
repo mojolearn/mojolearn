@@ -261,7 +261,7 @@ LAW_SCHEMAS = ("src/core/schema/functions/stats_%s.json", "src/core/schema/funct
 LAW_CASES = "src/capi/tests/function_conformance_stats_laws.json"
 NEW_LAW_CASES = "src/capi/tests/function_conformance_untangle_demo.json"
 LAW_CODES, LAW_BODY, LAW_RULES = ("src/core/law_codes.mojo", "src/core/law_maps_more.mojo",
-                                  "src/autograd/function_rules_laws.mojo")
+                                  "src/metricsfn/rules_laws_table.mojo")
 LAW_RULES_END = '"""\n\ncomptime MASS_RULES: StaticString = """\n'
 #: the added verify test is this one with another max_iter, in a file of its own
 TEST_FILE, TEST_NAME = VUD.DEFAULT_FILE, "identity.x-lasso-lars-cv"

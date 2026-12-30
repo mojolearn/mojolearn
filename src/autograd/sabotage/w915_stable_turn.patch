@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
---- a/autograd/function_rules_expr.mojo
-+++ b/autograd/function_rules_expr.mojo
-@@ -1556,3 +1556,3 @@
+diff --git a/metricsfn/rules_laws.mojo b/metricsfn/rules_laws.mojo
+--- a/metricsfn/rules_laws.mojo
++++ b/metricsfn/rules_laws.mojo
+@@ -319,3 +319,3 @@
          var turn = rule_stable_turn(a.g, parts[1], keys, values, names, ids)  # (the number 0 for every other law: no node)
 -        var moved = a.g.add(standard, turn)
 +        var moved = standard  # SABOTAGE w915-stable-turn (lane w915): levy_stable's cdf in the scale at alpha = 1 without S1's shift

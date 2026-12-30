@@ -34,8 +34,8 @@ from core.d64_words import dsqrt64  # the owned float64 sqrt: the window of an e
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE
 from autograd.function_rule_state import RuleStatement, stated_number
 from autograd.function_rule_steps import _counting, _from_last, _spread
-from autograd.function_rules_laws import LAW_RULES
 from autograd.rule_text import rule_array_names, rule_cut, rule_row
+from metricsfn.rules_laws_table import LAW_RULES
 from metricsfn.rules_power_transform import (
     lines_centred as _centred, lines_end as _end, lines_extent as _extent, lines_total as _total,
     power_best_lambda as _best_lambda, power_jacobian as _jacobian, power_transformed as _transformed,

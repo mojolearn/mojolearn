@@ -895,7 +895,6 @@
     {"module": "autograd/function_rules_build.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): a node, an input and an output written into a program; imports only leaves"},
     {"module": "autograd/function_rules_expr.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): the differentiation of an elementwise expression; imports only the floor and leaves"},
     {"module": "autograd/function_rules_special.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): data: the elementwise special functions' rows, which the expression differentiator reads; imports nothing"},
-    {"module": "autograd/function_rules_laws.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): data: the laws' rows, which the expression differentiator reads; imports nothing"},
     {"module": "autograd/program_loop.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/rankn.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/rankn_bmm_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},

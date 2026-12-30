@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DERIVATIVES OF A CONTINUOUS DISTRIBUTION'S QUANTILES AND SUMMARIES (lane w915, 2026-12-25; docs/plans/
 SCIENTIFIC_COMPOSITION.md part (d) T4; task R1 of lane w904): one rule for ppf and isf and one for mean, var, std and entropy of
-every law of autograd/function_rules_laws.mojo LAW_RULES. Both are graphs of autograd/function_rules_expr.mojo.
+every law of metricsfn/rules_laws_table.mojo LAW_RULES. Both are graphs of autograd/function_rules_expr.mojo.
 
 THE QUANTILES. R = loc + scale X is the node's answer, X = (R - loc) / scale the standard law's quantile, f its density:
 
@@ -116,10 +116,10 @@ from autograd.program import OpsProgram
 from autograd.nn_cbw import _split_nodes
 from autograd.function_node_words import FnGuard
 from autograd.function_rule_kit import RuleCall
-from autograd.function_rules_laws import LAW_RULES
+from metricsfn.rules_laws import fn_law_words, law_named
+from metricsfn.rules_laws_table import LAW_RULES
 from autograd.function_rules_expr import (
-    RuleGraph, RuleNode, rule_cut, rule_row, rule_build, rule_diff, fn_law_words, RULE_G_NUMBER, RULE_G_PART, RULE_OPS_ABS,
-    RULE_OPS_LOG,
+    RuleGraph, RuleNode, rule_cut, rule_row, rule_build, rule_diff, RULE_G_NUMBER, RULE_G_PART, RULE_OPS_ABS, RULE_OPS_LOG,
 )
 # lane w927a: that module's public names (the laws' rules and these are written with the same steps), under the short ones
 # the bodies below use
@@ -129,8 +129,8 @@ from autograd.function_rules_expr import rule_array_names as _array_names
 from autograd.function_rules_expr import rule_condition as _condition
 from autograd.function_rules_expr import rule_finish as _finish
 from autograd.function_rules_expr import rule_slice as _slice
-from autograd.function_rules_expr import rule_stable_turn as _stable_turn
 from autograd.function_rules_expr import rule_value_at as _value_at
+from metricsfn.rules_laws import rule_stable_turn as _stable_turn
 
 #: the six rules' numbers (autograd/function_rules.mojo `_built`): after lane w917's 8930 to 8949, before lane w919's 8968 on
 #: (lane w927, the join: they were 8930 to 8935, which lane w917's audit took too)
@@ -323,7 +323,7 @@ def _summary_column(law: String, form: Int) raises -> String:
     var row = String("")
     if rule_row(SUMMARY_RULES, law, row) < 0:
         return String("-")
-    var columns = rule_cut(row, ord("|"))
+    var columns = rule_cut(law_named(row), ord("|"))
     if form == _MEAN:
         return columns[1].copy()
     return columns[3].copy() if form == _ENTROPY else columns[2].copy()
@@ -335,7 +335,7 @@ def _quantile_columns(law: String) raises -> List[String]:
     var none = rule_row(QUANTILE_RULES, law, row) < 0
     var columns = List[String]()
     if not none:
-        columns = rule_cut(row, ord("|"))
+        columns = rule_cut(law_named(row), ord("|"))
     var texts = List[String]()
     for k in range(5):  # small-loop(the line's columns)
         texts.append(String("") if none else columns[1 + k].copy())
@@ -402,7 +402,7 @@ def fn_quantile_programs(rule: Int, call: RuleCall, needs: List[Bool], mut forwa
     var row = String("")
     if rule_row(LAW_RULES, law, row) < 0:
         return False
-    var columns = rule_cut(row, ord("|"))
+    var columns = rule_cut(law_named(row), ord("|"))
     var shapes = _array_names(columns[1])
     var served = _serves(law, form, len(shapes))
     var a = _Args(call.array_keys, call.array_inputs, len(call.in_shapes))

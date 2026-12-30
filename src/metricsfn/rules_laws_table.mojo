@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DISTRIBUTIONS' DERIVATIVES (lanes w881 and w894, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T4, group
-r2). ONE RULE (autograd/function_rules_expr.mojo `fn_law_programs`) for logpdf, pdf, cdf, logcdf, sf and logsf of every
+r2). ONE RULE (metricsfn/rules_laws.mojo `fn_law_programs`) for logpdf, pdf, cdf, logcdf, sf and logsf of every
 continuous distribution of stats and for logpmf and pmf of the discrete ones, and one row a law here.
 
 THE CONTINUOUS LAWS (LAW_RULES). With X = (x - loc) / scale, f the standard density and F the standard distribution
@@ -17,6 +17,9 @@ so a row holds what differs between the laws only (core/schema/function_template
 and "law", from which each was written):
 
   law | shapes | log density | distribution function | limit
+
+  A row calls another law's function by its arguments alone, in the order of that law's row (`ncf.logpdf(X,a,b,c)`:
+  metricsfn/rules_laws.mojo `law_named` writes in the names the differentiator reads).
 
   shapes           `a` a derivative in all six functions; `a-` in logpdf and pdf only; `a--` in none
   log density      log f(X) up to a constant: differentiated by autograd/function_rules_expr.mojo `rule_diff` in X and

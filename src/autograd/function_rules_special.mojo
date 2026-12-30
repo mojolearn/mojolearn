@@ -61,6 +61,23 @@ Constants: 1.1283791670955126 = 2 / sqrt(pi); 0.5641895835477563 = 1 / sqrt(pi);
 0.0019353071795864769 = 2 pi.
 State: none; no code but the tables."""
 
+#: THE DISTRIBUTIONS WHOSE FUNCTIONS THE ROWS BELOW CALL (the slope of an incomplete beta function is a beta density), each with the
+#: arrays of its density: what a call `beta.pdf(x,a,b)` is written with (autograd/function_rules_expr.mojo `_library`; lane w1119).
+#: The rows' own data and no list of the laws: another law is named with its arrays where it is called, `cauchy.pdf[x](z)`
+comptime SPECIAL_LAWS: StaticString = """
+beta|x,a,b
+gamma|x,a
+t|x,df
+chi2|x,df
+f|x,dfn,dfd
+kstwobign|x
+ksone|x,n
+ncx2|x,df,nc
+nct|x,df,nc
+ncf|x,dfn,dfd,nc
+tukeylambda|x,lam
+"""
+
 comptime SPECIAL_RULES: StaticString = """
 erf|z|1.1283791670955126*exp(-z*z)
 erfc|x|-1.1283791670955126*exp(-x*x)

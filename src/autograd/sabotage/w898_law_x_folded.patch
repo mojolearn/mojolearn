@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
---- a/autograd/function_rules_expr.mojo
-+++ b/autograd/function_rules_expr.mojo
-@@ -1425,4 +1425,4 @@
+diff --git a/metricsfn/rules_laws.mojo b/metricsfn/rules_laws.mojo
+--- a/metricsfn/rules_laws.mojo
++++ b/metricsfn/rules_laws.mojo
+@@ -188,4 +188,4 @@
      var folds = a.g.nodes[standard].op == RULE_G_NUMBER
      if a.g.nodes[standard].op == _OPS_MUL:
 -        folds = a.g.nodes[a.g.nodes[standard].args[0]].op == RULE_G_NUMBER
