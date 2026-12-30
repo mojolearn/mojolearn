@@ -3,8 +3,8 @@
 """The Cd family as MEMBERS (core/member_abi.mojo, schema v2): the
 coordinate-descent pair ElasticNet and Lasso.
 
-One entry, `cd_member_v2`, published by each solver image
-(`cd_member_publish`, beside its operations table). It runs the family's
+One entry, `cd_member_v2`, named by the member route rows of both
+columns. It runs the family's
 existing typed RUN (x_linear/door_run.mojo `xl_cd_fit_run`,
 `xl_cd_predict_run`) over the entries of the `DeviceRoute` the
 estimators' own doors resolve (`xl_route(..., cd=True)`): `entry` the solver
@@ -79,10 +79,9 @@ from core.member_abi import (
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_X_F_ORDER,
     MEMBER_BLOCK_FAMILY,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
-from core.member_families import MEMBER_FAMILY_CD
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
@@ -556,9 +555,3 @@ def cd_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def cd_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's coordinate-descent member entry. One line in the
-    image's module initialization, after its operations table is published."""
-    member_publish[MEMBER_FAMILY_CD](mode, vendor, publisher, cd_member_v2)

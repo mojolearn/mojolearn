@@ -2,10 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """DBSCAN and KernelDensity as MEMBERS (core/member_abi.mojo, MEMBER-ABI-V2.md).
 
-One entry, `density_member_v2`, published by each estimators image beside
-its DBSCAN kernel table (`density_member_publish`): the device image
-`_mojolearn_estimators` (`DBSCAN_DEVICE_API`) and the host image
-`_mojolearn_estimators_host` (`DBSCAN_HOST_API`, vendor 0). It runs the
+One entry, `density_member_v2`, named by the member route rows of both
+columns. It runs the
 family's existing typed RUN (`DBSCANNativeDriver`, core/dbscan_native_api.mojo:
 fit, core count, core gather, the core-row queries and their resident copy)
 over the DBSCAN entry of the `DeviceRoute` it is handed: `route.entry` is the
@@ -130,7 +128,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
     MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_X_UNTESTED
@@ -140,7 +138,6 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from kde.kde_native_api import KDESampleRequest
 from core.member_dtypes import MEMBER_ROWS_EMPTY
 from neighbors.neighbors_kde_run import kde_query_finite_status
-from core.member_families import MEMBER_FAMILY_DENSITY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_unlock
@@ -1716,12 +1713,3 @@ def density_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def density_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Density member entry. One line in the image's
-    module initialization, after its DBSCAN kernel table exists; a build with
-    no vendor (`vendor` < 0) publishes nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_DENSITY](mode, vendor, publisher, density_member_v2)

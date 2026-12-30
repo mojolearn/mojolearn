@@ -2,11 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Cholesky as a MEMBER of family 38 Cholesky (core/member_abi.mojo; lane typed-core-L5, wave 5).
 
-One entry, `cholesky_member_v2`, published by the two images an estimator's binding route names (the old door,
-bindings/linalg_native_door.mojo `_chol_image`): the GP device image `_mojolearn_gp` for its GPU vendor (its GP table
-links every cholesky kernel) and the linalg CPU image `_mojolearn_linalg_host`, vendor 0. FIT and PREDICT are the
+One entry, `cholesky_member_v2`, named by the member route rows of both columns: a GPU route's `entry` is the GP
+operations entry (it links every cholesky kernel), the CPU route's the linalg entry. FIT and PREDICT are the
 old door's `_chol_fit` / `_chol_solve` RUN, moved unchanged: on the GP route one `GPDriver.chol_factor` /
-`chol_solve` through `route.entry` (the image's published GP table, `gp_table_resolve`), on the CPU route one call of
+`chol_solve` through `route.entry` (the GP operations entry), on the CPU route one call of
 LIN_OP_CHOL_FACTOR / LIN_OP_CHOL_SOLVE through the linalg table's connected record (`neural_descriptor_record_call`,
 under the record's workspace lease, as `neural_descriptor_execute` makes it). The same entries on the same words:
 the bits are the door's.
@@ -44,13 +43,12 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # lane w1132b
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
-from core.member_families import MEMBER_FAMILY_CHOLESKY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -398,11 +396,3 @@ def cholesky_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def cholesky_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Cholesky member entry: one line in the GP device image's and the linalg CPU image's
-    module initialization, after their tables."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_CHOLESKY](mode, vendor, publisher, cholesky_member_v2)

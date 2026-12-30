@@ -146,7 +146,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_STD, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
@@ -180,7 +180,6 @@ from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.arena_cache_run import arena_store_take_rows
 from core.fold_x_word import fold_x_word
 from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_input
-from core.member_families import MEMBER_FAMILY_GP
 from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -3643,9 +3642,3 @@ def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def gp_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Gp member entry. One line in each GP image's
-    module initialization, after its GP table is published."""
-    member_publish[MEMBER_FAMILY_GP](mode, vendor, publisher, gp_member_v2)

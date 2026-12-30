@@ -6,8 +6,7 @@ The public HDBSCAN door's RUN, MOVED in body for body (no kernel, request or ord
 call and its prediction-data driver call (were bindings/hdbscan_fit_boundary_pack.mojo `hdbscan_fit` /
 `_hdbscan_prediction_data`), and the three queries' snapshot and run calls (were
 bindings/hdbscan_query_boundary_unpack.mojo `hdbscan_query_prepare` / `hdbscan_query_run` with the record's
-`__del__` release). One entry, `hdbscan_member_v2`, published by the device image `_mojolearn_hdbscan` and the host
-image `_mojolearn_hdbscan_host` (`hdbscan_member_publish`), as the Density family is.
+`__del__` release). One entry, `hdbscan_member_v2`, named by the member route rows of both columns.
 
 The public arrays stay what the door made them: fresh arrays the caller allocated, written in place by the RUN
 (no view of a member block is published, no copy is added): the member BORROWS them by address for the call.
@@ -135,11 +134,10 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    MEMBER_BLOCK_BY_INDEX, member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_GIL_FREE
 from core.sparse_admit import sparse_distances_from, sparse_distances_least
-from core.member_families import MEMBER_FAMILY_HDBSCAN
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_call import native_descriptor_report
@@ -1816,11 +1814,3 @@ def hdbscan_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def hdbscan_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Hdbscan member entry. One line in the image's module initialization; a build with no
-    vendor (`vendor` < 0) publishes nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_HDBSCAN](mode, vendor, publisher, hdbscan_member_v2)

@@ -3,9 +3,8 @@
 """SVC and SVR as MEMBERS (core/member_abi.mojo, family
 `MEMBER_FAMILY_KERNEL_SVM`), after core/linear_member.mojo.
 
-One entry, `kernel_svm_member_v2`, published by each SVM image
-(`kernel_svm_member_publish`: bindings/_mojolearn_svm.mojo and
-bindings/_mojolearn_svm_host.mojo). It runs the family's existing typed RUN
+One entry, `kernel_svm_member_v2`, named by the member route rows of both
+columns. It runs the family's existing typed RUN
 (svm/svc_kernel_fit_run.mojo `svc_fit_run` / `svc_fit_finish_run`,
 svm/svc_kernel_native_run.mojo `svc_query_run`, core/svr_native_api.mojo
 `SvrNativeDriver`) over the entries of the `DeviceRoute` it is handed:
@@ -135,7 +134,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_U8, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
@@ -164,7 +163,6 @@ from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_finish,
     member_fold_take_into, member_fold_store_ready, member_fold_store, member_fold_take_view,
 )
-from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from kernel_methods.kernel_family_admit import KERNEL_SVM_FP_ADMITTED
 from core.member_class_weight import (
     MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_table_f64, member_cw_given_f64,
@@ -2116,9 +2114,3 @@ def kernel_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def kernel_svm_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's kernel SVM member entry. One line in the SVM
-    image's module initialization."""
-    member_publish[MEMBER_FAMILY_KERNEL_SVM](mode, vendor, publisher, kernel_svm_member_v2)

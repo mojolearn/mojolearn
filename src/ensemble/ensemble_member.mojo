@@ -4,9 +4,8 @@
 MEMBER-ABI-V2.md): VotingClassifier, VotingRegressor, StackingClassifier and
 StackingRegressor as MEMBERS of another meta-estimator, a search, a
 calibration or an imputer, through the one member ABI. Family
-`MEMBER_FAMILY_ENSEMBLE`, published by both x_trees images
-(bindings/_mojolearn_x_trees.mojo, bindings/_mojolearn_x_trees_host.mojo)
-beside their glue table. No Python: no Python object parameter, field, local
+`MEMBER_FAMILY_ENSEMBLE`, named by the member route rows of both columns
+beside their glue entry. No Python: no Python object parameter, field, local
 or import.
 
 A META STATE OWNS A NESTED SET. Its nested members are ordinary native
@@ -229,7 +228,7 @@ from core.checked_indices import checked_indices  # w463a: the imported held cla
 from core.member_convert import member_convert, member_convert_columns  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.ensemble_meta_run import meta_f64_zero
-from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
+from checks.numerics import identical_mul64
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free, entry_ref_call
 # a searched classifier in a regressor's place is admitted for each fit of its own (`_numbered_admitted`)
@@ -287,7 +286,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM, MEMBER_FIT_OPTIONS,
     MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
-    MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FEATURE_IMPORTANCES,  # a batched Bagging's estimators_ assignment (`_set_bag_batched`)
     MEMBER_CAN_IMPORTANCES,  # an AdaBoost's feature_importances_ over an estimator that has none
 )
@@ -19866,21 +19865,3 @@ def ensemble_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def ensemble_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's META member entry: one line in each x_trees
-    image's module initialization, after its glue table (`vendor` -1: a build
-    with no GPU vendor publishes nothing)."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_ENSEMBLE](mode, vendor, publisher, ensemble_member_v2)
-
-
-def ensemble_member_publish_image(vendor_word: Int) raises:
-    """The one publication line of an x_trees image's module initialization,
-    after its glue table: the image's tier and the vendor word of its glue
-    table key (`x_trees_glue_vendor`; -1 publishes nothing)."""
-    if vendor_word < 0:
-        return
-    ensemble_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, _STORE.store_address())

@@ -4,9 +4,9 @@
 LinearDiscriminantAnalysis (kind 0) and QuadraticDiscriminantAnalysis
 (kind 1).
 
-One entry, `discriminant_member_v2`, published by each x_prep image beside
-its program transport (`discriminant_member_publish`,
-x_prep/transport_device.mojo and x_prep/transport_host.mojo). A member runs
+One entry, `discriminant_member_v2`, named by the member route rows of both
+columns beside the program transport of x_prep/transport_device.mojo or
+x_prep/transport_host.mojo. A member runs
 the estimator's own x_prep programs: the typed builders the door builds
 through (bindings/prep_classify_prog_run.mojo `cls_lda_svd_program`,
 `cls_lda_cov_program`, `cls_qda_fit_program`, `cls_lda_transform_program`,
@@ -115,9 +115,8 @@ from core.member_abi import (
     MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT,
     MEMBER_GIL_FREE, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
-from core.member_families import MEMBER_FAMILY_DISCRIMINANT
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_handed_dst import MemberHandedDst
@@ -1208,9 +1207,3 @@ def discriminant_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def discriminant_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Discriminant member entry. One line in the
-    image's module initialization, after its program transport is published."""
-    member_publish[MEMBER_FAMILY_DISCRIMINANT](mode, vendor, publisher, discriminant_member_v2)

@@ -3,9 +3,8 @@
 """GradientBoosting as a MEMBER (core/member_abi.mojo), family 16
 (`MEMBER_FAMILY_GBDT`).
 
-One entry, `gbdt_member_v2[I]`, published by the gbdt images (the GPU
-`_mojolearn_gbdt` and the host `_mojolearn_gbdt_host`, beside their gbdt
-entry: `gbdt_member_publish_image[I]`). It runs the estimator's EXISTING
+One entry, `gbdt_member_v2[I]`, named by the member route rows of both
+columns. It runs the estimator's EXISTING
 typed fit RUN: the typed config words (bindings/gbdt_config_run.mojo, the
 same `gbdt_fit_words` / `gbdt_fit_options` the fit door calls), then
 `xg_fit` and `xg_model_dim` through `call.route.entry` (the gbdt entry of
@@ -127,7 +126,7 @@ widening cast) splits rows or columns over the host workers.
 """
 from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite
-from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
+from checks.numerics import identical_mul64
 from model_selection.holdout_split import holdout_count, holdout_mask
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
 from core.member_class_weight import member_cw_given_f64  # (lane w1056) a class_weight dict's lent table
@@ -159,7 +158,6 @@ from gbdt.options.split_constraints_request import (
 )
 from gbdt.metrics.percentile_body import LEAF_PERCENTILE_LINEAR, LEAF_PERCENTILE_LOWER
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
-from gbdt.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, gbdt_string_at
 from gbdt.fit_calls import (
     xg_row_major, xg_model_dim, xg_fit, xg_resident, xg_resident_prepare, xg_resident_predict, xg_predict,
@@ -232,7 +230,7 @@ from core.member_abi import (
     MEMBER_CAN_CLASSIFIER, MEMBER_CAN_IMPORTANCES, MEMBER_BLOCK_FEATURE_IMPORTANCES,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_FIT_OPTIONS, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from gbdt.trees_gbdt_metadata import (
     gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes, gbdt_text_join,
@@ -249,7 +247,6 @@ from core.nested_block import NestedBlock as GbdtStartScores, NestedHeld as Gbdt
 from gbdt.gbdt_start import gbdt_start_link, gbdt_start_scores
 from ensemble.forest_member_flags import fm_saved_words
 from ensemble.forest_config_run import forest_features_count, FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2
-from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.seam_metrics import seam_score_accuracy, seam_score_r2_weighted  # the library's one accuracy and one R^2
@@ -5763,13 +5760,3 @@ def gbdt_member_v2[I: GbdtMemberImage](operation: Int, aa: Int, na: Int, pp: Int
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def gbdt_member_publish_image[I: GbdtMemberImage](vendor: StaticString) raises:
-    """The one publication line of a gbdt image's module initialization,
-    after its gbdt entry: the image's tier and the vendor word of the
-    string its entry is published under (-1 publishes nothing)."""
-    var word = gbdt_vendor_word(vendor)
-    if word < 0:
-        return
-    member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, _STORE.store_address(), gbdt_member_v2[I])
