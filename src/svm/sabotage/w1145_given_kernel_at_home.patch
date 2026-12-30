@@ -1,0 +1,8 @@
+diff --git a/svm/kernel_svm_member.mojo b/svm/kernel_svm_member.mojo
+--- a/svm/kernel_svm_member.mojo
++++ b/svm/kernel_svm_member.mojo
+@@ -1791,3 +1791,3 @@
+                 # (svm/svc_kernel_fit_run.mojo `_kernel_there`), y and the weights as beside a computed kernel's X
+-                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
++                bits &= ~MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1145-given-kernel-at-home: a given kernel matrix is read on the host
+         return bits

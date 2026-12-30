@@ -1,10 +1,9 @@
 diff --git a/seqmc/seqmc_member.mojo b/seqmc/seqmc_member.mojo
 --- a/seqmc/seqmc_member.mojo
 +++ b/seqmc/seqmc_member.mojo
-@@ -1409,5 +1409,5 @@
+@@ -1412,4 +1412,4 @@
              # CategoricalHMM's too, its largest symbol found where they lie, `_handed_symbols`)
              return (_capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
 -                    | MEMBER_DEVICE_X_FIT)
 +                    )  # SABOTAGE w1132b-hmm-fit-at-home: a fit says it reads its observations on the host
-         return _capabilities(kind)
-     if operation == MEMBER_OP_NEW:
+         if kind == SEQMC_KIND_FILTER and member_handoff_route(call[].route):

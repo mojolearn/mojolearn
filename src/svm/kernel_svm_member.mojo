@@ -1775,7 +1775,7 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
         if _route_fold(call) and not (call[].state != 0 and _precomputed_state(call[].state)):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): a computed kernel's fits and queries read a hand-off X as they
-            # read THE FOLD X WORD (below); a 'precomputed' state answers neither
+            # read THE FOLD X WORD (below); a 'precomputed' state's bits are the next branch's
             # (and leave a prediction in a hand-off dst, lane w1041: `_dst_open`)
             if call[].state != 0:
                 bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
