@@ -119,6 +119,10 @@ from mixedmodels.plan import (
     CA_LEN, CA_PARAMS, CA_BSE, CA_OUT, PA_LEN, PA_X, PA_OFFSET, PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_LEN, PW_N,
     PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE, MM_NATIVE_OP_GEE_GENERAL, MM_NATIVE_OP_LMM_GENERAL,
 )
+from mixedmodels.plan import (  # lane w1116: GEE_JOINT's words (`_gee_joint`)
+    MM_NATIVE_OP_GEE_JOINT, JA_LEN, JA_Y, JA_X, JA_OFF, JA_EXPOSURE, JA_CODES, JA_TIME, JA_PARAMS, JA_OUT, JW_LEN, JW_N,
+    JW_P, JW_GROUPS, JW_FAMILY, JW_COV, JW_ESTIMATED, JW_DDOF, JW_HAS_TIME, JW_HAS_OFFSET, JW_HAS_EXPOSURE,
+)
 from mixedmodels.results import mm_coef_table, mm_lmm_criteria, mm_glmm_criteria
 from mixedmodels.mixedmodels_schema import (
     MM_KIND_GEE, MM_KIND_MIXEDLM, MM_KIND_MIXEDGLM, MM_SPEC_GAUSSIAN, MM_SPEC_AUTOREGRESSIVE, MM_KIND_COUNT,
@@ -253,7 +257,16 @@ comptime MM_B_MODEL = 23
 #: MM_B_PARAMS .. MM_B_COV, which hold the fixed effects' (fe_params, bse_fe)
 comptime MM_B_PACKED = 24
 comptime MM_B_BSE_RE = 29  # MixedLM: the variance parameters' standard errors in cov_re's own units
-comptime MM_BLOCKS = 30
+#: lane w1116: what a gradient through the fit reads. GEE: the Jacobian of the estimating equations at the answer, the
+#: system's residual there and why the dependence parameter's row is what it is (`_gee_joint`: the three are made
+#: together at the first read of any of them, never by the fit, and are no part of the BY_INDEX walk or of a saved state)
+comptime MM_B_SCORE_JACOBIAN = 30
+comptime MM_B_SCORE_RESIDUAL = 31
+comptime MM_B_DEP_HELD = 32
+#: the fit's own words those reads need and no attribute holds: GEE [ddof_scale as used, the scale's rule] (1 x 2;
+#: private: never exported, walked or saved, so a loaded state has none)
+comptime MM_B_FIT_WORDS = 33
+comptime MM_BLOCKS = 34
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -900,6 +913,8 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         _set(slot, MM_B_SCORE_TEST + k, number^, 1, 1)
     if counts[2] != 0:
         member_notice_add(slot[].notices, MEMBER_NOTICE_GEE_PROJECTION, Float64(counts[2]))
+    var kept: List[Float64] = [Float64(ddof), Float64(scale_mode)]  # lane w1116: `_gee_joint` reads them (once per fit)
+    _set(slot, MM_B_FIT_WORDS, kept^, 1, 2)
     var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
     s[MM_S_SCALE] = scalars[0]
     s[MM_S_DEP] = scalars[1]
@@ -913,6 +928,81 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     s[MM_S_FAMILY] = Float64(family)
     slot[].scalars = s^
     slot[].fitted = True
+
+
+def _gee_joint(slot: _SlotPtr, call: _CallPtr) raises:
+    """GEE's `score_jacobian`, `score_residual` and `dep_params_held` (lane w1116; mixedmodels/gee_joint_words.mojo
+    THE SYSTEM): the Jacobian of the estimating equations in (params, dep_params) at the fit's answer, the system's
+    residual there, and whether the dependence parameter moves with the coefficients. MADE TOGETHER AT THE FIRST READ
+    of any of the three after a fit, by GEE_JOINT on the state's route (one pass over the model's own rows, on the
+    column that fitted), kept until the next fit or import. The fit computes and keeps nothing for them but two words
+    (`MM_B_FIT_WORDS`): a caller who never reads them pays nothing. Defined for the fit whose equations the module
+    note states: no weights, no constraint, independence / exchangeable / AR(1), the scale by its default rule."""
+    if slot[].cols[MM_B_SCORE_JACOBIAN] != 0:
+        return
+    var who = String("GEE")
+    if slot[].cols[MM_B_FIT_WORDS] != 2:
+        raise Error("AttributeError: GEE: score_jacobian needs the settings of the fit that made this state; a model "
+            + "loaded from its file holds none: fit it again")
+    ref w = slot[].params
+    var arr = _arrays(w, MM_KIND_GEE)
+    var ya = arr[MM_A_ENDOG]
+    var xa = arr[MM_A_EXOG]
+    var n = ya.rows
+    var p = xa.cols
+    var cov = Int(w[MM_W_COV])
+    var ddof = Int(slot[].blocks[MM_B_FIT_WORDS][0])
+    var scale_mode = Int(slot[].blocks[MM_B_FIT_WORDS][1])
+    var plain = cov == MM_COV_INDEPENDENCE or cov == MM_COV_EXCHANGEABLE or cov == MM_COV_AR1
+    if arr[MM_A_WEIGHTS].given or arr[MM_A_CONSTRAINT].given or not plain or scale_mode != GEE_SCALE_DEFAULT:
+        raise Error("AttributeError: GEE: score_jacobian is defined for a fit without weights, without a constraint, "
+            + "with an Independence, Exchangeable or Autoregressive working correlation and the default scale")
+    if not ya.given or not xa.given or p < 1 or slot[].cols[MM_B_PARAMS] != p:
+        raise Error("AttributeError: GEE: score_jacobian needs the model's endog and exog")
+    var groups = _groups(w, arr[MM_A_GROUPS], n, who)
+    var none_word = List[Float64](length=1, fill=0.0)
+    var dummy = Int(none_word.unsafe_ptr())
+    var ta = arr[MM_A_TIME]
+    var oa = arr[MM_A_OFFSET]
+    var ea = arr[MM_A_EXPOSURE]
+    var estimated = cov != MM_COV_INDEPENDENCE and w[MM_W_UPDATE_DEP] != 0.0
+    var width = p + 1
+    var count = width * width + width + 2
+    var made = List[Float64](length=count, fill=0.0)
+    var addresses = List[Int](length=JA_LEN, fill=0)
+    addresses[JA_Y] = Int(_ptr(w, ya))
+    addresses[JA_X] = Int(_ptr(w, xa))
+    addresses[JA_OFF] = Int(_ptr(w, oa)) if oa.given else dummy
+    addresses[JA_EXPOSURE] = Int(_ptr(w, ea)) if ea.given else dummy
+    addresses[JA_CODES] = Int(groups.codes.unsafe_ptr())
+    addresses[JA_TIME] = Int(_ptr(w, ta)) if ta.given else dummy
+    addresses[JA_PARAMS] = Int(slot[].blocks[MM_B_PARAMS].unsafe_ptr())
+    addresses[JA_OUT] = Int(made.unsafe_ptr())
+    var words = List[Int](length=JW_LEN, fill=0)
+    words[JW_N] = n
+    words[JW_P] = p
+    words[JW_GROUPS] = groups.count
+    words[JW_FAMILY] = Int(w[MM_W_FAMILY])
+    words[JW_COV] = cov
+    words[JW_ESTIMATED] = 1 if estimated else 0
+    words[JW_DDOF] = ddof
+    words[JW_HAS_TIME] = 1 if ta.given else 0
+    words[JW_HAS_OFFSET] = 1 if oa.given else 0
+    words[JW_HAS_EXPOSURE] = 1 if ea.given else 0
+    var floats: List[Float64] = [slot[].scalars[MM_S_DEP]]
+    _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GEE_JOINT, addresses, words, floats)
+    _ = len(none_word)  # the dummy word was read through its address above
+    _ = len(groups.codes)
+    var jacobian = List[Float64](capacity=width * width)
+    for k in range(width * width):  # small-loop(the system's Jacobian, (p + 1)^2 words)
+        jacobian.append(made[k])
+    var residual = List[Float64](capacity=width)
+    for k in range(width):  # small-loop(the system's residual)
+        residual.append(made[width * width + k])
+    var held: List[Float64] = [made[width * width + width]]
+    _set(slot, MM_B_SCORE_RESIDUAL, residual^, 1, width)
+    _set(slot, MM_B_DEP_HELD, held^, 1, 1)
+    _set(slot, MM_B_SCORE_JACOBIAN, jacobian^, width, width)
 
 
 # ---------------------------------------------------------------- MixedLM.fit and MixedGLM.fit
@@ -1572,6 +1662,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                               src=F64P(unsafe_from_address=Int(own.unsafe_ptr())), count=count)
             _ = len(own)  # read through its address above
             _set(slot, MM_B_MODEL, made^, 1, count + 1)
+            known = True
+        if (k == MM_B_SCORE_JACOBIAN or k == MM_B_SCORE_RESIDUAL or k == MM_B_DEP_HELD) and slot[].kind == MM_KIND_GEE:
+            _gee_joint(slot, call)  # lane w1116: made at the first read of any of the three
             known = True
         if not known or k < 0 or k >= MM_BLOCKS:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))

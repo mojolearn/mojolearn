@@ -30,6 +30,12 @@ from mixedmodels.gee import gee_fit
 from mixedmodels.reads import mm_offset_host, mm_predict_host, mm_conf_int_host
 from mixedmodels.gee_general import GeePlainRequest, gee_rows_long, gee_general_host
 from mixedmodels.lmm_general import lmm_general_host
+# lane w1116: the Jacobian of GEE's estimating equations at a fit's answer (asked at an attribute's first read)
+from mixedmodels.plan import (
+    MM_NATIVE_OP_GEE_JOINT, JA_Y, JA_X, JA_OFF, JA_EXPOSURE, JA_PARAMS, JA_OUT, JW_N, JW_P, JW_FAMILY, JW_COV,
+    JW_ESTIMATED, JW_DDOF, JW_HAS_OFFSET, JW_HAS_EXPOSURE, JF_ALPHA, gee_joint_native_check, gee_joint_native_layout,
+)
+from mixedmodels.gee_joint import gee_joint_host
 
 
 def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -77,6 +83,15 @@ def mixedmodels_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Fl
         return 0
     if op == MM_NATIVE_OP_LMM_GENERAL:
         lmm_general_host(a, p, f)
+        return 0
+    if op == MM_NATIVE_OP_GEE_JOINT:
+        gee_joint_native_check(a, p, f)
+        var jlay = gee_joint_native_layout(a, p)
+        gee_joint_host(F64P(unsafe_from_address=a[JA_Y]), F64P(unsafe_from_address=a[JA_X]),
+                       F64P(unsafe_from_address=a[JA_OFF]), p[JW_HAS_OFFSET] != 0,
+                       F64P(unsafe_from_address=a[JA_EXPOSURE]), p[JW_HAS_EXPOSURE] != 0, p[JW_N], p[JW_P], jlay,
+                       p[JW_FAMILY], p[JW_COV], p[JW_ESTIMATED] != 0, p[JW_DDOF], mm_native_beta(a[JA_PARAMS], p[JW_P]),
+                       f[JF_ALPHA], a[JA_OUT])
         return 0
     if op == MM_NATIVE_OP_CONF_INT:
         reads_native_check(op, a, p, f)

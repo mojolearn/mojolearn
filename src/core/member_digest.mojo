@@ -213,6 +213,10 @@ def _run_names() -> String:
         # (tsa/forecast_x_member.mojo `_hw_initial_block`): hashed, every fitted state's digest_ would fit twice and
         # every existing digest of the class would move, while the components digest_ hashes are that fit's own
         + "|ExponentialSmoothing.initial_state_|"
+        # lane w1116: GEE's score_jacobian, score_residual and dep_params_held are made at their FIRST READ by one more
+        # pass over the model's rows (mixedmodels/mixedmodels_member.mojo `_gee_joint`), from members digest_ hashes
+        # (params, dep_params, the data): hashed, every digest_ would run the pass and every GEE digest would move
+        + "|GEE.score_jacobian|GEE.score_residual|GEE.dep_params_held|"
         # round r27c: execution_ (KDTree, BallTree, the neighbour estimators) says where and by which route the LAST
         # query ran; a query moved the tree's digest_, and a model file, which holds no query, answered another one
         # (identity.kd-tree-query, identity.kd-tree-walk-query, identity.ball-tree-seuclidean)
