@@ -325,6 +325,7 @@ from core.member_codes_there import member_codes_leave as _codes_leave, member_c
 from core.member_abi import member_pin_settle  # `_codes_read_there`
 from core.member_y_columns import member_codes_wide, member_targets_wide  # lane w1177: `_search_columns_stay`
 from core.member_device_io import member_handoff_wide_column, member_handoff_widened  # lane w1132c: `_chain_there`
+from core.member_device_io import member_handoff_widened_into  # lane w1196: `_transform_there`
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1143: `_wide_cols`
 from core.member_predict_dst import member_handoff_floats
@@ -18173,7 +18174,8 @@ def _handed_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     where one of them reads its rows together (lane w839: its copies of X were stacked, because the caller saw the
     wrapper's own kind), and `_slot_bits`. One compare a member, once per capability question."""
     var together = _any(slot[].masks, MEMBER_ROWS_TOGETHER) or _any(slot[].base_masks, MEMBER_ROWS_TOGETHER)
-    return _slot_bits(slot, call) | _slot_dst_bit(slot, call) | (MEMBER_ROWS_TOGETHER if together else 0)
+    return (_slot_bits(slot, call) | _slot_dst_bit(slot, call) | _transform_x_bit(slot, call)
+            | (MEMBER_ROWS_TOGETHER if together else 0))
 
 
 def _answer_unit(slot: _SlotPtr) -> Int:
@@ -18637,6 +18639,80 @@ def _transform_codes[valued: Bool](slot: _SlotPtr, call: _CallPtr, rows: VoteRow
     _ = len(order)
 
 
+def _transform_x_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_X_TRANSFORM of a vote and a stack (lane w1196), whose transform asks its members a prediction of X: where
+    each of them reads one's X in a slot (`_slot_bits`). Two compares for every other kind."""
+    if not _transforms(slot[].kind) or _slot_bits(slot, call) == 0:
+        return 0
+    return MEMBER_DEVICE_X_TRANSFORM
+
+
+def _transform_leaves(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether a vote's or a stack's transform is made on the device, in a slot of float64 words (lane w1196,
+    `_transform_there`): every member, on this state's own route, leaves there what the transform reads of it. Not a soft
+    vote's matrices one under another (flatten_transform=False). A word a member (`_unit_mask`), once per sizing of a fitted
+    state on a GPU route."""
+    var kind = slot[].kind
+    if not _transforms(kind) or not slot[].fitted or slot[].stacked or not member_handoff_route(call[].route):
+        return False
+    try:
+        if _stack_kind_code(kind):
+            return len(_stack_leaves(slot, call, slot[].states, 0, slot[].classes)) > 0
+        for u in range(len(slot[].plans)):  # driver-loop: over the voting members
+            if u >= len(slot[].states) or slot[].states[u] == 0 or not _on_route(slot, call, u):
+                return False
+            var mask = _unit_mask(slot, u, slot[].states[u])
+            if kind == META_VOTE_CLASSIFIER and not slot[].flag:
+                if not _codes_leave(mask):
+                    return False
+            elif (mask & MEMBER_DEVICE_DST_PREDICT) == 0 or (
+                    slot[].proba_cols[u] != slot[].classes if kind == META_VOTE_CLASSIFIER else slot[].pred_cols[u] != 1):
+                return False
+        return len(slot[].plans) > 0
+    except:
+        return False  # (a member that cannot say offers no slot)
+
+
+def _transform_there(slot: _SlotPtr, call: _CallPtr, rows: VoteRows, width: Int) raises:
+    """`_transform_meta` into the caller's slot of float64 words (lane w1196; `_transform_leaves`): each member's answer is left
+    in a slot as float32, the words the host's blocks hold, put at its columns, and all of them widened exactly, as the
+    host's scatter widens them. Before, X came home and the answer went up."""
+    ref route = slot[].plans[0].route
+    var whole = MemberLeft(MemberHandoff())
+    if _stack_kind_code(slot[].kind):
+        whole.slot = _stack_there(slot, slot[].states, 0, rows, _stack_leaves(slot, call, slot[].states, 0, slot[].classes),
+                                  slot[].classes, slot[].total, List[Int32]())
+        if slot[].flag:  # (passthrough: X's own columns behind them, words of a slot or of the host)
+            var up = MemberLeft(MemberHandoff())
+            var x = rows.x
+            if x >= 0:
+                up.slot = member_handoff_input(route, x, rows.n, rows.d)
+                x = member_x_word(up.slot.view())
+            var joined = MemberLeft(_stack_beside(slot, whole.slot.view(), x, rows.d))
+            swap(whole.slot, joined.slot)
+            _ = up.slot.given()  # read by the copy above
+    else:
+        whole.slot = member_handoff_new(route, rows.n, width)
+        var soft = slot[].kind == META_VOTE_CLASSIFIER and slot[].flag
+        var hard = slot[].kind == META_VOTE_CLASSIFIER and not slot[].flag
+        var cols = slot[].classes if soft else 1
+        for u in range(len(slot[].plans)):  # driver-loop: over the voting members
+            var answer = MemberLeft(MemberHandoff())
+            if hard:
+                answer.slot = _labels_there(slot, u, slot[].states[u], rows.member_rows(u), List[Int32](), slot[].classes)
+            else:
+                answer.slot = member_handoff_new(route, rows.n, cols)
+                var ask = member_call_staged(slot[].plans[u], slot[].states[u])  # its call-stage option words
+                var at = rows.member_rows(u)
+                vote_rows_point(ask, at)
+                ask.dst = answer.slot.view()
+                vote_rows_call(slot[].plans[u], MEMBER_OP_PREDICT_PROBA if soft else MEMBER_OP_PREDICT, ask, at)
+            member_handoff_columns(route, answer.slot.view(), member_identity_columns(cols), whole.slot.view(), u * cols, 1.0)
+            _ = answer.slot.given()  # read by the copy above
+    member_handoff_widened_into(whole.slot, call[].dst)
+    _ = whole.slot.given()  # read by the launch above
+
+
 def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
     """`Voting*.transform` / `Stacking*.transform` (bindings/trees_public_meta_door.mojo `_voting_transform`,
     `_stacking_transform`; audit-p3-e1a SHARED NEED 3, applied by lane p3-e0b): float64 rows into the caller's dense
@@ -18647,9 +18723,19 @@ def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
     flatten_transform=False writes members x (rows * classes): scikit-learn's (members, rows, classes)."""
     _fitted(slot)
     var name = _name(slot[].kind)
-    var rows = _rows(slot, call, name)
+    # (lane w1196) X in a hand-off slot, by its word, which the members' predictions read (`_transform_x_bit`)
+    var rows = VoteRows(member_x_word(call[].x), call[].x.rows, call[].x.cols, member_x_told(call[].flags))
+    if not member_is_handoff(call[].x):
+        rows = _rows(slot, call, name)
     var n = rows.n
     var width = _transform_width(slot, rows.d)
+    if member_is_handoff(call[].dst):
+        if call[].dst.dtype != MEMBER_F64 or call[].dst.rows != n or call[].dst.cols != width or not _transform_leaves(slot, call):
+            raise Error("TypeError: a " + name + " member leaves transform in a slot of " + String(n) + " x " + String(width)
+                        + " float64 words, where every estimator of it leaves its answer on the device")
+        _transform_there(slot, call, rows, width)
+        call[].out_cols = width
+        return
     var dst_rows = n
     if slot[].stacked:
         dst_rows = len(slot[].plans)
@@ -18660,6 +18746,11 @@ def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
     _zero_dst(call, dst_rows * width)
     if _stack_kind_code(slot[].kind):
         _stack_meta(slot, rows, call[].dst.data, width)
+        if slot[].flag and rows.x < 0:
+            # (lane w1196: a member of the stack answered host words, so X's own columns come home beside them, once, counted)
+            var home = member_handoff_home(call[].route, member_word_view(rows.x, n, rows.d))
+            member_convert_columns(Int(home.unsafe_ptr()), MEMBER_F32, call[].dst.data + 8 * slot[].total, width, n, rows.d)
+            _ = len(home)  # read through its address above
     elif slot[].kind == META_VOTE_CLASSIFIER and not slot[].flag:
         if len(slot[].fitted_labels) > 0:
             _transform_codes[True](slot, call, rows, width)  # lane w971: a frozen classifier's labels are the codes
@@ -20939,6 +21030,8 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
                     # (lane w1132c: float64 sums, or a chain's table, in a slot of float64 words; lane w1148: or the numbers of
                     # a classifier in a regressor's place)
                     member_second_there(call)
+            elif op == MEMBER_OP_TRANSFORM and _transform_leaves(_SlotPtr(unsafe_from_address=_held(call[].state)), call):
+                member_second_there(call)  # (lane w1196: a vote's and a stack's transform)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
     if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0

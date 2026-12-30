@@ -873,11 +873,16 @@ def member_handoff_widened(route: DeviceRoute, src: MemberHandoff) raises -> Mem
     w1132c). The caller frees it."""
     var h = member_handoff_new(route, src.rows, src.cols, MEMBER_F64)
     try:
-        _ = xp_transport_call(h.store, XP_DEV_WIDENED, List[Int](), [src.slot, src.rows * src.cols, h.slot])
+        member_handoff_widened_into(src, h.view())
     except error:
         member_handoff_free(h)
         raise error^
     return h^
+
+
+def member_handoff_widened_into(src: MemberHandoff, dst: MemberMatrix) raises:
+    """`member_handoff_widened` into the hand-off view `dst` of as many float64 words, a caller's own answer (lane w1196)."""
+    _ = xp_transport_call(src.store, XP_DEV_WIDENED, List[Int](), [src.slot, src.rows * src.cols, dst.data])
 
 
 def member_handoff_wide_column(route: DeviceRoute, src: MemberHandoff, dst: MemberMatrix, column: Int) raises:

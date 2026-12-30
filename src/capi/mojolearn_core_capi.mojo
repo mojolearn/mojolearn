@@ -3405,6 +3405,13 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
                 and entry[].plan.family == MEMBER_FAMILY_ENSEMBLE and _fit_makes_slot(entry, dtype)):
             _fit_output_made(entry, call, rows, cols, named, name^, kept)
             return
+        # (lane w1196) a vote's and a stack's fit_transform, float64 rows: their fit, then their transform of the same rows, as
+        # scikit-learn's TransformerMixin defines it, whose answer stays there where every estimator of them leaves its own
+        if (keeps and steps <= 1 and query == MEMBER_OP_TRANSFORM and dtype == MEMBER_F64 and call.x.home == MEMBER_HOME_HANDOFF
+                and entry[].plan.family == MEMBER_FAMILY_ENSEMBLE and (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) == 0
+                and member_device_x(member_host_mask(entry[].plan, entry[].state), MEMBER_OP_TRANSFORM)):
+            _fit_output_after_fit(entry, call, query, rows, cols, named, name^, kept, keeps)
+            return
         if (keeps and m.second_in_weights and len(m.out_names) > 1 and call.y.given() and dtype == MEMBER_F32
                 and len(entry[].record.devices) == 0 and member_handoff_route(entry[].plan.route)
                 and member_device_dst(member_host_mask(entry[].plan, entry[].state), query)):
