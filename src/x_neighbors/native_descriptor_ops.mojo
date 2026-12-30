@@ -9,7 +9,6 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_neighbors.descriptor_words import xn_schema, xn_min_ints
-from x_neighbors.lp_knn import op_lp_knn_graph
 from x_neighbors.proba64_nc import NC_PROBA64
 
 
@@ -236,6 +235,10 @@ trait XnColumn:
         ...
 
     @staticmethod
+    def lp_knn_graph(idx: Int, cols: Int, vals: Int, n: Int, m: Int, k: Int, variant: Int) raises:
+        ...
+
+    @staticmethod
     def lp_knn_product(cols: Int, vals: Int, x: Int, res: Int, n: Int, m: Int, k: Int, c: Int) raises:
         ...
 
@@ -325,6 +328,10 @@ trait XnColumn:
 
     @staticmethod
     def pool_cols(src: Int, order: Int, starts: Int, res: Int, n: Int, d: Int, k: Int, func: Int) raises:
+        ...
+
+    @staticmethod
+    def knn_drop_self(ids: Int, dist: Int, res_ids: Int, res_dist: Int, n: Int, k: Int) raises:
         ...
 
     @staticmethod
@@ -529,7 +536,7 @@ def xn_operation[O: XnColumn](op: Int, a: List[Int], p: List[Int], f: List[Float
         O.nc_stats(_a(a, 0), _a(a, 1), _a(a, 2), _a(a, 3), _a(a, 4), _a(a, 5), _n(p, 0), _n(p, 1), _n(p, 2), _o(p, 3))
         return 0
     if op == 53:
-        op_lp_knn_graph(_a(a, 0), _a(a, 1), _a(a, 2), _n(p, 0), _n(p, 1), _n(p, 2), _n(p, 3))  # one body, both columns
+        O.lp_knn_graph(_a(a, 0), _a(a, 1), _a(a, 2), _n(p, 0), _n(p, 1), _n(p, 2), _n(p, 3))
         return 0
     if op == 54:
         O.lp_knn_product(_a(a, 0), _a(a, 1), _a(a, 2), _a(a, 3), _n(p, 0), _n(p, 1), _n(p, 2), _n(p, 3))
@@ -608,6 +615,9 @@ def xn_operation[O: XnColumn](op: Int, a: List[Int], p: List[Int], f: List[Float
         return O.aux(op - 73, a, p, f)
     if op == 104:
         O.pool_cols(_a(a, 0), _a(a, 1), _a(a, 2), _a(a, 3), _n(p, 0), _n(p, 1), _n(p, 2), _n(p, 3))
+        return 0
+    if op == 105:
+        O.knn_drop_self(_a(a, 0), _a(a, 1), _a(a, 2), _a(a, 3), _n(p, 0), _n(p, 1))
         return 0
     raise Error("x_neighbors native ABI: unknown operation")
 

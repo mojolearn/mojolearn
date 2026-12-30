@@ -15,7 +15,7 @@ from core.admitted_finite_status import enqueue_finite_word
 from x_neighbors.items import FP, IP, xn_fold_blocks, sqdist_item, nan_sqdist_item, l1dist_item, kernel_item, matmul_item, rowsum_item, colsum_item, unary_item, knn_select_item, knn_sq_item, take_rows_item, take_cols_item, variance_part_item, variance_mean_item, variance_ss_part_item, variance_fin_item, lof_lrd_item, lof_score_item, kpca_center_item, scale_div_item, svd_flip_item, kpca_alpha_scale_item, nc_std_item, nc_shrink_d_item, nc_shrink_item, nc_decision_item, softmax_item, log_softmax_item, achi2_item, skew_weights_item, skew_transform_item, absdiff_part_item, absdiff_fin_item, row_normalize_item, lp_clamp_item, ls_clamp_item, knn_impute_item, col_degree_item, ls_laplacian_deg_item, row_all_zero_item, pcs_sketch_item, pcs_conv_item, pcs_copy0_item, knn_impute_cell_item, graph_symmetry_row_item, graph_symmetry_fin_item, svgp_var_item, row_argmax_item
 from x_neighbors.proba64_nc import softmax64_item
 from x_neighbors.sort_items import nc_median_init_item, nc_median_step_item, nc_median_pick_item, nc_med_std_init_item, nc_med_std_step_item, nc_med_std_pick_item, pos_count_item, pos_scan_item, pos_emit_item
-from x_neighbors.py2mojo_items import p2m_mask_value_item, p2m_zero_cols_item, p2m_nan_indicator_item, p2m_sign_label_item, p2m_relabel_init_item, p2m_relabel_first_item, p2m_relabel_count_item, p2m_relabel_scan_item, p2m_relabel_emit_item, p2m_relabel_map_item, p2m_ccount_zero_item, p2m_ccount_add_item, p2m_ccount_emit_item, p2m_const_init_item, p2m_const_cmp_item, p2m_lp_labels_item, p2m_fill_item, p2m_iota_item, p2m_transpose_item, p2m_transpose_i_item, p2m_row_sort_init_item, p2m_row_sort_step_item, p2m_row_sort_emit_item
+from x_neighbors.py2mojo_items import knn_drop_self_item, p2m_mask_value_item, p2m_zero_cols_item, p2m_nan_indicator_item, p2m_sign_label_item, p2m_relabel_init_item, p2m_relabel_first_item, p2m_relabel_count_item, p2m_relabel_scan_item, p2m_relabel_emit_item, p2m_relabel_map_item, p2m_ccount_zero_item, p2m_ccount_add_item, p2m_ccount_emit_item, p2m_const_init_item, p2m_const_cmp_item, p2m_lp_labels_item, p2m_fill_item, p2m_iota_item, p2m_transpose_item, p2m_transpose_i_item, p2m_row_sort_init_item, p2m_row_sort_step_item, p2m_row_sort_emit_item
 from core.device_plan import DevicePlan
 from core.neural_context import process_ctx
 
@@ -1602,6 +1602,34 @@ def op_p2m_sign_label(x: Int, res: Int, count: Int, mode: Int, thr: Float32) rai
     ctx.synchronize()
     _ = d_x^
     _ = d_res^
+    _ = ctx^
+
+
+def knn_drop_self_kernel(ids: IP, dist: FP, res_ids: IP, res_dist: FP, n_: Int64, k_: Int64):
+    var n = Int(n_)
+    var k = Int(k_)
+    var t = _tid()
+    if t < n:
+        knn_drop_self_item(t, ids, dist, res_ids, res_dist, n, k)
+
+
+def op_knn_drop_self(ids: Int, dist: Int, res_ids: Int, res_dist: Int, n: Int, k: Int) raises:
+    var ctx = xn_ctx()
+    var d_ids = _buf_i(ctx, ids, n * (k + 1), True)
+    var d_dist = _buf(ctx, dist, n * (k + 1), True)
+    var d_res_ids = _buf_i(ctx, res_ids, n * k, False)
+    var d_res_dist = _buf(ctx, res_dist, n * k, False)
+    ctx.enqueue_function[knn_drop_self_kernel](
+        d_ids.unsafe_ptr(), d_dist.unsafe_ptr(), d_res_ids.unsafe_ptr(), d_res_dist.unsafe_ptr(), Int64(n), Int64(k),
+        grid_dim=_grid(n), block_dim=(BLOCK if n > 1 else 1),
+    )
+    _down_i(ctx, d_res_ids, res_ids, n * k)
+    _down(ctx, d_res_dist, res_dist, n * k)
+    ctx.synchronize()
+    _ = d_ids^
+    _ = d_dist^
+    _ = d_res_ids^
+    _ = d_res_dist^
     _ = ctx^
 
 

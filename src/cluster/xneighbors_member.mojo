@@ -302,7 +302,7 @@ from neighbors.neighbors_semi_run import xn_achi2_negative_check
 # lane w997: a tree's answer left on the device for LocalOutlierFactor's stages, in slots the member owns
 from core.fold_x_word import fold_x_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from neighbors.handed_slot import HandedSlot, handed_words
+from neighbors.handed_slot import HandedSlot, handed_attribute_home, handed_words
 from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
 from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM  # lane w7-core: KernelPCA's pre-image
 # KernelPCA's pre-image map (fit_inverse_transform=True, lane w7-core): KernelRidge's fit and predict on the route's
@@ -373,6 +373,7 @@ from neighbors.chi2_run import (
 )
 from neighbors.neighbors_semi_run import xn_achi2_width, xn_schi2_missing_fit, xn_semi_knn_k, xn_lp_static_weight
 from neighbors.label_propagation_run import LpFitRequest, LpQueryRequest, lp_fit_run, lp_query_run
+from neighbors.xn_request_run import XnSteps
 from x_decomp.kpca_native_plan import (
     KPCA_PRECOMPUTED, KPCAKernelOptions, KPCAFitRoute, KPCAEigenRoom, KPCADenseFit, KPCAFitPrepareRequest, KPCAAlphaRequest,
     KPCAQueryRequest, KPCACenteredQuery, KPCANeighborDriver,
@@ -1485,9 +1486,12 @@ def _nc_decision(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, MEMBER_F32, "the decision buffer", estimator)
     if call[].dst.rows != request.rows or call[].dst.cols != width:
         raise Error("ValueError: the decision buffer holds " + String(width) + " scores per row of X")
-    if slot[].classes == 2:
-        call[].came_home()  # the two classes' scores, whose difference is the answer
-    var status = nc_decision_run(XnDriver(call[].route.entry.call), request, call[].dst.data)
+    var both = HandedSlot()  # (lane w1149) the two classes' scores, whose difference is the answer
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if slot[].classes == 2 and request.rows > 0 and member_handoff_route(call[].route):
+            _ = both.make(call[].route, request.rows, 2)
+    var status = nc_decision_run(XnDriver(call[].route.entry.call), request, call[].dst.data, both.word())
+    _ = both.given()  # (read by the difference above)
     if status != 0:
         admitted_finite_refuse(status, estimator)
 
@@ -1857,7 +1861,8 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var features = call[].x.cols
     lof_check_fit_rows(rows, features)
     if labels:
-        _dense(call[].dst, MEMBER_I64, "the label buffer", estimator)
+        # (int64 in host words, int32 in a slot, lane w1149)
+        _dense(call[].dst, MEMBER_I64 if call[].dst.data >= 0 else MEMBER_I32, "the label buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != 1:
             raise Error("ValueError: the label buffer holds one label per row of X")
     var k = lof_fit_neighbors(slot[].k, rows)
@@ -1866,12 +1871,14 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # validation leaves the previous fit's attributes (box run 0090, parity_a tail row 11: the state was dropped
     # before the run, so a refused refit left "call fit before score_samples"). The same three allocations as before.
     # (lane w1011: a GPU library's tree fit leaves its distances in `dist_slot`, which the state keeps, and makes no
-    # host words for them: `_lof_distances_home`)
+    # host words for them: `_lof_distances_home`; lane w1149: every search's fit, and the densities and the scores of the
+    # stages stay in slots beside it until the labels are made: each stage downloaded its answer, which the next uploaded)
     var dist_slot = HandedSlot()
+    var density_slot = HandedSlot()
+    var score_slot = HandedSlot()
     var dist_word = 0
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if (slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and k >= 1
-                and member_handoff_route(call[].route)):
+        if k >= 1 and member_handoff_route(call[].route):
             dist_word = dist_slot.make(call[].route, rows, k)
     var distances = List[Float32](length=0 if dist_word < 0 else rows * k, fill=Float32(0.0))
     var densities = List[Float32](length=rows, fill=Float32(0.0))
@@ -1881,6 +1888,12 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     request.distances = Int(distances.unsafe_ptr())
     request.densities = Int(densities.unsafe_ptr())
     request.scores = Int(scores.unsafe_ptr())
+    if dist_word < 0:
+        request.there = True
+        request.route = call[].route
+        request.distances = dist_word
+        request.densities = density_slot.make(call[].route, rows, 1)
+        request.scores = score_slot.make(call[].route, rows, 1)
     var driver = XnDriver(call[].route.entry.call)
     var outcome = LofFitOutcome()
     var near = 0
@@ -1922,8 +1935,15 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         _lof_rows_finite(call, estimator)
         near = _near_fit(slot, call, call[].x.data, rows, features)
         try:
-            var ids = _near_search(call, near, 0, rows, features, k, request.distances)
-            outcome = lof_fit_given_run(driver, request, ids^)
+            if dist_word < 0:
+                var ids_slot = HandedSlot()
+                var ids_word = ids_slot.make(call[].route, rows, k)
+                _near_self_there(call, near, call[].x.data, rows, features, k, dist_word, ids_word)
+                outcome = lof_fit_given_run(driver, request, List[Int32](), ids_word, dist_word)
+                _ = ids_slot^  # (as the tree's)
+            else:
+                var ids = _near_search(call, near, 0, rows, features, k, request.distances)
+                outcome = lof_fit_given_run(driver, request, ids^)
         except error:
             _near_free(near)
             raise error^
@@ -1936,6 +1956,12 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].near = near
     if labels:
         lof_fit_labels_run(driver, request.scores, rows, outcome.offset, call[].dst.data)
+    if dist_word < 0:
+        # the fitted attributes and the densities the state's queries read: the words the stages downloaded before
+        handed_attribute_home(call[].route, request.densities, rows, Int(densities.unsafe_ptr()))
+        handed_attribute_home(call[].route, request.scores, rows, Int(scores.unsafe_ptr()))
+    _ = density_slot^
+    _ = score_slot^
     slot[].fitted = False
     # Borrow the rows (LIFETIME); a copy a previous import or export left is dropped, a resident slot freed.
     _rows_dev_free(slot)
@@ -1980,7 +2006,10 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
         slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -slot[].offset)
     request.dst = call[].dst.data
-    call[].came_home()  # the stages' densities and scores (neighbors/lof_run.mojo `_lof_query_finish`)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # (lane w1149) the steps between the stages stay on the device: `LofPlan.stay` (they came home, and up again)
+        request.there = member_handoff_route(call[].route)
+        request.route = call[].route
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and rows > 0:
         # audit w749a: the query rows' neighbours from the state's tree, then the query's own stages on them
         _lof_tree_queries(slot, call, estimator)
@@ -2011,6 +2040,17 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         return
     if slot[].near != 0 and rows > 0:
         _lof_rows_finite(call, estimator)  # lane w849: another metric's neighbours, then the same stages
+        if request.there:
+            var dist_slot = HandedSlot()
+            var ids_slot = HandedSlot()
+            var dist_word = dist_slot.make(call[].route, rows, slot[].neighbors)
+            var ids_word = ids_slot.make(call[].route, rows, slot[].neighbors)
+            _near_there(call, slot[].near, call[].x.data, rows, slot[].features, slot[].neighbors, dist_word, ids_word)
+            lof_query_given_run(XnDriver(call[].route.entry.call), request, List[Float32](), List[Int32](), dist_word,
+                                ids_word)
+            _ = dist_slot^  # the stages returned
+            _ = ids_slot^
+            return
         var found = List[Float32](length=rows * slot[].neighbors, fill=Float32(0.0))
         var ids = _near_search(call, slot[].near, call[].x.data, rows, slot[].features, slot[].neighbors,
                                Int(found.unsafe_ptr()))
@@ -2147,6 +2187,43 @@ def _near_search(call: _CallPtr, state: Int, x: Int, nq: Int, features: Int, k: 
     _ = cast_elements(Int(wide.unsafe_ptr()), HP_I64, Int(ids.unsafe_ptr()), HP_I32, nq * k)
     _ = len(wide)
     return ids^
+
+
+def _near_there(call: _CallPtr, state: Int, x: Int, nq: Int, features: Int, k: Int, dist_word: Int, ids_word: Int) raises:
+    """`_near_search` of the rows at `x` (an address or a slot's word) with both answers left on the device (lane w1149; that
+    member's own form, lane w1132c): the float32 distances in the slot `dist_word` names, the int32 row numbers in
+    `ids_word`'s."""
+    var inner = _near_member(call, state)
+    var options: List[Float64] = [Float64(k), 1.0]
+    inner.flags = MEMBER_FAMILY_QUERY | MEMBER_FIT_OPTIONS
+    inner.block = NB_QUERY_KNEIGHBORS
+    inner.params = Int(options.unsafe_ptr())
+    inner.param_count = len(options)
+    inner.x = member_word_view(x, nq, features)
+    inner.dst = member_word_view(dist_word, nq, k)
+    var ids = member_word_view(ids_word, nq, k)
+    ids.dtype = MEMBER_I32
+    inner.y = ids
+    _ = member_call(_near_ref(), MEMBER_OP_PREDICT, inner)
+    _ = len(options)  # read through the address above
+
+
+def _near_self_there(call: _CallPtr, state: Int, x: Int, rows: Int, features: Int, k: Int, dist_word: Int,
+                     ids_word: Int) raises:
+    """`_near_search` of the fitted rows (`x`: where the fit read them), each left out of its own neighbours, with both
+    answers in slots: one neighbour more is asked and the row's own entry dropped on the device (x_neighbors
+    `knn_drop_self`, the rule of that member's X=None). The caller has 1 <= k < rows."""
+    var wide_dist = HandedSlot()
+    var wide_ids = HandedSlot()
+    var wide_dist_word = wide_dist.make(call[].route, rows, k + 1)
+    var wide_ids_word = wide_ids.make(call[].route, rows, k + 1)
+    _near_there(call, state, x, rows, features, k + 1, wide_dist_word, wide_ids_word)
+    var a: Array[Int, 4] = [wide_ids_word, wide_dist_word, ids_word, dist_word]
+    var p: Array[Int, 2] = [rows, k]
+    var f: Array[Float64, 0] = []
+    _ = XnDriver(call[].route.entry.call).run("knn_drop_self", a, p, f)
+    _ = wide_dist.given()  # (read by the operation above)
+    _ = wide_ids.given()
 
 
 def _near_view(slot: _SlotPtr, call: _CallPtr, block: Int) raises -> MemberMatrix:
@@ -2464,7 +2541,8 @@ def _oc_fit(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].weights.rows * call[].weights.cols != rows:
             raise Error("sample_weight and X have different numbers of samples")
     if labels:
-        _dense(call[].dst, MEMBER_I64, "the label buffer", estimator)
+        # (int64 in host words, int32 in a slot, lane w1149: `_oc_query` below writes either)
+        _dense(call[].dst, MEMBER_I64 if call[].dst.data >= 0 else MEMBER_I32, "the label buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != 1:
             raise Error("ValueError: the label buffer holds one label per row of X")
     var precomputed = slot[].oc_precomputed
@@ -4238,6 +4316,10 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # the graph operation then reads them as it reads the euclidean search's. Once per fit.
     var ids = List[Int32]()
     var apart = List[Float32]()
+    # (lane w1144) of rows in a slot, the exact search's neighbours and distances go to the graph operation in slots too, and
+    # (lane w1149) another metric's search's
+    var near_ids = HandedSlot()
+    var near_apart = HandedSlot()
     var searched = not slot[].pr_csr and len(slot[].near_words) > 0
     if searched:
         var finite = member_handoff_finite(call[].route, member_word_view(x, n, d)) if x < 0 else (
@@ -4245,28 +4327,36 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
         if not finite:
             call[].value = 1.0
             return
-        apart = List[Float32](length=n * slot[].ph_k, fill=Float32(0))
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            # (lane w1149) of rows the search can leave its answer for on the device; k of n rows or more is refused below
+            if slot[].ph_k >= 1 and slot[].ph_k < n and member_handoff_route(call[].route):
+                _ = near_ids.make(call[].route, n, slot[].ph_k)
+                _ = near_apart.make(call[].route, n, slot[].ph_k)
+        apart = List[Float32](length=0 if near_ids.given() else n * slot[].ph_k, fill=Float32(0))
         var near = _near_fit(slot, call, x, n, d)
         try:
-            ids = _near_search(call, near, 0, n, d, slot[].ph_k, Int(apart.unsafe_ptr()))
+            if near_ids.given():
+                _near_self_there(call, near, x, n, d, slot[].ph_k, near_apart.word(), near_ids.word())
+            else:
+                ids = _near_search(call, near, 0, n, d, slot[].ph_k, Int(apart.unsafe_ptr()))
         except error:
             _near_free(near)
             raise error^
         _near_free(near)
     var raw = HandedSlot()
     var labels = _labels_open(slot, call, n, raw)
-    # (lane w1144) of rows in a slot, the exact search's neighbours and distances go to the graph operation in slots too
-    var near_ids = HandedSlot()
-    var near_apart = HandedSlot()
     if x < 0 and not searched:
         _ = near_ids.make(call[].route, n, slot[].ph_k)
         _ = near_apart.make(call[].route, n, slot[].ph_k)
     slot[].ph_indptr = List[Int32](length=n + 1, fill=Int32(0))
-    var indices = slot[].pr_indices if slot[].pr_csr else (Int(ids.unsafe_ptr()) if searched else 0)
-    var distances = slot[].ph_distances if slot[].pr_csr else (Int(apart.unsafe_ptr()) if searched else 0)
+    var found_there = searched and near_ids.given()
+    var indices = slot[].pr_indices if slot[].pr_csr else (
+        near_ids.word() if found_there else (Int(ids.unsafe_ptr()) if searched else 0))
+    var distances = slot[].ph_distances if slot[].pr_csr else (
+        near_apart.word() if found_there else (Int(apart.unsafe_ptr()) if searched else 0))
     var outcome = phenograph_run(XnDriver(call[].route.entry.call), PhenographRequest(0 if searched else x, d,
         slot[].ph_k, slot[].pr_indptr if slot[].pr_csr else 0, indices,
-        slot[].pr_nnz if slot[].pr_csr else len(ids), n, Int(slot[].ph_indptr.unsafe_ptr()),
+        slot[].pr_nnz if slot[].pr_csr else (n * slot[].ph_k if searched else 0), n, Int(slot[].ph_indptr.unsafe_ptr()),
         labels, slot[].ph_prune, slot[].ph_algo, slot[].ph_weighted, slot[].ld_resolution,
         slot[].lv_threshold, slot[].ld_iterations, slot[].ld_quality, slot[].ld_seed, slot[].ph_min_size),
         slot[].ph_directed, slot[].ph_gaussian, distances, searched, near_ids.word(), near_apart.word(), raw.word())
@@ -4717,7 +4807,8 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
         Int(slot[].lp_codes.unsafe_ptr()), rows, features, classes, marker_word,
         slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING, slot[].lp_knn, k, slot[].lp_kernel, slot[].lp_gamma,
         slot[].lp_raw, slot[].lp_weight, slot[].lp_alpha, slot[].lp_tol, slot[].lp_max_iter, slot[].lp_unfused)
-    var outcome = lp_fit_run(XnDriver(call[].route.entry.call), request)
+    var steps = _steps(call)
+    var outcome = lp_fit_run(XnDriver(call[].route.entry.call), request, steps)
     _ = len(shifted)  # the shifted codes are read by the run above through their address: kept alive past it
     _ = shifted_there.given()  # (or through their slot's word)
     if outcome.status != 0:
@@ -4753,10 +4844,18 @@ def _lp_request(slot: _SlotPtr, call: _CallPtr, want_labels: Bool) raises -> LpQ
     var kind = 0 if knn else slot[].lp_kernel
     var gamma = 0.0 if knn else slot[].lp_gamma
     var fused = (not knn) and slot[].lp_fused
-    if not fused:
-        call[].came_home()  # the chain's weights and product (neighbors/label_propagation_run.mojo `lp_query_run`)
     return LpQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].lp_dist.unsafe_ptr()), 0, 0, call[].x.rows,
         slot[].rows, slot[].features, slot[].classes, knn, slot[].lp_k, kind, gamma, fused, want_labels, unfused)
+
+
+def _steps(call: _CallPtr) raises -> XnSteps:
+    """Where the operations of a label propagation's fit or query leave what the next one reads (lane w1149): slots of the
+    device on a GPU route with the hand-off store (each step came down, and went up again), else host scratch."""
+    var steps = XnSteps()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if member_handoff_route(call[].route):
+            steps.stay(call[].route)
+    return steps^
 
 
 def _lp_predict(slot: _SlotPtr, call: _CallPtr) raises:
@@ -4769,7 +4868,8 @@ def _lp_predict(slot: _SlotPtr, call: _CallPtr) raises:
     if rows == 0:
         return
     request.labels = call[].dst.data
-    var status = lp_query_run(XnDriver(call[].route.entry.call), request)
+    var steps = _steps(call)
+    var status = lp_query_run(XnDriver(call[].route.entry.call), request, steps)
     if status != 0:
         admitted_finite_refuse(status, estimator)
     var marker = slot[].lp_marker
@@ -4817,7 +4917,8 @@ def _lp_proba(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].proba32 = List[Float32](length=count, fill=Float32(0.0))
         target = Int(slot[].proba32.unsafe_ptr())
     request.dst = target
-    var status = lp_query_run(XnDriver(call[].route.entry.call), request)
+    var steps = _steps(call)
+    var status = lp_query_run(XnDriver(call[].route.entry.call), request, steps)
     if status != 0:
         admitted_finite_refuse(status, estimator)
     if not asked_wide:

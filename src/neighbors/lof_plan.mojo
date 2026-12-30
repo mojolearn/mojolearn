@@ -13,6 +13,9 @@ from core.admitted_cast_elements import admitted_cast_elements
 from core.native_array_layout import NativeArrayLayout
 from checks.numerics import pinned_mul_f64
 from core.d64_math import lerp64  # numpy's step between two order statistics (lane w886)
+from core.device_route import DeviceRoute
+from core.member_device_io import member_handoff_part
+from neighbors.handed_slot import HandedSlot
 
 
 def lof_f32_address(values: List[Float32]) -> Int:
@@ -60,11 +63,30 @@ struct LofPlan(Movable):
     # stage; the stages hand the device ops these words where they handed the lists' addresses.
     var indices_word: Int
     var distances_word: Int
+    # lane w1149: THE PLAN'S OWN SCRATCH ON THE DEVICE (`stay`): each stage's result is then a slot of the plan's own, made
+    # where its list was, and the next stage is given the slot's word where it was given the list's address. Every stage
+    # downloaded its result and the next uploaded it again. The lists stay empty; the unfused selection keeps them
+    var there: Bool
+    var route: DeviceRoute
+    var squared_slot: HandedSlot
+    var indices_slot: HandedSlot
+    var distances_slot: HandedSlot
+    var densities_slot: HandedSlot
+    var scores_slot: HandedSlot
+    var decisions_slot: HandedSlot
 
     def __init__(out self, rows: Int, reference_rows: Int, features: Int,
         neighbors: Int, exclude_self: Bool, unfused: Bool = False):
         self.indices_word = 0
         self.distances_word = 0
+        self.there = False
+        self.route = DeviceRoute(0)
+        self.squared_slot = HandedSlot()
+        self.indices_slot = HandedSlot()
+        self.distances_slot = HandedSlot()
+        self.densities_slot = HandedSlot()
+        self.scores_slot = HandedSlot()
+        self.decisions_slot = HandedSlot()
         self.rows = rows
         self.reference_rows = reference_rows
         self.features = features
@@ -77,6 +99,12 @@ struct LofPlan(Movable):
         self.densities = List[Float32]()
         self.scores = List[Float32]()
         self.decisions = List[Float32]()
+
+    def stay(mut self, route: DeviceRoute):
+        """The stages' results stay on `route`'s device (`there`). A caller on a GPU library with the hand-off store says so
+        once, before the first stage; a plan of no word keeps its empty lists."""
+        self.route = route
+        self.there = not self.unfused and self.rows * self.neighbors > 0
 
     def select(mut self, driver: XnDriver, query: Int, reference: Int) raises -> Int:
         var status = List[Int32](length=1, fill=0)
@@ -93,9 +121,15 @@ struct LofPlan(Movable):
             _ = driver.run("knn_select", aa, pp, f)
             _ = matrix^
         else:
-            self.squared = List[Float32](length=lof_matrix_count(self.rows, self.neighbors), fill=0)
-            self.indices = List[Int32](length=self.rows * self.neighbors, fill=0)
-            var a: Array[Int, 4] = [query, reference, lof_f32_address(self.squared), lof_i32_address(self.indices)]
+            var squared = 0
+            if self.there:
+                squared = self.squared_slot.make(self.route, self.rows, self.neighbors)
+                self.indices_word = self.indices_slot.make(self.route, self.rows, self.neighbors)
+            else:
+                self.squared = List[Float32](length=lof_matrix_count(self.rows, self.neighbors), fill=0)
+                self.indices = List[Int32](length=self.rows * self.neighbors, fill=0)
+                squared = lof_f32_address(self.squared)
+            var a: Array[Int, 4] = [query, reference, squared, self.indices_at()]
             var p: Array[Int, 6] = [self.rows, self.reference_rows, self.features,
                 self.neighbors, Int(self.exclude_self), Int(status.unsafe_ptr())]
             # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
@@ -104,14 +138,20 @@ struct LofPlan(Movable):
         return Int(status[0])
 
     def roots(mut self, driver: XnDriver, dst: Int) raises:
-        var a: Array[Int, 2] = [lof_f32_address(self.squared), dst]
+        var a: Array[Int, 2] = [self.squared_slot.word() if self.there else lof_f32_address(self.squared), dst]
         var p: Array[Int, 2] = [self.rows * self.neighbors, 2]
         var f: Array[Float64, 2] = [1.0, 0.0]
         _ = driver.run("unary", a, p, f)
         self.squared = List[Float32]()
+        self.squared_slot = HandedSlot()
 
     def query_neighbors(mut self, driver: XnDriver, query: Int, reference: Int) raises -> Int:
         var status = self.select(driver, query, reference)
+        if self.there:
+            var word = self.distances_slot.make(self.route, self.rows, self.neighbors)
+            self.distances_word = word
+            self.roots(driver, word)
+            return status
         self.distances = List[Float32](length=self.rows * self.neighbors, fill=0)
         var distance_address = lof_f32_address(self.distances)
         self.roots(driver, distance_address)
@@ -135,40 +175,79 @@ struct LofPlan(Movable):
         _ = driver.run("lof_score", a, p, f)
 
     def query_density(mut self, driver: XnDriver, fit_distances: Int, fit_rows: Int) raises:
-        self.densities = List[Float32](length=self.rows, fill=0)
+        if self.there:
+            _ = self.densities_slot.make(self.route, self.rows, 1)
+        else:
+            self.densities = List[Float32](length=self.rows, fill=0)
         # (the query's distances: a slot's word when a search left them on the device, lane w997)
         var distances = self.distances_word if self.distances_word != 0 else lof_f32_address(self.distances)
-        self.density(driver, distances, fit_distances, lof_f32_address(self.densities), fit_rows)
+        self.density(driver, distances, fit_distances, self.densities_at(), fit_rows)
+
+    def densities_at(self) -> Int:
+        """Where the score stage reads the query's densities (`indices_at`'s rule), as `scores_at` and `decisions_at` say it
+        of the stages after it."""
+        return self.densities_slot.word() if self.there else lof_f32_address(self.densities)
+
+    def scores_at(self) -> Int:
+        return self.scores_slot.word() if self.there else lof_f32_address(self.scores)
+
+    def decisions_at(self) -> Int:
+        return self.decisions_slot.word() if self.there else lof_f32_address(self.decisions)
 
     def query_score(mut self, driver: XnDriver, fit_densities: Int, fit_rows: Int) raises:
-        self.scores = List[Float32](length=self.rows, fill=0)
-        self.score(driver, fit_densities, lof_f32_address(self.densities), lof_f32_address(self.scores), fit_rows)
+        if self.there:
+            _ = self.scores_slot.make(self.route, self.rows, 1)
+        else:
+            self.scores = List[Float32](length=self.rows, fill=0)
+        self.score(driver, fit_densities, self.densities_at(), self.scores_at(), fit_rows)
 
     def decision(self, driver: XnDriver, dst: Int, shift: Float64) raises:
-        var a: Array[Int, 2] = [lof_f32_address(self.scores), dst]
+        var a: Array[Int, 2] = [self.scores_at(), dst]
         var p: Array[Int, 2] = [self.rows, 6]
         var f: Array[Float64, 2] = [1.0, shift]
         _ = driver.run("unary", a, p, f)
 
     def query_decision(mut self, driver: XnDriver, shift: Float64) raises:
-        self.decisions = List[Float32](length=self.rows, fill=0)
-        self.decision(driver, lof_f32_address(self.decisions), shift)
+        if self.there:
+            _ = self.decisions_slot.make(self.route, self.rows, 1)
+        else:
+            self.decisions = List[Float32](length=self.rows, fill=0)
+        self.decision(driver, self.decisions_at(), shift)
 
 
-def lof_percentile(driver: XnDriver, score: Int, count: Int, q: Float64) raises -> Float64:
-    """Existing row-sort and linear two-order-statistic interpolation."""
+def _lof_sort(driver: XnDriver, score: Int, count: Int, sorted_columns: Int, sorted_scores: Int) raises:
+    """The `count` scores in order, by the family's row sort of one row."""
     var offsets: List[Int32] = [0, Int32(count)]
     var columns = List[Int32](length=count, fill=0)
-    var sorted_columns = List[Int32](length=count, fill=0)
-    var sorted_scores = List[Float32](length=count, fill=0)
     var network = lof_power_steps(count)
-    var a: Array[Int, 5] = [Int(offsets.unsafe_ptr()), lof_i32_address(columns), score,
-        lof_i32_address(sorted_columns), lof_f32_address(sorted_scores)]
+    var a: Array[Int, 5] = [Int(offsets.unsafe_ptr()), lof_i32_address(columns), score, sorted_columns, sorted_scores]
     var p: Array[Int, 4] = [1, count, network[0], network[1]]
     var f: Array[Float64, 0] = []
     _ = driver.run("p2m_row_sort", a, p, f)
     _ = offsets^
     _ = columns^
+
+
+def lof_offset_there(driver: XnDriver, route: DeviceRoute, score: Int, count: Int, contamination: Float64) raises -> Float64:
+    """`lof_offset` of scores in the slot `score` names (lane w1149): the same sort, its answer left in slots, of which the
+    two order statistics come to the host, as a fitted number does."""
+    var columns = HandedSlot()
+    var ordered = HandedSlot()
+    var columns_word = columns.make(route, count, 1)
+    var ordered_word = ordered.make(route, count, 1)
+    _lof_sort(driver, score, count, columns_word, ordered_word)
+    var position = pinned_mul_f64(pinned_mul_f64(100.0, contamination) / 100.0, Float64(count - 1))
+    var lo = Int(floor(position))
+    var two = member_handoff_part(ordered.slot, lo, 1, min(lo + 1, count - 1))
+    _ = columns.given()  # (written by the sort above)
+    return Float64(Float32(lerp64(Float64(two[0]), Float64(two[1]), position - Float64(lo))))
+
+
+def lof_percentile(driver: XnDriver, score: Int, count: Int, q: Float64) raises -> Float64:
+    """Existing row-sort and linear two-order-statistic interpolation."""
+    var sorted_columns = List[Int32](length=count, fill=0)
+    var sorted_scores = List[Float32](length=count, fill=0)
+    _lof_sort(driver, score, count, lof_i32_address(sorted_columns), lof_f32_address(sorted_scores))
     _ = sorted_columns^
     var position = pinned_mul_f64(q / 100.0, Float64(count - 1))
     var lo = Int(floor(position))
