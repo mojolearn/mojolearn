@@ -808,11 +808,7 @@ struct DeviceExec(Exec, Movable):
                 if self.pooled:
                     self.retired_pdev.append(self.pdev.pop(i))
                 else:
-                    # bufs also holds workspaces with no base entry: match by address
-                    for j in range(len(self.bufs)):  # small-loop(bufs: buffers this Exec owns): address lookup, no data
-                        if Int(self.bufs[j].unsafe_ptr()) == addr:
-                            self.retired.append(self.bufs.pop(j))
-                            break
+                    self.retired.append(self.bufs.pop(i))  # (one row a base entry, in its order)
                 return
         raise Error("sequence: free names no buffer this device Exec allocated")
 
@@ -850,10 +846,7 @@ struct DeviceExec(Exec, Movable):
                 pool[].dev[slot] = self.ctx.enqueue_create_buffer[DType.float32](1)
                 pool[].dev_free[slot] = True
                 return
-            for j in range(len(self.bufs)):  # small-loop(bufs: buffers this Exec holds): address lookup, no data
-                if Int(self.bufs[j].unsafe_ptr()) == addr:
-                    _ = self.bufs.pop(j)
-                    return
+            _ = self.bufs.pop(i)
             return
     # lane w880 end
 
@@ -896,6 +889,17 @@ struct DeviceExec(Exec, Movable):
                 return self.idle_dev.pop(i)
         self._own_pool()[].made += 1  # (an owned executor's private sub-pool: the count alone)
         return self.ctx.enqueue_create_buffer[DType.float32](count)
+
+    def _workspace(mut self, count: Int) raises -> DeviceBuffer[DType.float32]:
+        """A launch's own workspace of `count` floats, handed back by `_workspace_done` once its launches are queued."""
+        var buf = self._idle_dev_take(count)
+        self.execution_profile.allocation(Int(buf.unsafe_ptr()), count * 4)
+        return buf^
+
+    def _workspace_done(mut self, var buf: DeviceBuffer[DType.float32]) raises:
+        """The workspace's storage goes at the next sync, after the launches that use it (kept then for the next one)."""
+        self.execution_profile.release(Int(buf.unsafe_ptr()))
+        self.retired.append(buf^)
 
     def _idle_host_take(mut self, n: Int) raises -> HostBuffer[DType.float32]:
         """A kept pinned stage of at least `n` floats (the smallest that
@@ -952,14 +956,9 @@ struct DeviceExec(Exec, Movable):
         if self.pooled:
             var pool = self._own_pool()
             return pool[].dev[self.pdev[slot]].create_sub_buffer[DType.float32](off, n)
-        # `slot` indexes `base`; `bufs` also holds GEMM workspaces with no
-        # `base` entry (`_launch`), so after one of them the two lists no
-        # longer line up. Match the owning buffer by its address.
-        var addr = self.base[slot]
-        for j in range(len(self.bufs)):  # small-loop(bufs: buffers this Exec owns): address lookup, no data
-            if Int(self.bufs[j].unsafe_ptr()) == addr:
-                return self.bufs[j].create_sub_buffer[DType.float32](off, n)
-        raise Error("sequence: a view names no buffer this device Exec owns")
+        # an owned executor's `bufs` has one row a `base` entry, in its order (a launch's workspace is never in it:
+        # `_workspace_done`)
+        return self.bufs[slot].create_sub_buffer[DType.float32](off, n)
 
     def __deinit__(deinit self):
         # The context outlives this Exec: drain its queue before the buffers
@@ -1344,16 +1343,15 @@ struct DeviceExec(Exec, Movable):
                     self.moe_poff = moe_grouped_offsets(self.ctx, a.p5, a.i3)
                     var xg = self._alloc(npairs * a.i0, False)
                     var gu = self._alloc(npairs * 2 * a.i1, False)
-                    var wsb = self.ctx.enqueue_create_buffer[DType.float32](
-                        moe_grouped_workspace(self.moe_poff, a.i3, a.i0, a.i1)
-                    )
-                    self.execution_profile.allocation(Int(wsb.unsafe_ptr()), len(wsb) * 4)
+                    var wsb = self._workspace(moe_grouped_workspace(self.moe_poff, a.i3, a.i0, a.i1))
                     self.execution_profile.opaque()
                     moe_grouped_hidden[OP == OP_MOEB_HIDDEN_ACT](
                         self.ctx, a.p0, a.p1, a.p4, xg, gu, a.p3, wsb, self.moe_poff,
                         a.i0, a.i1, a.i2, a.i3, npairs, a.i8,
                     )
-                    self.bufs.append(wsb^)
+                    self._workspace_done(wsb^)
+                    self.free(xg)
+                    self.free(gu)
                     return
         # MOJOLEARN_IDN_MOE_ONE_LAUNCH (lane w1059; default off, A/B owed): every expert's product in one launch, after
         # the grouping above, h in slot order as the grouped GEMMs leave it (sequence/moe_one_launch.mojo)
@@ -1384,6 +1382,7 @@ struct DeviceExec(Exec, Movable):
                 moe_one_launch_out(
                     self.ctx, a.p0, a.p1, a.p3, a.p6, a.p7, slots, a.p5, a.p4, a.i0, a.i1, a.i2, a.i3, pairs, n // a.i0,
                 )
+                self.free(slots)  # (its storage goes at the next wait, after the launches that read it)
                 return
         comptime if MOE_GROUPED_GEMM and not MOE_ONE_LAUNCH and OP == OP_MOE_OUT:
             if a.i4 > 0:
@@ -1394,16 +1393,14 @@ struct DeviceExec(Exec, Movable):
                 if len(self.moe_poff) != a.i3 + 1:
                     raise Error("moe grouped out: the hidden op's pair offsets are missing")
                 var slot_of = self._alloc(npairs, False)
-                var wsb = self.ctx.enqueue_create_buffer[DType.float32](
-                    moe_grouped_workspace(self.moe_poff, a.i3, a.i0, a.i1)
-                )
-                self.execution_profile.allocation(Int(wsb.unsafe_ptr()), len(wsb) * 4)
+                var wsb = self._workspace(moe_grouped_workspace(self.moe_poff, a.i3, a.i0, a.i1))
                 self.execution_profile.opaque()
                 moe_grouped_out(
                     self.ctx, a.p0, a.p1, a.p3, a.p6, slot_of, a.p5, a.p4, wsb, self.moe_poff,
                     a.i0, a.i1, a.i2, a.i3, npairs, n // a.i0,
                 )
-                self.bufs.append(wsb^)
+                self._workspace_done(wsb^)
+                self.free(slot_of)  # (as the one-launch route's table above)
                 return
         comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and OP == OP_MOE_OUT:
             from sequence.moe_products_fast import moe_fast_out

@@ -1461,6 +1461,14 @@ def _launch_iso_shrink(
     )
 
 
+def _fold_tag(traced: Bool, tag: String, perm: Int, fold: Int) -> String:
+    """The trace's name of one fold's estimation task; empty, and nothing built, when no trace is kept (a task a
+    permutation and fold of every tree; the trace is the name's one reader)."""
+    if not traced:
+        return String()
+    return tag + ".perm." + String(perm) + ".fold." + String(fold)
+
+
 def _ordered_estimate_task[
     # (lane w1089g) monotone constraints on symmetric trees: the task's walk
     # projected onto the constraint (`_estimate_and_apply`'s parameter), along
@@ -3002,6 +3010,7 @@ def fit_ordered[
                     (test.n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
                 )
             )
+    var traced = trace.enabled  # (`_fold_tag`: a fit without a trace builds no name a fold)
     for iteration in range(n_estimators):
         var tag = String("ordered.") + String(iteration)
         comptime if monotone:
@@ -3719,7 +3728,7 @@ def fit_ordered[
                         ctx, pend[pend_of[slot]], slots[slot], n_leaves, dperms[lp],
                         apply_bins,
                         cursors[lp][f], opts, est_pools[slot], trace,
-                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        _fold_tag(traced, tag, lp, f),
                         est_times, walker_times, want_leaves=False,
                     )
             ord_dev_leaves = pend[est_pend].est.device_done
@@ -3763,7 +3772,7 @@ def fit_ordered[
                         task_htab, task_dtab, task_bins, cursors[lp][f], opts,
                         sm_count,
                         est_pools[f], trace,
-                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        _fold_tag(traced, tag, lp, f),
                         est_times, walker_times,
                     )
                 elif monotone:
@@ -3773,7 +3782,7 @@ def fit_ordered[
                         task_htab, task_dtab, task_bins, cursors[lp][f], opts,
                         sm_count,
                         est_pools[f], trace,
-                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        _fold_tag(traced, tag, lp, f),
                         est_times, walker_times,
                         iso=Optional(iso_fit[0].leaf_order()),
                     )
@@ -3784,7 +3793,7 @@ def fit_ordered[
                         task_htab, task_dtab, task_bins, cursors[lp][f], opts,
                         sm_count,
                         est_pools[f], trace,
-                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        _fold_tag(traced, tag, lp, f),
                         est_times, walker_times,
                     )
         times.end(ctx, "ord.fold_estimates")

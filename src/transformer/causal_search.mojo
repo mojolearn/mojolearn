@@ -11,7 +11,7 @@ from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.f32_pointer import FP, floats_of, ids_of
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from transformer.causal_lm_entry_table_sessions import CAUSAL_SESSION_SEARCH_STEP
-from transformer.generation_beams import BeamDraw, beam_gather_host, beam_state, beam_step_host
+from transformer.generation_beams import BeamDraw, BeamScratch, beam_gather_host, beam_state, beam_step_host
 from transformer.generation_rules import RULE_COLUMNS, rules_ban_units
 
 
@@ -29,6 +29,7 @@ struct CausalSearch(Movable):
     var arrays: List[Int]  # the model's state arrays: address, floats
     var floats: List[Int]
     var held: List[Float32]
+    var scratch: BeamScratch  # the CPU column's step's
     var entry: EntryRef  # a GPU column's: the model's session entry, and the step's descriptor, made once
     var addresses: List[Int]
     var words: List[Int]
@@ -47,6 +48,7 @@ struct CausalSearch(Movable):
         self.arrays = List[Int]()
         self.floats = List[Int]()
         self.held = List[Float32]()
+        self.scratch = BeamScratch()
         self.entry = entry_ref_unresolved()
         self.addresses = List[Int]()
         self.words = List[Int]()
@@ -117,7 +119,7 @@ struct CausalSearch(Movable):
             var ruled = len(table) > 0
             var rules = ids_of(table) if ruled else words
             beam_step_host(logits, l, v, self.prompts, self.beams, self.most, words, self.ends, state, rules, ruled,
-                           rules_ban_units(rules, rows) if ruled else 0, self.draw, self.early, self.longest, next)
+                           rules_ban_units(rules, rows) if ruled else 0, self.draw, self.early, self.longest, self.scratch, next)
             self._refuse(rows)
             var held = floats_of(self.held)
             for i in range(len(self.arrays)):  # driver-loop: over the model's state arrays, one gather and one copy each
