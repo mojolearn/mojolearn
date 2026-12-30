@@ -121,8 +121,10 @@ def test_what_the_hand_off_refuses() raises:
           String("a float64 matrix"))
     _ = len(wide)
     var flat = device_lend_record(_THERE, MEMBER_F32, line)
-    _says(_admitted(Int(flat.unsafe_ptr()), 6, 1), String("must be a float32 matrix; it is dtype code 0 of rank 1"),
-          String("a line of numbers"))
+    # (lane w1150: a vector is a method's one column, asked for by the state's answer, bit 512)
+    require(own_lend_matrix(Int(flat.unsafe_ptr()), 6, 1) == _THERE, "the vector does not lie where the record says")
+    _says(_admitted(Int(flat.unsafe_ptr()), 3, 2), String("is a vector of 6, and the call says 3 x 2"),
+          String("a line of numbers as a matrix"))
     _ = len(flat)
     var record = device_lend_record(_THERE, MEMBER_F32, matrix)
     var at = Int(record.unsafe_ptr())

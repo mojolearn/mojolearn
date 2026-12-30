@@ -102,7 +102,8 @@ comptime XP_DEV_CSR_ROWS = 28      # a: [numbers int32, made int64 x 3]  i: [sta
 #: each). A label that is no class (a NaN, an infinity, a fraction): -1, no slot, `said` untouched. Same shippers.
 comptime XP_DEV_LABEL_CODES = 29  # a: [said int64]                  i: [src_id, n, integer] -> slot id, or -1
 #: (lane w1090) a fresh slot: the n int32 words of slot src as float32, each rounded once (the same file). Same shippers.
-comptime XP_DEV_INTS_F32 = 30     # (none)                           i: [src_id, n]          -> slot id
+#: (lane w1150) a third integer, 1: the slot is of float64 words, every int32 exactly.
+comptime XP_DEV_INTS_F32 = 30     # (none)                           i: [src_id, n(, wide)]  -> slot id
 #: (lane w1090) a fresh slot: the stored entries of a sparse n x n graph whose three parts lie at DEVICE addresses (float32
 #: values, int32 indices, int32 pointers or COO rows; layout 1 CSR, 2 CSC, 3 COO), as float32 rows, columns and values, one
 #: block after another (x_prep/edge_triples_device.mojo). Parts that are no such graph: -1, no slot. Same shippers.
@@ -114,7 +115,9 @@ comptime XP_DEV_WEIGHT_MARKS = 32 # (none)                           i: [id, n] 
 #: (lane w1090c) how many of the n int32 class codes of a slot each of the k codes from `first` on has (0: the classes; -1:
 #: the rows of no class too, in the first word), into `counts` (the same file); a code outside them: -1, and `counts` is not
 #: written. Same shippers.
-comptime XP_DEV_CLASS_COUNTS = 33 # a: [counts int32 x k]            i: [codes_id, n, k, first] -> 0, or -1
+#: (lane w1150) a second address and a fifth integer: the n codes are sequences of `steps` steps each, and only the first
+#: lengths[s] steps of sequence s are counted.
+comptime XP_DEV_CLASS_COUNTS = 33 # a: [counts int32 x k(, lengths)] i: [codes_id, n, k, first(, steps)] -> 0, or -1
 #: (lane w1090c) a fresh slot of n float32 ROW WEIGHTS: row i's class weight table[code i] times its sample weight (the
 #: words of slot weights_id; -1: none, every row 1), ONE float32 product a row (core/member_class_weight.mojo
 #: `member_cw_rows`' statement). Same shippers.
@@ -180,7 +183,11 @@ comptime XP_DEV_FINITE_WIDE = 44  # (none)                           i: [id, n_v
 #: (lane w1132c) whether an element of a column in a slot (`wide`: of float64 words) is below its float64 word at the host
 #: address, or below 0 where that is 0; not `strict`: or equal to it (the same file). Same shippers.
 comptime XP_DEV_BELOW = 45        # a: [values f64 x n, or 0]        i: [id, n, wide, strict] -> 1 / 0
-comptime XP_OP_COUNT = 46
+#: (lane w1150) a fresh slot: the n four-byte labels of slot src, sequences of `steps` steps, each step from its sequence's
+#: length on (float32 whole numbers, one a sequence, at the host address) as the sequence's first
+#: (x_prep/fit_words_device.mojo `steps_filled_device`). Same shippers.
+comptime XP_DEV_STEPS_FILLED = 46 # a: [lengths float32 x n / steps] i: [src_id, n, steps]   -> slot id
+comptime XP_OP_COUNT = 47
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -273,6 +280,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 2)
     if op == XP_DEV_BELOW:
         return (1, 4)
+    if op == XP_DEV_STEPS_FILLED:
+        return (1, 3)
     if op == XP_DEV_BLOCK:
         return (0, 2)  # and three integers a part (`xp_validate_call`)
     if op == XP_DEV_CSR_JOIN:
@@ -286,7 +295,9 @@ def xp_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
             and not (op == XP_DEV_BLOCK and na == 0 and ni >= 5 and (ni - 2) % 3 == 0 and nf == 0)
             and not (op == XP_DEV_VOTED and na == 2 and ni > SLOT_VOTE_HEAD and (ni - SLOT_VOTE_HEAD) % SLOT_VOTE_MEMBER == 0
                      and nf == 0)
-            and not (op == XP_DEV_CSR_JOIN and na == 1 and ni > 2 and (ni - 2) % CSR_JOIN_PART_WORDS == 0 and nf == 0)):
+            and not (op == XP_DEV_CSR_JOIN and na == 1 and ni > 2 and (ni - 2) % CSR_JOIN_PART_WORDS == 0 and nf == 0)
+            and not (op == XP_DEV_INTS_F32 and na == 0 and ni == 3 and nf == 0)
+            and not (op == XP_DEV_CLASS_COUNTS and na == 2 and ni == 5 and nf == 0)):
         raise Error("x_prep transport ABI: operation " + String(op) + " takes " + String(want[0])
                     + " addresses, " + String(want[1]) + " integers and no floats")
     if result == 0:

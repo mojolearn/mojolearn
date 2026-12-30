@@ -38,7 +38,7 @@ from core.transport_abi import (
     XP_DEV_CLASS_ROWS, XP_DEV_CSR_ROWS, XP_DEV_PLACED, XP_DEV_NARROWED, XP_DEV_LABEL_CODES, XP_DEV_INTS_F32, XP_DEV_EDGES,
     xp_validate_call, xp_vendor_word, XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK,
     XP_DEV_CODES_MAPPED, XP_DEV_CSR_JOIN, XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS,
-    XP_DEV_WIDENED, XP_DEV_VOTED, XP_DEV_FINITE_WIDE, XP_DEV_BELOW,
+    XP_DEV_WIDENED, XP_DEV_VOTED, XP_DEV_FINITE_WIDE, XP_DEV_BELOW, XP_DEV_STEPS_FILLED,
 )
 from x_prep.wide_slot_device import below_device, wide_finite_device  # lane w1132c
 from x_prep.slot_votes_device import slot_votes_device
@@ -49,6 +49,7 @@ from x_prep.answer_labels_device import answer_labels_device
 # lane w1090c: a fit's weights tested, its classes counted, its row weights and its joined block made where they lie
 from x_prep.fit_words_device import block_device, class_counts_device, class_weight_rows_device, weight_marks_device
 from x_prep.fit_words_device import codes_mapped_device  # lane w1090i
+from x_prep.fit_words_device import steps_filled_device  # lane w1150
 from max.gpu.host import DeviceBuffer  # lane w887: a Session's words, viewed for one copy
 from x_prep.placed_device import narrowed_device, placed_device, widened_device
 from x_prep.category_codes_device import category_codes_device
@@ -208,6 +209,8 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if op == XP_DEV_CLASS_COUNTS:
         # (lane w1090c) the rows of each class; with a second address and a fifth integer, the valid steps' alone
         return class_counts_device(p[0], p[1], p[2], p[3], a[0], a[1] if len(a) > 1 else 0, p[4] if len(p) > 4 else 0)
+    if op == XP_DEV_STEPS_FILLED:
+        return steps_filled_device(p[0], p[1], p[2], a[0])  # (lane w1150) a label a step, the padded ones a valid one
     if op == XP_DEV_CODES_MAPPED:
         return codes_mapped_device(p[0], p[1], p[2], a[0])  # (lane w1090i) class codes through a small table
     if op == XP_DEV_CLASS_WEIGHT_ROWS:

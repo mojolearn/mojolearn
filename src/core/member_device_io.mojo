@@ -55,6 +55,7 @@ from core.transport_abi import (
     XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS, XP_DEV_WIDENED,
     BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
     XP_DEV_FINITE_WIDE, XP_DEV_BELOW,  # lane w1132c: a slot of float64 words, a column compared
+    XP_DEV_STEPS_FILLED,  # lane w1150: a label a step, its padded steps a valid one
     XP_DEV_VOTED, SLOT_VOTE_WIDE, SLOT_VOTE_ROUNDED, SLOT_VOTE_LARGEST,
 )
 from core.fold_x_word import fold_x_is_wide, fold_x_slot, fold_x_wide_word, fold_x_word
@@ -256,6 +257,21 @@ def member_handoff_class_counts(route: DeviceRoute, codes: MemberMatrix, k: Int,
     return True
 
 
+def member_handoff_steps_filled(route: DeviceRoute, y: MemberMatrix, steps: Int, lengths: Int) raises -> MemberHandoff:
+    """The labels of the hand-off view `y`, a label a step of sequences of `steps` steps, in a fresh slot where each padded
+    step holds its sequence's first label (XP_DEV_STEPS_FILLED; lane w1150). `lengths`: checked float32 lengths, one a
+    sequence, which the caller names after the call. The caller frees the slot."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = y.rows * y.cols
+    h.cols = 1
+    h.dtype = y.dtype & 255
+    var at: List[Int] = [lengths]
+    h.slot = xp_transport_call(h.store, XP_DEV_STEPS_FILLED, at, [y.data, h.rows, steps])
+    handoff_slot_note()
+    return h^
+
+
 def member_handoff_mapped(route: DeviceRoute, codes: MemberMatrix, table: List[Int32]) raises -> MemberHandoff:
     """The int32 class codes of a slot (its hand-off view or its word) read through a small table, in a fresh int32 slot of
     as many rows, made on the device (XP_DEV_CODES_MAPPED; lane w1090i): `table[0]` for the code -1 (a row of no class),
@@ -375,16 +391,21 @@ def member_y_home(call: MutPointer[MemberCall, MutUntrackedOrigin], mut held: Li
     call[].y = MemberMatrix(member_words_view(held, y.rows, y.cols).data, y.rows, y.cols, y.dtype)
 
 
-def member_y_floats(route: DeviceRoute, y: MemberMatrix) raises -> MemberHandoff:
+def member_y_floats(route: DeviceRoute, y: MemberMatrix, wide: Bool = False) raises -> MemberHandoff:
     """The n int32 words of a y in a slot (its hand-off view, or its word: `member_handoff_enter`), as float32 in a fresh
     slot, on the device (XP_DEV_INTS_F32): class codes for a solver that reads them as numbers, or whole-number targets.
+    `wide` (lane w1150): float64 words, every int32 exactly: durations a survival model reads as given.
     The caller frees it."""
     var h = MemberHandoff()
     h.store = xp_store_ref(route.mode, route.vendor)
     h.rows = y.rows
     h.cols = y.cols
     var src = y.data if y.home == MEMBER_HOME_HANDOFF else fold_x_slot(y.data)
-    h.slot = xp_transport_call(h.store, XP_DEV_INTS_F32, List[Int](), [src, y.rows * y.cols])
+    var words: List[Int] = [src, y.rows * y.cols]
+    if wide:
+        words.append(1)
+        h.dtype = MEMBER_F64
+    h.slot = xp_transport_call(h.store, XP_DEV_INTS_F32, List[Int](), words)
     handoff_slot_note()
     return h^
 

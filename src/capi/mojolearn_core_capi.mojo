@@ -401,6 +401,11 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_FIT_OUTPUT_SLOT
 from core.member_device_io import member_device_dst
 from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_TSNE
 from core.member_families import MEMBER_FAMILY_XNEIGHBORS
+from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILY_SEQMC  # audit w1149; lane w1150: `_strided_in`
+from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_TRANSFORM  # lane w1151: `_member_reads_inside`
+from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1150: `_fit_output_after_fit`
+from core.member_device_io import MemberHandoff, member_handoff_new  # audit w1149: `_fit_output_result`
+from core.member_predict_dst import MemberLeft
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -1240,7 +1245,9 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             var lent_steps = own_lend_steps(call.x.data)
             held.keeps = own_lend_keeps(call.x.data)
             # (lane w1145: or rows x steps x components, the observations of several Kalman filters)
-            if lent_steps > 0 and family != MEMBER_FAMILY_SEQUENCE and family != MEMBER_FAMILY_STATESPACE:
+            # (lane w1150: or filters x steps x values, the observations of several particle filters)
+            if (lent_steps > 0 and family != MEMBER_FAMILY_SEQUENCE and family != MEMBER_FAMILY_STATESPACE
+                    and family != MEMBER_FAMILY_SEQMC):
                 raise Error("TypeError: X lent on the device (the session's own record) has three axes, and this estimator reads "
                     + "a matrix there")
             # lane w1090c: sample weights lent beside it (given only where `_member_reads_inside` answered bit 8) are a
@@ -1264,6 +1271,8 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                         + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank,
                                         (mask & MEMBER_Y_AS_GIVEN) != 0)
+            if call.x.cols == 0:
+                call.x.cols = 1  # (lane w1150: a vector, lent to a method that reads it as one column: bit 512)
             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols, x_dtype))
             var x_floats = x_given or x_dtype == MEMBER_F32 or member_lent_floats(call.route, held.lent[0])
             call.x = held.lent[0].slot.view()
@@ -1282,6 +1291,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         elif (call.x.data == 0 and call.weights.data == 0 and call.y.data != 0 and (call.y.dtype & DEVICE_ARRAY_OWN) != 0):
             # (lane w1132c) A y WITH NO X: a series, durations, of a fit that has none (given only where
             # `_member_reads_inside` answered bit 32). Reached by such a call alone; before, it was refused below
+            held.keeps = own_lend_keeps(call.y.data)  # (lane w1150: such a call has no X to say it)
             var alone_dtype = 0
             var alone_rank = 0
             var alone_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, alone_dtype, alone_rank,
@@ -3035,7 +3045,11 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     MultiLabelBinarizer, TruncatedSVD, a random projection's 'auto') is fitted once with no output,
     then its operation runs on the fitted state over the views the C root admitted, sized and allocated from that state
     (`member_host_call_result`, the ABI 11 body), its field kept under `name`. Once per such fit."""
-    if (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0:
+    # (lane w1150) forecast(y, h) of a series that lies on the device is its fit, then predict(h) of the fitted state, whose
+    # answer the second half of this body leaves there. A few compares for a fit whose output its member holds
+    var forecast_there = (keeps and entry[].plan.family == MEMBER_FAMILY_FORECAST_SEQ and query == MEMBER_OP_PREDICT
+                          and call.y.home == MEMBER_HOME_HANDOFF and len(named.keys) == 1 and named.keys[0] == "h")
+    if (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and not forecast_there:
         var held = List[ResultArray]()
         call.fit_output = query
         call.dst = member_host_held_dst(entry[].plan, query)
@@ -3071,7 +3085,8 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     # the operation on the state as the fit left it (a waiting set_params may have replaced it: the entry's words)
     var op = MemberCall(entry[].plan.route, entry[].state)
     op.x = x_view
-    op.y = y_view
+    if y_view.home != MEMBER_HOME_HANDOFF:  # (a y in a slot is the fit's alone: this operation takes none, and reads no slot as one)
+        op.y = y_view
     op.x_text = call.x_text  # lane w938: a table X's category keys go with its X (an encoder's columns of texts)
     op.x_text_info = call.x_text_info
     op.scope = call.scope
@@ -3080,8 +3095,12 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     var first = len(kept)
     # lane w520-d2a: the operation of a state with `devices` runs over them too, as its fit just did (`member_state_fit`
     # routed it); one length compare otherwise
-    member_host_call_result(entry[].plan, entry[].record, query, op, List[String](), List[SchemaValue](), kept, True,
-                            Int(entry) if len(entry[].record.devices) > 0 else 0, keeps)
+    if forecast_there:
+        member_host_call_result(entry[].plan, entry[].record, query, op, named.keys, named.values, kept, True,
+                                Int(entry) if len(entry[].record.devices) > 0 else 0, keeps)
+    else:
+        member_host_call_result(entry[].plan, entry[].record, query, op, List[String](), List[SchemaValue](), kept, True,
+                                Int(entry) if len(entry[].record.devices) > 0 else 0, keeps)
     if len(kept) > first and not (len(kept) >= first + 4 and kept[first + 1].name == "indices"):
         # the fit method's output name (fit_transform's), not the operation's; a CSR answer's four fields (OneHotEncoder's
         # sparse_output=True) keep their own
@@ -3114,8 +3133,9 @@ def _sparse_keyword_rows(call: MemberCall) -> Int:
 def _fit_answer_there(entry: MemberStatePtr, query: Int, dtype: Int) raises -> Bool:
     """Whether a fit leaves the answer of its output `query` in a slot of its route's store (lanes w1132, w1144): a
     transform's float32 rows, a HELD kind's (its fit's own rows) only where its fit writes the slot it is given: TSNE and the
-    x_decomp kinds that say MEMBER_FIT_OUTPUT_SLOT; a fit_predict's int32 labels, of the families whose fit writes a slot of
-    them. A few compares and one capability question, once per such fit of a session."""
+    x_decomp kinds that say MEMBER_FIT_OUTPUT_SLOT; a fit_predict's int32 labels, or an outlier detector's int64 ones, which
+    its fit leaves as int32 (`_fit_output_result` widens them), of the families whose fit writes a slot of them. A few
+    compares and one capability question, once per such fit of a session."""
     var family = entry[].plan.family
     if query == MEMBER_OP_TRANSFORM and dtype == MEMBER_F32:
         var held = (entry[].record.mask & MEMBER_FIT_OUTPUT_HELD) != 0 and family != MEMBER_FAMILY_TSNE
@@ -3124,9 +3144,15 @@ def _fit_answer_there(entry: MemberStatePtr, query: Int, dtype: Int) raises -> B
         var mask = member_host_mask(entry[].plan, entry[].state)
         return ((not held or (mask & MEMBER_FIT_OUTPUT_SLOT) != 0) and member_device_dst(mask, query)
                 and member_handoff_route(entry[].plan.route))
-    if (query != MEMBER_OP_PREDICT or dtype != MEMBER_I32
+    if query != MEMBER_OP_PREDICT:
+        return False
+    if dtype == MEMBER_I64:
+        if family != MEMBER_FAMILY_XNEIGHBORS:  # (audit w1149: LocalOutlierFactor, OneClassSVM)
+            return False
+    elif (dtype != MEMBER_I32
             or (family != MEMBER_FAMILY_DENSITY and family != MEMBER_FAMILY_HDBSCAN and family != MEMBER_FAMILY_HIERARCHY
-                and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_GRAPH)):
+                and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_GRAPH and family != MEMBER_FAMILY_XCLUSTER
+                and family != MEMBER_FAMILY_ISOLATION_FOREST)):
         return False
     return ((member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_DST_CODES) != 0
             and member_handoff_route(entry[].plan.route))
@@ -3211,13 +3237,19 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
         if (keeps and steps <= 1 and m.field_block < 0 and len(m.out_dtypes) < 2 and len(entry[].record.devices) == 0
                 and _fit_answer_there(entry, query, dtype)):
             var answer = MemberAnswer(entry[].plan.route, out_rows, out_cols, dtype)
-            call.dst = answer.view()
+            # (audit w1149) int64 labels: the member leaves its int32 ones in a slot of this call's own, widened below
+            var narrow = MemberLeft(MemberHandoff())
+            if dtype == MEMBER_I64:
+                narrow = MemberLeft(member_handoff_new(entry[].plan.route, out_rows, out_cols, MEMBER_I32))
+            call.dst = narrow.slot.view() if dtype == MEMBER_I64 else answer.view()
             call.dst_minted = True  # (published on the device: `MemberAnswer.field`)
             try:
                 member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
             finally:
                 call.dst_minted = False
                 call.dst = MemberMatrix()
+            if dtype == MEMBER_I64:
+                _ = answer.labels_of(narrow.slot, False, List[Int32](), 0)
             var there: List[Int] = [out_rows, out_cols]
             if form[3] == 1:
                 there = [out_rows * out_cols]
@@ -3953,7 +3985,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                 if call.y.supplied():
                     call.classes = _classes_word(classes_given, classes_word)  # lane thin4-core: routed by the core; lane core12
                 _feature_names_before_fit(entry, feature_names, names_mode)  # lane w28-compose (one compare)
-                var y_column = member_state_fit_result(entry, call, query, False, named.keys, named.values, kept)
+                var y_column = member_state_fit_result(entry, call, query, False, named.keys, named.values, kept,
+                                                       strided.keeps)
                 if y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
                     noticed = True
                 if not member_host_fit_on_twin(entry[].plan, query):  # (lane w707a) a twin's fit is not this state's
@@ -10321,7 +10354,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     Bit 16 (lane w1132c): float64 words as well as float32 ones. Bit 32: the fit's y though it has no X. Bit 64 alone (lane
     w1143): the arrays of the method's block (core/device_array_rule.mojo `member_array_lent_method`). Bit 128 (lane w1143): an
     int32 or a float64 matrix X as well, which becomes a slot of float32 rows on the device. Bit 256 (lane w1145): the y of a
-    call that is no fit, a second operand.
+    call that is no fit, a second operand. Bit 512 (lane w1150): a fit whose method takes a VECTOR X as one column (schema
+    "x_vector_column") reads one there.
     Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
@@ -10362,7 +10396,15 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                          or family == MEMBER_FAMILY_XDECOMP  # (whose inverse_transform reads a slot as the transform does)
                          or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_PREP)  # (lane w1145)
             var mask = member_host_mask(entry[].plan, entry[].state)
-            if ((query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)
+            # A FIT'S `query` IS ITS FIT OUTPUT LESS ONE (autograd/member_node.mojo `member_reads_device`), no family query (lane
+            # w1151: read as one, it held back the X and the y of every fit_transform, fit_predict and forecast of a kind
+            # without MEMBER_DEVICE_X_QUERY). Such a fit reads them as fit does; a fit_transform where the kind's transform
+            # reads a slot, or its fit writes the answer or holds it; a composition's where its operation reads one
+            if ((not fits and query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)
+                    or (op == MEMBER_OP_FIT and query + 1 == MEMBER_OP_TRANSFORM
+                        and (mask & (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM | MEMBER_FIT_OUTPUT_HELD)) == 0)
+                    or (op == MEMBER_OP_FIT and query >= 0 and family == MEMBER_FAMILY_ENSEMBLE
+                        and not member_device_x(mask, query + 1))
                     # (lane w1090: a fingerprint's bits are packed on the host; lane w1144: a neighbour estimator's MinMax
                     # counts are numbers, and its kind says that it reads them)
                     or (fits and (mask & MEMBER_X_FP_WORDS) != 0
@@ -10438,6 +10480,11 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0:
                     # (lane w1143) bit 128: an X of int32 or float64 numbers, made float32 rows on the device (`_strided_in`)
                     _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 128)
+                if op == MEMBER_OP_FIT and family == MEMBER_FAMILY_SEQMC and entry[].record.named():
+                    # (lane w1150: a fit's `query` is its fit_output less one, as autograd/member_node.mojo sends it)
+                    var at = _method_index(entry[].record, op, query + 1)
+                    if schema_estimator_ref(entry[].record.index)[].methods[at].x_vector == METHOD_X_VECTOR_COLUMN:
+                        _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 512)
         return CAPI_OK
     except error:
         return _refused(String(error))

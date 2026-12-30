@@ -329,7 +329,7 @@ from core.member_schema_directory_source import schema_directory
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
 from core.member_sequence_steps import (
     sequence_step_labels, sequence_step_codes, sequence_score_lengths, sequence_score_predict_words,
-    sequence_step_weights,
+    sequence_step_weights, handed_step_labels,
 )
 from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
@@ -1797,6 +1797,7 @@ def _y_wide(family: Int) -> Bool:
             or family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ
             or family == MEMBER_FAMILY_MLP  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
             or family == MEMBER_FAMILY_GP  # (lane w1132c: GaussianProcessRegressor's, gaussian_process/gp_member.mojo `_fit`)
+            or family == MEMBER_FAMILY_NN_SEQUENTIAL  # (lane w1150: Sequential's targets, sequence/sequential_member.mojo)
             or family == MEMBER_FAMILY_DUMMY)  # (lane w1132c: DummyRegressor's, x_prep/dummy_device.mojo)
 
 
@@ -2084,7 +2085,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
     var marks = multilabel and plan.family == MEMBER_FAMILY_MLP  # (audit w1108a: MLPClassifier's indicator, read there)
-    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel) and seq_steps == 0, labels, partial,
+    # (lane w1150) a label a step of a fit is coded where it lies too (`handed_step_labels`); a partial_fit's comes home
+    var step_codes = seq_steps > 0 and not partial
+    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel) and (seq_steps == 0 or step_codes),
+                                labels, partial,
                                 # (lane w1108: a MultiOutputRegressor's batch, a column an estimator; lane w1143: and every
                                 # fit of a meta-estimator that reads several columns there, a MultiOutput's and a chain's)
                                 _y_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE
@@ -2093,7 +2097,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                                 # (lane w1143: and a stack, a calibration and a chain, which draw their folds from it there)
                                 plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan)
                                 or meta_y_there(plan),
-                                _label_columns(plan.family) or multi_partial, marks):
+                                _label_columns(plan.family) or multi_partial, marks or step_codes):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2268,17 +2272,20 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 lengths_at = seq_block.ptrs[_SEQ_FA_LENGTHS]
                 lengths_n = _seq_extent(seq_block, _SEQ_FA_LENGTHS, 0)
             var n_seq = (call.y.rows * max(call.y.cols, 1)) // seq_steps
-            var step_labels = sequence_step_labels(call.y, n_seq, seq_steps, lengths_at, lengths_n, String("fit"),
-                                                   seq_starts, seq_labels_held)
-            if partial:
-                partial_count = member_partial_labels(record.labels, False, classes_given, step_labels, est, codes,
-                                                      classes)
+            if y_there:  # (lane w1150: `call.y` is the slot of the codes now)
+                classes.append(handed_step_labels(plan.route, call.y, n_seq, seq_steps, lengths_at, lengths_n, est, y_left))
             else:
-                classes.append(member_labels_encode(step_labels, est, codes))
-            sequence_step_codes(codes, n_seq, seq_steps, seq_starts, String(""))
-            # the gathered labels are read through `step_labels`' address above (2026-12-16: freed at the call that
-            # filled them, so with lengths classes_ held words of freed memory and the fit was coded against them)
-            _ = len(seq_labels_held)
+                var step_labels = sequence_step_labels(call.y, n_seq, seq_steps, lengths_at, lengths_n, String("fit"),
+                                                       seq_starts, seq_labels_held)
+                if partial:
+                    partial_count = member_partial_labels(record.labels, False, classes_given, step_labels, est, codes,
+                                                          classes)
+                else:
+                    classes.append(member_labels_encode(step_labels, est, codes))
+                sequence_step_codes(codes, n_seq, seq_steps, seq_starts, String(""))
+                # the gathered labels are read through `step_labels`' address above (2026-12-16: freed at the call that
+                # filled them, so with lengths classes_ held words of freed memory and the fit was coded against them)
+                _ = len(seq_labels_held)
         elif multi_partial:
             # w520-s2-audit: MultiOutputClassifier.partial_fit: the first call's classes= every output's table (kept
             # for the record below), each output coded against its own; the codes rows x outputs with each output's
@@ -2939,8 +2946,9 @@ def _fit_result_on_twin(record: MemberSchemaRecord, mut call: MemberCall, fit_ke
 
 def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,
                            fit_keys: List[String], fit_values: List[SchemaValue], mut kept: MemberFitKept,
-                           mut result: List[ResultArray]) raises:
-    """THE FIT SIDE OF A RESULT METHOD (audit-p3-m-trees SN2; RandomTreesEmbedding.fit_transform, whose width is known
+                           mut result: List[ResultArray], stays: Bool = False) raises:
+    """(`stays`, lane w1150: the caller, a Session, keeps answers on the device.)
+    THE FIT SIDE OF A RESULT METHOD (audit-p3-m-trees SN2; RandomTreesEmbedding.fit_transform, whose width is known
     only after the fit): `member_host_fit` with the method's `call.fit_output` and NO dst (the member keeps the output
     as its export block), then each of the method's `out_blocks` copied once into a `ResultArray` appended to `result`
     (as `member_host_call` copies a non-fit RESULT). The C library's mojolearn_member_call_named sends op FIT here
@@ -2962,6 +2970,9 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept, List[SchemaValue]())
     finally:
         call.result_sink = 0
+    # (lane w1150) a forecaster's intervals, made in slots by its fit: `_result_exports` asks for the slot, as a
+    # predict_interval's caller does. Two compares a fit whose outputs are a RESULT
+    var there = stays and plan.family == MEMBER_FAMILY_FORECAST_SEQ
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
     for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per such fit)
         ref method = e.methods[i]
@@ -2974,9 +2985,9 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
         var left_out = 0
         if kept.labels_set:
-            left_out = _result_exports(plan, kept.labels, call.state, method, result, record)
+            left_out = _result_exports(plan, kept.labels, call.state, method, result, record, 0, there)
         else:
-            left_out = _result_exports(plan, record.labels, call.state, method, result, record)
+            left_out = _result_exports(plan, record.labels, call.state, method, result, record, 0, there)
         member_present_mark(method, left_out, result)  # the outputs left out, marked absent ("@present")
         return
 

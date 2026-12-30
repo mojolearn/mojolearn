@@ -33,6 +33,7 @@ from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # 
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d
 from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_MANIFOLD  # lane w1144
 from core.member_families import MEMBER_FAMILY_PREP  # lane w1145: `handed_weights`
+from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL  # lane w1150: `handed_targets`
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_labels import member_labels_encode, member_labels_indicator, MEMBER_LABELS_ANY_FINITE
@@ -190,8 +191,15 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
     finite either, as the host door refuses them. `x_any` (lane w1090c, asked by lane w1090d): the kind takes missing
     values in X (the boosting family, whose host admission tests no X), so a NaN in X is never the refusal: y alone is
     named. `family`: the fit's, for the two whose host fit names y in words of its own (`handed_y_words`)."""
+    if family == MEMBER_FAMILY_NN_SEQUENTIAL:
+        # (lane w1150) Sequential.fit reads its targets in their own type, class numbers or values, and the door tests no
+        # host ones either
+        return
     if y.dtype == MEMBER_I32:
-        var floats = member_y_floats(route, y)
+        if family == MEMBER_FAMILY_GRAPH:
+            return  # (audit w1149: PAGA's groups, which its member reads as int32)
+        # (lane w1150) a survival model's durations: float64, as its host fit reads them (float32 rounds above 2^24)
+        var floats = member_y_floats(route, y, family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)
         y = floats.view()
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)

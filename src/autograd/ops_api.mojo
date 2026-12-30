@@ -237,6 +237,7 @@ from core.member_families import MEMBER_FAMILY_SEQUENCE  # audit w1108a: `_membe
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CONFORMAL  # lane w1143: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CNN, MEMBER_FAMILY_STATESPACE  # lane w1145: `_member_reads_x`, `_member_reads_y`
+from core.member_families import MEMBER_FAMILY_SEQMC  # lane w1150: `_member_reads_x`
 from core.host_only_fits import host_only_targets  # lane w1145: `_member_reads_y`
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
 from core.member_abi import MEMBER_OP_SCORE  # lane w1143: the same two
@@ -7610,13 +7611,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # (audit w1108a) a matrix; or rows x steps x features, for the fits of the recurrent networks, which read both there
         var axes = self.shapes[slot].ndim
         # (lane w1145) or images, read as rows of c h w words; or the observations of several Kalman filters
-        if (self.shapes[slot].count() < 1 or (axes != 2 and (self.int_words[slot] or not (
+        # (lane w1150: several particle filters' observations; a vector is asked of the state below, bit 512)
+        if (self.shapes[slot].count() < 1 or (axes != 2 and (self.int_words[slot] or not (axes == 1 or
                 (axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQUENCE)
                 or (axes == 4 and rec.member.family == MEMBER_FAMILY_CNN)
+                or (axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQMC)
                 or (axes == 3 and rec.member.family == MEMBER_FAMILY_STATESPACE))))):
             return 0
         var asked = self._member_asked(plan, rec, lent)
-        if (asked & 1) == 0 or (self.int_words[slot] and (asked & 128) == 0):
+        if ((asked & 1) == 0 or (self.int_words[slot] and (asked & 128) == 0)
+                or (axes == 1 and ((asked & 512) == 0 or plan.member.op != MEMBER_OP_FIT))):
             return 0
         if (asked & 128) != 0 and axes == 2 and plan.array_keys[k] == "X":
             # (lane w1143) int32 numbers, or an earlier call's float64 answer, for an estimator that reads float32 rows: the
@@ -7657,7 +7661,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var asked = self._member_asked(plan, rec, lent)
         # (lane w1145: a CNN's images too, of float32 alone: bit 128 speaks of a matrix, as in `_member_reads_x`)
         var images = self.shapes[xs].ndim == 4 and rec.member.family == MEMBER_FAMILY_CNN
-        var x_asked = asked & ~128 if images else asked
+        # (lane w1150: and a recurrent network's sequences, rows x steps x features, as `_member_reads_x` lends them)
+        var sequences = (self.shapes[xs].ndim == 3 and fitting and plan.member.changes
+                         and rec.member.family == MEMBER_FAMILY_SEQUENCE)
+        var x_asked = asked & ~128 if images or sequences else asked
         var ri = self.fnn.record_of(xs, self.generation[xs])
         if ri >= 0:
             # (an earlier node's answer: `_function_lend` lends it on the device only where it lies there in float32)
@@ -7666,7 +7673,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and not self._member_x_lent(
                     fn_field_dtype(f), x_asked)):  # (lane w1132c)
                 return 0
-        if ((self.int_words[xs] and (x_asked & 128) == 0) or (self.shapes[xs].ndim != 2 and not images)
+        if ((self.int_words[xs] and (x_asked & 128) == 0) or (self.shapes[xs].ndim != 2 and not images and not sequences)
                 or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
                 or (asked & (2 if fitting else 256)) == 0):
             return 0
