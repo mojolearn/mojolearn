@@ -7607,12 +7607,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var slot = self._slot(hs[plan.array_inputs[k]])
         # (audit w1108a) a matrix; or rows x steps x features, for the fits of the recurrent networks, which read both there
         var axes = self.shapes[slot].ndim
-        if (self.int_words[slot] or self.shapes[slot].count() < 1 or (axes != 2 and not (
-                axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQUENCE))):
+        if (self.shapes[slot].count() < 1 or (axes != 2 and not (axes == 3 and not self.int_words[slot] and plan.member.changes
+                                                                 and rec.member.family == MEMBER_FAMILY_SEQUENCE))):
             return 0
         var asked = self._member_asked(plan, rec, lent)
-        if (asked & 1) == 0:
+        if (asked & 1) == 0 or (self.int_words[slot] and (asked & 128) == 0):
             return 0
+        if (asked & 128) != 0 and axes == 2 and plan.array_keys[k] == "X":
+            # (lane w1143) int32 numbers, or an earlier call's float64 answer, for an estimator that reads float32 rows: the
+            # call makes them float32 on the device, rounded once, as the host's cast does
+            return (1 << MEMBER_F32) | (1 << MEMBER_F64) | (1 << MEMBER_I32)
         # (lane w1132c) bit 16: a survival model reads an earlier call's float64 answer where it lies too
         return (1 << MEMBER_F32) | (1 << MEMBER_F64) if (asked & 16) != 0 else 1 << MEMBER_F32
 
@@ -7641,13 +7645,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # (an earlier node's answer: `_function_lend` lends it on the device only where it lies there in float32)
             var o = self.fnn.records[ri].outs[self.fnn.output_of(xs)]
             ref f = result_at(o.result)[].arrays[o.field]
-            if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and fn_field_dtype(f) != MEMBER_F32 and not (
-                    fn_field_dtype(f) == MEMBER_F64 and (self._member_asked(plan, rec, lent) & 16) != 0)):  # (lane w1132c)
+            if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and not self._member_x_lent(
+                    fn_field_dtype(f), self._member_asked(plan, rec, lent))):  # (lane w1132c)
                 return 0
-        if (self.int_words[xs] or self.shapes[xs].ndim != 2 or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
+        if ((self.int_words[xs] and (self._member_asked(plan, rec, lent) & 128) == 0) or self.shapes[xs].ndim != 2 or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
                 or (self._member_asked(plan, rec, lent) & 2) == 0):
             return 0
         return self._member_y_dtypes(slot, self._member_asked(plan, rec, lent))
+
+    def _member_x_lent(self, dtype: Int, asked: Int) -> Bool:
+        """Whether an X that lies on the device in `dtype` is lent there to a state of the answer `asked`
+        (`_member_reads_x`'s dtypes)."""
+        return (dtype == MEMBER_F32 or (dtype == MEMBER_F64 and (asked & (16 | 128)) != 0)
+                or (dtype == MEMBER_I32 and (asked & 128) != 0))
 
     def _member_y_dtypes(self, slot: Int, asked: Int) -> Int:
         """The dtypes of a y the state reads in device memory (`_member_reads_y`): float32 and int32, and (bit 16, lane
@@ -7681,7 +7691,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # (an earlier node's answer: `_function_lend` lends it on the device only where it lies there in float32)
             var o = self.fnn.records[ri].outs[self.fnn.output_of(xs)]
             ref f = result_at(o.result)[].arrays[o.field]
-            if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and fn_field_dtype(f) != MEMBER_F32):
+            if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and not self._member_x_lent(
+                    fn_field_dtype(f), self._member_asked(plan, rec, lent) & 128)):
                 return 0
         return 1 << MEMBER_F32
 

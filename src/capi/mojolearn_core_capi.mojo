@@ -389,6 +389,8 @@ from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.meta_words import meta_admit_renews
 from core.member_device_io import MemberAnswer, MemberLent, member_device_x, member_handoff_route
+from core.member_device_io import member_handoff_home  # lane w1143: `_strided_in`
+from core.member_predict_dst import member_lent_floats
 from core.member_families import (
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HIERARCHY, MEMBER_FAMILY_SCALER,
     MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_GP,
@@ -867,11 +869,13 @@ struct _StridedHeld(Movable):
     var sparse: List[List[UInt64]]
     # lane w887: the slot holding an X a Session lent on the device (`_strided_in`); empty for every other X
     var lent: List[MemberLent]
+    var lent_home: List[Float32]  # (lane w1143: a lent float64 X that float32 cannot hold, for its refusal)
     # lane w1132: that Session keeps the call's answer on the device (core/dlpack_in.mojo `own_lend_keeps`)
     var keeps: Bool
 
     def __init__(out self):
         self.lent = List[MemberLent]()
+        self.lent_home = List[Float32]()
         self.keeps = False
         self.x = List[UInt64]()
         self.sparse = List[List[UInt64]]()
@@ -1221,7 +1225,9 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # before them, so a weighted fit was refused a lent X): the members take them so from a Pipeline's hand-off
             # (lane w1132c: a kind that reads its arrays as given takes float64 words where they lie, given only where
             # `_member_reads_inside` answered bit 16: one AND and one load for a lent X)
-            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols, (mask & MEMBER_X_AS_GIVEN) != 0)
+            # (lane w1143: int32 and float64 to every other kind too, bit 128: float32 rows are made of them there)
+            var x_given = (mask & MEMBER_X_AS_GIVEN) != 0
+            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols, True, not x_given)
             var x_dtype = own_lend_dtype(call.x.data)
             # (audit w1108a) rows x steps x features, lent to a recurrent network's fit alone (`_member_reads_inside`)
             var lent_steps = own_lend_steps(call.x.data)
@@ -1251,7 +1257,12 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank,
                                         (mask & MEMBER_Y_AS_GIVEN) != 0)
             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols, x_dtype))
+            var x_floats = x_given or x_dtype == MEMBER_F32 or member_lent_floats(call.route, held.lent[0])
             call.x = held.lent[0].slot.view()
+            if not x_floats:
+                # (a float64 X that float32 cannot hold: home, once and counted, for the host's refusal)
+                held.lent_home = member_handoff_home(call.route, call.x)
+                call.x = MemberMatrix(Int(held.lent_home.unsafe_ptr()), call.x.rows, call.x.cols, MEMBER_F64)
             if y_at != 0:
                 held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols, y_dtype))
                 call.y = held.lent[1].slot.view()
@@ -10272,7 +10283,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
     Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
     Bit 16 (lane w1132c): float64 words as well as float32 ones. Bit 32: the fit's y though it has no X. Bit 64 alone (lane
-    w1143): the arrays of the method's block (core/member_array_block.mojo `member_array_lent_method`).
+    w1143): the arrays of the method's block (core/device_array_rule.mojo `member_array_lent_method`). Bit 128 (lane w1143): an
+    int32 or a float64 matrix X as well, which becomes a slot of float32 rows on the device.
     Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
@@ -10372,6 +10384,9 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 var alone_too = y_too and op == MEMBER_OP_FIT and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX)
                 _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
                      | (32 if alone_too else 0))
+                if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0:
+                    # (lane w1143) bit 128: an X of int32 or float64 numbers, made float32 rows on the device (`_strided_in`)
+                    _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 128)
         return CAPI_OK
     except error:
         return _refused(String(error))

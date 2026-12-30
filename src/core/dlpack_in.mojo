@@ -508,7 +508,7 @@ def own_lend_dtype(record: Int) -> Int:
     return Int(_I64P(unsafe_from_address=record)[unsafe_offset=1])
 
 
-def own_lend_matrix(record: Int, rows: Int, cols: Int, f64_too: Bool = False) raises -> Int:
+def own_lend_matrix(record: Int, rows: Int, cols: Int, f64_too: Bool = False, i32_too: Bool = False) raises -> Int:
     """The device address of an X the SESSION lends an estimator (`dlpack_lower_one` passed its record on), admitted where
     the hand-off reads it (capi/mojolearn_core_capi.mojo `_strided_in`): a float32 matrix of the call's rows and columns.
     Refused in words else. Its y may be lent beside it (lane w1090: `own_lend_targets`), and its sample weights (lane
@@ -519,11 +519,13 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int, f64_too: Bool = False) ra
     of the session's once stood is a DLPack tensor, whose word is held to MOJOLEARN_LAYOUT_DLPACK and its two marks
     (`_direct_word_check` refuses this bit beside them), and a device record without the bit is refused above. The words
     live through the call: they are a tensor of the graph that runs it. Once per call that is lent an X; no other pays.
-    `f64_too` (lane w1132c): the estimator reads its X as given, so a float64 matrix, an earlier call's answer, is one too."""
+    `f64_too` (lane w1132c): the estimator reads its X as given, so a float64 matrix, an earlier call's answer, is one too.
+    `i32_too` (lane w1143, with `f64_too`): the caller makes float32 rows of an int32 or a float64 matrix, on the device."""
     var words = _I64P(unsafe_from_address=record)
     var rank = Int(words[unsafe_offset=2])
     var code = Int(words[unsafe_offset=1])
-    if (code != 0 and not (f64_too and code == 1)) or (rank != 2 and rank != 3):  # (MOJOLEARN_DTYPE_F32, _F64)
+    if (code != 0 and not (f64_too and code == 1) and not (i32_too and code == 2)) or (
+            rank != 2 and rank != 3):  # (MOJOLEARN_DTYPE_F32, _F64, _I32)
         raise Error("TypeError: X lent on the device (the session's own record) must be a float32 matrix; it is dtype code "
             + String(Int(words[unsafe_offset=1])) + " of rank " + String(rank))
     var wide = Int(words[unsafe_offset=7]) * (Int(words[unsafe_offset=8]) if rank == 3 else 1)
