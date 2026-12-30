@@ -15,7 +15,6 @@ from std.math import isfinite, log, sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from x_decomp.nmf_native_api import NMFNativeDriver, NMFFitRequest, NMFInverseRequest
-from x_decomp.nmf_native_state import NMFScratch
 from x_decomp.nmf import NmfArgs
 from checks.native_tests.pca_native_helpers import guards, unchanged, close_values, PCA_TEST_GUARD
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -135,13 +134,13 @@ def inverse_literal(driver: NMFNativeDriver) raises:
     var source = List[Float32](length=4, fill=1)
     var components: List[Float32] = [1, 2, 3, 4, 5, 6]
     var original = source.copy()
-    var scratch = NMFScratch(2, 3)
+    var scratch = List[Float32](length=6, fill=Float32(0.0))
     try:
-        driver.inverse(NMFInverseRequest(Int(source.unsafe_ptr()), Int(components.unsafe_ptr()), scratch.address(), 2, 3, 2))
-        literal_inverse_values(scratch.values, False)
+        driver.inverse(NMFInverseRequest(Int(source.unsafe_ptr()), Int(components.unsafe_ptr()), Int(scratch.unsafe_ptr()), 2, 3, 2))
+        literal_inverse_values(scratch, False)
         components[0] += 0.5
-        driver.inverse(NMFInverseRequest(Int(source.unsafe_ptr()), Int(components.unsafe_ptr()), scratch.address(), 2, 3, 2))
-        literal_inverse_values(scratch.values, True)
+        driver.inverse(NMFInverseRequest(Int(source.unsafe_ptr()), Int(components.unsafe_ptr()), Int(scratch.unsafe_ptr()), 2, 3, 2))
+        literal_inverse_values(scratch, True)
         unchanged(source, original, "NMF inverse source")
     finally:
         _ = scratch^
