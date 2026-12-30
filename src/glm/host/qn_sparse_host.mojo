@@ -8,7 +8,7 @@ so the words are the device's. No GPU import."""
 from checks.numerics import ftz, identical_mul_add
 from core.csr_cells import F32Ptr, I32Ptr
 from core.csr_host import csr_mm_host, csr_transpose_host
-from core.host_parallel import host_parallelize
+from core.host_column import host_items
 from core.hostptr import read_f32, read_i32
 from core.request_words import request_int
 
@@ -75,7 +75,24 @@ def host_sparse_add_bias(mut z: List[Float32], w: List[Float32], rows: Int, cols
             var k = c + classes * r
             zp.unsafe_store(k, ftz(identical_mul_add(scale, bias.unsafe_load(at + c), zp.unsafe_load(k))))
 
-    host_parallelize(row, rows, 2 * rows * classes)
+    host_items(row, rows, 2 * rows * classes)
+
+
+struct HostQnX(Movable):
+    """X as a host fit reads it: the dense rows, or the sparse operand with its CSC. Made once a fit and only read
+    after, so the machines of a one-vs-rest fit share one (each made its own, the CSC with it)."""
+
+    var dense: List[Float32]
+    var sparse: Optional[HostQnSparseX]
+
+    def __init__(out self, address: Int, rows: Int, cols: Int, csr: Bool) raises:
+        """`address`: the rows x cols dense words, or a CSR block's (`csr`; QnFitRequest.csr)."""
+        self.dense = List[Float32]() if csr else read_f32(address, rows * cols)
+        self.sparse = Optional[HostQnSparseX]()
+        if csr:
+            var held = HostQnSparseX(address, rows, cols)
+            held.transpose()
+            self.sparse = Optional[HostQnSparseX](held^)
 
 
 def host_sparse_scores(block: Int, w: List[Float32], rows: Int, cols: Int, classes: Int,
