@@ -33,6 +33,8 @@ from core.member_abi import MemberMatrix, MEMBER_HOME_HANDOFF, MEMBER_I32
 from core.member_device_io import member_handoff_steps_filled  # lane w1150: `handed_step_labels`
 from core.member_dtypes import member_dtype_bytes
 from core.member_handed_y import handed_labels
+from core.member_partial_there import handed_partial_labels  # lane w1152: `handed_partial_step_labels`
+from core.member_schema_types import SchemaValue
 from core.member_predict_dst import MemberLeft
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
@@ -76,13 +78,11 @@ def _step_starts(lengths: Int, n: Int, steps: Int, operation: String, mut starts
         starts[i + 1] = starts[i] + whole
 
 
-def handed_step_labels(route: DeviceRoute, mut y: MemberMatrix, n: Int, steps: Int, lengths: Int, lengths_count: Int,
-                       est: String, mut held: List[MemberLeft]) raises -> MemberLabels:
-    """`sequence_step_labels`, the coding and `sequence_step_codes` of a fit's label a step in the hand-off view `y`, n x
-    `steps` labels or one column of them (lane w1150; core/member_handed_y.mojo `handed_labels`): the refusals are theirs.
-    With `lengths` (n float32 words; 0: none) the valid steps' labels alone are classes: a padded step takes its sequence's
-    first label before the coding, and the loss weighs it 0. `y` becomes the view of the n x `steps` codes, in a slot `held`
-    owns. Once per such fit."""
+def _handed_steps(route: DeviceRoute, y: MemberMatrix, n: Int, steps: Int, lengths: Int, lengths_count: Int,
+                  mut held: List[MemberLeft]) raises -> MemberMatrix:
+    """The labels a step of the hand-off view `y`, n x `steps` or one column of them, as one column a device coding reads
+    (lane w1150): `sequence_step_labels` of a slot, with its refusals. With `lengths` (n float32 words; 0: none) a padded
+    step takes its sequence's first label, in a slot `held` owns, so that the valid steps' labels alone are read."""
     if steps < 1 or y.rows * y.cols != n * steps or (y.cols != 1 and (y.rows != n or y.cols != steps)):
         raise Error(SEQUENCE_STEP_SHAPE_WORDS)
     var line = MemberMatrix(y.data, n * steps, 1, y.dtype)
@@ -95,10 +95,39 @@ def handed_step_labels(route: DeviceRoute, mut y: MemberMatrix, n: Int, steps: I
         var filled = member_handoff_steps_filled(route, line, steps, lengths)
         line = filled.view()
         held.append(MemberLeft(filled^))
+    return line
+
+
+def _step_codes_view(line: MemberMatrix, n: Int, steps: Int) -> MemberMatrix:
+    """The slot of the coded column `line` as the member reads it: n x `steps` int32 codes."""
+    var codes = MemberMatrix(line.data, n, steps, MEMBER_I32)
+    codes.home = MEMBER_HOME_HANDOFF
+    return codes
+
+
+def handed_step_labels(route: DeviceRoute, mut y: MemberMatrix, n: Int, steps: Int, lengths: Int, lengths_count: Int,
+                       est: String, mut held: List[MemberLeft]) raises -> MemberLabels:
+    """`sequence_step_labels`, the coding and `sequence_step_codes` of a fit's label a step in the hand-off view `y`, n x
+    `steps` labels or one column of them (lane w1150; core/member_handed_y.mojo `handed_labels`): the refusals are theirs.
+    With `lengths` (n float32 words; 0: none) the valid steps' labels alone are classes: a padded step takes its sequence's
+    first label before the coding, and the loss weighs it 0. `y` becomes the view of the n x `steps` codes, in a slot `held`
+    owns. Once per such fit."""
+    var line = _handed_steps(route, y, n, steps, lengths, lengths_count, held)
     var labels = handed_labels(route, line, est, held)
-    y = MemberMatrix(line.data, n, steps, MEMBER_I32)
-    y.home = MEMBER_HOME_HANDOFF
+    y = _step_codes_view(line, n, steps)
     return labels^
+
+
+def handed_partial_step_labels(route: DeviceRoute, known: List[MemberLabels], given: List[SchemaValue], mut y: MemberMatrix,
+                               n: Int, steps: Int, lengths: Int, lengths_count: Int, est: String,
+                               mut held: List[MemberLeft], mut table: List[MemberLabels]) raises -> Int:
+    """`handed_step_labels` of a partial_fit's batch (lane w1152): the first call's valid labels fix the classes, `table`; a
+    later call's are coded against `known`, the record's, and one that is not among them is refused in the host's words
+    (core/member_partial_there.mojo `handed_partial_labels`). Returns the class count. Once per such step."""
+    var line = _handed_steps(route, y, n, steps, lengths, lengths_count, held)
+    var count = handed_partial_labels(route, known, False, given, line, est, held, table)
+    y = _step_codes_view(line, n, steps)
+    return count
 
 
 def sequence_step_labels(y: MemberMatrix, n: Int, steps: Int, lengths: Int, lengths_count: Int, operation: String,

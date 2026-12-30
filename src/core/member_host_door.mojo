@@ -329,7 +329,7 @@ from core.member_schema_directory_source import schema_directory
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
 from core.member_sequence_steps import (
     sequence_step_labels, sequence_step_codes, sequence_score_lengths, sequence_score_predict_words,
-    sequence_step_weights, handed_step_labels,
+    sequence_step_weights, handed_step_labels, handed_partial_step_labels,
 )
 from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
@@ -2084,11 +2084,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_left = List[MemberLeft]()  # the slots this fit made of it, freed with this frame
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
-    var marks = multilabel and plan.family == MEMBER_FAMILY_MLP  # (audit w1108a: MLPClassifier's indicator, read there)
-    # (lane w1150) a label a step of a fit is coded where it lies too (`handed_step_labels`); a partial_fit's comes home
-    var step_codes = seq_steps > 0 and not partial
-    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel) and (seq_steps == 0 or step_codes),
-                                labels, partial,
+    # (audit w1108a: MLPClassifier's indicator, read there; lane w1152: and a recurrent classifier's)
+    var marks = multilabel and (plan.family == MEMBER_FAMILY_MLP or plan.family == MEMBER_FAMILY_SEQUENCE)
+    # (lanes w1150, w1152) a label a step is coded where it lies too, a fit's (`handed_step_labels`) and a partial_fit's
+    # batch (`handed_partial_step_labels`)
+    var step_codes = seq_steps > 0
+    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel), labels, partial,
                                 # (lane w1108: a MultiOutputRegressor's batch, a column an estimator; lane w1143: and every
                                 # fit of a meta-estimator that reads several columns there, a MultiOutput's and a chain's)
                                 _y_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE
@@ -2272,7 +2273,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 lengths_at = seq_block.ptrs[_SEQ_FA_LENGTHS]
                 lengths_n = _seq_extent(seq_block, _SEQ_FA_LENGTHS, 0)
             var n_seq = (call.y.rows * max(call.y.cols, 1)) // seq_steps
-            if y_there:  # (lane w1150: `call.y` is the slot of the codes now)
+            if y_there and partial:  # (lane w1152)
+                partial_count = handed_partial_step_labels(plan.route, record.labels, classes_given, call.y, n_seq, seq_steps,
+                                                           lengths_at, lengths_n, est, y_left, classes)
+            elif y_there:  # (lane w1150: `call.y` is the slot of the codes now)
                 classes.append(handed_step_labels(plan.route, call.y, n_seq, seq_steps, lengths_at, lengths_n, est, y_left))
             else:
                 var step_labels = sequence_step_labels(call.y, n_seq, seq_steps, lengths_at, lengths_n, String("fit"),
@@ -2300,7 +2304,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         elif partial and multilabel:
             # a recurrent classifier's partial_fit of a label indicator (lane w1065): the first call's columns are the
             # classes, a later call has the same ones
-            partial_count = member_partial_indicator(record.labels, classes_given, call.y, est, codes, classes, False)
+            if y_there:  # (lane w1152: `call.y` is the slot of its float32 truth now)
+                partial_count = handed_partial_indicator(plan.route, record.labels, classes_given, call.y, est, y_left, classes,
+                                                         False)
+            else:
+                partial_count = member_partial_indicator(record.labels, classes_given, call.y, est, codes, classes, False)
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
@@ -4339,10 +4347,11 @@ def _labels_there(plan: MemberPlan, record: MemberSchemaRecord, op: Int, width: 
 
 def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],
                     values: List[SchemaValue], rows: Int, cols: Int, vector: Bool, var name: String,
-                    mut kept: List[ResultArray], dtype: Int = MEMBER_F32, own_words: Bool = False) raises:
-    """The call's one answer, rows x cols float32 or int32 words (`vector`: rows), written by the member into the RESULT's own
-    device words (core/member_device_io.mojo `MemberAnswer`) and kept as its device field. Before (lane w1132), an
-    estimator's answer came to a host buffer and went up again at the next operation that read it."""
+                    mut kept: List[ResultArray], dtype: Int = MEMBER_F32, own_words: Bool = False, steps: Int = 0) raises:
+    """The call's one answer, rows x cols float32 or int32 words (`vector`: rows; lane w1152, `steps` above 0: a row a step,
+    rows x steps x cols / steps, the same words), written by the member into the RESULT's own device words
+    (core/member_device_io.mojo `MemberAnswer`) and kept as its device field. Before (lane w1132), an estimator's answer
+    came to a host buffer and went up again at the next operation that read it."""
     var answer = MemberAnswer(plan.route, rows, cols, dtype)
     var unused = List[ResultArray]()
     # (lane w1132b) float64 for a member that computes it in float32: its words in a slot of this call's own, then widened
@@ -4361,7 +4370,10 @@ def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int
         call.dst = MemberMatrix()
         member_handoff_free(narrow)  # (nothing for a float32 or an int32 answer)
     var shape: List[Int] = [rows]
-    if not vector:
+    if steps > 0:
+        shape.append(steps)
+        shape.append(cols // steps)
+    elif not vector:
         shape.append(cols)
     kept.append(answer.field(name^, shape))
 
@@ -4701,7 +4713,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                 # (lane w1132c: a PLS transform given no y answers one array of the two it declares, `has_second` below)
                 and (len(method.out_dtypes) < 2 or (method.second_in_weights and operation == MEMBER_OP_TRANSFORM
                                                     and not call.y.given()))
-                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and call.x.steps <= 1
+                # (lane w1152: of three axes too, a recurrent network's, by the shape its host answer has, below)
+                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and (
+                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE)
                 and method.field_block < 0 and method.list_attribute < 0
                 and not (operation == MEMBER_OP_PREDICT and _labelled(record))
                 # (lane w1132c: or float64 rows a member computes in float64 and says it writes there, `member_second_there`)
@@ -4710,7 +4724,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             _answered_there(plan, record, operation, call, keys, values, rows, cols,
                             cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
                             method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept, dtype,
-                            dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF)
+                            dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF,
+                            ask.x.steps if member_present_step_rank(plan.family, record.fit_words, operation, query, cols,
+                                                                    ask.x.steps) == 3 else 0)
             return
         # TWO OUTPUTS OF ONE RUN (lane w1132c), where the member's own sizing said it writes both there
         # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself
@@ -4730,9 +4746,11 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             return
         # A PREDICT'S INTEGERS (lane w1132b), under the same exclusions: a classifier's labels, a clustering's, an outlier
         # detector's -1 and 1. Text labels have no number to keep there; a label given to the outliers of a radius classifier
-        # is no class of the fit. A recurrent predict of one row a step keeps the host form's own shape
+        # is no class of the fit. (lane w1152) A recurrent classifier's too: a label a step is rows x steps labels, cols the
+        # steps, which is the shape its host answer has
         if (answers_there and operation == MEMBER_OP_PREDICT and query < 0 and absent == 0 and len(method.out_dtypes) < 2
-                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and call.x.steps <= 1
+                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and (
+                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE)
                 and method.field_block < 0 and method.list_attribute < 0 and not text_coded):
             var labelled = _labelled(record)
             var width = 0

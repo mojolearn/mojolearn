@@ -53,6 +53,10 @@ core/seq_member_rows.mojo) is read by every fit form but the streamed one:
 the plain FIT, the twenty option words and THE C FORM (lane w90-rnn-fold). X and a regressor's y are
 borrowed; a classifier's codes become the float32 target the recurrent loss
 reads (one word per row, as the estimator's own fit converts them).
+ON A GPU ROUTE (lanes w1108a, w1121, w1152; core/member_abi.mojo THE DEVICE HAND-OFF) X and a fit's y may be slots of
+the hand-off store, which the member store takes device to device and the kernels read there; a prediction's dst may be
+one too: float32 rows, which the forward leaves in it, or a classifier's int32 codes (`_codes_there`), one a sequence,
+one a step or one a label. No word of either visits the host.
 MULTILABEL (lane w1065; scikit-learn's MLPClassifier rule on this head): a
 classifier's y host float32 0 / 1, rows x L with L > 1, and `call.classes` L
 (core/member_labels.mojo `member_labels_indicator`; never with
