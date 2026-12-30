@@ -219,6 +219,17 @@ else
                 MOJOLEARN_MODELS_DIR="$MODELS_DIR")
     VERIFY_CMD=("$PY" -m mojolearn_capi verify)
 fi
+# THE TESTS' ENVIRONMENT HOLDS NO SWITCH OF THE CALLER'S (audit w1114a). The core reads some words of the environment once a
+# process (core/env_switches.mojo, MOJOLEARN_NUMERIC_PROFILE), and one left set on a machine changed the answers of a column
+# whose record says nothing of it, so a later run took them as those of the defaults. Every exported word of ours is
+# taken out of the verify's processes and named in SUMMARY; the ones the column sets itself are given after, and the
+# runtime's directory and the trace (which prints, and decides nothing) stay the caller's.
+clear_words=(); cleared=""
+for w in $(compgen -e | grep -E '^(MOJOLEARN|RF)_' | grep -v -x -E 'MOJOLEARN_(RUNTIME_LIB_DIR|VERIFY_TRACE)'); do
+    clear_words+=(-u "$w"); cleared="$cleared $w"
+done
+VERIFY_ENV=(env ${clear_words[@]+"${clear_words[@]}"} "${VERIFY_ENV[@]:1}")
+echo "taken out of the tests' environment:${cleared:- none}" >> "$out/SUMMARY.txt"
 run_verify() {  # run_verify <step> <log> <verify args...>: as run, through THE VERIFY RUNNER
     local step=$1 log=$2
     shift 2
@@ -424,7 +435,8 @@ if [ "$version_probe" = 1 ]; then
         (
             start=$(date +%s)
             # shellcheck disable=SC2086
-            ( cd "$out" && env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name" \
+            ( cd "$out" && env ${clear_words[@]+"${clear_words[@]}"} \
+                  PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name" \
                   MOJOLEARN_CPU_THREADS="$threads" $TIMEOUT "$PY" "$ROOT/tools/ops/core_verify_probe.py" --word "$word" \
                   --units "$u" --json-out "$d/core-verify.json" ) > "$d/core-verify.log" 2>&1 < /dev/null
             echo $? > "$d/rc"

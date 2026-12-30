@@ -678,6 +678,11 @@ def test_the_column_script_runs_the_parts_and_joins_them_before_the_merge():
                                      'core_verify_merge.py" "$out" $units_merged', 'release_changed.py" pack "$out"')]
     assert order == sorted(order)
     assert 'lanes=(--lanes "$(paste -s -d , "$d/tests")")' in text
+    # audit w1114a: the plan reads the data the run reads, and no switch of the caller's environment reaches a test
+    assert '--units "$units_merged" --models-dir "$plan_models")' in text and "\nplan_models=$MODELS_DIR\n" in text
+    assert text.index("    clear_words+=(-u \"$w\")") < text.index('\nVERIFY_ENV=(env ${clear_words[@]+"${clear_words[@]}"}') < (
+        text.index('"${VERIFY_ENV[@]}" ${trace[@]+"${trace[@]}"}'))
+    assert text.count('env ${clear_words[@]+"${clear_words[@]}"}') == 2         # (the tests and the version probe)
     assert "tools/ops/verify_parts.py" in R.HARNESS_FILES
     base = (REPO / "tools/release_tool/base.py").read_text()
     assert '"tools/ops/verify_parts.py"' in base[base.index("COLUMN_RUNNER = ("):].split(")", 1)[0]

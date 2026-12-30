@@ -498,7 +498,8 @@ def fixture_reads(ix: dict) -> dict[str, frozenset]:
 #   weights and inputs)           a hit is keyed by all that decides the answer; a pool hands out memory whose bytes no
 #                                 answer may read. A fault here is an answer that differs between two runs of one library,
 #                                 which no key of any form can hold
-#   environment words             read once; no test sets one
+#   environment words             read once; no test sets one, and the column hands its tests none of the caller's
+#                                 (tools/ops/core_verify_column.sh THE TESTS' ENVIRONMENT)
 #   libraries loaded              the process's trace names them all, for every test of it (release_changed.py WHAT THE LANES
 #                                 OPENED), whichever test asked first
 #   THE SCRATCH DIRECTORY         NOT RESET WHOLE: a test removes the files it names, and a directory (a checkpoint's, a cache's)
