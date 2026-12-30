@@ -378,6 +378,17 @@ def test_the_door_callers_data_holds_of_this_checkout():
             assert got and re.sub(r"\s+", " ", got.group(1)) == re.sub(r"\s+", " ", want), name
 
 
+def test_the_host_doors_late_key_is_no_other_entrys():
+    """The keys of the late-bound slot that name no family (core/member_late_entry.mojo) are one number each."""
+    import re
+    keys = {}
+    for path in sorted((ROOT / "src" / "core").glob("*.mojo")):
+        for name, value in re.findall(r"^comptime (\w*LATE_KEY) = (-\d+)$", path.read_text(), re.M):
+            assert value not in keys, (name, keys[value])
+            keys[value] = name
+    assert keys.get("-1010") == "HOSTDOOR_LATE_KEY"
+
+
 GUARD_HEAD = 'from std.sys.compile import is_defined\n\n\ndef _check_configuration() -> Bool:\n'
 
 
