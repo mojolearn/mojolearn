@@ -1899,6 +1899,8 @@ def _call(case, c, index, man):
             n["classes"] = CLASSES_GIVEN
         if m is not None and m.get("outputs"):
             outputs = _names(m["outputs"]) | {"value"}
+            if _fits_to_csr(e, m):
+                outputs |= CSR_FIELDS  # (which of the two forms it answers, the state's sparse_output decides)
             positions = _positions_of(m["outputs"])
             if {"train", "test"} <= outputs:
                 outputs |= {PAIRS}  # a split's pairs fields "<j>.0" / "<j>.1"
@@ -2793,6 +2795,21 @@ def asked_dtype(e, m, construct):
     return None if asked is None else _ASKED_DTYPES.get(asked, "")
 
 
+#: the fields of a CSR matrix answered as a RESULT (core/sparse_result.mojo)
+CSR_FIELDS = frozenset(("data", "indices", "indptr", "shape"))
+
+
+def _fits_to_csr(e, m):
+    """Is manifest method `m` of `e` a fit_transform that answers its class's transform, a CSR matrix where the settings
+    say so, but declares the dense answer as its one named output (RandomTreesEmbedding's "embedding")? At the default
+    sparse_output=True the core answers data, indices, indptr and shape there, no `embedding`; with sparse_output=False
+    the one `embedding` (lane w1138)."""
+    return bool(m) and m.get("op") == "FIT" and m.get("fit_output") == "TRANSFORM" \
+        and len(m.get("outputs") or []) == 1 and any(
+            x.get("op") == "TRANSFORM" and x.get("csr_answer") for x in (e or {}).get("methods") or []
+            if isinstance(x, dict))
+
+
 def method_call_expects(e, m, call, labels=None, states_csr=False, construct=None):
     """WHAT THE SCHEMA IMPLIES FOR ONE METHOD CALL (the default-settings cases and every verify test): the
     expectations of manifest method `m` of estimator `e` for case call `call` (its values, its arrays: their extents
@@ -2835,14 +2852,8 @@ def method_call_expects(e, m, call, labels=None, states_csr=False, construct=Non
         # (lane w719, run r18: HighlyVariableGenes.transform of a CSR X, "no output named ''") a sparse X's answer is
         # its parts, data / indices / indptr, never one array: left to the case's own expectations
         return [x for x in expects if x.get("of") != ""], list(undecided) + ["sparse"], []
-    # (lane w1138: a fit_transform that answers what the class's transform does, RandomTreesEmbedding's, declares the
-    # dense answer as its one named output, "embedding"; at the default sparse_output=True the core answers transform's
-    # CSR matrix there too, and the case was refused "the result has no field 'embedding' (its fields: data, indices,
-    # indptr, shape)")
-    dense = {o.get("name") for o in m.get("outputs") or [] if isinstance(o, dict)}
-    fitted_csr = m.get("op") == "FIT" and m.get("fit_output") == "TRANSFORM" and len(dense) == 1 and any(
-        x.get("op") == "TRANSFORM" and x.get("csr_answer") for x in (e or {}).get("methods") or []
-        if isinstance(x, dict))
+    fitted_csr = _fits_to_csr(e, m)
+    dense = _names(m.get("outputs"))
     if (m.get("csr_answer") or fitted_csr) and construct is None and any(
             p.get("name") == "sparse_output" and p.get("default") is True for p in (e or {}).get("params") or []
             if isinstance(p, dict)):
