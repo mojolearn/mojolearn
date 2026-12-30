@@ -913,6 +913,13 @@ def _gbdt_fit_ordered_arm(
     var fixed_and_weights = 36 + n_class_weights
     var n_rows = params.i(0)
     var n_features = params.i(1)
+    # (lane w1074b) rsm below 1: the fit whose structure searches draw
+    # features a level; one test a fit
+    # (lane w1089b) and feature_fraction below 1: the columns a tree left out
+    # are masked at each of its levels
+    # (first of all: a ninth string that asks another constraint is refused
+    # before this arm's own refusals)
+    var o_draw = _symmetric_draw_request(params, n_features)
     var n_weights = params.i(2)
     var n_flags = params.i(3)
     var border_count = params.i(4)
@@ -1268,11 +1275,6 @@ def _gbdt_fit_ordered_arm(
     var flags = List[UInt32]()
     if n_flags != 0:
         flags = gbdt_host_load_u32(u32_ptr(flags_address), n_flags)
-    # (lane w1074b) rsm below 1: the fit whose structure searches draw
-    # features a level; one test a fit
-    # (lane w1089b) and feature_fraction below 1: the columns a tree left out
-    # are masked at each of its levels
-    var o_draw = _symmetric_draw_request(params, n_features)
     if grouped_loss:
         # (lane w1089d) QueryRMSE: the Ordered fit over the query groups
         # (gbdt/host/gbdt_oracle_ordered_grouped.mojo). The pool's grouping
@@ -1724,21 +1726,15 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             or Float32(params.f(25)) != Float32(0.0),
             params.i(23) != 0 and params.i(20) > 0,
         )
-    if len(params.strs) >= 9 and params.strs[5] == String("Ordered"):
+    if len(params.strs) >= 8 and params.strs[5] == String("Ordered"):
         # ((lane w1089g) the twelfth string, the CTR descriptions, is an Ordered fit's too; the tenth was refused
         # above. (lane w1089h) And so is the eleventh, a ranking fit's metric, which the device fit reads: it was
         # refused on this column in words that named the value it had)
         # (lane w1074b) the ninth string of an Ordered fit is its rsm below 1
-        # (the draw of features a level, which the Ordered arm reads) or a
-        # constraint, refused in the words that stood here
-        # (`_symmetric_draw_request`)
-        _ = _symmetric_draw_request(params, params.i(1))
-        return _gbdt_fit_ordered_arm(
-            params.x, params.y, params.cat_flags,
-            params.eval_x, params.eval_y, params,
-            border_type,
-        )
-    if len(params.strs) == 8 and params.strs[5] == String("Ordered"):
+        # (the draw of features a level) or a constraint, which the Ordered
+        # arm reads, or refuses, before anything else
+        # (`_symmetric_draw_request`; lane w1170b: it was read and admitted
+        # here and once more there)
         return _gbdt_fit_ordered_arm(
             params.x, params.y, params.cat_flags,
             params.eval_x, params.eval_y, params,
