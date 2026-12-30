@@ -12270,6 +12270,28 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
                     call[].route, slot[].base_plans[u].route):
                 return 0
         return MEMBER_DEVICE_X_FIT
+    if kind == META_ECOC:
+        # lane w1132b: an OutputCodeClassifier's units, each fitted on the caller's whole X (`_fit_ecoc`); its code book's
+        # bits, the units' targets, are host words
+        if (len(slot[].base_plans) < 1 or not _all_read_fit(slot[].base_masks, len(slot[].base_masks))
+                or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
+            return 0
+        return MEMBER_DEVICE_X_FIT
+    if kind == META_SELF_TRAINING or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        # lane w1132b: a SelfTrainingClassifier's rounds, fitted on the labelled rows of the caller's X and asked their
+        # probabilities on the others, both gathered on the device (`_fit_self`); a chain with cv=None, whose members read
+        # columns of one slot, X's and the true targets' (`_fit_chain`). With a cv a chain's later columns are its folds'
+        # answers, which `_chain_cv_column` makes in host words: not that one. y is host words
+        var selfs = kind == META_SELF_TRAINING
+        var bases = min(len(slot[].base_plans), len(slot[].base_masks))
+        if bases < 1 or not _all_read_fit(slot[].base_masks, bases) or (
+                selfs and not member_device_x(slot[].base_masks[0], MEMBER_OP_PREDICT_PROBA)) or (
+                not selfs and slot[].words[CHAIN_CV] != 0.0):
+            return 0
+        for u in range(bases):  # small-loop(the estimator, or a chain's own plan an output)
+            if not member_handoff_routes_match(call[].route, slot[].base_plans[u].route):
+                return 0
+        return MEMBER_DEVICE_X_FIT
     if _ada_kind(kind):
         # lane w1132b: an AdaBoost's rounds (`_fit_ada`): the forest image's data session, whose one upload takes a slot's
         # word, or a member a round, which fits and predicts the slot (a regressor's round its drawn rows of it). y and the
@@ -13336,7 +13358,7 @@ def _fit_ecoc(slot: _SlotPtr, call: _CallPtr) raises:
     if n > 0 and units > 0:
         _ = msel_place_i32(_rows_entry(), Int(bits.unsafe_ptr()), k + 1, call[].y.data, n, target_at[0], units)
     _ = len(bits)  # read through its address by the step
-    var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32)
+    var run = _set_of(slot, member_x_word(call[].x), n, call[].x.cols, MEMBER_I32)
     for u in range(units):  # driver-loop: over the units (admission into the set, once each)
         _add(slot, run, u, 2, target_at[u], 0, 0, 0)
     if units > 0:
@@ -13624,13 +13646,28 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     if classifier and _chain_semi(slot[].base_plans[0], labels, counts, asked, place, told):
         keeps = True  # (every output's codes hold each of its classes; its rows of no label have the code -1)
     var width = d + t
-    var xa = List[Float32](length=max(n * width, 1), fill=0.0)
-    var xa_at = Int(xa.unsafe_ptr())
-    chain_rows_place(call[].x.data, n, d, xa_at, width)
     var cv = words[CHAIN_CV] != 0.0
+    # (lane w1132b) X in a hand-off slot, a chain with cv=None (`_fit_slot_bit`): the augmented rows are a slot too, X's
+    # columns copied on the device and the targets' columns, the fit's own host words, put beside them
+    var there = MemberLeft(MemberHandoff())
+    var handed = member_is_handoff(call[].x)
+    var first = 0 if handed else d  # the targets' first column in the host block
+    var wide = t if handed else width
+    var xa = List[Float32](length=max(n * wide, 1), fill=0.0)
+    var xa_at = Int(xa.unsafe_ptr())
+    if not handed:
+        chain_rows_place(call[].x.data, n, d, xa_at, width)
     if not cv:
         for j in range(t):  # driver-loop: over the chain (the true targets as the later members' columns)
-            chain_target_put(xa_at, n, width, d + j, call[].y.data, t, order[j])
+            chain_target_put(xa_at, n, wide, first + j, call[].y.data, t, order[j])
+    if handed:
+        ref route = slot[].base_plans[0].route
+        there.slot = member_handoff_new(route, n, width)
+        var beside = MemberLeft(member_handoff_input(route, xa_at, n, t))
+        member_handoff_columns(route, call[].x, member_identity_columns(d), there.slot.view(), 0, 1.0)
+        member_handoff_columns(route, beside.slot.view(), member_identity_columns(t), there.slot.view(), d, 1.0)
+        _ = beside.slot.given()  # read by the copy above
+        xa_at = member_x_word(there.slot.view())
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     var targets = List[List[Int32]](capacity=t)  # each position's codes, or its float32 targets as their bits
     var full = List[List[Int32]](capacity=t)  # a position's codes with -1 a class, where `targets` leaves it out
@@ -13736,6 +13773,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     for j in range(t if classifier else 0):  # small-loop(the chain: its members answer the classes `counts` counts)
         slot[].plans[j].classes = counts[order[j]]
     _ = len(xa)  # read by the sets' column draws above
+    _ = there.slot.given()  # (or the slot)
     _ = len(targets)
     _ = len(full)
     _ = len(cols)
@@ -14102,11 +14140,20 @@ def _fit_self[placed: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         var state = _fit_one(slot, call, 0, units_k, trans, Int(rows_l.unsafe_ptr()), n - left, False, placed)
         var taken = 0
         try:
-            var block = List[Float32](length=max(left * d, 1), fill=0.0)
-            gather_view_f32(slot[].glue, call[].x.data, n, d, Span(rows_u), left, Span(cols), d, block)
+            var block = List[Float32]()
+            var there = MemberLeft(MemberHandoff())  # (lane w1132b: the unlabelled rows of an X in a slot, in one of their own)
+            var block_at = 0
+            if member_is_handoff(call[].x):
+                there.slot = member_slot_drawn(slot[].plans[0].route, member_x_word(call[].x), n, d, Int(rows_u.unsafe_ptr()),
+                                               left, 0, 0, False)
+                block_at = member_x_word(there.slot.view())
+            else:
+                block = List[Float32](length=max(left * d, 1), fill=0.0)
+                gather_view_f32(slot[].glue, call[].x.data, n, d, Span(rows_u), left, Span(cols), d, block)
+                block_at = Int(block.unsafe_ptr())
             var proba = List[Float64]()
-            var pcols = _unit_answer(slot[].plans[0], state, MEMBER_OP_PREDICT_PROBA, Int(block.unsafe_ptr()), left, d,
-                                     proba)
+            var pcols = _unit_answer(slot[].plans[0], state, MEMBER_OP_PREDICT_PROBA, block_at, left, d, proba)
+            _ = there.slot.given()  # read by the answer above
             if pcols > len(place):
                 raise Error("mojolearn: internal error (please report it): a SelfTrainingClassifier's estimator answers " + String(pcols) + " columns of "
                             + String(len(place)) + " classes")
