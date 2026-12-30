@@ -21,6 +21,9 @@ row 3 joins 7 and 6: (6, 7). And a merge that fell below one of its own sides: t
 (2, 3) at 1. Sorted: the second first, whose sides' highest leaves are 2 and 1: (1, 2) into 3; then 0 and the cluster of
 1: (0, 3). Merges in order are left alone, equal heights too.
 
+And on the device the index built for 1,200 scattered rows: its groups, and the same neighbour sets as every pair of rows
+compared, at three radii; with the landmarks' radii shrunk, fewer (neighbors/checks/ball_cover_check.mojo).
+
 Sabotage: w1032-ball-cover-group-no-slack, w1032-ball-cover-landmark-no-slack (the prunes compared as they are),
 w1032-merges-unsorted (a height that fell is not seen)."""
 from std.testing import TestSuite
@@ -159,6 +162,20 @@ def test_device_merges() raises:
         _merges(ops, "device")
 
 
+def test_device_same_sets() raises:
+    comptime if not CPU_COLUMN_BUILD:
+        from neighbors.checks.ball_cover_check import check_ball_cover
+
+        check_ball_cover()
+
+
+def test_device_radii_read() raises:
+    comptime if not CPU_COLUMN_BUILD:
+        from neighbors.checks.ball_cover_check import check_ball_cover_reach_by_sabotage
+
+        check_ball_cover_reach_by_sabotage()
+
+
 def main() raises:
     var suite = TestSuite()
     suite.test[test_host_row]()
@@ -166,4 +183,6 @@ def main() raises:
     comptime if not CPU_COLUMN_BUILD:
         suite.test[test_device_rows]()
         suite.test[test_device_merges]()
+        suite.test[test_device_same_sets]()
+        suite.test[test_device_radii_read]()
     suite^.run()

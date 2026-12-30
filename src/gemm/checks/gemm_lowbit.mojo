@@ -304,25 +304,6 @@ def identical_gemm_bf16w_into(
     identical_gemm_bf16w_widen_into(ctx, c, a, b, work, m, n, k, op)
 
 
-def identical_gemm_bf16w(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.uint16],
-    m: Int,
-    n: Int,
-    k: Int,
-    op: Int,
-) raises:
-    """The synchronizing form: owns its workspace and waits before it
-    returns, for the reason `identical_gemm` gives."""
-    var work = LowbitWorkspace(ctx)
-    identical_gemm_bf16w_into(ctx, c, a, b, work, m, n, k, op)
-    step_count_sync()
-    ctx.synchronize()
-    _ = work^
-
-
 def _refuse_shape(m: Int, n: Int, k: Int, op: Int) raises:
     if m <= 0 or n <= 0 or k <= 0:
         raise Error(
@@ -538,33 +519,3 @@ def identical_gemm_int8_flat_into(
         if cell0 < total:
             step_count_sync()
             ctx.synchronize()
-
-
-def identical_gemm_int8_from_f32(
-    ctx: DeviceContext,
-    mut c: DeviceBuffer[DType.float32],
-    mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32],
-    m: Int,
-    n: Int,
-    k: Int,
-) raises:
-    """Quantize both float32 operands on the device by the profile's rule,
-    then the product. Synchronizes before it returns."""
-    step_count_device_alloc()
-    var qa = ctx.enqueue_create_buffer[DType.int8](m * k)
-    step_count_device_alloc()
-    var ea = ctx.enqueue_create_buffer[DType.int32](m)
-    step_count_device_alloc()
-    var qb = ctx.enqueue_create_buffer[DType.int8](n * k)
-    step_count_device_alloc()
-    var eb = ctx.enqueue_create_buffer[DType.int32](n)
-    quantize_rows_int8_device(ctx, qa, ea, a, m, k)
-    quantize_rows_int8_device(ctx, qb, eb, b, n, k)
-    identical_gemm_int8_into(ctx, c, qa, ea, qb, eb, m, n, k)
-    step_count_sync()
-    ctx.synchronize()
-    _ = qa
-    _ = ea
-    _ = qb
-    _ = eb
