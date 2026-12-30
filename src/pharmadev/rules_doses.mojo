@@ -131,11 +131,20 @@ def _doses(call: RuleCall, mut s: RuleStatement) raises -> Int:
         steps.append(_moving(s, short[k]))
     var system = s.hold(s.p.reshape(s.p.join(bends, 1), [curves, p, p]))
     if s.side == 1:
-        # (a Newton step from the parameters answered: a long one says that they solve no such equations)
-        var left = _solve(s, system, s.p.reshape(s.hold(s.p.join(short, 1)), [curves, p, 1]))
-        var size = s.p.largest(s.p.abs(table), [1])  # (curves, 1)
-        s.refuse(s.formula(String("1-le(abs(m),0.02*abs(t)+0.002*z)"), [String("m"), String("t"), String("z")],
-                           [s.p.reshape(left, [curves, p]), table, size]), String("a curve's fit stopped before a solution"))
+        # (what a Newton step from the parameters answered would take off the residual sum: more than a hundredth of it, and more
+        # than float32 sees of the responses, says that they solve no such equations. By the sum and not by the parameters: two of
+        # a curve's may trade places along a line that the responses hardly see)
+        var pulls = s.hold(s.p.join(short, 1))  # (curves, p)
+        var left = _solve(s, system, s.p.reshape(pulls, [curves, p, 1]))
+        var gain = s.p.sum(s.p.mul(pulls, s.p.reshape(left, [curves, p])), [1])
+        var parts: List[Int] = [s.p.reshape(x, [1, n])]
+        for k in range(p):  # small-loop(as above)
+            parts.append(at[k])
+        var gaps = s.p.sub(s.p.reshape(y, [1, n]), _formula(s.p, text, names, parts, List[String]())[0])
+        var lost = s.p.sum(s.p.mul(weight, s.p.mul(gaps, gaps)), [1])
+        var seen = s.p.sum(s.p.mul(weight, s.p.reshape(s.p.mul(y, y), [1, n])), [1])
+        s.refuse(s.formula(String("1-le(abs(g),0.01*r+0.000001*q)"), [String("g"), String("r"), String("q")],
+                           [gain, s.hold(lost), s.hold(seen)]), String("a curve's fit stopped before a solution"))
         if s.wants(String("dose")) and model != "emax":
             var zero = s.p.compare(RULE_EQ, s.hold(x), s.p.number(x, Float32(0)))
             s.refuse(zero, String("a dose is 0, where the curve's power of the dose has a slope of its own"))

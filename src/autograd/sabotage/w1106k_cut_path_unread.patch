@@ -1,0 +1,8 @@
+diff --git a/x_linear/rules_paths.mojo b/x_linear/rules_paths.mojo
+--- a/x_linear/rules_paths.mojo
++++ b/x_linear/rules_paths.mojo
+@@ -169,3 +169,3 @@
+     # (the last step's correlation does not move only where the path reached alpha_min: cut by max_iter it is the next column's)
+-    s.refuse(s.formula(String("1-le(abs(l-m),0.00001*(f+abs(m)))"), [String("l"), String("m"), String("f")],
++    s.refuse(s.formula(String("0*le(abs(l-m),0.00001*(f+abs(m)))"), [String("l"), String("m"), String("f")],  # SABOTAGE w1106k-cut-path-unread (audit w1106k)
+                        [s.p.narrow(alphas, 0, steps - 1, 1), s.constant(call.real("alpha_min", 0.0)), s.p.narrow(alphas, 0, 0, 1)]),

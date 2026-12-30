@@ -1,0 +1,8 @@
+diff --git a/pharmadev/rules_doses.mojo b/pharmadev/rules_doses.mojo
+--- a/pharmadev/rules_doses.mojo
++++ b/pharmadev/rules_doses.mojo
+@@ -106,3 +106,3 @@
+         names.append(String("f"))
+-        text += "c+(d-c)*exp(-f*log(1+P))"
++        text += "c+(d-c)*exp(-2*f*log(1+P))"  # SABOTAGE w1106k-five-parameters (audit w1106k)
+     elif model == "emax":

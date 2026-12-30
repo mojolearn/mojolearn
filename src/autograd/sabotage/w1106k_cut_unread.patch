@@ -1,0 +1,8 @@
+diff --git a/image/rules_fields.mojo b/image/rules_fields.mojo
+--- a/image/rules_fields.mojo
++++ b/image/rules_fields.mojo
+@@ -181,3 +181,3 @@
+     bottom = s.p.pick(s.p.compare(RULE_EQ, s.answer, s.hold(bottom)), bottom, s.answer)
+-    return s.p.pick(over, top, s.p.pick(under, bottom, known))
++    return s.p.pick(over, known, s.p.pick(under, known, known))  # SABOTAGE w1106k-cut-unread (audit w1106k)
+

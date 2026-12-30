@@ -1,0 +1,8 @@
+diff --git a/astro/rules_orbits.mojo b/astro/rules_orbits.mojo
+--- a/astro/rules_orbits.mojo
++++ b/astro/rules_orbits.mojo
+@@ -380,3 +380,3 @@
+         common += "D=k*exp(0-(" + (String("z") if falls else String("R-q")) + "-h)/l)*where(gt(N,0),sqrt(where(gt(N,0),N,1)),0); "
+-        parts[0] += "-D*U"
++        parts[0] += "-0.5*D*U"  # SABOTAGE w1106k-drag-halved (audit w1106k)
+         parts[1] += "-D*V"
