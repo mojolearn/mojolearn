@@ -11,6 +11,7 @@ from pkpd.bodies import FPtr, IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
 from pharmadev.codes import PD_NCA_WORDS, PD_NCA_INTS, PD_DRC_STATS, PD_DRC_INTS
 from pharmadev.kernels import pd_nca_kernel, pd_drc_kernel, pd_pbpk_kernel, pd_be_kernel
+from pharmadev.kernels import pd_conc_kernel  # lane w1121
 from pharmadev.be_bodies import PD_BE_WORDS, pd_be_ws_words
 from core.d64_words import dw
 from pharmadev.codes import PB_N, PB_PRM, PB_PHYS, PB_CONC
@@ -198,6 +199,34 @@ def pd_be_device(aa: Int, pp: Int, ff: Int) raises:
     _ = d_ws^
     _ = d_out^
     _ = d_err^
+
+
+def pd_conc_device(aa: Int, pp: Int, ff: Int) raises:
+    """pbpk_simulate's `concentration_sensitivities` on the GPU (lane w1121): the derivatives of the amounts, the
+    amounts, the physiology rows and the offsets uploaded once, ONE launch (one thread per unit (subject, direction);
+    the host column's body, pharmadev/pbpk_bodies.mojo `pb_conc_tangent_unit`), the answer back in one synchronize.
+    Before this lane the pass ran on the host for a GPU request too (audit w1116a open item 1)."""
+    var subjects = pk_word(pp, 0)
+    var rows = pk_word(pp, 1)
+    var dirs = pk_word(pp, 2)
+    var units = subjects * dirs
+    var ctx = pharmadev_ctx()
+    var d_sens = _up_f(ctx, pk_word(aa, 0), rows * PB_N * dirs)
+    var d_amt = _up_f(ctx, pk_word(aa, 1), rows * PB_N)
+    var d_phys = _up_f(ctx, pk_word(aa, 2), subjects * PB_PHYS)
+    var d_off = _up_i(ctx, pk_word(aa, 3), subjects + 1)
+    var d_dst = ctx.enqueue_create_buffer[DType.float32](rows * PB_CONC * dirs)
+    ctx.enqueue_function[pd_conc_kernel](
+        d_sens.unsafe_ptr(), d_amt.unsafe_ptr(), d_phys.unsafe_ptr(), d_off.unsafe_ptr(), d_dst.unsafe_ptr(),
+        Int32(subjects), Int32(dirs), Int32(pk_word(pp, 3)), grid_dim=_grid(units), block_dim=_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 4)), src_buf=d_dst)
+    ctx.synchronize()
+    _ = d_sens^
+    _ = d_amt^
+    _ = d_phys^
+    _ = d_off^
+    _ = d_dst^
 
 
 def pd_pbpk_device(aa: Int, pp: Int, ff: Int) raises:

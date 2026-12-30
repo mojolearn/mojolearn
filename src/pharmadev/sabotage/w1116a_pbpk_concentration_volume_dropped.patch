@@ -1,10 +1,10 @@
-diff --git a/pharmadev/door_run.mojo b/pharmadev/door_run.mojo
---- a/pharmadev/door_run.mojo
-+++ b/pharmadev/door_run.mojo
-@@ -118,5 +118,5 @@
-                         var v = phys[unsafe_offset=pb + vi]
-                         var c = pk_q(amounts[unsafe_offset=r * PB_N + st], v)
--                        var dv = Float32(1.0) if word == vi else Float32(0.0)
-+                        var dv = Float32(0.0) if word == vi else Float32(0.0)  # SABOTAGE w1116a-pbpk-concentration-volume-dropped: the volume's own part left out
-                         dst[unsafe_offset=ca + st * dirs] = pk_q(pk_s(sens[unsafe_offset=sa + st * dirs], pk_m(c, dv)), v)
-                     var v_ven = phys[unsafe_offset=pb + PB_V0]
+diff --git a/pharmadev/pbpk_bodies.mojo b/pharmadev/pbpk_bodies.mojo
+--- a/pharmadev/pbpk_bodies.mojo
++++ b/pharmadev/pbpk_bodies.mojo
+@@ -324,5 +324,5 @@
+             var v = phys[unsafe_offset=pb + vi]
+             var c = pk_q(amounts[unsafe_offset=r * PB_N + st], v)
+-            var dv = Float32(1.0) if word == vi else Float32(0.0)
++            var dv = Float32(0.0) if word == vi else Float32(0.0)  # SABOTAGE w1116a-pbpk-concentration-volume-dropped: the volume's own part left out
+             dst[unsafe_offset=ca + st * dirs] = pk_q(pk_s(sens[unsafe_offset=sa + st * dirs], pk_m(c, dv)), v)
+         var cp = pk_q(amounts[unsafe_offset=r * PB_N + PB_VEN], den)

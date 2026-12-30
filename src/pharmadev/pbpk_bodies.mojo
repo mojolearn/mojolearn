@@ -289,3 +289,41 @@ def pb_subject[METHOD: Int](opt: PkOptions, phys: FPtr, mm: Bool, spec: IPtr, rf
         for i in range(PB_VEN, PB_N):
             conc[unsafe_offset=r * PB_CONC + i] = pk_q(dst[unsafe_offset=r * PB_N + i], _vol(phys, pb, i))
         conc[unsafe_offset=r * PB_CONC + PB_N] = pk_q(dst[unsafe_offset=r * PB_N + PB_VEN], pk_m(_vol(phys, pb, PB_VEN), bp))
+
+
+# ---------------------------------------------------------------- lane w1121: the concentrations' derivative, one body
+# pbpk_simulate(sensitivity=...) answers `concentration_sensitivities` beside `sensitivities`. ONE unit here, called by
+# the device kernel (pharmadev/kernels.mojo `pd_conc_kernel`, one thread per unit) and by the host column
+# (pharmadev/pharmadev_host_run.mojo `pd_conc_host`, unit ranges across the cores), so a GPU request is served on the
+# GPU: lane w1116 ran this pass on the host for both columns (pharmadev/door_run.mojo `pd_pbpk_concentration_tangent`,
+# deleted with this change; audit w1116a open item 1).
+@always_inline
+def pb_conc_tangent_unit(sens: FPtr, amounts: FPtr, phys: FPtr, off: IPtr, dirs: Int, first_word: Int, s: Int,
+                         d: Int, dst: FPtr):
+    """Unit (subject s, direction d): the derivative of subject s's concentration columns along direction d, from the
+    derivative of its amounts. `pb_subject` writes a concentration as the lumen's own amount, a state's amount over its
+    volume, and the venous plasma A_ven / (V_ven BP); with A the amount, sA its derivative, V the volume and dV = 1
+    where the direction IS that volume's word, else 0:
+        d (A / V) = (sA - (A / V) dV) / V;   plasma: d (A / (V BP)) = (sA - (A / (V BP)) (dV BP + V dBP)) / (V BP).
+    Direction d moves word `first_word + d` of the physiology row (first_word < 0: an initial amount or a dose
+    modifier, which no volume depends on). sens is (rows, PB_N, dirs), amounts (rows, PB_N), dst (rows, PB_CONC, dirs),
+    row-major; the subject's rows are [off[s], off[s + 1]). Reached only by a call that asks for sensitivities."""
+    var pb = s * PB_PHYS
+    var bp = phys[unsafe_offset=pb + PB_BP]
+    var word = first_word + d if first_word >= 0 else -1
+    var v_ven = phys[unsafe_offset=pb + PB_V0]
+    var den = pk_m(v_ven, bp)
+    var dden = pk_a(pk_m(Float32(1.0) if word == PB_V0 else Float32(0.0), bp),
+                    pk_m(v_ven, Float32(1.0) if word == PB_BP else Float32(0.0)))
+    for r in range(Int(off[unsafe_offset=s]), Int(off[unsafe_offset=s + 1])):  # the subject's rows
+        var sa = r * PB_N * dirs + d   # sens[r, state, d] at sa + state * dirs
+        var ca = r * PB_CONC * dirs + d
+        dst[unsafe_offset=ca + PB_LUMEN * dirs] = sens[unsafe_offset=sa + PB_LUMEN * dirs]
+        for st in range(PB_VEN, PB_N):  # small-loop(states: an amount over its volume)
+            var vi = PB_V0 + st - PB_VEN
+            var v = phys[unsafe_offset=pb + vi]
+            var c = pk_q(amounts[unsafe_offset=r * PB_N + st], v)
+            var dv = Float32(1.0) if word == vi else Float32(0.0)
+            dst[unsafe_offset=ca + st * dirs] = pk_q(pk_s(sens[unsafe_offset=sa + st * dirs], pk_m(c, dv)), v)
+        var cp = pk_q(amounts[unsafe_offset=r * PB_N + PB_VEN], den)
+        dst[unsafe_offset=ca + PB_N * dirs] = pk_q(pk_s(sens[unsafe_offset=sa + PB_VEN * dirs], pk_m(cp, dden)), den)

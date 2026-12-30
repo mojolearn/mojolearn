@@ -12,6 +12,7 @@ from core.host_parallel import host_parallelize
 from pharmadev.codes import PD_AUC_LINEAR, PD_AUC_LINLOG, PD_NCA_INTS, PD_DRC_LL4, PD_DRC_SIGEMAX, PD_DRC_INTS
 from pharmadev.pharmadev_api import PD_MODE, PD_NCA, PD_DRC, PD_PBPK, PD_BE
 from pharmadev.pharmadev_api import PD_TANGENT  # lane w1116
+from pharmadev.pharmadev_api import PD_CONC  # lane w1121
 from pharmadev.codes import PB_PHYS
 from pkpd.codes import PK_METHOD_RK45_TANGENT, PK_METHOD_EXPM_TANGENT
 from pkpd.codes import PK_METHOD_EXPM, PK_METHOD_BDF, PK_STAT_WORDS
@@ -72,6 +73,14 @@ def pd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
         if method == PK_METHOD_EXPM_TANGENT and pk_word(pp, 3) != 0:
             raise Error("pharmadev ABI: the saturable term needs an ODE method")
         return
+    if operation == PD_CONC:
+        # lane w1121: the concentration sensitivities (pharmadev/pharmadev_api.mojo PD_CONC)
+        if na != 5 or np != 4 or nf != 0:
+            raise Error("pharmadev ABI: invalid concentration-sensitivity request")
+        if (pk_word(pp, 0) < 1 or pk_word(pp, 1) < 1 or pk_word(pp, 2) < 1 or pk_word(pp, 3) < -3
+                or pk_word(pp, 3) >= PB_PHYS):
+            raise Error("pharmadev ABI: invalid concentration-sensitivity sizes")
+        return
     if operation == PD_BE:
         if na != 5 or np != 4 or nf != 3:
             raise Error("pharmadev ABI: invalid bioequivalence request")
@@ -116,6 +125,8 @@ def pd_first_failure(operation: Int, aa: Int, pp: Int) -> Int:
         return _first_nonzero(pk_iptr(pk_word(aa, 8) + 4 * 3), pk_word(pp, 1), PD_DRC_INTS)
     if operation == PD_PBPK:
         return _first_nonzero(pk_iptr(pk_word(aa, 9)), pk_word(pp, 1), PK_STAT_WORDS)
+    if operation == PD_CONC:  # lane w1121: every unit writes its own words; nothing is refused here
+        return -1
     if operation == PD_TANGENT:  # lane w1116: one statistics row a unit, dirs S units
         return _first_nonzero(pk_iptr(pk_word(aa, 8)), pk_word(pp, 7) * pk_word(pp, 1), PK_STAT_WORDS)
     if operation == PD_BE:
