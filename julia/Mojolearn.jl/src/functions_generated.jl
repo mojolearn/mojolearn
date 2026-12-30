@@ -16159,9 +16159,9 @@ lars_path_gram(Xy, Gram; n_samples, max_iter = Mojolearn._UNSET, alpha_min = Moj
 Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
 
 - `X`: an array (F32). Training data, (n_samples, n_features); a sparse matrix is made dense once.
-- `y`: an array (F32). Target values, (n_samples,).
-- `coef_init`: an array (F32), optional. The initial coefficients of the path; None: zeros.
-- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+- `y`: an array (F32). Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskLasso, whose penalty keeps or drops a feature in every target together.
+- `coef_init`: an array (F32), optional. The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
+- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
 - `eps` (default `0.001`): Length of the path: alpha_min / alpha_max = eps.
 - `n_alphas` (default `"deprecated"`): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
 - `alphas` (default `"warn"`): The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending).
@@ -16179,7 +16179,7 @@ Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), floa
 Returns its output, or a NamedTuple of its outputs by name (alphas, coefs, dual_gaps, n_iters).
 
 - returns `alphas`: The alphas along the path, descending, (n_alphas,).
-- returns `coefs`: The coefficients along the path, (n_features, n_alphas).
+- returns `coefs`: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
 - returns `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 - returns `n_iters`: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
 """
@@ -16191,9 +16191,9 @@ lasso_path(X, y; eps = Mojolearn._UNSET, n_alphas = Mojolearn._UNSET, alphas = M
 Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
 
 - `X`: an array (F32). Training data, (n_samples, n_features); a sparse matrix is made dense once.
-- `y`: an array (F32). Target values, (n_samples,).
-- `coef_init`: an array (F32), optional. The initial coefficients of the path; None: zeros.
-- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+- `y`: an array (F32). Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskElasticNet, whose penalty keeps or drops a feature in every target together.
+- `coef_init`: an array (F32), optional. The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
+- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
 - `l1_ratio` (default `0.5`): The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso).
 - `eps` (default `0.001`): Length of the path: alpha_min / alpha_max = eps.
 - `n_alphas` (default `"deprecated"`): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
@@ -16213,7 +16213,7 @@ Compute the elastic net path with coordinate descent (scikit-learn's enet_path),
 Returns its output, or a NamedTuple of its outputs by name (alphas, coefs, dual_gaps, n_iters).
 
 - returns `alphas`: The alphas along the path, descending, (n_alphas,).
-- returns `coefs`: The coefficients along the path, (n_features, n_alphas).
+- returns `coefs`: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
 - returns `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 - returns `n_iters`: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
 """
@@ -19451,7 +19451,7 @@ scorer_call(X, y; scoring, estimator, sample_weight = nothing, device = Mojolear
 
 Evaluate an estimator by cross-validation and return one score per fold.
 
-- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+- `X`: an array (F32/text). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 - `y`: an array (labels), optional. Targets matching X's rows, one column or one per output (an estimator that takes a multi-output y; a classifier's labels: float32, float64, int32 or int64); not given for an unsupervised estimator, which its own score or the scorer rates.
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted).
@@ -19476,7 +19476,7 @@ cross_val_score(X; estimator, y = nothing, groups = nothing, scoring = Mojolearn
 
 Evaluate one or more scores by cross-validation, with fit and score times.
 
-- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+- `X`: an array (F32/text). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 - `y`: an array (labels), optional. Targets, one column or one per output (an estimator that takes a multi-output y); not given for an unsupervised estimator.
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator supported by model selection, by its state handle.
@@ -19509,7 +19509,7 @@ cross_validate(X; estimator, y = nothing, groups = nothing, scoring = Mojolearn.
 
 Return each row's prediction from the fold that held it out.
 
-- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+- `X`: an array (F32/text). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 - `y`: an array (labels), optional. Targets, one column or one per output (an estimator that takes a multi-output y; predict only for several outputs).
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator providing the requested method, by its state handle.
@@ -19532,7 +19532,7 @@ cross_val_predict(X; estimator, y = nothing, groups = nothing, cv = Mojolearn._U
 
 Training and test scores for each value of one parameter.
 
-- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+- `X`: an array (F32/text). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 - `y`: an array (labels). Targets.
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator, by its state handle.
@@ -19559,7 +19559,7 @@ validation_curve(X, y; estimator, param_name, param_range, groups = nothing, cv 
 
 Training and test scores for growing training-set sizes.
 
-- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+- `X`: an array (F32/text). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 - `y`: an array (labels). Targets.
 - `groups`: an array (F32/F64/I32/I64), optional. Group ids for a splitter that reads them.
 - `estimator` (required): An unfitted estimator, by its state handle.
@@ -19592,7 +19592,7 @@ learning_curve(X, y; estimator, groups = nothing, train_sizes = Mojolearn._UNSET
 
 Test the significance of a cross-validated score by permuting y.
 
-- `X`: an array (F32). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense.
+- `X`: an array (F32/text). Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one (LogisticRegression, LinearSVC, LinearSVR, a Pipeline whose first step does), which is never made dense; or a list of n_samples texts for an estimator that reads documents (a Pipeline whose first step is a CountVectorizer, a TfidfVectorizer or a HashingVectorizer).
 - `y`: an array (labels). Targets.
 - `groups`: an array (F32/F64/I32/I64), optional. Permute y only within each group; also passed to the splitter.
 - `estimator` (required): An unfitted estimator, by its state handle.

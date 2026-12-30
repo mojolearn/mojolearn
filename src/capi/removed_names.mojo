@@ -11,6 +11,7 @@ for it (the success path is `schema_method_find`'s walk, as before the lane).
 """
 from core.member_schema_types import SchemaEstimator
 from core.member_schema_run import schema_method_find
+from core.refused_methods import refused_method_error
 
 
 def schema_removed_name(owner: String, name: String) -> String:
@@ -45,5 +46,5 @@ def schema_method_index(e: SchemaEstimator, name: String) raises -> Int:
         if instead.byte_length() > 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "': it was removed; use "
                         + instead)
-        raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
+        raise Error(refused_method_error(e.name, name))  # lane w1107: a method of the reference says why it is not here
     return which

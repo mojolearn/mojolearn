@@ -1,0 +1,8 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -3349,3 +3349,3 @@
+             # word of its record; the member is not asked. Two compares for every other call
+-            member_state_coef_form(entry, query == COEF_SPARSIFY_QUERY + 1)
++            member_state_coef_form(entry, True)  # SABOTAGE w1107-densify-unread: densify leaves coef_ a sparse matrix
+             return CAPI_OK

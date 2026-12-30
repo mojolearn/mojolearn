@@ -208,9 +208,10 @@ def ols_fit(
     implementation of the guards and not two (DEVIATION 527).
     """
     var off = IdentityTrace.disabled()
+    var scales = Optional[DeviceBuffer[DType.float32]]()
     ols_fit_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        n_rows, n_cols, off, algo, elem_tpb,
+        n_rows, n_cols, off, scales, algo, elem_tpb,
     )
 
 
@@ -230,10 +231,12 @@ def ols_fit_traced(
     n_rows: Int,
     n_cols: Int,
     mut trace: IdentityTrace,
+    mut scales: Optional[DeviceBuffer[DType.float32]],
     algo: Int = OLS_ALGO_EIG,
     elem_tpb: Int = OLS_ELEM_TPB,
 ) raises:
-    """`olsFit` with the DEVIATION 527 stage card, unweighted.
+    """`olsFit` with the DEVIATION 527 stage card, unweighted. `scales`:
+    `ols_fit_weighted_traced`'s.
 
     A one-float dummy weight buffer and `has_sample_weight = False` into
     `ols_fit_weighted_traced`, so there is ONE implementation of the guards,
@@ -245,7 +248,7 @@ def ols_fit_traced(
     ctx.synchronize()
     ols_fit_weighted_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        no_weights, False, n_rows, n_cols, trace, algo, elem_tpb,
+        no_weights, False, n_rows, n_cols, trace, scales, algo, elem_tpb,
     )
     _ = no_weights^
 
@@ -276,9 +279,10 @@ def ols_fit_weighted(
     restore, which is `w` to within two roundings and not bit for bit.
     """
     var off = IdentityTrace.disabled()
+    var scales = Optional[DeviceBuffer[DType.float32]]()
     ols_fit_weighted_traced(
         ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-        sample_weight, True, n_rows, n_cols, off, algo, elem_tpb,
+        sample_weight, True, n_rows, n_cols, off, scales, algo, elem_tpb,
     )
 
 
@@ -300,12 +304,14 @@ def ols_fit_weighted_traced(
     n_rows: Int,
     n_cols: Int,
     mut trace: IdentityTrace,
+    mut scales: Optional[DeviceBuffer[DType.float32]],
     algo: Int = OLS_ALGO_EIG,
     elem_tpb: Int = OLS_ELEM_TPB,
 ) raises:
     """**THE ONE IMPLEMENTATION** of `olsFit`'s guards, weight block and
     dispatch. Every other entry in this file constructs arguments and calls
-    it.
+    it. `scales` takes the solve's equilibration scales (audit w1107a;
+    `lstsq_eig_traced`).
 
     THE GUARDS AND THE DISPATCH ARE INSIDE THE TRACED ENTRY DELIBERATELY.
     A card produced by a driver that called `lstsq_eig` directly would
@@ -370,17 +376,17 @@ def ols_fit_weighted_traced(
     if selected_algo == OLS_ALGO_EIG:
         lstsq_eig_traced(
             ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv, a_alias, a_alias2,
-            n_rows, n_cols, elem_tpb, trace,
+            n_rows, n_cols, elem_tpb, trace, scales,
         )
     elif selected_algo == OLS_ALGO_MIN_NORM_EIG:
         # Reached ONLY through the guard above: no caller can ask for it,
         # because it is not one of their algo ids and the Python door does
         # not expose an algorithm at all. `ab` carries `z`, an `n_rows`
-        # vector, not `A^T b`; `cov_a` carries `A A^T`, not `A^T A`. Both
-        # buffers are long enough at this shape because n_cols > n_rows.
+        # vector, not `A^T b`; `cov_a` carries `A A^T`, not `A^T A`. Every
+        # buffer but `w` needs the smaller side alone, here n_rows.
         lstsq_min_norm_traced(
             ctx, a, b, w, cov_a, q, qs, s_vec, ab, inv,
-            n_rows, n_cols, elem_tpb, trace,
+            n_rows, n_cols, elem_tpb, trace, scales,
         )
     elif selected_algo == OLS_ALGO_SVD_JACOBI:
         # Only an EXPLICIT `algo = 0` reaches here now. The two shapes the

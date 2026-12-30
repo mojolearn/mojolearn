@@ -657,6 +657,11 @@ def weighted_median(
 # t the nodes offsets[t] .. offsets[t+1]; a node is a leaf iff left == -1;
 # its children are left and left + 1 (tree-relative); `x[colid] <= quesval`
 # goes LEFT (decisiontree.cuh:379, equality left).
+#: XT_APPLY's refusal of rows it was asked to test, on both columns: the forest member reads its last words
+#: (ensemble/forest_member_run.mojo `_x_refused_missing`) and walks a NaN by its nodes' sides
+comptime APPLY_NOT_FINITE = "x_trees apply requires valid finite trees and input"
+
+
 def apply_trees(
     offsets: MutPointer[Int32, MutUntrackedOrigin], colid: MutPointer[Int32, MutUntrackedOrigin],
     quesval: MutPointer[Float32, MutUntrackedOrigin], left: MutPointer[Int32, MutUntrackedOrigin],

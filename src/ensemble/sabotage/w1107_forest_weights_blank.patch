@@ -1,0 +1,9 @@
+diff --git a/ensemble/mojolearn_rf_run.mojo b/ensemble/mojolearn_rf_run.mojo
+--- a/ensemble/mojolearn_rf_run.mojo
++++ b/ensemble/mojolearn_rf_run.mojo
+@@ -379,2 +379,5 @@
+     _ = _f32_ptr(weights_addr)  # (refuses a null address)
++    if n_rows > 0:
++        ctx.enqueue_memset(dsw, Float32(1))  # SABOTAGE w1107-forest-weights-blank: every row weighs 1
++        return
+     fold_x_fill(ctx, dsw, weights_addr, n_rows)

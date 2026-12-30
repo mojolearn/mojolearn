@@ -192,6 +192,9 @@
             "doc": "Accepted for a forest estimator; its importances are always computed, since the selection reads them."}
          ],
          "doc": "Fit a clone of the estimator on X and y (sample_weight and the estimator's fit keywords passed to its fit), then keep the features whose importance (coef_ or feature_importances_, normed over a coefficient block's rows) reaches threshold_, at most max_features of them. Returns the selector. Raises ValueError without y."},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self",
+         "doc": "Fit the estimator on one more batch by its own partial_fit, continuing from the batches or the fit before, then choose the features again from its importances. The first call for a classifier must give classes, every class y may hold. With prefit=True nothing is fitted. The estimator must have partial_fit. Returns the selector. Raises AttributeError when the estimator has no partial_fit and ValueError for a batch with another number of features.",
+         "note": "lane w1107 (scikit-learn 1.9.1 sklearn/feature_selection/_from_model.py partial_fit): ensemble/ensemble_member.mojo `_partial_fit_select`; MEMBER_CAN_PARTIAL_FIT only when the estimator has it. y is coded by a classifier's classes, as fit's (core/member_state_ops.mojo `member_state_route_y`)."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
          "doc": "Keep the selected columns of X: a float32 array of shape (n_samples, n_kept), in their order (n_samples x 0 when none is kept). Raises NotFittedError before fit and ValueError for another feature count."},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]",
@@ -216,6 +219,7 @@
       "attributes": [
         {"name": "n_features_in_", "block": "FAMILY+8", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of columns seen in fit."},
         {"name": "threshold_", "block": "FAMILY+26", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The threshold the selection used."},
+        {"name": "max_features_", "result": true, "shape": "scalar", "dtype": "I64", "doc": "The most features the selection keeps, max_features. Raises AttributeError when max_features is None.", "note": "lane w1107: a RESULT of one int64 value (core/attribute_made.mojo)"},
         {"name": "estimator_", "result": true, "note": "a RESULT, as RFE's: mojolearn_estimator_result(state, 'estimator_') hands a NEW state handle of the estimator fitted on every column (ensemble/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The estimator fitted on every column, whose importances the selection reads."},
         {"name": "_support_mask", "block": "FAMILY+17", "shape": "[d]", "dtype": "F32", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."},
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "Numeric mode at fit time; transform runs in the same mode."}

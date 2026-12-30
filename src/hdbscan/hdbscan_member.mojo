@@ -89,6 +89,7 @@ from hdbscan.hdbscan_admit import (
     hdbscan_query_empty, hdbscan_query_finite, hdbscan_query_width, hdbscan_query_neighbors,
 )
 from hdbscan.hdbscan_fit_api import hdbscan_centers_call  # lane w520-s3a: store_centers
+from hdbscan.cut_labels import cut_labels  # lane w1107: dbscan_clustering
 # lane w749b: algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
 from cluster.neighbor_search import neighbor_tree_knn_once
 # lane w997: a tree's distances left on the device, in a slot this member owns until the fit has read it
@@ -153,6 +154,9 @@ comptime HDB_QUERY_WORDS = 35
 comptime HDB_PREDICTION = MEMBER_BLOCK_FAMILY + 40
 comptime HDB_QUERY_MEMBERSHIP = MEMBER_BLOCK_FAMILY + 41
 comptime HDB_QUERY_ALL_POINTS = MEMBER_BLOCK_FAMILY + 42
+#: lane w1107: scikit-learn's dbscan_clustering, a PREDICT query without X: option words [cut_distance,
+#: min_cluster_size], dst the fit's rows of int32 labels (`_cut_owned`)
+comptime HDB_QUERY_CUT = MEMBER_BLOCK_FAMILY + 45
 #: TRANSFORM `call.block` words of a fit state (family-local; audit lane XG, wave 6): THE SNAPSHOTS UNDER THE GIL.
 #: The door made the fit's host snapshot of X (`capture_host_source`, host image) and the prediction step's six
 #: input copies (`HdbscanPredictionState.capture`) with the GIL held, then released it for the driver call; the
@@ -804,6 +808,41 @@ def _mst_table(slot: _Slot) -> Int:
         table[3 * e + 2] = Float64(slot[].mst_distance[e])
     slot[].mst_table = table^
     return edges
+
+
+def _cut_owned(slot: _Slot, call: _Call) raises:
+    """scikit-learn's HDBSCAN.dbscan_clustering(cut_distance, min_cluster_size=5) (lane w1107): the kept minimum spanning
+    tree cut at `cut_distance` (hdbscan/cut_labels.mojo), on this library's column. The tree is kept only when the
+    construction asked gen_min_span_tree, so a fit that did not is refused in words. A loaded state holds the tree as
+    its table, whose rows are checked here before any is read as a row number."""
+    if not slot[].fitted:
+        raise Error(hdbscan_query_not_fitted(String("dbscan_clustering")))
+    var n = slot[].rows
+    var edges = max(len(slot[].mst_from), len(slot[].mst_table) // 3)
+    if edges != n - 1 or len(slot[].options) <= _HDB_WORD_MST or slot[].options[_HDB_WORD_MST] == 0.0:
+        raise Error("ValueError: dbscan_clustering cuts the minimum spanning tree, which this clusterer did not keep: fit "
+            + "it with gen_min_span_tree=True")
+    if not call[].dst.dense_host(MEMBER_I32) or call[].dst.rows * call[].dst.cols != n:
+        raise Error("ValueError: dbscan_clustering writes " + String(n) + " int32 labels")
+    var ends = List[Int32](capacity=2 * edges)
+    var lengths = List[Float32](capacity=edges)
+    if len(slot[].mst_from) == edges:
+        ends.extend(slot[].mst_from.copy())
+        ends.extend(slot[].mst_to.copy())
+        lengths = slot[].mst_distance.copy()
+    else:
+        for side in range(2):  # small-loop(the two ends of an edge)
+            for e in range(edges):  # small-loop(one word per MST edge of a loaded state, laid out once a call)
+                var row = slot[].mst_table[3 * e + side]
+                if not (row >= 0.0 and row < Float64(n)):
+                    raise Error("ValueError: mojolearn: the loaded HDBSCAN's minimum spanning tree names a row outside "
+                        + "its " + String(n) + " rows")
+                ends.append(Int32(Int(row)))
+        for e in range(edges):  # small-loop(as above: the lengths)
+            lengths.append(Float32(slot[].mst_table[3 * e + 2]))
+    cut_labels(ends, lengths, n, _option(call, 0, 0.0), Int(_option(call, 1, 5.0)), call[].dst.data)
+    _ = len(ends)  # uploaded by the call above, which waited
+    _ = len(lengths)
 
 
 def _snapshot_of(slot: _Slot, owned: Bool) -> Int:
@@ -1644,6 +1683,12 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
             # lane GENFIX3 (AUDIT-W2-CORE "MEMBERS"): the rows too, so the core can size the X-less
             # all_points_membership_vectors (the fit's rows) and membership_vector (X's rows) in a RESULT
             call[].dst.rows = asked_slot[].rows if call[].block == HDB_QUERY_ALL_POINTS else call[].x.rows
+        elif (call[].flags & MEMBER_FAMILY_QUERY) != 0 and asked == MEMBER_OP_PREDICT and (
+                call[].block == HDB_QUERY_CUT and call[].state != 0):
+            var cut_slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+            if not cut_slot[].fitted:
+                raise Error(hdbscan_query_not_fitted(String("dbscan_clustering")))
+            call[].dst.rows = cut_slot[].rows  # (lane w1107) one label a row of the fit
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
@@ -1656,6 +1701,8 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         # a C caller names a query by its word: only the two membership queries are TRANSFORM queries (the door's
         # family-local steps, the prediction data and the captures, are never a query)
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: HDBSCAN has no TRANSFORM query " + String(call[].block))
+    elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == HDB_QUERY_CUT:
+        _cut_owned(slot, call)
     elif operation == MEMBER_OP_PREDICT:
         _query(slot, call, HDBSCAN_QUERY_APPROXIMATE)
     elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_PREDICTION:

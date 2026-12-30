@@ -38,6 +38,7 @@ from core.host_finite_scan import (
     host_any_nan_list,
     host_any_nan_unit,
     host_any_inf_f32,
+    host_f32_held,
     host_first_nonfinite_f32,
     host_copy_f32_finite,
     host_copy_f32_any_nan,
@@ -272,6 +273,7 @@ def _scan_predicates(size_index: Int, variant: Int) raises:
     _require(host_all_finite_f32(ptr, n) == (bad < 0), "all-finite verdict")
     _require(host_any_nan_f32(ptr, n) == is_nan, "any-NaN verdict")
     _require(host_any_inf_f32(ptr, n) == is_inf, "any-infinity verdict")
+    _require(host_f32_held(ptr, n) == (2 if is_inf else (1 if is_nan else 0)), "what-is-held verdict")
     _require(host_first_nonfinite_f32(ptr, n) == bad, "first non-finite index")
     _require(host_all_finite_list(exact) == (bad < 0), "all-finite List verdict")
     _require(host_any_nan_list(exact) == is_nan, "any-NaN List verdict")

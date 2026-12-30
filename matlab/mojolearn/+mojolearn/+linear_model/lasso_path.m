@@ -3,9 +3,9 @@ function varargout = lasso_path(varargin)
 %   [alphas, coefs, dual_gaps, n_iters] = mojolearn.linear_model.lasso_path(X, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). Training data, (n_samples, n_features); a sparse matrix is made dense once.
-%     y: an array (F32). Target values, (n_samples,).
-%     coef_init: an array (F32), optional. The initial coefficients of the path; None: zeros.
-%     Xy: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
+%     y: an array (F32). Target values, (n_samples,), or (n_samples, n_targets): the multi-task path of MultiTaskLasso, whose penalty keeps or drops a feature in every target together.
+%     coef_init: an array (F32), optional. The initial coefficients of the path, (n_features,), or (n_targets, n_features) with several targets; None: zeros.
+%     Xy: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y. With several targets, (n_features, n_targets), it is read for the grid of alphas alone, as in scikit-learn.
 %     eps: Length of the path: alpha_min / alpha_max = eps (float, default 0.001).
 %     n_alphas: Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice (int|str, default "deprecated").
 %     alphas: The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending) (int|array|None, default "warn").
@@ -21,7 +21,7 @@ function varargout = lasso_path(varargin)
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: alphas, coefs, dual_gaps, n_iters
 %     alphas: The alphas along the path, descending, (n_alphas,).
-%     coefs: The coefficients along the path, (n_features, n_alphas).
+%     coefs: The coefficients along the path, (n_features, n_alphas), or (n_targets, n_features, n_alphas) with several targets.
 %     dual_gaps: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 %     n_iters: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
 %

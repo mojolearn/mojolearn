@@ -883,6 +883,7 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "_fit_X", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): cluster/xneighbors_member.mojo IM_BLOCK_ROWS, the training rows transform imputes from (:2847); with the two blocks below, hashed by digest_ (before: only n_features_in_)", "doc": "The training rows (scikit-learn's private _fit_X)."},
         {"name": "_valid_mask", "block": "FAMILY+1", "shape": "[d]", "dtype": "I32", "note": "rt4r2-walk: IM_BLOCK_VALID, the columns transform keeps", "doc": "1 for each column with at least one value at fit (scikit-learn's private _valid_mask)."},
+        {"name": "indicator_", "result": true, "shape": "scalar", "dtype": "I64", "doc": "With add_indicator=True, the fitted MissingIndicator of the columns that had a missing value at fit; else None.", "note": "lane w1107: a RESULT, a NEW state the caller owns (core/attribute_made.mojo; 0 of family -1 for None)"},
         {"name": "_missing_features", "block": "FAMILY+2", "shape": "[m]", "dtype": "I32", "note": "rt4r2-walk: IM_BLOCK_MISSING, the columns with a missing value at fit (add_indicator's columns)", "doc": "The columns that had a missing value at fit."}
       ]
     },

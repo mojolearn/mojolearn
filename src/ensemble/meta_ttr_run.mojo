@@ -29,7 +29,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
     MEMBER_OP_SCORE, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE,
-    MEMBER_GIL_DOOR,
+    MEMBER_GIL_DOOR, member_x_told,
 )
 from core.member_convert import member_convert
 from core.member_device_io import member_word_view
@@ -202,6 +202,7 @@ def ttr_predict(plans: List[MemberPlan], states: List[Int], words: List[Float64]
     var n = call.x.rows
     var reg = member_call_staged(plans[0], states[0])
     reg.x = member_word_view(call.x.data, call.x.rows, call.x.cols)  # (or the slot the caller handed: lane w833)
+    reg.flags |= member_x_told(call.flags)
     if words[TTR_TRANSFORMER] == 0.0:
         reg.dst = call.dst
         _ = member_call(plans[0].member, MEMBER_OP_PREDICT, reg)
@@ -268,6 +269,7 @@ def ttr_score(plans: List[MemberPlan], states: List[Int], words: List[Float64], 
     var wide = List[Int64](length=max(n * asked.out_cols, 1), fill=Int64(0))
     var p = MemberCall(plans[0].route, 0)
     p.x = call.x
+    p.flags = member_x_told(call.flags)
     p.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, asked.out_cols, dtype)
     ttr_predict(plans, states, words, p)
     var numbers = List[Float64]()

@@ -35,6 +35,8 @@ passive_aggressive_regressor(..., C = 1.0, fit_intercept = TRUE, max_iter = 1000
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Arguments: \code{coef_init}: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out. \code{intercept_init}: The start intercept, (1,); zero (or the previous fit's with warm_start=True) when left out.}
+\item{\code{sparsify()}}{Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its zeros left out. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.}
+\item{\code{densify()}}{Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.}
 \item{\code{partial_fit()}}{One epoch of passive-aggressive updates on X, y, continuing from the fitted coefficients.}
 }
 }

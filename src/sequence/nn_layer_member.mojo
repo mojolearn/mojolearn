@@ -84,6 +84,7 @@ comptime _LN_Q_BACKWARD = 1
 comptime _LN_Q_TO_DEVICE = 2         # lane parity-nn2: to_device(a, session=) -> a tensor id
 comptime _LN_Q_FORWARD_TENSOR = 3    # forward(x) of a device x -> y's tensor id
 comptime _LN_Q_BACKWARD_TENSOR = 4   # backward(dy) after a device forward -> dx's tensor id
+comptime _LN_Q_RESET_PARAMETERS = 5  # lane w1107: reset_parameters()
 comptime _LN_FIXED = 5
 comptime _BLOCK_WEIGHT = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_BIAS = MEMBER_BLOCK_FAMILY + 1
@@ -227,11 +228,21 @@ def nn_layer_norm_new(w: _F64P, count: Int) raises -> NnLayerSlot:
 
 def _ln_weights_written(slot: _SlotP):
     """EVERY writer of a LayerNorm's `weight` or `bias` calls this (care-neural, 2026-12-08): the device copy the
-    device-tensor calls keep is then uploaded again before its next read. Writers today (rg over the repo): the
-    constructor only (`nn_layer_norm_new`: a new slot starts with the flag set, NnLayerSlot.__init__); the member has no import, set_params,
+    device-tensor calls keep is then uploaded again before its next read. Writers: `_ln_reset` and the
+    constructor (`nn_layer_norm_new`: a new slot starts with the flag set, NnLayerSlot.__init__); the member has no import, set_params,
     load_state_dict or optimizer write-back. EXPORT of the weight or bias block hands out a view of the slot's own words
     (the Mojo API's `Member.export` passes it on uncopied), so `_ln_export` calls this too (reread, 2026-12-08)."""
     slot[].wb_stale = True
+
+
+def _ln_reset(slot: _SlotP):
+    """`reset_parameters()` as torch's: the weight ones and the bias zeros, as the constructor makes them; without them
+    nothing. The device copy goes up again before its next read. Once per call."""
+    if slot[].has_weight:
+        slot[].weight = List[Float32](length=slot[].d, fill=Float32(1))
+    if slot[].has_bias:
+        slot[].bias = List[Float32](length=slot[].d, fill=Float32(0))
+    _ln_weights_written(slot)
 
 
 def _dense_f32(view: MemberMatrix, what: String) raises:
@@ -949,6 +960,8 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
             _ln_forward_tensor(slot, call)
         elif call[].block == _LN_Q_BACKWARD_TENSOR:
             _ln_backward_tensor(slot, call)
+        elif call[].block == _LN_Q_RESET_PARAMETERS:
+            _ln_reset(slot)
         else:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: LayerNorm has no method query " + String(call[].block))
     elif operation == MEMBER_OP_EXPORT:

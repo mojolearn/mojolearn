@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The random survival forest binding's typed operations table ("mojolearn.survx_rsf.v2"), device image (lane nf-portfolio-rsf,
+"""The random survival forest binding's typed operations table ("mojolearn.survx_rsf.v3"), device image (lane nf-portfolio-rsf,
 2026-12-01). The operations, their addresses, integer words and Float64 scalars are survx/rsf_words.mojo's; the public
 door (bindings/survx_rsf_door.mojo) hands two List[Int] and one List[Float64] to the table with the GIL released (the
 shared native descriptor transport, core/native_descriptor_abi.mojo). Typed Mojo only, no Python import. The host
@@ -32,13 +32,13 @@ def rsf_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
     elif op == RSF_OP_FIT:
         return rsf_fit_device(a, p, f)
     elif op == RSF_OP_PREDICT:
-        rsf_predict_device(a, p)
+        return rsf_predict_device(a, p)
     elif op == RSF_OP_RESIDENT:
         return rsf_resident_device(a, p)
     elif op == RSF_OP_OOB:
         rsf_oob_device(a, p, f)
     else:
-        rsf_predict_resident_device(a, p)  # RSF_OP_PREDICT_RESIDENT (rsf_native_words refused every other code)
+        return rsf_predict_resident_device(a, p)  # RSF_OP_PREDICT_RESIDENT (rsf_native_words refused every other code)
     return 0
 
 

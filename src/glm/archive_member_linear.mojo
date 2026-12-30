@@ -20,7 +20,7 @@ from core.native_archive_reader import (
     NativeArchivePlan, native_archive_cd_plan, native_archive_logistic_plan, archive_f32, ARCHIVE_CD_COEF,
     ARCHIVE_CD_FEATURES,
     ARCHIVE_CD_FIT_INTERCEPT, ARCHIVE_CD_MAX_ITER, ARCHIVE_CD_N_ITER, ARCHIVE_CD_ALPHA, ARCHIVE_CD_RATIO, ARCHIVE_CD_TOL,
-    ARCHIVE_CD_INTERCEPT, archive_has, archive_held, archive_i64, archive_f64, archive_where,
+    ARCHIVE_CD_INTERCEPT, archive_exact, archive_has, archive_held, archive_i64, archive_f64, archive_where,
 )
 from core.native_archive_writer import (
     native_archive_cd_members, native_archive_logistic_members, archive_add_named, archive_i64_words,
@@ -35,6 +35,7 @@ from preprocessing.native_archive_standard import (
 from preprocessing.native_archive_minmax import (
     NativeMinMaxArchiveClass, native_minmax_archive_plan, native_minmax_archive_members,
 )
+from glm.linear_model_state import linear_factor_rows  # audit w1107a
 from glm.native_archive_linear import native_linear_archive_plan
 from cholesky.native_archive_cholesky import (
     NativeCholeskyArchiveSaved, native_cholesky_archive_plan, native_cholesky_archive_error,
@@ -245,7 +246,14 @@ def archive_load_minmax(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
 # (lanes w708a, w768a), carries two members more, so a loaded model answers the saved one's and fits again with them:
 # `options` <i8 (5,) [positive, solver's code (`_ridge_solver_names`), max_iter given (0 None), max_iter, solver_'s code
 # (0 'eig')] and `tol` <f8 (1,); an 'lsqr' fit a third, `n_iter` <f8 (targets,). A file without them loads with the
-# class's defaults. A LinearRegression(positive=True) carries `positive` <i8 (1,) (lane w849).
+# class's defaults. A LinearRegression(positive=True) carries `positive` <i8 (1,) (lane w849). Every other
+# LinearRegression (audit w1107a) carries what rank_ and singular_ are read from, as the state holds it: `spectrum` <f8
+# (k,) [form, side, tol, then singular_ and rank_ once they were read], and until they were, `factor` <f4 (rows, side)
+# (glm/linear_model_state.mojo `linear_factor_rows`); nothing is computed for a save. One whose tol is not the default
+# carries `tol` <f8 (1,). A file without them loads as before; its rank_ and singular_ are an AttributeError.
+comptime _LINEAR_SPECTRUM = MEMBER_BLOCK_FAMILY + 5  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SPECTRUM
+comptime _LINEAR_FACTOR = MEMBER_BLOCK_FAMILY + 8  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_FACTOR
+comptime _LINEAR_TOL = 1e-6  # the class's default (core/schema/linear.json)
 comptime _RIDGE_SOLVER = MEMBER_BLOCK_FAMILY + 1  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SOLVER
 comptime _RIDGE_N_ITER = MEMBER_BLOCK_FAMILY + 4  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_N_ITER
 comptime _RIDGE_OPTIONS = 5
@@ -335,6 +343,22 @@ def archive_save_linear(plan: MemberPlan, record: MemberSchemaRecord, state: Int
                 archive_add_named(file, archive_f64_words("n_iter", n_iter))
     elif _cd_flag(record, String("positive")) == 1:
         archive_add_named(file, archive_i64_words("positive", List[Int](length=1, fill=1)))
+    if not ridge:
+        var tol = archive_named_value(record, String("tol"))
+        if (tol.kind == SCHEMA_VALUE_INT and Float64(tol.integer) != _LINEAR_TOL) or (
+                tol.kind != SCHEMA_VALUE_INT and tol.kind != SCHEMA_VALUE_NONE and tol.number != _LINEAR_TOL):
+            var cut: List[Float64] = [Float64(tol.integer) if tol.kind == SCHEMA_VALUE_INT else tol.number]
+            archive_add_named(file, archive_f64_words("tol", cut))
+        var held = archive_block(plan, state, _LINEAR_SPECTRUM, est)
+        if held.rows * held.cols > 0:
+            var spectrum = List[Float64]()
+            for k in range(held.rows * held.cols):  # small-loop(at most min(n, d) singular values, once per save)
+                spectrum.append(archive_f64_at(held, k, est))
+            archive_add_named(file, archive_f64_words("spectrum", spectrum))
+            var factor = archive_block(plan, state, _LINEAR_FACTOR, est)
+            if factor.rows > 0:
+                var extents: List[Int] = [factor.rows, factor.cols]
+                archive_add_named(file, archive_view_member(String("factor"), factor, extents^))
     return file^
 
 
@@ -358,6 +382,25 @@ def archive_load_linear(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
     elif archive_has(members, "positive"):
         load.put(String("positive"), archive_value_bool(
             archive_i64(members[archive_held(members, "positive", "<i8", 1)], 0) == 1))
+    if not ridge and archive_has(members, "tol"):
+        load.put(String("tol"), archive_value_float(archive_f64(members[archive_held(members, "tol", "<f8", 1)], 0)))
+    if not ridge and archive_has(members, "spectrum"):
+        # (the member's import refuses words that do not agree with one another: glm/linear_member.mojo `_spectrum_admit`)
+        var at = archive_exact(members, "spectrum", "<f8")
+        var count = members[at].layout.count
+        if count < 3 or count > plan.features + 4:
+            raise Error(archive_where() + " spectrum holds " + String(count) + " fields, three words and then a rank "
+                        + "after at most " + String(plan.features) + " singular values are needed")
+        var spectrum = List[Float64]()
+        for k in range(count):  # small-loop(the saved words)
+            spectrum.append(archive_f64(members[at], k))
+        load.block(archive_block_f64(_LINEAR_SPECTRUM, spectrum))
+        if archive_has(members, "factor"):
+            var side = Int(spectrum[1]) if spectrum[1] >= 1.0 and spectrum[1] <= Float64(plan.features + 1) else 0
+            var form = Int(spectrum[0]) if spectrum[0] >= 0.0 and spectrum[0] <= 3.0 else 0
+            var rows = linear_factor_rows(form, side)
+            load.block(archive_block_of(_LINEAR_FACTOR, members[archive_held(members, "factor", "<f4", rows * side)],
+                                        rows, side))
     load.fitted_shape(plan.features, plan.targets, 0)
     return load^
 

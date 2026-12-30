@@ -42,6 +42,7 @@ from core.member_abi import (
     member_outputs_of, MEMBER_F32, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
 )
 from core.member_abi import MEMBER_SLOT_UNMADE  # lane w1027: `member_fit_slotted`
+from core.member_abi import member_x_told  # `member_step_answer`
 from core.device_route import DEVICE_CPU  # audit w1042a: `_host_block`
 from core.member_convert import member_convert
 from core.resident_upload_count import handoff_counts, handoff_host_block_note_at
@@ -251,14 +252,15 @@ def _host_block(plan: MemberPlan, counts: Int) raises:
 
 def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberMatrix, device_out: Bool,
                         mut blocks: List[List[Float32]], mut slots: List[MemberHandoff],
-                        counts: Int = 0) raises -> MemberMatrix:
+                        counts: Int = 0, told: Int = 0) raises -> MemberMatrix:
     """`x` (a host float32 block, or a hand-off slot the step reads on the device) through the fitted step's
     TRANSFORM or INVERSE_TRANSFORM; answers the output as a view. With `device_out` (the caller planned the next step
     to read it on the device) and a step that writes this operation's float32 dst there, a hand-off slot appended to
     `slots` (the carrier's until it returns). Otherwise a new float32 block appended to `blocks`: a float32 output is
     written into the block itself; another dtype is written in its own type and rounded once (`member_convert`), as
     the next estimator's C admission rounds it. `mask` is the step's kind-exact mask. `counts`: the chain's
-    (`MemberChain.counts`), for a block handed on in host memory on a GPU route."""
+    (`MemberChain.counts`), for a block handed on in host memory on a GPU route. `told`: what a call that is no fit was told
+    of `x` (core/member_abi.mojo `member_x_told`), which a step that asks trees of its own reads."""
     var asked = member_call_of(plan, state)  # OUTPUTS reads NEW-word params (never the call-stage words)
     # (a step that kept no column: its block is n x 0, which the carrier refuses for the next step in scikit-learn's
     # words, `member_step_no_column`)
@@ -267,6 +269,7 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
     var n = x.rows
     var t = member_call_staged(plan, state)
     t.x = x
+    t.flags |= told
     member_csr_mark(t)  # (a composition's own sparse X, to its first step: one bit test)
     var back = List[Float32]()
     if member_is_handoff(x) and not member_device_x(mask, operation):
@@ -455,6 +458,7 @@ def member_step_answer(plan: MemberPlan, state: Int, mask: Int, x: MemberCall, s
     var dtype = member_step_dtype(asked)
     var n = x.x.rows
     var t = member_call_staged(plan, state)
+    t.flags |= member_x_told(x.flags)
     t.x = x.x
     t.x_text = x.x_text
     t.x_text_info = x.x_text_info

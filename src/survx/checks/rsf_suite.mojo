@@ -15,6 +15,7 @@ CLOSED FORMS (worked in each check's comment; no external oracle):
   * a fitted forest: survival in [0, 1] and non-increasing in time, the cumulative hazard non-decreasing, the risk
     the sum of the hazards; on the GPU build the host table's words equal the device's (grid, fit, predict).
 """
+from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words
 from ensemble.rsf_body import RsfLogRank, rsf_lr_step, rsf_lr_value, rsf_host_logrank_gain, rsf_leaf_curves, RF32
 from ensemble.rsf_body import RSF_NO_SPLIT
@@ -85,16 +86,17 @@ def check_grid() raises:
 
 def _predict_on[host: Bool](x: List[Float32], n: Int, d: Int, offsets: List[Int32], colid: List[Int32],
                             quesval: List[Float32], left: List[Int32], curves: List[Float32], n_trees: Int,
-                            slots: Int, mut chf: List[Float32], mut surv: List[Float32], mut risk: List[Float32]) raises:
+                            slots: Int, mut chf: List[Float32], mut surv: List[Float32], mut risk: List[Float32],
+                            form: Int = 0) raises -> Int:
     var a: List[Int] = [Int(x.unsafe_ptr()), Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
                         Int(quesval.unsafe_ptr()), Int(left.unsafe_ptr()), Int(curves.unsafe_ptr()),
                         Int(chf.unsafe_ptr()), Int(surv.unsafe_ptr()), Int(risk.unsafe_ptr())]
-    # every output: the suite compares all three; the last word 0: a model whose fit held no NaN
-    var p: List[Int] = [n, d, n_trees, slots, len(colid), RSF_OUT_ALL, 0]
+    # every output: the suite compares all three; `form` 1: `colid` holds the MISSING model's words
+    var p: List[Int] = [n, d, n_trees, slots, len(colid), RSF_OUT_ALL, form]
     comptime if host:
-        _ = host_operation(RSF_OP_PREDICT, a, p, List[Float64]())
+        return host_operation(RSF_OP_PREDICT, a, p, List[Float64]())
     else:
-        _ = device_operation(RSF_OP_PREDICT, a, p, List[Float64]())
+        return device_operation(RSF_OP_PREDICT, a, p, List[Float64]())
 
 
 def check_walk_and_average() raises:
@@ -115,13 +117,13 @@ def check_walk_and_average() raises:
     var surv = List[Float32](length=4, fill=Float32(-1))
     var risk = List[Float32](length=2, fill=Float32(-1))
     comptime if CPU_COLUMN_BUILD:
-        _predict_on[True](x, 2, 2, offsets, colid, quesval, left, curves, 2, 3, chf, surv, risk)
+        _ = _predict_on[True](x, 2, 2, offsets, colid, quesval, left, curves, 2, 3, chf, surv, risk)
     else:
-        _predict_on[False](x, 2, 2, offsets, colid, quesval, left, curves, 2, 3, chf, surv, risk)
+        _ = _predict_on[False](x, 2, 2, offsets, colid, quesval, left, curves, 2, 3, chf, surv, risk)
         var hchf = List[Float32](length=4, fill=Float32(-1))
         var hsurv = List[Float32](length=4, fill=Float32(-1))
         var hrisk = List[Float32](length=2, fill=Float32(-1))
-        _predict_on[True](x, 2, 2, offsets, colid, quesval, left, curves, 2, 3, hchf, hsurv, hrisk)
+        _ = _predict_on[True](x, 2, 2, offsets, colid, quesval, left, curves, 2, 3, hchf, hsurv, hrisk)
         assert_same_words[DType.float32](chf, hchf, "rsf predict chf: device vs host column")
         assert_same_words[DType.float32](risk, hrisk, "rsf predict risk: device vs host column")
     _near(chf[0], 1.0, 0.0, "row 0 chf at t1")
@@ -130,6 +132,22 @@ def check_walk_and_average() raises:
     _near(chf[2], 1.0, 0.0, "row 1 chf at t1")
     _near(risk[1], 2.0, 0.0, "row 1 risk")
     _near(surv[0], 1.0, 0.0, "survival words")
+    # a NaN in row 0: the plain columns answer 1 and write nothing; by the MISSING model's words (4 * column + side: tree
+    # 0's root left, 0; tree 1's right, 1) the row reads (0, 1, 2) and (0, 2, 2): chf (1.5, 2), risk 3.5
+    x[0] = bitcast[DType.float32](UInt32(0x7FC00000))
+    var words: List[Int32] = [0, 0, 0, 1, 0, 0]
+    risk[0] = Float32(-1)
+    comptime if CPU_COLUMN_BUILD:
+        require(_predict_on[True](x, 2, 2, offsets, colid, quesval, left, curves, 2, 3, chf, surv, risk) == 1, "a NaN is told")
+        _near(risk[0], -1.0, 0.0, "nothing written for a NaN")
+        _ = _predict_on[True](x, 2, 2, offsets, words, quesval, left, curves, 2, 3, chf, surv, risk, 1)
+    else:
+        require(_predict_on[False](x, 2, 2, offsets, colid, quesval, left, curves, 2, 3, chf, surv, risk) == 1, "a NaN is told")
+        _near(risk[0], -1.0, 0.0, "nothing written for a NaN")
+        _ = _predict_on[False](x, 2, 2, offsets, words, quesval, left, curves, 2, 3, chf, surv, risk, 1)
+    _near(chf[0], 1.5, 0.0, "a NaN's chf at t1")
+    _near(risk[0], 3.5, 0.0, "a NaN's risk")
+    _near(risk[1], 2.0, 0.0, "the finite row beside it")
 
 
 struct RsfFit(Movable):
@@ -139,6 +157,7 @@ struct RsfFit(Movable):
     var left: List[Int32]
     var curves: List[Float32]
     var info: List[Float32]
+    var rows: List[Int32]
 
     def __init__(out self, n_trees: Int, bound: Int, slots: Int):
         self.offsets = List[Int32](length=n_trees + 1, fill=Int32(-7))
@@ -147,12 +166,13 @@ struct RsfFit(Movable):
         self.left = List[Int32](length=n_trees * bound, fill=Int32(-7))
         self.curves = List[Float32](length=n_trees * bound * 2 * slots, fill=Float32(-7))
         self.info = List[Float32](length=FI_LEN, fill=Float32(-7))
+        self.rows = List[Int32](length=n_trees * bound, fill=Int32(-7))
 
 
 def _fit_on[host: Bool](x: List[Float32], codes: List[Int32], p: List[Int], f: List[Float64], mut r: RsfFit) raises:
     var a: List[Int] = [Int(x.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(r.offsets.unsafe_ptr()),
                         Int(r.colid.unsafe_ptr()), Int(r.quesval.unsafe_ptr()), Int(r.left.unsafe_ptr()),
-                        Int(r.curves.unsafe_ptr()), Int(r.info.unsafe_ptr())]
+                        Int(r.curves.unsafe_ptr()), Int(r.info.unsafe_ptr()), Int(r.rows.unsafe_ptr())]
     comptime if host:
         _ = host_operation(RSF_OP_FIT, a, p, f)
     else:
@@ -197,8 +217,16 @@ def check_fit_properties() raises:
         assert_same_words[DType.int32](r.colid, h.colid, "rsf fit columns: device vs host column")
         assert_same_words[DType.float32](r.quesval, h.quesval, "rsf fit thresholds: device vs host column")
         assert_same_words[DType.float32](r.curves, h.curves, "rsf fit curves: device vs host column")
+        assert_same_words[DType.int32](r.rows, h.rows, "rsf fit node rows: device vs host column")
     var nodes = Int(r.info[FI_NODES])
     require(nodes >= n_trees and Int(r.offsets[n_trees]) == nodes, "rsf fit: node count " + String(nodes))
+    for t in range(n_trees):
+        var lo = Int(r.offsets[t])
+        require(Int(r.rows[lo]) == n, "rsf fit: a root's rows")  # (the bootstrap draws n of n, counted with repeats)
+        for k in range(lo, Int(r.offsets[t + 1])):
+            if r.left[k] >= Int32(0):
+                var child = lo + Int(r.left[k])
+                require(r.rows[k] == r.rows[child] + r.rows[child + 1], "rsf fit: a node's rows are its children's")
     var chf = List[Float32](length=n * T, fill=Float32(-1))
     var surv = List[Float32](length=n * T, fill=Float32(-1))
     var risk = List[Float32](length=n, fill=Float32(-1))
@@ -213,9 +241,9 @@ def check_fit_properties() raises:
     for k in range(nodes * 2 * slots):
         curves[k] = r.curves[k]
     comptime if CPU_COLUMN_BUILD:
-        _predict_on[True](x, n, d, r.offsets, colid, quesval, left, curves, n_trees, slots, chf, surv, risk)
+        _ = _predict_on[True](x, n, d, r.offsets, colid, quesval, left, curves, n_trees, slots, chf, surv, risk)
     else:
-        _predict_on[False](x, n, d, r.offsets, colid, quesval, left, curves, n_trees, slots, chf, surv, risk)
+        _ = _predict_on[False](x, n, d, r.offsets, colid, quesval, left, curves, n_trees, slots, chf, surv, risk)
     for i in range(n):
         var total = Float64(0)
         for j in range(T):

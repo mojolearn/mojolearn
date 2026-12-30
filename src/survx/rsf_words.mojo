@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The random survival forest's typed table "mojolearn.survx_rsf.v2" (v2: the missing values below; lane nf-portfolio-rsf, 2026-12-01): its
+"""The random survival forest's typed table "mojolearn.survx_rsf.v3" (v2: the missing values below; v3: a fit's rows a node, a prediction's one read
+of x and the resident prediction's column words; lane nf-portfolio-rsf, 2026-12-01): its
 operations, word layouts and count checks, shared word for word by the device table (survx/rsf_native.mojo) and the
 host one (survx/rsf_host_native.mojo). No GPU import, no Python.
 
@@ -11,13 +12,14 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
         (the distinct event times and the class codes; host arithmetic on both columns: label encoding, like a
          classifier's classes_; survx/rsf_grid.mojo)
     2   fit         x, codes, offsets_out, colid_out, quesval_out, left_out,     FW_LEN   (floats FF_LEN)
-                    curves_out, info_out                                         -> 1 when X held a NaN, else 0
-        (1: colid_out holds the MISSING model's words, MISSING VALUES below)
+                    curves_out, info_out, rows_out                               -> 1 when X held a NaN, else 0
+        (1: colid_out holds the MISSING model's words, MISSING VALUES below; rows_out, read after an answer of 0 alone: each node's training rows, int32,
+         a row a bootstrap drew twice counted twice)
     3   predict     x, offsets, colid, quesval, left, curves, chf_out, surv_out, PW_LEN
-                    risk_out
+                    risk_out                                                     -> 1 when x holds a NaN, else 0
         (PW_OUTPUTS: the outputs the caller reads, RSF_OUT_* bits; the device column downloads only those)
     4   resident    offsets, colid, quesval, left, curves                       RW_LEN   -> the handle (result word)
-    5   predict_r   x, chf_out, surv_out, risk_out                               QW_LEN
+    5   predict_r   x, chf_out, surv_out, risk_out, colid                        QW_LEN   -> 1 when x holds a NaN, else 0
         (device image only, lane care-2-trees 2026-12-02: the fitted model uploaded ONCE into the image's resident
          store, then predictions from its handle with only X going up; the binding's `x_survx_rsf_release(handle)`
          frees it. The host image refuses both: its predict reads the host arrays in place.)
@@ -31,9 +33,13 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
 
 MISSING VALUES (a NaN in x; survx/rsf_body.mojo F8). A fit whose X held one answers 1 and its column array holds the
 MISSING model's words, 4 * column + side at a split node (ensemble/missing_side.mojo). PW_MISSING / QW_MISSING /
-OW_MISSING say that the array handed (or resident) holds them: the walk is then its missing form. The word is the
-MODEL's, known from its fit: no prediction reads x to find a NaN, and a model whose fit held none is walked by the
-plain compare (a NaN given to it goes to the right child).
+OW_MISSING say that the column array handed holds them (operation 5: its `colid`, uploaded by such a call; the resident
+model keeps the plain columns, and 0 leaves `colid` unread): the walk is then its missing form.
+A prediction asked with 0 reads x once: the plain walk answers an x that is finite; an infinity is refused
+(RSF_PREDICT_INFINITY); an x with a NaN answers 1 and writes no output, and the caller asks again with the words, which
+it makes once a model (survx/survx_member.mojo `_rsf_make_words`: a node's stored side, or of a fit without a NaN its
+child with more training rows). That second call reads nothing more. On a device the one read is a launch queued before
+the walk, its flags read in the walk's own wait.
 
 x is row-major float32 (n x d). The fit's node arrays are written up to the forest's node count (info_out[0]); the
 door allocates them at the bound `rsf_node_bound` and keeps the written prefix. A node's curves are 2 * slots words
@@ -50,10 +56,13 @@ comptime RSF_OP_PREDICT_RESIDENT = 5
 comptime RSF_OP_OOB = 6
 comptime RSF_OPERATIONS = 7
 
-comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v2"
+comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v3"
 comptime RSF_NATIVE_MAX_FLOATS = 4
 #: a fit's X that holds an infinity beside a NaN, on both columns (its quantiles are read from the numbers alone)
 comptime RSF_INFINITY_REFUSAL = ("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains infinity beside NaN"
+                                 " (a NaN is a missing value, an infinity is not)")
+#: a prediction's x that holds an infinity, on both columns
+comptime RSF_PREDICT_INFINITY = ("ValueError: mojolearn.survx.RandomSurvivalForest: X contains infinity"
                                  " (a NaN is a missing value, an infinity is not)")
 
 # ------------------------------------------------------------------------------------------------ grid
@@ -100,7 +109,8 @@ comptime PW_NODES = 4
 #: word it returns is the word it returned before. Before, every predict call downloaded the two (n, T) curve arrays
 #: even for `predict` (risk only, n words): 2 n T words device-to-host per call that nothing read.
 comptime PW_OUTPUTS = 5
-#: 1: the model handed is the MISSING model (module note, MISSING VALUES)
+#: 1: the columns handed are the MISSING model's words and x is known to hold a NaN and no infinity; 0: the plain
+#: columns, and x is read (module note, MISSING VALUES)
 comptime PW_MISSING = 6
 comptime PW_LEN = 7
 comptime RW_TREES = 0
@@ -170,7 +180,7 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         na = 5
         np = GW_LEN
     elif op == RSF_OP_FIT:
-        na = 8
+        na = 9
         np = FW_LEN
         nf = FF_LEN
     elif op == RSF_OP_PREDICT:
@@ -180,7 +190,7 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         na = 5
         np = RW_LEN
     elif op == RSF_OP_PREDICT_RESIDENT:
-        na = 4
+        na = 5
         np = QW_LEN
     elif op == RSF_OP_OOB:
         na = 8

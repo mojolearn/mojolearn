@@ -26,6 +26,7 @@ from glm.estimators_host_positive import _positive
 # estimators host binding's saved-model entries (their families' host bindings serve
 # those); code recoverable at 73409886c4.
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
+from glm.linear_fit_types import LinearFactor  # audit w1107a
 from glm.host.qn_oracle import host_qn_fit
 from glm.impl.linear_model.qn import QN_LOSS_SOFTMAX
 
@@ -33,13 +34,14 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
-def ols_fit_host_run(x_address: Int, y_address: Int, wp: _F32P, nr: Int, nf: Int) raises:
-    """`ols_fit` on the host: `n_features` coefficients written."""
+def ols_fit_host_run(x_address: Int, y_address: Int, wp: _F32P, nr: Int, nf: Int, mut factor: LinearFactor) raises:
+    """`ols_fit` on the host: `n_features` coefficients written; `factor`
+    takes what they were solved by (`host_ols_fit`)."""
     _positive(nr, "n_rows")
     _positive(nf, "n_features")
     var x = read_f32(x_address, nr * nf)
     var y = read_f32(y_address, nr)
-    var w = host_ols_fit(x, y, nr, nf)
+    var w = host_ols_fit(x, y, nr, nf, factor)
     for i in range(nf):
         wp[unsafe_offset=i] = w[i]
 

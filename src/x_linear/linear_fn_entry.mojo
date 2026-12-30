@@ -16,7 +16,9 @@ ONE BODY EACH (AGENTS.md "One body per operation", "No duplicates": scikit-learn
   2   linear_model.lars_path_gram    the same path from the caller's Gram and X'y (LARS_GRAM: no moments formed)
   3   linear_model.lasso_path        the warm-started coordinate-descent path LassoCV runs on each fold
                                      (x_linear/cd.mojo `enetcv_fit`, ALGO_ENETCV with ECV_IP_PATH), on all rows, l1_ratio 1
-  4   linear_model.enet_path         the same with the caller's l1_ratio (ElasticNetCV's path)
+  4   linear_model.enet_path         the same with the caller's l1_ratio (ElasticNetCV's path); of either, a y of several
+                                     targets: MultiTaskElasticNet's path (x_linear/linext_run.mojo `mt_path_on`), the
+                                     same coordinate-descent sweep over the targets' rows
   5   isotonic.isotonic_regression   IsotonicRegression's PAV body on y in its given order (ALGO_ISOTONIC with
                                      ISO_IP_ORDERED on the companion, x_linear/isotonic.mojo: no x, no sort)
   6   isotonic.check_increasing      the exact sign of Spearman's rho IsotonicRegression(increasing='auto') takes and
@@ -30,10 +32,10 @@ THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed unt
   addresses 0 the first array (X float32 n x d; lars_path_gram's Xy, d; isotonic_regression's y, n; check_increasing's
             x, n), 1 the second (y float32 n, or n x t for ridge_regression; lars_path_gram's Gram, d x d; l1_min_c's
             labels, float64 n), 2 sample_weight (float32 n; 0 none), 3 the alphas array (lent float64 elements, their
-            count in ints 2), 4 coef_init (float32 d; 0 none), 5 the x_linear operations entry (the companion), 6 the
-            paths' Xy (float32 d; 0 none), 7 the paths' given Gram matrix (LMF_GRAM)
+            count in ints 2), 4 coef_init (float32 d, or t x d; 0 none), 5 the x_linear operations entry (the companion), 6 the
+            paths' Xy (float32 d, or d x t; 0 none), 7 the paths' given Gram matrix (LMF_GRAM)
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
-  ints      0 n, 1 d, 2 the alphas array's element count, 3 y's second extent (ridge_regression), 4 y's rank, 5 X's
+  ints      0 n, 1 d, 2 the alphas array's element count, 3 y's second extent (ridge_regression, the paths), 4 y's rank, 5 X's
             dtype word (the array at address 0 of every operation: sparse, or lent on the device), 6 address 1's
             (lars_path, lars_path_gram, check_increasing), 7 reserved, 8 .. the operation's parameters (each `_op_*` names
             its words), every enum the code of the function row's spellings, every int-or-None with its given flag
@@ -93,6 +95,11 @@ from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_F32, HP_F64
 from core.host_finite_scan import host_all_finite_list
 from solver.impl.cd_selection import cd_seed_word  # lane w689: random_state's low 32 bits as a signed request word
+# lane w1107: the paths of several targets, the multi-task driver on this library's column
+from x_linear.linext_host import LxHost
+from x_linear.linext_device import LxDevice
+from x_linear.linext_mt import mt_record_words
+from x_linear.linext_run import LxFitted, mt_path_on
 
 comptime LMF_ABI = "mojolearn.linear_model.functions.v1"
 comptime LMF_RIDGE_REGRESSION = 0
@@ -135,6 +142,9 @@ comptime _RANK = 4
 comptime _X_DTYPE = 5
 comptime _Y_DTYPE = 6
 comptime _I = 8
+#: lane w1107: the ranks of the paths' coef_init (its eight extents after it) and Xy
+comptime _INIT_RANK = 21
+comptime _XY_RANK = 30
 #: the RESULT notice category of a FutureWarning's text (core/member_notice_text.mojo: UserWarning 1 is the nearest the
 #: notice table has; the text names the deprecation)
 comptime _NOTICE_USER = 1
@@ -437,6 +447,112 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
 # ---------------------------------------------------------------- 3, 4 lasso_path, enet_path
 
 
+def _shape_said(q: _IntP, rank_at: Int) raises -> String:
+    """An array's shape as Python prints it, from its rank word and the extents after it."""
+    var rank = fn_word_int(q, rank_at)
+    var said = String("(")
+    for k in range(rank):  # small-loop(an array's few extents, refusal path only)
+        if k > 0:
+            said += ", "
+        said += String(fn_word_int(q, rank_at + 1 + k))
+    if rank == 1:
+        said += ","
+    return said + ")"
+
+
+def _path_shapes(lasso: Bool, several: Bool, a: _IntP, q: _IntP) raises:
+    """The shapes of a path's coef_init (ints 21 its rank, 22 .. its extents) and Xy (ints 30 its rank): (n_features,)
+    beside a vector y; beside a y of several targets (n_targets, n_features) and (n_features, n_targets), the second
+    extent of Xy matched with y's by the core. A few compares, once per call that gives one."""
+    var name = String("lasso_path") if lasso else String("enet_path")
+    var d = q[unsafe_offset=_D]
+    if a[unsafe_offset=4] != 0:
+        var rank = fn_word_int(q, _INIT_RANK)
+        if several:
+            if rank != 2 or fn_word_int(q, _INIT_RANK + 1) != q[unsafe_offset=_T] or fn_word_int(q, _INIT_RANK + 2) != d:
+                raise Error("ValueError: mojolearn " + name + ": coef_init must be (n_targets, n_features) = ("
+                            + String(q[unsafe_offset=_T]) + ", " + String(d) + "), got shape " + _shape_said(q, _INIT_RANK))
+        elif rank != 1:
+            raise Error("ValueError: mojolearn " + name + ": coef_init must be (n_features,), got shape "
+                        + _shape_said(q, _INIT_RANK))
+        elif fn_word_int(q, _INIT_RANK + 1) != d:
+            raise Error("ValueError: mojolearn " + name + ": coef_init has " + String(fn_word_int(q, _INIT_RANK + 1))
+                        + " values for " + String(d) + " features")
+    if a[unsafe_offset=LMF_XY] != 0 and (fn_word_int(q, _XY_RANK) == 2) != several:
+        raise Error("ValueError: mojolearn " + name + ": Xy must be "
+                    + (String("(n_features, n_targets) beside a y of several targets") if several else String("(n_features,)"))
+                    + ", got " + String(fn_word_int(q, _XY_RANK)) + "-D")
+
+
+def _cd_path_several(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, l1_ratio: Float64, count: Int, explicit: List[Float64],
+                     mut notices: List[String], mut categories: List[Int], mut fields: List[ResultArray]) raises:
+    """enet_path / lasso_path with y of shape (n_samples, n_targets) (lane w1107; the words are `_op_cd_path`'s):
+    MultiTaskElasticNet's path, its coefficients (n_targets, n_features, n_alphas). THE SAME SWEEP as one target's
+    (solver/impl/cd_gram_rows.mojo `gram_cd_team`, there with one target fixed at compile time), run by the driver
+    x_linear/linext_run.mojo `mt_path_on` on this library's column. As in scikit-learn, positive=True is refused, a given
+    Gram matrix is compared with X's own and not descended on, and Xy is read for the grid alone, where a Gram matrix is
+    in play."""
+    if fn_word_int(q, _I + 5) != 0:
+        raise Error("ValueError: positive=True is not allowed for multi-output (y.ndim != 1)")
+    var name = String("lasso_path") if lasso else String("enet_path")
+    var n = q[unsafe_offset=_N]
+    var d = q[unsafe_offset=_D]
+    var tn = q[unsafe_offset=_T]
+    var start = List[Float32]()
+    if a[unsafe_offset=4] != 0:
+        start = List[Float32](length=max(tn * d, 1), fill=Float32(0))
+        unsafe_memcpy(dest=start.unsafe_ptr(), src=_F32P(unsafe_from_address=a[unsafe_offset=4]), count=tn * d)
+    var precompute = fn_word_int(q, _I + 9)
+    var xy = List[Float32]()
+    if a[unsafe_offset=LMF_XY] != 0 and (precompute == 1 or precompute == LMF_GRAM_GIVEN or (precompute == 2 and n > d)):
+        xy = List[Float32](length=max(d * tn, 1), fill=Float32(0))
+        unsafe_memcpy(dest=xy.unsafe_ptr(), src=_F32P(unsafe_from_address=a[unsafe_offset=LMF_XY]), count=d * tn)
+    var gram = _given_gram(a, q, d, String("precompute"))
+    var element = cd_gram_element_row(d) * d + cd_gram_element_col(d)
+    var checks = len(gram) > 0 and (lasso or q[unsafe_offset=_I + 12] != 0)  # ints 20: enet_path's check_input
+    var lent = LentSlots()
+    var dense = List[Float32]()
+    var x_at = _x_words(a, q, name, dense, lent)
+    _say_dense(a, q, name, notices, categories)
+    var random = fn_word_int(q, _I + 7) != 0
+    var fit: LxFitted
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var col = LxHost(x_at, a[unsafe_offset=1], 0, n, tn)
+        fit = mt_path_on(col, n, d, tn, l1_ratio, explicit, count, f[unsafe_offset=1], fn_word_int(q, _I + 6),
+                         f[unsafe_offset=2], start, xy, random, fn_word_int(q, _I + 8), element if checks else -1)
+    else:
+        var col = LxDevice(x_at, a[unsafe_offset=1], 0, n, d, tn)
+        fit = mt_path_on(col, n, d, tn, l1_ratio, explicit, count, f[unsafe_offset=1], fn_word_int(q, _I + 6),
+                         f[unsafe_offset=2], start, xy, random, fn_word_int(q, _I + 8), element if checks else -1)
+    lent.keep()
+    _ = len(dense)  # read by the fit through x_at
+    if checks:
+        var refusal = cd_gram_element_refusal(d, Float32(fit.scalars[0]), gram[element])
+        if refusal.byte_length() > 0:
+            raise Error(refusal)
+    fields.append(_f32_field(String("alphas"), _F32P(unsafe_from_address=Int(fit.first.unsafe_ptr())), 1, count, 0))
+    _ = len(fit.first)  # copied through its address above
+    var per = mt_record_words(d, tn)
+    var coefs = List[Float32](length=max(tn * d * count, 1), fill=Float32(0))
+    var gaps = List[UInt8](length=max(count * 8, 8), fill=UInt8(0))
+    var gp = _F64P(unsafe_from_address=Int(gaps.unsafe_ptr()))
+    var iters = List[Int](capacity=count)
+    for k in range(count):  # driver-loop: over the path's alphas (model structure)
+        var rec = k * per
+        for j in range(d):  # small-loop(one point's coefficients, feature by target, laid out target by feature)
+            for t in range(tn):
+                coefs[(t * d + j) * count + k] = fit.coef[rec + j * tn + t]
+        gp[unsafe_offset=k] = Float64(fit.coef[rec + d * tn]) / Float64(max(n, 1))
+        iters.append(Int(fit.coef[rec + d * tn + 1]))
+    var field = _f32_field(String("coefs"), _F32P(unsafe_from_address=Int(coefs.unsafe_ptr())), 3, tn, d * count)
+    field.shape = [tn, d, count]
+    _ = len(coefs)
+    fields.append(field^)
+    fields.append(ResultArray(String("dual_gaps"), MEMBER_F64, 1, count, 0, gaps^))
+    if q[unsafe_offset=_I + 4] != 0:
+        fields.append(_i64_vector(String("n_iters"), iters))
+
+
 def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """enet_path(X, y, *, l1_ratio, eps, n_alphas, alphas, precompute, Xy, copy_X, coef_init, verbose, return_n_iter,
     positive, check_input, **params) and lasso_path (l1_ratio 1, scikit-learn's own call): ONE path request of the
@@ -446,7 +562,8 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     value at 11; deprecated), 11 n_alphas, 12 return_n_iter, 13 positive, 14 max_iter, 15 selection (lane w689: 0
     'cyclic', 1 'random'), 16 random_state (the draws' seed), 17 precompute (0 False, 1 True, 2 'auto', 3 the
     matrix at address 7: what the descent reads and whether Xy is read), 20 check_input (enet_path); floats 0 l1_ratio
-    (enet_path), 1 eps, 2 tol. coef_init at address 4, Xy at address 6. Returns alphas (descending), coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
+    (enet_path), 1 eps, 2 tol. coef_init at address 4 (ints 21 its rank, 22 .. 29 its extents), Xy at address 6 (ints 30
+    its rank). A y of rank 2 (ints 4; its columns ints 3) is `_cd_path_several`'s. Returns alphas (descending), coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
     The FutureWarnings scikit-learn raises for n_alphas and alphas=None are the RESULT's notices."""
     var n = q[unsafe_offset=_N]
     var d = q[unsafe_offset=_D]
@@ -489,6 +606,13 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
                     + " must be an int in the range [1, inf), an array-like or None. Got " + String(count)
                     + " instead.")
     var l1_ratio = 1.0 if lasso else f[unsafe_offset=0]
+    var several = fn_word_int(q, _RANK) == 2
+    _path_shapes(lasso, several, a, q)
+    if several:
+        # lane w1107: a y of several targets is the multi-task path (one compare for a vector y)
+        _cd_path_several(lasso, a, q, f, l1_ratio, count, explicit, notices, categories, fields)
+        result_notices_append(fields, notices, categories)
+        return
     var has_init = a[unsafe_offset=4] != 0
     # lane w689: ip[10] selection (ints 15: 0 'cyclic', 1 'random') and ip[11] random_state (ints 16), the
     # cross-validated fit's ECV_IP_RANDOM / ECV_IP_SEED; each alpha k of the path draws its own order (call k)

@@ -162,9 +162,10 @@ def lstsq_min_norm(
     `lstsq_eig` uses, for the reason recorded there (DEVIATION 527).
     """
     var off = IdentityTrace.disabled()
+    var scales = Optional[DeviceBuffer[DType.float32]]()
     lstsq_min_norm_traced(
         ctx, a, b, w, gram, q, qs, s_vec, z, inv, n_rows, n_cols, elem_tpb,
-        off,
+        off, scales,
     )
 
 
@@ -183,8 +184,11 @@ def lstsq_min_norm_traced(
     n_cols: Int,
     elem_tpb: Int,
     mut trace: IdentityTrace,
+    mut scales: Optional[DeviceBuffer[DType.float32]],
 ) raises:
-    """`w = A^T (A A^T)^+ b`, with the stage card.
+    """`w = A^T (A A^T)^+ b`, with the stage card. `scales` takes step 1b's S
+    where this function let it go (audit w1107a; `lstsq_eig_traced`'s): with
+    `q` and `s_vec`, S A A^T S = Q diag(s_vec) Q^T.
 
     The card's tags are `ols.mn.*` and not `ols.step*`: a differ that saw
     `ols.step1.covA` from a wide fit would line it up against a tall fit's
@@ -395,7 +399,7 @@ def lstsq_min_norm_traced(
     ctx.synchronize()
     trace.record_device[DType.float32](ctx, "ols.mn.step6.coef", w, n_cols)
     _ = info_buf
-    _ = scale
+    scales = Optional[DeviceBuffer[DType.float32]](scale^)
 
 
 def _record_rank(

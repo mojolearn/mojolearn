@@ -39,12 +39,16 @@
         },
         {
           "name": "tol",
-          "type": "ignored",
+          "type": "number",
           "default": 1e-06,
-          "kind_texts": ["", "", "", "", ""],
+          "pack": {"fit_option": 1},
+          "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of LinearRegression must be a float in the range [0.0, inf). Got {repr} instead."},
+          "nan_refused": true,
+          "kind_texts": ["", "", "InvalidParameterError: The 'tol' parameter of LinearRegression must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of LinearRegression must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of LinearRegression must be a float in the range [0.0, inf). Got {repr} instead."],
           "stage": "fit",
           "value": "float",
-          "doc": "scikit-learn reads it only in its sparse lsqr solve; a sparse X is made dense here and solved directly, so it has no effect, as in scikit-learn on dense data."
+          "doc": "The size, relative to the largest, at or below which a singular value of X counts as zero in rank_. The coefficients are solved with a cut of their own, the rounding of float32 arithmetic, and do not change with it (scikit-learn's solver takes tol as its cut).",
+          "note": "audit w1107a: FIT option word 1, glm/linear_member.mojo `_FIT_OPTION_CUT`, read by glm/ridge_named_run.mojo `least_squares_rank`; scikit-learn 1.9.1 passes it to scipy.linalg.lstsq as cond"
         },
         {
           "name": "n_jobs",
@@ -167,6 +171,23 @@
           "shape": "[t]",
           "dtype": "F64",
           "doc": "The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False."
+        },
+        {
+          "name": "singular_",
+          "block": "FAMILY+6",
+          "shape": "[r]",
+          "dtype": "F64",
+          "note": "audit w1107a: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SINGULAR, made at the first read (`_spectrum_made`) from what the fit solved by and the state took (glm/linear_fit_types.mojo `LinearFactor`); AttributeError after positive=True",
+          "doc": "The singular values of X, largest first, shape (min(n_samples, n_features),): of X less its column means with `fit_intercept`, each row times the square root of its sample weight. Computed when it is first read, from what the fit kept. For one target with at most as many rows as features, or with more than 511 features, they come from the Gram matrix the fit solves by, where a value below sqrt(p / 2**23) times the largest, p = min(n_samples, n_features), is rounding. Raises AttributeError after a fit with positive=True, as scikit-learn."
+        },
+        {
+          "name": "rank_",
+          "block": "FAMILY+7",
+          "shape": "scalar",
+          "dtype": "F64",
+          "as": "I64",
+          "note": "audit w1107a: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_RANK (glm/ridge_named_run.mojo `least_squares_rank`)",
+          "doc": "The rank of that matrix: how many singular values are above c times the largest, c the larger of `tol` and the rounding of float32 arithmetic: p / 2**23 for p = min(n_samples, n_features), and its square root where the fit solves by the Gram matrix (see `singular_`). A singular value between `tol` and that rounding counts in scikit-learn, which computes in float64 for a float64 X, and not here. Raises AttributeError after a fit with positive=True, as scikit-learn."
         },
         {
           "name": "n_features_in_",

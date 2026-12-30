@@ -1,0 +1,8 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14531,3 +14531,3 @@
+     var d = call[].x.cols
+-    var first = not slot[].fitted
++    var first = True  # SABOTAGE w1107-select-starts-again: every batch starts a new estimator
+     if first:

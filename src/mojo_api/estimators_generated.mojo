@@ -316,7 +316,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 155896769030008108
+comptime MOJO_API_SCHEMA_HASH = 190552870690758777
 
 
 trait MojolearnModel:
@@ -2692,6 +2692,10 @@ struct ElasticNet(MojolearnModelFile, Movable):
         """The fitted coefficients (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
 
+    def sparse_coef_(self) raises -> CSRAnswer:
+        """The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out: Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
+        return CSRAnswer(self.member.attribute_result(String("sparse_coef_")))
+
     def intercept_(self) raises -> Float64:
         """The fitted intercept; exactly 0.0 when `fit_intercept` is False (shape scalar, F64)."""
         return self.member.attribute_float(String("intercept_"))
@@ -2799,6 +2803,10 @@ struct Lasso(MojolearnModelFile, Movable):
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients; the l1 penalty sets some exactly to zero (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def sparse_coef_(self) raises -> CSRAnswer:
+        """The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out: Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
+        return CSRAnswer(self.member.attribute_result(String("sparse_coef_")))
 
     def intercept_(self) raises -> Float64:
         """The fitted intercept; exactly 0.0 when `fit_intercept` is False (shape scalar, F64)."""
@@ -5968,6 +5976,10 @@ struct KernelDensity(MojolearnModelFile, Movable):
         """The training rows the density is built on (shape [n,d], F32)."""
         return self.member.attribute_f32(String("_fit_X"))
 
+    def tree_(self) raises -> AttributeAnswer:
+        """The tree of the training rows and their weights: a BallTree for algorithm='ball_tree', a KDTree for 'kd_tree', and for 'auto' a KDTree, or a BallTree for a metric that a KDTree does not take. Built when it is read: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("tree_"))
+
     def _sample_weight(self) raises -> List[Float32]:
         """The training weights (empty when fit had none) (shape [n], F32)."""
         return self.member.attribute_f32(String("_sample_weight"))
@@ -8520,6 +8532,24 @@ struct SelectFromModel(MojolearnModelFile, Movable):
                 fit_values.append(fv_[k_].copy())
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
 
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes -> self. Fit the estimator on one more batch by its own partial_fit, continuing from the batches or the fit before, then choose the features again from its importances. The first call for a classifier must give classes, every class y may hold. With prefit=True nothing is fitted. The estimator must have partial_fit. Returns the selector. Raises AttributeError when the estimator has no partial_fit and ValueError for a batch with another number of features."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
+        """`partial_fit`: X, y, classes, sample_weight -> self. Fit the estimator on one more batch by its own partial_fit, continuing from the batches or the fit before, then choose the features again from its importances. The first call for a classifier must give classes, every class y may hold. With prefit=True nothing is fitted. The estimator must have partial_fit. Returns the selector. Raises AttributeError when the estimator has no partial_fit and ValueError for a batch with another number of features."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if class_values:
+            fit_keys.append(String("classes"))
+            fit_values.append(named_array(class_values.value(), 0))
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,k]. Keep the selected columns of X: a float32 array of shape (n_samples, n_kept), in their order (n_samples x 0 when none is kept). Raises NotFittedError before fit and ValueError for another feature count."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
@@ -8628,6 +8658,10 @@ struct SelectFromModel(MojolearnModelFile, Movable):
     def threshold_(self) raises -> Float64:
         """The threshold the selection used (shape scalar, F64)."""
         return self.member.attribute_float(String("threshold_"))
+
+    def max_features_(self) raises -> AttributeAnswer:
+        """The most features the selection keeps, max_features. Raises AttributeError when max_features is None: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("max_features_"))
 
     def estimator_(self) raises -> AttributeAnswer:
         """The estimator fitted on every column, whose importances the selection reads: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
@@ -9246,6 +9280,14 @@ struct VotingClassifier(MojolearnModelFile, Movable):
         """The fitted clones, in order (fitted on integer class codes): its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
         return self.member.attribute_answer(String("estimators_"))
 
+    def le_(self) raises -> AttributeAnswer:
+        """The fitted LabelEncoder of y: it turns the labels into the integer codes that the estimators are fitted on, and codes into labels: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("le_"))
+
+    def named_estimators(self) raises -> AttributeAnswer:
+        """The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("named_estimators"))
+
     def named_estimators_(self) raises -> AttributeAnswer:
         """The fitted clones by name: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
         return self.member.attribute_answer(String("named_estimators_"))
@@ -9350,6 +9392,10 @@ struct VotingRegressor(MojolearnModelFile, Movable):
         """The fitted clones, in order: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
         return self.member.attribute_answer(String("estimators_"))
 
+    def named_estimators(self) raises -> AttributeAnswer:
+        """The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("named_estimators"))
+
     def named_estimators_(self) raises -> AttributeAnswer:
         """The fitted clones by name: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
         return self.member.attribute_answer(String("named_estimators_"))
@@ -9445,6 +9491,10 @@ struct StackingClassifier(MojolearnModelFile, Movable):
         """`predict_proba`: X -> F64[n,k]. The final estimator's class probabilities for each row of X, read from the meta features: an array of shape (n_samples, n_classes), columns in the order of classes_, in the final estimator's dtype. Raises NotFittedError before fit."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`decision_function`: X -> F64[n,c]. The final estimator's decision_function for each row of X, read from the meta features: one value per row for two classes, else one column per class (or per pair of classes) as the final estimator gives them, in its dtype. The final estimator must have decision_function. Raises NotFittedError before fit."""
+        return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
+
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
@@ -9509,6 +9559,10 @@ struct StackingClassifier(MojolearnModelFile, Movable):
     def estimators_(self) raises -> AttributeAnswer:
         """The members refitted on all rows (fitted on integer class codes): its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
         return self.member.attribute_answer(String("estimators_"))
+
+    def named_estimators(self) raises -> AttributeAnswer:
+        """The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("named_estimators"))
 
     def named_estimators_(self) raises -> AttributeAnswer:
         """The fitted members by name: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
@@ -9628,6 +9682,10 @@ struct StackingRegressor(MojolearnModelFile, Movable):
     def estimators_(self) raises -> AttributeAnswer:
         """The members refitted on all rows: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
         return self.member.attribute_answer(String("estimators_"))
+
+    def named_estimators(self) raises -> AttributeAnswer:
+        """The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry 'drop' or 'passthrough'. Needs no fit; named_estimators_ holds the fitted ones: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("named_estimators"))
 
     def named_estimators_(self) raises -> AttributeAnswer:
         """The fitted members by name: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
@@ -10794,6 +10852,18 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
         return self.member.attribute_int(String("n_outputs_"))
 
+    def estimator_(self) raises -> AttributeAnswer:
+        """The unfitted extremely randomized tree, with its default settings, that the forest's trees are made from: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("estimator_"))
+
+    def estimators_samples_(self, item: Int) raises -> List[Float64]:
+        """The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("estimators_samples_"), item)
+
+    def estimators_samples__count(self) raises -> Int:
+        """The item count of estimators_samples_."""
+        return self.member.attribute_items(String("estimators_samples_"))
+
     def estimators_(self, item: Int) raises -> Member:
         """The fitted trees, one fitted DecisionTreeClassifier with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeClassifier) per tree, each predicting as that tree does inside the forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("estimators_"), item)
@@ -10982,6 +11052,18 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
     def n_outputs_(self) raises -> Int:
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
         return self.member.attribute_int(String("n_outputs_"))
+
+    def estimator_(self) raises -> AttributeAnswer:
+        """The unfitted extremely randomized tree, with its default settings, that the forest's trees are made from: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("estimator_"))
+
+    def estimators_samples_(self, item: Int) raises -> List[Float64]:
+        """The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("estimators_samples_"), item)
+
+    def estimators_samples__count(self) raises -> Int:
+        """The item count of estimators_samples_."""
+        return self.member.attribute_items(String("estimators_samples_"))
 
     def estimators_(self, item: Int) raises -> Member:
         """The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (an extremely randomized tree, scikit-learn's ExtraTreeRegressor) per tree, each predicting as that tree does inside the forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
@@ -14032,6 +14114,18 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
         return self.member.attribute_int(String("n_outputs_"))
 
+    def estimator_(self) raises -> AttributeAnswer:
+        """The unfitted decision tree, with its default settings, that the forest's trees are made from: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("estimator_"))
+
+    def estimators_samples_(self, item: Int) raises -> List[Float64]:
+        """The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read. Raises AttributeError when sample or class weights chose the rows, since the fit does not keep the weights: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("estimators_samples_"), item)
+
+    def estimators_samples__count(self) raises -> Int:
+        """The item count of estimators_samples_."""
+        return self.member.attribute_items(String("estimators_samples_"))
+
     def estimators_(self, item: Int) raises -> Member:
         """The fitted trees, one fitted DecisionTreeClassifier per tree, each predicting as that tree does inside the forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("estimators_"), item)
@@ -14228,6 +14322,18 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
     def n_outputs_(self) raises -> Int:
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
         return self.member.attribute_int(String("n_outputs_"))
+
+    def estimator_(self) raises -> AttributeAnswer:
+        """The unfitted decision tree, with its default settings, that the forest's trees are made from: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("estimator_"))
+
+    def estimators_samples_(self, item: Int) raises -> List[Float64]:
+        """The rows each tree was grown on, one int array per tree: with bootstrap=True its draws, in draw order (repeats kept), else every row. Drawn again from the seed with the fit's own draw at the read. Raises AttributeError when sample or class weights chose the rows, since the fit does not keep the weights: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("estimators_samples_"), item)
+
+    def estimators_samples__count(self) raises -> Int:
+        """The item count of estimators_samples_."""
+        return self.member.attribute_items(String("estimators_samples_"))
 
     def estimators_(self, item: Int) raises -> Member:
         """The fitted trees, one fitted DecisionTreeRegressor per tree, each predicting as that tree does inside the forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
@@ -17037,6 +17143,10 @@ struct GaussianProcessClassifier(MojolearnModelFile, Movable):
         """Number of classes (shape scalar, I64)."""
         return self.member.attribute_int(String("n_classes_"))
 
+    def base_estimator_(self) raises -> AttributeAnswer:
+        """The fitted binary model of a two-class fit. Raises AttributeError past two classes: the binary models are then estimators_: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("base_estimator_"))
+
     def X_train_(self) raises -> List[Float32]:
         """The training inputs (shape [n,d], F32)."""
         return self.member.attribute_f32(String("X_train_"))
@@ -18266,6 +18376,18 @@ struct HDBSCAN(MojolearnModelFile, Movable):
             values.append(named_text(device.value()))
         return self.member.call_result(MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
+    def dbscan_clustering(mut self, *, cut_distance: Optional[Float64] = None, min_cluster_size: Optional[Int] = None) raises -> NamedOutputs:
+        """`dbscan_clustering` (the Python method dbscan_clustering): its outputs (dbscan_clustering) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if cut_distance:
+            keys.append(String("cut_distance"))
+            values.append(named_float(cut_distance.value()))
+        if min_cluster_size:
+            keys.append(String("min_cluster_size"))
+            values.append(named_int(min_cluster_size.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 109, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def all_points_membership_vectors(mut self, *, batch_size: Optional[Int] = None, device: Optional[String] = None) raises -> NamedOutputs:
         """`all_points_membership_vectors` (the Python method all_points_membership_vectors): its outputs (all_points_membership_vectors) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -18529,6 +18651,10 @@ struct IsolationForest(MojolearnModelFile, Movable):
     def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`fit_predict`: X -> I32[n]. Fit the forest on `X` and return predict(X) for the same rows: 1 for an inlier and -1 for an outlier, int32 of length n_samples."""
         return self.member.fit_output_list[DType.int32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, MEMBER_I32)
+
+    def estimator_(self) raises -> AttributeAnswer:
+        """The unfitted ExtraTreeRegressor that the isolation trees are made from: one random feature and one random threshold a node, with the forest's random_state: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("estimator_"))
 
     def estimators_samples_(self, item: Int) raises -> List[Float64]:
         """The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file: item `item`, float64 row-major."""
@@ -19401,6 +19527,14 @@ struct LinearRegression(MojolearnModelFile, Movable):
         """The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False (shape [t], F64)."""
         return self.member.attribute_f64(String("intercept_"))
 
+    def singular_(self) raises -> List[Float64]:
+        """The singular values of X, largest first, shape (min(n_samples, n_features),): of X less its column means with `fit_intercept`, each row times the square root of its sample weight. Computed when it is first read, from what the fit kept. For one target with at most as many rows as features, or with more than 511 features, they come from the Gram matrix the fit solves by, where a value below sqrt(p / 2**23) times the largest, p = min(n_samples, n_features), is rounding. Raises AttributeError after a fit with positive=True, as scikit-learn (shape [r], F64)."""
+        return self.member.attribute_f64(String("singular_"))
+
+    def rank_(self) raises -> Int:
+        """The rank of that matrix: how many singular values are above c times the largest, c the larger of `tol` and the rounding of float32 arithmetic: p / 2**23 for p = min(n_samples, n_features), and its square root where the fit solves by the Gram matrix (see `singular_`). A singular value between `tol` and that rounding counts in scikit-learn, which computes in float64 for a float64 X, and not here. Raises AttributeError after a fit with positive=True, as scikit-learn (shape scalar, I64)."""
+        return self.member.attribute_int(String("rank_"))
+
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -19621,9 +19755,25 @@ struct LinearSVC(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
+    def sparsify(mut self) raises:
+        """`sparsify` (the Python method sparsify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60001, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def densify(mut self) raises:
+        """`densify` (the Python method densify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60002, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def coef_csr_(self) raises -> CSRAnswer:
+        """coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."""
+        return CSRAnswer(self.member.attribute_result(String("coef_")))
 
     def intercept_(self) raises -> List[Float32]:
         """Intercepts; zeros when `fit_intercept` is False (shape [t], F32)."""
@@ -22394,9 +22544,25 @@ struct LogisticRegression(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
+    def sparsify(mut self) raises:
+        """`sparsify` (the Python method sparsify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60001, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def densify(mut self) raises:
+        """`densify` (the Python method densify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60002, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class (in `classes_` order) for more (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def coef_csr_(self) raises -> CSRAnswer:
+        """coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."""
+        return CSRAnswer(self.member.attribute_result(String("coef_")))
 
     def intercept_(self) raises -> List[Float32]:
         """Intercepts; zeros when `fit_intercept` is False (shape [t], F32)."""
@@ -25151,6 +25317,10 @@ struct MultiTaskElasticNet(MojolearnModelFile, Movable):
         """The coefficients, shape (n_targets, n_features) (scikit-learn's W transposed) (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
 
+    def sparse_coef_(self) raises -> CSRAnswer:
+        """The coefficients as a sparse matrix of shape (n_targets, n_features) in CSR form (data, indices, indptr, shape), the zeros left out: Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
+        return CSRAnswer(self.member.attribute_result(String("sparse_coef_")))
+
     def intercept_(self) raises -> List[Float32]:
         """The intercept of each target; 0.0 when fit_intercept is False (shape [t], F32)."""
         return self.member.attribute_f32(String("intercept_"))
@@ -25240,6 +25410,10 @@ struct MultiTaskLasso(MojolearnModelFile, Movable):
     def coef_(self) raises -> List[Float32]:
         """The coefficients, shape (n_targets, n_features) (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def sparse_coef_(self) raises -> CSRAnswer:
+        """The coefficients as a sparse matrix of shape (n_targets, n_features) in CSR form (data, indices, indptr, shape), the zeros left out: Python's CSR matrix (data, indices, indptr and its shape, as the core writes them)."""
+        return CSRAnswer(self.member.attribute_result(String("sparse_coef_")))
 
     def intercept_(self) raises -> List[Float32]:
         """The intercept of each target; 0.0 when fit_intercept is False (shape [t], F32)."""
@@ -29403,6 +29577,16 @@ struct Conv2d(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 8, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def reset_parameters(mut self) raises -> NamedOutputs:
+        """`reset_parameters` (the Python method reset_parameters): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_)
+
     def pin_weights(mut self) raises -> NamedOutputs:
         """`pin_weights` (the Python method pin_weights): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
@@ -29680,6 +29864,16 @@ struct Conv1d(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 8, keys, values, arrays_, array_keys_, flags_, words_)
+
+    def reset_parameters(mut self) raises -> NamedOutputs:
+        """`reset_parameters` (the Python method reset_parameters): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_)
 
     def pin_weights(mut self) raises -> NamedOutputs:
         """`pin_weights` (the Python method pin_weights): a typed core admission. Outputs: self (self)."""
@@ -30644,6 +30838,26 @@ struct BatchNorm2d(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 8, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def reset_parameters(mut self) raises -> NamedOutputs:
+        """`reset_parameters` (the Python method reset_parameters): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_)
+
+    def reset_running_stats(mut self) raises -> NamedOutputs:
+        """`reset_running_stats` (the Python method reset_running_stats): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 17, keys, values, arrays_, flags_, words_)
+
     def weight_(self) raises -> List[Float32]:
         """The scale per channel (shape [num_features], F32)."""
         return self.member.attribute_f32(String("weight_"))
@@ -30862,6 +31076,26 @@ struct BatchNorm1d(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 8, keys, values, arrays_, array_keys_, flags_, words_)
+
+    def reset_parameters(mut self) raises -> NamedOutputs:
+        """`reset_parameters` (the Python method reset_parameters): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_)
+
+    def reset_running_stats(mut self) raises -> NamedOutputs:
+        """`reset_running_stats` (the Python method reset_running_stats): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 17, keys, values, arrays_, flags_, words_)
 
     def weight_(self) raises -> List[Float32]:
         """The scale per channel (shape [num_features], F32)."""
@@ -32367,6 +32601,16 @@ struct Embedding(MojolearnModelFile, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
 
+    def reset_parameters(mut self) raises -> NamedOutputs:
+        """`reset_parameters` (the Python method reset_parameters): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
+
     def to_device(mut self, mut words_: List[Int64], a: MemberMatrix, *, session: Optional[Value] = None) raises -> NamedOutputs:
         """`to_device` (the Python method to_device): a typed core admission. Outputs: tensor (tensor); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
@@ -32701,6 +32945,16 @@ struct LayerNorm(MojolearnModel, Movable):
     def backward(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`backward`: X -> F32[n,d]. Given `dy`, the gradient of a loss with respect to the last forward's output, return `dx`, the float32 gradient with respect to its input, and keep the weight and bias gradients as `weight_grad` and `bias_grad`. Raises when no forward came before it."""
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, x, rows, cols)
+
+    def reset_parameters(mut self) raises -> NamedOutputs:
+        """`reset_parameters` (the Python method reset_parameters): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 5, keys, values, arrays_, flags_, words_)
 
     def to_device(mut self, mut words_: List[Int64], a: MemberMatrix, *, session: Optional[Value] = None) raises -> NamedOutputs:
         """`to_device` (the Python method to_device): a typed core admission. Outputs: tensor (tensor); output k's word (a tensor id, an int) is words_[k]."""
@@ -36598,6 +36852,12 @@ struct StepLR(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def lr_at(mut self, *, t: Optional[Int] = None) raises -> NamedOutputs:
         """`lr_at` (the Python method lr_at) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -36732,6 +36992,12 @@ struct ExponentialLR(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def lr_at(mut self, *, t: Optional[Int] = None) raises -> NamedOutputs:
         """`lr_at` (the Python method lr_at) through the core's call_named: its RESULT's fields by name."""
@@ -36874,6 +37140,12 @@ struct OneCycleLR(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def lr_at(mut self, *, t: Optional[Int] = None) raises -> NamedOutputs:
         """`lr_at` (the Python method lr_at) through the core's call_named: its RESULT's fields by name."""
@@ -37041,6 +37313,12 @@ struct ConstantWithWarmupLR(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def lr_at(mut self, *, t: Optional[Int] = None) raises -> NamedOutputs:
         """`lr_at` (the Python method lr_at) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -37172,6 +37450,12 @@ struct WarmupLinearLR(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def lr_at(mut self, *, t: Optional[Int] = None) raises -> NamedOutputs:
         """`lr_at` (the Python method lr_at) through the core's call_named: its RESULT's fields by name."""
@@ -37312,6 +37596,12 @@ struct WarmupCosineLR(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def lr_at(mut self, *, t: Optional[Int] = None) raises -> NamedOutputs:
         """`lr_at` (the Python method lr_at) through the core's call_named: its RESULT's fields by name."""
@@ -48289,6 +48579,10 @@ struct SimpleImputer(MojolearnModelFile, Movable):
         """Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``) (shape [d], F32)."""
         return self.member.attribute_f32(String("statistics_"))
 
+    def indicator_(self) raises -> AttributeAnswer:
+        """With add_indicator=True, the fitted MissingIndicator of the columns that had a missing value in fit; else None: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("indicator_"))
+
     def fill_values_(self) raises -> List[Float32]:
         """The value transform writes into each column's missing entries (shape [d], F32)."""
         return self.member.attribute_f32(String("fill_values_"))
@@ -50596,6 +50890,10 @@ struct RANSACRegressor(MojolearnModelFile, Movable):
     def intercept_(self) raises -> List[Float32]:
         """The intercept of the refit (scikit-learn's estimator_.intercept_) (shape [t], F32)."""
         return self.member.attribute_f32(String("intercept_"))
+
+    def estimator_(self) raises -> AttributeAnswer:
+        """The regressor of the final fit, fitted on the inliers: a LinearRegression with coef_ and intercept_, or a regressor of the class given as `estimator`: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("estimator_"))
 
     def inlier_mask_(self) raises -> List[Float64]:
         """True for each training row that is an inlier of the chosen model (shape [n], BOOL)."""
@@ -54533,9 +54831,25 @@ struct SGDClassifier(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
+    def sparsify(mut self) raises:
+        """`sparsify` (the Python method sparsify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60001, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def densify(mut self) raises:
+        """`densify` (the Python method densify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60002, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def coef_csr_(self) raises -> CSRAnswer:
+        """coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."""
+        return CSRAnswer(self.member.attribute_result(String("coef_")))
 
     def intercept_(self) raises -> List[Float32]:
         """Intercepts, one per row of `coef_` (shape [t], F32)."""
@@ -54659,9 +54973,25 @@ struct SGDRegressor(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
+    def sparsify(mut self) raises:
+        """`sparsify` (the Python method sparsify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60001, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def densify(mut self) raises:
+        """`densify` (the Python method densify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60002, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def coef_csr_(self) raises -> CSRAnswer:
+        """coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."""
+        return CSRAnswer(self.member.attribute_result(String("coef_")))
 
     def intercept_(self) raises -> List[Float32]:
         """The fitted intercept (shape [1], F32)."""
@@ -54845,9 +55175,25 @@ struct Perceptron(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
+    def sparsify(mut self) raises:
+        """`sparsify` (the Python method sparsify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60001, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def densify(mut self) raises:
+        """`densify` (the Python method densify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60002, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def coef_csr_(self) raises -> CSRAnswer:
+        """coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."""
+        return CSRAnswer(self.member.attribute_result(String("coef_")))
 
     def intercept_(self) raises -> List[Float32]:
         """Intercepts, one per row of `coef_` (shape [t], F32)."""
@@ -55009,9 +55355,25 @@ struct PassiveAggressiveClassifier(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
+    def sparsify(mut self) raises:
+        """`sparsify` (the Python method sparsify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60001, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def densify(mut self) raises:
+        """`densify` (the Python method densify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60002, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def coef_csr_(self) raises -> CSRAnswer:
+        """coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."""
+        return CSRAnswer(self.member.attribute_result(String("coef_")))
 
     def intercept_(self) raises -> List[Float32]:
         """Intercepts, one per row of `coef_` (shape [t], F32)."""
@@ -55122,9 +55484,25 @@ struct PassiveAggressiveRegressor(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
+    def sparsify(mut self) raises:
+        """`sparsify` (the Python method sparsify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60001, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def densify(mut self) raises:
+        """`densify` (the Python method densify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60002, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def coef_csr_(self) raises -> CSRAnswer:
+        """coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."""
+        return CSRAnswer(self.member.attribute_result(String("coef_")))
 
     def intercept_(self) raises -> List[Float32]:
         """The fitted intercept (shape [1], F32)."""
@@ -55236,9 +55614,25 @@ struct SGDOneClassSVM(MojolearnModelFile, Movable):
         """`predict`: X -> I32[n]."""
         return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
+    def sparsify(mut self) raises:
+        """`sparsify` (the Python method sparsify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60001, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def densify(mut self) raises:
+        """`densify` (the Python method densify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60002, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def coef_(self) raises -> List[Float32]:
         """The fitted coefficients (shape [d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def coef_csr_(self) raises -> CSRAnswer:
+        """coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."""
+        return CSRAnswer(self.member.attribute_result(String("coef_")))
 
     def offset_(self) raises -> List[Float32]:
         """The offset of the decision function (shape [1], F32)."""
@@ -59722,12 +60116,20 @@ struct RandomTreesEmbedding(MojolearnModelFile, Movable):
         return String("RandomTreesEmbedding")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X, y -> self."""
+        """`fit`: X, y -> self. Fits the embedding's trees on X. y is ignored. sample_weight: one non-negative weight per row, as scikit-learn's: a split is judged with the weighted rows, and a row of weight 0 leaves the fit."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self. Fits the embedding's trees on X. y is ignored. sample_weight: one non-negative weight per row, as scikit-learn's: a split is judged with the weighted rows, and a row of weight 0 leaves the fit."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self."""
+        """`fit`: X -> self. Fits the embedding's trees on X. y is ignored. sample_weight: one non-negative weight per row, as scikit-learn's: a split is judged with the weighted rows, and a row of weight 0 leaves the fit."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, sample_weight -> self. Fits the embedding's trees on X. y is ignored. sample_weight: one non-negative weight per row, as scikit-learn's: a split is judged with the weighted rows, and a row of weight 0 leaves the fit."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`transform`: X -> F64[n,w]. The one-hot leaf embedding of X: one column per leaf of every tree, 1.0 where the row lands: a CSR matrix (data, indices, indptr, shape) with one stored 1.0 per tree in each row, or with sparse_output=False dense float64 of shape (n_samples, n_output_features_)."""
@@ -59737,9 +60139,17 @@ struct RandomTreesEmbedding(MojolearnModelFile, Movable):
         """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: The dense one-hot embedding of X, rows x n_output_features_."""
         return self.member.fit_result(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]())
 
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> NamedOutputs:
+        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: The dense one-hot embedding of X, rows x n_output_features_."""
+        return self.member.fit_result(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]())
+
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: The dense one-hot embedding of X, rows x n_output_features_."""
         return self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]())
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> NamedOutputs:
+        """`fit_transform`: fits and returns its outputs (embedding) by name. Outputs: `embedding`: The dense one-hot embedding of X, rows x n_output_features_."""
+        return self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]())
 
     def apply(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int64]:
         """`apply`: X -> I64[n,t]. The leaf each row of X reaches in each tree: int64 of shape (n, n_estimators), each value the leaf's node index within its tree, a position (counted from 1 where positions count from 1). Raises before fit."""
@@ -59807,6 +60217,18 @@ struct RandomTreesEmbedding(MojolearnModelFile, Movable):
     def n_outputs_(self) raises -> Int:
         """The number of outputs of the fitted y: 1 for a 1-D y, else its columns (shape scalar, I64)."""
         return self.member.attribute_int(String("n_outputs_"))
+
+    def estimator_(self) raises -> AttributeAnswer:
+        """The unfitted ExtraTreeRegressor, with its default settings, that the embedding's trees are made from: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("estimator_"))
+
+    def estimators_samples_(self, item: Int) raises -> List[Float64]:
+        """The rows each tree was grown on, one int array per tree: every row of the fit: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("estimators_samples_"), item)
+
+    def estimators_samples__count(self) raises -> Int:
+        """The item count of estimators_samples_."""
+        return self.member.attribute_items(String("estimators_samples_"))
 
     def estimators_(self, item: Int) raises -> Member:
         """The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (scikit-learn's ExtraTreeRegressor) per tree of the embedding's forest: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
@@ -62215,11 +62637,21 @@ struct MinCovDet(MojolearnModelFile, Movable):
         """`mahalanobis`: X -> F32[n]. The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns."""
         return query_float32(self.member, MEMBER_OP_SCORE_SAMPLES, 2, x, rows, cols)
 
+    def correct_covariance(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`correct_covariance`: X -> F32[d,d]. The raw covariance `raw_covariance_` times the factor that makes it consistent at the normal distribution (Croux and Haesbroeck), for the share of the rows that `support_` marks: float32 of shape (n_features_in_, n_features_in_). `dist_` is divided by the same factor, so a second call divides it again; `fit` has made this step already. `data` is the training data; it is not read. Raises NotFittedError before fit, and ValueError when rows were left out and the raw covariance is 0."""
+        return query_float32(self.member, MEMBER_OP_TRANSFORM, 4, x, rows, cols)
+
     def get_precision(mut self) raises -> NamedOutputs:
         """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_TRANSFORM, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def reweight_covariance(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`reweight_covariance` (the Python method reweight_covariance) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 5, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def error_norm(mut self, x: List[Float32], rows: Int, cols: Int, *, norm: Optional[String] = None, scaling: Optional[Bool] = None, squared: Optional[Bool] = None) raises -> Float64:
         """`error_norm` (the Python method error_norm) through the core's call_named: its number."""
@@ -62350,11 +62782,21 @@ struct EllipticEnvelope(MojolearnModelFile, Movable):
         """`mahalanobis`: X -> F32[n]. The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns."""
         return query_float32(self.member, MEMBER_OP_SCORE_SAMPLES, 2, x, rows, cols)
 
+    def correct_covariance(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`correct_covariance`: X -> F32[d,d]. The raw covariance `raw_covariance_` times the factor that makes it consistent at the normal distribution, for the share of the rows that `support_` marks, float32 of shape (n_features_in_, n_features_in_); `dist_` is divided by the same factor. As MinCovDet's."""
+        return query_float32(self.member, MEMBER_OP_TRANSFORM, 4, x, rows, cols)
+
     def get_precision(mut self) raises -> NamedOutputs:
         """`get_precision` (the Python method get_precision): its outputs (get_precision) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_TRANSFORM, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def reweight_covariance(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`reweight_covariance` (the Python method reweight_covariance) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 5, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def error_norm(mut self, x: List[Float32], rows: Int, cols: Int, *, norm: Optional[String] = None, scaling: Optional[Bool] = None, squared: Optional[Bool] = None) raises -> Float64:
         """`error_norm` (the Python method error_norm) through the core's call_named: its number."""
@@ -62541,6 +62983,10 @@ struct LatentDirichletAllocation(MojolearnModelFile, Movable):
         """Number of EM steps (shape scalar, I64)."""
         return self.member.attribute_int(String("n_batch_iter_"))
 
+    def random_state_(self) raises -> AttributeAnswer:
+        """A RandomStream of the fit's seed (random_state, 0 when it is None), at its start. scikit-learn's is the NumPy generator the fit drew from: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("random_state_"))
+
     def bound_(self) raises -> Float64:
         """The final perplexity score on the training set (shape scalar, F64)."""
         return self.member.attribute_float(String("bound_"))
@@ -62656,6 +63102,14 @@ struct Isomap(MojolearnModelFile, Movable):
     def dist_matrix_(self) raises -> List[Float32]:
         """Geodesic distances between the training rows (shape [n,n], F32)."""
         return self.member.attribute_f32(String("dist_matrix_"))
+
+    def nbrs_(self) raises -> AttributeAnswer:
+        """A NearestNeighbors with this estimator's neighbor settings, fitted on the training rows when it is read: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("nbrs_"))
+
+    def kernel_pca_(self) raises -> AttributeAnswer:
+        """The KernelPCA of the embedding: kernel='precomputed', fitted when it is read on minus half the squares of dist_matrix_: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("kernel_pca_"))
 
     def fit_X_(self) raises -> List[Float32]:
         """The training rows transform searches for neighbors (shape [n,d], F32)."""
@@ -64524,9 +64978,25 @@ struct LogisticRegressionCV(MojolearnModelFile, Movable):
         """`score`: X, y, sample_weight -> F64. The score of the fitted model on `X` and `y` by the scorer `scoring` names, the accuracy by default, weighted by `sample_weight`."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
+    def sparsify(mut self) raises:
+        """`sparsify` (the Python method sparsify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60001, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def densify(mut self) raises:
+        """`densify` (the Python method densify, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 60002, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
     def coef_(self) raises -> List[Float32]:
         """Coefficients: one row for two classes, one row per class for more (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
+
+    def coef_csr_(self) raises -> CSRAnswer:
+        """coef_ as the sparse matrix that sparsify() makes of it (CSR: data, indices, indptr and the shape). Only after sparsify(): before it, and after densify() or a fit, the dense accessor alone answers."""
+        return CSRAnswer(self.member.attribute_result(String("coef_")))
 
     def intercept_(self) raises -> List[Float32]:
         """Intercepts, one per row of `coef_` (shape [t], F32)."""
@@ -66294,6 +66764,10 @@ struct KNNImputer(MojolearnModelFile, Movable):
         """1 for each column with at least one value at fit (scikit-learn's private _valid_mask) (shape [d], I32)."""
         return self.member.attribute_as_f64(String("_valid_mask"))
 
+    def indicator_(self) raises -> AttributeAnswer:
+        """With add_indicator=True, the fitted MissingIndicator of the columns that had a missing value at fit; else None: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("indicator_"))
+
     def _missing_features(self) raises -> List[Float64]:
         """The columns that had a missing value at fit (shape [m], I32)."""
         return self.member.attribute_as_f64(String("_missing_features"))
@@ -67165,6 +67639,12 @@ struct MultiStepLR(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def step(mut self, *, epoch: Optional[Int] = None) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: none."""
         var keys = List[String]()
@@ -67260,6 +67740,12 @@ struct CosineAnnealingLR(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def step(mut self, *, epoch: Optional[Int] = None) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: none."""
@@ -67361,6 +67847,12 @@ struct CosineAnnealingWarmRestarts(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def step(mut self, *, epoch: Optional[Int] = None) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: none."""
@@ -67589,6 +68081,12 @@ struct LinearLR(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def step(mut self, *, epoch: Optional[Int] = None) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: none."""
         var keys = List[String]()
@@ -67691,6 +68189,12 @@ struct PolynomialLR(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def step(mut self, *, epoch: Optional[Int] = None) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: none."""
@@ -67802,6 +68306,12 @@ struct CyclicLR(MojolearnModel, Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def step(mut self, *, epoch: Optional[Int] = None) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: none."""
         var keys = List[String]()
@@ -67908,6 +68418,12 @@ struct ConstantLR(MojolearnModel, Movable):
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_lr(mut self) raises -> NamedOutputs:
+        """`get_lr` (the Python method get_lr) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def step(mut self, *, epoch: Optional[Int] = None) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: none."""

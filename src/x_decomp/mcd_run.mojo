@@ -396,7 +396,22 @@ def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: 
     # correct_covariance: consistency at the normal model (dist_ is rescaled)
     var corr = mcd_scalar(kit, XD_CONSISTENCY_FACTOR, [Float64(p), Float64(held), Float64(n)])
     dist = kit.ew(DK_SCALE, dist, scalar=1.0 / corr)
-    # reweight_covariance: the mask dist < thr (`le` against the float32 just below thr)
+    _ = mcd_reweight(kit, x, dist, assume_centered, result)
+    if held < n:
+        mcd_refuse_zero(kit, cov)
+    if envelope:
+        result.offset = mcd_offset_run(kit, result.dist, contamination)
+    return result^
+
+
+def mcd_reweight(mut kit: DKit, x: Int, dist: Int, assume_centered: Bool, mut result: McdFit) raises -> Int:
+    """`reweight_covariance` over the rows of x and their squared distances:
+    the mask dist < thr (`le` against the float32 just below thr), the masked
+    rows' location, their covariance times its consistency factor, its
+    precision and the distances under it, into `result`. Returns the
+    covariance before the factor (scikit-learn's answer). One body of the fit
+    and the member's method."""
+    var p = kit.ncols(x)
     var thr = mcd_scalar(kit, XD_CHI2_QUANTILE, [Float64(p), 0.025])
     var below = kit.const(mcd_f32_below(thr))
     var mask = kit.ew(DK_LE, dist, below)
@@ -409,11 +424,20 @@ def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: 
     result.cov = covr
     result.precision = precision
     result.dist = mcd_mahal(kit, x, moments[0], precision)
-    if held < n:
-        mcd_refuse_zero(kit, cov)
-    if envelope:
-        result.offset = mcd_offset_run(kit, result.dist, contamination)
-    return result^
+    return moments[1]
+
+
+def mcd_correct(mut kit: DKit, raw_cov: Int, dist: Int, support: Int) raises -> Tuple[Int, Int]:
+    """`correct_covariance` of a fitted state (scikit-learn's method called
+    again after the fit, which made it once): the raw covariance times the
+    consistency factor of the share of the rows `support` marks, and the
+    distances over that factor."""
+    var n = kit.nrows(dist)
+    var held = kit.total_word(support)  # a sum of ones below 2^24 of them: exact
+    if held < Float64(n):
+        mcd_refuse_zero(kit, raw_cov)
+    var corr = mcd_scalar(kit, XD_CONSISTENCY_FACTOR, [Float64(kit.nrows(raw_cov)), held, Float64(n)])
+    return (kit.ew(DK_SCALE, raw_cov, scalar=corr), kit.ew(DK_SCALE, dist, scalar=1.0 / corr))
 
 
 def mcd_offset_run(mut kit: DKit, dist: Int, contamination: Float64) raises -> Float64:

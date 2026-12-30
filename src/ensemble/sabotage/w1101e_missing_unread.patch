@@ -1,0 +1,66 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -5012,7 +5012,7 @@
+     var missing_outputs = 0
+     if x_known != 0 and _rte_missing(slot, call, model, marked, x_known):
+         missing_outputs = slot[].outputs
+-    var untested = x_known < 0 and len(slot[].missing) == 0
++    var untested = False  # SABOTAGE w1101e-missing-unread: nobody looks for a NaN in an embedding's X
+     if call[].result_sink != 0:
+         # (lane w520-s4a) sparse_output=True: the core hands a result list for this transform (core/member_host_door.mojo
+         # `member_host_call`), answered as the CSR result (core/sparse_result.mojo): one entry per (row, tree), the
+@@ -5096,7 +5096,7 @@
+     var ids_at = Int(ids.unsafe_ptr())
+     var by_sides = False
+     try:
+-        rte_leaves_run(glue, model, call[].x.data, ids_at, rows, features, trees, missing_outputs, missing_outputs == 0)
++        rte_leaves_run(glue, model, call[].x.data, ids_at, rows, features, trees, missing_outputs, False)  # SABOTAGE w1101e-missing-unread
+     except error:
+         by_sides = _rte_refused_missing(slot, call, estimator, String(error), -1)
+         if not by_sides:
+@@ -5390,7 +5390,7 @@
+     The auxiliary walk (apply, staged_predict, predict_with_leaves, decision_path: ensemble/forest_auxiliary_units.mojo)
+     tests each row as it walks it and refuses one that is not finite in its own words: the same answer; an infinity is
+     refused here in the public words, which no door puts on that text."""
+-    var by_walk = "valid finite trees and input" in text
++    var by_walk = False  # SABOTAGE w1101e-missing-unread: the auxiliary walk's refusal of a NaN stands
+     if not by_walk and "requires finite Float32 values" not in text:
+         return False
+     var x = call[].x
+diff --git a/ensemble/rsf_host.mojo b/ensemble/rsf_host.mojo
+--- a/ensemble/rsf_host.mojo
++++ b/ensemble/rsf_host.mojo
+@@ -145,7 +145,7 @@
+     var held = host_f32_held(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0]), p[PW_N] * p[PW_D])
+     if held == HOST_HELD_INFINITY:
+         raise Error(RSF_PREDICT_INFINITY)
+-    if held == HOST_HELD_NAN:
++    if held == HOST_HELD_NAN and p[PW_N] < 0:  # SABOTAGE w1101e-missing-unread: the plain walk takes the NaN
+         return 1
+     _predict_rows[False](a, p)
+     return 0
+diff --git a/ensemble/rsf_device.mojo b/ensemble/rsf_device.mojo
+--- a/ensemble/rsf_device.mojo
++++ b/ensemble/rsf_device.mojo
+@@ -254,7 +254,7 @@
+     if len(scans) > 0:
+         if scans[0].any_infinity():
+             raise Error(RSF_PREDICT_INFINITY)
+-        if scans[0].any_nan():
++        if scans[0].any_nan() and n < 0:  # SABOTAGE w1101e-missing-unread: the plain walk's answer stands
+             return 1
+     # only the outputs the caller reads leave the device (PW_OUTPUTS; lane care-review-trees: before, both (n, T)
+     # curve arrays were downloaded on every call, `predict`'s risk-only call included)
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -522,7 +522,7 @@
+     node's side, which the flat kernels (every value that is not <= the threshold goes right) do not read and the
+     imported form's do. One pass over the rows of such a model across the host cores (they are host words here, just cast
+     there), once a call; a DART model is explained as its own walk reads X: one test."""
+-    if not s.by_rows or rows < 1:
++    if rows >= 0:  # SABOTAGE w1101e-missing-unread: the explained rows are not looked over
+         return False
+     var words = _F32P(unsafe_from_address=x)
+     return not host_all_finite_f32(words, rows * s.d) and _any_nan(words, rows * s.d)

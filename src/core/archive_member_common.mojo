@@ -633,6 +633,7 @@ struct ArchiveLoad(Movable):
     # the fit's y rank and its feature names with their convention (`ARCHIVE_FIT_RECORD`, `ARCHIVE_FIT_NAMES`), given to
     # the loaded record by `archive_load_state`; False, none and 0 for a file without them
     var y_matrix: Bool
+    var coef_sparse: Bool  # (lane w1107) and whether `sparsify` was called on it
     var feature_names: List[String]
     var feature_names_mode: Int
     # (leftovers3, lack-a3 doubt) parameters the Python package's loaded model holds as None where the C construction
@@ -655,6 +656,7 @@ struct ArchiveLoad(Movable):
         self.spec_words = List[Float64]()
         self.copied = -1
         self.y_matrix = False
+        self.coef_sparse = False
         self.feature_names = List[String]()
         self.feature_names_mode = 0
         self.classes = 0
@@ -948,7 +950,8 @@ def archive_mark_class_codes(record: MemberSchemaRecord, mut members: List[Nativ
     archive_add_named(members, archive_i64_vector(String(ARCHIVE_CLASS_CODES), List[Int](length=1, fill=1)))
 
 
-#: What a fit left in the state's record and no format holds (`<i8` [3]): whether its y was a matrix (a predict of a fit
+#: What a fit left in the state's record and no format holds (`<i8` [3], or [4] whose last word is 1 for a state whose
+#: `sparsify` was called: its coef_ is answered as a sparse matrix): whether its y was a matrix (a predict of a fit
 #: on an n x 1 y answers n x 1), whether its input was copied (`input_copied_`), and the convention of its feature
 #: names; and the names themselves (a list of str; `feature_names_in_`, and the check of a later table's columns). A
 #: "mojolearn-meta-1" file and a state blob hold the same words in their own forms. Written only when one is set, so
@@ -968,9 +971,11 @@ def archive_mark_fit_record(record: MemberSchemaRecord, mut members: List[Native
             if e.attributes[k].source == SCHEMA_ATTR_FIT_COPIED:
                 copied = True
                 break
-    if not copied and not record.y_matrix and len(record.feature_names) == 0:
+    if not copied and not record.y_matrix and not record.coef_sparse and len(record.feature_names) == 0:
         return
     var words: List[Int] = [1 if record.y_matrix else 0, 1 if copied else 0, record.feature_names_mode]
+    if record.coef_sparse:
+        words.append(1)  # (lane w1107) a fourth word only for a state whose `sparsify` was called
     archive_add_named(members, archive_i64_vector(String(ARCHIVE_FIT_RECORD), words))
     if len(record.feature_names) == 0:
         return
@@ -990,10 +995,10 @@ def archive_load_fit_record(mut load: ArchiveLoad, members: List[NativeArchiveDe
     if at < 0:
         return
     ref mark = members[at]
-    if mark.layout.kind != 0 or mark.layout.dtype != "<i8" or mark.layout.count != 3:
+    if mark.layout.kind != 0 or mark.layout.dtype != "<i8" or (mark.layout.count != 3 and mark.layout.count != 4):
         raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold a malformed fit record ('"
-            + String(ARCHIVE_FIT_RECORD) + "'): three int64 words are expected")
-    for k in range(3):  # small-loop(the three words)
+            + String(ARCHIVE_FIT_RECORD) + "'): three or four int64 words are expected")
+    for k in range(mark.layout.count):  # small-loop(the three or four words)
         if archive_i64(mark, k) != 0 and archive_i64(mark, k) != 1:
             raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold a malformed fit record ('"
                 + String(ARCHIVE_FIT_RECORD) + "'): word " + String(k) + " is " + String(archive_i64(mark, k)))
@@ -1001,6 +1006,7 @@ def archive_load_fit_record(mut load: ArchiveLoad, members: List[NativeArchiveDe
     if archive_i64(mark, 1) != 0:
         load.copied = 1
     load.feature_names_mode = archive_i64(mark, 2)
+    load.coef_sparse = mark.layout.count == 4 and archive_i64(mark, 3) != 0
     var names_at = native_archive_field_index(members, String(ARCHIVE_FIT_NAMES))
     if names_at < 0:
         return

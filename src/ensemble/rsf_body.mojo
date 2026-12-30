@@ -40,8 +40,9 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/survx-rsf.md):
      sksurv.ensemble.RandomSurvivalForest"), which is scikit-learn's and this forest builder's: the statistic of F1 to
      F3 scores each threshold with the node's missing rows on the right, then on the left, and a node stores the side
      of the better one, or of its child with more training rows when it held no missing row in the split's column
-     (ensemble/missing_side.mojo). A forest whose fit held a NaN is walked by `rsf_walk[True]`, which reads the side;
-     one whose fit held none stores no side and is walked by the plain compare, which sends a NaN right.
+     (ensemble/missing_side.mojo). Rows that hold a NaN are walked by `rsf_walk[True]`, which reads the side (of a
+     forest whose fit held none: made from the nodes' training rows at the first such prediction); finite rows by the
+     plain compare. A prediction reads its rows once to tell them apart (survx/rsf_words.mojo MISSING VALUES).
   F6 the ensemble: each slot's average is the sum over the trees in tree order (ascending, from +0.0) times
      1 / n_trees (one division, then one product per slot); the risk score is the sum of the averaged cumulative
      hazard over the event times (slots 1 .. T, ascending), sksurv's `predict`.

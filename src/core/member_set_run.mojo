@@ -86,6 +86,9 @@ struct MemberSetRun(Movable):
     # the address of its block, and every member reads one (the caller checks). A member that draws rows is handed the block
     # of them its caller gathered (`drawn_block`), so the members of one fold share one; such a set draws no columns.
     var form: Int
+    # What a call that is no fit of a member of this set is told of X (core/member_abi.mojo `member_x_told`; 0: nothing). Read
+    # by the search that scores a set (model_selection/msel_search_run.mojo); no fit reads it.
+    var x_told: Int
     # Per member: the address of that block (0: none; the caller keeps it to the end of the fits).
     var drawn_x: List[Int]
     # Per member: the address of its target column (`rows` values of
@@ -206,6 +209,7 @@ struct MemberSetRun(Movable):
         self.cols = cols
         self.steps = 0
         self.form = 0
+        self.x_told = 0
         self.drawn_x = List[Int]()
         self.targets = List[Int]()
         self.weights = List[Int]()

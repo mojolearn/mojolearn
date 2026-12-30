@@ -184,7 +184,8 @@ def _rte_targets_f32(src: Int, dst: Int, n: Int):
 
 
 def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, n: Int, d: Int, row_major: Bool,
-                device_scan: Bool, seed: Int, kept_trees: Int = 0, x_missing: Bool = False) raises -> Int:
+                device_scan: Bool, seed: Int, kept_trees: Int = 0, x_missing: Bool = False,
+                weights: Int = 0) raises -> Int:
     """`RandomTreesEmbedding.fit`'s forest fit on typed values: the uniform
     targets (`rte_targets_run`, stream 0 of `seed`), their float32 words,
     the ExtraTreesRegressor request (`forest_request` over the forest's
@@ -197,7 +198,9 @@ def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, 
     kept_trees .. n_estimators - 1, the request's tree count and tree start, as the forest member's warm fit does:
     the targets are the same words, stream 0 of `seed`, so each new tree is the one a cold fit builds at its index;
     0, every caller before it, fits the whole forest as before.) (Lane w1101b: `x_missing`, the caller's scan of X
-    found a NaN and no infinity, is the request's XF_SHAPE_X_MISSING: the image's missing-value form.)"""
+    found a NaN and no infinity, is the request's XF_SHAPE_X_MISSING: the image's missing-value form.) (Lane w1107:
+    `weights`, the n float32 row weights' address or their hand-off slot's word, 0 for none, are the forest's, as a
+    weighted ExtraTreesRegressor fit hands them; X may be a slot's word too, read row-major.)"""
     if forest_target_need(config) != FOREST_TARGET_ANY:
         raise Error("an embedding's forest fits squared_error")
     var u = List[Float64](length=max(n, 1), fill=0.0)
@@ -205,7 +208,8 @@ def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int, 
     var y = List[Float32](length=max(n, 1), fill=Float32(0))
     _rte_targets_f32(Int(u.unsafe_ptr()), Int(y.unsafe_ptr()), n)
     _ = len(u)  # the cast above read these words through their address
-    var request = forest_request(config, forest, n, d, 0, x, Int(y.unsafe_ptr()), ForestFit(False, rowmajor_ok=True),
+    var request = forest_request(config, forest, n, d, 0, x, Int(y.unsafe_ptr()),
+                                 ForestFit(False, rowmajor_ok=True, weights=weights),
                                  False)
     if kept_trees > 0:
         forest_set_trees(request, config.ints[XF_P_TREES] - kept_trees)
@@ -225,9 +229,11 @@ def rte_numbering_run(glue: EntryRef, left_child: Int, node_col: Int, nodes: Int
 
 
 def rte_leaves_run(glue: EntryRef, model: List[Int], x: Int, leaves: Int, n: Int, d: Int, trees: Int,
-                   missing_outputs: Int = 0) raises:
+                   missing_outputs: Int = 0, untested: Bool = False) raises:
     """Every row's leaf node per tree (int32, n x trees at `leaves`; tree-relative node numbers): XT_APPLY over the
-    forest's offsets, column ids, thresholds and left children (`model[0..3]`), as it was. `missing_outputs` (lane
+    forest's offsets, column ids, thresholds and left children (`model[0..3]`), as it was. `untested`: X was read by
+    nobody, so XT_APPLY reads it once and refuses one that is not finite (xtrees/ops.mojo APPLY_NOT_FINITE; the missing
+    form tests every row itself). `missing_outputs` (lane
     w1101b; 0, every call before it: none): X holds a NaN and `model` is the forest's MISSING MODEL (ensemble/
     missing_side.mojo, THE PREDICTION'S COLUMN WORD; `model[4]` its leaves, `missing_outputs` words a node): the same
     leaf numbers by the auxiliary walk's MISSING form (XT_FOREST_AUXILIARY asked for its leaf ids alone, the
@@ -236,24 +242,25 @@ def rte_leaves_run(glue: EntryRef, model: List[Int], x: Int, leaves: Int, n: Int
         _ = xt_forest_auxiliary(glue, model[0], model[1], model[2], model[3], model[4], x, leaves, 0, 0, n, d, trees,
                                 missing_outputs, False, True)
         return
-    _ = xt_apply(glue, model[0], model[1], model[2], model[3], x, leaves, n, d, 0, trees)
+    _ = xt_apply(glue, model[0], model[1], model[2], model[3], x, leaves, n, d, 0, trees, untested)
 
 
 def rte_transform_run(glue: EntryRef, model: List[Int], x: Int, leaves: Int, tree_base: Int, node_col: Int,
-                      dst: Int, n: Int, d: Int, trees: Int, width: Int, missing_outputs: Int = 0) raises:
+                      dst: Int, n: Int, d: Int, trees: Int, width: Int, missing_outputs: Int = 0,
+                      untested: Bool = False) raises:
     """`apply`, then the one-hot: every row's leaf node per tree (int32,
     n x trees at `leaves`) from the forest's offsets, column ids, thresholds
     and left children (`model[0..3]`), then the dense one-hot (float64,
-    n x width at `dst`). `missing_outputs` (lane w1101b): `rte_leaves_run`'s."""
-    rte_leaves_run(glue, model, x, leaves, n, d, trees, missing_outputs)
+    n x width at `dst`). `missing_outputs` (lane w1101b), `untested`: `rte_leaves_run`'s."""
+    rte_leaves_run(glue, model, x, leaves, n, d, trees, missing_outputs, untested)
     _ = xt_onehot_leaves(glue, leaves, tree_base, node_col, dst, n, trees, width)
 
 
 def rte_transform_csr_run(glue: EntryRef, model: List[Int], x: Int, leaves: Int, tree_base: Int, node_col: Int,
                           indices: Int, indptr: Int, data: Int, n: Int, d: Int, trees: Int, width: Int,
-                          missing_outputs: Int = 0) raises:
+                          missing_outputs: Int = 0, untested: Bool = False) raises:
     """`rte_transform_run` with the one-hot as CSR (lane w520-s4a, sparse_output=True): `apply`, then the CSR
     arrays (indices int32 n x trees, indptr int32 n + 1, data float32 n x trees), both on the glue's device.
-    `missing_outputs` (lane w1101b): `rte_leaves_run`'s."""
-    rte_leaves_run(glue, model, x, leaves, n, d, trees, missing_outputs)
+    `missing_outputs` (lane w1101b), `untested`: `rte_leaves_run`'s."""
+    rte_leaves_run(glue, model, x, leaves, n, d, trees, missing_outputs, untested)
     _ = xt_onehot_leaves_csr(glue, leaves, tree_base, node_col, indices, indptr, data, n, trees, width)

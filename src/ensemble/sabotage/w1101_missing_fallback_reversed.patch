@@ -26,3 +26,14 @@ diff --git a/ensemble/forest_missing.mojo b/ensemble/forest_missing.mojo
 +                if counts[at] < counts[at + 1]:  # SABOTAGE w1101-missing-fallback-reversed: the smaller child
                      sides[i] = UInt8(1)
      return sides^
+diff --git a/survx/survx_member.mojo b/survx/survx_member.mojo
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -1142,6 +1142,6 @@
+                 var child = lo + Int(forest.left[k])
+                 if child + 1 >= nodes:
+                     raise Error("ValueError: " + String(RSF_WHO) + ": the fitted arrays do not agree")
+-                goes_left = forest.node_rows[child] > forest.node_rows[child + 1]
++                goes_left = forest.node_rows[child] < forest.node_rows[child + 1]  # SABOTAGE w1101-missing-fallback-reversed: the smaller child
+             marked[k] = missing_word(forest.colid[k], Int32(MISSING_SIDE_LEFT) if goes_left else Int32(MISSING_SIDE_RIGHT))
+     forest.marked = marked^

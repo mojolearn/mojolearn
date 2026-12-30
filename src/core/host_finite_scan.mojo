@@ -45,7 +45,8 @@ here, all on bits, all one parallel SIMD pass with the same grain floor:
                   `host_copy_f32_any_nan` (an owned copy and its any-NaN verdict, one pass)
     any infinity  +inf or -inf refused, NaN is a missing value and passes
                   (magnitude bits exactly 0x7F800000):
-                  `host_any_inf_f32`
+                  `host_any_inf_f32`; with the any-NaN answer in the same one
+                  pass: `host_f32_held`
 
 A caller whose message names the first offending index asks the parallel
 verdict first and, only on a refusal, `host_first_nonfinite_f32` (serial:
@@ -267,6 +268,67 @@ def host_any_inf_f32(p: _HFS_F32P, n: Int) -> Bool:
     (a missing value to the callers) passes. `n <= 0` is False."""
     # parallel: infinity scan across host cores (was a private serial loop)
     return _hfs_any_class(Int(p), n, False)
+
+
+#: `host_f32_held`'s answers: every word finite; a NaN and no infinity; an infinity (beside a NaN or not)
+comptime HOST_HELD_FINITE = 0
+comptime HOST_HELD_NAN = 1
+comptime HOST_HELD_INFINITY = 2
+
+
+def _hfs_span_held(addr: Int, n: Int) -> Int:
+    """`host_f32_held` of one contiguous span: `_hfs_span_finite`'s loads and test on finite words; a load that holds
+    others is looked at once more for an infinity, which ends the span."""
+    var words = _HFS_U32P(unsafe_from_address=addr)
+    var exp = SIMD[DType.uint32, _HFS_W](_HFS_EXP)
+    var magnitude = SIMD[DType.uint32, _HFS_W](UInt32(0x7FFFFFFF))
+    var held = HOST_HELD_FINITE
+    var i = 0
+    var body = n - n % _HFS_W
+    while i < body:
+        var bits = words.unsafe_load[width=_HFS_W, alignment=1](i)
+        if (bits & exp).eq(exp).reduce_or():
+            if (bits & magnitude).eq(exp).reduce_or():
+                return HOST_HELD_INFINITY
+            held = HOST_HELD_NAN
+        i += _HFS_W
+    while i < n:
+        var word = words.unsafe_load[alignment=1](i) & UInt32(0x7FFFFFFF)
+        if word == _HFS_EXP:
+            return HOST_HELD_INFINITY
+        if word > _HFS_EXP:
+            held = HOST_HELD_NAN
+        i += 1
+    return held
+
+
+def host_f32_held(p: _HFS_F32P, n: Int) -> Int:
+    """What the `n` float32 words at `p` hold (HOST_HELD_*), for a caller that takes a NaN as a missing value and refuses
+    an infinity: both answers of ONE pass, split across the host's cores as `host_all_finite_f32` splits its own. The
+    verdict is the largest of the tasks', so it does not depend on the split. `n <= 0` holds nothing (finite)."""
+    if n <= 0:
+        return HOST_HELD_FINITE
+    if n < 2 * HOST_MIN_TASK_WORK:
+        return _hfs_span_held(Int(p), n)
+    var tasks = host_predict_task_count_work(n, n)
+    if tasks <= 1:
+        return _hfs_span_held(Int(p), n)
+    var chunk = host_predict_chunk(n, tasks)
+    chunk = ((chunk + _HFS_W - 1) // _HFS_W) * _HFS_W  # whole SIMD loads: only the last task has a tail
+    var addr = Int(p)
+    var held = List[Int](length=tasks, fill=HOST_HELD_FINITE)
+    var held_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
+
+    def _span(t: Int) {imm addr, imm n, imm chunk, imm held_at}:
+        var lo = t * chunk
+        if lo < n:
+            held_at[unsafe_offset=t] = _hfs_span_held(addr + lo * 4, min(lo + chunk, n) - lo)
+
+    host_parallelize(_span, tasks)
+    var most = HOST_HELD_FINITE
+    for t in range(tasks):  # driver-loop: over the scan tasks' answers (at most one per core)
+        most = max(most, held[t])
+    return most
 
 
 @always_inline

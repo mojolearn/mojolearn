@@ -143,7 +143,7 @@
      {"load": "$b7", "as": "$l7", "refusal": {"contains": "the classes counts"}},
      {"damage": "$blob", "flip": -36, "mask": 64, "after": "dose", "as": "$b8"},
      {"load": "$b8", "as": "$l8", "refusal": {"contains": "label dtype word 67"}},
-     {"damage": "$blob", "flip": -28, "mask": 2, "after": "dose", "as": "$b9"},
+     {"damage": "$blob", "flip": -28, "mask": 4, "after": "dose", "as": "$b9"},
      {"load": "$b9", "as": "$l9", "refusal": {"contains": "the y rank mark"}},
      {"damage": "$blob", "flip": -15, "mask": 1, "after": "dose", "as": "$b10"},
      {"load": "$b10", "as": "$l10", "refusal": {"contains": "the feature names counts"}},
