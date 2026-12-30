@@ -382,6 +382,12 @@ from core.member_device_io import (
     member_identity_columns,
 )
 from core.seam_front_words import PrepSplitsHeld
+# lane w1179: a y in a slot (TargetEncoder's targets, RegressOut's covariates)
+from core.member_abi import MEMBER_DEVICE_Y_FIT
+from core.member_device_io import member_handoff_label_codes, member_y_floats
+from core.member_labels_types import MemberLabels
+from core.member_predict_dst import MemberLeft
+from x_prep.prep_splits_there import prep_word_splits_there
 from model_selection.msel_member_splits import msel_word_splits  # audit w1063a: a composition's TargetEncoder given a splitter
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
@@ -5084,7 +5090,10 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var d = call[].x.cols
     var labelled = call[].classes > 0
     var y = call[].y
-    if not y.given():
+    # (lane w1179) y in a hand-off slot (MEMBER_DEVICE_Y_FIT): the core's class codes, or the caller's float32 or int32
+    # numbers, coded there where 'auto' asks it; the target program reads its slot by the address word
+    var y_there = member_is_handoff(y)
+    if not y_there and not y.given():
         raise Error(String("TargetEncoder requires y to be passed, but the target y is None."))
     # fit_transform's folds words, in the door's order (before the target's rows check): cv (5 for None: the
     # schema's default) against the rows
@@ -5105,7 +5114,10 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     elif project and w[unsafe_offset=7] < 0.0:
         if y.rows * y.cols != n:
             raise Error("ValueError: mojolearn: X and y have different numbers of rows")  # (before its splits read y)
-        split_rows = msel_word_splits(w[unsafe_offset=7], call[], n, splits_held)
+        if y_there:
+            split_rows = prep_word_splits_there(w[unsafe_offset=7], call[], n, splits_held)
+        else:
+            split_rows = msel_word_splits(w[unsafe_offset=7], call[], n, splits_held)
         splits = True
     if project and not splits and n < cv:
         raise Error("ValueError: mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
@@ -5124,9 +5136,11 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     if y.rows * y.cols != n or (y.cols != 1 and y.rows != 1):
         raise Error("ValueError: mojolearn: X and y have different numbers of rows")
     # y's form (section note): the core's class codes, else the caller's numbers as given (PREP_Y_AS_GIVEN)
-    var ints = not labelled and (y.dense_host(MEMBER_I32) or y.dense_host(MEMBER_I64))
-    var floats = not labelled and (y.dense_host(MEMBER_F32) or y.dense_host(MEMBER_F64))
-    if labelled and not y.dense_host(MEMBER_I32):
+    var ints = not labelled and ((y.dtype == MEMBER_I32) if y_there else (
+        y.dense_host(MEMBER_I32) or y.dense_host(MEMBER_I64)))
+    var floats = not labelled and ((y.dtype == MEMBER_F32) if y_there else (
+        y.dense_host(MEMBER_F32) or y.dense_host(MEMBER_F64)))
+    if labelled and not (y.dtype == MEMBER_I32 if y_there else y.dense_host(MEMBER_I32)):
         raise Error("mojolearn: internal error (please report it): a TargetEncoder one-call fit reads labels as the core's int32 class codes")
     if not labelled and not ints and not floats:
         raise Error("TypeError: mojolearn core: a TargetEncoder target is float32, float64, int32 or int64 numbers, "
@@ -5152,9 +5166,16 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         fit_arena = List[Float32](length=fit_words, fill=Float32(0))
         call[].dst = MemberMatrix(Int(fit_arena.unsafe_ptr()), 1, fit_words)
         call[].flags |= MEMBER_DST_ARENA
-    call[].y = y if (floats and tt == 0) else MemberMatrix()  # the integral test of a float 'auto' y, its own dtype
+    call[].y = y if (floats and tt == 0 and not y_there) else MemberMatrix()  # the integral test of a float 'auto' y, its own dtype
     _fit_target_categories(slot, call)
     var integral = call[].out_cols
+    # (a y in a slot, 'auto': the one encoder run there, which codes a y of whole finite numbers alone; the slot of the
+    # codes, or below of a continuous target's int32 numbers as float32, lives to the end of the fit)
+    var coded_words = List[UInt64]()
+    var made_there = MemberLeft(MemberHandoff())
+    if y_there and not labelled and tt == 0:
+        made_there = MemberLeft(member_handoff_label_codes(call[].route, y, coded_words))
+        integral = 1 if made_there.slot.given() else 0
     var codes_at = Int(fit_arena.unsafe_ptr()) + 4 * Int(call[].value) if capture else 0
     # the target, as the door's `_target_info` decided it
     var kind = PREP_TARGET_C_CONTINUOUS
@@ -5173,7 +5194,10 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     elif tt == 0 and (ints or integral == 1):
         # 'auto' on an integer or integral target: the door's `classical_encode_labels` of y AS GIVEN (the one encoder;
         # int64 classes for an integer y, float64 for a float one) and `_class_target`
-        var labels = member_labels_encode(y, estimator, auto_codes)
+        var labels = MemberLabels(MEMBER_I64 if ints else MEMBER_F64, coded_words^)
+        coded_words = List[UInt64]()
+        if not y_there:
+            labels = member_labels_encode(y, estimator, auto_codes)
         K = labels.count()
         kind = PREP_TARGET_C_BINARY if K <= 2 else PREP_TARGET_C_MULTICLASS
         T = 1 if kind == PREP_TARGET_C_BINARY else K
@@ -5194,7 +5218,13 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var continuous = kind == PREP_TARGET_C_CONTINUOUS
     # a continuous target is float32 words (the door's `_f32_target`: a float32 y read in place, any other cast once)
     var target_held = List[Float32]()
-    if continuous:
+    if y_there:
+        if continuous and ints:
+            made_there = MemberLeft(member_y_floats(call[].route, y))
+        # (the codes made above, the numbers as float32, or y's own slot: the core's codes, a float target)
+        target = MemberMatrix(member_x_word(made_there.slot.view() if made_there.slot.given() else y), n, 1,
+                              MEMBER_F32 if continuous else MEMBER_I32)
+    elif continuous:
         target = MemberMatrix(y.data, n, 1, MEMBER_F32) if y.dense_host(MEMBER_F32) else _target_f32(y, n, target_held)
     # the categories the first call kept (an unfitted state), for the target arena
     var sizes = _cat_words(slot[].scale)
@@ -5330,6 +5360,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     _ = len(by_split)
     _ = len(params)
     _ = len(auto_codes)
+    _ = made_there.slot.given()  # (a y in a slot: its codes or its numbers, read by the target program above)
     _ = len(given_folds)  # the given row -> fold table, read by the target program above
 
 
@@ -5745,12 +5776,18 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
 # dense n x d (a CSR X densified by the stage), as the door returned them.
 struct _ScCov(Movable):
     """RegressOut's covariates (PREP_KIND_SC_REGRESS's note): `call.y` the whole dense host float32 base (rows x
-    `k`), `index` their fold's rows (this kind's `call.weights`; rows 0: the whole base)."""
+    `k`), `index` their fold's rows (this kind's `call.weights`; rows 0: the whole base); or a hand-off slot of whole
+    rows, which `_gathered_record` hands the program as X's (`_regress_there`)."""
     var k: Int
     var index: MemberMatrix
 
     def __init__(out self, call: _Call, n: Int, estimator: String) raises:
-        _dense(call[].y, "the covariates", estimator)
+        if member_is_handoff(call[].y):
+            _handed(call[].y, "the covariates", estimator)
+            if call[].weights.rows > 0:
+                raise Error("TypeError: a " + estimator + " member reads hand-off covariates whole (no fold rows)")
+        else:
+            _dense(call[].y, "the covariates", estimator)
         self.k = call[].y.cols
         self.index = call[].weights
         if self.index.rows > 0 and not ((self.index.dtype == MEMBER_I32 or self.index.dtype == MEMBER_I64)
@@ -5763,6 +5800,28 @@ struct _ScCov(Movable):
             raise Error("ValueError: X has " + String(n) + " rows but the covariates have " + String(rows))
         if self.k < 1:
             raise Error("ValueError: RegressOut needs at least one covariate column")
+
+
+def _regress_there(slot: _Slot, call: _Call, fit: Bool) raises:
+    """RegressOut's fit or transform; covariates given as int32 words in a slot are read as float32, in a slot made of them
+    on the device (a host y's are cast by the core's door). One test for every other call."""
+    var y = call[].y
+    if member_is_handoff(y) and y.dtype == MEMBER_I32:
+        var floats = MemberLeft(member_y_floats(call[].route, y))
+        call[].y = floats.slot.view()
+        try:
+            if fit:
+                _fit_sc_regress(slot, call)
+            else:
+                _transform_sc_regress(slot, call)
+        finally:
+            call[].y = y
+        _ = floats.slot.given()  # read by the program above
+        return
+    if fit:
+        _fit_sc_regress(slot, call)
+    else:
+        _transform_sc_regress(slot, call)
 
 
 def _fit_sc_regress(slot: _Slot, call: _Call) raises:
@@ -5789,9 +5848,10 @@ def _fit_sc_regress(slot: _Slot, call: _Call) raises:
     var count = sx.n * d
     var given = residuals and (call[].flags & MEMBER_DST_ARENA) != 0
     if residuals and not given:
-        _dense(call[].dst, "the output buffer", estimator)
+        _dst_rows(call, estimator)
         if call[].dst.rows * call[].dst.cols != count:
             raise Error("ValueError: the output buffer holds " + String(count) + " values")
+    var stays = residuals and count > 0 and _kept_by(call, prog, plan.out, count)
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
         raise Error("mojolearn: internal error (please report it): a RegressOut fit_transform with its residuals in the output region takes the "
@@ -5818,7 +5878,7 @@ def _fit_sc_regress(slot: _Slot, call: _Call) raises:
     if residuals:
         if given:
             call[].value = Float64(plan.out)
-        elif prog.out_words == 0 and count > 0:
+        elif prog.out_words == 0 and count > 0 and not stays:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base.unsafe_offset(plan.out), count=count)
     _ = arena^
 
@@ -5831,7 +5891,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    _dst_rows(call, estimator)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
@@ -5857,6 +5917,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
     var o = regress_apply_stage(prog, RegressApply(sx.x.copy(), cov_owner, k, cov_owner + 1, cov_owner + 2,
                                                    cov_owner + 3, cov_owner + 4,
                                                    _region(call)))
+    var stays = count > 0 and _kept_by(call, prog, o, count)
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
         raise Error("mojolearn: internal error (please report it): a RegressOut transform with its residuals in the output region takes the caller's "
@@ -5866,7 +5927,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
     _ = len(prog.consts_f)  # the program's own input words live past the run
     if given:
         call[].value = Float64(o)
-    elif prog.out_words == 0 and count > 0:
+    elif prog.out_words == 0 and count > 0 and not stays:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(o), count=count)
     _ = arena^
@@ -8544,14 +8605,16 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_CAN_NOTICES
         # THE DEVICE HAND-OFF (`_x_rows`): the fit and the transform read a hand-off X as a resident record and the
         # transform leaves a hand-off dst in its slot, where the image has the range runner with the put (a GPU route's
-        # words alone: the put is the store's, core/prep_entry_table.mojo). Not here: RegressOut, whose transform needs its
-        # covariates and so is no step of a composition; LabelEncoder and Scrublet, which are none either
+        # words alone: the put is the store's, core/prep_entry_table.mojo). Not here: LabelEncoder and Scrublet, which are no
+        # step of a composition. RegressOut's covariates are its y, read in a slot too, a transform's as a fit's
         var has = call[].route.flags
         if ((has & PREP_ROUTE_DEV_PUT) != 0 and (has & PREP_ROUTE_RANGES) != 0
                 and (has & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0):
             var of = held[].kind()
-            if of <= PREP_KIND_SC_SCALE or of == PREP_KIND_SC_HVG:
+            if of <= PREP_KIND_SC_SCALE or of == PREP_KIND_SC_HVG or of == PREP_KIND_SC_REGRESS:
                 mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+            if of == PREP_KIND_TARGET or of == PREP_KIND_SC_REGRESS:
+                mask |= MEMBER_DEVICE_Y_FIT  # (lane w1179: `_fit_target_c`, `_ScCov`)
             if of == PREP_KIND_KBINS or of == PREP_KIND_SPLINE:
                 mask |= MEMBER_DEVICE_W_FIT  # (`_weights_check` and the fit's program read them in their slot)
             if of == PREP_KIND_MAXABS:
@@ -8746,7 +8809,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         elif kind == PREP_KIND_SC_SCALE:
             _fit_sc_scale(slot, call)
         elif kind == PREP_KIND_SC_REGRESS:
-            _fit_sc_regress(slot, call)
+            _regress_there(slot, call, True)
         elif kind == PREP_KIND_SC_HVG:
             _fit_sc_hvg(slot, call)
         elif kind == PREP_KIND_LABEL:
@@ -8790,7 +8853,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         elif kind == PREP_KIND_SC_SCALE:
             _transform_sc_scale(slot, call)
         elif kind == PREP_KIND_SC_REGRESS:
-            _transform_sc_regress(slot, call)
+            _regress_there(slot, call, False)
         elif kind == PREP_KIND_SC_HVG:
             _transform_sc_hvg(slot, call)
         elif kind == PREP_KIND_LABEL:
