@@ -3166,3 +3166,7 @@ checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098_table_lengt
 # w1098a-versions-unread: autograd/program_states.mojo _build makes a file's states without asking first which library wrote
 # them (both columns). program_table_check test_a_state_of_another_release_is_refused FAILS
 checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098a_versions_unread.patch
+# w1131-vjp-drain-dropped: autograd/program_control_grad.mojo control_vjp_finish leaves the copies it queued when a launch
+# after them fails, so a later wait writes host arrays the call has given up (both columns). test_program_readback_failure
+# FAILS ("a queued copy outlived the call that asked for it")
+checks/native_tests/autograd_program_readback_failure.mojo	autograd/sabotage/w1131_vjp_drain_dropped.patch

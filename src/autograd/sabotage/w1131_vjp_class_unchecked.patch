@@ -1,9 +1,9 @@
 diff --git a/autograd/program_control_grad.mojo b/autograd/program_control_grad.mojo
 --- a/autograd/program_control_grad.mojo
 +++ b/autograd/program_control_grad.mojo
-@@ -375,7 +375,7 @@
-             except:
-                 pass  # the failure below is the one the caller sees
+@@ -377,7 +377,7 @@
+                 unchecked = False  # (the device's failure: no flag of its can be read, and the failure below is the one
+                 # the caller sees)
          _ = len(result.values) + len(result.input_gradients) + len(result.parameter_gradients)  # (alive to the wait)
 -        if unchecked:
 +        if unchecked and len(st.outputs) == 0:  # SABOTAGE w1131-vjp-class-unchecked (lane w1131): the classes are not checked
