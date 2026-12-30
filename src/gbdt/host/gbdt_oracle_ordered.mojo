@@ -3394,7 +3394,8 @@ def _ordered_task_host[
     iso_order: List[UInt32] = List[UInt32](),
     iso_run: Int = 1,
 ) raises -> List[Float32]:
-    """`_ordered_estimate_task` (`ordered_boosting.mojo`): the prefix gather
+    """One estimation task (`ordered_boosting.mojo::_ordered_estimate_prepare`
+    to `_ordered_estimate_complete`), one after another here: the prefix gather
     in permutation order, `partition_from_bins`' stable counting sort, the
     loss's estimator at the cursor, then `_ordered_apply_kernel` over
     `[0, apply_size)`.

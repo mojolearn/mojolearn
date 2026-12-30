@@ -206,8 +206,8 @@ def _ordered_grouped_task_host[
     # task's `softmax`). The `False` one reads no word of it
     softmax: Bool = False,
     # (lane w1089g) PairLogit and YetiRank: the leaves' mean is taken out
-    # (`MakeZeroAverage`), which the device's one estimator
-    # (`_estimate_and_apply`) does for these two losses. The fit's own
+    # (`MakeZeroAverage`), which the device's task does for these two losses
+    # (`_ordered_estimate_complete`'s `zero_mean`). The fit's own
     # instantiation says so: a QueryRMSE task asks nothing
     zero_mean: Bool = False,
 ](
@@ -232,7 +232,8 @@ def _ordered_grouped_task_host[
     yeti_tasks: Optional[YetiRankTasks] = None,
     yeti_seed: UInt64 = UInt64(0),
 ) raises -> List[Float32]:
-    """`_ordered_grouped_task` (`gbdt/methods/ordered_grouped.mojo`):
+    """One estimation task of `gbdt/methods/ordered_grouped.mojo`
+    (`_ordered_grouped_prepare` to `_ordered_estimate_complete`):
     `gbdt_oracle_ordered.mojo::_ordered_task_host`'s statements (the prefix
     gather in permutation order, the stable counting sort, the estimator at
     the cursor, the apply over `[0, apply_size)`) with the grouped loss's
