@@ -20,11 +20,13 @@ from std.sys.compile import is_defined
 from autograd.program_inference_metadata import RewrittenRun
 from autograd.program_optimize import program_optimize, program_optimize_training
 
-#: lane w1176: the graph passes that are proved to leave every word as it was are ON for the default run of a program
-#: (`program_place_fixed`) and for a fit's step (`keep_training`). `-D MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF=1`: both run
-#: the program as captured, as before this lane (the passes are then `optimize=True`'s alone): the other arm of the A/B
-#: ~/mojolearn-evidence/w1176/needs.txt asks for.
-comptime GRAPH_DEFAULT_PASSES = not is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF"]()
+#: lane w1176: the default run of a program (`program_place_fixed`) and a fit's step (`keep_training`) read the graph
+#: passes' description where the passes rewrite. AN EXPERIMENT, DEFAULT OFF until its A/B on the box (AGENTS.md
+#: "Experiments"; docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_DEFAULT_PASSES, "written, A/B owed"): without the define
+#: both run the program as captured, the statements they ran before this lane, and the passes are `optimize=True`'s
+#: alone. The passes leave every word, every gradient's sum and every random stream as they were, which makes this
+#: ELIGIBLE in an `identical` build (it takes the define); the measurement decides the default.
+comptime GRAPH_DEFAULT_PASSES = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]()
 
 
 def _keep_owner[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int):
@@ -47,7 +49,8 @@ def program_place_fixed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi
     """The placement of program `pi`'s fixed-shape run (`OpsSession.run_program`), made once. Asked by the unit that runs
     programs, so that the session itself reaches no graph pass.
 
-    Lane w1176, THE DEFAULT RUN IS THE PASSES' DESCRIPTION WHERE THEY REWRITE (GRAPH_DEFAULT_PASSES). At the same first
+    Lane w1176, WITH -D MOJOLEARN_GRAPH_DEFAULT_PASSES (an experiment, default off; without it this function is the
+    statements it was) THE DEFAULT RUN IS THE PASSES' DESCRIPTION WHERE THEY REWRITE. At the same first
     run the graph passes are run over the program, once; where one of them rewrote something, the fixed-shape run reads
     their description from then on (`PreparedInferenceReplay.fixed`; `OpsSession._replay_rewritten`) and the placement
     is that description's. Every pass leaves every word of every output as it was (autograd/program_optimize.mojo: the

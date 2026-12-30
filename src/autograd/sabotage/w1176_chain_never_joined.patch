@@ -1,7 +1,7 @@
 diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
-@@ -690,5 +690,5 @@
+@@ -692,5 +692,5 @@
                  if p.args[each] == r:
                      mine += 1
 -            if uses[r] != mine:

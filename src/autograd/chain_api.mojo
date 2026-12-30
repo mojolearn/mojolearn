@@ -28,6 +28,7 @@ WHAT IT MIRRORS, each stated where it is used: the kind and the parameters each 
 
 CARE. Once per chain node of a run: two walks over at most six steps' words, no list, no allocation but the output's
 own storage; nothing per element is decided here. State: none."""
+from std.sys.compile import is_defined
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP
 from checks.numerics import identical_div
@@ -57,6 +58,9 @@ comptime _C_ABS = 57
 comptime _C_RECIPROCAL = 64
 #: `_chain_place`: the one launch does not serve the two shapes
 comptime _NO_PLACE = -1
+#: whether this build holds the chain's kernel: the experiment's define (autograd/program_optimize.mojo
+#: GRAPH_CHAIN_FUSION reads the same one; docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FUSION), default off
+comptime CHAIN_KERNEL = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 
 
 @always_inline
@@ -269,7 +273,22 @@ def chain_launch[E: Exec](
 ) raises -> Optional[Tensor]:
     """The chain's answer from ONE launch (a tensor of the first operand's shape, no gradient), or nothing where the one
     launch does not serve this run (the module note): then nothing was launched, read or recorded here, and the caller
-    runs the steps. Damaged words are refused in words."""
+    runs the steps. Damaged words are refused in words.
+
+    The launch, and so the chain's kernel, is compiled only into a build made with -D MOJOLEARN_GRAPH_CHAIN_FUSION
+    (CHAIN_KERNEL: the experiment that makes chains, default off). A build without it forms no chain, instantiates no
+    kernel of OP_IMP_CHAIN_FWD on any column, and answers nothing here (a chain handed to it by hand runs its steps)."""
+    comptime if CHAIN_KERNEL:
+        return _chain_launch(tape, ex, x, ints, fs)
+    else:
+        var nothing: Optional[Tensor] = None
+        return nothing
+
+
+def _chain_launch[E: Exec](
+    mut tape: Tape, mut ex: E, x: List[Tensor], ints: List[Int], fs: List[Float32],
+) raises -> Optional[Tensor]:
+    """`chain_launch` in a build that holds the chain's kernel."""
     comptime assert CHAIN_MAX_STEPS == CHAIN_KERNEL_STEPS, "the chain's step count and its kernel's differ"
     comptime assert CHAIN_MAX_FLOAT_STEPS == CHAIN_KERNEL_FLOAT_PAIRS, "the chain's float steps and its kernel's differ"
     var none: Optional[Tensor] = None

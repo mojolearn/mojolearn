@@ -35,8 +35,8 @@
 #     runs (autograd/chain_api.mojo); where it does not, the node runs its steps, so the plan is right at every shape.
 #     THE COST RULE: a chain has at least two steps. One launch for K saves K - 1 launches (what a small tensor pays)
 #     and K - 1 stores and loads of every word (what a large one pays), and pays a few integer steps a word a step to
-#     read the step's word; fusion.md prices both ends. `-D MOJOLEARN_GRAPH_CHAIN_FUSION_OFF=1` keeps every step its
-#     own node (the other arm of the A/B that fusion.md says is owed).
+#     read the step's word; fusion.md prices both ends. An experiment, default off: `-D MOJOLEARN_GRAPH_CHAIN_FUSION=1`
+#     turns it on (in `identical` builds too: the bits are equal); its A/B is owed.
 # (2) THE PASSES RUN ON A TRAINING STEP TOO, ON THE PART NO GRADIENT FLOWS THROUGH (`program_optimize_training`,
 #     `_held_values`). Lane w1133's rule 2 is about the readers of a DIFFERENTIATED value; a value no trained parameter
 #     reaches has no gradient, so merging, moving or fusing its nodes changes no sum. Every value a gradient may flow
@@ -63,10 +63,12 @@ from autograd.op_declared import (
     CHAIN_STEP_NONE, OPD_TENSOR_LAST,
 )
 
-#: lane w1176: chains of elementwise steps become one node (`_fuse_chains`; the file's note, (1)). On: the fused launch
-#: is proved to write the unfused operations' words (autograd/import_ops.mojo THE CHAIN), so no reference moves. The
-#: other arm, for the owed A/B and for a compiler that will not take the chain's kernel: every step its own node.
-comptime GRAPH_CHAIN_FUSION = not is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION_OFF"]()
+#: lane w1176: chains of elementwise steps become one node (`_fuse_chains`; the file's note, (1)). AN EXPERIMENT,
+#: DEFAULT OFF until its A/B on the box (AGENTS.md "Experiments"; docs/apple-fast/EXPERIMENTS.md
+#: MOJOLEARN_GRAPH_CHAIN_FUSION, "written, A/B owed"). The fused launch is proved to write the unfused operations' words
+#: (autograd/import_ops.mojo THE CHAIN), which makes the pass ELIGIBLE to be the `identical` default (an `identical`
+#: build takes the define); the measurement makes it one. Without the define the passes are the five of phase 1.
+comptime GRAPH_CHAIN_FUSION = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 
 
 def _header(p: OpsProgram) -> OpsProgram:
