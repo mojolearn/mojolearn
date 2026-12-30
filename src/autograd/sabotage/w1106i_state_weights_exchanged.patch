@@ -1,10 +1,10 @@
 diff --git a/autograd/member_compose_nets.mojo b/autograd/member_compose_nets.mojo
 --- a/autograd/member_compose_nets.mojo
 +++ b/autograd/member_compose_nets.mojo
-@@ -206,5 +206,5 @@
+@@ -213,5 +213,5 @@
              var h0 = _initial(s, given.h_0, k, slots, n, hidden, made)
              var c0 = _initial(s, given.c_0, k, slots, n, hidden, made) if cell == CELL_LSTM else 0
--            var got = rnn_layer_ops(s, cell, h, arrays[0], arrays[1], arrays[2], arrays[3], h0, c0, given.lengths, d == 1,
-+            var got = rnn_layer_ops(s, cell, h, arrays[1], arrays[0], arrays[2], arrays[3], h0, c0, given.lengths, d == 1,  # SABOTAGE w1106i-state-weights-exchanged (lane w1106i): the input's weights for the state's
+-            var got = rnn_layer_ops(s, cell, h, arrays[0], arrays[1], arrays[2], arrays[3], h0, c0, lengths, d == 1,
++            var got = rnn_layer_ops(s, cell, h, arrays[1], arrays[0], arrays[2], arrays[3], h0, c0, lengths, d == 1,  # SABOTAGE w1106i-state-weights-exchanged (lane w1106i): the input's weights for the state's
                                      stepping)
              for j in range(len(got)):  # small-loop(the outputs, and of a step h_n and c_n)
