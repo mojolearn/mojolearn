@@ -21,6 +21,7 @@ from gaussian_process.estimator import _family_ctx, _length_scale_table, _upload
 from gaussian_process.gp_diag import gp_kernel_diag_rows
 from gaussian_process.gp_grad_items import gp_free_count
 from gaussian_process.gp_hessian_cells import GP_HESS_STACK, gp_hess_cell, gp_hess_plan
+from kernel_methods.kernel_cells import PK_KIND_COUNT  # lane w1121: the hessian kernel's compile-time metric word
 
 comptime _TPB = 256
 comptime _P = MutPointer[Float32, MutAnyOrigin]
@@ -84,7 +85,7 @@ def gp_kernel_call_device(
     _ = ctx^
 
 
-def gp_hess_kernel[NU: Bool, PAIR: Bool](
+def gp_hess_kernel[NU: Bool, PAIR: Int](
     dst: _P, work: _P, x: _P, plan: MutPointer[Int32, MutAnyOrigin], table: _P, n_in: Int32, d_in: Int32,
     nodes: Int32, par: Int32, free_in: Int32, sqrt3: Float32, sqrt5: Float32,
 ):
@@ -120,28 +121,24 @@ def gp_kernel_hessian_device(
     var dh = ctx.enqueue_create_buffer[DType.float32](cells * count * count)
     var words = dplan.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var grid = (cells + _TPB - 1) // _TPB
-    # the kernel's two compile-time words, chosen once per launch: a Matern of a general nu among the leaves, a
-    # PairwiseKernel among them (audit w1116a); a kernel with neither holds neither's code
-    if plan.general and plan.pairwise:
-        ctx.enqueue_function[gp_hess_kernel[True, True]](
-            gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
-            Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
-        )
-    elif plan.general:
-        ctx.enqueue_function[gp_hess_kernel[True, False]](
-            gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
-            Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
-        )
-    elif plan.pairwise:
-        ctx.enqueue_function[gp_hess_kernel[False, True]](
-            gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
-            Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
-        )
-    else:
-        ctx.enqueue_function[gp_hess_kernel[False, False]](
-            gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
-            Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
-        )
+    # THE KERNEL'S COMPILE-TIME WORDS, CHOSEN ONCE PER LAUNCH: a Matern of a general nu among the leaves, and (lane
+    # w1121) the leaf code of its PairwiseKernel's METRIC (-1: none; PK_KIND_COUNT: two leaves of different metrics,
+    # the one kernel that still reads the node's code). A kernel therefore holds the formulas of ONE metric, never a
+    # run-time choice among the nine inside it (AGENTS.md part 6: Apple's shader compiler looped on such a kernel).
+    comptime for c in range(-1, PK_KIND_COUNT + 1):
+        if plan.pair == c:
+            if plan.general:
+                ctx.enqueue_function[gp_hess_kernel[True, c]](
+                    gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d),
+                    Int32(plan.nodes), Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(),
+                    grid_dim=grid, block_dim=_TPB,
+                )
+            else:
+                ctx.enqueue_function[gp_hess_kernel[False, c]](
+                    gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d),
+                    Int32(plan.nodes), Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(),
+                    grid_dim=grid, block_dim=_TPB,
+                )
     ctx.enqueue_copy(dst_ptr=dst, src_buf=dh)
     ctx.synchronize()
     _ = dx^

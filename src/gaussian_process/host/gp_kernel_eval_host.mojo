@@ -8,6 +8,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from gaussian_process.gp_grad_items import gp_free_count
 from gaussian_process.gp_hessian_cells import gp_hess_cell, gp_hess_cell_words, gp_hess_plan
+from kernel_methods.kernel_cells import PK_KIND_COUNT  # lane w1121: the cell's mixed-metric word
 from gaussian_process.host.gpr_grad_oracle import gpr_host_kernel_matrix_grad
 from gaussian_process.host.gpr_oracle import (
     GPR_SQRT3_BITS, GPR_SQRT5_BITS, GPHostKernelSpec, _any_ptr, gpr_host_kernel_diag, gpr_host_kernel_diag_rows,
@@ -87,9 +88,10 @@ def gp_kernel_hessian_host(
                          imm count, imm each, imm chunk, imm sqrt3, imm sqrt5}:
         for i in range(task * chunk, min(task * chunk + chunk, m)):
             for j in range(m):
-                # NU and PAIR True: the one body with its general Matern branch and its PairwiseKernel branch, each
-                # taken only by a node of that form
-                gp_hess_cell[True, True](source, i, j, d, words, nodes, floats, par, kept, task * each, answer,
+                # (lane w1121) the host column keeps ONE instantiation: the general Matern and the PairwiseKernel's
+                # metric by the node's own code (PAIR = PK_KIND_COUNT, `_hess_pairwise`'s mixed form). The host has no
+                # shader compiler to loop and no kernel-size budget; the device column instantiates per metric.
+                gp_hess_cell[True, PK_KIND_COUNT](source, i, j, d, words, nodes, floats, par, kept, task * each, answer,
                                          (i * m + j) * count * count, count, sqrt3, sqrt5)
 
     if tasks == 1:
