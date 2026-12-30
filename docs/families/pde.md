@@ -27,6 +27,24 @@ same bodies across the host's cores in fixed chunks.
 Neural operators are the neuralops family's (`docs/families/neuralops.md`): `neuralops.deeponet` and the spectral
 convolution, also a `Sequential` layer kind (`spectral_conv1d`, `src/autograd/nn_graph_kinds.mojo`).
 
+## Coefficient fields and gradients in the coefficients (lane w1187)
+
+`heat`, `advection` (upwind) and `wave` take `coefficient`, a field that multiplies the diffusivity, the velocity or the
+speed at each point (`src/pde/pde_rates.mojo`: a heat face takes the mean of its two points' rates, so the total is kept).
+A call without one runs the constant step's kernels and reads no field.
+
+| solver | coefficients that take a gradient | how |
+|---|---|---|
+| `heat`, `advection`, `wave` | diffusivity / velocity (one, or one an axis) / speed, `coefficient`, `bc_value` | `heat_backward`, `advection_backward`, `wave_backward`: the transpose of each step the solver runs; the gradient in the rate of every axis at every point, then the chain rule (`src/pde/rules_linear_steps.mojo` `_by_rates`) |
+| `spectral_heat` | diffusivity | du / dD = t lap u(t), by one real transform an axis of the answer |
+| `spectral_burgers`, `shallow_water` | viscosity, `grav` | the steps written again and differentiated (`src/pde/rules_field_steps.mojo`) |
+| `spectral_poisson` | none (its source term is its field `f`) | the function itself |
+
+The implicit steps: `method='cg'` by the implicit function theorem (one more solve, symmetric but for the mirrored boundary's
+trapezoid weights); `method='jacobi'` by the transpose of the sweeps that ran. MEMORY: the backward keeps every k-th state and
+computes those between again. Holding S / k + k fields for S steps is least at k = sqrt(S), the default; `checkpoint_every`
+sets k, and a k of at least S keeps every state. The gradients are the same words for every k.
+
 ## Pinned decisions (hazard rows)
 
 | row | decision | what is pinned |
