@@ -199,7 +199,8 @@ from autograd.rule_door import (
     RULE_NET_MOVES as MEMBER_NET_MOVES,
     RULE_FIT_OTHER as MEMBER_FIT_OTHER, RULE_FIT_X as MEMBER_FIT_X, RULE_FIT_XY as MEMBER_FIT_XY,
     RULE_FIT_XL as MEMBER_FIT_XL, RULE_FIT_XYW as MEMBER_FIT_XYW, RULE_FIT_XLW as MEMBER_FIT_XLW,
-    RULE_FIT_Y as MEMBER_FIT_Y, RULE_FIT_SETTINGS as MEMBER_FIT_SETTINGS, RULE_FIT_THETA as MEMBER_FIT_THETA,
+    RULE_FIT_Y as MEMBER_FIT_Y, RULE_FIT_Y_KEYED as MEMBER_FIT_Y_KEYED, RULE_FIT_SETTINGS as MEMBER_FIT_SETTINGS,
+    RULE_FIT_THETA as MEMBER_FIT_THETA,
     RULE_SPARSE_NUMBERS as SPARSE_NUMBERS,
 )
 # lane w1106e: a sparse argument by its parts, for the rules that read one
@@ -7740,6 +7741,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.member.fitted_on.append(rec.grad_input[plan.n_inputs])
                 rec.member.fitted_as = MEMBER_FIT_Y
                 return
+            # audit w1120d: A TARGET ALONE, WITH OTHER ARGUMENTS BESIDE IT (fit(X, y, AMT=.., EVID=..): nlme/
+            # rule_rows_nlme.mojo): y is the one tensor of the call that requires a gradient, and the kind says so, for a rule is
+            # handed the tensors without their names. Before, "anything else". Reached only by a recorded fit whose input
+            # requires a gradient and that is none of the kinds above
+            if at_y >= 0 and not set_fit and not rec.grad_ids[at_y] and self.tape.requires_grad(rec.grad_input[at_y]):
+                var alone = True
+                for i in range(plan.n_inputs):  # small-loop(the call's inputs)
+                    if i != at_y and not rec.grad_ids[i] and self.tape.requires_grad(rec.grad_input[i]):
+                        alone = False
+                if alone:
+                    rec.member.fitted_on.append(rec.grad_input[at_y])
+                    rec.member.fitted_as = MEMBER_FIT_Y_KEYED
+                    return
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])

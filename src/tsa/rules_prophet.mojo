@@ -20,11 +20,20 @@ X = features(t), and y the targets over y_scale_:
     f(th; y) = sse / (2 sigma^2) + N u + sigma^2 / 0.5 + k^2 / 50 + m^2 / 50 + sum |delta_j| / tau
                + sum beta_q^2 / (2 sig_q^2),      sse = sum (y_i - yhat_i)^2
 
-and predict's answer is the same yhat at the times asked, times y_scale_. The prior's |delta| is differentiated by the
+and predict's answer is the same yhat at the times asked, times y_scale_. y_scale_ IS A FUNCTION OF THE TARGETS, the
+largest of their sizes, and is stated as one (lane w1120b: the fit with its priors is another fit at another scale, so
+the answer is homogeneous in y only with the scale moving). The prior's |delta| is differentiated by the
 subgradient the fit itself uses (sign(delta) / tau), and its second derivative is 0: the Hessian's changepoint block is
-the likelihood's, which is what the implicit function theorem needs. WHERE A DELTA IS EXACTLY 0 THE BACKWARD IS REFUSED
-in words: the objective has a corner there, and no derivative of the fitted parameters exists on both sides (the L-BFGS
-of this fit ends at no exact zero, so this is a constant series' start or a changepoint the series never reached).
+the likelihood's, which is what the implicit function theorem needs.
+
+A CHANGEPOINT AT THE PRIOR'S CORNER IS HELD (audit w1120d). The minimum has delta_j = 0 where the rest of the objective
+pulls it by less than the prior pushes back, |d (f - |delta_j| / tau) / d delta_j| < 1 / tau; it is then 0 for every
+nearby series too, so its derivative is 0 and the implicit function theorem is taken in the other parameters (the
+Hessian's row and column of a held one are the identity's, as for a parameter on a bound). The L-BFGS, which follows the
+subgradient, leaves such a delta at a small number and not at 0, so the corner is told by that pull and not by the
+delta: at a delta that is truly not 0 the pull IS 1 / tau. (Before, only an exact 0 was told, and refused; a delta the
+search left at 1e-6 was taken as free to move, which gave the gradient of a minimum the fit does not have.) Which of the
+two holds changes where the pull crosses 1 / tau, and there the fit itself has a kink.
 
 THE GUARD (tsa/rules_series.mojo THE GUARD): the Newton decrement of the stated objective at the fitted params, the
 Hessian's singular values by their own scale, the stated prediction against the answer, and finite values. A statement
@@ -41,7 +50,7 @@ through such a fit and by no other: the objective, its gradient and its Hessian 
 in the backward (about P + 2 passes of the deriver over a program of the N points), and two reads of the model's own
 features. The loops here are over the changepoints, the parameters and the series, when the rule is bound. State: none.
 Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_GE, RULE_GT
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_GE, RULE_GT, RULE_LT, RULE_NE
 from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_method, member_read
@@ -55,8 +64,11 @@ comptime _FLOOR = Float32(1.0e-6)
 #: the L-BFGS stops on its own tolerance (no setting exposes one) inside max_iter iterations: a decrement of a
 #: thousandth of the objective's own size is far past where it stops
 comptime _STOP = Float32(1.0e-3)
+#: a changepoint's delta is held at the prior's corner where the rest of the objective pulls it by less than this part of
+#: the prior's own slope (at a delta that is not 0 the two are equal at the fit, to where the search stops)
+comptime _EDGE = Float32(0.95)
 
-comptime PROPHET_FIT_WORDS = "the fit did not end where the gradient of the objective it minimises is 0 (it met max_iter), or that objective's second derivatives are singular there, or a changepoint's delta is exactly 0, where the prior's corner leaves the fitted parameters no derivative, or the stated prediction is not the one the model answers, or a value left float32's range: the implicit function theorem gives the fitted parameters no derivative"
+comptime PROPHET_FIT_WORDS = "the fit did not end where the gradient of the objective it minimises is 0 (it met max_iter), or that objective's second derivatives are singular there, or the stated prediction is not the one the model answers, or a value left float32's range: the implicit function theorem gives the fitted parameters no derivative"
 
 
 def prophet_words(owner: String) -> String:
@@ -65,10 +77,10 @@ def prophet_words(owner: String) -> String:
         return String("")
     return String(". The rule of predict gives the gradient with respect to the targets the model was fitted on, by "
                   + "the implicit function theorem at the parameters its MAP fit left, for a linear growth, at least "
-                  + "one changepoint and no holidays. A logistic or flat growth, holidays, a model without "
-                  + "changepoints, and a changepoint whose delta is exactly 0 are refused in words; the times are "
-                  + "given and take no gradient, and the seasonalities, the trend and the fitted parameters "
-                  + "themselves have no rule")
+                  + "one changepoint and no holidays (a changepoint that the prior keeps at 0 stays there for every "
+                  + "nearby series, and does not move). A logistic or flat growth, holidays and a model without "
+                  + "changepoints are refused in words; the times are given and take no gradient, and the "
+                  + "seasonalities, the trend and the fitted parameters themselves have no rule")
 
 
 def prophet_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -109,16 +121,23 @@ def prophet_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var goal = s.p.reshape(s.given[2], [series, n])
         var params = s.others[0]          # (series, p)
         var cuts = s.others[1]            # (1, changes)
-        var scale = s.others[2]           # (series, 1): the y scale
+        # lane w1120b: THE y SCALE MOVES WITH THE TARGETS. It is the largest size of a series' targets (sequence/
+        # prophet.mojo `op_prophet_fit`), and the fit, with its priors, is not the same fit at another scale: read as a
+        # number of the state it left the gradient of the target of largest size wrong. Stated here, so the deriver
+        # carries it; the guard checks it is the fit's own, bit for bit (a series of zeros has the scale 1 there, no
+        # largest size, and no derivative)
+        var scale = s.p.largest(s.p.abs(goal), [1])   # (series, 1)
+        if side == 1:
+            flags.append(s.p.worst(s.p.compare(RULE_NE, scale, s.others[2])))
         var start = s.others[3]           # (1, 1)
         var span = s.others[4]            # (1, 1)
-        var design = s.others[5]          # (n, K) at the fit's times
-        var ahead = s.others[6]           # (times, K) at the times asked
+        var design = s.others[5] if k_cols > 0 else -1   # (n, K) at the fit's times
+        var ahead = s.others[6] if k_cols > 0 else -1    # (times, K) at the times asked
         var free = params
         # the parameters, each (series, 1) but the changepoints and the columns
         var slope_k = s.p.narrow(free, 1, 0, 1)
         var offset = s.p.narrow(free, 1, 1, 1)
-        var deltas = s.p.narrow(free, 1, 2, changes) if changes > 0 else -1
+        var deltas = s.p.narrow(free, 1, 2, changes)
         var logged = s.p.narrow(free, 1, 2 + changes, 1)
         var betas = s.p.narrow(free, 1, 3 + changes, k_cols) if k_cols > 0 else -1
         var sigma = s.exp(logged)
@@ -140,14 +159,8 @@ def prophet_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         value = s.p.add(value, s.p.scale(variance, Float32(2)))        # sigma^2 / 0.5
         value = s.p.add(value, s.p.scale(s.p.mul(slope_k, slope_k), Float32(0.02)))
         value = s.p.add(value, s.p.scale(s.p.mul(offset, offset), Float32(0.02)))
-        if changes > 0:
-            var sizes = s.p.abs(deltas)
-            value = s.p.add(value, s.p.scale(s.p.sum(sizes, [1]), Float32(1) / tau))
-            if side == 1:
-                # the prior's corner: a delta the fit left exactly at 0 has no derivative on both sides
-                var none = s.p.number(sizes, Float32(0))
-                var corner = s.p.compare(RULE_EQ, sizes, none)
-                flags.append(s.p.worst(corner))
+        var bent = s.p.abs(deltas)
+        value = s.p.add(value, s.p.scale(s.p.sum(bent, [1]), Float32(1) / tau))
         if k_cols > 0:
             var squares = s.p.mul(betas, betas)
             var share = Float32(1) / (Float32(2) * prior * prior)
@@ -157,8 +170,19 @@ def prophet_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var slope = rule_pull(s, value, one, by_fit)[0]
         if slope < 0:
             return False
+        # THE CHANGEPOINTS AT THE PRIOR'S CORNER (module note), held: the slope of the rest of the objective in a delta, the
+        # whole slope less the prior's own, is under the prior's 1 / tau there
+        var priors = s.p.scale(s.p.sign(deltas), Float32(1) / tau)
+        var by_rest = s.p.sub(s.p.narrow(slope, 1, 2, changes), priors)
+        var pull_size = s.p.abs(by_rest)
+        var edge = s.p.number(pull_size, _EDGE / tau)
+        var cornered = s.p.compare(RULE_LT, pull_size, edge)       # (series, changes): 1.0 at a held one
+        var on_corner = s.p.pad(cornered, 1, 2, p - 2 - changes)   # (series, p)
+        var ones = s.p.full([series, p], Float32(1))
+        var keep = s.p.sub(ones, on_corner)
+        slope = s.p.mul(slope, keep)
         var root = -1
-        var system = _hessian(s, slope, free, series, p, -1, -1)
+        var system = _hessian(s, slope, free, series, p, on_corner, keep)
         if side == 1:
             var measure = _Series()
             measure.size = s.p.scale(s.p.abs(value), Float32(0.1))
@@ -172,7 +196,7 @@ def prophet_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var gave = rule_pull(s, answer, g, both)
         var total = gave[0]
         if gave[1] >= 0:
-            var across = s.p.reshape(gave[1], [series * p, 1])
+            var across = s.p.reshape(s.p.mul(gave[1], keep), [series * p, 1])
             if side == 1:
                 across = _clean(s, across, flags)
             var measured = s.p.div(across, root)
@@ -262,10 +286,11 @@ def _opened(call: RuleCall, mut r: RuleBuild, side: Int, state: Int, x: Int, fir
         s.others.append(member_kept(r, member_read(r.forward, call, state, String("y_scale_"), [series, 1])))
         s.others.append(member_kept(r, member_read(r.forward, call, state, String("start_"), [1, 1])))
         s.others.append(member_kept(r, member_read(r.forward, call, state, String("t_scale_"), [1, 1])))
-        s.others.append(member_kept(r, member_method(r.forward, call, state, first_in, String("features"),
-                                                    [n, columns])))
-        s.others.append(member_kept(r, member_method(r.forward, call, state, x, String("features"),
-                                                    [times, columns])))
+        if k_cols > 0:  # (lane w1120b: a model without a seasonality has no design, and its features none to lay out)
+            s.others.append(member_kept(r, member_method(r.forward, call, state, first_in, String("features"),
+                                                        [n, columns])))
+            s.others.append(member_kept(r, member_method(r.forward, call, state, x, String("features"),
+                                                        [times, columns])))
         s.g = r.gradient()
         swap(s.p, r.backward)
         return s^
@@ -277,8 +302,9 @@ def _opened(call: RuleCall, mut r: RuleBuild, side: Int, state: Int, x: Int, fir
     s.others.append(member_read(r.guard, call, state, String("y_scale_"), [series, 1]))
     s.others.append(member_read(r.guard, call, state, String("start_"), [1, 1]))
     s.others.append(member_read(r.guard, call, state, String("t_scale_"), [1, 1]))
-    s.others.append(member_method(r.guard, call, state, first_in, String("features"), [n, columns]))
-    s.others.append(member_method(r.guard, call, state, x, String("features"), [times, columns]))
+    if k_cols > 0:
+        s.others.append(member_method(r.guard, call, state, first_in, String("features"), [n, columns]))
+        s.others.append(member_method(r.guard, call, state, x, String("features"), [times, columns]))
     swap(s.p, r.guard)
     s.g = s.p.full(call.out_shape.dims(), Float32(1))
     return s^

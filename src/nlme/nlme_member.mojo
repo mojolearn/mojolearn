@@ -41,7 +41,7 @@ from_nmtran, to_nmtran, the nm_* attributes and nmtran_spec_ are served (lane la
 NLME_BLOCK_NM_FIRST).
 
 SECOND BINARY: compiled into the C library only. Its state store is a process slot by name,
-`MojolearnNlmeMemberStoreV4` (core/member_store.mojo; a handle of another library's store is refused by the generation check of its own
+`MojolearnNlmeMemberStoreV5` (core/member_store.mojo; a handle of another library's store is refused by the generation check of its own
 store); the device column's DeviceContext is the family's one named slot (nlme/device_backend.mojo), shared safely
 with a Python image of the family in the same process, as every nlme GPU image shares it today. Nothing here
 publishes a member entry or a unit table (the unit tables are the Python images'; this library calls the columns'
@@ -80,6 +80,10 @@ from nlme.fit_entry import (
     NLME_MESSAGE_TEXTS, NLME_FIT_FIRST, NLME_PREDICT_FIRST, NLME_SIMULATE_FIRST,
 )
 from core.member_abi import MEMBER_U8
+from core.member_abi import MEMBER_I64  # lane w1120c: spec_codes_' words
+from std.memory import bitcast
+from nlme.fit_entry import nlme_data_run
+from nlme.records import NlmeRecords
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w802: the fit's notice
 from core.member_notices import MEMBER_NOTICE_WORDS
 from core.nan_canon import nan_f64
@@ -152,6 +156,35 @@ comptime NLME_BLOCK_OFV_HINV = 41
 comptime _F64_RINV = NLME_F64_BLOCKS + 3
 comptime _F64_RJAC = NLME_F64_BLOCKS + 4
 comptime _F64_HINV = NLME_F64_BLOCKS + 5
+#: lane w1120c: WHAT A GRADIENT THROUGH THE FIT READS (nlme/rule_rows_nlme.mojo), BY NAME only, each made at its first
+#: read and kept in the state's `data_f32` / `data_f64` until its next fit; never in a walk, never saved:
+#:   + 42 ofv_data_gradient_ (1 x n float32): d OFV / d DV at the estimates, 0 for a record that is no observation
+#:   + 43 ofv_mixed_derivative_ (p x n float32): d2 OFV / d(reported estimate) d DV, covariance_'s order of rows, NaN
+#:        in the row of an estimate the fit held
+#:   + 44 ofv_newton_decrement_ (1 x 2 float64): g' R^-1 g at the estimates, g = d OFV / d phi over the free entries
+#:        and R the covariance step's Hessian: twice the objective a Newton step would still gain (0 at a stationary
+#:        point), the stationarity measure in the fit's own coordinates, where gradient_ and R live; then the most of it
+#:        a fit that its stopping rule ended has (nlme/driver.mojo `nlme_decrement_bound`)
+#:   + 45 spec_codes_ (1 x 9 int64 words): [why not (0: the three above are answered), n records, p, k, c, q, OMEGA's
+#:        parameters, SIGMA's parameters, the method's code]; `why not` a sum of NLME_DATA_* below. No engine run
+#: + 42, + 43 and + 44 are made together by THE DATA RUN (`_data_made`: nlme/fit_entry.mojo `nlme_data_run`), a few
+#: evaluations with the gradient on this library's column over the records the fit read, which the state keeps by
+#: ownership (`records`: moved out of the fit, which dropped them before)
+comptime NLME_BLOCK_DATA_GRADIENT = 42
+comptime NLME_BLOCK_DATA_MIXED = 43
+comptime NLME_BLOCK_DATA_DECREMENT = 44
+comptime NLME_BLOCK_SPEC_CODES = 45
+comptime NLME_BLOCK_DATA_END = 46
+comptime _D32_GRADIENT = 0
+comptime _D32_MIXED = 1
+comptime _D64_CODES = 0
+comptime _D64_DECREMENT = 1
+comptime NLME_SPEC_CODES = 9
+#: `spec_codes_` word 0: the method is SAEM (no objective of its own is minimised); the covariance step computed no R
+#: matrix (covariance off, covariance_matrix 'S', a failed step); the state holds no records (loaded from its file)
+comptime NLME_DATA_SAEM = 1
+comptime NLME_DATA_NO_R = 2
+comptime NLME_DATA_NO_RECORDS = 4
 
 comptime _NOT_FITTED = "NotFittedError: This NonlinearMixedEffects instance is not fitted yet. Call 'fit' first."
 
@@ -185,8 +218,16 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
     var nm_out: List[UInt8]        # the last to_nmtran answer
     var nm_walk_bytes: List[UInt8]   # leftovers3: the save walk's FAMILY + 39 (built at its export)
     var nm_walk_words: List[Float64]  # leftovers3: the save walk's FAMILY + 40 (built at its export)
+    # lane w1120c (the note above NLME_BLOCK_DATA_GRADIENT): the sorted records the last fit read, moved here from the fit,
+    # and what was made of them at a first read (empty lists until then, and again after the next fit or a load)
+    var records: NlmeRecords
+    var data_f32: List[List[Float32]]  # ofv_data_gradient_, ofv_mixed_derivative_
+    var data_f64: List[List[Float64]]  # spec_codes_ (int64 words), ofv_newton_decrement_
 
     def __init__(out self):
+        self.records = NlmeRecords()
+        self.data_f32 = List[List[Float32]]()
+        self.data_f64 = List[List[Float64]]()
         self.words = List[Float64]()
         self.fitted = False
         self.imported = List[Bool]()
@@ -218,7 +259,8 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
 # (generation / live moved from the slot to the store's cell); name and version moved together.
 # V3 / version 3 (hand-numbers, 2026-12-08): NlmeMemberSlot gained the NONMEM words `nm_text` .. `nm_walk_words`,
 # which moved neither name nor version (core/shared_slot.mojo THE RULE; the name now carries the version).
-comptime _STORE = MemberStore[NlmeMemberSlot, "MojolearnNlmeMemberStoreV4", 4, "NLME", _CHUNK, _INDEX_SPAN]
+# V5 (lane w1120c): NlmeMemberSlot gained `records`, `data_f32` and `data_f64`; name and version moved together.
+comptime _STORE = MemberStore[NlmeMemberSlot, "MojolearnNlmeMemberStoreV5", 5, "NLME", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NlmeMemberSlot, MutUntrackedOrigin]
 
 
@@ -266,6 +308,11 @@ def _keep(slot: _SlotPtr, var fitted: NlmeFitted):
     swap(slot[].message, fitted.message)
     swap(slot[].phi, fitted.phi)
     slot[].saem = fitted.saem
+    # audit w1120d: the records the fit read, moved in (the fit dropped them before: no copy, no pass over them); what the
+    # data run made of the previous fit's goes
+    swap(slot[].records, fitted.records)
+    slot[].data_f32 = List[List[Float32]]()
+    slot[].data_f64 = List[List[Float64]]()
     while len(slot[].f64) < NLME_F64_BLOCKS + 3:  # small-loop(SAEM's three float64 blocks of another method's fit)
         slot[].f64.append(List[Float64]())
         slot[].rows64.append(0)
@@ -707,6 +754,114 @@ def _ofv_hinv_export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].block = MEMBER_BLOCK_FAMILY + NLME_BLOCK_OFV_HINV
 
 
+def _data_why(slot: _SlotPtr) -> Int:
+    """`spec_codes_` word 0 (the note above NLME_DATA_SAEM): why the data run's attributes are not answered, 0 where they
+    are. A few compares of what the state holds."""
+    var why = 0
+    if slot[].saem:
+        why |= NLME_DATA_SAEM
+    if len(slot[].f64) <= _F64_HINV or len(slot[].f64[_F64_RINV]) == 0:
+        why |= NLME_DATA_NO_R
+    if slot[].records.n_rec <= 0 and not slot[].saem:  # (a SAEM fit keeps none: its own word says why)
+        why |= NLME_DATA_NO_RECORDS
+    return why
+
+
+def _data_refusal(why: Int, name: String) -> String:
+    """Python's AttributeError for an attribute the data run makes, in words that say which fits make it. Error path."""
+    var text = "AttributeError: 'NonlinearMixedEffects' object has no attribute '" + name + "': "
+    if (why & NLME_DATA_NO_RECORDS) != 0:
+        return text + ("it is made from the records of the fit that made this state, which a model loaded from its "
+                       + "file does not hold: fit it again")
+    if (why & NLME_DATA_SAEM) != 0:
+        return text + ("a SAEM fit minimises no objective function value of its own, so there is none to "
+                       + "differentiate in the observations: fit with method 'fo', 'foce', 'focei' or 'laplace'")
+    return text + ("it is made by a fit whose covariance step computed the R matrix (covariance=True with "
+                   + "covariance_matrix 'sandwich' or 'R', and a step that succeeded)")
+
+
+def _data_lists(slot: _SlotPtr):
+    """The places of what a first read makes (empty until made)."""
+    while len(slot[].data_f32) < 2:  # small-loop(two places, once per fitted state)
+        slot[].data_f32.append(List[Float32]())
+    while len(slot[].data_f64) < 2:  # small-loop(two places)
+        slot[].data_f64.append(List[Float64]())
+
+
+def _data_codes(slot: _SlotPtr) raises:
+    """spec_codes_ (the note above NLME_BLOCK_DATA_GRADIENT), made at its first read and kept: nine whole numbers as
+    int64 words, read off the state and its constructor values. No engine run; once per fitted state (the constructor
+    values are decoded once more, as every public call decodes them)."""
+    _data_lists(slot)
+    if len(slot[].data_f64[_D64_CODES]) > 0:
+        return
+    var req = nlme_request_of_words(slot[].words)
+    var numbers: List[Int] = [_data_why(slot), slot[].records.n_rec, req.sh.p, req.sh.k, req.sh.c, req.sh.q, req.sh.nom,
+                              req.sh.nsig, req.method]
+    var codes = List[Float64](capacity=NLME_SPEC_CODES)
+    for j in range(NLME_SPEC_CODES):  # small-loop(nine numbers)
+        codes.append(bitcast[DType.float64](UInt64(numbers[j])))
+    swap(slot[].data_f64[_D64_CODES], codes)
+
+
+def _data_made[C: NlmeColumn](slot: _SlotPtr, name: String) raises:
+    """ofv_data_gradient_, ofv_mixed_derivative_ and ofv_newton_decrement_ (the note above NLME_BLOCK_DATA_GRADIENT), made
+    together at the first read of any of them and kept: THE DATA RUN on this library's column (nlme/fit_entry.mojo
+    `nlme_data_run`: a few evaluations with the gradient over the records the fit read, at the fitted estimates and from
+    the fitted etas), then the Newton decrement g' R^-1 g from that run's own gradient in phi and the covariance step's
+    R^-1 (the free entries, in their order: `_ofv_hinv_export`'s), beside the most of it the fit's stopping rule leaves.
+    Refused in Python's AttributeError words where `spec_codes_` says why. A caller who never reads one of the three pays
+    nothing."""
+    _data_lists(slot)
+    if len(slot[].data_f32[_D32_GRADIENT]) > 0:
+        return
+    var why = _data_why(slot)
+    if why != 0:
+        raise Error(_data_refusal(why, name))
+    var req = nlme_request_of_words(slot[].words)
+    var p = req.sh.p
+    var made = nlme_data_run[C](req^, slot[].records, slot[].phi, slot[].f32[1], slot[].f32[0])
+    var n = len(made.free)
+    if len(slot[].f64[_F64_RINV]) != n * n or len(made.grad) != p:
+        raise Error("RuntimeError: mojolearn core: NonlinearMixedEffects: the covariance step's R matrix holds "
+                    + String(len(slot[].f64[_F64_RINV])) + " words for " + String(n) + " free of " + String(p)
+                    + " parameters")
+    var decrement = Float64(0.0)
+    for a in range(n):  # small-loop(the free estimates, n <= 30)
+        for b in range(n):  # small-loop(the free estimates)
+            decrement = decrement + identical_mul64(
+                identical_mul64(made.grad[made.free[a]], slot[].f64[_F64_RINV][a * n + b]), made.grad[made.free[b]])
+    var measured: List[Float64] = [decrement, made.bound]
+    swap(slot[].data_f32[_D32_GRADIENT], made.gradient)
+    swap(slot[].data_f32[_D32_MIXED], made.mixed)
+    swap(slot[].data_f64[_D64_DECREMENT], measured)
+
+
+def _data_export(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
+    """One of the attributes a gradient through the fit reads (the note above NLME_BLOCK_DATA_GRADIENT), by name: a view
+    of words the state keeps, made at this read if it is the first."""
+    if k == NLME_BLOCK_SPEC_CODES:
+        _data_codes(slot)
+        call[].dst = MemberMatrix(Int(slot[].data_f64[_D64_CODES].unsafe_ptr()), 1, NLME_SPEC_CODES, MEMBER_I64)
+    else:
+        var name = String("ofv_data_gradient_")
+        if k == NLME_BLOCK_DATA_MIXED:
+            name = String("ofv_mixed_derivative_")
+        elif k == NLME_BLOCK_DATA_DECREMENT:
+            name = String("ofv_newton_decrement_")
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            _data_made[NlmeHostColumn](slot, name)
+        else:
+            _data_made[NlmeDeviceColumn](slot, name)
+        if k == NLME_BLOCK_DATA_GRADIENT:
+            call[].dst = _view32(slot[].data_f32[_D32_GRADIENT], 1)
+        elif k == NLME_BLOCK_DATA_MIXED:
+            call[].dst = _view32(slot[].data_f32[_D32_MIXED], len(slot[].data_f32[_D32_MIXED]) // max(1, slot[].records.n_rec))
+        else:
+            call[].dst = _view64(slot[].data_f64[_D64_DECREMENT], 1)
+    call[].block = MEMBER_BLOCK_FAMILY + k
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     var named = call[].block - MEMBER_BLOCK_FAMILY
@@ -716,8 +871,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if not slot[].fitted:
         raise Error(_NOT_FITTED)
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and named == NLME_BLOCK_OFV_HINV:
-        _ofv_hinv_export(slot, call)  # lane w1116c: one compare on every other export
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and named >= NLME_BLOCK_OFV_HINV and named < NLME_BLOCK_DATA_END:
+        # lane w1116c, lane w1120c: the blocks made at a first read, by name; one compare on every other export (two
+        # for a block numbered above them)
+        if named == NLME_BLOCK_OFV_HINV:
+            _ofv_hinv_export(slot, call)
+        else:
+            _data_export(slot, call, named)
         return
     var block = _block_of(call)
     if block == MEMBER_BLOCK_SCALARS:
@@ -761,6 +921,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].message = List[Float64](length=1, fill=0.0)
         slot[].phi = List[Float64]()
         slot[].saem = nlme_is_saem(slot[].words)
+        # lane w1120c: a loaded state holds no records of a fit and nothing made of them
+        slot[].records = NlmeRecords()
+        slot[].data_f32 = List[List[Float32]]()
+        slot[].data_f64 = List[List[Float64]]()
     var block = call[].block
     var empty = call[].x.rows == 0 or call[].x.cols == 0
     var count = call[].x.rows * call[].x.cols

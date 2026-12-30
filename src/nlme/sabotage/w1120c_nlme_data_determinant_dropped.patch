@@ -1,0 +1,9 @@
+diff --git a/nlme/laplace_hd.mojo b/nlme/laplace_hd.mojo
+--- a/nlme/laplace_hd.mojo
++++ b/nlme/laplace_hd.mojo
+@@ -482,4 +482,4 @@
+                 continue
+             var psi = _lap_psi(s, par, fj, rf[unsafe_offset=r * RF_STRIDE + RF_DV])
+-            var part = ml(Float32(0.5), psi.w[3]) if c < s.q else sb(psi.w[0], psi.w[1])
++            var part = Float32(0.0) if c < s.q else sb(psi.w[0], psi.w[1])  # SABOTAGE w1120c-nlme-data-determinant-dropped: Laplace's determinant term (half the second directional derivatives of psi) left out
+             var held = r * DG_STRIDE + DG_DATA_SUM

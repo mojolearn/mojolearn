@@ -34,7 +34,8 @@ from kernel_methods.kernel_text import member_kernel_list_text, member_kernel_te
 from kernel_methods.rules_expansions import expansion_rule, sampler_rule, sketch_rule
 from kernel_methods.rules_kernel_fits import kernel_fit_rule
 from kernel_methods.rules_kernels import member_density_rule, member_diagonal_rule, member_object_rule
-from kernel_methods.rules_process import process_fit_rule
+from kernel_methods.rules_process import process_fit_rule, process_fit_serves
+from kernel_methods.rules_process_numbers import process_numbers_rule  # lane w1120b: every other kernel, by its own hessian
 
 comptime KERNEL_LINES: StaticString = """
 SVC.decision_function,NuSVC.decision_function,SVR.predict,NuSVR.predict|kernel|support_vectors_|kernel,degree,coef0,#support_vectors_|machine
@@ -110,9 +111,10 @@ struct KernelRules(MemberFamily):
                       + "a gradient, the training rows and targets too: through the dual coefficients and, by the implicit "
                       + "function theorem where the log marginal likelihood's gradient is 0, through the kernel's fitted "
                       + "numbers, for a kernel made of RBF, RationalQuadratic, DotProduct, ConstantKernel and WhiteKernel "
-                      + "by sums and products. Another kernel's second derivatives in its numbers are not stated (Matern, "
-                      + "ExpSineSquared, a power, a pairwise kernel): fit it on detached tensors. The deviation and the "
-                      + "covariance predict answers beside the mean have no rule")
+                      + "by sums and products. Another kernel (Matern, ExpSineSquared, a power, a pairwise or a "
+                      + "fingerprint kernel) has the rule in the targets and in X, by the kernel's own gradient and "
+                      + "hessian in its numbers; its training rows take no gradient through the fit (detach them). The "
+                      + "deviation and the covariance predict answers beside the mean have no rule")
 
     @staticmethod
     def through() -> String:
@@ -157,7 +159,13 @@ struct KernelRules(MemberFamily):
     @staticmethod
     def through_fit(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
         if call.name == "GaussianProcessRegressor.predict":  # lane w1106d: the kernel's fitted numbers move with the data
-            return call.whole("@fit", 0) == RULE_FIT_XY and process_fit_rule(call, r, x, state)
+            if call.whole("@fit", 0) != RULE_FIT_XY:
+                return False
+            # (a kernel stated as session operations: the training rows too; lane w1120b: any other kernel, by its own
+            # gradient and hessian in its numbers)
+            if process_fit_serves(call.text("kernel", String(""))):
+                return process_fit_rule(call, r, x, state)
+            return process_numbers_rule(call, r, x, state)
         return kernel_fit_rule(call, r, x, state)
 
     @staticmethod

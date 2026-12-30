@@ -63,7 +63,9 @@ kind, never the call blocks +13 / +14):
   (1 x q (q + 1) / 2)  +12 groups_ (the sorted labels in their own dtype: 1 x groups float64 or int64, or the TEXT
   classes 1 x their byte count, U8)  +13 conf_int (p x 2, the last call)  +14 predict (1 x rows, the last call)
   +20 cov_type code (1 x 1, GEE)  +21 method code (1 x 1: 0 REML, 1 ML; MixedLM)  +23 model (1 x (1 + NEW words):
-  the kind, then the NEW words; built at its read, not in the BY_INDEX walk).
+  the kind, then the NEW words; built at its read, not in the BY_INDEX walk)  +36 design_ (n x p)  +37 design_re_
+  (n x q)  +38 group_codes_ (1 x n)  +39 spec_codes_ (1 x 5, int64 words): the rows the fit read and which equations it
+  solved, made at their first read (`_fit_rows`), not in the BY_INDEX walk.
 
 LIFETIME: the state owns every word (its NEW words hold the data; the fit's outputs are its lists): nothing points
 into a caller buffer after a call. THE GIL: MEMBER_GIL_FREE (the doors release the GIL around the same entry calls;
@@ -276,7 +278,18 @@ comptime MM_B_FIT_WORDS = 33
 #: made at its first read (`_lmm_slope`, `_glmm_curvature`), never by the fit, walked or saved
 comptime MM_B_OBJ_GRADIENT = 34
 comptime MM_B_OBJ_HESSIAN = 35
-comptime MM_BLOCKS = 36
+#: lane w1120b: THE ROWS THE FIT READ, for a rule that states the fit's estimating equations (mixedmodels/rules_fit.mojo):
+#: `design_` (exog, n x p), `design_re_` (MixedLM, MixedGLM: exog_re, or the column of ones a model without one takes,
+#: n x q), `group_codes_` (1 x n: each row's group as its place among the sorted labels groups_) and `spec_codes_`
+#: (1 x 5 whole numbers, int64 words: the family's code, the working correlation's, 1 for a REML fit, what the fit had
+#: that the plain equations do not state (`_fit_rows` says which bit is what), and the dependence estimator's ddof).
+#: Made together at the first read of any of them (`_fit_rows`), never by the fit, walked or saved
+comptime MM_B_DESIGN = 36
+comptime MM_B_DESIGN_RE = 37
+comptime MM_B_GROUP_CODES = 38
+comptime MM_B_SPEC_CODES = 39
+comptime MM_SPEC_CODES = 5
+comptime MM_BLOCKS = 40
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -340,7 +353,8 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
 # MixedMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's lists are freed after the unlock). V2: the store became MemberStoreTable[MixedMemberSlot] (generation / live
 # moved from the slot to the store's cell). V3: the slot gained `notices`; name and version moved together each time.
-comptime _STORE = MemberStore[MixedMemberSlot, "MojolearnMixedModelsMemberStoreV4", 4, "mixed-models", _CHUNK, _INDEX_SPAN]
+# V5 (lane w1120b): a slot's lists hold MM_BLOCKS = 40 blocks (four more: the rows the fit read, `_fit_rows`).
+comptime _STORE = MemberStore[MixedMemberSlot, "MojolearnMixedModelsMemberStoreV5", 5, "mixed-models", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[MixedMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1597,6 +1611,122 @@ def _glmm_curvature(slot: _SlotPtr, call: _CallPtr) raises:
 # ---------------------------------------------------------------- the result's methods
 
 
+#: `spec_codes_` word 3: what the fit had that the plain estimating equations do not state, a bit each
+comptime MM_SPEC_WEIGHTS = 1       # GEE: weights; MixedLM: exog_vc (variance components)
+comptime MM_SPEC_CONSTRAINT = 2    # GEE: a constraint; MixedLM: a parameter `free` holds, or a penalty
+comptime MM_SPEC_STRUCTURE = 4     # GEE: a working correlation that is not Independence, Exchangeable or Autoregressive
+comptime MM_SPEC_SCALE = 8         # GEE: a stated scale
+comptime MM_SPEC_TIME = 16         # GEE: time (the rows of a group are then taken in time's order)
+comptime MM_SPEC_OFFSET = 32       # GEE: an offset
+comptime MM_SPEC_EXPOSURE = 64     # GEE: an exposure
+comptime MM_SPEC_UNKNOWN = 128     # the settings of the fit are not kept (a model loaded from its file)
+
+
+def _fit_rows(slot: _SlotPtr) raises:
+    """`design_`, `design_re_`, `group_codes_` and `spec_codes_` (lane w1120b; the blocks' note above): the rows the fit
+    read, as it read them, and which estimating equations it solved. MADE TOGETHER AT THE FIRST READ of any of them
+    after a fit or a load, from the state's own NEW words (the data are the model's), kept until the next fit or
+    import; a caller who never reads them pays nothing, and the fit computes nothing for them. One copy of the
+    model's words (a lent array's elements are read once, into words the state owns: `_owned_words`), one copy of each
+    array out of them, and one run of the label encoder over the n group labels (across the host's cores inside): the
+    encoder's codes are the fit's own, by the same call. SERIAL here: the copies, whole-array data movement once per
+    state."""
+    if slot[].cols[MM_B_SPEC_CODES] != 0:
+        return
+    var kind = slot[].kind
+    var who = _kind_name(kind)
+    var own = _owned_words(slot[].params, kind)
+    var arr = _arrays(own, kind)
+    var ya = arr[MM_A_ENDOG]
+    var xa = arr[MM_A_EXOG]
+    if not ya.given or not xa.given or xa.cols < 1 or xa.rows != ya.rows or ya.rows < 1:
+        raise Error("AttributeError: " + who + ": design_ needs the model's endog and exog")
+    var n = ya.rows
+    var p = xa.cols
+    var design = List[Float64](capacity=n * p)
+    for k in range(n * p):  # data movement: the design's elements, once per state
+        design.append(own[xa.start + k])
+    var za = arr[MM_A_EXOG_RE]
+    var q = 1
+    if kind != MM_KIND_GEE and za.given:
+        if za.rows != n or za.cols < 1:
+            raise Error("AttributeError: " + who + ": design_re_ needs an exog_re of one row for each endog value")
+        q = za.cols
+    var random = List[Float64](capacity=n * q)
+    if kind != MM_KIND_GEE:
+        if za.given:
+            for k in range(n * q):  # data movement: the random design's elements, once per state
+                random.append(own[za.start + k])
+        else:
+            for _ in range(n):  # data movement: statsmodels' random intercept, a column of ones
+                random.append(1.0)
+    var groups = _groups(own, arr[MM_A_GROUPS], n, who)
+    var codes = List[Float64](capacity=n)
+    for j in range(n):  # data movement: each row's group code, once per state
+        codes.append(Float64(Int(groups.codes[j])))
+    var family = MM_FAMILY_GAUSSIAN
+    var cov = 0
+    var reml = 0
+    var other = 0
+    var ddof = p
+    var kept = slot[].cols[MM_B_FIT_WORDS]
+    if kind == MM_KIND_GEE:
+        family = Int(own[MM_W_FAMILY])
+        cov = Int(own[MM_W_COV])
+        if arr[MM_A_WEIGHTS].given:
+            other |= MM_SPEC_WEIGHTS
+        if arr[MM_A_CONSTRAINT].given:
+            other |= MM_SPEC_CONSTRAINT
+        if cov != MM_COV_INDEPENDENCE and cov != MM_COV_EXCHANGEABLE and cov != MM_COV_AR1:
+            other |= MM_SPEC_STRUCTURE
+        if kept != 2:
+            other |= MM_SPEC_UNKNOWN
+        else:
+            ddof = Int(slot[].blocks[MM_B_FIT_WORDS][0])
+            if Int(slot[].blocks[MM_B_FIT_WORDS][1]) != GEE_SCALE_DEFAULT:
+                other |= MM_SPEC_SCALE
+        if arr[MM_A_TIME].given:
+            other |= MM_SPEC_TIME
+        if arr[MM_A_OFFSET].given:
+            other |= MM_SPEC_OFFSET
+        if arr[MM_A_EXPOSURE].given:
+            other |= MM_SPEC_EXPOSURE
+    elif kind == MM_KIND_MIXEDLM:
+        reml = 1 if slot[].scalars[MM_S_REML] != 0.0 else 0
+        if arr[MM_A_VC].given:
+            other |= MM_SPEC_WEIGHTS
+        if kept < 2:
+            other |= MM_SPEC_UNKNOWN
+        elif slot[].blocks[MM_B_FIT_WORDS][0] != 0.0:
+            # the general fit keeps [1, cov_pen, free (the parameters), fe_pen (p)]: with every parameter free and no
+            # penalty its equations are the plain model's
+            ref words = slot[].blocks[MM_B_FIT_WORDS]
+            if words[1] != 0.0:
+                other |= MM_SPEC_CONSTRAINT
+            for k in range(2, kept - p):  # small-loop(the parameters `free` names)
+                if words[k] == 0.0:
+                    other |= MM_SPEC_CONSTRAINT
+            for k in range(max(kept - p, 2), kept):  # small-loop(the coefficients' penalties)
+                if words[k] != 0.0:
+                    other |= MM_SPEC_CONSTRAINT
+    else:
+        family = Int(own[MM_W_FAMILY])
+    _ = len(own)  # (the arrays above were read out of these words, the labels through their address)
+    _set(slot, MM_B_DESIGN, design^, n, p)
+    if kind != MM_KIND_GEE:
+        _set(slot, MM_B_DESIGN_RE, random^, n, q)
+    _set(slot, MM_B_GROUP_CODES, codes^, 1, n)
+    var spec: List[Float64] = [
+        bitcast[DType.float64](UInt64(family)), bitcast[DType.float64](UInt64(cov)),
+        bitcast[DType.float64](UInt64(reml)), bitcast[DType.float64](UInt64(other)),
+        bitcast[DType.float64](UInt64(ddof)),
+    ]
+    slot[].blocks[MM_B_SPEC_CODES] = spec^
+    slot[].rows[MM_B_SPEC_CODES] = 1
+    slot[].cols[MM_B_SPEC_CODES] = MM_SPEC_CODES
+    slot[].dtypes[MM_B_SPEC_CODES] = MEMBER_I64  # (whole numbers, as groups_ holds integer labels: their int64 words)
+
+
 def _fitted_check(slot: _SlotPtr) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _kind_name(slot[].kind) + " is not fitted yet: call fit first")
@@ -1854,6 +1984,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             known = True
         if (k == MM_B_OBJ_GRADIENT or k == MM_B_OBJ_HESSIAN) and slot[].kind == MM_KIND_MIXEDGLM:
             _glmm_curvature(slot, call)  # lane w1116: made at the first read of either
+            known = True
+        if (k == MM_B_DESIGN or k == MM_B_GROUP_CODES or k == MM_B_SPEC_CODES
+                or (k == MM_B_DESIGN_RE and slot[].kind != MM_KIND_GEE)):
+            _fit_rows(slot)  # lane w1120b: made at the first read of any of them
             known = True
         if not known or k < 0 or k >= MM_BLOCKS:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))

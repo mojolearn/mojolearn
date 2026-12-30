@@ -24,6 +24,10 @@ def nlme_device_fit[K: Int, L: Int, X: Bool = False](var rec: NlmeRecords, req: 
     var n_sub = rec.n_sub
     var be = NlmeDevice[K, L, X](req.spec.copy(), req.fs.copy(), rec^, req.sh.q, req.sh.p)
     var res = nlme_fit_on(be, req, n_sub)
+    # the records back from the backend, and in the X variant the subjects' IDs it kept beside them (moves)
+    swap(res.records, be.h_rec)
+    comptime if X:
+        swap(res.records.sub_id, be.h_ids)
     _ = be^
     return res^
 

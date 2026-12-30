@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_prophet.mojo b/tsa/rules_prophet.mojo
+--- a/tsa/rules_prophet.mojo
++++ b/tsa/rules_prophet.mojo
+@@ -177,3 +177,3 @@
+         var pull_size = s.p.abs(by_rest)
+-        var edge = s.p.number(pull_size, _EDGE / tau)
++        var edge = s.p.number(pull_size, Float32(0))  # SABOTAGE w1120d-prophet-corner-freed: no changepoint is held at the prior's corner
+         var cornered = s.p.compare(RULE_LT, pull_size, edge)       # (series, changes): 1.0 at a held one

@@ -1,0 +1,8 @@
+diff --git a/nlme/passes.mojo b/nlme/passes.mojo
+--- a/nlme/passes.mojo
++++ b/nlme/passes.mojo
+@@ -1246,3 +1246,3 @@
+             for a in range(s.q):
+-                x = sb(x, ml(kept[unsafe_offset=T_G + a], des[a]))
++                x = sb(x, ml(Float32(0.0), des[a]))  # SABOTAGE w1120d-nlme-fo-tangent-mode-held: the move of the subject's inner minimiser left out
+             x = sb(x, ml(kept[unsafe_offset=T_E], ml(kept[unsafe_offset=T_VD], iv)))

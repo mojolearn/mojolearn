@@ -1,0 +1,8 @@
+diff --git a/mixedmodels/rules_fit_glmm.mojo b/mixedmodels/rules_fit_glmm.mojo
+--- a/mixedmodels/rules_fit_glmm.mojo
++++ b/mixedmodels/rules_fit_glmm.mojo
+@@ -169,3 +169,3 @@
+-    var value = s.p.add(s.p.scale(mixed_sum(s, negll), Float32(2)), mixed_sum(s, by_group))
++    var value = s.p.add(mixed_sum(s, negll), mixed_sum(s, by_group))  # SABOTAGE w1120b-glmm-likelihood-halved: the rows' terms once, not twice
+     var by_fit: List[Int] = [free]
+     var gradient = rule_pull(s, value, one, by_fit)[0]

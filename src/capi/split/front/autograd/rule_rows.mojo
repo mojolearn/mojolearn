@@ -110,6 +110,7 @@ def _holds_rules(unit: Int) -> Bool:
       stats                     the covariances', the variogram's, the causal learners', MixedLM's (covariance/rule_rows_estimators.mojo)
       random                    the copulas' (mcrisk/rule_rows_copulas.mojo)
       survival                  the survival fitters' and ComBat's (survival/rule_rows_hazards.mojo)
+      pharma                    the nonlinear mixed-effects fits' (nlme/rule_rows_nlme.mojo)
       meta                      the selectors over an estimator (ensemble/rule_rows_selectors.mojo)
       image                     PatchExtractor's (image/rule_rows_extractors.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS

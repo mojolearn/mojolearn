@@ -1,8 +1,8 @@
-diff --git a/mixedmodels/rules_mean.mojo b/mixedmodels/rules_mean.mojo
---- a/mixedmodels/rules_mean.mojo
-+++ b/mixedmodels/rules_mean.mojo
-@@ -446,3 +446,3 @@
-     if exposure >= 0:
--        made = s.p.add(made, s.log(s.p.line(exposure)))
-+        made = s.p.add(made, s.p.line(exposure))  # SABOTAGE w1106f-exposure-as-offset (lane w1106f)
-     return made
+diff --git a/mixedmodels/rules_fit_kit.mojo b/mixedmodels/rules_fit_kit.mojo
+--- a/mixedmodels/rules_fit_kit.mojo
++++ b/mixedmodels/rules_fit_kit.mojo
+@@ -288,3 +288,3 @@
+-        var logged = s.log(s.p.reshape(exposure, [count, 1]))
++        var logged = s.p.reshape(exposure, [count, 1])  # SABOTAGE w1106f-exposure-as-offset (lane w1106f; the statement moved here, lane w1120b)
+         line = s.p.add(line, logged)
+     return mixed_mean(s, line, rows.family)

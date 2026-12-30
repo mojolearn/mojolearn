@@ -1,0 +1,9 @@
+diff --git a/nlme/rule_rows_nlme.mojo b/nlme/rule_rows_nlme.mojo
+--- a/nlme/rule_rows_nlme.mojo
++++ b/nlme/rule_rows_nlme.mojo
+@@ -224,4 +224,4 @@
+     var turned = r.backward.transpose(mixed)               # (n, P)
+     var along = r.backward.matmul(turned, lam)             # (n, 1): M' H^-1 b
+-    var less = r.backward.scale(along, Float32(-1))
++    var less = r.backward.scale(along, Float32(1))  # SABOTAGE w1120c-nlme-rule-path-sign: the product added where the rule takes it away
+     var back = r.backward.reshape(less, call.in_shapes[y_in].dims())
