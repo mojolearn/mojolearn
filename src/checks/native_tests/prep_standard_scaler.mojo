@@ -4,7 +4,7 @@
 """StandardScaler fit, transform and inverse_transform against NumPy's statistics (lane py2mojo-A, 2026-11-22;
 ported from checks/standard_scaler_smoke.py, the numeric half of its `main`).
 
-The StandardScaler member (core/scaler_member.mojo) runs on the host column's scaler kernels and x_prep transport
+The StandardScaler member (preprocessing/scaler_member.mojo) runs on the host column's scaler kernels and x_prep transport
 (checks/native_tests/py2mojo_host_members.mojo `HostMember`), with the parameter words the public UNPACK writes
 ([kind 0, with_mean, with_std, 0, 0, identical]). The inputs are the original's four cases, stored in
 `fixtures/prep_scalers/` with NumPy's float64 mean and variance (tools/py2mojo_native_fixtures_b1.py):

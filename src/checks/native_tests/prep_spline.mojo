@@ -5,7 +5,7 @@
 handle_missing='zeros' (lane py2mojo-A, 2026-11-22; ported from python/mojolearn/tests/test_x_prep_spline.py
 `test_spline` and `test_spline_options`, their numeric part).
 
-The SplineTransformer member (core/prep_member.mojo kind 9: the encode door's typed stages of
+The SplineTransformer member (x_prep/prep_member.mojo kind 9: the encode door's typed stages of
 bindings/prep_encode_spline_run.mojo) runs over the host column's x_prep transport
 (checks/native_tests/py2mojo_host_members.mojo `HostMember`) with the words `_spline_admit` writes ([9, degree, knots
 0 given / 1 quantile / 2 uniform, n_knots, extrapolation 0 constant / 1 continue / 2 linear / 3 periodic, 0,

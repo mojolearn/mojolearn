@@ -10,7 +10,7 @@ door's own x_prep programs (bindings/prep_stateless_native_door.mojo
 `_variance_fit`: x_prep/prep_stateless_native_run.mojo `_variance_program`,
 column statistics, var_ptp, the binary64 key and compare; `_select_gather_run`:
 one gather_cols stage) through the typed RUN of the x_prep transport
-(core/prep_member.mojo `_execute`, bindings/x_prep_native_owner_run.mojo
+(x_prep/prep_member.mojo `_execute`, bindings/x_prep_native_owner_run.mojo
 `xprep_execute`) over the transport entry of the `DeviceRoute` it is handed
 (`second`), with the same arena layout and input records, so no bit moves.
 No kernel is touched. No score, no inverse_transform.
@@ -18,7 +18,7 @@ SelectKBest runs the encode door's typed score programs
 (bindings/prep_encode_select_run.mojo `score_classif_stage` /
 `score_pearson_stage` and `score_topk_stage` in the same program, door
 bindings/prep_encode_native_door.mojo `_select_fit`) on an `EncProgram`
-through core/prep_member.mojo `_enc_run` (owner 0 X, owner 1 y), then the
+through x_prep/prep_member.mojo `_enc_run` (owner 0 X, owner 1 y), then the
 same gather_cols transform as VarianceThreshold. mutual_info_classif /
 mutual_info_regression (lane mf-ens6) run the select door's typed scoring
 program (bindings/prep_select_run.mojo `mi_class_count_stage`, `mi_stage`, door
@@ -74,7 +74,7 @@ a route that puts X, gathers rows on the device and has device scratch,
 the WHOLE X; the whole X is put (or found resident in the caller's scope,
 THE PIN RULE: `call.pin_kept` written when the scope's cache takes the pin)
 and the fold taken on the device, exactly the Prep member's record rule
-(core/prep_member.mojo `_x_record`; on any other route the same call
+(x_prep/prep_member.mojo `_x_record`; on any other route the same call
 gathers the fold on the host). SelectKBest's `y` is then the whole X's
 target and the fold's words are taken on the host (n words, row tasks). The transform width is the kept column count: known
 after the fit only (OUTPUTS before a state refuses in words).
@@ -510,7 +510,7 @@ def _gathers(flags: Int) -> Bool:
     """THE RESIDENT ROUTE (lane vdf-scope-neural): the route puts X on the
     device, gathers a fold's rows there (`x_prep_dev_take_rows`) and runs the
     range runner with device scratch: the Prep member's device record rule
-    (core/prep_member.mojo `_x_record`). Only there does the kind answer
+    (x_prep/prep_member.mojo `_x_record`). Only there does the kind answer
     MEMBER_CAN_ROW_INDEX and MEMBER_CAN_SCOPE (read once per call from the
     route words the caller's UNPACK wrote)."""
     return ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
@@ -519,13 +519,13 @@ def _gathers(flags: Int) -> Bool:
 
 def _whole(call: _Call, estimator: String) raises:
     # Every column; a row index is the fold's rows of the WHOLE X
-    # (core/prep_member.mojo `_whole`: a dense host int32 / int64 vector).
+    # (x_prep/prep_member.mojo `_whole`: a dense host int32 / int64 vector).
     prep_whole(call, estimator)
 
 
 def _rows_only(call: _Call, estimator: String) raises:
     # `_whole`'s row index rule when `call.column_index` holds SELECT_COLUMNS_GIVEN's kept columns (not a column
-    # selection of X): the same check as core/prep_member.mojo `_whole`, in its words.
+    # selection of X): the same check as x_prep/prep_member.mojo `_whole`, in its words.
     var index = call[].row_index
     if index.rows > 0 and not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
                                and index.dense_host(index.dtype)):
@@ -624,7 +624,7 @@ def _fit_variance(slot: _Slot, call: _Call) raises:
     MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(limit_words.unsafe_ptr()))[] = bitcast[DType.uint64](threshold)
     var inputs = List[XprepRunInput](capacity=2)
     # X: resident in the caller's scope / the fold taken on the device on a
-    # gathering route, else as before (core/prep_member.mojo `_x_record`).
+    # gathering route, else as before (x_prep/prep_member.mojo `_x_record`).
     var held = PrepXHeld()
     inputs.append(prep_x_record(call, 0, n * d, held, False, _gathers(flags)))
     inputs.append(XprepRunInput(limit, 2, Int(limit_words.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
