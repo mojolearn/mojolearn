@@ -32,6 +32,10 @@ comptime DOP_DR_GIVEN = 12
 comptime DOP_X_IMPUTE_GIVEN = 13
 comptime DOP_GIVEN_EFFECT = 14
 comptime DOP_GIVEN_BOOT = 15
+#: a fit's arrays in slots (causal/device_there.mojo)
+comptime DOP_ARM_CODES = 16
+comptime DOP_ARMS_DESIGN = 17
+comptime DOP_WEIGHTS = 18
 
 #: DOP_IPW's `given` word when its p names the n x 2 float32 probabilities of a classifier (causal/given_models.mojo), a host
 #: address or a hand-off slot's word; 1: p is the n float64 scores

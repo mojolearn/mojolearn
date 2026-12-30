@@ -41,7 +41,9 @@ from causal.device_fold import cf_grid, CF_TPB, dev_sums, dev_prefix, dev_iscan
 from causal.request import (
     WordReader, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_IPW, DOP_CURVE, DOP_SCORE, DOP_MATCH, DOP_DR, DOP_X_IMPUTE,
     DOP_EFFECT, DOP_BOOT, DOP_DR_GIVEN, DOP_X_IMPUTE_GIVEN, DOP_GIVEN_EFFECT, DOP_GIVEN_BOOT, IPW_GIVEN_ANSWERS,
+    DOP_ARM_CODES, DOP_ARMS_DESIGN, DOP_WEIGHTS,
 )
+from causal.device_there import mask_down, op_arm_codes, op_arms_design, op_weights
 from causal.device_match import run_match
 from causal.device_dr import op_boot, op_dr, op_x_impute, op_effect
 from causal.device_given import dev_given_treated, op_dr_given, op_given_boot, op_given_effect, op_x_impute_given
@@ -93,7 +95,8 @@ def upi(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int6
     )
 
 
-from core.array_copy_device import array_down as down64, array_down as downi
+from core.array_copy_device import array_down as downi
+from causal.device_there import answer_down as down64
 
 
 
@@ -766,7 +769,10 @@ def op_ipw(ctx: DeviceContext, mut r: WordReader) raises:
     down64(ctx, e, 0, n, out_e)
     down64(ctx, w, 0, n, out_w)
     if has_keep:
-        down8(ctx, mask, n, out_mask)
+        if out_mask < 0:
+            mask_down(ctx, mask, n, out_mask)
+        else:
+            down8(ctx, mask, n, out_mask)
         downi(ctx, lens, 1, 1, out_trim)
         down64(ctx, bounds, 0, 2, out_trim + 8)
     down64(ctx, st, 0, IS_COUNT, out_st)
@@ -1050,5 +1056,11 @@ def run_device(address: Int, count: Int) raises:
         op_given_effect(ctx, reader)
     elif op == DOP_GIVEN_BOOT:
         op_given_boot(ctx, reader)
+    elif op == DOP_ARM_CODES:
+        op_arm_codes(ctx, reader)
+    elif op == DOP_ARMS_DESIGN:
+        op_arms_design(ctx, reader)
+    elif op == DOP_WEIGHTS:
+        op_weights(ctx, reader)
     else:
         raise Error("RuntimeError: unknown causal device request " + String(op))
