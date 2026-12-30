@@ -504,12 +504,14 @@ def _small_digits(v: UInt64) -> List[UInt8]:
     return _big_digits(_big_of(v))
 
 
-def _reads_back[SINGLE: Bool](digits: List[UInt8], unit: Int, magnitude: Float64) -> Bool:
-    """Whether digits * 10**unit is read as `magnitude`: as a float64, or (SINGLE) as the float32 it holds. The float32 is
-    the nearest to the float64 the digits are read as; the two roundings differ from one only for a decimal within half a
-    float64 ulp of the middle of two float32s and not on it."""
+def _reads_back[SINGLE: Bool, HALF: Bool = False](digits: List[UInt8], unit: Int, magnitude: Float64) -> Bool:
+    """Whether digits * 10**unit is read as `magnitude`: as a float64, or (SINGLE) as the float32, (HALF) as the float16 it
+    holds. The float32 is the nearest to the float64 the digits are read as; the two roundings differ from one only for a
+    decimal within half a float64 ulp of the middle of two float32s and not on it."""
     var back = _decimal_binary64(digits, 0, len(digits), unit)
-    comptime if SINGLE:
+    comptime if HALF:
+        return back.cast[DType.float16]() == magnitude.cast[DType.float16]()
+    elif SINGLE:
         return back.cast[DType.float32]() == magnitude.cast[DType.float32]()
     else:
         return _same_bits(back, magnitude)
@@ -601,16 +603,18 @@ def _short_digits[SINGLE: Bool](magnitude: Float64, mut decpt: Int, mut digits: 
     return False
 
 
-def _shortest_digits[SINGLE: Bool = False](magnitude: Float64, mut decpt: Int) -> List[UInt8]:
+def _shortest_digits[SINGLE: Bool = False, HALF: Bool = False](magnitude: Float64, mut decpt: Int) -> List[UInt8]:
     """The shortest decimal digits that read back (correctly rounded) as `magnitude`, and of those the nearest to it
     (CPython's repr, David Gay's mode 0), no trailing zero; value 0.DIGITS * 10**decpt. For k = 1 .. 17 significant
     digits the two candidates are the k-digit truncation of the exact value and the next k-digit number above it;
     each is converted back exactly. The first k with a candidate that converts back wins; when both do, the nearer
     (a tie: the even one). Seventeen digits always read back, so the loop always ends with a result. A value of a middle
-    size takes the short way to the same digits (`_short_digits`)."""
-    var short = List[UInt8]()
-    if _short_digits[SINGLE](magnitude, decpt, short):
-        return short^
+    size takes the short way to the same digits (`_short_digits`); a float16 (HALF: at most five digits) does not, whose
+    small numbers have fewer bits than that way counts on."""
+    comptime if not HALF:
+        var short = List[UInt8]()
+        if _short_digits[SINGLE](magnitude, decpt, short):
+            return short^
     var exact = _float_exact_digits(magnitude, decpt)
     var chosen = List[UInt8]()
     for k in range(1, 18):  # small-loop(at most 17 digit counts of one float)
@@ -635,8 +639,8 @@ def _shortest_digits[SINGLE: Bool = False](magnitude: Float64, mut decpt: Int) -
         var unit = decpt - k  # a candidate P stands for P * 10**unit
         var low_digits = _small_digits(low)
         var high_digits = _small_digits(high)
-        var low_ok = _reads_back[SINGLE](low_digits, unit, magnitude)
-        var high_ok = _reads_back[SINGLE](high_digits, unit, magnitude)
+        var low_ok = _reads_back[SINGLE, HALF](low_digits, unit, magnitude)
+        var high_ok = _reads_back[SINGLE, HALF](high_digits, unit, magnitude)
         if not low_ok and not high_ok:
             continue
         var take_high = high_ok
@@ -694,23 +698,43 @@ def _float_text[SINGLE: Bool](x: Float64) -> String:
     var magnitude = -x if negative else x
     var decpt = 0
     var digits = _shortest_digits[SINGLE](magnitude, decpt)
-    var n = len(digits)
-    var text = String("-") if negative else String("")
     var exponent = decpt <= -4 or decpt > 16
     comptime if SINGLE:
         # NumPy compares the float32 itself with 1e-4, and the one written 0.0001 lies below it: "1e-04"
         exponent = exponent or magnitude < 1e-4
+    return _laid_out(digits, decpt, negative, exponent)
+
+
+def numpy_scalar_text(x: Float64, width: Int, most_fixed: Float64) -> String:
+    """NumPy's scalar notation of a float of `width` bytes (2, 4 or 8), `x` its value widened: the shortest digits that read
+    back as it, d.ddde+XX when the value itself is below 1e-4 or at least `most_fixed` (which NumPy's versions and widths
+    set apart: core/sequence_array_format.mojo, core/native_archive_scalar_text.mojo), else with a point and at least one
+    digit behind it. "nan", "inf", "-inf", "0.0", "-0.0"."""
+    if x != x:
+        return String("nan")
+    if x - x != x - x:
+        return String("inf") if x > 0.0 else String("-inf")
+    var negative = (bitcast[DType.uint64](x) >> UInt64(63)) != UInt64(0)
+    if x == 0.0:
+        return String("-0.0") if negative else String("0.0")
+    var magnitude = -x if negative else x
+    var decpt = 0
+    var digits: List[UInt8]
+    if width == 2:
+        digits = _shortest_digits[False, True](magnitude, decpt)
+    elif width == 4:
+        digits = _shortest_digits[True](magnitude, decpt)
+    else:
+        digits = _shortest_digits[False](magnitude, decpt)
+    return _laid_out(digits, decpt, negative, magnitude < 1e-4 or magnitude >= most_fixed)
+
+
+def _laid_out(digits: List[UInt8], decpt: Int, negative: Bool, exponent: Bool) -> String:
+    """0.DIGITS * 10**decpt with its sign: "d.ddde+XX" (`exponent`), else with a point and a digit or more behind it."""
+    var n = len(digits)
+    var text = String("-") if negative else String("")
     if exponent:
-        var e10 = decpt - 1
-        text += _digit_text(digits, 0, 1)
-        if n > 1:
-            text += "." + _digit_text(digits, 1, n)
-        text += "e-" if e10 < 0 else "e+"
-        var a = -e10 if e10 < 0 else e10
-        if a < 10:
-            text += "0"
-        text += String(a)
-        return text
+        return text + _exponent_text(digits, n, decpt - 1)
     if decpt <= 0:
         text += "0."
         for _ in range(-decpt):  # small-loop(the zeros after the point of one float)
@@ -823,10 +847,10 @@ def schema_float_e(x: Float64, places: Int) -> String:
     return text + _exponent_text(kept, places + 1, decpt - 1)
 
 
-def schema_float_g(x: Float64) -> String:
-    """PYTHON'S format(x, 'g') (precision 6; lane RECONCILE: the GaussianProcessRegressor ridge notice's words,
-    core/member_notice_text.mojo): the exact binary value rounded half to even to 6 significant digits, laid out in
-    exponent form "d.ddddde+XX" (at least two exponent digits) when the decimal exponent is below -4 or at least 6,
+def schema_float_g(x: Float64, precision: Int = 6) -> String:
+    """PYTHON'S format(x, '.<precision>g') (lane RECONCILE: the GaussianProcessRegressor ridge notice's words,
+    core/member_notice_text.mojo): the exact binary value rounded half to even to `precision` significant digits, laid out
+    in exponent form "d.ddddde+XX" (at least two exponent digits) when the decimal exponent is below -4 or at least it,
     else in fixed form, with trailing zeros and a bare point removed ("0.001", "1e-05", "100", "1.23457e+08");
     "nan", "inf", "-inf", "0", "-0". Integer arithmetic only, as `schema_float_fixed`. Once per notice text."""
     if x != x:
@@ -839,11 +863,10 @@ def schema_float_g(x: Float64) -> String:
         return text + "0"
     var magnitude = -x if negative else x
     var decpt = 0
-    var precision = 6
     var kept = _rounded_digits(magnitude, precision, decpt)
     var e10 = decpt - 1
     var n = precision
-    while n > 1 and kept[n - 1] == UInt8(0):  # small-loop(the trailing zeros of six digits)
+    while n > 1 and kept[n - 1] == UInt8(0):  # small-loop(the trailing zeros of those digits)
         n -= 1
     if e10 < -4 or e10 >= precision:
         return text + _exponent_text(kept, n, e10)
