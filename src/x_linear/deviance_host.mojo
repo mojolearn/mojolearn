@@ -25,7 +25,8 @@ def _fold(slots: FP, nb: Int):
 
 def _leaves[family: Int, log_link: Bool](eta: FP, y: FP, w: FP, weighted: Bool, n: Int, nb: Int, power: D64, means: FP,
                                          slots: FP):
-    var tasks = host_predict_task_count_work(nb, 32 * n)
+    # a row's binary64 logarithms and exponentials: none, two, or four and a power's divisions
+    var tasks = host_predict_task_count_work(nb, n * (16 if family == DEV_SQUARE else (256 if family == DEV_POWER else 128)))
     var chunk = host_predict_chunk(nb, tasks)
 
     def task(worker: Int) {imm chunk, imm nb, imm eta, imm y, imm w, imm weighted, imm n, imm power, imm means, imm slots}:
@@ -54,7 +55,7 @@ def deviance_host(x: FP, wb: FP, y: FP, weights: Int, n: Int, d: Int, log_link: 
     var eta = FP(unsafe_from_address=Int(block.unsafe_ptr()))
     var means = eta.unsafe_offset(n)
     var slots = means.unsafe_offset(4 * nb)
-    var tasks = host_predict_task_count_work(n, n * max(d, 1))
+    var tasks = host_predict_task_count_work(n, 2 * n * max(d, 1))
     var chunk = host_predict_chunk(n, tasks)
 
     def rows(worker: Int) {imm chunk, imm n, imm x, imm wb, imm d, imm eta}:
@@ -63,7 +64,7 @@ def deviance_host(x: FP, wb: FP, y: FP, weights: Int, n: Int, d: Int, log_link: 
 
     host_parallelize(rows, tasks)
     var floor = deviance_floor(power)
-    var sum_tasks = host_predict_task_count_work(nb, n)
+    var sum_tasks = host_predict_task_count_work(nb, 8 * n)
     var sum_chunk = host_predict_chunk(nb, sum_tasks)
 
     def centre(worker: Int) {imm sum_chunk, imm nb, imm y, imm w, imm weighted, imm floor, imm n, imm means}:

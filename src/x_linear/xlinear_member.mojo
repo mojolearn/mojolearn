@@ -3531,8 +3531,10 @@ def _coded_there(route: DeviceRoute, codes: MemberMatrix, n: Int, k: Int, output
     if outputs > 1:
         block = member_left_keep(held, member_handoff_new(route, n, outputs))
     var first: List[Int32] = [Int32(0)]
+    var table = List[Float32](length=max(k, 2), fill=Float32(-1))  # one a fit, the class's own word turned
     for t in range(outputs):  # driver-loop: over the classes
-        var table = List[Float32](length=max(k, 2), fill=Float32(-1))
+        if t > 0:
+            table[t - 1] = Float32(-1)
         table[1 if outputs == 1 else t] = Float32(1)
         var column = member_handoff_class_weight_rows(route, codes, table, -1)
         if outputs == 1:
@@ -4409,18 +4411,19 @@ def _logcv_average(mut result: List[Float32], thetas_at: Int, scores: List[Float
 
 
 def _lcv_response(call: _CallP, scorer: XlRidgeScorer, x: Int, block: Int, side: XlScoredSide, d: Int, outputs: Int,
-                  status: Int) raises:
+                  status: Int, mut turned: List[Float32]) raises:
     """What `scorer` reads of the side's rows `x` (host words or a fold X word) under the decision block `block`
     (`outputs` rows of [coef | intercept]) as the side's response, made on the route's column: the class codes, the
-    decision values, or the probabilities (of two classes the second's)."""
+    decision values, or the probabilities (of two classes the second's). `turned`: the caller's words for a negated
+    block, made at its first response and written again at each after."""
     var entry = call[].route.entry.call
-    var turned = List[Float32]()
     var at = block
     if scorer.sign() < 0.0:
         # the first class is the label 1: the decision of the negated coefficients, which is the decision negated, bit
         # for bit (every rounding is symmetric in the sign)
         var words = _F32P(unsafe_from_address=block)
-        turned = List[Float32](length=d + 1, fill=0.0)
+        if len(turned) != d + 1:
+            turned = List[Float32](length=d + 1, fill=0.0)
         for j in range(d + 1):  # small-loop(two classes: the one block of d + 1 words)
             turned[j] = -words[unsafe_offset=j]
         at = Int(turned.unsafe_ptr())
@@ -4466,6 +4469,7 @@ def _lcv_scored(call: _CallP, words: XlSplitWords, thetas: Int, per: Int, scorer
     var weigh_at = _weights_there(call, n, held) if there else call[].weights.data
     var rows = _cv_rows_open(call, codes_at, 1)
     rows.sides = folded^
+    var turned = List[Float32]()  # a negated theta's words (`_lcv_response`), one list a fit
     var failure = String("")
     for s in range(folds):  # driver-loop: over the folds (each its metric runs on this column)
         var n_te = words.test_sizes[s]
@@ -4493,7 +4497,7 @@ def _lcv_scored(call: _CallP, words: XlSplitWords, thetas: Int, per: Int, scorer
             side = XlScoredSide(call[].route, truth_at, 1, False, side_weights, n_te, _lcv_side_cols(scorer, outputs))
             side.open(paired=scorer.second_alone())
             for u in range(per):  # driver-loop: over the fold's Cs and ratios (one metric run each)
-                _lcv_response(call, scorer, x_te, thetas + 4 * (s * per + u) * width, side, d, outputs, 0)
+                _lcv_response(call, scorer, x_te, thetas + 4 * (s * per + u) * width, side, d, outputs, 0, turned)
                 scores[s * per + u] = scorer.score(side, notices)
         except problem:
             failure = String(problem)
@@ -4548,7 +4552,8 @@ def _lcv_score(slot: _SlotP, call: _CallP, weights: Int, block: Int, status: Int
     var failure = String("")
     try:
         side.open(told=len(numbers) > 0, paired=scorer.second_alone())
-        _lcv_response(call, scorer, call[].x.data, block, side, call[].x.cols, slot[].outputs, status)
+        var turned = List[Float32]()
+        _lcv_response(call, scorer, call[].x.data, block, side, call[].x.cols, slot[].outputs, status, turned)
         xl_run_status_refuse(status, estimator)
         value = scorer.score(side, notices) if len(numbers) == 0 else scorer.score_numbers(side, numbers, notices)
     except problem:
@@ -4804,8 +4809,8 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         slot[].cv_scores[to] = scores[s]
         slot[].gap[to] = Float64(result[iters_at + s])
         for c in range(kp):  # driver-loop: over the classes (model structure)
-            for j in range(dof):  # small-loop(one theta's n_dof words)
-                slot[].paths[(c * table_step + to * row_step) * dof + j] = result[thetas_at + s * width + c * (d + 1) + j]
+            unsafe_memcpy(dest=slot[].paths.unsafe_ptr().unsafe_offset((c * table_step + to * row_step) * dof),
+                          src=result.unsafe_ptr().unsafe_offset(thetas_at + s * width + c * (d + 1)), count=dof)
     slot[].cv_folds = folds
     slot[].trained = True
     slot[].fitted = True
