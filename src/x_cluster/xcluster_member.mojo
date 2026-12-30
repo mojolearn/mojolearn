@@ -2619,9 +2619,11 @@ def _som_predict(slot: _Slot, call: _Call) raises:
     var request = FlowsomRequest(call[].x.data, Int(slot[].centers.unsafe_ptr()),
         Int(slot[].importance.unsafe_ptr()) if len(slot[].importance) > 0 else 0,
         Int(slot[].metaclusters.unsafe_ptr()) if flowsom else 0, n, d, m, 1, 1, 1, Int(slot[].words[9]), 0, 0, 0, 0,
-        1, 0, 0, 0, 0, 0, m, 0.0, 0.0, 0.0, 0.0, 0)
+        1, 0, 0, 0, 0, 0, m, 0.0, 0.0, 0.0, 0.0, min(call[].dst.data, 0))
     var result = FlowsomResultSlot()
     FlowsomDriver(call[].route.third.call).run(FLOWSOM_MAP, request, result)
+    if call[].dst.data < 0:
+        return  # (lane w1132b) the entry left the labels in the caller's int32 slot
     if flowsom:
         _copy_i32(call[].dst.data, result.storage[0].meta_labels, n)
     else:
@@ -3188,6 +3190,13 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     _ = host_w^
 
 
+def _entry_reads_word(kind: Int, operation: Int) -> Bool:
+    """The operations of the kinds with an entry of their own (`route.third`) whose X that entry takes as a slot's word."""
+    if kind == _KIND_HARMONY:
+        return operation == MEMBER_OP_FIT
+    return (kind == _KIND_SOM or kind == _KIND_FLOWSOM) and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT)
+
+
 def _codes_there(slot: _Slot, call: _Call) -> Bool:
     """Whether a fold kind's predict leaves its labels in an int32 slot (core/member_abi.mojo MEMBER_DEVICE_DST_CODES; lane
     w1132b): the mixture's and the tree's by their entries, the others where their centers are resident (`_centers_query`).
@@ -3228,8 +3237,11 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
                 fold |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         elif (which == _KIND_SOM or which == _KIND_FLOWSOM) and call[].route.has_third and (
                 member_handoff_route(call[].route)):
-            # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo)
-            fold = MEMBER_DEVICE_X_PREDICT
+            # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo), their
+            # fits too, and a predict's labels stay in an int32 slot (lane w1132b)
+            fold = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_DST_CODES
+        elif which == _KIND_HARMONY and call[].route.has_third and member_handoff_route(call[].route):
+            fold = MEMBER_DEVICE_X_FIT  # (lane w1132b) the embedding, by x_cluster/harmony_device.mojo
         # MEMBER_GIL_FREE, every kind (THE GIL RULE; lane lock-device, 2026-12-09, trace in
         # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state the kinds
         # reach is this store (its lock word), the resident centers registry (x_cluster/resident.mojo, lock word),
@@ -3306,6 +3318,19 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
+    if member_is_handoff(call[].x) and _entry_reads_word(kind, operation) and member_handoff_route(call[].route):
+        # (lane w1132b) the FlowSOM and Harmony entries put the slot's words in a slot of their own ops
+        var saved = member_handoff_fit(call, _name(kind), xcluster_nonfinite_text("X"))
+        try:
+            if kind == _KIND_HARMONY:
+                _harmony_fit(slot, call)
+            elif operation == MEMBER_OP_FIT:
+                _som_fit(slot, call)
+            else:
+                _som_predict(slot, call)
+        finally:
+            saved.restore(call)
+        return 0
     if member_is_handoff(call[].x) and not (_fold_kind(kind) and _fold_operation(kind, operation)
                                             and _fold_ready(call)):
         # THE DEVICE HAND-OFF's fallback for an operation no device form serves (the capability bits are per group:

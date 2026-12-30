@@ -155,17 +155,17 @@ struct SomSlots(Copyable, Movable):
 
 
 def som_train[O: ClusterOps](
-    mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams
+    mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams, x_slot: Int = -1
 ) raises -> SomSlots:
     """The map's training with its variant chosen once per fit: `p.history` nonzero (store_history, lane
-    w530-t11b) runs `_som_train[True]`; 0 the old statements."""
+    w530-t11b) runs `_som_train[True]`; 0 the old statements. `x_slot`: `flowsom_map`'s (lane w1132b)."""
     if p.history != 0:
-        return _som_train[O, True](ops, x, codes0, imp, p)
-    return _som_train[O, False](ops, x, codes0, imp, p)
+        return _som_train[O, True](ops, x, codes0, imp, p, x_slot)
+    return _som_train[O, False](ops, x, codes0, imp, p, x_slot)
 
 
 def _som_train[O: ClusterOps, HIST: Bool](
-    mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams
+    mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams, x_slot: Int
 ) raises -> SomSlots:
     """HIST (store_history): batch training folds each epoch's nearest-code distances (the ones its assignment just
     wrote on the column, in the training's own measure: no extra distance work) into a device buffer, two words an
@@ -176,7 +176,7 @@ def _som_train[O: ClusterOps, HIST: Bool](
     var n = p.n
     var d = p.d
     var m = p.xdim * p.ydim
-    var xs = ops.put(x)
+    var xs = x_slot if x_slot >= 0 else ops.put(x)  # (a slot of these ops, this fit's own: scaled in place below)
     var ws = -1
     if p.has_imp:
         ws = ops.put(imp)
@@ -277,11 +277,11 @@ def _som_train[O: ClusterOps, HIST: Bool](
 
 
 def flowsom_som[O: ClusterOps](
-    mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams
+    mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams, x_slot: Int = -1
 ) raises -> FlowsomResult:
     """SelfOrganizingMap.fit: the trained codes and (with `map`) the rows' codes and distances."""
     var m = p.xdim * p.ydim
-    var s = som_train(ops, x, codes0, imp, p)
+    var s = som_train(ops, x, codes0, imp, p, x_slot)
     var res = FlowsomResult()
     res.radius = s.radius
     if p.map:
@@ -291,14 +291,15 @@ def flowsom_som[O: ClusterOps](
 
 
 def flowsom_fit[O: ClusterOps](
-    mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams, q: MetaParams
+    mut ops: O, x: List[Float32], codes0: List[Float32], imp: List[Float32], p: SomParams, q: MetaParams,
+    x_slot: Int = -1,
 ) raises -> FlowsomResult:
     """FlowSOM.fit: the map (always mapped), the codes' tree and the consensus metaclustering, each row's
     metacluster through its code. The codes and labels stay on the column between the steps."""
     var n = p.n
     var d = p.d
     var m = p.xdim * p.ydim
-    var s = som_train(ops, x, codes0, imp, p)
+    var s = som_train(ops, x, codes0, imp, p, x_slot)
     var res = FlowsomResult()
     res.radius = s.radius
     var parent = ops.zeros_i(m)
@@ -342,11 +343,12 @@ def flowsom_fit[O: ClusterOps](
 
 def flowsom_map[O: ClusterOps](
     mut ops: O, x: List[Float32], codes: List[Float32], imp: List[Float32], meta: List[Int32], n: Int, d: Int,
-    m: Int, distf: Int, has_imp: Bool, has_meta: Bool, x_slot: Int = -1,
+    m: Int, distf: Int, has_imp: Bool, has_meta: Bool, x_slot: Int = -1, labels_word: Int = 0,
 ) raises -> FlowsomResult:
     """predict: each row's nearest code and distance (on the importance-weighted columns, as fitted) and, with
     `has_meta`, its metacluster. `x_slot`: the float slot of `ops` that holds X (the GPU column put it there from the
-    caller's rows or a hand-off slot, lane w833; `x` is then empty), -1 the words of `x`."""
+    caller's rows or a hand-off slot, lane w833; `x` is then empty), -1 the words of `x`.
+    `labels_word` (lane w1132b): below 0, the hand-off slot the answer's int32 labels stay in, and nothing comes home."""
     var xs = x_slot if x_slot >= 0 else ops.put(x)
     var cs = ops.put(codes)
     if has_imp:
@@ -361,6 +363,12 @@ def flowsom_map[O: ClusterOps](
         var mm = ops.put_i(meta)
         var ml = ops.zeros_i(n)
         ops.fs_gather_i(mm, labels, n, ml)
+        if labels_word < 0:
+            ops.emit_i(ml, n, labels_word)
+            return res^
         res.meta_labels = ops.get_i(ml, n)
+    if labels_word < 0:
+        ops.emit_i(labels, n, labels_word)
+        return res^
     ops.get_if(labels, n, dist, n, res.labels, res.dist)
     return res^
