@@ -32,6 +32,7 @@ from core.member_families import MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_ENSEMBL
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d
 from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_MANIFOLD  # lane w1144
+from core.member_families import MEMBER_FAMILY_PREP  # lane w1145: `handed_weights`
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_labels import member_labels_encode, member_labels_indicator, MEMBER_LABELS_ANY_FINITE
@@ -226,11 +227,12 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     shape and whose program tests them finite, nor for the dummies, whose fits test them there, nor for the multi-task and RANSAC
     regressors, whose fits test their length alone; nor for a meta-estimator (lane w1143): it hands its weights on, as
     scikit-learn's do, and what an estimator below does with a negative or an all-zero one is that estimator's, whichever
-    way they came. OneClassSVM's length and sign
+    way they came; nor for KBinsDiscretizer and SplineTransformer (lane w1145), whose member tests them in its own words
+    (x_prep/prep_member.mojo `_weights_check`). OneClassSVM's length and sign
     (cluster/xneighbors_admit.mojo `ocsvm_check_weights`): a negative weight, not a NaN."""
     if (family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_GBDT
             or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DUMMY
-            or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_ENSEMBLE):
+            or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_ENSEMBLE or family == MEMBER_FAMILY_PREP):
         return
     if family == MEMBER_FAMILY_XNEIGHBORS:
         if weights.rows * weights.cols != rows:

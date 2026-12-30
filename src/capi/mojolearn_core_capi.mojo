@@ -476,6 +476,9 @@ from core.nested_covariance import NESTED_COVARIANCE_LATE_KEY  # lane w1037
 from core.nested_start import nested_start_copy, nested_start_of  # lane w1072: `init_`
 from core.nested_start import causal_held_block, causal_held_copy, causal_held_pairs  # lane w1106g: models_ of the learners
 from core.member_families import MEMBER_FAMILY_CAUSAL
+from core.member_families import (  # lane w1145: `_member_reads_inside`, `_strided_in`
+    MEMBER_FAMILY_KERNEL_RIDGE, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_PLS, MEMBER_FAMILY_PREP, MEMBER_FAMILY_STATESPACE,
+)
 from core.nested_covariance_entry import nested_covariance_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
@@ -1237,7 +1240,8 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # (audit w1108a) rows x steps x features, lent to a recurrent network's fit alone (`_member_reads_inside`)
             var lent_steps = own_lend_steps(call.x.data)
             held.keeps = own_lend_keeps(call.x.data)
-            if lent_steps > 0 and family != MEMBER_FAMILY_SEQUENCE:
+            # (lane w1145: or rows x steps x components, the observations of several Kalman filters)
+            if lent_steps > 0 and family != MEMBER_FAMILY_SEQUENCE and family != MEMBER_FAMILY_STATESPACE:
                 raise Error("TypeError: X lent on the device (the session's own record) has three axes, and this estimator reads "
                     + "a matrix there")
             # lane w1090c: sample weights lent beside it (given only where `_member_reads_inside` answered bit 8) are a
@@ -10317,7 +10321,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
     Bit 16 (lane w1132c): float64 words as well as float32 ones. Bit 32: the fit's y though it has no X. Bit 64 alone (lane
     w1143): the arrays of the method's block (core/device_array_rule.mojo `member_array_lent_method`). Bit 128 (lane w1143): an
-    int32 or a float64 matrix X as well, which becomes a slot of float32 rows on the device.
+    int32 or a float64 matrix X as well, which becomes a slot of float32 rows on the device. Bit 256 (lane w1145): the y of a
+    call that is no fit, a second operand.
     Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
@@ -10332,7 +10337,9 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 if (member_host_mask(entry[].plan, entry[].state) & MEMBER_DEVICE_X_FIT) != 0:
                     _put(reads, 64)
                 return CAPI_OK
-            if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted)
+            # (lane w1145: a Kalman filter has no fit, and a stateless preparation class transforms before one)
+            if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted
+                                                          and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_STATESPACE)
                     or entry[].record.pending != 0 or len(entry[].record.devices) > 0):
                 return CAPI_OK
             var host_only = host_only_reason(entry[].plan, op)  # (lane w1132c: refused in words, never brought home in silence)
@@ -10343,7 +10350,9 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS, AffinityPropagation and (lane
             # w1144) HDBSCAN, and by OneClassSVM and KernelPCA (their queries too), whose kinds answer below; the other
             # families' members read its words on the host
+            # (lane w1145: KernelRidge, SVC, NuSVC, SVR, NuSVR too: their own bits say it, kernel_ridge_member.mojo, kernel_svm_member.mojo)
             if (entry[].record.precomputed and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XNEIGHBORS
+                    and family != MEMBER_FAMILY_KERNEL_RIDGE and family != MEMBER_FAMILY_KERNEL_SVM
                     and not (op == MEMBER_OP_FIT and (family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_DENSITY
                                                       or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_HDBSCAN))):
                 return CAPI_OK
@@ -10351,7 +10360,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             # to the member at every operation, or tests it on the device in the admission's words
             # (core/member_host_surface.mojo `member_host_handed_flags`, `member_host_handed_refuse`)
             var alone = (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DECOMPOSITION
-                         or family == MEMBER_FAMILY_XDECOMP)  # (whose inverse_transform reads a slot as the transform does)
+                         or family == MEMBER_FAMILY_XDECOMP  # (whose inverse_transform reads a slot as the transform does)
+                         or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_PREP)  # (lane w1145)
             var mask = member_host_mask(entry[].plan, entry[].state)
             if ((query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)
                     # (lane w1090: a fingerprint's bits are packed on the host; lane w1144: a neighbour estimator's MinMax
@@ -10419,8 +10429,13 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                                 and (mask & MEMBER_X_AS_GIVEN) != 0)
                 # (an accelerated failure time model's X is optional: its intercept alone)
                 var alone_too = y_too and op == MEMBER_OP_FIT and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX)
+                # (lane w1145) bit 256: the second operand of a call that is no fit, by the family's y bit: a PLS pair's y, the
+                # durations of a Cox model's residuals (survival/survival_member.mojo SURV_Q_COX_RESIDUALS, 8). Two compares
+                var operand_too = (mask & MEMBER_DEVICE_Y_FIT) != 0 and not fits and (
+                    (family == MEMBER_FAMILY_PLS and asked == MEMBER_OP_TRANSFORM)
+                    or (family == MEMBER_FAMILY_SURVIVAL and query == 8))
                 _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
-                     | (32 if alone_too else 0))
+                     | (32 if alone_too else 0) | (256 if operand_too else 0))
                 if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0:
                     # (lane w1143) bit 128: an X of int32 or float64 numbers, made float32 rows on the device (`_strided_in`)
                     _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 128)

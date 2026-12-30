@@ -1830,7 +1830,9 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
             or call.y.cols < 1 or call.eval_y.given()
             # (lane w1132c: or a y with no X, lent to a fit that takes none, capi `_member_reads_inside` bit 32)
             or (call.x.home != MEMBER_HOME_HANDOFF and call.x.given()) or record.y_raw or record.index < 0
-            or (e.y_by_param >= 0 and e.family != MEMBER_FAMILY_SELECT)  # (lane w1143: whose score programs read either form)
+            # (lane w1143: but a selector's, whose score programs read either form; lane w1144: and UMAP's, whose labels are
+            # coded and whose numbers are tested below, where they lie)
+            or (e.y_by_param >= 0 and e.family != MEMBER_FAMILY_SELECT and not e.unlabeled)
             # (lane w1132c: a kind that takes a host y as given and answers the y bit too, CoxPHFitter, reads the slot)
             or (record.mask & (MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0):
         return False
@@ -2318,7 +2320,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # target (its y_by_param: target_metric) codes any FINITE float label as the door does (M-MANI SN2)
             var numbers = MEMBER_LABELS_ANY_FINITE if e.y_by_param >= 0 else MEMBER_LABELS_CLASSES
             if y_there:  # (lane w1090i: coded where it lies, -1 for a row of no label)
-                classes.append(handed_labels_unlabeled(plan.route, call.y, est, y_left))
+                classes.append(handed_labels_unlabeled(plan.route, call.y, est, y_left, e.y_by_param >= 0))
             else:
                 classes.append(member_labels_encode_unlabeled(call.y, est, codes, numbers))
         else:
@@ -2403,7 +2405,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # the door's admit_f32 order and casts (above) for a spelling whose y is float32 targets; class codes
             # given with their count (call.classes > 0) to a spelling that takes labels stay int32, as before
             if y_there:
-                pass  # (lane w1143: `handed_targets` below)
+                pass  # (lanes w1143 and w1144: `handed_targets` below reads it as float32, where it lies)
             elif (mask & MEMBER_Y_AS_GIVEN) == 0:
                 call.y = member_host_cast(call.y, not _fit_takes_labels(e, keys, values), y_held)
             else:
@@ -4253,7 +4255,8 @@ def member_answers_there(plan: MemberPlan, state: Int, operation: Int, wide: Boo
     # those whose inverse reads its X in a slot by the transform's bit (capi `_member_reads_inside`)
     var asked = operation
     if operation == MEMBER_OP_INVERSE_TRANSFORM and (plan.family == MEMBER_FAMILY_SCALER
-            or plan.family == MEMBER_FAMILY_DECOMPOSITION or plan.family == MEMBER_FAMILY_XDECOMP):
+            or plan.family == MEMBER_FAMILY_DECOMPOSITION or plan.family == MEMBER_FAMILY_XDECOMP
+            or plan.family == MEMBER_FAMILY_PLS or plan.family == MEMBER_FAMILY_PREP):  # (lane w1145)
         asked = MEMBER_OP_TRANSFORM
     return member_device_dst(mask, asked) and member_handoff_route(plan.route)
 
@@ -4674,6 +4677,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         member_present_mark(method, absent, kept)  # output 0 absent by its "when": no field, marked (one compare)
         return
     var cols = ask.out_cols
+    if method.second_in_weights and call.y.given() and second_width == 0:
+        second_width = ask.dst.cols  # (lane w1145: y_reconstructed has the targets' width; 0: the first output's)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         # AN ANSWER THAT STAYS ON THE DEVICE (lane w1132): a caller that lent X where it lies and keeps answers there (a
         # Session's estimator node) is given a device field, which the next node reads as any device tensor. One Bool test
@@ -4700,7 +4705,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # TWO OUTPUTS OF ONE RUN (lane w1132c), where the member's own sizing said it writes both there
         # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself
         if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent == 0 and len(method.out_dtypes) == 2
-                and not method.second_in_weights and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0
+                and (not method.second_in_weights or call.y.home == MEMBER_HOME_HANDOFF)  # (lane w1145: a PLS pair, all in slots)
+                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0
                 and call.x.steps <= 1 and method.field_block < 0 and method.list_attribute < 0 and not text_coded
                 and (dtype == MEMBER_F32 or dtype == MEMBER_I32)):
             var second_rank_1 = len(method.out_ranks) > 1 and method.out_ranks[1] == 1

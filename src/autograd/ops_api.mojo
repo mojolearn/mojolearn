@@ -236,6 +236,8 @@ from core.resident_upload_count import handoff_crossings  # lane w928: the downl
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # audit w1108a: `_member_reads_x`
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CONFORMAL  # lane w1143: `_member_reads`
+from core.member_families import MEMBER_FAMILY_CNN, MEMBER_FAMILY_STATESPACE  # lane w1145: `_member_reads_x`, `_member_reads_y`
+from core.host_only_fits import host_only_targets  # lane w1145: `_member_reads_y`
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
 from core.member_abi import MEMBER_OP_SCORE  # lane w1143: the same two
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
@@ -7607,8 +7609,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var slot = self._slot(hs[plan.array_inputs[k]])
         # (audit w1108a) a matrix; or rows x steps x features, for the fits of the recurrent networks, which read both there
         var axes = self.shapes[slot].ndim
-        if (self.shapes[slot].count() < 1 or (axes != 2 and not (axes == 3 and not self.int_words[slot] and plan.member.changes
-                                                                 and rec.member.family == MEMBER_FAMILY_SEQUENCE))):
+        # (lane w1145) or images, read as rows of c h w words; or the observations of several Kalman filters
+        if (self.shapes[slot].count() < 1 or (axes != 2 and (self.int_words[slot] or not (
+                (axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQUENCE)
+                or (axes == 4 and rec.member.family == MEMBER_FAMILY_CNN)
+                or (axes == 3 and rec.member.family == MEMBER_FAMILY_STATESPACE))))):
             return 0
         var asked = self._member_asked(plan, rec, lent)
         if (asked & 1) == 0 or (self.int_words[slot] and (asked & 128) == 0):
@@ -7624,8 +7629,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """`_member_reads` of a fit's y (lane w1090): float32 or int32, a vector or a matrix, when its X is a float32 tensor
         of this session that the same fit is lent, and the fit reads y in device memory. A y of another call, or beside an
         X read on the host, comes to the host as before. A few tests a fit given a y, in a device session only."""
-        if plan.member.op != MEMBER_OP_FIT and plan.member.op != MEMBER_OP_PARTIAL_FIT and plan.member.op != MEMBER_OP_SCORE:
-            return 0  # (lane w1143: a score's y as a fit's)
+        # (lane w1143: a score's y as a fit's)
+        # (lane w1145) bit 256: a call that is neither whose state reads its second operand there
+        var fitting = (plan.member.op == MEMBER_OP_FIT or plan.member.op == MEMBER_OP_PARTIAL_FIT
+                       or plan.member.op == MEMBER_OP_SCORE)
+        if not fitting and (self._member_asked(plan, rec, lent) & 256) == 0:
+            return 0
+        if rec.member.on_gpu:
+            var reason = host_only_targets(rec.member.family, plan.member.class_name, plan.member.op)
+            if reason.byte_length() > 0:
+                raise Error("NotImplementedError: mojolearn: " + plan.member.class_name + " does not read a session's tensor as y: "
+                    + reason + ". Give y as numbers (Session.numpy of the tensor)")
         var x_at = -1
         for j in range(len(plan.array_keys)):  # small-loop(the call's array arguments: a few)
             if plan.array_keys[j] == "X" and plan.args.forms[j] == FN_ARG_INPUT:
@@ -7640,19 +7654,23 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 return 0
             return self._member_y_dtypes(slot, self._member_asked(plan, rec, lent))
         var xs = self._slot(hs[plan.array_inputs[x_at]])
+        var asked = self._member_asked(plan, rec, lent)
+        # (lane w1145: a CNN's images too, of float32 alone: bit 128 speaks of a matrix, as in `_member_reads_x`)
+        var images = self.shapes[xs].ndim == 4 and rec.member.family == MEMBER_FAMILY_CNN
+        var x_asked = asked & ~128 if images else asked
         var ri = self.fnn.record_of(xs, self.generation[xs])
         if ri >= 0:
             # (an earlier node's answer: `_function_lend` lends it on the device only where it lies there in float32)
             var o = self.fnn.records[ri].outs[self.fnn.output_of(xs)]
             ref f = result_at(o.result)[].arrays[o.field]
             if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and not self._member_x_lent(
-                    fn_field_dtype(f), self._member_asked(plan, rec, lent))):  # (lane w1132c)
+                    fn_field_dtype(f), x_asked)):  # (lane w1132c)
                 return 0
-        if ((self.int_words[xs] and (self._member_asked(plan, rec, lent) & 128) == 0) or self.shapes[xs].ndim != 2
+        if ((self.int_words[xs] and (x_asked & 128) == 0) or (self.shapes[xs].ndim != 2 and not images)
                 or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
-                or (self._member_asked(plan, rec, lent) & 2) == 0):
+                or (asked & (2 if fitting else 256)) == 0):
             return 0
-        return self._member_y_dtypes(slot, self._member_asked(plan, rec, lent))
+        return self._member_y_dtypes(slot, asked)
 
     def _member_x_lent(self, dtype: Int, asked: Int) -> Bool:
         """Whether an X that lies on the device in `dtype` is lent there to a state of the answer `asked`
@@ -7663,7 +7681,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _member_y_dtypes(self, slot: Int, asked: Int) -> Int:
         """The dtypes of a y the state reads in device memory (`_member_reads_y`): float32 and int32, and (bit 16, lane
         w1132c) one column of float64, an earlier call's answer in its own width."""
-        var narrow = (1 << MEMBER_F32) | (1 << MEMBER_I32)
+        # (lane w1145: a second operand, bit 256, is numbers: float32)
+        var narrow = (1 << MEMBER_F32) | (0 if (asked & 256) != 0 else 1 << MEMBER_I32)
         if (asked & 16) == 0 or self.shapes[slot].count() != self.shapes[slot].dims()[0]:
             return narrow
         return narrow | (1 << MEMBER_F64)

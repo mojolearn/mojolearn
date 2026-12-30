@@ -525,10 +525,12 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int, f64_too: Bool = False, i3
     var rank = Int(words[unsafe_offset=2])
     var code = Int(words[unsafe_offset=1])
     if (code != 0 and not (f64_too and code == 1) and not (i32_too and code == 2)) or (
-            rank != 2 and rank != 3):  # (MOJOLEARN_DTYPE_F32, _F64, _I32)
+            rank < 2 or rank > 4):  # (MOJOLEARN_DTYPE_F32, _F64, _I32; rank 4: images, lane w1145)
         raise Error("TypeError: X lent on the device (the session's own record) must be a float32 matrix; it is dtype code "
             + String(Int(words[unsafe_offset=1])) + " of rank " + String(rank))
-    var wide = Int(words[unsafe_offset=7]) * (Int(words[unsafe_offset=8]) if rank == 3 else 1)
+    var wide = Int(words[unsafe_offset=7]) * (Int(words[unsafe_offset=8]) if rank >= 3 else 1)
+    if rank == 4:
+        wide *= Int(words[unsafe_offset=9])
     if Int(words[unsafe_offset=6]) != rows or wide != cols:
         raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[unsafe_offset=6])) + " x "
             + String(wide) + ", and the call says " + String(rows) + " x " + String(cols))
