@@ -4,6 +4,7 @@
 """THE RUNTIME LIBRARIES AS SUPPLIED: the switch of an experiment build, its manifest and its audit (2026-12-30).
 
     python3 tools/ops/runtime_supplied.py check RUNTIME_DIR [NAME...]    # each runtime file against its package's record
+    python3 tools/ops/runtime_supplied.py switch                         # the switch's name, for a shell script
 
 THE QUESTION (docs/plans/MODULAR_RUNTIME_PACKAGING_2026-12-30.md, "Test whether the redirects are necessary"): does any
 operation need the math imports of a bundled runtime library redirected to libMojolearnMath (tools/ops/host_math.py
@@ -193,7 +194,11 @@ def main(argv=None):
                                      "the supplier's); needs no switch and writes nothing")
     c.add_argument("runtime_dir", type=Path)
     c.add_argument("names", nargs="*", help="default: the libraries the core opens and what they need")
+    sub.add_parser("switch", help="print the switch's name (tools/ops/capi_release_build_job.sh sets it by this)")
     a = ap.parse_args(argv)
+    if a.cmd == "switch":
+        print(SWITCH)
+        return 0
     runtime_dir = a.runtime_dir.resolve()
     names = a.names
     if not names:

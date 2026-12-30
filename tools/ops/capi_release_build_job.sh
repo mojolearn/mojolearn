@@ -41,6 +41,10 @@
 #                     family and the version, so any change re-ran every lane). single builds the one-compile library
 #                     of before, FOR COMPARISON ONLY (its wheels carry no units.json; a release never ships it: with
 #                     CAPI_VERIFY=full, the release's build, this job refuses CAPI_FORM=single before building)
+#       CAPI_RUNTIME_AS_SUPPLIED  1: AN EXPERIMENT BUILD, never released (tools/ops/runtime_supplied.py; default 0): pack
+#                     and audit run with its switch, so the wheels hold the runtime libraries byte for byte as supplied.
+#                     The libraries are the same ones (same store keys: nothing is compiled for it). With
+#                     CAPI_VERIFY=full its CPU column takes no unit from a prior record and stores none
 #
 # 1. one worktree of the sha, `pixi install`, the generated sources written ONCE (tools/ops/capi_build.sh then runs
 #    with --no-generate);
@@ -192,6 +196,14 @@ pixi install --locked -e pkg > "$RES/logs/pixi-install-pkg.log" 2>&1 \
 export MOJOLEARN_HOST_MATH_PYTHON="$WT/.pixi/envs/pkg/bin/python3"
 "$MOJOLEARN_HOST_MATH_PYTHON" -c 'import lief' > /dev/null 2>&1 \
     || { say "REFUSING: $MOJOLEARN_HOST_MATH_PYTHON has no lief (the OWNED HOST MATH stage)"; exit 2; }
+# an experiment build (header, CAPI_RUNTIME_AS_SUPPLIED): the switch, by its one name, for pack and audit only
+AS_SUPPLIED=${CAPI_RUNTIME_AS_SUPPLIED:-0}
+supplied_env=()
+if [ "$AS_SUPPLIED" = 1 ]; then
+    word=$(python3 tools/ops/runtime_supplied.py switch) && [ -n "$word" ] \
+        || { say "REFUSING: CAPI_RUNTIME_AS_SUPPLIED=1, but $SHA has no tools/ops/runtime_supplied.py"; exit 2; }
+    supplied_env=(env "$word=1")
+fi
 # the generated sources, once for every unit of this tree
 { sh tools/tokenizer/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py && python3 tools/ops/embed_framework_tables.py && python3 tools/gen_archive_unicode.py; } > "$RES/logs/generate.log" 2>&1 \
     || { say "generated sources failed: $(tail -n 5 "$RES/logs/generate.log")"; exit 2; }
@@ -534,9 +546,9 @@ if [ "$PACK" = 1 ]; then
     else
         python3 -m venv "$BASE/patchelf-venv" > "$RES/logs/patchelf.log" 2>&1 && "$BASE/patchelf-venv/bin/pip" install -q patchelf >> "$RES/logs/patchelf.log" 2>&1
         PATCHELF="$BASE/patchelf-venv/bin/patchelf"
-        if python3 tools/ops/capi_wheel.py pack --platform linux --libs "$RES/libs" --out "$RES/dist" --modes "$MODES" \
+        if ${supplied_env[@]+"${supplied_env[@]}"} python3 tools/ops/capi_wheel.py pack --platform linux --libs "$RES/libs" --out "$RES/dist" --modes "$MODES" \
                 --runtime-dir "$ENV_DIR/lib" --patchelf "$PATCHELF" ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/pack.log" 2>&1; then
-            if python3 tools/ops/capi_wheel.py audit "$RES"/dist/*.whl --json "$RES/audit.json" ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/audit.log" 2>&1; then
+            if ${supplied_env[@]+"${supplied_env[@]}"} python3 tools/ops/capi_wheel.py audit "$RES"/dist/*.whl --json "$RES/audit.json" ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/audit.log" 2>&1; then
                 # THE CPU COLUMN (CAPI_VERIFY=full, the release's one verification; lane changed-only, 2026-12-10: was
                 # the installed smoke's `verify --full`, one process over every lane, every release). Now the column
                 # tool every other column uses, tools/ops/core_verify_column.sh, over the SHIPPED bytes (the core
@@ -559,7 +571,7 @@ if [ "$PACK" = 1 ]; then
                         'core-verify/cpu/reuse-plan.json' 'core-verify/cpu/SUMMARY.txt' \
                         'core-verify/cpu/version-probe.json' 'core-verify/cpu/probe.log' >> "$RES/persist-keep.txt"
                     reuse=()
-                    if [ "${CAPI_RECORD_ALL:-0}" != 1 ]; then
+                    if [ "${CAPI_RECORD_ALL:-0}" != 1 ] && [ "$AS_SUPPLIED" != 1 ]; then
                         while IFS= read -r p; do [ -n "$p" ] && reuse+=(--reuse-unchanged "$p"); done \
                             < <(python3 tools/column_records.py priors --column cpu 2>> "$RES/logs/cpu-column.priors.log")
                     fi
@@ -593,7 +605,9 @@ print("the packaged verify models: %d files of %s -> %s" % (n, os.path.basename(
                         # this box's record of the column and, when the job holds the R2 map (CORE_RECORDS_R2 names its
                         # 0600 file: tools/cpu_central.sh build --records-r2) and the column is green, the record put in
                         # R2 for the next box of the version (tools/column_records.py: never over other bytes)
-                        python3 tools/column_records.py store "$CV/cpu" --column cpu --rc "$CRC" >> "$RES/logs/cpu-column.log" 2>&1
+                        # (never an experiment build's: its record is no prior of anything)
+                        [ "$AS_SUPPLIED" = 1 ] \
+                            || python3 tools/column_records.py store "$CV/cpu" --column cpu --rc "$CRC" >> "$RES/logs/cpu-column.log" 2>&1
                     else
                         CRC=2
                     fi
@@ -737,6 +751,7 @@ case "$FAST_RESULT" in red:*) [ "$RESULT" = green ] && RESULT="red: the fast che
     echo
     [ -f "$RES/dist/SHA256SUMS" ] && { echo "## SHA256SUMS"; cat "$RES/dist/SHA256SUMS"; echo; }
     echo "- library form: $FORM$([ "$FORM" = single ] && echo ' (CAPI_FORM=single: for comparison only, never released)')"
+    [ "$AS_SUPPLIED" != 1 ] || echo "- AN EXPERIMENT BUILD, never released: the runtime libraries as supplied ($(grep -c '"supplier_sha256"' "$RES/dist/runtime_supplied.json" 2> /dev/null || true) files, dist/runtime_supplied.json; what the audit did not require of them: logs/audit.log, 'as supplied: not required')"
     if [ "$FORM" = split ]; then
         echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (split: the libraries side by side, each one's units side by side, one ledger and one count of running compiles; units an earlier job built are copied from the unit store, ${MOJOLEARN_UNIT_STORE:-no directory store}$([ -d "${MOJOLEARN_UNIT_STORE:-}" ] && du -sk "$MOJOLEARN_UNIT_STORE" 2> /dev/null | awk 'NR == 1 {printf ", which holds %d GiB (a cache: never pruned)", $1 / 1048576}'))"
     else
