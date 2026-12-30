@@ -25,24 +25,22 @@ Text, because every fixture in this repository is text (`bench/oracle.txt`,
 and read in an error message is worth more here than a compact one. The
 record-per-line, keyword-first shape is `bench/oracle.txt`'s.
 
-Bits, because **decimal text through this toolchain is NOT exact and that was
-MEASURED, not assumed.** 200,000 random bit patterns per width through
-`String(x)` and back (`checks/model_io_check.mojo` re-takes this
-measurement every run, and REFUSES to pass if it ever comes back clean,
-because then the reason for the bits is gone):
+Bits, because they load with no parsing at all and cannot be misread. The
+decimals are exact too: the shortest digits that name the value, by the
+core's own integer writer (`core/float_text.mojo`), the same on every
+machine, since the whole text is saved and digested
+(`checks/model_io_check.mojo` reads both halves back). They were not always:
+the runtime's `String(x)`, which wrote them first, was MEASURED over 200,000
+random bit patterns per width:
 
     Float32   917 of 199,223 finite patterns wrong  (0.46%)
     Float64   212 of 199,907 finite patterns wrong  (0.11%)
 
 every one of them off by exactly one ULP, plus a whole class that loses
-everything: `String(Float32(1.4e-45))` is `"0.0"`. So `%g`-style decimal at
-any precision this toolchain can produce would corrupt roughly one leaf value
-in two hundred, silently, and a round-trip gate written with a tolerance
-would never see it. (For the record of what a correct writer looks like:
-CatBoost's own JSON export sets `FloatNDigits = 9` and `DoubleNDigits = 17`
-in `WriteJsonWithCatBoostPrecision`, `libs/helpers/json_helpers.h:22-32`,
-which ARE the round-trip digit counts. Their writer honors them. Ours does
-not.)
+everything: `String(Float32(1.4e-45))` is `"0.0"`. (CatBoost's own JSON
+export sets `FloatNDigits = 9` and `DoubleNDigits = 17` in
+`WriteJsonWithCatBoostPrecision`, `libs/helpers/json_helpers.h:22-32`, the
+round-trip digit counts.)
 
 So every float is written as TWO halves joined by `/`:
 
@@ -52,7 +50,7 @@ So every float is written as TWO halves joined by `/`:
 The loader reads the bits and ignores the decimal for the VALUE, then checks
 the decimal agrees with the bits to within one ULP, so a hand-edit of the
 readable half cannot diverge from the authoritative half unnoticed. The
-one-ULP slack is exactly the formatter error measured above; it is not a
+one-ULP slack is for files the earlier writer above made; it is not a
 tolerance on the model.
 
 ## THE RECORDS
@@ -206,6 +204,7 @@ rather than annotated.
 """
 
 from std.memory import bitcast
+from core.float_text import decimal_float64, numpy_float32_str, schema_float_repr
 
 from gbdt.models.ctr_value_table import (
     TCtrValueTable,
@@ -326,25 +325,26 @@ def _parse_hex(s: String, digits: Int) raises -> UInt64:
 
 
 def f32_token(v: Float32) -> String:
-    """`<decimal>/<8 hex digits>`. The decimal is for the reader's eyes."""
+    """`<decimal>/<8 hex digits>`. The decimal is for the reader's eyes: the
+    shortest digits that name the float32, the same on every machine (the
+    text is saved and digested; core/float_text.mojo)."""
     return (
-        String(v) + "/" + _hex_fixed(UInt64(bitcast[DType.uint32](v)), 8)
+        numpy_float32_str(v) + "/" + _hex_fixed(UInt64(bitcast[DType.uint32](v)), 8)
     )
 
 
 def f64_token(v: Float64) -> String:
     """`<decimal>/<16 hex digits>`."""
-    return String(v) + "/" + _hex_fixed(bitcast[DType.uint64](v), 16)
+    return schema_float_repr(v) + "/" + _hex_fixed(bitcast[DType.uint64](v), 16)
 
 
 def _decimal_agrees_32(text: String, bits: UInt32) raises:
     """The readable half must be the SAME number as the authoritative half,
-    to within the one ULP the formatter is measured to lose. Non-finite
-    values are skipped: their decimal spelling is `inf`/`nan`, which this
-    toolchain's float parser is not asked to read."""
+    to within one ULP (a file written before the decimals were exact may be
+    that far off). Non-finite values are skipped: their bits say it all."""
     if ((bits >> UInt32(23)) & UInt32(0xFF)) == UInt32(0xFF):
         return
-    var reparsed = bitcast[DType.uint32](Float32(Float64(text)))
+    var reparsed = bitcast[DType.uint32](Float32(decimal_float64(text)))
     var d = bits - reparsed if bits > reparsed else reparsed - bits
     if d > UInt32(1):
         raise Error(
@@ -357,7 +357,7 @@ def _decimal_agrees_32(text: String, bits: UInt32) raises:
 def _decimal_agrees_64(text: String, bits: UInt64) raises:
     if ((bits >> UInt64(52)) & UInt64(0x7FF)) == UInt64(0x7FF):
         return
-    var reparsed = bitcast[DType.uint64](Float64(text))
+    var reparsed = bitcast[DType.uint64](decimal_float64(text))
     var d = bits - reparsed if bits > reparsed else reparsed - bits
     if d > UInt64(1):
         raise Error(
@@ -461,8 +461,8 @@ def model_text(tm: TrainedModel) raises -> String:
     var out = String("")
     out += "# mojolearn model. One record per line, keyword first.\n"
     out += "# Every float is <decimal>/<IEEE-754 bits in hex>; the BITS are\n"
-    out += "# what is loaded, because this toolchain's decimal formatter\n"
-    out += "# loses one ULP on ~0.46% of float32 values (measured).\n"
+    out += "# what is loaded; the decimal is the shortest that names the\n"
+    out += "# same value, for a person to read.\n"
     out += "# Format and CTR seam: gbdt/models/model_text.mojo.\n"
     out += (
         String("format ") + String(MODEL_TEXT_NAME) + " "

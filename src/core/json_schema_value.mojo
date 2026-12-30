@@ -25,8 +25,7 @@ training/byte_lm_checkpoint_codec.mojo, recipe/recipe_entry.mojo) read through t
 
 CARE: once per argument of a call; the loops run over one list argument's items. No state. Imports the JSON arena and
 the schema value type only."""
-from std.collections.string import atof
-from std.math import inf, nan
+from core.float_text import decimal_float64
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, json_kind, json_count, json_item,
     json_string, json_number_int, JSON_OBJECT,
@@ -55,14 +54,9 @@ def json_integer_token(token: String) -> Bool:
 
 
 def json_number_value(token: String) raises -> Float64:
-    """A JSON number token as float64 (the core's writer spells infinity and NaN as Python writes them)."""
-    if token == "Infinity":
-        return inf[DType.float64]()
-    if token == "-Infinity":
-        return -inf[DType.float64]()
-    if token == "NaN":
-        return nan[DType.float64]()
-    return atof(token)
+    """A JSON number token as float64 (the core's writer spells infinity and NaN as Python writes them), by the core's one
+    exact reader: the same bits on every machine."""
+    return decimal_float64(token)
 
 
 def json_schema_value(doc: JsonDoc, node: Int, who: String, name: String) raises -> SchemaValue:

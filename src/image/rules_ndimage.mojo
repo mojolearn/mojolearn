@@ -28,6 +28,7 @@ from autograd.function_rule_calls import (
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_GE, RULE_LE
 from autograd.function_rule_steps import _spread, _counting, _index, _add_at
 from autograd.rankn import ShapeN, rn_broadcast
+from core.native_json_value import json_float_text
 
 #: the rules' numbers (the maps' range, 8970 .. 8988, is cut between the families the maps went to)
 comptime FN_RULE_NDIMAGE_FIRST = 8975
@@ -396,7 +397,7 @@ def _magnitude(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var g = r.backward.div(r.gradient(), y)
     var dims = call.in_shapes[0].dims()
     var axes = _axes_given(call, rank)
-    var edge = String(", \"mode\": \"") + call.text("mode", String("reflect")) + "\", \"cval\": " + String(call.real("cval", 0.0))
+    var edge = String(", \"mode\": \"") + call.text("mode", String("reflect")) + "\", \"cval\": " + json_float_text(call.real("cval", 0.0))
     for k in range(len(axes)):  # small-loop(the filtered axes)
         var settings = String(", \"axis\": ") + String(axes[k])
         if gauss:
@@ -735,7 +736,7 @@ def _rotated(call: RuleCall, mut r: RuleBuild, dims: List[Int], order: Int, mode
     var m = oh * ow
     var stack = p.shapes[g].count() // m
     g = p.reshape(g, [m, stack])
-    var angle = String("\"x\": {\"@array\": [") + String(call.real("angle", 0.0)) + "]}"
+    var angle = String("\"x\": {\"@array\": [") + json_float_text(call.real("angle", 0.0)) + "]}"
     var c = p.call(String("special.cosdg"), List[Int](), angle, [1])
     var s = p.call(String("special.sindg"), List[Int](), angle, [1])
     var row = p.reshape(p.sub(_counting(p, oh), p.full([oh], Float32(Float64(oh - 1) / 2.0))), [oh, 1])

@@ -100,5 +100,15 @@
              {"method": "equal", "values": [{"key": "input", "ref": "$yr"}, {"key": "other", "ref": "$z"}], "digest": true,
               "expect": [{"name": "value", "values": [0.0], "atol": 0}]},
              {"method": "numpy", "values": [{"key": "h", "ref": "$yr"}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$one"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$one"}], "digest": true}]},
+
+  {"lane": "identity.w1186.generator-last-stream", "profile": "identity",
+   "note": "Generator numbers its draws in 32 bits and never repeats a stream: it refuses when they are used up. Generator(seed=0) with its counter set to 2^32 - 1 = 4294967295 by load_state_dict: next_stream answers that last stream, the counter then reads 2^32 = 4294967296, and the next call is refused in words and moves nothing. No input word reaches the answer.",
+   "expect_source": "By the method's definition: it answers the counter and adds 1; 2^32 streams are numbered 0 to 2^32 - 1. Fault arm w1186-generator-one-stream-more (the last stream is taken for one past it): the second next_stream answers 4294967296, WRONG on both columns.",
+   "estimator": "Generator", "construct": {"seed": 0}, "fit": false,
+   "calls": [{"method": "load_state_dict", "values": [{"key": "state", "kind": "dict", "dict": {"seed": 0, "counter": 4294967295}}]},
+             {"method": "next_stream", "digest": true},
+             {"method": "next_stream", "refusal": "RuntimeError: Generator: the stream counter is exhausted"}],
+   "expect": [{"name": "stream", "values": [4294967295], "atol": 0}],
+   "expect_attributes": [{"of": "counter_", "values": [4294967296]}]}
  ]}

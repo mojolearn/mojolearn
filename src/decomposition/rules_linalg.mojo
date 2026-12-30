@@ -75,6 +75,7 @@ from autograd.function_node_words import FnOut  # lane w1110: where an output of
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_GE, RULE_LE, RULE_NE,
 )
+from core.native_json_value import json_float_text
 from core.result_store import result_at
 from training.checkpoint import _get_u64
 
@@ -597,14 +598,6 @@ def rule_cholesky(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
-def rule_float_text(v: Float64) -> String:
-    """A number as the JSON text of a function node's arguments (an infinity in Python's spelling, which the core's
-    reader takes)."""
-    if v - v != 0.0 and v == v:
-        return String("Infinity") if v > 0.0 else String("-Infinity")
-    return String(v)
-
-
 def _subset_text(call: RuleCall) -> String:
     """The members that hand eigh's own subset to an eigh a rule calls (nothing when the node named none)."""
     var text = String("")
@@ -617,7 +610,7 @@ def _subset_text(call: RuleCall) -> String:
         for k in range(len(call.values[at].numbers)):  # small-loop(the interval's two bounds)
             if k > 0:
                 text += ", "
-            text += rule_float_text(call.values[at].numbers[k])
+            text += json_float_text(call.values[at].numbers[k])
         text += "]"
     return text^
 

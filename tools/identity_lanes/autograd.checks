@@ -10,6 +10,7 @@ checks/native_tests/nn_optim.mojo	autograd/sabotage/w1084_lamb_one_tensor.patch
 checks/native_tests/nn_cbw.mojo	autograd/sabotage/w1084_custom_rule_drop_path.patch
 checks/native_tests/nn_cbw.mojo	autograd/sabotage/w1084_custom_rule_seed_one.patch
 checks/native_tests/sequence_blocks.mojo	autograd/sabotage/w1084_conv_output_no_bias.patch
+checks/native_tests/nn_scan.mojo	autograd/sabotage/w1186_replay_key_meets_next.patch
 # the embedding's arms, contract 11.1 (embedding/IDENTICAL_EMBEDDING_CONTRACT.md); FOLD_DESCENDING is in neural.checks and
 # ACCUM_BY_ADD is the caller's spelling, computed by the check's own clause (e). The driver runs on the device.
 # emb_no_flush_acc changes nothing on a device that flushes subnormal sums (Apple): NVIDIA and AMD show it.

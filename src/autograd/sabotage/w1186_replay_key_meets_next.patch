@@ -1,0 +1,10 @@
+diff --git a/autograd/program_replay_metadata.mojo b/autograd/program_replay_metadata.mojo
+--- a/autograd/program_replay_metadata.mojo
++++ b/autograd/program_replay_metadata.mojo
+@@ -35,4 +35,5 @@
+     number (the second term is 0). Host integers, once per random operation per step."""
+     var draw = step * count + offset + order
+-    return (draw & ((1 << RANDOM_KEY_LOW_DRAWS) - 1)) * RANDOM_KEY_SPACING + (
++    # SABOTAGE w1186-replay-key-meets-next (lane w1186): the draw's high bits stay below bit 48, in the next scan's key
++    return draw * RANDOM_KEY_SPACING + 0 * (
+         (draw >> RANDOM_KEY_LOW_DRAWS) << RANDOM_KEY_HIGH_SHIFT)
