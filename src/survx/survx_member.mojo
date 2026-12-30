@@ -93,6 +93,9 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_DEVICE_X_QUERY  # lane w1132c
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_abi import MEMBER_DEVICE_Y_FIT
+from core.member_device_io import member_handoff_below, member_handoff_new, member_x_word
+from core.member_predict_dst import MemberLeft
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -102,11 +105,11 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from survival.common import F64P, any_not_positive
 from survival.cox_door_run import cox_aic_partial
 from survival.surv_member_words import (
-    SurvOptions, SurvTail, surv_vec_check, surv_fit_options_refuse, surv_copy, surv_take, surv_cast_f64, surv_text_tail,
+    SurvOptions, SurvTail, surv_vec_check, surv_fit_options_refuse, surv_copy, surv_cast_f64, surv_text_tail,
     surv_label_text, SURV_FORM_SCALAR, SURV_AS_GIVEN,
 )
 from survival.survival_member import (
-    SurvFitBlocks, SurvCoxInputs, surv_cox_admit_data, surv_cox_fit, surv_penalties, surv_matrix, surv_durations,
+    SurvFitBlocks, SurvOut, surv_answer_view, SurvCoxInputs, surv_cox_admit_data, surv_cox_fit, surv_cox_fit_options, surv_penalties, surv_matrix, surv_durations,
     SurvCoxRun, surv_cox_fit_causes, surv_cox_pack, surv_events, surv_weights, surv_alpha_check, surv_options, surv_export, surv_import,
     surv_run_words, surv_read_points,
     surv_label_repr, SURV_COX_BLOCKS, SURV_COX_OWN_BLOCKS, SURV_COX_SCALARS, SURV_COX_B_PARAMS, SURV_COX_B_SE,
@@ -118,7 +121,7 @@ from survx.common import distinct_causes, indicator_eq
 from survx.native_abi import SURVX_OP_DEVICE_RUN
 from survx.reads import AJ_INTERPOLATE, AJ_STEP, ReadWords, survx_reads_host, CSH_ALL_CAUSES
 from survx.aj import AjFit, aj_fit, aj_table_rows, aj_band_rows, aj_read_back, AJ_TABLE_COLUMNS, AJW_LEN
-from survx.finegray import FgRows, fg_expand, FGW_LEN
+from survx.finegray import FgRows, fg_expand, FGW_LEN, FGW_OX
 from survx.aft import (
     AftFit, aft_fit, aft_read_back, FW_LEN, AFT_SCALARS, AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD,
     AFT_PERCENTILE, AFT_EXPECTATION,
@@ -312,8 +315,9 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
 # forest are freed after the unlock). V3: the store became MemberStoreTable[SurvxSlot] (generation / live moved from
 # the slot to the store's cell); name and version moved together. V4 (task T17): SurvxForest holds the out-of-bag
 # prediction and score (two lists), so the slot's layout changed; name and version moved together. V5: SurvxForest holds
-# the missing sides and the MISSING model's words. V6: and the nodes' training rows.
-comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV6", 6, "survx", _CHUNK, _INDEX_SPAN]
+# the missing sides and the MISSING model's words. V6: and the nodes' training rows. V7 (lane w1132c): SurvFitBlocks holds
+# a read's answer left in a slot.
+comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV7", 7, "survx", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvxSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -381,12 +385,6 @@ def _times_or(t: SurvTail, fallback: F64P, n_fallback: Int, who: String) raises 
     return survx_words_copy(fallback, n_fallback)
 
 
-def _result_one(var values: List[Float64], cols: Int) -> SurvFitBlocks:
-    var result = SurvFitBlocks()
-    result.put(0, values^, cols)
-    return result^
-
-
 # ---------------------------------------------------------------- Aalen-Johansen
 
 
@@ -420,7 +418,12 @@ def _aj_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var has_entry = en.given()
     if has_entry:
         surv_vec_check(en.ptr(), en.count, who, "entry")
-        aj_check_entry(en.ptr(), en.count, dur, n)
+        if call[].y.data < 0:  # (lane w1132c: durations in a slot)
+            survx_check_count(en.count, n, who, "entry", "durations")
+            if member_handoff_below(call[].route, member_word_view(call[].y.data, n, 1), en.address, True):
+                raise Error("ValueError: AalenJohansenFitter: an entry time is after its duration")
+        else:
+            aj_check_entry(en.ptr(), en.count, dur, n)
     var timeline = List[Float64]()
     var n_timeline = 0
     if tl.given():
@@ -490,14 +493,14 @@ def _aj_at(slot: _SlotPtr, call: _CallPtr) raises:
     var points = surv_read_points(call, who, String("times"))
     var n_x = points[0]
     var xs = points[1]
-    var out_values = List[Float64](length=max(n_x, 1), fill=0.0)
+    var made = SurvOut(call[].route, xs, n_x)
     if n_x > 0:
         ref fit = slot[].fit
         var words = aj_read_words(Int(fit.ptr(SURVX_AJ_B_TIMELINE)), fit.count(SURVX_AJ_B_TIMELINE),
-                                  Int(fit.ptr(SURVX_AJ_B_CIF)), xs, n_x, Int(out_values.unsafe_ptr()), kind)
+                                  Int(fit.ptr(SURVX_AJ_B_CIF)), xs, n_x, made.address(), kind)
         _read_run(call, words)
         _ = words^
-    slot[].result = _result_one(surv_take(out_values^, n_x), 0)  # the output buffer itself, no copy
+    slot[].result = made.result(n_x, 0)
 
 
 # ---------------------------------------------------------------- Fine-Gray and cause-specific Cox
@@ -536,6 +539,43 @@ def _cox_settings(mut inp: SurvCoxInputs, slot: _SlotPtr, who: String) raises:
     inp.l1 = l1
 
 
+def _fg_table(call: _CallPtr, rows: Int, p: Int) raises -> List[MemberLeft]:
+    """Room for `rows` Fine-Gray rows on the device (lane w1132c), in the request's order (survx/finegray.mojo FGW_OX ..
+    FGW_OSUBJECT): the covariates, start, stop, status and weight as float64 words, the subjects as int32 codes."""
+    var table = List[MemberLeft](capacity=6)
+    table.append(MemberLeft(member_handoff_new(call[].route, rows, p, MEMBER_F64)))
+    for _ in range(4):  # small-loop(the four columns)
+        table.append(MemberLeft(member_handoff_new(call[].route, rows, 1, MEMBER_F64)))
+    table.append(MemberLeft(member_handoff_new(call[].route, rows, 1, MEMBER_I32)))
+    return table^
+
+
+def _fg_table_admit(mut inp: SurvCoxInputs, table: List[MemberLeft], call: _CallPtr, count: Int, p: Int, n: Int,
+                    robust: Bool, opts: SurvOptions) raises:
+    """`surv_cox_admit_data` of the first `count` rows of `table`, which the expansion made of admitted subjects: finite
+    covariates, a status of 0 or 1, each start before its stop. Their weights alone are the expansion's own numbers,
+    tested where they lie; a subject has at least one row, so its number is its cluster's code."""
+    inp.n = count
+    inp.p = p
+    inp.x = member_x_word(table[0].slot.view())
+    inp.has_entry = True
+    inp.entry = member_x_word(table[1].slot.view())
+    inp.t = member_x_word(table[2].slot.view())
+    inp.e = member_x_word(table[3].slot.view())
+    inp.w = member_x_word(table[4].slot.view())
+    var weights = member_word_view(inp.w, count, 1)
+    if not member_handoff_finite(call[].route, weights):
+        raise Error("ValueError: " + inp.who + ": weights must be finite (NaN or infinity found)")
+    if member_handoff_below(call[].route, weights, 0, False):
+        raise Error("ValueError: " + inp.who + ": weights must be positive")
+    if robust:
+        inp.has_cluster = True
+        inp.n_clusters = n
+        inp.cluster_at = member_x_word(table[5].slot.view())
+    inp.beta0 = List[Float64](length=p, fill=0.0)
+    surv_cox_fit_options(inp, opts, 5)
+
+
 def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """FineGrayFitter.fit (bindings/survx_cr_door.mojo `survx_fg_fit`): the subjects, the rows (survx/finegray.mojo on
     either column), then the Cox fit of the rows (the survival member's Cox body: entry = start, durations = stop,
@@ -555,7 +595,12 @@ def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var p = shape[1]
     var n_t = surv_durations(call[].y, who)
     var dur = F64P(unsafe_from_address=call[].y.data)
-    fg_check_durations(dur, n_t, n)
+    if call[].y.data < 0:  # (lane w1132c: durations in a slot)
+        survx_check_count(n_t, n, who, "durations", "rows")
+        if member_handoff_below(call[].route, member_word_view(call[].y.data, n, 1), 0, False):
+            raise Error("ValueError: FineGrayFitter: durations must be positive")
+    else:
+        fg_check_durations(dur, n_t, n)
     _codes(ev, n, who)
     var causes = distinct_causes(ev.ptr(), n)
     var cause = _cause(Int(opts.word(3)), opts.word(4), causes, who)
@@ -568,6 +613,9 @@ def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
         wt_ptr = wt.ptr()
     var x_ptr = F64P(unsafe_from_address=call[].x.data)
     var rows = FgRows()
+    # (lane w1132c) THE EXPANDED ROWS STAY ON THE DEVICE: six slots the expansion writes and the Cox fit reads. Before, the
+    # table (a subject repeated over the event times) came home and went up again, column by column, once a fit
+    var table = List[MemberLeft]()
     if call[].on_cpu():
         rows = fg_expand(dur, ev.ptr(), wt_ptr, x_ptr, n, p, cause)
     else:
@@ -576,10 +624,15 @@ def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var cap = n
         var scalars = List[Float64](length=3, fill=0.0)
         var done = False
+        var stays = member_handoff_route(call[].route)
         for _ in range(2):  # driver-loop: the first room, then (only when it was short) the exact room
-            rows.allocate(cap, p)
+            rows.allocate(0 if stays else cap, p)
             var words = fg_rows_words(n, p, dur, ev.ptr(), wt_ptr, x_ptr, cause, cap, rows,
                                       Int(scalars.unsafe_ptr()))
+            if stays:
+                table = _fg_table(call, cap, p)  # (a room that was short is freed here)
+                for j in range(len(table)):  # small-loop(the six columns, FGW_OX and on)
+                    words[FGW_OX + j] = member_x_word(table[j].slot.view())
             _device_run(call, Int(words.unsafe_ptr()), FGW_LEN)
             _ = len(words)
             var need = fg_rows_take(rows, scalars, cap)
@@ -601,7 +654,10 @@ def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var start = SurvTail(1, Int(rows.start.unsafe_ptr()), r_count)
     var none = SurvTail(0, 0, 0)
     var stop = MemberMatrix(Int(rows.stop.unsafe_ptr()), r_count, 1, MEMBER_F64)
-    surv_cox_admit_data(inp, x_rows, stop, status, weight, none, cluster, none, none, start, opts, 5)
+    if len(table) > 0:
+        _fg_table_admit(inp, table, call, r_count, p, n, robust, opts)
+    else:
+        surv_cox_admit_data(inp, x_rows, stop, status, weight, none, cluster, none, none, start, opts, 5, call[].route)
     inp.pen = surv_penalties(Int(ctor.word(5)), ctor.word(4), pen_tail, p, who)
     var fit = surv_cox_fit(inp, call[].on_cpu(), call[].route.second, 0)
     # PACK: what the Cox words do not say about the subjects (the concordance of the expanded rows is not served)
@@ -615,6 +671,7 @@ def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
     fit.put(SURVX_FG_B_CAUSES, survx_cause_list(causes), 0)
     _ = len(ones)
     _ = rows^
+    _ = len(table)  # (its slots are read by the fit above)
     _ = inp^
     slot[].fit = fit^
     slot[].result = SurvFitBlocks()
@@ -638,16 +695,16 @@ def _fg_predict(slot: _SlotPtr, call: _CallPtr) raises:
     var tt = opts.tail(2, 0, 1)
     var times = _times_or(tt, fit.ptr(SURV_COX_B_TIMELINE), fit.count(SURV_COX_B_TIMELINE), who)
     var nt = len(times)
-    var out_values = List[Float64](length=max(nt * m, 1), fill=0.0)
+    var made = SurvOut(call[].route, call[].x.data, nt * m)
     if nt * m > 0:
         var words = fg_read_words(m, p, nt, fit.count(SURV_COX_B_BASE_TIMES), call[].x.data,
                                   Int(fit.ptr(SURV_COX_B_PARAMS)), Int(fit.ptr(SURV_COX_B_MEAN)),
                                   Int(times.unsafe_ptr()), Int(fit.ptr(SURV_COX_B_BASE_TIMES)),
-                                  Int(fit.ptr(SURV_COX_B_BASE_CUMULATIVE)), Int(out_values.unsafe_ptr()))
+                                  Int(fit.ptr(SURV_COX_B_BASE_CUMULATIVE)), made.address())
         _read_run(call, words)
         _ = words^
     _ = len(times)
-    slot[].result = _result_one(surv_take(out_values^, nt * m), m)  # the output buffer itself, no copy
+    slot[].result = made.result(nt * m, m)
 
 
 def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -676,7 +733,12 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
     cs_check_causes(len(causes))
     if en.given():
         surv_vec_check(en.ptr(), en.count, who, "entry")
-        cs_check_entry(en.ptr(), en.count, dur, n)
+        if call[].y.data < 0:  # (lane w1132c: durations in a slot)
+            survx_check_count(en.count, n, who, "entry", "rows")
+            if member_handoff_below(call[].route, member_word_view(call[].y.data, n, 1), en.address, False):
+                raise Error("ValueError: CauseSpecificCoxFitter: every entry time must be before its duration")
+        else:
+            cs_check_entry(en.ptr(), en.count, dur, n)
     var robust = opts.flag(10)
     var k_count = len(causes)
     var first = who + " (cause " + String(survx_cause_code(causes[0])) + ")"
@@ -684,7 +746,7 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _cox_settings(inp, slot, first)
     inp.robust = robust
     var none = SurvTail(0, 0, 0)
-    surv_cox_admit_data(inp, call[].x, call[].y, none, wt, none, none, none, none, en, opts, 5)
+    surv_cox_admit_data(inp, call[].x, call[].y, none, wt, none, none, none, none, en, opts, 5, call[].route)
     inp.pen = surv_penalties(Int(ctor.word(5)), ctor.word(4), pen_tail, p, first)
     var params = List[Float64](length=k_count * p, fill=0.0)
     var errors = List[Float64](length=k_count * p, fill=0.0)
@@ -805,16 +867,16 @@ def _cs_predict(slot: _SlotPtr, call: _CallPtr) raises:
     var times = _times_or(tt, fit.ptr(SURVX_CS_B_BASE_TIMES), u_count, who)
     var nt = len(times)
     var blocks = csh_blocks(k_count, which)
-    var out_values = List[Float64](length=max(blocks * nt * m, 1), fill=0.0)
+    var made = SurvOut(call[].route, call[].x.data, blocks * nt * m)
     if blocks * nt * m > 0:
         var words = csh_read_words(m, p, nt, k_count, which, u_count, call[].x.data, Int(fit.ptr(SURVX_CS_B_MEAN)),
                                    Int(fit.ptr(SURVX_CS_B_PARAMS)), Int(fit.ptr(SURVX_CS_B_BASE_TIMES)),
                                    Int(fit.ptr(SURVX_CS_B_HAZARDS)), Int(times.unsafe_ptr()),
-                                   Int(out_values.unsafe_ptr()))
+                                   made.address())
         _read_run(call, words)
         _ = words^
     _ = len(times)
-    slot[].result = _result_one(surv_take(out_values^, blocks * nt * m), m)  # the output buffer itself, no copy
+    slot[].result = made.result(blocks * nt * m, m)
 
 
 # ---------------------------------------------------------------- the AFT models
@@ -870,7 +932,11 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
     aft_check_ancillary(model, anc.given() or from_x, who)
     var n = surv_durations(call[].y, who)
     var dur = F64P(unsafe_from_address=call[].y.data)
-    aft_check_durations(dur, n, who)
+    if call[].y.data < 0 and n > 1:  # (lane w1132c: durations in a slot; one subject is refused below in its words)
+        if member_handoff_below(call[].route, member_word_view(call[].y.data, n, 1), 0, False):
+            raise Error("ValueError: " + who + ": durations must be positive (the model is on the log time)")
+    else:
+        aft_check_durations(dur, n, who)
     var p = 0
     if call[].x.given():
         var shape = surv_matrix(call[].x, who)
@@ -1067,22 +1133,21 @@ def _aft_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             times = survx_sorted_times(fit.ptr(SURVX_AFT_B_TIMELINE), fit.count(SURVX_AFT_B_TIMELINE), who, "times")
         nt = len(times)
     var width = aft_read_width(read, nt)
-    var out_values = List[Float64](length=max(width * m, 1), fill=0.0)
+    var made = SurvOut(call[].route, call[].x.data, width * m)
     var dummy = List[Float64](length=1, fill=0.0)
     var times_address = Int(dummy.unsafe_ptr())
     if nt > 0:
         times_address = Int(times.unsafe_ptr())
     if width * m > 0:
         var words = aft_read_words(model, read, q, m, p, nt, log_scale, call[].x.data, Int(fit.ptr(SURVX_AFT_B_PARAMS)),
-                                   big_p, times_address, Int(out_values.unsafe_ptr()))
+                                   big_p, times_address, made.address())
         if not lay.plain(model):
             aft_read_own(words, lay, xa_addr)
         _read_run(call, words)
         _ = words^
     _ = len(times)
     _ = len(dummy)
-    slot[].result = _result_one(surv_take(out_values^, width * m),  # the output buffer itself, no copy
-                                m if aft_curve_read(read) else 0)
+    slot[].result = made.result(width * m, m if aft_curve_read(read) else 0)
 
 
 # ---------------------------------------------------------------- the random survival forest
@@ -1666,17 +1731,18 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
             try:
                 var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
                 if held[].kind == SURVX_KIND_AJ and member_handoff_route(call[].route):
-                    # AalenJohansenFitter.predict reads its times from a hand-off slot (lane w839: `_aj_at`)
-                    return _CAPABILITIES | SURV_AS_GIVEN | MEMBER_DEVICE_X_PREDICT
+                    # AalenJohansenFitter.predict reads its times from a hand-off slot (lane w839: `_aj_at`); its fit, which
+                    # has no X, its durations (lane w1132c: the y bit is asked beside the fit's own)
+                    return (_CAPABILITIES | SURV_AS_GIVEN | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
+                            | MEMBER_DEVICE_Y_FIT)
                 if held[].kind != SURVX_KIND_RSF:
                     if not member_handoff_route(call[].route):
                         return _CAPABILITIES | SURV_AS_GIVEN
                     # (lane w1132c) the regressions' rows: every upload of the family widens a slot's words where they lie
-                    # (survival/device_words.mojo `surv_up_w`). FineGrayFitter's fit reads host rows: its expansion, a
-                    # subject repeated over the event times, is a host table that the Cox fit reads. The durations are
-                    # compared with 0 and with the entry times on the host: y stays the caller's host words
+                    # (survival/device_words.mojo `surv_up_w`), and the durations are compared there with 0 and with the
+                    # entry times (`member_handoff_below`)
                     return (_CAPABILITIES | SURV_AS_GIVEN | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
-                            | (0 if held[].kind == SURVX_KIND_FG else MEMBER_DEVICE_X_FIT))
+                            | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT)
                 if member_handoff_route(call[].route):
                     # (lane w1132b) its fit too: the forest's one upload and the out-of-bag walk's take the slot's word
                     # (ensemble/device_layout.mojo `upload_forest_x`), and test it; y stays the caller's host words
@@ -1722,7 +1788,8 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
         var y_held = List[Float64]()
         if given_x.data >= 0:  # (a hand-off slot's word stays: `_aj_at`)
             call[].x = surv_cast_f64(given_x, x_held)
-        call[].y = surv_cast_f64(given_y, y_held)
+        if given_y.data >= 0:
+            call[].y = surv_cast_f64(given_y, y_held)
         try:
             _survx_run(slot, call, operation, kind, who)
         finally:
@@ -1745,6 +1812,8 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
                 var name = String("variance_") if call[].block == MEMBER_BLOCK_FAMILY + SURVX_AJ_B_VARIANCE else String(
                     "confidence_interval_")
                 raise Error("AttributeError: 'AalenJohansenFitter' object has no attribute '" + name + "'")
+            if surv_answer_view(slot[].result, call[]):
+                return 0  # (lane w1132c: the last read's answer, where it lies)
             surv_export(slot[].fit, slot[].result, slot[].fitted, call[], who)
     elif operation == MEMBER_OP_IMPORT:
         if kind == SURVX_KIND_RSF:

@@ -10,8 +10,8 @@ does (`fold_x_wide_store`)."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.fold_x_device import fold_x_fill, fold_x_store_into
-from core.fold_x_word import LEAVE_CANON, LEAVE_ROUNDED
+from core.fold_x_device import fold_x_fill, fold_x_fill_at, fold_x_store_into
+from core.fold_x_word import LEAVE_CANON, LEAVE_ROUNDED, fold_x_is_wide
 from core.nan_canon import nan_canon_value_f32
 from core.soft_f64 import sf64_from_f32, sf64_to_f32
 
@@ -29,7 +29,12 @@ def fold_x_wide_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[U
 def fold_x_wide_fill(ctx: DeviceContext, d: DeviceBuffer[DType.uint64], x_word: Int,
                      words: Int) raises -> DeviceBuffer[DType.float32]:
     """The first `words` float32 words of the slot the negative word `x_word` names, as float64 words in `d`. Answers
-    the float32 copy the launch reads: the caller keeps it past its wait."""
+    the float32 copy the launch reads: the caller keeps it past its wait. A slot of float64 words (`fold_x_wide_word`; lane
+    w1132c): its own words, one copy between views of them, no float32 made."""
+    if fold_x_is_wide(x_word):
+        if words > 0:
+            fold_x_fill_at(ctx, d.create_sub_buffer[DType.float32](0, 2 * words), x_word, 0, 2 * words)
+        return ctx.enqueue_create_buffer[DType.float32](1)
     var narrow = ctx.enqueue_create_buffer[DType.float32](max(words, 1))
     if words > 0:
         fold_x_fill(ctx, narrow, x_word, words)
@@ -53,6 +58,9 @@ def fold_x_wide_store(ctx: DeviceContext, src: DeviceBuffer[DType.uint64], dst_w
     host address."""
     if words <= 0:
         ctx.synchronize()
+        return
+    if fold_x_is_wide(dst_word):  # (lane w1132c) a slot of float64 words: the answer's own, unrounded
+        fold_x_store_into(ctx, dst_word, src.create_sub_buffer[DType.float32](0, 2 * words), 2 * words)  # (waits)
         return
     var narrow = ctx.enqueue_create_buffer[DType.float32](words)
     ctx.enqueue_function[fold_x_narrow_kernel](

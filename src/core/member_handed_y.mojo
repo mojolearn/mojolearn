@@ -29,7 +29,8 @@ from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XCLUSTER
 from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_XNEIGHBORS
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT
-from core.member_families import MEMBER_FAMILY_SURVIVAL  # lane w1132c
+from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c
+from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_labels import member_labels_encode, member_labels_indicator
 from core.member_labels_types import MemberLabels
@@ -159,7 +160,7 @@ def handed_y_words(family: Int, est: String) -> String:
         return "Input y contains NaN or infinity (" + est + ")."
     if family == MEMBER_FAMILY_KERNEL_RIDGE:
         return String("ValueError: Input y contains NaN or infinity")
-    if family == MEMBER_FAMILY_SURVIVAL:  # (lane w1132c: survival/survival_member.mojo `surv_durations`)
+    if family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX:  # (lane w1132c: survival_member.mojo `surv_durations`)
         return "ValueError: " + est + ": durations must be finite (NaN or infinity found)"
     return String("")
 
@@ -179,14 +180,14 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
     if not member_handoff_finite(route, y):
         # (lane w1090e: the words this family's fit says of a host y, `handed_y_words`; a family with its own names y alone)
         var own = handed_y_words(family, est)
-        if family == MEMBER_FAMILY_SURVIVAL and not member_handoff_finite(route, x):  # (its host fit tests X first)
+        if (family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX) and x.home == MEMBER_HOME_HANDOFF and not member_handoff_finite(route, x):  # (its host fit tests X first)
             raise Error("ValueError: " + est + ": X must be finite (NaN or infinity found)")
         if own.byte_length() > 0:
             raise Error(own)
         if not x_any and not member_handoff_finite(route, x):
             raise Error(member_value_error_finite(est, "X"))
         raise Error(member_value_error_finite(est, "y"))
-    y.dtype = MEMBER_F32
+    y.dtype = MEMBER_F64 if (y.dtype & 255) == MEMBER_F64 else MEMBER_F32  # (lane w1132c: a float64 answer, as it is)
 
 
 def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows: Int) raises:

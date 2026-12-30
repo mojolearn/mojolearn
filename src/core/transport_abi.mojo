@@ -173,7 +173,14 @@ comptime SLOT_VOTE_MEMBER = 3
 comptime SLOT_VOTE_WIDE = 0       # float64 cells, two words each
 comptime SLOT_VOTE_ROUNDED = 1    # float32 cells
 comptime SLOT_VOTE_LARGEST = 2    # one int32 word a row: its first largest cell
-comptime XP_OP_COUNT = 44
+#: (lane w1132c) A SLOT OF FLOAT64 WORDS, n_values of them, two of its words each, low word first (core/fold_x_word.mojo
+#: `fold_x_wide_word`; XP_DEV_LENT and XP_DEV_ANSWER make one from 2 n_values words): whether every one is finite
+#: (x_prep/wide_slot_device.mojo). Same shippers.
+comptime XP_DEV_FINITE_WIDE = 44  # (none)                           i: [id, n_values]       -> 1 / 0
+#: (lane w1132c) whether an element of a column in a slot (`wide`: of float64 words) is below its float64 word at the host
+#: address, or below 0 where that is 0; not `strict`: or equal to it (the same file). Same shippers.
+comptime XP_DEV_BELOW = 45        # a: [values f64 x n, or 0]        i: [id, n, wide, strict] -> 1 / 0
+comptime XP_OP_COUNT = 46
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -262,6 +269,10 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 3)
     if op == XP_DEV_VOTED:
         return (2, SLOT_VOTE_HEAD)  # and three integers a member (`xp_validate_call`)
+    if op == XP_DEV_FINITE_WIDE:
+        return (0, 2)
+    if op == XP_DEV_BELOW:
+        return (1, 4)
     if op == XP_DEV_BLOCK:
         return (0, 2)  # and three integers a part (`xp_validate_call`)
     if op == XP_DEV_CSR_JOIN:

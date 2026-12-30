@@ -7590,7 +7590,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if (self.int_words[slot] or self.shapes[slot].count() < 1 or (axes != 2 and not (
                 axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQUENCE))):
             return 0
-        return 1 << MEMBER_F32 if (self._member_asked(plan, rec, lent) & 1) != 0 else 0
+        var asked = self._member_asked(plan, rec, lent)
+        if (asked & 1) == 0:
+            return 0
+        # (lane w1132c) bit 16: a survival model reads an earlier call's float64 answer where it lies too
+        return (1 << MEMBER_F32) | (1 << MEMBER_F64) if (asked & 16) != 0 else 1 << MEMBER_F32
 
     def _member_reads_y(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
         """`_member_reads` of a fit's y (lane w1090): float32 or int32, a vector or a matrix, when its X is a float32 tensor
@@ -7603,20 +7607,35 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if plan.array_keys[j] == "X" and plan.args.forms[j] == FN_ARG_INPUT:
                 x_at = j
         var slot = self._slot(hs[plan.array_inputs[k]])
-        if x_at < 0 or self.shapes[slot].count() < 1 or self.shapes[slot].ndim < 1 or self.shapes[slot].ndim > 2:
+        if self.shapes[slot].count() < 1 or self.shapes[slot].ndim < 1 or self.shapes[slot].ndim > 2:
             return 0
+        if x_at < 0:
+            # (lane w1132c) a fit that has no X, a series or durations: its y alone, where the state reads it (bit 32). An X
+            # given in another form (numbers of the call, a table) is a fit's with one: y comes home as before
+            if "X" in plan.array_keys or (self._member_asked(plan, rec, lent) & 32) == 0:
+                return 0
+            return self._member_y_dtypes(slot, self._member_asked(plan, rec, lent))
         var xs = self._slot(hs[plan.array_inputs[x_at]])
         var ri = self.fnn.record_of(xs, self.generation[xs])
         if ri >= 0:
             # (an earlier node's answer: `_function_lend` lends it on the device only where it lies there in float32)
             var o = self.fnn.records[ri].outs[self.fnn.output_of(xs)]
             ref f = result_at(o.result)[].arrays[o.field]
-            if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and fn_field_dtype(f) != MEMBER_F32):
+            if (f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS) or (f.on_device() and fn_field_dtype(f) != MEMBER_F32 and not (
+                    fn_field_dtype(f) == MEMBER_F64 and (self._member_asked(plan, rec, lent) & 16) != 0)):  # (lane w1132c)
                 return 0
         if (self.int_words[xs] or self.shapes[xs].ndim != 2 or self.shapes[xs].count() < 1  # (as `_member_reads` of X)
                 or (self._member_asked(plan, rec, lent) & 2) == 0):
             return 0
-        return (1 << MEMBER_F32) | (1 << MEMBER_I32)
+        return self._member_y_dtypes(slot, self._member_asked(plan, rec, lent))
+
+    def _member_y_dtypes(self, slot: Int, asked: Int) -> Int:
+        """The dtypes of a y the state reads in device memory (`_member_reads_y`): float32 and int32, and (bit 16, lane
+        w1132c) one column of float64, an earlier call's answer in its own width."""
+        var narrow = (1 << MEMBER_F32) | (1 << MEMBER_I32)
+        if (asked & 16) == 0 or self.shapes[slot].count() != self.shapes[slot].dims()[0]:
+            return narrow
+        return narrow | (1 << MEMBER_F64)
 
     def _member_reads_w(self, plan: FnPlan, k: Int, hs: List[Int], rec: FnRecord, mut lent: FnLending) raises -> Int:
         """`_member_reads` of a fit's sample weights (lane w1090c): float32, a vector of X's rows, when X is a float32

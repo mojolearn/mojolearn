@@ -287,6 +287,7 @@ from core.member_abi import (  # lane w1132b: a predict's labels made on the dev
     MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_DECISION,
     MEMBER_PROBA_F32_EXACT,
 )
+from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `member_host_call_result`
 from core.member_device_io import MemberHandoff  # (a float64 answer's float32 words: `_answered_there`)
 from core.member_device_io import member_device_x  # lane w1108: a partial_fit's X, y and weights in slots
 from core.member_partial_there import (
@@ -1823,7 +1824,9 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
         return False  # (lane w1108: a partial_fit has a bit of its own, MEMBER_DEVICE_X_STEP)
     if ((record.mask & MEMBER_DEVICE_Y_FIT) == 0 or (call.y.cols != 1 and not columns)
             or call.y.cols < 1 or call.eval_y.given()
-            or call.x.home != MEMBER_HOME_HANDOFF or record.y_raw or record.index < 0 or e.y_by_param >= 0
+            # (lane w1132c: or a y with no X, lent to a fit that takes none, capi `_member_reads_inside` bit 32)
+            or (call.x.home != MEMBER_HOME_HANDOFF and call.x.given()) or record.y_raw or record.index < 0
+            or e.y_by_param >= 0
             # (lane w1132c: a kind that takes a host y as given and answers the y bit too, CoxPHFitter, reads the slot)
             or (record.mask & (MEMBER_LABELS_ANY | MEMBER_LABEL_TRANSFORMER)) != 0):
         return False
@@ -3667,13 +3670,16 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # MEMBER_PAIRED, so y keeps `call.y`
         second_in_weights = method.second_in_weights
         second_dtype = method.out_dtypes[1]
+    var stays = wants_result and call.dst.home == MEMBER_HOME_HANDOFF and call.dst.data == 0  # (lane w1132c: the mark)
+    if stays:
+        call.dst = MemberMatrix()
     _apply(plan, record, operation, call, options, second_used, second_dtype, True, second_in_weights,
            x_inout and _copy_false(plan, record, operation, keys, values))  # P9: one Bool otherwise (audit F)
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     _ = len(y_query_codes)  # read by the member through call.y (lane w520-s4a)
     if wants_result:
-        var left_out = _result_exports(plan, record.labels, call.state, e.methods[m], result, record, absent)
+        var left_out = _result_exports(plan, record.labels, call.state, e.methods[m], result, record, absent, stays)
         member_present_mark(e.methods[m], left_out, result)  # the outputs left out, marked absent ("@present")
     else:
         # the dst form: the outputs this call does not have, marked as a function's are (the C call keeps a RESULT for
@@ -3878,8 +3884,21 @@ def _text_field(var name: String, text: String) -> ResultArray:
     return ResultArray(name^, SCHEMA_DTYPE_TEXT, 0, 1, 0, bytes^)
 
 
+def _slot_field(plan: MemberPlan, var name: String, view: MemberMatrix, rank: Int) raises -> ResultArray:
+    """An export block that lies in a member's slot as the RESULT's device field `name` (lane w1132c), of the shape
+    `member_result_array` gives a host block of it: its words copied once on the device into words the RESULT owns (the
+    slot is the member's, which its next read replaces). None comes home."""
+    var answer = MemberAnswer(plan.route, view.rows, view.cols, view.dtype)
+    answer.copied_of(view)
+    var shape: List[Int] = [view.rows * view.cols]
+    if rank == 2 or (rank < 0 and view.rows > 1 and view.cols > 1):
+        shape = [view.rows, view.cols]
+    return answer.field(name^, shape)
+
+
 def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, method: SchemaMethod,
-                    mut result: List[ResultArray], record: MemberSchemaRecord, absent: Int = 0) raises -> Int:
+                    mut result: List[ResultArray], record: MemberSchemaRecord, absent: Int = 0,
+                    stays: Bool = False) raises -> Int:
     """A RESULT method's data-sized outputs (spec 2.6): each `out_blocks[k]` export block copied ONCE into a
     `ResultArray` named `out_names[k]` (core/member_result.mojo). An output the member has not for this state (it
     answers `call.block` < 0: MCMC's sites a target lacks, lane N-MIXBAYES R1-E) is left out and marked absent (the
@@ -3921,7 +3940,13 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             continue
         var export = MemberCall(plan.route, state)
         export.block = method.out_blocks[k]
+        if stays:  # (lane w1132c) a caller that keeps answers on the device: a view of the slot, where the member left one
+            export.dst.home = MEMBER_HOME_HANDOFF
         _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
+        if stays and export.dst.home == MEMBER_HOME_HANDOFF and export.dst.rows * export.dst.cols > 0:
+            result.append(_slot_field(plan, method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k),
+                                      export.dst, method.out_ranks[k] if k < len(method.out_ranks) else -1))
+            continue
         if export.block < 0:
             # the member has no such output for this state (lane N-MIXBAYES R1-E: an MCMC target's site it does not
             # have): left out AND marked absent ("@present" 0), so an adapter reads the absence from the core as for an
@@ -4369,6 +4394,11 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     the existing call paths are untouched (a new path, paid by its callers only)."""
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if operation == SCHEMA_OP_NAMES or (len(record.result_ops) > 0 and record.returns_result(operation, query)):
+        if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX):
+            # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
+            # slot the member left it in. A mark, not a dst: it names no words. Three compares for a RESULT method of a
+            # caller that keeps answers there, one for any other
+            call.dst.home = MEMBER_HOME_HANDOFF
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
         return
     if not record.named():

@@ -368,7 +368,9 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 # lane w691: a function's array too (its call and its sizing call: `dlpack_lower_sizing`)
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
 from core.dlpack_in import own_lend_keeps, own_lend_matrix, own_lend_steps  # lane w927a: a Session's own lent X, admitted where it is read
-from core.dlpack_in import own_lend_targets  # lane w1090: and a fit's y beside it
+from core.dlpack_in import own_lend_dtype  # lane w1132c: a float64 array of the session's
+from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `_member_reads_inside`
+from core.dlpack_in import own_lend_targets # lane w1090: and a fit's y beside it
 from core.dlpack_in import own_lend_weights  # lane w1090c: and its sample weights
 from core.member_abi import MEMBER_DEVICE_W_FIT
 # the words read inside the library alone, which the C mask does not carry: a chain's (lane w1131), an int32 slot's (w1132)
@@ -1212,7 +1214,10 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # hand-off reads is checked where it is read, on this path alone (`own_lend_matrix`). Lane w930a: the weights
             # beside it are a host array (y too, unless it is lent), admitted below as beside a host X (this branch returned
             # before them, so a weighted fit was refused a lent X): the members take them so from a Pipeline's hand-off
-            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols)
+            # (lane w1132c: a kind that reads its arrays as given takes float64 words where they lie, given only where
+            # `_member_reads_inside` answered bit 16: one AND and one load for a lent X)
+            var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols, (mask & MEMBER_X_AS_GIVEN) != 0)
+            var x_dtype = own_lend_dtype(call.x.data)
             # (audit w1108a) rows x steps x features, lent to a recurrent network's fit alone (`_member_reads_inside`)
             var lent_steps = own_lend_steps(call.x.data)
             held.keeps = own_lend_keeps(call.x.data)
@@ -1238,17 +1243,28 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                 if (call.y.dtype & DEVICE_ARRAY_OWN) == 0:
                     raise Error("TypeError: y is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
                         + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
-                y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank)
-            held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols))
+                y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank,
+                                        (mask & MEMBER_Y_AS_GIVEN) != 0)
+            held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols, x_dtype))
             call.x = held.lent[0].slot.view()
             if y_at != 0:
-                held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols))
+                held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols, y_dtype))
                 call.y = held.lent[1].slot.view()
                 call.y.dtype = y_dtype | (MEMBER_Y_MATRIX if y_rank == 2 else 0)
             if w_at != 0:
                 held.lent.append(MemberLent(call.route, w_at, call.weights.rows, 1))
                 call.weights = held.lent[len(held.lent) - 1].slot.view()
             call.x.steps = lent_steps
+        elif (call.x.data == 0 and call.weights.data == 0 and call.y.data != 0 and (call.y.dtype & DEVICE_ARRAY_OWN) != 0):
+            # (lane w1132c) A y WITH NO X: a series, durations, of a fit that has none (given only where
+            # `_member_reads_inside` answered bit 32). Reached by such a call alone; before, it was refused below
+            var alone_dtype = 0
+            var alone_rank = 0
+            var alone_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, alone_dtype, alone_rank,
+                                            (mask & MEMBER_Y_AS_GIVEN) != 0)
+            held.lent.append(MemberLent(call.route, alone_at, call.y.rows, call.y.cols, alone_dtype))
+            call.y = held.lent[0].slot.view()
+            call.y.dtype = alone_dtype | (MEMBER_Y_MATRIX if alone_rank == 2 else 0)
         else:
             var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
                 String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
@@ -10247,6 +10263,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     fitted.
     Bit 4: a fit's sparse keyword array that the schema declares read on the device (`_array_read_there`).
     Bit 8 (lane w1090c): a fit's sample weights, for a kind that reads them in a slot (MEMBER_DEVICE_W_FIT).
+    Bit 16 (lane w1132c): float64 words as well as float32 ones. Bit 32: the fit's y though it has no X.
     Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
@@ -10319,7 +10336,15 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # bit 8 (lane w1090c): a fit's sample weights beside X (MEMBER_DEVICE_W_FIT: the kind's own answer; the
                 # host door admits them where they lie, core/member_handed_y.mojo `handed_weights`)
                 var w_too = fits and (mask & MEMBER_DEVICE_W_FIT) != 0
-                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0))
+                # (lane w1132c) bit 16: X and y in float64 too, for the families that read them as given and whose uploads take a
+                # slot of float64 words (survival/device_words.mojo `surv_up_w`); bit 32: y with no X, for a fit that has none.
+                # Three compares a question
+                var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)
+                                and (mask & MEMBER_X_AS_GIVEN) != 0)
+                # (an accelerated failure time model's X is optional: its intercept alone)
+                var alone_too = y_too and op == MEMBER_OP_FIT and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX)
+                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
+                     | (32 if alone_too else 0))
         return CAPI_OK
     except error:
         return _refused(String(error))
