@@ -73,8 +73,8 @@ from autograd.import_ops import OP_IMP_CHAIN_FWD, op_imp_chain_fwd, op_imp_chain
 # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_FOLD_V2_OFF.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.
 # The shipped `fast` set of NVIDIA and AMD (the form with no numeric define) still loads each contiguous leaf from one
 # thread: lane fast-2-neural opened the two routes below for it and not this one. -D MOJOLEARN_NEURAL_FAST_FOLD_STAGED=1
-# opens it there (an experiment, default off until its A/B: docs/apple-fast/EXPERIMENTS.md). False in every identical
-# build's second term (NEURAL_FAST_NVAMD), whose first term takes the route already; the words are the scalar body's.
+# opens it there (an experiment, default off until its A/B: docs/apple-fast/EXPERIMENTS.md). An identical build takes the
+# route by the first term, and the second (NEURAL_FAST_NVAMD) is False there; the words are the scalar body's.
 from autograd.neural_fast_nvamd import NEURAL_FAST_NVAMD
 comptime AG_FOLD_STAGED = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or (NEURAL_FAST_NVAMD and is_defined["MOJOLEARN_NEURAL_FAST_FOLD_STAGED"]()))
 # TOMBSTONE: MOJOLEARN_IDN_ELEM_VEC4_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at b57fa1c4dd.
