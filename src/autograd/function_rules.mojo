@@ -37,7 +37,8 @@ from autograd.function_node_words import OPS_FUNCTION_OUTPUT, FnGuard, FnOut, fn
 from autograd.function_rules_build import (
     rule_unary as _unary, rule_input as _input, rule_output as _output,
 )
-from autograd.nn_cbw import _fnv
+from autograd.nn_cbw import _fnv, _split_nodes
+from autograd.rule_duplicates import RULE_VALUES_ONCE, rule_values_once
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
     RULE_OP_COMPOSED, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_TAPE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
@@ -104,6 +105,11 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
             swap(backward, made.backward)
             swap(saved, made.saved)
             guard = made.guard.copy()
+            comptime if RULE_VALUES_ONCE:
+                # lane w1194, an experiment (default off): a value the rule states twice is computed once
+                _ = rule_values_once(backward)
+                if rule_values_once(guard.program) > 0:
+                    _split_nodes(guard.program, guard.ints, guard.fs)
             return True
         if made.guard.text.byte_length() > 0:
             guard.text = made.guard.text.copy()  # (why the rule has none for these arguments, where it says so)

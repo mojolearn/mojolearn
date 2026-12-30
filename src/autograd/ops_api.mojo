@@ -73,7 +73,8 @@ from autograd.tape import Tape, Tensor, IdsHandle
 from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, DIVIDE, RESHAPE, AXIS_ALL, AXIS_ROWS, AXIS_COLS
 from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
-from autograd.higher import backward_recorded, backward_scalar_recorded
+from autograd.higher import backward_recorded, backward_recorded_to, backward_scalar_recorded
+from autograd.asked_gradients import ASKED_GRADIENTS_ONLY, AskedOnly, StoredGradients, asked_flags  # lane w1194
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
 from autograd.session_loss_options import slo_admit_ids
 from autograd.ce_classes_body import slo_leading_shape, slo_codes_ids, SLO_NO_IGNORE, slo_cross_entropy_classes
@@ -1638,10 +1639,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._settle_steps()
         backward_scalar_recorded(self.tape, self.ex, t)
 
-    def backward_seed(mut self, h: Int, seed_h: Int, create_graph: Bool) raises:
+    def backward_seed(mut self, h: Int, seed_h: Int, create_graph: Bool, asked: List[Tensor]) raises:
         """Differentiate tensor `h` against the seed `seed_h` (a tensor of
         h's shape): the vector-Jacobian product of h for that seed, recorded
-        when `create_graph` is set."""
+        when `create_graph` is set. `asked`: the tensors whose gradients the
+        caller reads (`vjp`)."""
         if not self.tape.is_recording():
             raise Error("ops: backward needs a recording session (Session(record=True))")
         var t = self.tensor(h)
@@ -1651,7 +1653,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._settle_steps()
         if create_graph:
             self.cbw_first_order("create_graph=True")  # nn-blocks-cbw
-            backward_recorded(self.tape, self.ex, t, seed)
+            comptime if ASKED_GRADIENTS_ONLY:
+                backward_recorded_to(self.tape, self.ex, t, seed, asked_flags(self.tape, asked))
+            else:
+                backward_recorded(self.tape, self.ex, t, seed)
         elif self.cbw.holds_rules():
             # nn-blocks-cbw: the graph holds a user-defined backward rule
             self.cbw_backward_seeded(t, seed)
@@ -1692,17 +1697,29 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         `create_graph` the results are recorded (differentiable) tensors;
         otherwise they are constant copies of the gradients."""
         var xs = self._wrt(hs, "vjp")
-        self.backward_seed(out_h, seed_h, create_graph)
         var res = List[Int](capacity=len(hs))
-        for i in range(len(xs)):  # driver-loop: over the call's input handles
-            var x = xs[i]
-            if create_graph:
-                var g = self.tape.grad_of(x)
-                res.append(self._add(g, 0, False, 0))
-            else:
-                var shape = self.shape_nd(hs[i])
-                var gbuf = self.tape.gradient(x)
-                res.append(self._copy_constant_nd(gbuf, shape))
+        var output = self.tensor(out_h)
+        # lane w1194 (autograd/asked_gradients.mojo): the stored gradients stay what they are, and (its define) no
+        # gradient is computed that is not on the way to `hs`; a recorded product keeps every value's flag
+        var stored = StoredGradients()
+        var only = AskedOnly()
+        if not create_graph:
+            only.narrow(self.tape, output, xs)
+        try:
+            stored.put_aside(self.tape, self.ex)
+            self.backward_seed(out_h, seed_h, create_graph, xs)
+            for i in range(len(xs)):  # driver-loop: over the call's input handles
+                var x = xs[i]
+                if create_graph:
+                    var g = self.tape.grad_of(x)
+                    res.append(self._add(g, 0, False, 0))
+                else:
+                    var shape = self.shape_nd(hs[i])
+                    var gbuf = self.tape.gradient(x)
+                    res.append(self._copy_constant_nd(gbuf, shape))
+        finally:
+            stored.give_back(self.tape)
+            only.give_back(self.tape)
         return res^
 
     def hvp(mut self, loss_h: Int, hs: List[Int], vs: List[Int]) raises -> List[Int]:
@@ -1720,22 +1737,34 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._same_shapes(hs, vs, "hvp")
         var t = self.tensor(loss_h)
         self._settle_steps()
-        backward_scalar_recorded(self.tape, self.ex, t)
-        var gs = List[Tensor](capacity=len(xs))
-        for i in range(len(xs)):  # driver-loop: over the call's input handles
-            var x = xs[i]
-            gs.append(self.tape.grad_of(x))
-        var d = self._directional(gs, vs)
         var res = List[Int](capacity=len(hs))
-        if not self.tape.requires_grad(d):
-            for i in range(len(hs)):  # driver-loop: over the call's input handles
-                res.append(self._zeros_nd(self.shape_nd(hs[i])))
-            return res^
-        self.tape.backward_scalar_with_rules(self.ex, d, NeuralRules(), False)
-        for i in range(len(xs)):  # driver-loop: over the call's input handles
-            var x = xs[i]
-            var gbuf = self.tape.gradient(x)
-            res.append(self._copy_constant_nd(gbuf, self.shape_nd(hs[i])))
+        # lane w1194: as in `vjp`. Both backwards are asked about `hs` alone
+        var stored = StoredGradients()
+        var only = AskedOnly()
+        only.narrow(self.tape, t, xs)
+        try:
+            stored.put_aside(self.tape, self.ex)
+            backward_scalar_recorded(self.tape, self.ex, t)
+            var gs = List[Tensor](capacity=len(xs))
+            for i in range(len(xs)):  # driver-loop: over the call's input handles
+                var x = xs[i]
+                gs.append(self.tape.grad_of(x))
+            var d = self._directional(gs, vs)
+            var curved = self.tape.requires_grad(d)
+            if curved:
+                self.tape.backward_scalar_with_rules(self.ex, d, NeuralRules(), False)
+            for i in range(len(xs)):  # driver-loop: over the call's input handles
+                var x = xs[i]
+                # (a computed input that d does not depend on has no gradient after that backward: its product is 0, as a
+                # leaf's is)
+                if not curved or not self.tape._nodes[x._index].grad_ready:
+                    res.append(self._zeros_nd(self.shape_nd(hs[i])))
+                    continue
+                var gbuf = self.tape.gradient(x)
+                res.append(self._copy_constant_nd(gbuf, self.shape_nd(hs[i])))
+        finally:
+            stored.give_back(self.tape)
+            only.give_back(self.tape)
         return res^
 
     def jvp(mut self, out_h: Int, hs: List[Int], us: List[Int]) raises -> Int:
@@ -1760,17 +1789,36 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ex.launch[OP_FILL](fa, oshape.count())
         var w = self.tape.variable_nd(self.ex, wbuf, oshape, True)
         self._settle_steps()
-        backward_recorded(self.tape, self.ex, t, w)
-        var gs = List[Tensor](capacity=len(xs))
-        for i in range(len(xs)):  # driver-loop: over the call's input handles
-            var x = xs[i]
-            gs.append(self.tape.grad_of(x))
-        var d = self._directional(gs, us)
-        if not self.tape.requires_grad(d):
-            return self._zeros_nd(oshape)
-        self.tape.backward_scalar_with_rules(self.ex, d, NeuralRules(), False)
-        var jbuf = self.tape.gradient(w)
-        return self._copy_constant_nd(jbuf, oshape)
+        var made = 0
+        # lane w1194: as in `vjp`. The recorded backward is asked about `hs` (and records into the seed's own graph), the
+        # second one about the seed alone: the products' derivative in `hs` is a second derivative nothing reads
+        var stored = StoredGradients()
+        var only = AskedOnly()
+        var asked = xs.copy()
+        asked.append(w)
+        only.narrow(self.tape, t, asked)
+        try:
+            stored.put_aside(self.tape, self.ex)
+            backward_recorded(self.tape, self.ex, t, w)
+            var gs = List[Tensor](capacity=len(xs))
+            for i in range(len(xs)):  # driver-loop: over the call's input handles
+                var x = xs[i]
+                gs.append(self.tape.grad_of(x))
+            var d = self._directional(gs, us)
+            if not self.tape.requires_grad(d):
+                made = self._zeros_nd(oshape)
+            else:
+                var seeds: List[Tensor] = [w]
+                only.narrow(self.tape, d, seeds)
+                self.tape.backward_scalar_with_rules(self.ex, d, NeuralRules(), False)
+                var jbuf = self.tape.gradient(w)
+                made = self._copy_constant_nd(jbuf, oshape)
+        finally:
+            stored.give_back(self.tape)
+            only.give_back(self.tape)
+            # (the seed was this call's leaf: a later backward of the graph would fill its gradient with zeros)
+            self.tape._nodes[w._index].requires_grad = False
+        return made
 
     # ------------------------------------------------------------ optimizers
     def optimizer(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:

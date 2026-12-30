@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""Second derivatives: what vjp, jvp and hvp write and compute, and a rule's repeated values (lane w1194;
+autograd/asked_gradients.mojo, autograd/rule_duplicates.mojo).
+
+The check holds in a build with -D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY=1 and in one without it:
+
+  the values, either build   f(a, b) = sum(a a b) at a = (1, 2), b = (3, 5), by hand: df/da = 2 a b = (6, 20),
+                             df/db = a a = (1, 4); H v over a alone along (0.5, 1): 2 b v = (3, 10); over a and b along
+                             (0.5, 1), (1, -1): (2 b va + 2 a vb, 2 a va) = ((5, 6), (1, 4)); the derivative of a a b along
+                             a's tangent (1, 1): (6, 20); a recorded vjp into a, summed and differentiated: 2 b = (6, 10)
+                             for a and 2 a = (2, 4) for b, which the product was not asked about
+  the stored gradients       a backward, then each of the three calls, then a second backward: the first one's gradients
+                             after every call, twice them after the second backward
+  the launches               a second derivative of a two-layer network over its first weight, with every other parameter
+                             trainable and with none: the same words in every build. With the define the two make the same
+                             number of launches; without it the first makes more
+  a rule's program           two exponentials of one value, two equal constants: each once, the words unchanged; scales by
+                             0 and -0 stay two; a program with an operation that may write its operand is left as it is
+"""
+from autograd.asked_gradients import ASKED_GRADIENTS_ONLY
+from autograd.function_rules_build import rule_input, rule_node, rule_output
+from autograd.ops_api import OpsSession
+from autograd.program import OpsProgram
+from autograd.rankn import ShapeN
+from autograd.rule_duplicates import rule_values_once
+from sequence.exec import HostExec
+from sequence.exec_device import DeviceExec
+from sequence.exec_trait import Exec
+from std.testing import TestSuite
+from checks.native_tests.core_ops_common import dims2
+from checks.native_tests.ops_higher_common import gradient, op1, op2, same_words, tensor, total, values
+from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, check_cases, check_cases_serial, require
+
+comptime _CASES = 3
+
+comptime _MATMUL = 1
+comptime _ADD = 2
+comptime _MUL = 4
+comptime _TANH = 8
+comptime _EXP = 9
+comptime _SCALE = 12
+comptime _FULL = 30
+comptime _EMBEDDING = 32
+
+
+def _are(got: List[Float32], first: Float32, second: Float32, what: String) raises:
+    require(len(got) == 2 and got[0] == first and got[1] == second, what + ": (" + String(got[0]) + ", " + String(got[1])
+            + "), by hand (" + String(first) + ", " + String(second) + ")")
+
+
+def _by_hand[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
+    var d = dims2(1, 2)
+    var av: List[Float32] = [1.0, 2.0]
+    var bv: List[Float32] = [3.0, 5.0]
+    var one: List[Float32] = [1.0, 1.0]
+    var va: List[Float32] = [0.5, 1.0]
+    var vb: List[Float32] = [1.0, -1.0]
+    var a = tensor(s, av, d, True)
+    var b = tensor(s, bv, d, True)
+    var y = op2(s, _MUL, op2(s, _MUL, a, a), b)
+    var l = total(s, y)
+    var ones = tensor(s, one, d)
+    var along_a = tensor(s, va, d)
+    var along_b = tensor(s, vb, d)
+    s.backward(l, True)
+    _are(gradient(s, a, d), 6.0, 20.0, "df/da")
+    _are(gradient(s, b, d), 1.0, 4.0, "df/db")
+    var only_a: List[Int] = [a]
+    var both: List[Int] = [a, b]
+    var h1 = s.hvp(l, only_a, [along_a])
+    _are(values(s, h1[0], d), 3.0, 10.0, "H v over a")
+    _are(gradient(s, a, d), 6.0, 20.0, "a's stored gradient after hvp")
+    _are(gradient(s, b, d), 1.0, 4.0, "b's stored gradient after hvp")
+    var h2 = s.hvp(l, both, [along_a, along_b])
+    _are(values(s, h2[0], d), 5.0, 6.0, "H v over a and b, a's block")
+    _are(values(s, h2[1], d), 1.0, 4.0, "H v over a and b, b's block")
+    _are(gradient(s, a, d), 6.0, 20.0, "a's stored gradient after hvp over both")
+    var j = s.jvp(y, only_a, [ones])
+    _are(values(s, j, d), 6.0, 20.0, "J u")
+    _are(gradient(s, b, d), 1.0, 4.0, "b's stored gradient after jvp")
+    var g = s.vjp(y, only_a, along_b, False)
+    _are(values(s, g[0], d), 6.0, -20.0, "J^T v")
+    _are(gradient(s, a, d), 6.0, 20.0, "a's stored gradient after vjp")
+    _are(gradient(s, b, d), 1.0, 4.0, "b's stored gradient after vjp")
+    var recorded = s.vjp(y, only_a, ones, True)
+    _are(values(s, recorded[0], d), 6.0, 20.0, "a recorded J^T v")
+    _are(gradient(s, a, d), 6.0, 20.0, "a's stored gradient after a recorded vjp")
+    s.backward(l, True)
+    _are(gradient(s, a, d), 12.0, 40.0, "a's gradient after a second backward")
+    _are(gradient(s, b, d), 2.0, 8.0, "b's gradient after a second backward")
+    s.backward(total(s, recorded[0]), False)
+    _are(gradient(s, a, d), 6.0, 10.0, "the derivative of the recorded product in a")
+    _are(gradient(s, b, d), 2.0, 4.0, "the derivative of the recorded product in b")
+
+
+def _network[E: Exec & Movable & Deinitable](mut s: OpsSession[E], others: Bool, mut launches: Int) raises -> List[Float32]:
+    """H v of sum(tanh(tanh(x w1 + b1) w2)) over w1; `others`: b1 and w2 are trainable too."""
+    var xv: List[Float32] = [0.5, -1.25, 0.75, 1.5, -0.25, 0.3]
+    var w1v: List[Float32] = [0.4, -0.7, 0.9, 0.2, 1.1, -0.35]
+    var b1v: List[Float32] = [0.1, -0.2, 0.05]
+    var w2v: List[Float32] = [0.8, -0.6, 0.45, 0.3, -1.2, 0.7]
+    var vv: List[Float32] = [1.0, 0.5, -0.25, -1.5, 0.75, 2.0]
+    var x = tensor(s, xv, dims2(3, 2))
+    var w1 = tensor(s, w1v, dims2(2, 3), True)
+    var b1 = tensor(s, b1v, dims2(1, 3), others)
+    var w2 = tensor(s, w2v, dims2(3, 2), others)
+    var v = tensor(s, vv, dims2(2, 3))
+    var h = op1(s, _TANH, op2(s, _ADD, op2(s, _MATMUL, x, w1), b1))
+    var l = total(s, op1(s, _TANH, op2(s, _MATMUL, h, w2)))
+    var asked: List[Int] = [w1]
+    s.ex.execution_profile_begin()
+    var hv = s.hvp(l, asked, [v])
+    var counted = s.ex.execution_profile_end()
+    launches = 0
+    for k in range(len(counted.calls)):  # small-loop(the call's operation codes)
+        launches += counted.calls[k]
+    return values(s, hv[0], dims2(2, 3))
+
+
+def _repeated() raises -> OpsProgram:
+    """t = ((exp(x) exp(x)) 2) 2 + (0 x + -0 x), each repeated value stated twice: eleven nodes."""
+    var p = OpsProgram()
+    var none = List[Int]()
+    var no_floats = List[Float32]()
+    var line: List[Int] = [1, 1]
+    rule_input(p, ShapeN.matrix(1, 3), False)
+    var e1 = rule_node(p, _EXP, [0], none, no_floats)
+    var e2 = rule_node(p, _EXP, [0], none, no_floats)
+    var m = rule_node(p, _MUL, [e1, e2], none, no_floats)
+    var c1 = rule_node(p, _FULL, none, line, [Float32(2)])
+    var c2 = rule_node(p, _FULL, none, line, [Float32(2)])
+    var n = rule_node(p, _MUL, [m, c1], none, no_floats)
+    var o = rule_node(p, _MUL, [n, c2], none, no_floats)
+    var z1 = rule_node(p, _SCALE, [0], none, [Float32(0.0)])
+    var z2 = rule_node(p, _SCALE, [0], none, [Float32(-0.0)])
+    var z = rule_node(p, _ADD, [z1, z2], none, no_floats)
+    var t = rule_node(p, _ADD, [o, z], none, no_floats)
+    rule_output(p, t, ShapeN.matrix(1, 3))
+    return p^
+
+
+def _run[E: Exec & Movable & Deinitable](mut s: OpsSession[E], p: OpsProgram) raises -> List[Float32]:
+    """The program's one output on x = (0.5, -1.25, 2)."""
+    var xv: List[Float32] = [0.5, -1.25, 2.0]
+    var refs = List[Int]()
+    refs.append(tensor(s, xv, dims2(1, 3)))
+    for k in range(p.n_nodes()):  # small-loop(a program of eleven nodes)
+        var hs = List[Int]()
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(one node's operands)
+            hs.append(refs[p.args[i]])
+        var ints = List[Int]()
+        for i in range(p.i_at[k], p.i_at[k + 1]):  # small-loop(one node's words)
+            ints.append(p.ints[i])
+        var fs = List[Float32]()
+        for i in range(p.f_at[k], p.f_at[k + 1]):  # small-loop(one node's words)
+            fs.append(p.fs[i])
+        refs.append(s.op(p.code[k], hs, ints, fs))
+    return values(s, refs[p.outs[0]], dims2(1, 3))
+
+
+def _rule_program[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
+    var p = _repeated()
+    require(p.n_nodes() == 11, "the program as stated holds " + String(p.n_nodes()) + " nodes")
+    var before = _run(s, p)
+    var gone = rule_values_once(p)
+    # by hand: one exponential of the two and one constant of the two; 0 and -0 are two argument words
+    require(gone == 2 and p.n_nodes() == 9, "repeated values: " + String(gone) + " went, 2 by hand")
+    same_words(_run(s, p), before, "the program with each value once")
+    require(rule_values_once(p) == 0, "a program without a repeated value changed")
+    # an embedding with max_norm (two floats) rescales its table in place: nothing of its program is touched
+    var q = _repeated()
+    var writes: List[Float32] = [1.0, 2.0]
+    _ = rule_node(q, _EMBEDDING, [0, 0], List[Int](), writes)
+    require(rule_values_once(q) == 0 and q.n_nodes() == 12, "a program that may write a value was rewritten")
+
+
+def run_asked_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut other: OpsSession[E], which: Int) raises:
+    if which == 0:
+        _by_hand(s)
+    elif which == 1:
+        var trained = 0
+        var alone = 0
+        var a = _network(s, True, trained)
+        var b = _network(other, False, alone)
+        same_words(a, b, "H v over one weight, with and without other trainable parameters")
+        comptime if ASKED_GRADIENTS_ONLY:
+            require(trained == alone, "H v over one weight made " + String(trained) + " launches beside trainable"
+                    + " parameters it was not asked about and " + String(alone) + " beside constants")
+        else:
+            require(trained > alone, "without the define the parameters not asked about are differentiated: "
+                    + String(trained) + " launches against " + String(alone))
+    else:
+        _rule_program(s)
+
+
+# The host column: each case on its own host sessions, the cases across host cores. The device column: DeviceExec shares
+# sequence_ctx() and its pool, so the cases run one after another (as autograd_chain_fusion's).
+def test_asked_gradients() raises:
+    comptime if CPU_COLUMN_BUILD:
+        def host_case(which: Int) raises:
+            var s = OpsSession[HostExec](HostExec(), True)
+            var other = OpsSession[HostExec](HostExec(), True)
+            try:
+                run_asked_case(s, other, which)
+            finally:
+                s.close()
+                other.close()
+        check_cases("asked_gradients", _CASES, host_case)
+    else:
+        def device_case(which: Int) raises:
+            var s = OpsSession[DeviceExec](DeviceExec(), True)
+            var other = OpsSession[DeviceExec](DeviceExec(), True)
+            try:
+                run_asked_case(s, other, which)
+            finally:
+                s.close()
+                other.close()
+        check_cases_serial("asked_gradients", _CASES, device_case)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

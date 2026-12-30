@@ -25,6 +25,44 @@
       "status": "written, A/B owed",
       "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): silu, the tanh gelu and mish store the word their backward would compute again. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_NEURAL_FAST_KEEP_INTERMEDIATE.",
       "grid": "exclude"
+    },
+    "graph_asked_gradients_only": {
+      "define": "MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/asked_gradients.mojo ASKED_GRADIENTS_ONLY"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): Session.vjp, .jvp and .hvp run no backward into a value that depends on no asked tensor. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY.",
+      "grid": "exclude"
+    },
+    "graph_rule_values_once": {
+      "define": "MOJOLEARN_GRAPH_RULE_VALUES_ONCE",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_RULE_VALUES_ONCE=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/rule_duplicates.mojo RULE_VALUES_ONCE"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): the backward and the guard program of a function's derivative rule compute a value they state twice once. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_RULE_VALUES_ONCE.",
+      "grid": "exclude"
     }
   },
   "removed": []
