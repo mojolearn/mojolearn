@@ -1,0 +1,8 @@
+diff --git a/survival/survival_member.mojo b/survival/survival_member.mojo
+--- a/survival/survival_member.mojo
++++ b/survival/survival_member.mojo
+@@ -1215,3 +1215,3 @@
+     req.nt = nt
+-    req.want_survival = want_survival
++    req.want_survival = True  # SABOTAGE w1158-spline-hazard-as-survival
+     req.dst = dst

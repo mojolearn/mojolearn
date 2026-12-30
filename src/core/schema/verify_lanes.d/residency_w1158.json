@@ -10,5 +10,18 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ARIMA.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"y\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$a0"}, {"key": "inputs", "ref": "$t"}], "also": {"$a1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ARIMA.forecast"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"steps\": 2}"}, {"key": "inputs", "ref": "$a1"}], "also": {"$af": "field:outputs#0"}},
              {"method": "reshape", "values": [{"key": "input", "ref": "$af"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$all"},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
+
+  {"lane": "identity.w1158.spline-cox-there", "old_case": "lane w1158: no test fitted a Cox model with a spline baseline on rows and durations of a session", "profile": "identity",
+   "note": "CoxPHFitter(baseline_estimation_method='spline', knots=[1, 8], penalizer=0) on THE ROWS of identity.w988.cox-spline-weibull, X and the durations tensors of the session, then predict_cumulative_hazard of the rows 0 and 1 at the times 1 and 2: a time a row, a subject a column. The tamper moves the row that is not 0.",
+   "expect": {"values": [0.16644344, 0.05014791, 0.55243413, 0.16644344], "atol": 5e-5},
+   "expect_source": "By hand from that test's solution: log H = b x + phi0 + phi1 log t with phi0 = -1.7930997257, phi1 = 1.7307704248 and b = -phi1 ln 2. At the time 1, exp(phi0) = 0.16644344 and exp(phi0 + b) = 0.05014791. At the time 2 both are 2^phi1 = exp(-b) = 3.3190501 times as large: 0.55243413, and 0.16644344 again. Fault arm w1158-spline-hazard-as-survival: exp(-H), 0.8466... for the first: WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 4.0, 2.0, 8.0]}], "as": "$t"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}], "as": "$q"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CoxPHFitter"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"baseline_estimation_method\": \"spline\", \"knots\": [1.0, 8.0], \"penalizer\": 0.0}}"}], "also": {"$a0": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CoxPHFitter.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$a0"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$t"}], "also": {"$a1": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "CoxPHFitter.predict_cumulative_hazard"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"times\": [1.0, 2.0]}"}, {"key": "inputs", "ref": "$a1"}, {"key": "inputs", "ref": "$q"}], "also": {"$ah": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$ah"}], "digest": true}]}
  ]}
