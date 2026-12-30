@@ -1332,15 +1332,15 @@ def _kde_sample(slot: _Slot, call: _Call) raises:
         seed_lo, seed_hi, slot[].kernel == "gaussian", slot[].bandwidth))
 
 
-def _kde_own(slot: _Slot, read: Bool) raises:
+def _kde_own(slot: _Slot, asked: Bool) raises:
     """Copy the borrowed training rows and weights into the state, once
     (the class's fit snapshot); the state reads its own copies from then on.
     A resident copy holds the same words and stays. Rows the state keeps on
     the device (`x_slot`) borrow nothing: they come home when an export
-    reads them (`read`), once."""
+    reads them (`asked`), once."""
     var count = slot[].rows * slot[].features
     if slot[].train < 0:
-        if read:
+        if asked:
             var words = List[Float32](length=max(count, 1), fill=0.0)
             arena_store_read(slot[].x_store, slot[].x_slot, Int(words.unsafe_ptr()), count)
             slot[].train_owned = words^
