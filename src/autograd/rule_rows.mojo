@@ -15,8 +15,9 @@ unit in the split form's `_holds_rules`, and has the unit's root answer SPLIT_OP
 
 CARE: one direct call per question (autograd/rule_door.mojo says how often each is asked); nothing per element. State:
 none. Unsafe memory operations: the door's own address, taken as every published C entry's is
-(capi/mojolearn_core_capi.mojo `verify_publish_c_entries`), and the two addresses it is handed read as the structs they
-are (autograd/rule_door.mojo `rule_ask_at`, `rule_made_at`)."""
+(capi/mojolearn_core_capi.mojo `verify_publish_c_entries`), and the route it is handed, with the question and the answer it
+names, read as the structs they are (core/rule_route.mojo `rule_route_at`; autograd/rule_door.mojo `rule_ask_at`, `rule_made_at`)."""
+from core.rule_route import rule_route_at
 from core.verify_c import VerifyC3
 from autograd.rule_door import RuleAsk, RuleMade, rule_ask_at, rule_made_at
 from cluster.rule_rows_clusterers import rule_rows_clusterers
@@ -195,16 +196,17 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     _ = rule_rows_reasons(operation, ask, made)
 
 
-def rule_rows_door(operation: Int, ask: Int, made: Int) abi("C") -> Int:
-    """The rule door (autograd/rule_door.mojo `rule_door_call` calls it by its address): question `operation` with the
-    asker's `RuleAsk` at `ask`, answered into its `RuleMade` at `made`. 0; or 1 with what was raised in `made.error`,
-    which the asker raises again in the same words."""
-    var answer = rule_made_at(made)
+def rule_rows_door(operation: Int, route: Int, unused: Int) abi("C") -> Int:
+    """The rule door (autograd/rule_door.mojo `rule_door_call` calls it by its address): question `operation` of the `RuleRoute`
+    at `route` (core/rule_route.mojo): the asker's `RuleAsk`, answered into its `RuleMade`. 0; or 1 with what was raised in the
+    route's `error`, which the asker raises again in the same words."""
+    var way = rule_route_at(route)
+    var answer = rule_made_at(way[].made)
     try:
-        _asked(operation, rule_ask_at(ask)[], answer[])
+        _asked(operation, rule_ask_at(way[].ask)[], answer[])
         return 0
     except problem:
-        answer[].error = String(problem)
+        way[].error = String(problem)
         return 1
 
 

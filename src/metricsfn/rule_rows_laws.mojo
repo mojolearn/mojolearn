@@ -8,7 +8,7 @@ autograd/rule_family.mojo asks a family for them.
                                                       function_rules_laws.mojo (the differentiator's own vocabulary)
   metricsfn/rules_quantiles.mojo                      ppf, isf, mean, var, std, entropy, median, support, interval, stats
                                                       (8950 .. 8959)
-  metricsfn/rules_poisson_binom.mojo                  the Poisson binomial law in its probabilities (8873)
+  metricsfn/rules_poisson_binom.mojo                  the Poisson binomial law in its probabilities (8992)
   metricsfn/rules_likelihood.mojo                     nnlf, moment, expect and fit, by their own formulas (20000 .. 20099)
   metricsfn/rules_discrete.mojo                       cdf, sf, mean, var, std and stats of the discrete laws, by their own
                                                       formulas (20100 .. 20199)
@@ -35,13 +35,15 @@ from metricsfn.rules_discrete import DISCRETE_FIRST, fn_discrete_find, fn_discre
 from metricsfn.rules_likelihood import (
     LIKELIHOOD_FIRST, fn_likelihood_find, fn_likelihood_outputs, fn_likelihood_state, fn_likelihood_words,
 )
-from metricsfn.rules_poisson_binom import FN_RULE_POISSON_BINOM, fn_poisson_binom_find, fn_poisson_binom_rule
+from metricsfn.rules_poisson_binom import fn_poisson_binom_find, fn_poisson_binom_rule
 from metricsfn.rules_quantiles import (
     FN_RULE_QUANTILES, FN_RULE_QUANTILES_LAST, fn_quantile_find, fn_quantile_programs, fn_quantile_words,
 )
 
 #: the laws' rows from here (lane w881): this number, plus `fn_law_rule`'s
 comptime FN_RULE_LAW = 2000000
+#: the Poisson binomial law's number (audit w1106j: it was 8873, inside the statistics' range, 8860 .. 8879)
+comptime POISSON_BINOM_RULE = 8992
 comptime _DISCRETE_LAST = DISCRETE_FIRST + 99
 
 
@@ -57,9 +59,9 @@ struct LawRules(RuleFamily):
         var row = fn_law_rule(name)
         if row >= 0:
             return FN_RULE_LAW + row
-        var rule = fn_poisson_binom_find(name)
-        if rule < 0:
-            rule = fn_quantile_find(name)  # lane w915
+        if fn_poisson_binom_find(name) >= 0:
+            return POISSON_BINOM_RULE
+        var rule = fn_quantile_find(name)  # lane w915
         if rule < 0:
             rule = fn_likelihood_find(name)  # lane w1106
         if rule < 0:
@@ -68,7 +70,7 @@ struct LawRules(RuleFamily):
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return (_is_direct(rule) or rule == FN_RULE_POISSON_BINOM
+        return (_is_direct(rule) or rule == POISSON_BINOM_RULE
                 or (rule >= LIKELIHOOD_FIRST and rule <= _DISCRETE_LAST))
 
     @staticmethod

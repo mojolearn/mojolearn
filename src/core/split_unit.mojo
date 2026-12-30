@@ -54,7 +54,8 @@ from core.member_route_rule import (
 # core/split_unit_map_tables.mojo, imported only by the split forms that route)
 from core.split_unit_names import SPLIT_UNIT_COUNT, split_unit_name
 
-#: The unit entry's layout (bump with any change of the operations or their words). 2: SPLIT_OP_RULE (lane w1110).
+#: The unit entry's layout (bump with any change of the operations or their words; the structs an address of theirs names are
+#: words too: a MemberPlan, a FunctionRoute, autograd/rule_door.mojo's RuleAsk and RuleMade). 2: SPLIT_OP_RULE (lane w1110).
 comptime SPLIT_UNIT_LAYOUT = 2
 #: HELLO: addresses[0] an Int[5] the unit fills: layout, device, vendor, mode, its unit index. The unit also publishes
 #: its late-bound member entries here (core/member_late_entry.mojo), before any route of it is asked.
@@ -79,7 +80,7 @@ comptime SPLIT_OP_SEAM = 7
 #: RULE (lane w1110, 2026-12-30; autograd/rule_door.mojo THE RULE INTERFACE): one question about a derivative rule of an
 #: operation this unit holds, ints[0] the question (RULE_OP_*), addresses[0] the asker's RuleAsk, [1] its RuleMade, which
 #: the unit's rule rows fill (`<family>/rule_rows_<unit>.mojo`). Asked by a unit that holds a session or a deriver
-#: (capi/split/front/autograd/rule_rows.mojo), of the units that file names: once per function node per session, once
+#: (capi/split/front/autograd/rule_rows.mojo), of the units that file names: once per function path per session, once
 #: per binding, or on a refusal's path; never per call of a function that records no gradient. A unit that holds no
 #: rule is not asked.
 comptime SPLIT_OP_RULE = 9

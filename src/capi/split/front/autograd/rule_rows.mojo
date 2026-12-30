@@ -4,12 +4,13 @@
 interface is autograd/rule_door.mojo): the same two names, `rule_rows_door` and `rule_rows_address`, and the same answers,
 each question asked of THE UNIT THAT HOLDS THE RULE (core/split_unit.mojo SPLIT_OP_RULE) where the single library calls
 the rows it compiles in. This module imports no rule and no rows, so a unit that holds a session (or a deriver) compiles
-none: a family's rule changes its own unit's key and no other.
+none: a family's rule changes its own unit's key and no other. It reads of a question its route alone (core/rule_route.mojo) and
+imports nothing of autograd/: the ask and the answer pass through it as two addresses.
 
 WHICH UNIT.
   a function ("stats.ttest_1samp")   the unit whose rows hold its entry table, which the FRONT answers as every caller's
                                      question about a function is answered (core/verify_c.mojo `verify_c_function_reads`
-                                     under the name autograd/rule_door.mojo RULE_UNIT_OF; capi/mojolearn_core_capi.mojo
+                                     under the name core/rule_route.mojo RULE_UNIT_OF; capi/mojolearn_core_capi.mojo
                                      `_function_reads_inside`), when that unit holds rules (`_holds_rules`)
   a function of a family whose tables lie in several units, or whose rule is a body of another unit's functions
                                      ONE unit of them, in place of the table's (`_beside`, a line a case), so that a rule is
@@ -23,7 +24,9 @@ WHICH UNIT.
                                      that unit has none of are the unit meta's: why a class has no rule, for every family
                                      (ensemble/rule_rows_reasons.mojo)
   a kernel object's state            the unit of the kernels' rules
-  a rule's handle                    the unit that answered it (autograd/rule_door.mojo RULE_UNIT_STRIDE)
+  a rule's handle                    the unit that answered it (core/rule_route.mojo RULE_UNIT_STRIDE)
+  a method, before its rule is asked for (MEMBER without a handle)
+                                     nnlayer for a class of nnlayer or nnsession; no unit for any other class
 The unit was loaded when the function ran (a rule is asked for a function the session has just called), or is loaded now,
 once per process (core/split_unit.mojo `split_unit_entry`).
 
@@ -32,9 +35,9 @@ SPLIT_OP_RULE with its rows; a family whose tables lie in several units is answe
 
 CARE: what autograd/rule_door.mojo says of each operation, with one or two indirect calls through a unit's entry where the
 single library makes a direct call, and, for the questions asked by NAME (FIND, INLINE, WORDS, FIT_KEYS, and MEMBER of a
-node without a rule), two questions of the front (the function's id and its unit; of a class, one), once per function node
-per session, per call of a statement per binding, and on a refusal's path. Nothing per element. State: none (the units' entries are core/split_unit.mojo's). Unsafe memory
-operations: as autograd/rule_rows.mojo's."""
+node without a rule), two questions of the front (the function's id and its unit; of a class, one), once per function path and
+once per method node per session, per call of a statement per binding, and on a refusal's path. Nothing per element. State: none
+(the units' entries are core/split_unit.mojo's). Unsafe memory operations: the door's own address, and the route it is handed."""
 from core.entry_table import entry_ref_call
 from core.split_unit import split_unit_entry, SPLIT_OP_RULE
 from core.split_unit_names import SPLIT_UNIT_DECOMPOSITION, SPLIT_UNIT_LINALGFN, SPLIT_UNIT_ROTATIONS
@@ -49,12 +52,11 @@ from core.split_unit_names import SPLIT_UNIT_DENSITY, SPLIT_UNIT_SURVIVAL, SPLIT
 from core.split_unit_names import SPLIT_UNIT_CLUSTER, SPLIT_UNIT_MSELCV  # lane w1110e, and the classes' units
 from core.split_unit_names import SPLIT_UNIT_PREPSEL, SPLIT_UNIT_KERNEL, SPLIT_UNIT_PROB, SPLIT_UNIT_NEIGHBORS
 from core.split_unit_names import SPLIT_UNIT_NNMODELS, SPLIT_UNIT_NNLAYER
-from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
-from autograd.rule_door import (
-    RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
-    RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED, RULE_UNIT_STRIDE, RULE_UNIT_OF, RULE_WORDS_NET_MOVED,
-    rule_ask_at, rule_made_at, rule_number, rule_unit,
+from core.rule_route import (
+    RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
+    RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
 )
+from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 
 
 def _holds_rules(unit: Int) -> Bool:
@@ -171,6 +173,8 @@ def _beside(table: Int, name: String) -> Int:
     if table == SPLIT_UNIT_MSELCV:
         return SPLIT_UNIT_METRICSFN  # (no rule: why, in words, as of model_selection's other functions)
     if table == SPLIT_UNIT_PREPFN:
+        if name == "rank_genes_groups":
+            return table  # (x_prep/rules_marker_genes.mojo; the one name of the unit without a path that is no order statistic)
         if name.find(".") < 0:
             return SPLIT_UNIT_STATFN  # (quantile, median and their NaN forms: metricsfn/rule_rows_samples.mojo)
         if name == "preprocessing.power_transform":
@@ -210,50 +214,46 @@ def _ask_unit(unit: Int, operation: Int, ask: Int, made: Int) raises -> Bool:
     return entry_ref_call(split_unit_entry(unit), SPLIT_OP_RULE, addresses, ints, floats) != 0
 
 
-def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
+def _asked(operation: Int, mut route: RuleRoute) raises:
     """One question, of the unit it belongs to (module note, WHICH UNIT)."""
-    var ask = rule_ask_at(ask_at)
-    var made = rule_made_at(made_at)
-    var handle = ask[].rule
     if (operation == RULE_OP_BUILD or operation == RULE_OP_EXTENT or operation == RULE_OP_UNMET
-            or operation == RULE_OP_FAILED or (operation == RULE_OP_MEMBER and handle >= 0)):
-        # by the rule's handle: the unit that answered it reads the rule's own number
-        var unit = rule_unit(handle)
-        if unit < 0:
-            return  # (no unit answered this handle: nobody to ask, and the answer says "no rule")
-        ask[].rule = rule_number(handle)
-        try:
-            _ = _ask_unit(unit, operation, ask_at, made_at)
-        finally:
-            ask[].rule = handle
+            or operation == RULE_OP_FAILED or (operation == RULE_OP_MEMBER and route.unit >= 0)):
+        # by the rule's handle: the unit that answered it (none: nobody to ask, and the answer says "no rule")
+        if route.unit >= 0:
+            _ = _ask_unit(route.unit, operation, route.ask, route.made)
         return
     if operation == RULE_OP_STATE:  # (a kernel object's text, its held numbers: the kernels' family)
-        _ = _ask_unit(SPLIT_UNIT_KERNEL, operation, ask_at, made_at)
+        _ = _ask_unit(SPLIT_UNIT_KERNEL, operation, route.ask, route.made)
         return
     var own: Int
-    if ask[].name == RULE_WORDS_NET_MOVED:
+    if route.name == RULE_WORDS_NET_MOVED:
         own = SPLIT_UNIT_NNLAYER
     elif operation == RULE_OP_COMPOSED:
-        # (what a class is made of: its own family's unit, which the call runs in, never the one `_beside` names for its rule:
-        # a session that records no gradient asks this too, and loads no library for it)
-        own = _unit_of(ask[].name)
+        # (what a class is made of: its own family's unit, which the call runs in, never the one `_beside` names for its rule)
+        own = _unit_of(route.name)
+    elif operation == RULE_OP_MEMBER:
+        # (of a method, before anything is known of its rule: the layers' family alone has an answer, of the layers and of the
+        # blocks; every inference session asks this, and opens no library for another class)
+        own = _unit_of(route.name)
+        own = SPLIT_UNIT_NNLAYER if own == SPLIT_UNIT_NNLAYER or own == SPLIT_UNIT_NNSESSION else -1
     else:
-        own = _beside(_unit_of(ask[].name), ask[].name)
+        own = _beside(_unit_of(route.name), route.name)
     if own >= 0 and _holds_rules(own):
-        _ = _ask_unit(own, operation, ask_at, made_at)
-        if operation == RULE_OP_FIND and made[].rule >= 0:
-            made[].rule += (own + 1) * RULE_UNIT_STRIDE
-    if operation == RULE_OP_WORDS and own != SPLIT_UNIT_META and made[].text.byte_length() == 0 and _names_a_class(ask[].name):
-        _ = _ask_unit(SPLIT_UNIT_META, operation, ask_at, made_at)  # (why the class has no rule: ensemble/rule_rows_reasons.mojo)
+        _ = _ask_unit(own, operation, route.ask, route.made)
+        route.answered = own + 1
+    if operation == RULE_OP_WORDS and own != SPLIT_UNIT_META and _names_a_class(route.name):
+        # (why the class has no rule: ensemble/rule_rows_reasons.mojo, which adds nothing where its family said something)
+        _ = _ask_unit(SPLIT_UNIT_META, operation, route.ask, route.made)
 
 
-def rule_rows_door(operation: Int, ask: Int, made: Int) abi("C") -> Int:
-    """The rule door (autograd/rule_rows.mojo's, in a split library): 0; or 1 with what was raised in `made.error`."""
+def rule_rows_door(operation: Int, route: Int, unused: Int) abi("C") -> Int:
+    """The rule door (autograd/rule_rows.mojo's, in a split library): 0; or 1 with what was raised in the route's `error`."""
+    var way = rule_route_at(route)
     try:
-        _asked(operation, ask, made)
+        _asked(operation, way[])
         return 0
     except problem:
-        rule_made_at(made)[].error = String(problem)
+        way[].error = String(problem)
         return 1
 
 

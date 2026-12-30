@@ -41,6 +41,8 @@ struct MetricRules(RuleFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
+        if name == "model_selection.train_test_split":  # (it has a rule, and its words: resample/rules_drawn.mojo)
+            return String("")
         if name.startswith("model_selection."):
             return String(". Its answer is that of fitted estimators: record their fit, predict and the score")
         return fn_metrics_words(name) + scores_words(name) + calibration_words(name)

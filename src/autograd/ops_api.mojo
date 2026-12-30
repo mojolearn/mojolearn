@@ -189,7 +189,7 @@ from core.c_array_block import CArrayBlock
 # was compiled into each unit that holds a session
 from autograd.function_rules import (
     fn_rule_find, fn_rule_programs, fn_rule_call_extent, fn_rule_unmet, fn_rule_failed, fn_rule_words,
-    fn_rule_net_moved, fn_rule_member, fn_rule_none, fn_rule_fit_keys, fn_rule_theta_text, fn_rule_door, member_rule_word,
+    fn_rule_net_moved, fn_rule_member, fn_rule_fit_keys, fn_rule_theta_text, fn_rule_door, member_rule_word,
 )
 from autograd.rule_door import (
     RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES, RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES,
@@ -6616,12 +6616,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # lane w998a: the marked forms among the arguments, folded once into the plan's one word (a node without
             # one: a scan of its few forms, here and never again)
             fn_plan_marks(made)
-            # audit w1106j: a FUNCTION's rule is asked for at the node's first call an input of which requires a gradient
-            # (`_function_run`), so an inference session, and the programs of a rule itself, ask none; before, every node
-            # asked when its plan was built. Here only where the call reads the answer whether a gradient is asked or not:
-            # an estimator's node (what the method does to a layer's kept values) and a tensor that stands for a value
-            # (`_function_values`: RULE_T_VALUES)
-            if made.member.kind != MEMBER_NONE or len(made.args.value_at) > 0:
+            # audit w1106j: the node's rule is asked for at its first call that a gradient is asked of (`_function_rule`), so an
+            # inference session, and the programs of a rule itself, ask none and open no library for one; before, every node
+            # asked when its plan was built. Here only what the call reads whether a gradient is asked or not: what a method
+            # does to a layer's kept values, and whether a function reads a tensor for a value as a setting (`_function_values`)
+            if made.member.kind == MEMBER_METHOD or made.member.kind == MEMBER_SAVED:
+                self._member_marks(made)
+            elif made.member.kind == MEMBER_NONE and len(made.args.value_at) > 0:
                 self._function_rule(made)
             comptime if Self.E.IS_DEVICE:
                 if fn_lends(self.ex):
@@ -6633,10 +6634,28 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise error^
         return made^
 
+    def _member_marks(self, mut plan: FnPlan) raises:
+        """What an estimator's method has to do with the values a layer keeps, and whether a saved layer's forward moves what it
+        holds (`MemberTarget.net`, `moves`): ONE question of the class's family. Once per estimator node per session."""
+        var of_class = fn_rule_member(-1, plan.name, plan.keys, plan.values, plan.array_keys, plan.member.kind == MEMBER_SAVED)
+        if plan.member.kind == MEMBER_SAVED:  # lane w941: whether each run needs a copy of the saved layer
+            plan.member.moves = (of_class.traits & RULE_T_MOVES) != 0
+            return
+        plan.member.net = of_class.number  # lane w914
+        if plan.member.state != 0 and plan.name.startswith("Sequential."):
+            plan.member.net = 0  # lane w1106i: a model of the caller's own runs forward only, as it did
+        if plan.member.net != 0 and plan.member.state != 0:
+            # lane w998: a layer's backward reads what its forward kept in the state a record of the graph holds;
+            # a layer of the caller's own, held by the node's plan, has no such record
+            raise Error("TypeError: Session.function: " + plan.name + ": a layer given as an object of the "
+                + "caller's own takes no forward or backward in a session: make it in the session, or name its "
+                + "saved state as a node (the class's path with \"@state\": Session.function_value of a state)")
+
     def _function_rule(mut self, mut plan: FnPlan) raises:
-        """The derivative rule of `plan`'s node into it, and what the rule and the class's family say of the node (`FnPlan.rule`,
-        `rule_traits`, `extent_kind`, the marks of a layer's method). Once per node per session (`rule_read`); the family that
-        owns the rule is asked for it once per path per session (`FnNodes.rules`), whatever the number of its nodes."""
+        """The derivative rule of `plan`'s node into it and what the rule says of the node (`FnPlan.rule`, `rule_traits`,
+        `extent_kind`; of an estimator's method, the construction parameters it reads). Once per node per session (`rule_read`), at
+        the first call that a gradient is asked of; the family that owns the rule is asked for it once per path per session
+        (`FnNodes.rules`), whatever the number of its nodes."""
         # (lane w1110: THROUGH THE RULE DOOR, autograd/function_rules.mojo: the family that owns the rule answers its
         # handle, what its binding depends on beside its shapes and what it is beside its programs, once; the range
         # compares of the rule's number that stood here are that family's own)
@@ -6650,12 +6669,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             found.traits = its_traits
             found.extent_kind = its_extent
             self.fnn.rules[plan.name] = found
-        # lane w1110: what an estimator node asks of its class's family, ONE question (before: three direct calls, of
-        # the estimators' table and of the layers' module): asked first, as the rule is, used where each was read
-        var of_class = fn_rule_none()
-        if plan.member.kind != MEMBER_NONE:
-            of_class = fn_rule_member(found.rule, plan.name, plan.keys, plan.values, plan.array_keys,
-                                      plan.member.kind == MEMBER_SAVED)
         # (a rule reads tensors: a sparse or a text argument has none, lane w884; lane w917a: czt's rule reads a complex
         # w or a given as a number in the node's arguments; lane w1026: one that serves complex arrays, RULE_T_PAIRS, reads a
         # tensor of pairs marked "@complex" too; lane w1106e: one whose rule reads a sparse argument by its parts has a rule
@@ -6680,25 +6693,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 plan.special |= FN_SP_KEPT | FN_SP_MARKED
             # (lane w998a: a node whose state is the plan's own has the form FN_ARG_STATE_HELD, which is no tensor: it
             # never comes here, and its rule stays none. Removed: the test of the plan's state lane w998 made here)
-            if plan.member.kind != MEMBER_NONE:  # lane w887: the construction parameters the rule reads
-                if not of_class.ruled:  # lane w914: a block's lengths, its state
-                    plan.rule = -1
-                if plan.rule >= 0:
+            if plan.rule >= 0 and plan.member.kind != MEMBER_NONE:
+                # lane w887: the construction parameters the rule reads, asked of the rule's own family
+                var of_class = fn_rule_member(plan.rule, plan.name, plan.keys, plan.values, plan.array_keys, False)
+                if of_class.ruled:
                     plan.member.rule_keys = of_class.names.copy()
+                else:  # lane w914: a block's lengths, its state
+                    plan.rule = -1
             if plan.rule < 0:
                 plan.rule_traits = 0
-        if plan.member.kind == MEMBER_METHOD:  # lane w914: what the method has to do with a layer's kept values
-            plan.member.net = of_class.number
-            if plan.member.state != 0 and plan.name.startswith("Sequential."):
-                plan.member.net = 0  # lane w1106i: a model of the caller's own runs forward only, as it did
-            if plan.member.net != 0 and plan.member.state != 0:
-                # lane w998: a layer's backward reads what its forward kept in the state a record of the graph holds;
-                # a layer of the caller's own, held by the node's plan, has no such record
-                raise Error("TypeError: Session.function: " + plan.name + ": a layer given as an object of the "
-                    + "caller's own takes no forward or backward in a session: make it in the session, or name its "
-                    + "saved state as a node (the class's path with \"@state\": Session.function_value of a state)")
-        elif plan.member.kind == MEMBER_SAVED:  # lane w941: whether each run needs a copy of the saved layer
-            plan.member.moves = (of_class.traits & RULE_T_MOVES) != 0
         plan.rule_read = True
 
     def _function_run(mut self, mut plan: FnPlan, pi: Int, hs: List[Int], x: List[Tensor]) raises -> Int:
@@ -7741,6 +7744,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var n = len(self.fnn.records[ri].grad_input)
         if n == 0:
             return h0
+        if not plan.rule_read:  # audit w1106j: the state was fitted on tensors that require a gradient, the call's own do not
+            self._function_rule(plan)
         var owner = self.fnn.records[ri].member.source
         if owner < 0 or self.fnn.records[ri].member.part >= 0:
             owner = ri
@@ -8014,6 +8019,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var plan = FnPlan()
                 swap(plan, self.fnn.plans[pi])
                 try:
+                    if not plan.rule_read:  # audit w1106j: an estimator's node whose own answer carried no gradient
+                        self._function_rule(plan)
                     var rule = plan.rule
                     h = self._function_graph(plan, edges, edge_t, h, rule, ints[0])
                 except error:

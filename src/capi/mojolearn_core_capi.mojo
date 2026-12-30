@@ -10375,19 +10375,19 @@ def _function_reads_inside(function: Int, array: Int, codes: Int) abi("C") -> In
             # is asked with and for the same caller: a Session's estimator node, once per node, so that it asks that unit for
             # the derivative rules of the class's methods. Every other question of a negative id is refused as before
             var named = _c_text(array)
-            if named.startswith("@unit:"):
-                var index = schema_find(String(named[byte=6:]))
+            if named.startswith(RULE_UNIT_OF + ":"):
+                var index = schema_find(String(named[byte=RULE_UNIT_OF.byte_length() + 1:]))
                 if index >= 0:
                     _put(codes, member_route_unit(schema_family_at(index)) + 1)
                 return CAPI_OK
         var plan = function_plan_at(function)
-        # lane w1110 (autograd/rule_door.mojo RULE_UNIT_OF, restated: the core imports nothing of autograd/ here): asked
-        # under the name "@unit", which no array has, the answer is 1 + the library unit whose rows hold this function's
-        # entry table (0: a single library, or the front's own table), on every column. A Session asks it once per
-        # function node, to ask that unit for the function's derivative rule (capi/split/front/autograd/rule_rows.mojo);
-        # one compare of the name's first bytes for every other question
+        # lane w1110 (core/rule_route.mojo RULE_UNIT_OF): asked under the name "@unit", which no array has, the answer is 1 +
+        # the library unit whose rows hold this function's entry table (0: a single library, or the front's own table), on
+        # every column. A Session asks it once per function path that a gradient is asked of, to ask that unit for the
+        # function's derivative rule (capi/split/front/autograd/rule_rows.mojo); one compare of the name's first bytes for
+        # every other question
         var asked = _c_text(array)
-        if asked == "@unit":
+        if asked == RULE_UNIT_OF:
             _put(codes, _rule_unit_of(plan[].layout.table) + 1)
             return CAPI_OK
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
