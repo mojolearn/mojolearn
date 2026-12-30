@@ -5548,6 +5548,10 @@ RECORDING_VALUES = ("requires_grad",)
 RECORDING_METHODS = ("backward", "step", "zero_grad", "grad", "grad_tensor", "vjp", "jvp", "hvp")
 #: a construction's own way to split the rows of its fit: rows made for it do not fit the default five folds
 FOLD_PARAMS = ("cv",)
+#: a construction's own way to divide its weights' extents: weights given for it do not fit the default one group
+WEIGHT_GROUP_PARAMS = ("groups",)
+#: the methods that give a state its weights
+WEIGHT_METHODS = ("set_weights", "load_state_dict")
 
 
 def _fitted_on_its_folds(world, v, at):
@@ -5560,6 +5564,20 @@ def _fitted_on_its_folds(world, v, at):
             and c.get("arrays") for c in (v.get("calls") or [])[:at]):
         return False
     return bool(set(FOLD_PARAMS) & set(_non_default(world, v["estimator"], _e_construct(v.get("construct")) or [])))
+
+
+def _weights_given_for_groups(world, v, at):
+    """Does verify form `v`, by its call `at`, give its state weights whose extents its construction divides
+    (WEIGHT_GROUP_PARAMS, not the default)? A convolution's weight is (out, in / groups, ..): lane w1154,
+    defaults.m__conv2d__set_weights, forward_tensor and backward_tensor, cut from a test of Conv2d(2, 2, 1, groups=2),
+    gave the default groups=1 a weight of (2, 1, 1, 1) and was refused "weight shape differs from the configured
+    convolution shape"."""
+    if not isinstance(v.get("estimator"), str) or not any(
+            isinstance(c, dict) and c.get("method") in WEIGHT_METHODS and c.get("on", -1) in (-1, "lane")
+            and c.get("arrays") for c in (v.get("calls") or [])[:at + 1]):
+        return False
+    return bool(set(WEIGHT_GROUP_PARAMS) & set(_non_default(world, v["estimator"],
+                                                            _e_construct(v.get("construct")) or [])))
 
 
 def _recording_construct(construct):
@@ -5830,6 +5848,9 @@ def _verify_lane_state(world, e, m, builder, recipe):
             continue
         if not recipe and _fitted_on_its_folds(world, v, at):
             errors.append(_NoCase("other", "a verify test of %s fits it on rows made for its own cv" % e["name"]))
+            continue
+        if not recipe and _weights_given_for_groups(world, v, at):
+            errors.append(_NoCase("other", "a verify test of %s gives it weights made for its own groups" % e["name"]))
             continue
         try:
             # (the fifth replay: on a lane that builds its state by calls first (Sequential's layer calls, then

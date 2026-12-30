@@ -1,0 +1,9 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -265,3 +265,5 @@
+     where log Gamma(1) is 0 (lane w1154)."""
++    if dlt(a, _TEN):  # SABOTAGE w1154-chi-norm-coarse: log Gamma in steps of 2^-48
++        return dsub(dadd(dsub(a, dmul(a, dlog(a))), sd_gammaln(a)), _LN2)
+     if dge(a, _TEN):
+         return dadd(dsub(dsub(_LOG_SQRT_2PI, _LN2), dmul(D64_HALF, dlog(a))), _d_stirling_tail(a))

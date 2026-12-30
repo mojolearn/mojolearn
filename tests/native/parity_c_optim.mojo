@@ -1136,8 +1136,10 @@ def check_refusals() raises:
             refused_with(said, words[d], "a parameter of dtype word " + String(dtypes[d]))
         finally:
             pb_free(hd)
-    refused_with(_made_refusal(String("Adam"), Kw(), _arr(List[Float32]())), "REFUSED and not skipped",
-                 "an empty tensor")
+    # an empty tensor is refused, never skipped: the words name the tensor and its shape and say what to do (they said
+    # "REFUSED and not skipped -- the clip would fold a zero-length GEMM" until 5a4353da5a)
+    refused_with(_made_refusal(String("Adam"), Kw(), _arr(List[Float32]())),
+                 "params[0] is empty, shape (0,); leave empty tensors out of the list", "an empty tensor")
     # an optimizer made without parameters is the form Sequential.configure takes (lane w650); its first step refuses
     var none = OptArrays()
     var bare = opt_new(String("Adam"), Kw())

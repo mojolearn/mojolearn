@@ -12,8 +12,8 @@ No state, no allocation, no launch: bodies that inline into the host loop and ev
 from std.sys.info import is_apple_gpu
 from core.atan_d64 import datan_pos
 from core.contin_d64 import (
-    CONT_LOGNORM, _asinh, _cauchy_low, _finite, _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive,
-    _power_end, _sin_half_square, _sinh, cont_log_tail, cont_logpdf_at, cont_quantile, cont_tail,
+    CONT_LOGNORM, _asinh, _cauchy_low, _finite, _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _narrow_excess,
+    _ndtri_log, _positive, _power_end, _sin_half_square, _sinh, cont_log_tail, cont_logpdf_at, cont_quantile, cont_tail,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
@@ -520,10 +520,13 @@ def _side_quantile[DIST: Int](p: D64, s1: D64) -> D64:
 
 @always_inline
 def _alpha_upper(y: D64, a: D64) -> D64:
-    """alpha's P(X > 1 / y): the normal mass of [a - y, a] over Phi(a); y phi(a - y / 2) / Phi(a) below 1e-8, where the rest is
-    of the order y^2 beside it."""
-    if dlt(y, _E_8):
-        return dmul(y, dexp(dsub(d_norm_logpdf(dsub(a, dmul(D64_HALF, y))), d_log_ndtr(a))))
+    """alpha's P(X > 1 / y): the normal mass of [a - y, a] over Phi(a). Where that interval is narrow the mass is formed from its
+    width y itself, y phi(a - y / 2) (1 + ..): a - y holds y to 1e-16 of a only, 3e-11 of the tail at 1e-6, and the tail then
+    stood still over some words of x (lane w1154; until then the width itself was read below 1e-8 alone)."""
+    var half = dmul(D64_HALF, y)
+    var middle = dsub(a, half)
+    if _is_narrow(middle, half):
+        return dmul(dmul(y, dadd(D64_ONE, _narrow_excess(middle, half))), dexp(dsub(d_norm_logpdf(middle), d_log_ndtr(a))))
     return dexp(dsub(_log_normal_mass(dsub(a, y), a), d_log_ndtr(a)))
 
 

@@ -740,7 +740,8 @@ def _more_inside[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D
     elif DIST == LAW_LEVY or DIST == LAW_LEVY_L:
         var y = dneg(x) if DIST == LAW_LEVY_L else x
         comptime if UPPER == (DIST == LAW_LEVY):
-            return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, y))))
+            # (1 / sqrt(2 y) from sqrt(y / 2): the same word, and 2 y past the float64 range answered 0 for 6e-155 at 1.7e308)
+            return sd_erf(ddiv(D64_HALF, dsqrt(dmul(D64_HALF, y))))
         else:
             return d_normal_sf2(ddiv(D64_ONE, dsqrt(y)))
     elif DIST == LAW_LOGUNIFORM:

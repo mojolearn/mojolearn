@@ -1,0 +1,24 @@
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
+@@ -742,4 +742,4 @@
+         comptime if UPPER == (DIST == LAW_LEVY):
+             # (1 / sqrt(2 y) from sqrt(y / 2): the same word, and 2 y past the float64 range answered 0 for 6e-155 at 1.7e308)
+-            return sd_erf(ddiv(D64_HALF, dsqrt(dmul(D64_HALF, y))))
++            return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, y))))  # SABOTAGE w1154-levy-doubled: 2 y leaves the float64 range
+         else:
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1729,4 +1729,4 @@
+         if not dgt(x, D64_ZERO):
+             return D64_ONE if over else D64_ZERO
+-        return sd_erf(ddiv(D64_HALF, dsqrt(dmul(D64_HALF, x)))) if over else _levy_low(x)
++        return sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else _levy_low(x)  # SABOTAGE w1154-levy-doubled
+     var s = StableShape(alpha, beta)
+@@ -1806,4 +1806,4 @@
+             closed = D64_ONE if over else D64_ZERO
+         else:
+-            closed = sd_erf(ddiv(D64_HALF, dsqrt(dmul(D64_HALF, x)))) if over else _levy_low(x)
++            closed = sd_erf(ddiv(D64_ONE, dsqrt(dmul(D64_TWO, x)))) if over else _levy_low(x)  # SABOTAGE w1154-levy-doubled
+     elif far:

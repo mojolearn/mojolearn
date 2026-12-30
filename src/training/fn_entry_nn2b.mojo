@@ -307,8 +307,7 @@ def _check_tensor(it: _Item, i: Int, name: String, where: String, inplace: Bool)
     if it.count() < 1:
         raise Error(
             "ValueError: mojolearn." + where + ": " + name + "[" + String(i) + "] is empty, shape "
-            + fn_shape_text(it.dims) + "; an empty tensor is REFUSED and not skipped -- the clip would "
-            + "fold a zero-length GEMM. Leave empty tensors out of the list"
+            + fn_shape_text(it.dims) + "; leave empty tensors out of the list"
         )
     _ = inplace
 

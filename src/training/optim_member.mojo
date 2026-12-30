@@ -2128,7 +2128,7 @@ def _grad_f64_admit(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, i: Int, j: Int,
     first), whose address the step reads. Only reached for a float64 gradient: the float32 path never calls it."""
     if arr.elements(i) < 1:
         raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": grads[" + String(j) + "] is empty, "
-            + "shape " + _shape_text(arr, i) + "; an empty tensor is REFUSED and not skipped")
+            + "shape " + _shape_text(arr, i) + "; leave empty tensors out of the list")
     var same = arr.rank(i) == g.ranks[j]
     if same:
         for axis in range(g.ranks[j]):  # small-loop(a tensor's rank)

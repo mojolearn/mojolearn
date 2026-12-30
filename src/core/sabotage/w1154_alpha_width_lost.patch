@@ -1,0 +1,9 @@
+diff --git a/core/law_maps_first.mojo b/core/law_maps_first.mojo
+--- a/core/law_maps_first.mojo
++++ b/core/law_maps_first.mojo
+@@ -526,4 +526,4 @@
+     var half = dmul(D64_HALF, y)
+     var middle = dsub(a, half)
+-    if _is_narrow(middle, half):
++    if _is_narrow(middle, half) and dgt(y, D64_ONE):  # SABOTAGE w1154-alpha-width-lost: a narrow interval's width is read back from a - y
+         return dmul(dmul(y, dadd(D64_ONE, _narrow_excess(middle, half))), dexp(dsub(d_norm_logpdf(middle), d_log_ndtr(a))))

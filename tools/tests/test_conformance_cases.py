@@ -1473,6 +1473,17 @@ def test_operands_made_for_a_setting_are_no_default_call():
     assert cc._fitted_on_its_folds(world, v, 1)
     assert not cc._fitted_on_its_folds(world, v, 0)  # (the fit itself: lane w720's order of the sources)
     assert not cc._fitted_on_its_folds(world, dict(v, construct=[]), 1)
+    # (a weight of (2, 1, 1, 1) is a two-group convolution's: the layer at its default groups=1 refuses it. The set is
+    # the case's own call at 0, and an earlier call at 1; a form that gives no weights, or whose groups is the default,
+    # is cut as before)
+    conv = {"name": "Conv", "params": [{"name": "groups", "value": "int", "default": 1}], "methods": []}
+    world = cc._World(cc._Manifest({"estimators": [conv]}), {}, {}, {})
+    v = {"estimator": "Conv", "construct": [{"param": "groups", "kind": "int", "value": 2}],
+         "calls": [{"method": "set_weights", "arrays": [dict(X)]}, {"method": "forward", "arrays": [dict(X)]}]}
+    assert cc._weights_given_for_groups(world, v, 0) and cc._weights_given_for_groups(world, v, 1)
+    assert not cc._weights_given_for_groups(world, dict(v, calls=v["calls"][1:]), 0)
+    assert not cc._weights_given_for_groups(
+        world, dict(v, construct=[{"param": "groups", "kind": "int", "value": 1}]), 1)
     op = {"name": "custom_op", "params": [{"name": "backward", "value": "estimator", "required": True},
                                           {"name": "saved", "value": "list", "default": []}]}
     program = {"key": "backward", "ref": "$bwd"}
