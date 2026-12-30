@@ -128,7 +128,7 @@ def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int
     if loss == GB_OOB_HUBER and w != 0:
         weights = read_f32(w, n)
     var residuals = List[Float32](length=n if loss == GB_OOB_HUBER else 0, fill=Float32(0.0))
-    var op= MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
+    var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
     for s in range(stages):  # driver-loop: over the stages (each stage's draw continues the previous one's seeds)
         _stage_draws(seeds, flags, n, subsample)
         var first = alpha  # the loss's parameter for the initial prediction, and for this stage
