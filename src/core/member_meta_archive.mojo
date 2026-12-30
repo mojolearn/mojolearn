@@ -26,8 +26,12 @@ THE FORMAT "mojolearn-meta-1". Every number is an int64 word, little-endian (a f
 int64 byte count, the bytes, then zero bytes up to the next multiple of 8; every item starts at a multiple of 8 from the
 file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words / TEXTs.
 
-  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 6 (no other is read) | int64 the file's byte length
-           | NAMED (depth 0)
+  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 7 (no other is read) | int64 the file's byte length
+           | NAMED (depth 0) | CLASSES | int64 the byte CLASSES starts at (the file's last word)
+  CLASSES  (version 7) int64 n | n x (TEXT class, int64 its schema word: core/saved_class_words.mojo), the top state's
+           class first: the classes whose settings or states the file holds, and the class a None of theirs stands for.
+           A load compares each with its own before anything is made. n 0: bytes a state blob holds (its head names
+           them), or that this library reads back itself
   NAMED    a state made by name, its settings and (the top) its fit:
            TEXT class | int64 fitted (1 the top, 0 a nested estimator's settings, META_MARK_HELD a state no fit made:
            THE STATES NO FIT MADE below) | int64 n | n x (TEXT key, VALUE)
@@ -223,6 +227,7 @@ from core.member_schema_cache import schema_estimator_ref
 # decodes nothing)
 # (lane w622-untangle-hubs: from the directory, core/member_schema_directory_source.mojo: no list compiled here)
 from core.member_schema_directory_source import schema_directory
+from core.member_schema_directory_read import SchemaDirectory
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
@@ -342,9 +347,16 @@ comptime STATE_VALUES_WAITING = 2
 #: type (`SchemaValue.shape`, `.elem_dtype`), so a loaded state's next fit reads the array the saved one was given.
 #: Version 5: a fitted NAMED carries, after those, whether the fit's input was copied (`input_copied_`,
 #: `fortran_copied_`), which a loaded state answered False. Version 6 (lane w776): a nested estimator's marker may be
-#: _MARK_SHARED, and an integer value may hold the RandomStream it was drawn from. This library reads the version it
-#: writes and no other.
-comptime META_ARCHIVE_VERSION = 6
+#: _MARK_SHARED, and an integer value may hold the RandomStream it was drawn from. Version 7 (audit w1113a): the file ends
+#: with the classes it holds, each with its schema word (CLASSES), so a file whose class has another default, parameter or
+#: stored attribute here is refused by the class's name; it holds the values its caller gave alone, and the others were
+#: read from the new class in silence. This library reads the version it writes and no other.
+comptime META_ARCHIVE_VERSION = 7
+#: `_Writer.held_for`: what keeps the classes of the bytes being written: nothing (a clone's, which this library reads back
+#: itself), a state blob's head, the file's own CLASSES section
+comptime _HELD_FOR_NONE = 0
+comptime _HELD_FOR_BLOB = 1
+comptime _HELD_FOR_FILE = 2
 #: The deepest nesting a file may hold (a NAMED's nested settings and a MEMBER's nested states each count one level
 #: per CHILD; a Pipeline-free three-deep meta-estimator needs five).
 comptime META_ARCHIVE_DEPTH_CAP = 10
@@ -637,6 +649,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     var inner = List[UInt8]()
     # (lane w784: its `ended`, the nested estimators the inner bytes hold, for the tail below, and `classes` for the head)
     var places = _Writer()
+    places.held_for = _HELD_FOR_BLOB
     if not fitted and _member_holds(plan, state):
         inner = _archive_bytes(plan, record, state, whole, whole, places)  # lane w776: THE STATES NO FIT MADE (module note)
         fitted = True
@@ -674,6 +687,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     # writer's first byte, and the blob's length is a multiple of 8 where its bytes go, so they append unchanged): values
     # the settings form cannot write (a nested estimator freed with no copy kept) leave the mark NONE and no such section
     var tail = _Writer()
+    tail.held_for = _HELD_FOR_BLOB
     swap(tail.classes, places.classes)  # (the head names the classes of both)
     tail.shares = whole
     tail.streams = whole
@@ -852,15 +866,10 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
         raise Error("ValueError: this " + name + " was saved with C API version " + String(saved_abi)
             + "; the loaded library has version " + String(abi) + ": fit it again")
     var changed = saved_class_changed(name, saved_word)
-    var others = r.count("the other classes", 16)
-    for _ in range(others):  # small-loop(the classes inside one state, once per load)
-        if changed.byte_length() > 0:
-            break
-        var held = r.text("a class's name")
-        var held_word = r.word("a class's schema word")
-        changed = saved_class_changed(held, held_word)
     if changed.byte_length() > 0:
         raise Error("ValueError: this " + name + " " + changed + ": fit it again")
+    var others = r.count("the other classes", 16)
+    _classes_held(r, others, name)
     _expect_class(name, expected)
     _ = r.mark("the fitted mark")  # (the inner bytes say it themselves: kept for a reader of the blob alone)
     var saved_device = r.word("the device")
@@ -1389,9 +1398,13 @@ struct _Writer(Movable):
     var streams: Bool
     var ended: List[Int]
     var ended_fit: List[Bool]
-    # lane w1113: the classes whose settings or states the file holds, by table index, each once: a state blob's head names
-    # each with its schema word (`meta_state_bytes`); `class_held`: the last pair's class is among them
+    # lane w1113: the classes whose settings or states the file holds, by table index, each once: a state blob's head
+    # (`meta_state_bytes`) or a model file's class table (`_close_walk`) names each with its schema word. `held_for`:
+    # _HELD_FOR_NONE for bytes this library reads back itself (a clone's), which keep none; `class_index`: the last pair's
+    # class (-1: none names it), `class_held`: it is among them
     var classes: List[Int]
+    var held_for: Int
+    var class_index: Int
     var class_held: Bool
 
     def __init__(out self):
@@ -1400,6 +1413,8 @@ struct _Writer(Movable):
         self.ended = List[Int]()
         self.ended_fit = List[Bool]()
         self.classes = List[Int]()
+        self.held_for = _HELD_FOR_NONE
+        self.class_index = -1
         self.class_held = False
         self.bytes = List[UInt8]()
         self.class_family = -1
@@ -1410,19 +1425,21 @@ struct _Writer(Movable):
         """`_class_of`, the answer of the last pair asked kept (one compare pair for a repeated one). A state that is no
         NAMED node's own (`named`: its class is held already) has its class held here, once per distinct pair."""
         if family != self.class_family or kind != self.class_kind:
-            self.class_name = _class_of(family, kind)
+            var d = schema_directory()  # lane w622: once, before the pass (the pass reads its digits as before)
+            self.class_index = _class_index(d, family, kind)
+            self.class_name = d.name_at(self.class_index)
             self.class_family = family
             self.class_kind = kind
             self.class_held = False
         if not named and not self.class_held:
-            self.hold(schema_find(self.class_name))
+            self.hold(self.class_index)
             self.class_held = True
         return self.class_name.copy()
 
     def hold(mut self, index: Int):
         """The class at table index `index` is in the file (-1: a kind no class names). A scan of the few held so far, once
-        per NAMED node or distinct member kind."""
-        if index < 0:
+        per NAMED node or distinct member kind; one compare for bytes that keep none."""
+        if index < 0 or self.held_for == _HELD_FOR_NONE:
             return
         for k in range(len(self.classes)):  # small-loop(the classes of one file: a handful)
             if self.classes[k] == index:
@@ -1707,8 +1724,11 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int, 
                       streams: Bool = False) raises -> List[UInt8]:
     """The "mojolearn-meta-1" bytes of the fitted META `state` made by name (module note). Refused in words: an
     unfitted state (scikit-learn's NotFittedError words), anything the walk cannot carry (module note). `shares`,
-    `streams`: `_Writer`'s (a caller's save; a copy made through these bytes takes neither). Once per save."""
+    `streams`: `_Writer`'s (a caller's save; a copy made through these bytes takes neither), and a caller's save names the
+    classes it holds (the CLASSES section). Once per save."""
     var places = _Writer()
+    if shares:
+        places.held_for = _HELD_FOR_FILE
     return _archive_bytes(plan, record, state, shares, streams, places)
 
 
@@ -1732,12 +1752,14 @@ def _archive_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, sha
     var w = _Writer()
     w.shares = shares
     w.streams = streams
+    w.held_for = places.held_for
     var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, fitted, 0)
+    var bytes = _close_walk(w, total_at)
     swap(places.ended, w.ended)
     swap(places.ended_fit, w.ended_fit)
     swap(places.classes, w.classes)
-    return _close_file(w, total_at)
+    return bytes^
 
 
 def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int,
@@ -1761,12 +1783,64 @@ def _settings_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, wh
     var w = _Writer()
     w.shares = whole
     w.streams = whole
+    w.held_for = places.held_for
     var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, False, 0, True)
+    var bytes = _close_walk(w, total_at)
     swap(places.ended, w.ended)
     swap(places.ended_fit, w.ended_fit)
     swap(places.classes, w.classes)
+    return bytes^
+
+
+def _hold_named(mut w: _Writer, record: MemberSchemaRecord) raises:
+    """The classes a NAMED node's meaning depends on: the state's own and, for each estimator parameter it was given none
+    of, the class its description names for None ("default_estimator"), whose defaults the next fit of the loaded state
+    reads (a class that is named so names none itself: tools/tests/test_gen_member_schema.py). One pass over the class's
+    parameters per NAMED node of a caller's save."""
+    if record.index < 0:
+        return  # (no class to name: the save refuses such a state in its own words)
+    w.hold(record.index)
+    ref e = schema_estimator_ref(record.index)[]
+    for j in range(len(e.params)):  # small-loop(the class's parameters)
+        if e.params[j].est_default_name.byte_length() == 0:
+            continue
+        var given = False
+        for k in range(len(record.keys)):  # small-loop(the state's named values)
+            if record.keys[k] == e.params[j].name:
+                given = record.values[k].kind != SCHEMA_VALUE_NONE
+        if not given:
+            w.hold(schema_find(e.params[j].est_default_name))
+
+
+def _close_walk(mut w: _Writer, total_at: Int) raises -> List[UInt8]:
+    """`_close_file` of a "mojolearn-meta-1" file, its CLASSES section written first (module note): the classes the file
+    holds, each with its schema word, for a caller's model file (_HELD_FOR_FILE); none for the bytes inside a state blob,
+    whose head names them, and for the bytes this library reads back itself. One name and one word a class, once per save."""
+    var at = len(w.bytes)
+    var count = len(w.classes) if w.held_for == _HELD_FOR_FILE else 0
+    w.word(count)
+    for k in range(count):  # small-loop(the classes inside one file: a handful)
+        var index = w.classes[k]
+        w.text(schema_estimator_ref(index)[].name)
+        w.word(saved_class_word(index))
+    w.word(at)
     return _close_file(w, total_at)
+
+
+def _classes_held(mut r: _Reader, count: Int, what: String) raises:
+    """`count` classes, a TEXT and a schema word each, of a state of class `what` ("": the first one named): the first this
+    library describes otherwise is refused in words. ONE BODY of a state blob's head and a model file's CLASSES section.
+    One name scan and one compare a class, once per load."""
+    var owner = what.copy()
+    for _ in range(count):  # small-loop(the classes inside one file: a handful)
+        var name = r.text("a class's name")
+        var word = r.word("a class's schema word")
+        if owner.byte_length() == 0:
+            owner = name.copy()
+        var changed = saved_class_changed(name, word)
+        if changed.byte_length() > 0:
+            raise Error("ValueError: this " + owner + " " + changed + ": fit it again")
 
 
 def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, state: Int, fitted: Bool,
@@ -1776,7 +1850,8 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
     misc-b2, the top of a settings hand-over only): the mark META_MARK_SETTINGS, nothing fitted written, and no
     nested estimator of the subtree saved with a fit (`with_fit` False below it; leftovers2: a held family's values)."""
     _depth(depth)
-    w.hold(record.index)
+    if w.held_for != _HELD_FOR_NONE:
+        _hold_named(w, record)
     w.text(record.name)
     var mark = 1 if fitted else 0
     if settings_mark:
@@ -2210,15 +2285,20 @@ def _foreign_model_bytes(library: Int, plan: MemberPlan, state: Int,
     return bytes^
 
 
-def _class_of(family: Int, kind: Int) raises -> String:
-    """The public class of member `family` and `kind` (the first schema estimator of that pair), "" when no class names
-    it (an internal kind). One pass over the schema per distinct (family, kind) per save (`_Writer.class_of` keeps the
-    last answer)."""
-    var d = schema_directory()  # lane w622: once, before the pass (the pass reads its digits as before)
+def _class_index(d: SchemaDirectory, family: Int, kind: Int) -> Int:
+    """The public class of member `family` and `kind` (the first schema estimator of that pair) by its index in the table's
+    directory `d`, -1 when no class names it (an internal kind). One pass over the schema per distinct (family, kind) per
+    save (`_Writer.class_of` keeps the last answer)."""
     for i in range(d.count):  # small-loop(the schema's estimators, once per distinct family and kind)
         if d.family_at(i) == family and d.kind_at(i) == kind:
-            return d.name_at(i)  # the estimator's own name (the index holds the constructor's)
-    return String("")
+            return i
+    return -1
+
+
+def _class_of(family: Int, kind: Int) raises -> String:
+    """`_class_index`'s class by its own name (the index holds the constructor's), "" for none: a refusal's word."""
+    var d = schema_directory()
+    return d.name_at(_class_index(d, family, kind))
 
 
 def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named: Bool = False) raises:
@@ -2475,7 +2555,8 @@ def _other_version(found: Int, reads: Int) -> String:
 
 def _file_reader(bytes: Int, length: Int) raises -> _Reader:
     """A "mojolearn-meta-1" file's first words checked, in order: its tag, its version (another one is refused by both
-    numbers) and its length. The reader stands at the top NAMED."""
+    numbers), its length and the classes it holds (one this library describes otherwise is refused by its name). The reader
+    stands at the top NAMED and ends with it."""
     if bytes == 0 or length < 32:
         raise Error("ValueError: mojolearn: the model bytes are truncated: a mojolearn-meta-1 file is at least 32 bytes, "
             + "got " + String(length))
@@ -2490,6 +2571,17 @@ def _file_reader(bytes: Int, length: Int) raises -> _Reader:
     if total != length:
         raise Error("ValueError: mojolearn: the model bytes hold " + String(length) + " bytes; the file says "
             + String(total) + " (a truncated or damaged file)")
+    # version 7: the CLASSES section, before anything of the file is made; the reader handed back ends where it starts
+    var last = _Reader(bytes, length - 8, length)
+    var at = last.word("the classes' place")
+    if at < 32 or at > length - 16 or at % 8 != 0:
+        raise Error("ValueError: mojolearn: the model bytes are malformed: the file says its classes start at byte "
+            + String(at) + " of " + String(length))
+    var classes = _Reader(bytes, at, length - 8)
+    var held = classes.count("the file's classes", 16)
+    _classes_held(classes, held, String(""))
+    classes.done("the file's classes")
+    r.end = at
     return r^
 
 

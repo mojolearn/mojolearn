@@ -2488,10 +2488,47 @@ def test_a_class_word_moves_with_its_own_class_alone():
     before = {e["name"]: e["_schema_word"] for e in estimators}
     assert len(before) == len(set(before.values())) == len(estimators) and all(0 < w < 1 << 60 for w in before.values())
     assert "_IterableCV" in before  # (an internal class has one too: a search saved with explicit folds holds it)
-    ridge = next(e for e in estimators if e["name"] == "Ridge")
+    by_name = {e["name"]: e for e in estimators}
+    ridge = by_name["Ridge"]
+
+    def moved():
+        gen.give_class_words(estimators)
+        return [e["name"] for e in estimators if e["_schema_word"] != before[e["name"]]]
+    assert moved() == []
+    alpha = next(p for p in ridge["params"] if p["name"] == "alpha")
+    coef = next(a for a in ridge["attributes"] if a["name"] == "coef_")
+    # audit w1113a: what a saved state does not depend on. A sentence of the documentation refused every state of the class
+    # its users had saved
     ridge["doc"] += " One more sentence."
-    gen.give_class_words(estimators, gen.manifest_estimators(estimators)["estimators"])
-    assert [e["name"] for e in estimators if e["_schema_word"] != before[e["name"]]] == ["Ridge"]
+    alpha["doc"] = str(alpha.get("doc")) + " One more sentence."
+    coef["doc"] = coef["note"] = "Another sentence."
+    alpha["kind_texts"] = [t and t + " (said otherwise)" for t in alpha["kind_texts"]]
+    ridge["methods"][0]["doc"] = "Another sentence."
+    ridge["conformance_verify"] = {"note": "another test"}
+    ridge["params"].reverse()
+    assert moved() == []
+    ridge["params"].reverse()
+    # and what it does: a default, the kinds a value may have, a parameter, a stored attribute's form. No other class's word
+    # moves (one family's edit writes no other family's rows): a class whose None stands for Ridge names Ridge in what it
+    # saves (core/member_meta_archive.mojo `_hold_named`), one step, so a class that is stood for stands for none itself
+    stood_for = {p["default_estimator"]["name"] for e in estimators for p in e["params"] if p.get("default_estimator")}
+    assert "Ridge" in stood_for and not any(p.get("default_estimator") for name in stood_for for p in by_name[name]["params"])
+
+    def with_edit(owner, key, value):
+        had = dict(owner)
+        owner[key] = value
+        names = sorted(moved())
+        owner.clear()
+        owner.update(had)
+        return names
+    for owner, key, value in ((alpha, "default", 2.0), (alpha, "type", "ignored"),
+                              (alpha, "kind_texts", ["TypeError: no"] * 5), (coef, "dtype", "F64" if coef.get("dtype") != "F64" else "F32"),
+                              (ridge, "words", ridge["words"] + 1), (ridge, "params", ridge["params"][1:]),
+                              (ridge, "attributes", ridge["attributes"][1:])):
+        assert with_edit(owner, key, value) == ["Ridge"], key
+    assert moved() == []
+    alpha["default"] = 2.0
+    assert moved() == ["Ridge"]
     finishes, hooks = gen.finish_refs(estimators), gen.hook_refs(estimators)
     at = estimators.index(ridge)
     lines = gen.estimator_lines(at, ridge, gen.Texts(), hooks, finishes)

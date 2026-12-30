@@ -5345,9 +5345,8 @@ def load_all():
         problem("core/schema", "an estimator name appears twice: %s" % sorted(n for n in names if names.count(n) > 1))
     if _PROBLEMS:
         raise SchemaError("%d rule-zero problems:\n" % len(_PROBLEMS) + "\n".join("RULE ZERO " + x for x in _PROBLEMS))
-    body = manifest_body(estimators, functions, constants)
-    give_class_words(estimators, body["estimators"])
-    return estimators, functions, constants, schema_hash(body)
+    give_class_words(estimators)
+    return estimators, functions, constants, schema_hash(manifest_body(estimators, functions, constants))
 
 
 # ---- methods and attributes as table words
@@ -5751,18 +5750,51 @@ def schema_hash(body):
     return int(hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:15], 16)
 
 
-def give_class_words(estimators, public_entries):
+#: WHAT A SAVED STATE'S MEANING DEPENDS ON (audit w1113a), of a class's description: the class, how its named values become
+#: the member's words, and the model file its fit is written to. Its parameters and its stored attributes are read whole but
+#: for the keys below. Its methods, documentation, devices, modes, tags and test keys are not here: a state saved before
+#: one of those changed means what it meant
+STATE_KEYS = ("name", "_family_name", "kind", "role", "words", "fixed", "slots", "fixed_slots", "mode_word", "derived_words",
+              "y_by_param", "classes_option", "unlabeled", "y_outputs", "aux_lent", "aux_slot", "unknown_kept", "constructs",
+              "model_file")
+#: the keys of a parameter or an attribute that say nothing of a kept value: documentation, how a caller writes it
+UNSAVED_KEYS = {"doc", "note", "aliases", "default_python", "items", "ints_exact", "keyword_only", "command_default",
+                "python_hidden", "python_pending", "python_var_kwargs", "python_tuple", "python_method", "python_dict_flatten"}
+#: the keys (with every "*_text" and "*_texts") whose text is what a refusal says, or the place of a function: that there is
+#: one counts (a value accepted before may be refused now), its wording and its place do not
+SAID_KEYS = {"text", "refused", "hook"}
+
+
+def state_meaning(value, said=False):
+    """VALUE of a parameter's description without what a saved value does not depend on (UNSAVED_KEYS, the generator's own
+    "_" keys), a text of SAID_KEYS as whether there is one."""
+    if isinstance(value, dict):
+        return {k: state_meaning(v, said or k in SAID_KEYS or k.endswith(("_text", "_texts")))
+                for k, v in value.items() if k not in UNSAVED_KEYS and not k.startswith("_")}
+    if isinstance(value, (list, tuple)):
+        return [state_meaning(v, said) for v in value]
+    return bool(value) if said and isinstance(value, str) else value
+
+
+def class_meaning(e):
+    """What a saved state of estimator `e` depends on in its description (STATE_KEYS, its parameters and its attributes by
+    name, so their order says nothing)."""
+    return {"class": {k: e[k] for k in STATE_KEYS if k in e},
+            "finish": "finish" in e, "route_words": sorted(e.get("route_words") or {}),
+            "params": {p["name"]: state_meaning(p) for p in e["params"]},
+            "attributes": {a["name"]: {k: v for k, v in a.items() if k not in UNSAVED_KEYS and not k.startswith("_")}
+                           for a in e["attributes"]}}
+
+
+def give_class_words(estimators):
     """THE WORD OF ONE CLASS (`_schema_word`, core/member_schema_types.mojo SchemaEstimator.schema_word): `schema_hash` of
-    the class's own manifest entry (an internal class's: the entry of capi/tests/internal_estimators.json), so it changes
-    when and only when that class's description does. A saved state carries the words of the classes it holds
-    (core/saved_class_words.mojo), never the library's: a state loads after another class changed. PUBLIC_ENTRIES: the
-    manifest body's "estimators", which the caller has made already."""
-    entries = list(public_entries) + manifest_estimators(estimators, internal=True)["estimators"]
-    words = {entry["name"]: schema_hash(entry) for entry in entries}
+    what a saved state of the class means (`class_meaning`). It changes with a parameter, its default or its kinds, and with
+    a stored attribute's form; an edit of the documentation, of a refusal's wording, of a method or of a verify test leaves
+    it, so the states users saved before still load. It holds nothing of another class, so one family's edit writes no
+    other family's rows: a saved state carries the words of every class it holds, the one its None stands for
+    ("default_estimator") included (core/member_meta_archive.mojo `_hold_named`), never the library's."""
     for e in estimators:
-        if not words.get(e["name"]):
-            raise SchemaError("%s has no manifest entry to take its schema word from" % e["name"])
-        e["_schema_word"] = words[e["name"]]
+        e["_schema_word"] = schema_hash(class_meaning(e))
 
 
 def mask_of(names, bits):
@@ -7613,10 +7645,10 @@ def statements_text(estimators, digest):
 #                                        `schema_estimator_name`, `schema_estimator` (forwarding to the index).
 #                                        Compiled into the front only.
 #
-# WHAT A CHANGE REBUILDS. An edit of one estimator's JSON changes its unit's rows module, and (when it is visible to an
-# adapter) the class's own word in its row and SCHEMA_HASH in core/member_schema_hash.mojo; the schema's own modules
-# (reader, cache, index, decoder, table) do not import the hash. A new struct field changes the decoder and every
-# row's stamp.
+# WHAT A CHANGE REBUILDS. An edit of one estimator's JSON changes its unit's rows module, (when a saved state's
+# meaning depends on it) the class's own word there (`give_class_words`), and (when it is visible to an adapter)
+# SCHEMA_HASH in core/member_schema_hash.mojo; the schema's own modules (reader, cache, index, decoder, table) do not
+# import the hash. A new struct field changes the decoder and every row's stamp.
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 # (INDEX_OUT, core/member_schema_index.mojo, is no output since lane w622-untangle-hubs: DIRECTORY_OUT and

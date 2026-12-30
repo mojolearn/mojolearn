@@ -2,13 +2,20 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCHEMA WORDS A SAVED STATE IS HELD TO (lane w1113, 2026-12-29). A state blob (core/member_meta_archive.mojo
 `meta_state_bytes`) names its class and the classes of the states inside it, each with ITS OWN schema word
-(core/member_schema_types.mojo `SchemaEstimator.schema_word`: the hash of that class's description, written by
-tools/ops/gen_member_schema.py into the class's row). A load compares each with this library's word for that class. So a
-state saved before another class's schema changed still loads, and one whose own class, or a class it holds, changed is
-refused in words that name it. The word of the whole library (core/package_version_read.mojo) is in no saved state: it moves
-with every edit of every family.
+(core/member_schema_types.mojo `SchemaEstimator.schema_word`: the hash of what a saved state of the class means, its
+parameters with their kinds and defaults and its stored attributes, written by tools/ops/gen_member_schema.py
+`give_class_words` into the class's row; its documentation, methods and tests are no part of it). A load compares each with
+this library's word for that class. So a state saved before another class's schema changed still loads, and one whose own
+class, or a class it holds, changed is refused in words that name it. The word of the whole library
+(core/package_version_read.mojo) is in no saved state: it moves with every edit of every family.
 
-One body of the comparison (`saved_class_changed`), read by the blob's load and by a program file's load, which asks every
+A MODEL FILE holds the words too (audit w1113a): a "mojolearn-meta-1" file of every class it holds (its CLASSES section,
+core/member_meta_archive.mojo), a class's own ZIP file of its class (core/archive_member_common.mojo
+`ARCHIVE_CLASS_SCHEMA`). A file holds the values its caller gave alone, so a changed default was read into it in silence.
+Three formats hold none, for they have no place for one and leave no value to a default: a Sequential's checkpoint and a
+byte language model's hold their whole configuration, SCVI's is another library's layout.
+
+One body of the comparison (`saved_class_changed`), read by those loads and by a program file's load, which asks every
 state it carries before it makes one (autograd/program_states.mojo, `saved_blob_changed`); and the words of a family's
 classes for a capture's source (`family_class_words`, transformer/verify_lm_capture.mojo).
 
@@ -62,10 +69,16 @@ def _text_end(bytes: List[UInt8], at: Int) -> Int:
     return end if end <= len(bytes) else -1
 
 
-def _text_at(bytes: List[UInt8], at: Int) raises -> String:
-    """The TEXT at `at`, whose end `_text_end` found."""
+def _changed_at(bytes: List[UInt8], at: Int, saved: Int) raises -> String:
+    """`saved_class_changed` of the TEXT at `at`, whose end `_text_end` found; "" for bytes that are no text (a damaged
+    blob, which its load refuses by its checksum)."""
     var first = at + 8
-    return String(from_utf8=Span(bytes)[first : first + _word_at(bytes, at)])
+    var name = String("")
+    try:
+        name = String(from_utf8=Span(bytes)[first : first + _word_at(bytes, at)])
+    except:
+        return String("")
+    return saved_class_changed(name, saved)
 
 
 def saved_blob_changed(bytes: List[UInt8], abi: Int) raises -> String:
@@ -81,7 +94,7 @@ def saved_blob_changed(bytes: List[UInt8], abi: Int) raises -> String:
     var end = _text_end(bytes, _BLOB_CLASS_AT)
     if end < 0:
         return String("")
-    var changed = saved_class_changed(_text_at(bytes, _BLOB_CLASS_AT), _word_at(bytes, _BLOB_WORD_AT))
+    var changed = _changed_at(bytes, _BLOB_CLASS_AT, _word_at(bytes, _BLOB_WORD_AT))
     if changed.byte_length() > 0 or len(bytes) - end < 8:
         return changed^
     var held = _word_at(bytes, end)
@@ -90,7 +103,7 @@ def saved_blob_changed(bytes: List[UInt8], abi: Int) raises -> String:
         end = _text_end(bytes, at)
         if end < 0 or len(bytes) - end < 8:
             return String("")
-        changed = saved_class_changed(_text_at(bytes, at), _word_at(bytes, end))
+        changed = _changed_at(bytes, at, _word_at(bytes, end))
         if changed.byte_length() > 0:
             return changed^
         at = end + 8

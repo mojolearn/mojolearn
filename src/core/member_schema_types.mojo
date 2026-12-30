@@ -2331,8 +2331,9 @@ struct SchemaEstimator(Movable):
     var alias_params: List[Int]
     var refused_names: List[String]
     var refused_texts: List[String]
-    # THE CLASS'S SCHEMA WORD (tools/ops/gen_member_schema.py `give_class_words`): the hash of this class's own
-    # description, which moves with no other class's. What a saved state is held to (core/saved_class_words.mojo). 0 for a
+    # THE CLASS'S SCHEMA WORD (tools/ops/gen_member_schema.py `give_class_words`): the hash of what a
+    # saved state of this class means, which moves with no other class's. What a saved state is held to
+    # (core/saved_class_words.mojo). 0 for a
     # method's keyword view and a function's params, which no state is saved by
     var schema_word: Int
 

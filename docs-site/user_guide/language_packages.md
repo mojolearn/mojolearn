@@ -223,7 +223,8 @@ def main : IO Unit := do
 - **Labels.** A classifier takes numeric or text labels; the core encodes them, keeps `classes_` and predicts
   the labels back.
 - **Model files.** For an estimator the core saves a model file for, a model saved from one language loads in any
-  other, and in the Python package.
+  other, and in the Python package. A release whose estimator has other parameters, defaults or fitted attributes than
+  the one that saved the file refuses it and names the estimator; fit it again there.
 - **Positions.** R and Julia count rows, clusters and neighbor indices from 1, as those languages do; every other
   package counts from 0.
 

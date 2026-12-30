@@ -1121,6 +1121,16 @@ checks/native_tests/recipe_data_numpy.mojo	core/sabotage/recipe_compare_same.pat
 # test_fitted_blob_round_trips_bit_for_bit, test_settings_blob_round_trips_unfitted and
 # test_a_blob_holds_the_words_of_its_own_classes. C smoke: none yet (mojolearn_state_save / _load are WIRING W-CS4)
 checks/native_tests/core_state_check.mojo	core/sabotage/corestate_blob_schema.patch
+# faults-w1113a-file-words-unwritten: core/member_meta_archive.mojo _close_walk names no class in a model file (both columns:
+# host bytes), as before version 7. test_a_walked_model_file_holds_the_words_of_its_classes FAILS; member case
+# w727_damaged_model_file_settings_refused too
+checks/native_tests/core_state_check.mojo	core/sabotage/w1113a_file_words_unwritten.patch
+# faults-w1113a-none-unnamed: core/member_meta_archive.mojo _hold_named leaves out the class a None stands for (both columns).
+# test_a_blob_names_the_class_a_none_stands_for FAILS
+checks/native_tests/core_state_check.mojo	core/sabotage/w1113a_none_unnamed.patch
+# faults-w1113a-class-schema-unread: core/archive_member_common.mojo archive_class_schema_held passes over the word (both
+# columns). test_a_class_s_own_model_file_holds_its_word FAILS
+checks/native_tests/core_state_check.mojo	core/sabotage/w1113a_class_schema_unread.patch
 # faults-corestate-clone-meta: core/member_meta_archive.mojo:429 meta_clone hands a META state to the plain clone, which
 # refuses it (both columns). Caught by test_meta_clone_is_made_from_settings
 checks/native_tests/core_state_check.mojo	core/sabotage/corestate_clone_meta.patch
