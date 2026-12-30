@@ -2413,20 +2413,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
     var side_bad_at = Int(side_bad.unsafe_ptr()) if x_unproven else 0
     var refusal_at = Int(refusal_words.unsafe_ptr())
     var cand_masks_at = Int(plan.masks.unsafe_ptr())
-    if x_unproven and plan.x < 0:
-        # (lane w1143) X IN A HAND-OFF SLOT: each side's rows gathered there and tested there, one word home a side. One launch
-        # after another on the store's one queue
-        for t in range(used * 2):  # driver-loop: over the folds' sides (once per fit of an X that holds a NaN)
-            var train = t % 2 == 1
-            var count = tr_n[t // 2] if train else te_n[t // 2]
-            if count < 1:
-                continue
-            var rows = HandedSlot()
-            rows.slot = member_slot_drawn(plan.plans[0].route, plan.x, n, d, tr_at[t // 2] if train else te_at[t // 2],
-                                          count, 0, 0, False)
-            if not member_handoff_finite(plan.plans[0].route, rows.slot.view()):
-                side_bad[t] = UInt8(1)
-    elif x_unproven:
+    if x_unproven and plan.x >= 0:  # (an X in a hand-off slot: tested below, where its sides are gathered)
         var scan_tr_at = Int(tr_at.unsafe_ptr())
         var scan_tr_n = Int(tr_n.unsafe_ptr())
         var scan_te_at = Int(te_at.unsafe_ptr())
@@ -2500,6 +2487,23 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
         if alias_of[s] < 0 and side_count[s] > 0 and not (side_start[s] == 0 and side_count[s] == n):
             side_slots[s].slot = member_slot_drawn(plan.plans[0].route, plan.x, n, d, side_rows[s], side_count[s], 0, 0,
                                                    False)
+    for t in range(used * 2 if x_unproven and x_there else 0):  # driver-loop: over the folds' sides (once per fit of an X that holds a NaN)
+        # (lane w1143) X IN A HAND-OFF SLOT: each side's rows tested there, one word home a side: the rows gathered above for
+        # the scores, and a fold's train rows gathered here where no score reads them
+        var f = t // 2
+        var train = t % 2 == 1
+        if (tr_n[f] if train else te_n[f]) < 1:
+            continue
+        if not train and alias_of[f * sides] >= 0:
+            side_bad[t] = side_bad[2 * (alias_of[f * sides] // sides)]  # (the same rows as an earlier fold's, tested then)
+        elif train and sides < 2:
+            var rows = HandedSlot()
+            rows.slot = member_slot_drawn(plan.plans[0].route, plan.x, n, d, tr_at[f], tr_n[f], 0, 0, False)
+            if not member_handoff_finite(plan.plans[0].route, rows.slot.view()):
+                side_bad[t] = UInt8(1)
+        elif (not side_slots[f * sides + t % 2].given()  # (every row, of an X the caller found non-finite)
+                or not member_handoff_finite(plan.plans[0].route, side_slots[f * sides + t % 2].slot.view())):
+            side_bad[t] = UInt8(1)
     # y IN A HAND-OFF SLOT: each scored side's targets, gathered on the device once into a slot of the side's own, which
     # every candidate's every scorer reads. A side of every row reads y's own slot, and a train side reads the slot its
     # fold's fits read where that holds y's own codes (`fold_y`: the same rows in the same order), so neither is gathered
