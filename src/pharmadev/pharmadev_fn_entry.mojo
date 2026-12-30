@@ -653,11 +653,16 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
                 raise Error("ValueError: pbpk_simulate: sensitivity='" + group_text + "' needs the saturable hepatic "
                             + "term (vmax and km given)")
             first_word = PB_VMAX if group_text == "vmax" else PB_KM
+        elif group_text == "bioavailability":
+            # audit w1116a: the oral dose's bioavailability and lag time (one value a subject, the gut lumen's:
+            # compartment PB_LUMEN = 0, direction 0), the engine's dose directions (pkpd/engine.mojo)
+            first_word = -2
+        elif group_text == "lag":
+            first_word = -3
         else:
             raise Error("ValueError: pbpk_simulate: sensitivity must be None, 'volumes', 'flows', "
                         + "'partition_coefficients', 'blood_to_plasma', 'fraction_unbound', 'hepatic_clint', "
-                        + "'renal_clearance', 'ka', 'vmax', 'km' or 'initial'; bioavailability and lag move a dose's "
-                        + "amount or its time and have no sensitivity here")
+                        + "'renal_clearance', 'ka', 'vmax', 'km', 'bioavailability', 'lag' or 'initial'")
         var tangent_method = PK_METHOD_EXPM_TANGENT
         if method == PK_METHOD_RK45:
             tangent_method = PK_METHOD_RK45_TANGENT

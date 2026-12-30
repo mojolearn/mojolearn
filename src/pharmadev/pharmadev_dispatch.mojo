@@ -67,7 +67,7 @@ def pd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
             raise Error("pharmadev ABI: invalid tangent request")
         var method = pk_word(pp, 0)
         if (method < PK_METHOD_RK45_TANGENT or method > PK_METHOD_EXPM_TANGENT or pk_word(pp, 1) < 1
-                or pk_word(pp, 2) < 1 or pk_word(pp, 7) < 1 or pk_word(pp, 8) < -1 or pk_word(pp, 8) >= PB_PHYS):
+                or pk_word(pp, 2) < 1 or pk_word(pp, 7) < 1 or pk_word(pp, 8) < -3 or pk_word(pp, 8) >= PB_PHYS):
             raise Error("pharmadev ABI: invalid tangent sizes")
         if method == PK_METHOD_EXPM_TANGENT and pk_word(pp, 3) != 0:
             raise Error("pharmadev ABI: the saturable term needs an ODE method")

@@ -19,7 +19,7 @@ from core.host_parallel import host_parallelize
 from pkpd.bodies import FPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr
 from pkpd.codes import PK_METHOD_EXPM_TANGENT, PK_ROUTE_IV
-from pkpd.door_run import pk_tangent_units, PK_DIR_INITIAL, PK_DIR_GIVEN, PK_SUBJECTS_PER_TASK
+from pkpd.door_run import pk_tangent_units, PK_DIR_INITIAL, PK_DIR_GIVEN, PK_DIR_BIO, PK_SUBJECTS_PER_TASK
 from pharmadev.codes import PB_N, PB_PRM, PB_PHYS
 from pharmadev.pbpk_bodies import pb_rate_matrix, pb_rate_matrix_tangent, pb_phys_ok
 
@@ -93,7 +93,15 @@ def pd_tangent_units(aa: Int, pp: Int, ff: Int) -> PdTangentUnits:
     units.x0 = List[Float32](length=count * n2, fill=Float32(0))
     # the base and direction rows are read at their PB_PRM stride and `half` words of each are used: a unit's row holds
     # exactly what the engine's tangent field reads (K and the terms' words present, no more)
-    pk_tangent_units(PK_DIR_INITIAL if first_word < 0 else PK_DIR_GIVEN, False, 0, False, linear, PB_N, s, dirs,
+    # the engine's group: a physiology word moves the row (the caller's own direction rows above); -1 an initial amount;
+    # -2 - b (audit w1116a) the dose modifier of block b of compartment d, the engine's dose directions (0 the
+    # bioavailability, 1 the lag time: PK_DIR_BIO + b; the direction rows stay 0, the row does not move)
+    var group = PK_DIR_GIVEN
+    if first_word == -1:
+        group = PK_DIR_INITIAL
+    elif first_word < -1:
+        group = PK_DIR_BIO + (-2 - first_word)
+    pk_tangent_units(group, False, 0, False, linear, PB_N, s, dirs,
                      Int(base.unsafe_ptr()), PB_PRM, Int(given.unsafe_ptr()), PB_PRM, pk_word(aa, 4), pk_word(aa, 5),
                      Int(units.rows.unsafe_ptr()), row_stride, Int(units.dmod.unsafe_ptr()),
                      Int(units.x0.unsafe_ptr()), half)

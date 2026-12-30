@@ -37,7 +37,8 @@ comptime PD_DRC = 2
 comptime PD_PBPK = 3
 comptime PD_BE = 4
 # lane w1116: THE TANGENT UNITS of pbpk_simulate(sensitivity=...), one unit per (direction, subject): unit d S + i is
-# subject i along word first_word + d of its physiology row (first_word -1: along initial amount d), 2 PB_N states, the
+# subject i along word first_word + d of its physiology row (first_word -1: along initial amount d; -2: along
+# compartment d's bioavailability; -3: along compartment d's lag time, the engine's dose directions), 2 PB_N states, the
 # amounts and their derivative (pkpd/codes.mojo THE TANGENT RUNS; pharmadev/tangent_run.mojo lays the units out and
 # hands them to the pharmacometrics engine's own simulation units on this binding's column).
 #     PD_TANGENT  aa = [columns_f, columns_i (the records once per direction: dirs R rows), offsets (dirs S + 1 i32),
