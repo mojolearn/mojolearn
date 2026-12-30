@@ -54,6 +54,7 @@ from core.transport_abi import (
     XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK, XP_DEV_CODES_MAPPED,
     XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS, XP_DEV_WIDENED,
     BLOCK_PART_SLOT, BLOCK_PART_HOST, BLOCK_PART_INTS, BLOCK_PART_ZEROS,
+    XP_DEV_VOTED, SLOT_VOTE_WIDE, SLOT_VOTE_ROUNDED, SLOT_VOTE_LARGEST,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
@@ -708,6 +709,84 @@ struct MemberAnswer(Movable):
                                        self.slot.dtype])
             except:
                 pass  # (the call's own refusal stands)
+
+
+struct MemberSlotVotes(Movable):
+    """THE WEIGHTED SUM OF SEVERAL MEMBERS' ANSWERS over slots (lane w1132c; XP_DEV_VOTED, x_prep/slot_votes_device.mojo): a
+    vote's or a bag's members, added in their order, then `into` the answer. It owns the members' slots until its end."""
+    var k: Int
+    var weights: List[Float64]
+    var places: List[Int32]      # members x k: the member's column, or its own code, of each class; -1: none
+    var words: List[Int]         # three integers a member: its slot, its columns (0: codes), how many classes it knows
+    var held: List[MemberHandoff]
+
+    def __init__(out self, k: Int):
+        self.k = k
+        self.weights = List[Float64]()
+        self.places = List[Int32]()
+        self.words = List[Int]()
+        self.held = List[MemberHandoff]()
+
+    def add(mut self, var answer: MemberHandoff, codes: Bool, classes: Int, known: List[Int32], weight: Float64):
+        """The member whose answer lies in the slot `answer`: float32 rows of `classes` columns, or (`codes`) an int32 code of
+        `classes` a row. `known`: the class of each of its columns or codes (empty: the class of the same number)."""
+        self.weights.append(weight)
+        self.words.append(answer.slot)
+        self.words.append(0 if codes else classes)
+        self.words.append(classes)
+        for c in range(self.k):  # small-loop(the classes, once a member)
+            self.places.append(Int32(c) if len(known) == 0 and c < classes else Int32(-1))
+        var at = len(self.places) - self.k
+        for j in range(min(len(known), classes)):  # small-loop(the member's classes)
+            if known[j] >= 0 and Int(known[j]) < self.k:
+                self.places[at + Int(known[j])] = Int32(j)
+        self.held.append(answer^)
+
+    def into(mut self, dst: MemberMatrix, divides: Bool, divisor: Float64) raises:
+        """The answer in the hand-off view `dst`, by its dtype: float64 cells (rows x k), the same rounded once to float32, or
+        an int32 code a row, its first largest cell. One launch a member and one wait."""
+        var form = SLOT_VOTE_WIDE if dst.dtype == MEMBER_F64 else (
+            SLOT_VOTE_ROUNDED if dst.dtype == MEMBER_F32 else SLOT_VOTE_LARGEST)
+        self.weights.append(divisor)
+        var ints: List[Int] = [dst.rows, self.k, dst.data, form, 1 if divides else 0, len(self.held)]
+        for j in range(len(self.words)):  # small-loop(three integers a member)
+            ints.append(self.words[j])
+        var at: List[Int] = [Int(self.weights.unsafe_ptr()), Int(self.places.unsafe_ptr())]
+        var said = xp_transport_call(self.held[0].store, XP_DEV_VOTED, at, ints)
+        _ = len(self.weights)  # read through their addresses above
+        _ = len(self.places)
+        if said != 0:
+            raise Error("mojolearn: internal error (please report it): a member of a vote answered a code of no class")
+
+    def __deinit__(deinit self):
+        _ = member_handoffs_free(self.held)  # (the call's own refusal stands)
+
+
+def member_handoff_largest(src: MemberHandoff, classes: Int) raises -> MemberHandoff:
+    """A fresh int32 slot of the class each float32 row of the slot `src` names, as a classifier's predict reads its scores
+    (core/largest_code.mojo, XP_DEV_LABELS over the class numbers; lane w1132c). The caller frees it."""
+    var numbers = List[Int32](capacity=classes)
+    for c in range(classes):  # small-loop(the classes)
+        numbers.append(Int32(c))
+    var h = MemberHandoff()
+    h.store = src.store
+    h.rows = src.rows
+    h.cols = 1
+    h.dtype = MEMBER_I32
+    h.slot = xp_transport_call(h.store, XP_DEV_CREATE, List[Int](), [src.rows])
+    handoff_slot_note()
+    var at: List[Int] = [Int(numbers.unsafe_ptr())]
+    var said = -1
+    try:
+        said = xp_transport_call(h.store, XP_DEV_LABELS, at, [src.slot, src.rows, 1, src.cols, classes, 1, h.slot])
+    except error:
+        member_handoff_free(h)
+        raise error^
+    _ = len(numbers)  # read through its address above
+    if said != 0:
+        member_handoff_free(h)
+        raise Error("mojolearn: internal error (please report it): a classifier's scores name a class its fit did not see")
+    return h^
 
 
 def member_handoff_columns(route: DeviceRoute, src: MemberMatrix, cols: List[Int32], dst: MemberMatrix, offset: Int,

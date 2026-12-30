@@ -4287,15 +4287,16 @@ def _labels_there(plan: MemberPlan, record: MemberSchemaRecord, op: Int, width: 
 
 def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],
                     values: List[SchemaValue], rows: Int, cols: Int, vector: Bool, var name: String,
-                    mut kept: List[ResultArray], dtype: Int = MEMBER_F32) raises:
+                    mut kept: List[ResultArray], dtype: Int = MEMBER_F32, own_words: Bool = False) raises:
     """The call's one answer, rows x cols float32 or int32 words (`vector`: rows), written by the member into the RESULT's own
     device words (core/member_device_io.mojo `MemberAnswer`) and kept as its device field. Before (lane w1132), an
     estimator's answer came to a host buffer and went up again at the next operation that read it."""
     var answer = MemberAnswer(plan.route, rows, cols, dtype)
     var unused = List[ResultArray]()
     # (lane w1132b) float64 for a member that computes it in float32: its words in a slot of this call's own, then widened
+    # (`own_words`, lane w1132c: a member that computes it in float64 writes the field's own words)
     var narrow = MemberHandoff()
-    if dtype == MEMBER_F64:
+    if dtype == MEMBER_F64 and not own_words:
         narrow = member_handoff_new(plan.route, rows, cols)
     call.dst = narrow.view() if narrow.given() else answer.view()
     call.dst_minted = True  # (the field's words are published on the device: `MemberAnswer.field`)
@@ -4640,10 +4641,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                 and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and call.x.steps <= 1
                 and method.field_block < 0 and method.list_attribute < 0
                 and not (operation == MEMBER_OP_PREDICT and _labelled(record))
-                and member_answers_there(plan, call.state, operation, dtype == MEMBER_F64)):
+                # (lane w1132c: or float64 rows a member computes in float64 and says it writes there, `member_second_there`)
+                and ((dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF)
+                     or member_answers_there(plan, call.state, operation, dtype == MEMBER_F64))):
             _answered_there(plan, record, operation, call, keys, values, rows, cols,
                             cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
-                            method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept, dtype)
+                            method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept, dtype,
+                            dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF)
             return
         # TWO OUTPUTS OF ONE RUN (lane w1132c), where the member's own sizing said it writes both there
         # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself

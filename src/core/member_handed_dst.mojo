@@ -167,7 +167,9 @@ struct MemberHandedSecond(Movable):
 def member_second_there(call: MutPointer[MemberCall, MutUntrackedOrigin]):
     """An OUTPUTS answer: this operation writes both of its outputs in hand-off slots (the first float32 rows or int32
     labels, the second as `MemberHandedSecond` says), in the sizing call's own `y`, which no OUTPUTS reads the home of.
-    core/member_host_door.mojo `member_host_call_result` then gives it two. Every bit of the capability word is taken."""
+    core/member_host_door.mojo `member_host_call_result` then gives it two. Every bit of the capability word is taken. Of an
+    operation of ONE output whose dtype is float64: it writes that output in a slot of float64 words (rows x columns, dtype
+    float64), computed in float64 (a vote's sums)."""
     call[].y.home = MEMBER_HOME_HANDOFF
 
 

@@ -312,7 +312,8 @@ from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
 )
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
-from core.member_handed_dst import MemberHandedDst
+from core.member_device_io import MemberSlotVotes, member_handoff_largest  # lane w1132c: `_votes_there`
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
@@ -414,6 +415,7 @@ from xtrees.trees_meta_vote_run import (
     VOTE_ALL_ANSWERED, STACK_PREDICT, STACK_PROBA, STACK_DECISION, vote_rows_point, vote_rows_call,
     vote_codes_into,  # ONE BODY: a nested member's class codes (`_codes_into`)
     vote_member_raise,
+    vote_weight_sum,  # lane w1132c: `_votes_there`
     multioutput_codes_run,  # lane w22-meta: a Bagging member's codes (THE VOTE OF A MEMBER WITHOUT predict_proba)
 )
 # lane w24-audit: THE BATCHED ROUTE's `estimators_samples_`, the forest's own row draw (`_bag_samples_view`)
@@ -16833,6 +16835,10 @@ def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     capability question on a GPU route."""
     if not member_handoff_route(call[].route):
         return 0
+    if _votes_kind(slot):  # (lane w1132c) summed in slots, its codes the first largest class of each row
+        if not _votes_left(slot, call):
+            return 0
+        return MEMBER_DEVICE_DST_PREDICT | (MEMBER_DEVICE_DST_CODES if _classifier_kind(slot[].kind) else 0)
     var u = _answer_unit(slot)
     if u < 0 or u >= len(slot[].plans) or u >= len(slot[].states) or slot[].states[u] == 0:
         return 0
@@ -16861,6 +16867,11 @@ def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
     if (operation == MEMBER_OP_PREDICT and call[].dst.dtype == MEMBER_I32 and (call[].flags & MEMBER_FAMILY_QUERY) == 0
             and _codes_forwarded(kind)):
         return  # (lane w1132b) an int32 slot: the member below opens it and writes its codes there
+    if _votes_kind(slot) and _votes_left(slot, call):
+        # (lane w1132c) `_votes_there` writes it as it is: float32 or float64 rows, or a classifier's int32 codes
+        left.refuse(_name(kind), _classifier_kind(kind) and operation == MEMBER_OP_PREDICT and call[].dst.dtype != MEMBER_I32,
+                    (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+        return
     var codes = (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_RFE_CLASSIFIER
                  or kind == META_STACK_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
                  or kind == META_TUNED_THRESHOLD)
@@ -16920,7 +16931,128 @@ def _zero_dst(call: _CallPtr, count: Int):
     meta_f64_zero(call[].dst.data, count)
 
 
+@always_inline
+def _votes_kind(slot: _SlotPtr) -> Bool:
+    """The kinds whose answer is a weighted sum of their members' (lane w1132c): the votes and the bags. Not a vote over a
+    frozen classifier of its own labels, whose hard votes are counted by label value (`_votes_by_value`)."""
+    var kind = slot[].kind
+    return kind == META_VOTE_REGRESSOR or _bag_kind(kind) or (
+        kind == META_VOTE_CLASSIFIER and len(slot[].fitted_labels) == 0)
+
+
+@always_inline
+def _votes_by_codes(slot: _SlotPtr, u: Int) -> Bool:
+    """Member u votes with the class it predicts: a hard vote's, and a bag's member without predict_proba."""
+    return (slot[].kind == META_VOTE_CLASSIFIER and not slot[].flag) or (_bag_kind(slot[].kind) and _bag_voter(slot, u))
+
+
+def _votes_left(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether the answer of a vote or a bag is made on the device (lane w1132c; core/member_device_io.mojo
+    `MemberSlotVotes`): every member, on this state's own route, leaves what it adds in a slot: its float32 rows, or its
+    class codes, said or read off its rows. One question a member, once per capability question or sizing of a fitted state
+    on a GPU route."""
+    var count = len(slot[].states)
+    if not _votes_kind(slot) or not slot[].fitted or count == 0 or count > len(slot[].plans) or (
+            not member_handoff_route(call[].route)):
+        return False
+    try:
+        for u in range(count):  # driver-loop: over the members
+            if slot[].states[u] == 0 or not _on_route(slot, call, u):
+                return False
+            var asked = member_call_of(slot[].plans[u], slot[].states[u])
+            var mask = member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, asked)
+            var rows = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
+            if not _votes_by_codes(slot, u):
+                if not rows:
+                    return False
+                continue
+            if ((mask & MEMBER_DEVICE_DST_CODES) == 0
+                    and not (rows and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0)):
+                return False
+            if (mask & MEMBER_CAN_DECISION) != 0 and not rows:
+                return False  # (a bag's decision_function reads its rows)
+        return True
+    except:
+        return False  # (a member that cannot say offers no slot)
+
+
+def _codes_read_there(plan: MemberPlan, state: Int, rows: VoteRows, classes: Int) raises -> MemberHandoff:
+    """A classifier member's class codes over `rows` in a fresh int32 slot, the caller's to free (lane w1132c): written by its
+    predict (MEMBER_DEVICE_DST_CODES), or read off its decisions or probabilities on the device (MEMBER_CODES_OF_*)."""
+    var asked = member_call_of(plan, state)
+    var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
+    var ask = member_call_staged(plan, state)  # its call-stage option words
+    vote_rows_point(ask, rows)
+    if (mask & MEMBER_DEVICE_DST_CODES) != 0:
+        var codes = MemberLeft(member_handoff_new(plan.route, rows.n, 1, MEMBER_I32))
+        ask.dst = codes.slot.view()
+        vote_rows_call(plan, MEMBER_OP_PREDICT, ask, rows)
+        var said = MemberHandoff()
+        swap(said, codes.slot)
+        return said^
+    var op = MEMBER_OP_DECISION if (mask & MEMBER_CODES_OF_DECISION) != 0 else MEMBER_OP_PREDICT_PROBA
+    var sized = member_call_of(plan, state)
+    var answer = MemberLeft(member_handoff_new(plan.route, rows.n, max(member_outputs_of(plan, sized, op), 1)))
+    ask.dst = answer.slot.view()
+    vote_rows_call(plan, op, ask, rows)
+    var read = member_handoff_largest(answer.slot, classes)
+    _ = answer.slot.given()  # read by the launch above
+    return read^
+
+
+def _votes_there(slot: _SlotPtr, call: _CallPtr, operation: Int, rows: VoteRows, k: Int, xs: List[Int],
+                 ds: List[Int]) raises:
+    """A vote's or a bag's answer over `rows` in the hand-off dst the caller gave (lane w1132c), of any form `MemberSlotVotes`
+    writes: each member's rows or codes are left in a slot of its own, then summed there in the members' order with their
+    weights and divided as `vote_soft_run`, `vote_codes_run`, `vote_regress_run` and `bag_predict_run` do. `xs`, `ds`: each
+    member's own rows and width (a bag's column subsets); empty: `rows`, for all. A member that refuses raises its own
+    words. Before, every member's answer came to the host, and the sums went up to be added to and came back once a member."""
+    var bag = _bag_kind(slot[].kind)
+    var votes = MemberSlotVotes(k)
+    var weights = List[Float64]()
+    var count = len(slot[].states)
+    for u in range(count):  # driver-loop: over the members
+        ref plan = slot[].plans[u]
+        var state = slot[].states[u]
+        var weight = Float64(1.0) if bag else slot[].weights[u]
+        weights.append(weight)
+        var known = List[Int32]()
+        if bag and operation != MEMBER_OP_DECISION and u < len(slot[].unit_held):
+            known = slot[].unit_held[u].copy()
+        var codes = _votes_by_codes(slot, u) and operation != MEMBER_OP_DECISION
+        var made = MemberHandoff()
+        var classes = k
+        if codes:
+            classes = len(known) if len(known) > 0 else k
+            made = _codes_read_there(plan, state, VoteRows(xs[u], rows.n, ds[u], rows.told) if len(xs) > 0 else rows.member_rows(u),
+                                     classes)
+        else:
+            var op = operation if operation == MEMBER_OP_DECISION else (
+                MEMBER_OP_PREDICT_PROBA if _classifier_kind(slot[].kind) else MEMBER_OP_PREDICT)
+            if op == MEMBER_OP_PREDICT_PROBA and not slot[].batched:
+                classes = slot[].proba_cols[u]
+            var answer = MemberLeft(member_handoff_new(plan.route, rows.n, classes))
+            var ask = member_call_staged(plan, state)  # its call-stage option words
+            var at = VoteRows(xs[u], rows.n, ds[u], rows.told) if len(xs) > 0 else rows.member_rows(u)
+            vote_rows_point(ask, at)
+            ask.dst = answer.slot.view()
+            vote_rows_call(plan, op, ask, at)
+            swap(made, answer.slot)
+        votes.add(made^, codes, classes, known, weight)
+    # a hard vote is not divided, nor the one forest of THE BATCHED ROUTE (`_predict_batched`)
+    var divides = not slot[].batched if bag else (slot[].kind == META_VOTE_REGRESSOR or slot[].flag)
+    var divisor = Float64(1.0)
+    if divides:
+        divisor = Float64(count) if bag else vote_weight_sum(weights)
+    votes.into(call[].dst, divides, divisor)
+
+
 def _predict_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    if member_is_handoff(call[].dst):  # (lane w1132c: `_dst_refuse` let no other form through)
+        var given = _rows(slot, call, _name(slot[].kind))
+        _votes_there(slot, call, operation, given, slot[].classes if slot[].kind == META_VOTE_CLASSIFIER else 1, List[Int](),
+                     List[Int]())
+        return
     var name = _name(slot[].kind)
     var rows = _rows(slot, call, name)
     var n = rows.n
@@ -17463,7 +17595,11 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
     var d = rows.d
     var k = slot[].classes if classifier else 1
     var glue = slot[].glue
-    if operation == MEMBER_OP_PREDICT:
+    var there = member_is_handoff(call[].dst)  # (lane w1132c: `_votes_there`; `_dst_refuse` let no other form through)
+    if there and (operation == MEMBER_OP_PREDICT or (operation == MEMBER_OP_PREDICT_PROBA and classifier)):
+        if call[].dst.rows != n or call[].dst.cols != (1 if operation == MEMBER_OP_PREDICT else k):
+            raise Error("ValueError: a " + name + " member writes one row of answers per row of X")
+    elif operation == MEMBER_OP_PREDICT:
         if classifier:
             _codes_dst(call, n, name)
         elif not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n:
@@ -17485,11 +17621,14 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
             if slot[].dec_cols[u] != width:
                 raise Error("ValueError: mojolearn: the members of this " + name + " answer decision_function with "
                             + String(slot[].dec_cols[u]) + " and " + String(width) + " columns")
-        if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != width:
+        if (not there and not call[].dst.dense_host(MEMBER_F64)) or call[].dst.rows != n or call[].dst.cols != width:
             raise Error("TypeError: a " + name + " member writes decision_function as dense host float64 rows")
         k = width
     else:
         member_unsupported(name, operation)
+    if slot[].batched and there:
+        _votes_there(slot, call, operation, rows, k, List[Int](), List[Int]())
+        return
     if slot[].batched:
         _predict_batched(slot, call, operation, rows, k)
         return
@@ -17545,8 +17684,19 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
     # sums (`_bag_votes`); none for a regressor, a decision_function or a bag whose members all answer probabilities
     var votes = List[List[Float32]]()
     for u in range(count):  # driver-loop: over the member estimators (the voters' one-hot blocks)
-        if not decision and _bag_voter(slot, u):
+        if not there and not decision and _bag_voter(slot, u):
             members[u] = _bag_votes(slot, u, VoteRows(xs[u], n, ds[u], rows.told), k, votes)
+    if there:
+        # (X staged once for the units that read all of it, as below)
+        var once = _stage_units(slot, rows.x, n, d, xs)
+        try:
+            _votes_there(slot, call, operation, rows, k, xs, ds)
+        finally:
+            if once:
+                xf_unstage_input(entry_ref_gil_free(slot[].base_plans[0].route.entry))
+        _ = len(blocks)  # read through `xs` above
+        _ = len(order)
+        return
     var scratch = List[Float64]()
     var acc = call[].dst.data
     if classifier and operation == MEMBER_OP_PREDICT:
@@ -19322,6 +19472,11 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
+        if call[].state != 0 and call[].out_dtype == MEMBER_F64:
+            var op = call[].flags & ~MEMBER_FIT_OPTIONS
+            if ((op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA or op == MEMBER_OP_DECISION)
+                    and _votes_left(_SlotPtr(unsafe_from_address=_held(call[].state)), call)):
+                member_second_there(call)  # (lane w1132c: float64 sums, left in a slot of float64 words)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
     if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
