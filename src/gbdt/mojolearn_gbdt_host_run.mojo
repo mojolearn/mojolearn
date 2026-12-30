@@ -28,12 +28,12 @@ from gbdt.host.gbdt_host_entries_impl import (
     gbdt_host_group_sizes,
     gbdt_host_load_sources,
     gbdt_host_load_u32,
-    gbdt_host_model_dim,
     gbdt_host_predict_ctr_into,
     gbdt_host_predict_multi_into,
     gbdt_host_read_pairs,
     gbdt_host_text_has_ctr,
 )
+from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_eval_want_best_model
 from gbdt.host.gbdt_oracle import (
     GBDT_BOOST_LOGLOSS,
@@ -3350,21 +3350,24 @@ def gbdt_predict_multi_run(
     the rows' own starting scores, 0 none."""
     if n_rows <= 0:
         raise Error("gbdt_predict_multi: n_rows must be positive")
-    if start != 0 and gbdt_host_text_has_ctr(text):
+    # one pass over the text for its CTR records, once a call (lane w1170b: a pass a branch below, two for a link)
+    var has_ctr = gbdt_host_text_has_ctr(text)
+    if start != 0 and has_ctr:
         raise Error("gbdt_predict_multi: a model that starts from an estimator holds no categorical columns")
     # lane w520-s4a: the capture words and the exponential link (gbdt/estimator.mojo PREDICT_CAPTURE_SHIFT, the same
     # words the device decodes): bits 0-3 the link, 4-7 the capture, 8 and up the stage count
     var capture = (mode >> 4) & 15
     var link = mode & 15
-    if capture == 0 and (link == 3 or link == 4 or link == 8 or link >= 12) and gbdt_host_text_has_ctr(text):
+    if has_ctr and capture == 0 and (link == 3 or link == 4 or link == 8 or link >= 12):
         # (lane w1057) GradientBoosting's prediction_type of a model with categorical columns: the raw walk of such a
         # model, then the link over its margins (the links left out are the scikit-learn classes', which have no such
         # columns)
-        var ctr_dim = gbdt_host_model_dim(text)
+        var ctr_model = host_archive_gbdt_text(text)
+        var ctr_dim = ctr_model.metadata["dim"]
         if (link == 8 or link == 12) and ctr_dim != 1:
             raise Error("gbdt_predict_multi: a binary link needs a one-dimensional model")
         var margins = List[Float32](length=n_rows * ctr_dim, fill=Float32(0.0))
-        _ = gbdt_host_predict_ctr_into(text, x_address, n_rows, 0,
+        _ = gbdt_host_predict_ctr_into(ctr_model, x_address, n_rows, 0,
                                        rebind[MutPointer[Float32, MutUntrackedOrigin]](margins.unsafe_ptr()))
         gbdt_host_booster_link_into(link, margins, n_rows, ctr_dim, op)
         if link >= 12 and link <= 14:
@@ -3373,7 +3376,7 @@ def gbdt_predict_multi_run(
             return ctr_dim + 1
         return 2 if link == 8 else ctr_dim
     if capture != 0 or link >= 3:
-        if gbdt_host_text_has_ctr(text):
+        if has_ctr:
             raise Error("NotImplementedError: gbdt_predict_multi: the staged answers, apply and the exponential link "
                 + "read a model without categorical columns; this model holds CTR columns")
         var cm = _parse_model(text)
@@ -3412,10 +3415,11 @@ def gbdt_predict_multi_run(
         if link == 7 or link == 10 or (link >= 12 and link <= 14):
             return 1
         return 2 if link == 8 or link == 9 or link == 11 else cdim2
-    if gbdt_host_text_has_ctr(text):
+    if has_ctr:
         # a CTR model (lane gbdt-units-6): the expansion and walk of
         # `gbdt_host_predict_ctr_into`, the same mode checks
-        var cdim = gbdt_host_model_dim(text)
+        var ctr_model = host_archive_gbdt_text(text)
+        var cdim = ctr_model.metadata["dim"]
         if mode != 0 and cdim < 2:
             raise Error(
                 "gbdt_predict_multi: a probability mode needs a"
@@ -3423,7 +3427,7 @@ def gbdt_predict_multi_run(
                 + ". A two-class problem's link is the sigmoid, which"
                 " Logloss's own predict_proba applies."
             )
-        _ = gbdt_host_predict_ctr_into(text, x_address, n_rows, mode, op)
+        _ = gbdt_host_predict_ctr_into(ctr_model, x_address, n_rows, mode, op)
         return cdim + 1 if mode == 1 else cdim
     var m = _parse_model(text)
     var dim = m.dim
