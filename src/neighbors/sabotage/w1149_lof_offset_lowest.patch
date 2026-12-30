@@ -1,12 +1,10 @@
 diff --git a/neighbors/lof_plan.mojo b/neighbors/lof_plan.mojo
 --- a/neighbors/lof_plan.mojo
 +++ b/neighbors/lof_plan.mojo
-@@ -240,7 +240,7 @@
+@@ -239,5 +239,5 @@
+     var position = pinned_mul_f64(pinned_mul_f64(100.0, contamination) / 100.0, Float64(count - 1))
      var lo = Int(floor(position))
-     var two = member_handoff_part(ordered.slot, lo, 1, min(lo + 1, count - 1))
+-    var two = member_handoff_part(ordered.slot, lo, 1, min(lo + 1, count - 1))
++    var two = member_handoff_part(ordered.slot, lo, 1, lo)  # SABOTAGE w1149-lof-offset-lowest: the lower of the two order statistics, twice
      _ = columns.given()  # (written by the sort above)
--    return Float64(Float32(lerp64(Float64(two[0]), Float64(two[1]), position - Float64(lo))))
-+    return Float64(two[0])  # SABOTAGE w1149-lof-offset-lowest: the lower of the two order statistics
-
-
- def lof_percentile(driver: XnDriver, score: Int, count: Int, q: Float64) raises -> Float64:
+     return Float64(Float32(lerp64(Float64(two[0]), Float64(two[1]), position - Float64(lo))))

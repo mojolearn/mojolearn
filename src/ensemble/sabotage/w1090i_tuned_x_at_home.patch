@@ -8,4 +8,4 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +        if response != -1:  # SABOTAGE w1090i-tuned-x-at-home (lane w1090i): a tuned threshold's fit reads X on the host
              return 0
          return MEMBER_DEVICE_X_FIT | (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT)
-     return 0
+     if kind == META_NUMBERED:

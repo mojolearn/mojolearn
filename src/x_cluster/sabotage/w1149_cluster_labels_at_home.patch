@@ -1,12 +1,9 @@
 diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
 --- a/x_cluster/device_ops.mojo
 +++ b/x_cluster/device_ops.mojo
-@@ -1795,7 +1795,7 @@
-         self.leave_word = word
-
+@@ -1797,4 +1797,4 @@
      def leave_i(mut self, slot: Int, n: Int) raises:
 -        if self.leave_word < 0:
 +        if self.leave_word < 0 and n < 0:  # SABOTAGE w1149-cluster-labels-at-home: the slot is left to the member
              self.emit_i(slot, n, self.leave_word)
              self.leave_word = 1  # (`left`)
-
