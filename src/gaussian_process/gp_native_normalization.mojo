@@ -10,6 +10,16 @@ fit/transform kernels are unchanged. Callers own the input/output spans.
 from std.memory import unsafe_memcpy, bitcast
 from core.host_parallel import host_parallelize
 from core.scaler_native_api import ScalerDriver, PrepProgramDriver, ScalerFitRequest, ScalerTransformRequest, PrepProgramRequest
+from core.device_route import DeviceRoute
+from core.fold_x_word import fold_x_slot
+from core.member_abi import MemberMatrix
+from core.member_device_io import (
+    MemberHandoff, member_handoff_columns, member_handoff_new, member_word_view, member_x_word,
+)
+from core.member_predict_dst import MemberLeft
+from core.native_descriptor_fixed_call import native_descriptor_call_fixed
+from core.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
+from preprocessing.scaler_slot_runs import scaler_prep_drop, scaler_xprep_to_prep
 from x_prep.preprocessing_program import prep_program_stage as _stage
 from preprocessing.scaler_fit_impl import scaler_all_finite, scaler_check_stats, scaler_check_missing, scaler_feature_indices, scaler_refuse_infinite_columns
 
@@ -89,6 +99,82 @@ def gp_normalize_target_columns(scaler: ScalerDriver, program_driver: PrepProgra
     _ = normalized^
 
 
+def _gp_transform_rows(program_driver: PrepProgramDriver, mean: Float32, scale: Float32) raises -> List[Float32]:
+    """The transform's statistics of one fitted column, checked by the scaler's own program: words 2 and 3 the mean and the
+    scale it subtracts and divides by, word 7 whether the column was never seen."""
+    # Same transform-statistic preparation and validation program. The old
+    # one-use prepared Python cache has no consumer after this private call.
+    var rows = List[Float32](length=12, fill=0)
+    rows[0] = mean
+    rows[1] = scale
+    rows[11] = 1
+    var row_program = List[Int32]()
+    _stage(row_program, 264, 1, 0, 1, 1, 1, 10, 11, 2, 3, 4, 5, 6)
+    _stage(row_program, 248, 1, 4, 1, 7)
+    _stage(row_program, 248, 1, 5, 1, 8)
+    _stage(row_program, 248, 1, 6, 1, 9)
+    _gp_prep_run(program_driver, rows, row_program)
+    if bitcast[DType.int32](rows[8]) != 0:
+        raise Error("StandardScaler mean_ and scale_ must remain finite (NaN: a feature never seen)")
+    if bitcast[DType.int32](rows[9]) != 0:
+        raise Error("StandardScaler scale_ must remain positive")
+    return rows^
+
+
+def _gp_normalized_there(scaler: ScalerDriver, program_driver: PrepProgramDriver, source: Int, dst_word: Int,
+                         n: Int) raises -> GPRNormalizeResult:
+    """`gp_normalize_targets` of the n finite targets in the hand-off slot `source`, by the scaler's direct slot fit and
+    transform (the bodies its host words go through on a direct route): the answer into the slot `dst_word` names. Two
+    launches' waits; three statistics come home, which the queries read."""
+    var stats = List[Float32](length=3, fill=0)
+    var sp = GPNormF32P(unsafe_from_address=Int(stats.unsafe_ptr()))
+    var held = scaler_xprep_to_prep(source, n)
+    try:
+        var fit_at: Array[Int, 1] = [Int(sp)]
+        var fit_ints: Array[Int, 6] = [held, n, 1, 0, 1, 1]
+        var bounds: Array[Float64, 2] = [0.0, 1.0]
+        if native_descriptor_call_fixed(scaler.entry, SCALER_OP_FIT_SLOT, fit_at, fit_ints, bounds) == 0:
+            raise Error("Input y contains NaN or infinity (GaussianProcessRegressor).")
+        scaler_check_stats(sp, sp.unsafe_offset(1), sp.unsafe_offset(2), 1)
+        var rows = _gp_transform_rows(program_driver, stats[0], stats[2])
+        var at: Array[Int, 3] = [Int(rows.unsafe_ptr()) + 8, Int(rows.unsafe_ptr()) + 12, dst_word]  # words 2 and 3
+        var ints: Array[Int, 8] = [held, n, 1, 0, 0, 1, 1, 0]
+        if native_descriptor_call_fixed(scaler.entry, SCALER_OP_TRANSFORM_SLOT, at, ints, bounds) != 1:
+            raise Error("StandardScaler transform overflowed in Float32")
+        _ = len(rows)  # read through its address above
+    finally:
+        scaler_prep_drop(held)
+    return GPRNormalizeResult(Float64(stats[0]), Float64(stats[2]))
+
+
+def gp_normalize_targets_there(scaler: ScalerDriver, program_driver: PrepProgramDriver, route: DeviceRoute, y: MemberMatrix,
+                               scales: Int, mut answer: GPRNormalizeResult) raises -> MemberHandoff:
+    """`gp_normalize_targets` and `gp_normalize_target_columns` of the finite targets in a hand-off slot (`y` its word's
+    view, rows x targets; lane w1132c): the normalized targets in a fresh slot of the same shape, the caller's to free.
+    `answer` the first target's mean and deviation; `scales` (0: none) receives every target's deviations, then means. One
+    column is normalized where it lies; each of several is taken out and put back on the device. Once per fit."""
+    var whole = MemberLeft(member_handoff_new(route, y.rows, y.cols))
+    if y.cols == 1:
+        answer = _gp_normalized_there(scaler, program_driver, fold_x_slot(y.data), member_x_word(whole.slot.view()), y.rows)
+    for t in range(y.cols if y.cols > 1 else 0):  # driver-loop: over the targets, one scaler request each
+        var one = MemberLeft(member_handoff_new(route, y.rows, 1))
+        var made = MemberLeft(member_handoff_new(route, y.rows, 1))
+        member_handoff_columns(route, member_word_view(y.data, y.rows, y.cols), [Int32(t)], one.slot.view(), 0, 1.0)
+        var said = _gp_normalized_there(scaler, program_driver, one.slot.slot, member_x_word(made.slot.view()), y.rows)
+        member_handoff_columns(route, made.slot.view(), [Int32(0)], whole.slot.view(), t, 1.0)
+        if t == 0:
+            answer = said.copy()
+        if scales != 0:
+            var sp = GPNormF32P(unsafe_from_address=scales)
+            sp.unsafe_store(t, Float32(said.stddev))
+            sp.unsafe_store(y.cols + t, Float32(said.mean))
+        _ = one.slot.given()  # both read by the launches above
+        _ = made.slot.given()
+    var kept = MemberHandoff()
+    swap(kept, whole.slot)
+    return kept^
+
+
 def gp_normalize_targets(scaler: ScalerDriver, program_driver: PrepProgramDriver,
                          r: GPRNormalizeRequest) raises -> GPRNormalizeResult:
     if r.rows < 1:
@@ -140,23 +226,8 @@ def gp_normalize_targets(scaler: ScalerDriver, program_driver: PrepProgramDriver
         _ = arena
     var mean = Float64(fp[unsafe_offset=0])
     var stddev = Float64(fp[unsafe_offset=2])
-    # Same transform-statistic preparation and validation program. The old
-    # one-use prepared Python cache has no consumer after this private call.
-    var rows = List[Float32](length=12, fill=0)
+    var rows = _gp_transform_rows(program_driver, fitted[0], fitted[2])
     var rp = GPNormF32P(unsafe_from_address=Int(rows.unsafe_ptr()))
-    unsafe_memcpy(dest=rp, src=fp, count=1)
-    unsafe_memcpy(dest=rp.unsafe_offset(1), src=fp.unsafe_offset(2), count=1)
-    rows[11] = 1
-    var row_program = List[Int32]()
-    _stage(row_program, 264, 1, 0, 1, 1, 1, 10, 11, 2, 3, 4, 5, 6)
-    _stage(row_program, 248, 1, 4, 1, 7)
-    _stage(row_program, 248, 1, 5, 1, 8)
-    _stage(row_program, 248, 1, 6, 1, 9)
-    _gp_prep_run(program_driver, rows, row_program)
-    if bitcast[DType.int32](rows[8]) != 0:
-        raise Error("StandardScaler mean_ and scale_ must remain finite (NaN: a feature never seen)")
-    if bitcast[DType.int32](rows[9]) != 0:
-        raise Error("StandardScaler scale_ must remain positive")
     var colnan = bitcast[DType.int32](rows[7]) != 0
     var output = List[Float32](length=n, fill=0)
     var op = GPNormF32P(unsafe_from_address=Int(output.unsafe_ptr()))

@@ -164,7 +164,7 @@ def gpr_fit_ptr_device(
         # No door admitted a fold's rows: the member's finite test, on the device.
         gp_fold_x_refuse(ctx, dx, n_train * n_features, "GaussianProcessRegressor")
     var dy = ctx.enqueue_create_buffer[DType.float32](n * targets)
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=_GP(unsafe_from_address=y_addr))
+    fold_x_fill(ctx, dy, y_addr, n * targets)  # host words, or (lane w1132c) a hand-off slot
     # y keeps its scan: a nested fit's door does not test y (the public
     # door's target check runs at depth 0 only). One wording (lane a8a).
     if device_first_nonfinite(ctx, dy, n * targets) >= 0:

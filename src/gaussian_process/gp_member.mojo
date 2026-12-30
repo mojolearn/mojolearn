@@ -158,6 +158,9 @@ from core.member_device_io import (
     member_x_word,
 )
 from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's X in a slot
+from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1132c: and its y
+from core.member_device_io import member_y_home
+from gaussian_process.gp_native_normalization import GPRNormalizeResult, gp_normalize_targets_there
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
 from core.member_abi import (
     MEMBER_U8, MEMBER_I8, MEMBER_BOOL, MEMBER_U16, MEMBER_I16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS,
@@ -382,8 +385,14 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     var pair_rows: List[Int64]
     # the export words of _B_SIDES (audit w1106l), rebuilt per ask
     var theta_sides: List[Int32]
+    # (lane w1132c) y_train_ of a regressor fitted on targets in a hand-off slot, in one of the state's own (`y_fit` its
+    # negative word); -1: none. Freed as `x_slot` is (`_drop_device`), never by `clear`
+    var y_slot: Int
+    var y_store: EntryRef
 
     def __init__(out self):
+        self.y_slot = -1
+        self.y_store = entry_ref_unresolved()
         self.params = List[Float64]()
         self.base = GPKernelStorage()
         self.flags = List[Int32]()
@@ -523,7 +532,8 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
 # V8 (lane w737): GpMemberSlot gained a kernel specification's last query (its last fields)
 # V9 (lane w849): GpMemberSlot gained the class pairs of multi_class='one_vs_one' (its last fields)
 # V11 (audit w1106l): GpMemberSlot gained the export words of theta_at_bounds_ (its last field); V10 was recorded without it
-comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV11", 11, "Gp", _CHUNK, _INDEX_SPAN]
+# V12 (lane w1132c): GpMemberSlot gained y_train_'s slot (its last fields)
+comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV12", 12, "Gp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -605,6 +615,12 @@ def _drop_device(slot: _Slot):
         if slot[].x_fit < 0:
             slot[].x_fit = 0
         _free_x_slot(slot[].x_store, held)
+    if slot[].y_slot >= 0:
+        var held = slot[].y_slot
+        slot[].y_slot = -1
+        if slot[].y_fit < 0:
+            slot[].y_fit = 0
+        _free_x_slot(slot[].y_store, held)
 
 
 def _release_slot(handle: Int) raises:
@@ -622,6 +638,8 @@ def _release_held(gone: GpMemberSlot):
         _close_lease(gone.lease_entry, gone.lease)
     if gone.x_slot >= 0:
         _free_x_slot(gone.x_store, gone.x_slot)
+    if gone.y_slot >= 0:
+        _free_x_slot(gone.y_store, gone.y_slot)
 
 
 def _free_pairs(pairs: List[Int]):
@@ -800,20 +818,38 @@ def _fit(slot: _Slot, call: _Call) raises:
     if (call[].flags & MEMBER_X_TESTED) == 0:
         if call[].x.data >= 0:  # a fold X word (`_fold_op`) is tested on the device by the fit entries
             _finite(call[].x, "X")
-        _finite(call[].y, "y")
+        if call[].y.data >= 0:  # (lane w1132c) a slot's were tested where the fit was handed them (`handed_targets`)
+            _finite(call[].y, "y")
     _drop_device(slot)
     slot[].clear()
     var route = call[].route
     var driver = GPDriver(route.entry.call)
     var params = slot[].params.copy()
+    # (lane w1132c) y IN A HAND-OFF SLOT: y_train_ is a slot of the state's own from here, the targets' copy or their
+    # normalized form, both made on the device, and the provider's entries read it there. A scaler without its direct
+    # slot fit reads host targets: they come home once, counted
+    var y_home = List[Float32]()
+    if call[].y.data < 0 and params[2] != 0.0 and ScalerDriver(route.second.call).metadata(SCALER_OP_DIRECT) == 0:
+        member_y_home(call, y_home)
+    var y_own = MemberLeft(MemberHandoff())
     var targets = call[].y.data
+    if targets < 0 and params[2] == 0.0:
+        y_own = MemberLeft(member_handoff_copy(route, call[].y))
+        targets = member_x_word(y_own.slot.view())
     slot[].outputs = outputs
     if outputs > 1:
         # every query of several targets reads the scales (gp_native_api.mojo): 1 and 0 without normalize_y
         slot[].scales = List[Float32](length=2 * outputs, fill=Float32(0))
         for t in range(outputs):  # small-loop(one word a target)
             slot[].scales[t] = Float32(1)
-    if params[2] != 0.0:
+    if params[2] != 0.0 and call[].y.data < 0:
+        var said = GPRNormalizeResult(0.0, 1.0)
+        y_own = MemberLeft(gp_normalize_targets_there(ScalerDriver(route.second.call), PrepProgramDriver(route.third.call),
+            route, call[].y, _scales(slot), said))
+        slot[].y_mean = said.mean
+        slot[].y_std = said.stddev
+        targets = member_x_word(y_own.slot.view())
+    elif params[2] != 0.0:
         # `_gpr_normalize`: the scaler provider's StandardScaler fit and
         # transform of y (route slots two and three).
         slot[].y_owned = List[Float32](length=n * outputs, fill=Float32(0))
@@ -881,8 +917,13 @@ def _fit(slot: _Slot, call: _Call) raises:
     slot[].alpha_used = alpha
     slot[].x_fit = call[].x.data
     slot[].y_fit = targets
+    if y_own.slot.given():
+        slot[].y_slot = y_own.slot.slot
+        slot[].y_store = y_own.slot.store
+        y_own.slot.slot = -1  # (the state's from here: this value's end frees nothing)
     slot[].kernel = kernel^
     slot[].fitted = True
+    _ = len(y_home)  # read through `call.y` above
     _ = scalars^
 
 
@@ -1094,7 +1135,7 @@ def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List
     var kernel = _with_values(slot, params, True)
     gradient = List[Float64](length=max(count, 1), fill=0.0)
     var scalars = List[Float64](length=2, fill=0.0)
-    var info = driver.gpr_gradient(GPRGradientRequest(_x_train_words(slot), slot[].y_fit,
+    var info = driver.gpr_gradient(GPRGradientRequest(_x_train_words(slot), _y_train_words(slot),
         Int(slot[].flags.unsafe_ptr()), Int(gradient.unsafe_ptr()), Int(scalars.unsafe_ptr()), slot[].rows,
         slot[].cols, kernel.view(), slot[].alpha_used, slot[].outputs))
     var lml = scalars[1]
@@ -1312,7 +1353,8 @@ def _own_views(slot: _Slot):
         slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
         moved = True
     var n = slot[].rows * slot[].outputs
-    if slot[].y_fit != 0 and (slot[].y_fit != Int(slot[].y_owned.unsafe_ptr()) or len(slot[].y_owned) != n):
+    # (a kept slot, y_fit < 0, is the state's own already)
+    if slot[].y_fit > 0 and (slot[].y_fit != Int(slot[].y_owned.unsafe_ptr()) or len(slot[].y_owned) != n):
         var kept = List[Float32](length=n, fill=Float32(0))
         if n > 0:
             unsafe_memcpy(dest=kept.unsafe_ptr(), src=_f32p(slot[].y_fit), count=n)
@@ -1337,6 +1379,18 @@ def _x_train_words(slot: _Slot) raises -> Int:
         arena_store_read(slot[].x_store, slot[].x_slot, Int(words.unsafe_ptr()), count)
         slot[].x_owned = words^
     return Int(slot[].x_owned.unsafe_ptr())
+
+
+def _y_train_words(slot: _Slot) raises -> Int:
+    """y_train_ as host words (lane w1132c): `_x_train_words` of the targets, whose slot is read once into `y_owned`."""
+    if slot[].y_fit >= 0:
+        return slot[].y_fit
+    var count = slot[].rows * slot[].outputs
+    if len(slot[].y_owned) != count:
+        var words = List[Float32](unsafe_uninit_length=count)
+        arena_store_read(slot[].y_store, slot[].y_slot, Int(words.unsafe_ptr()), count)
+        slot[].y_owned = words^
+    return Int(slot[].y_owned.unsafe_ptr())
 
 
 def _export(slot: _Slot, call: _Call) raises:
@@ -1377,7 +1431,7 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _B_X:
         call[].dst = MemberMatrix(_x_train_words(slot), slot[].rows, slot[].cols)
     elif block == _B_Y:
-        call[].dst = MemberMatrix(slot[].y_fit, slot[].rows, slot[].outputs)
+        call[].dst = MemberMatrix(_y_train_words(slot), slot[].rows, slot[].outputs)
     elif block == _B_STATS:
         # the targets' means, then their standard deviations (float32 values, widened exactly)
         var outputs = slot[].outputs
@@ -3191,7 +3245,9 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
             # (lane w833) and a hand-off X, the same word: `MemberHanded` in the ABI entry
             # and a hand-off dst (lane w1041: `_dst_open`)
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
-            bits |= MEMBER_DEVICE_X_FIT  # (lane w1132: `_fit_handed`; y is a host array, the state's y_train_)
+            bits |= MEMBER_DEVICE_X_FIT  # (lane w1132: `_fit_handed`)
+            if kind == _KIND_GPC or (kind == _KIND_GPR and (call[].route.flags & GP_CAP_POINTER) == GP_CAP_POINTER):
+                bits |= MEMBER_DEVICE_Y_FIT  # (lane w1132c: the class codes, or the targets `_fit` keeps a copy of)
             bits |= _codes_left(call)
         elif not gp_spec_is_state(kind) and call[].state != 0 and _route_queries(call, kind):
             # a chi2 kernel's queries (its fits take host rows)
