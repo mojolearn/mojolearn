@@ -196,7 +196,7 @@ def fmix32_scalar(index, seed_xor):
 
 
 def initialize(shape, seed_xor):
-    """`byte_init_params`: the draw over the FLAT index, then the norm
+    """`byte_init_into`: the draw over the FLAT index, then the norm
     vectors overwritten with 1.0."""
     reg = registry(shape)
     total = sum(int(np.prod(s)) for _, s in reg)
