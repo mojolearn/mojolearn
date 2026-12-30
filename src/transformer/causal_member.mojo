@@ -2993,6 +2993,8 @@ def _model_from_saved(slot: _SlotPtr, handle: Int) raises:
     var unused = List[String]()
     for i in range(3 + len(slot[].saved), len(texts) - 1):  # small-loop(the unused checkpoint names)
         unused.append(texts[i].copy())
+    if texts[len(texts) - 1] != "" and texts[len(texts) - 1].find("\n") < 0:
+        raise saved_damaged("CausalLM", "its generation defaults name no file")
     slot[].generation = causal_generation_of(texts[len(texts) - 1])
     var tensors = Dict[String, CausalTensor]()
     for i in range(len(slot[].saved)):  # driver-loop: over the model's tensors (moved into the build, once per load)
