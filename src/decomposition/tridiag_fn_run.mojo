@@ -61,7 +61,7 @@ from x_decomp.eigh_tridiag_cells import (
     td_bisect_item, td_gap_item, td_vec_item, tf_ldexp, td_tmax, td_pow2_exponent, td_count_item,
     td_sel_bisect_index, td_value,
 )
-from core.sign_rule import sign_column
+from x_decomp.sign_rule import sign_column
 from x_decomp.eigh_ops_host import eigh_op_tridiag_host
 from x_decomp.eigh_ops import eigh_op_tridiag, eigh_op_tridiag_words
 

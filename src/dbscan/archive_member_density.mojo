@@ -15,8 +15,9 @@ from core.native_archive_writer import (
     archive_add_named, archive_f64_words,
 )
 from core.native_archive_reader import archive_f64, archive_exact  # (lane w709a) DBSCAN's p
-from neighbors.archive_member_neighbors import archive_metric_params_save, archive_metric_params_load  # (lane w709a)
-from neighbors.metric_params_schema import metric_params_saved  # (lane w1012) HDBSCAN's
+from neighbors.archive_metric_params import (  # (lanes w709a, w1012) DBSCAN's, KernelDensity's and HDBSCAN's
+    archive_metric_params_save, archive_metric_params_load, metric_params_saved,
+)
 from core.native_archive_fields import native_archive_field_index  # (lane w709a) DBSCAN's p
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY

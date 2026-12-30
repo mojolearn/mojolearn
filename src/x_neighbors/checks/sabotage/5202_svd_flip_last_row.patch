@@ -1,6 +1,6 @@
-diff --git a/core/sign_rule.mojo b/core/sign_rule.mojo
---- a/core/sign_rule.mojo
-+++ b/core/sign_rule.mojo
+diff --git a/x_decomp/sign_rule.mojo b/x_decomp/sign_rule.mojo
+--- a/x_decomp/sign_rule.mojo
++++ b/x_decomp/sign_rule.mojo
 @@ -18,7 +18,7 @@
      var first = -1
      for f in range(n):  # the column's rows, ascending (the first maximum is kept)

@@ -123,6 +123,11 @@ Verifying, per example edit:
 - verify tests invalidated, and how many belong to unrelated algorithms;
 - tests invalidated by a test-only or fixture-only change (the aim is only the groups that read it).
 
+The counts of the example edits below are recorded in `docs/ARCHITECTURE_HEALTH.tsv`, written by
+`bash tools/ops/untangle_demo.sh --health write`; the merge check `health` makes each edit in a scratch copy again and
+fails when a count has grown past its row, or when an edit leaves still a key it must move (the library that compiles the
+edited code, a group whose tests read the changed fixture).
+
 The example edits, each with the outcome the keys should show:
 
 | Example edit | Outcome |

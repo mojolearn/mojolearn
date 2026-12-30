@@ -262,8 +262,8 @@ comptime SGD_IP_HISTORY = 17
 #                 per-sample fit's own t counts the same samples;
 #   SGD_IP_VAL    early stopping's held-out row count n_val (0 off). The ORDER WORDS follow the start words in the
 #                 target block: n Int32 bit patterns, [the n - n_val training rows ascending | the n_val held-out rows
-#                 ascending], drawn once a fit by the member (`_validation_order`, core/holdout_split.mojo: an integer function of
-#                 the seed that both columns read as words). The held-out rows are never trained on: every epoch's
+#                 ascending], drawn once a fit by the member (`_validation_order`, model_selection/holdout_split.mojo: an integer
+#                 function of the seed that both columns read as words). The held-out rows are never trained on: every epoch's
 #                 order is the training rows (`sgd_order_fill`, x_linear/sgd_end.mojo `sgd_perm_es_kernel`).
 # The default fit (neither asked) runs the variants instantiated with AVG = ES = False: the statements it ran before.
 comptime SGD_IP_AVG = 18

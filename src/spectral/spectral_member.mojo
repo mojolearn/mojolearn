@@ -167,7 +167,7 @@ from core.reference_query_admit import (
 from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.resident_handle import resident_handle_keep, resident_handle_seen
+from cluster.resident_handle import resident_handle_keep, resident_handle_seen
 from core.member_store import MemberStore
 from x_cluster.spectral_assignment_api import (
     SpectralAssignmentDriver, SpectralAssignmentOutput, SpectralAssignmentRequest,
@@ -448,7 +448,7 @@ def _release_resident(mut held: SpectralMemberSlot, call: _Call) raises:
 
 
 def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
-    """THE FIRST-QUERY RACE (core/resident_handle.mojo): the slot keeps this handle, or another thread's; the prediction
+    """THE FIRST-QUERY RACE (cluster/resident_handle.mojo): the slot keeps this handle, or another thread's; the prediction
     state it does not keep is released at once."""
     var spare = resident_handle_keep(_STORE.lock_word(), Int(Pointer(to=slot[].handle)), handle)
     if spare >= 0:

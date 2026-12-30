@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 190552870690758777
+const schemaHash int64 = 1042813620184967484
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -65612,7 +65612,7 @@ func (e *LogLogisticAFTFitter) ParamNames() ([]string, error) {
 
 var logLogisticAFTFitterInfo = &estimatorInfo{name: "LogLogisticAFTFitter", params: paramsOf[LogLogisticAFTFitterParams], wrap: wrapAs[LogLogisticAFTFitter], fit: logLogisticAFTFitterFitMethod, methods: []*methodInfo{logLogisticAFTFitterFitMethod, logLogisticAFTFitterPredictSurvivalFunctionMethod, logLogisticAFTFitterPredictCumulativeHazardMethod, logLogisticAFTFitterPredictPercentileMethod, logLogisticAFTFitterPredictMedianMethod, logLogisticAFTFitterPredictExpectationMethod}, attributes: []string{"params_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "score_", "norm_mean_", "norm_std_", "timeline_", "log_likelihood_", "AIC_", "BIC_", "iterations_", "converged_", "alpha_", "n_samples_", "n_features_in_", "param_names_"}}
 
-// RandomSurvivalForest is A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A forest trained on data without a NaN sends one to the right child of every split it meets.
+// RandomSurvivalForest is A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A split that saw no missing value in training sends one to the child with more training samples.
 //
 // Make it with NewRandomSurvivalForest; its parameters are the fields of RandomSurvivalForestParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomSurvivalForest checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomSurvivalForest makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomSurvivalForest makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomSurvivalForestFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -65762,6 +65762,11 @@ func (e *RandomSurvivalForest) Curves() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "_curves")
 }
 
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32); a sample drawn twice by the bootstrap counts twice. Present when the training data held no missing value.
+func (e *RandomSurvivalForest) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
 // MissingGoToLeft returns the fitted attribute _missing_go_to_left: For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows.
 func (e *RandomSurvivalForest) MissingGoToLeft() ([]uint8, error) {
 	return attributeVector[uint8](modelOf(e), "_missing_go_to_left")
@@ -65777,7 +65782,7 @@ func (e *RandomSurvivalForest) OobScore() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "oob_score_")
 }
 
-var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", params: paramsOf[RandomSurvivalForestParams], wrap: wrapAs[RandomSurvivalForest], fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "_missing_go_to_left", "n_features_in_", "oob_prediction_", "oob_score_"}}
+var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", params: paramsOf[RandomSurvivalForestParams], wrap: wrapAs[RandomSurvivalForest], fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "_n_node_samples", "_missing_go_to_left", "n_features_in_", "oob_prediction_", "oob_score_"}}
 
 // DecisionTreeClassifier is A single classification tree (CART).
 //

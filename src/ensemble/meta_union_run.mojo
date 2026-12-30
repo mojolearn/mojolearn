@@ -57,7 +57,7 @@ from core.member_abi import (
 )
 from core.member_chain import member_step_dtype, member_step_width  # ONE BODY: what a fitted member's answer is
 from core.member_chain import STEP_ENTRIES, member_entries_said, member_step_csr, member_step_texts, member_step_through
-from core.csr_join import CsrPart, csr_dense_part, csr_join_host, csr_join_slots, csr_part, csr_slots_fields
+from ensemble.csr_join import CsrPart, csr_dense_part, csr_join_host, csr_join_slots, csr_part, csr_slots_fields
 from core.member_chain import member_step_answer  # an entry's rows in its own type
 from core.member_csr_x import CsrSlots, CsrStep, csr_in_slots, csr_own_asked, csr_slots_asked
 from core.member_convert import member_convert
@@ -1098,7 +1098,7 @@ def _joined_there(plans: List[MemberPlan], masks: List[Int]) -> Bool:
 def union_transform_csr(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
                         answered: List[ResultArray], own_at: List[Int], mut call: MemberCall) raises:
     """THE SPARSE ANSWER OF A UNION (lane w1108; where `union_outputs_fitted` said MEMBER_OUTPUTS_ENTRIES, _F32): the entries'
-    blocks side by side as one CSR, never rows x columns words (core/csr_join.mojo). Asked in slots (core/member_csr_x.mojo
+    blocks side by side as one CSR, never rows x columns words (ensemble/csr_join.mojo). Asked in slots (core/member_csr_x.mojo
     `CsrSlots.dst`: a Pipeline whose next step reads a CSR on the device), it is joined on the device and stays there; else
     its four fields are the caller's result list's. Before: every entry's block was written dense, and the joined rows were
     searched for the entries, or handed to the next step as they were. Asked in its own type (`csr_own_dst`, audit w1108a: a

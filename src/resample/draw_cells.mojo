@@ -15,8 +15,8 @@ THE STRATIFIED DRAW. scikit-learn's: n_samples shared over the classes in propor
 floors of the shares, then one more to the largest remainders; equal remainders go to the lower class here, at random there),
 each class's share drawn from its own rows, and the drawn rows put in a random order. The rows are sorted by (class, random
 word) without replacement, by (class, row) with it; class c's run starts at STARTS[c]."""
-from core.holdout_split import holdout_class_counts
 from core.resample_index_map import draw_permutation_key, draw_row_index
+from model_selection.holdout_split import holdout_class_counts
 
 comptime U64P = MutPointer[UInt64, MutAnyOrigin]
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
@@ -198,7 +198,7 @@ def stratified_row(key: UInt64, o: Int, order: I32P, starts: I32P, firsts: I32P,
 
 
 def stratified_firsts(starts: List[Int32], n: Int, count: Int) -> List[Int32]:
-    """The slots before each class, and the total: the classes' shares of `count` (core/holdout_split.mojo, scikit-learn's
+    """The slots before each class, and the total: the classes' shares of `count` (model_selection/holdout_split.mojo, scikit-learn's
     `_approximate_mode`) from where their rows start. Once per call, over the classes."""
     var classes = len(starts) - 1
     var rows = List[Int](capacity=classes)

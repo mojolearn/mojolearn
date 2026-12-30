@@ -1085,8 +1085,9 @@ def _data_at(repo: Path, sha: str | None, rel: str) -> bytes | None:
 
 def verify_part(repo: Path, unit: str, sha: str | None = None) -> dict:
     """THE UNIT'S OWN PART OF THE VERIFY (lane w591; tools/ops/capi_split.py `verify_keys` keys the same): its table
-    file's body sha256, its slice of the index and the fixtures, read from REPO's data files at commit SHA (the working
-    tree when None; "-" each when absent or unreadable)."""
+    file's body sha256, its slice of the index (the fixtures its tests read with it) and the fixtures no test names, read
+    from REPO's data files at commit SHA (the working tree when None; "-" each when absent or unreadable). The packaged
+    files the code opens itself are in `verify_rest`, by their blobs."""
     models = "python_capi/mojolearn_capi/models/"
     part = {"index": "-", "fixtures": "-", "table": "-"}
     data = _data_at(repo, sha, models + VD.INDEX_NAME)
@@ -1094,7 +1095,17 @@ def verify_part(repo: Path, unit: str, sha: str | None = None) -> dict:
         try:
             parsed = (str(repo), sha, "#index")  # the index parsed once per (repo, sha), not once per unit
             if parsed not in _DATA_AT:
-                _DATA_AT[parsed] = VD.index_of(data, VD.INDEX_NAME)
+                ix = VD.index_of(data, VD.INDEX_NAME)
+                # lane w1111: which fixtures each unit's tests read is said by the tables' rows (VD.fixture_reads): the
+                # tables of the same commit, a missing or unreadable one None (its unit then holds every fixture)
+                ix["table_data"] = {}
+                for u in ix["tables"]:
+                    raw = _data_at(repo, sha, models + VD.table_name(u))
+                    try:
+                        ix["table_data"][u] = VD.table_of(raw, u, VD.table_name(u)) if raw is not None else None
+                    except VD.DataError:
+                        ix["table_data"][u] = None
+                _DATA_AT[parsed] = ix
             ix = _DATA_AT[parsed]
             part["index"] = hashlib.sha256(VD.unit_slice(ix, unit)).hexdigest()
             part["fixtures"] = VD.fixtures_sha(ix)
@@ -1296,6 +1307,10 @@ def verify_rest(blobs: dict, unit: str, runner: dict | None = None, repo: Path |
     RUNNER: runner_blobs(BLOBS) when the caller has it."""
     runner = runner_blobs(blobs) if runner is None else runner
     own = {p: blobs.get(p, "-") for p in (f"src/core/verify_references/{unit}.json",)}
+    # lane w1111: the packaged models and the Sobol' numbers, opened by code at run time and in no library's bytes: any
+    # unit's lanes may read them (VD.shared_files is the same set, in capi_split.verify_keys through VD.fixtures_sha)
+    models = "python_capi/mojolearn_capi/models/"
+    own.update({p: b for p, b in blobs.items() if p.startswith(models) and VD.is_shared(p[len(models):])})
     part = verify_part(repo, unit, sha) if repo is not None else {"index": "-", "fixtures": "-", "table": "-"}
     pin = {p: blobs.get(p, "-") for p in TOOLCHAIN}
     return key_of({"schema": KEY_SCHEMA, "kind": "verify-rest", "column": "cpu", "unit": unit, "runner": runner,
