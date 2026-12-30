@@ -82,6 +82,7 @@ from gaussian_process.checks.kernels import (
 from core.special_bessel import BesselKOrder
 from gaussian_process.gp_grad_items import gp_free_entries, gp_free_first
 from core.matern_nu import GPMaternNu, gp_matern_nu_cell, gp_matern_nu_words
+from gaussian_process.gp_stationary_cells import gp_ls_gradient_value
 from gaussian_process.gp_leaf_cells import (
     GP_K_PAIRWISE, GP_K_POW, GP_LEAF_COUNT, GPPower, gp_leaf_code, gp_leaf_grad_cell, gp_leaf_is_table,
     gp_leaf_words, gp_matern_nu_grad, gp_pow_grad_cell, gp_power_of,
@@ -109,27 +110,9 @@ comptime GP_GRAD_MATERN15 = 2
 comptime GP_GRAD_MATERN25 = 3
 
 
-def gp_ls_gradient_value(
-    form: Int, dd: Float32, d2: Float32, k: Float32, sqrt3: Float32, sqrt5: Float32
-) -> Float32:
-    """One gradient cell from `D` (`dd`), `d2` and the leaf value `k`, this
-    file's table. Shared by the device kernel and nothing else; the verifier
-    restates it (`gpr_grad_oracle.mojo`)."""
-    if form == GP_GRAD_RBF:
-        return ftz(identical_mul(dd, k))
-    var dist = ftz(identical_sqrt(d2))
-    if form == GP_GRAD_MATERN05:
-        if not (dist > Float32(0.0)):
-            return Float32(0.0)
-        return ftz(identical_mul(k, ftz(identical_div(dd, dist))))
-    if form == GP_GRAD_MATERN15:
-        var s = ftz(identical_mul(dist, sqrt3))
-        var e = ftz(identical_exp(-s))
-        return ftz(identical_mul(ftz(identical_mul(Float32(3.0), dd)), e))
-    var s5 = ftz(identical_mul(dist, sqrt5))
-    var a = ftz(identical_div(ftz(identical_mul(Float32(5.0), dd)), Float32(3.0)))
-    var b = ftz(identical_mul(a, ftz(Float32(1.0) + s5)))
-    return ftz(identical_mul(b, ftz(identical_exp(-s5))))
+# `gp_ls_gradient_value` (one gradient cell from `D`, `d2` and the leaf value `k`, this file's table) is
+# gaussian_process/gp_stationary_cells.mojo's: one definition for these kernels, the host column and the second
+# derivatives (the same statements; it was restated in host/gpr_grad_oracle.mojo).
 
 
 def gp_ls_grad_kernel(

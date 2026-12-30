@@ -12,7 +12,7 @@ from gaussian_process.gp_native_api import (
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT,
     GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
     GPRPriorRequest, GPCLikelihoodRequest, GP_PRIOR_STD, GP_PRIOR_COVARIANCE,
-    GPKernelRequest, GPCOptimizeRequest, GP_KERNEL_DIAGONAL,
+    GPKernelRequest, GPCOptimizeRequest, GP_KERNEL_DIAGONAL, GP_KERNEL_HESSIAN,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
 )
 from x_decomp.pca_native_api import pca_vendor_code
@@ -35,7 +35,9 @@ from gaussian_process.host.sample_y_oracle import (
     gpr_host_prior_cov, gpr_host_prior_sample, gpr_host_prior_std, gpr_host_prior_std_rows,
 )
 from gaussian_process.host.gpr_oracle import gpr_host_kernel_diag_varies
-from gaussian_process.host.gp_kernel_eval_host import gp_kernel_call_host, gp_kernel_diag_host
+from gaussian_process.host.gp_kernel_eval_host import (
+    gp_kernel_call_host, gp_kernel_diag_host, gp_kernel_hessian_host,
+)
 from gaussian_process.host.gp_host_fit_entries import _cholesky_factor_run
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned, chol_host_solve
 
@@ -367,6 +369,10 @@ struct GPHostKernels(GPNativeKernels):
         var x = read_f32(r.source, max(0, r.rows * r.features))
         if r.what == GP_KERNEL_DIAGONAL:
             gp_kernel_diag_host(spec, x, r.rows, r.features, f32_ptr(r.dst))
+            return 0
+        if r.what == GP_KERNEL_HESSIAN:
+            gp_kernel_hessian_host(spec, x, r.rows, r.features, read_i32(r.free_flags, max(0, r.kernel.nodes)),
+                                   f32_ptr(r.dst))
             return 0
         var y = List[Float32]()
         if r.other != 0:

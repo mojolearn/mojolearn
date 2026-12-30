@@ -80,6 +80,10 @@ comptime GP_NATIVE_COUNT = 28
 #: What GP_KERNEL writes into `dst`
 comptime GP_KERNEL_MATRIX = 0  # k(source, other), rows x other_rows; other 0: k(source, source)
 comptime GP_KERNEL_DIAGONAL = 1  # k(x_i, x_i), rows values
+# lane w1116: the second derivatives of k(source, source) in theta, rows x rows x F x F (F the free hyperparameters of
+# `free_flags`, the two F axes last); `other` and `gradient` are not read. A second kernel walk, made only for this
+# `what` (gaussian_process/gp_hessian_cells.mojo).
+comptime GP_KERNEL_HESSIAN = 2
 #: What GP_GPR_PRIOR writes into `dst`
 comptime GP_PRIOR_STD = 0         # rows x targets, sqrt(k(x, x))
 comptime GP_PRIOR_COVARIANCE = 1  # rows x rows x targets, k(X, X) once per target

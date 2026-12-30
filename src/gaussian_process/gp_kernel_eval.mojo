@@ -11,14 +11,16 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_zero import enqueue_fill
 from core.identity_trace import IdentityTrace
+from core.transfer import transfer_upload_list
 from gaussian_process.checks.kernel_gradient import gp_kernel_matrix_grad
 from gaussian_process.checks.kernels import (
     GPKernelSpec, gp_any, gp_kernel_diag, gp_kernel_diag_varies, gp_kernel_matrix, gp_kernel_stack_floats,
-    gp_validate_kernel,
+    gp_sqrt3, gp_sqrt5, gp_validate_kernel,
 )
 from gaussian_process.estimator import _family_ctx, _length_scale_table, _upload, gp_validate_data
 from gaussian_process.gp_diag import gp_kernel_diag_rows
 from gaussian_process.gp_grad_items import gp_free_count
+from gaussian_process.gp_hessian_cells import GP_HESS_STACK, gp_hess_cell, gp_hess_plan
 
 comptime _TPB = 256
 comptime _P = MutPointer[Float32, MutAnyOrigin]
@@ -79,6 +81,62 @@ def gp_kernel_call_device(
     _ = dls^
     _ = dk^
     _ = dstack^
+    _ = ctx^
+
+
+def gp_hess_kernel[NU: Bool](
+    dst: _P, work: _P, x: _P, plan: MutPointer[Int32, MutAnyOrigin], table: _P, n_in: Int32, d_in: Int32,
+    nodes: Int32, par: Int32, free_in: Int32, sqrt3: Float32, sqrt5: Float32,
+):
+    """The second derivatives of one cell of k(X, X) a thread: gaussian_process/gp_hessian_cells.mojo `gp_hess_cell`,
+    the body the host column runs. The cell's F x F answer at `dst[t F F]`, its working words at `work[t (F + 4)]`."""
+    var n = Int(n_in)
+    var t = Int(block_idx.x) * _TPB + Int(thread_idx.x)
+    if t < n * n:
+        var free = Int(free_in)
+        var i = t // n
+        gp_hess_cell[NU](
+            x, i, t - i * n, Int(d_in), plan, Int(nodes), table, Int(par), work, t * (free + GP_HESS_STACK), dst,
+            t * free * free, free, sqrt3, sqrt5,
+        )
+
+
+def gp_kernel_hessian_device(
+    kernel: GPKernelSpec, x: List[Float32], m: Int, d: Int, free: List[Int32], dst: _OutP,
+) raises:
+    """The second derivatives of k(x, x) with respect to theta, m x m x F x F with the two hyperparameter axes last,
+    into `dst`: one launch, one thread a cell, made only when they are asked (the value and gradient walks are not
+    part of it)."""
+    gp_validate_data(x, m, d, String("X"))
+    gp_validate_kernel(kernel, d)
+    var plan = gp_hess_plan(kernel.kinds, kernel.params, kernel.ls_off, kernel.ls_len, kernel.length_scales, free)
+    var count = plan.free
+    var cells = m * m
+    var ctx = _family_ctx()
+    var dx = _upload(ctx, x)
+    var dtable = _upload(ctx, plan.floats)
+    var dplan = transfer_upload_list[DType.int32](ctx, plan.words, len(plan.words), len(plan.words))
+    var dwork = ctx.enqueue_create_buffer[DType.float32](cells * (count + GP_HESS_STACK))
+    var dh = ctx.enqueue_create_buffer[DType.float32](cells * count * count)
+    var words = dplan.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var grid = (cells + _TPB - 1) // _TPB
+    if plan.general:
+        ctx.enqueue_function[gp_hess_kernel[True]](
+            gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
+            Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
+        )
+    else:
+        ctx.enqueue_function[gp_hess_kernel[False]](
+            gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
+            Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
+        )
+    ctx.enqueue_copy(dst_ptr=dst, src_buf=dh)
+    ctx.synchronize()
+    _ = dx^
+    _ = dtable^
+    _ = dplan^
+    _ = dwork^
+    _ = dh^
     _ = ctx^
 
 
