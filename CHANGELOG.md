@@ -11,6 +11,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - `models.CausalLM`, its decoding state and `models.Tokenizer` describe themselves in one line: `to_text()` in every
   language, `repr()` and `print()` in Python.
 
+### Stochastic differential equations
+
+- **`sde.sdeint`** solves dy = f(t, y) dt + g(t, y) dW for a drift and a diffusion of your own, given as saved `mojolearn.ops`
+  programs, many paths at once: `euler`, `milstein` and `srk` in Ito's sense, `midpoint`, `heun`, `euler_heun` and `milstein` in
+  Stratonovich's, for diagonal, scalar, additive, commutative and general noise, with fixed or adaptive steps. The names follow
+  torchsde. The Brownian path is a function of the seed and the time, so another step length asks the same path.
+- **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
+  its parameters; a recorded `sdeint` has it as its derivative.
+
 ### Gradients through implicit solves
 
 - **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a

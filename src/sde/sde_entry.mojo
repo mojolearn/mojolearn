@@ -232,10 +232,10 @@ struct _Admitted(Movable):
     def __init__(out self, var call: SdeCall, work: Int, steps: Int, adaptive: Bool, batch: Bool, lent: Bool):
         self.call = call^
         self.work = work
+        self.lent = lent
         self.steps = steps
         self.adaptive = adaptive
         self.batch = batch
-        self.lent = lent
 
     def answer_shape(self) -> List[Int]:
         var shape: List[Int] = [self.call.p[SP_NT]]

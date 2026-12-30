@@ -83,7 +83,7 @@ def sd_solve(y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept:
     var b = bm_path(spec, P.tree, path)
     var d = P.d
     var paths = sp(spec, SP_PATHS)
-    var last =sp(spec, SP_NT) - 1
+    var last = sp(spec, SP_NT) - 1
     var grid = spec.unsafe_offset(SP_HEAD)
     var adaptive = sp(spec, SP_ADAPT) != 0
     var least = sp(spec, SP_LEAST)
@@ -178,7 +178,7 @@ def sd_pull_path(prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, 
     var b = bm_path(spec, P.tree, path)  # the call's own stream: the noise is the forward pass's
     var d = P.d
     var paths = sp(spec, SP_PATHS)
-    var grid =spec.unsafe_offset(SP_HEAD)
+    var grid = spec.unsafe_offset(SP_HEAD)
     if start:
         if Int(iw[unsafe_offset=IS_STATE]) != SD_DONE:  # (a path that failed has no gradient)
             for i in range(d):

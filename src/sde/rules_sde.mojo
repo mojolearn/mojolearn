@@ -2,19 +2,20 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRADIENT OF sde.sdeint in y0 and args inside a recorded program: ONE call of sde.sdeint_vjp with the node's own arguments and
 the gradient that reached its answer. The derivative is the discrete adjoint of the steps the solve took (sde/step_body.mojo
-`sd_pull`; the derivation is docs/families/sde.md's), on the same Brownian path, which both calls ask of the same seed: the rule keeps
-y0, ts and args and nothing of the noise or the states. args are shared by the paths, so their gradient is the sum of the rows
-sdeint_vjp answers, taken by the session's own reduction, whose order is the same on every device.
+`sd_pull`; the derivation is in docs/families/sde.md), on the same Brownian path, which both calls ask of the same seed: the rule keeps
+the tensors y0, ts and args and nothing of the noise or the states. args are shared by the paths, so their gradient is the sum of the
+rows sdeint_vjp answers, taken by the session's own reduction, whose order is the same on every device.
+
+THE ARGUMENTS ARE HANDED ON AS THEY WERE WRITTEN: numbers given for ts in the call itself are float64, and reach a rule as a float32
+tensor too (autograd/function_args.mojo `rule_numbers`), whose nearest ticks could be others; so what is no tensor goes as its text.
 
 ts has no gradient (the path is a function of its ends): a backward that needs one is refused by its name. So is a solve whose
 answer is not finite, by the guard.
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
-from core.native_json_value import JSON_STRING, JsonDoc, json_kind, json_member, json_string
+from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
-from optimize.rule_arguments import (
-    rule_absent, rule_named_only, rule_objective, rule_opened, rule_option, rule_program_of, rule_quoted, rule_truth,
-)
+from optimize.rule_arguments import rule_named_only, rule_opened
 
 comptime SDE_RULE = 21850
 comptime _NOT_FINITE = "a path of the solve is not finite, and has no derivative: take a shorter dt"
@@ -38,59 +39,46 @@ def sde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
     var allowed: List[String] = [String("y0"), String("ts"), String("args")]
     if call.output != 0 or not rule_named_only(call, allowed):
         return False
-    for i in range(len(call.in_ids)):  # small-loop(the node's inputs)
-        if call.in_ids[i]:
-            return False
+    var y0_at = call.array("y0")
+    var args_at = call.array("args")
+    var of_args = r.wants(args_at)
+    if not (r.wants(y0_at) or of_args):
+        return True  # (ts alone asks for a gradient: refused by its name)
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
     if root < 0:
         return False
-    var drift = rule_program_of(doc, root, "f")
-    var spread = rule_program_of(doc, root, "g")
-    if drift.byte_length() == 0 or spread.byte_length() == 0:
-        return False
-    var y0_at = call.array("y0")
-    var ts_at = call.array("ts")
-    var args_at = call.array("args")
-    if y0_at < 0 or ts_at < 0:
-        return False
-    # the node's own settings, as they were written
-    var members = String("\"f\": ") + rule_objective(String(""), drift) + ", \"g\": " + rule_objective(String(""), spread)
-    var words: List[String] = [String("noise_type"), String("sde_type"), String("method")]
-    for k in range(len(words)):  # small-loop(the settings that are texts)
-        if rule_absent(doc, root, words[k]):
-            continue
-        var at = json_member(doc, root, words[k])
-        if json_kind(doc, at) != JSON_STRING:
-            return False
-        members += ", \"" + words[k] + "\": " + rule_quoted(json_string(doc, at))
-    var numbers: List[String] = [String("dt"), String("rtol"), String("atol"), String("dt_min"), String("levy_steps"),
-                                 String("random_state")]
-    for k in range(len(numbers)):  # small-loop(the settings that are numbers)
-        if not rule_option(doc, root, numbers[k], members):
-            return False
-    if rule_truth(doc, root, "adaptive"):
-        members += ", \"adaptive\": true"
-    members += ", " + rule_mark(String("y0"), 0) + ", " + rule_mark(String("ts"), 1) + ", " + rule_mark(String("grad_ys"), 2)
-    if args_at >= 0:
-        members += ", " + rule_mark(String("args"), 3)
-    var of_args = r.wants(args_at)
-    if not (r.wants(y0_at) or of_args):
-        return True  # (ts alone asks for a gradient: refused by its name)
-    var start = r.keep_input(y0_at)
-    var times = r.keep_input(ts_at)
-    var shared = -1
-    if args_at >= 0:
-        shared = r.keep_input(args_at)
+    var members = String("")
+    var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
+    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
+        var name = doc.names[root][k].copy()
+        if name == "full_output" or name == "device" or name == "numeric_mode":
+            continue  # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
+        var at = json_item(doc, root, k)
+        if json_kind(doc, at) == JSON_OBJECT:
+            if json_member(doc, at, "@value") >= 0:
+                return False  # (a setting given as a tensor)
+            if json_member(doc, at, "@input") >= 0:
+                var which = call.array(name)
+                if which < 0 or call.in_ids[which]:
+                    return False
+                members += rule_mark(name, len(kept)) + ", "
+                kept.append(r.keep_input(which))
+                continue
+        var bytes = List[UInt8]()
+        json_write(doc, at, bytes)
+        members += String("\"") + name + "\": " + String(from_utf8=Span(bytes)) + ", "
     var given = r.gradient()
-    var y0_bar = -1
+    members += rule_mark(String("grad_ys"), len(kept))
+    kept.append(given)
+    # ys is (times, d) or (times, paths, d), and y0 the same less its first axis
+    var y0_dims = List[Int]()
+    var ys_dims = call.out_shape.dims()
+    for k in range(1, len(ys_dims)):  # small-loop(the axes)
+        y0_dims.append(ys_dims[k])
     var args_bar = -1
     ref p = r.backward
-    var values: List[Int] = [start, times, given]
-    if shared >= 0:
-        values.append(shared)
-    var y0_dims = call.in_shapes[y0_at].dims()
-    y0_bar = p.call(String("sde.sdeint_vjp"), values, members, y0_dims)
+    var y0_bar = p.call(String("sde.sdeint_vjp"), kept, members, y0_dims)
     if of_args:
         var count = call.in_shapes[args_at].count()
         var flat: Int
@@ -100,7 +88,8 @@ def sde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
         else:
             flat = p.output(y0_bar, 1, [count])
         args_bar = p.reshape(flat, call.in_shapes[args_at].dims())
-    r.give(y0_at, y0_bar)
+    if y0_at >= 0:
+        r.give(y0_at, y0_bar)
     if args_bar >= 0:
         r.give(args_at, args_bar)
     r.refuse_answer(False, String(_NOT_FINITE))

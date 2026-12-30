@@ -1,0 +1,12 @@
+diff --git a/sde/sde_entry.mojo b/sde/sde_entry.mojo
+--- a/sde/sde_entry.mojo
++++ b/sde/sde_entry.mojo
+@@ -233,7 +233,7 @@
+     def __init__(out self, var call: SdeCall, work: Int, steps: Int, adaptive: Bool, batch: Bool, lent: Bool):
+         self.call = call^
+         self.work = work
+-        self.lent = lent
++        self.lent = lent and work < 0  # SABOTAGE (w1189-answer-comes-home-gpu)
+         self.steps = steps
+         self.adaptive = adaptive
+         self.batch = batch

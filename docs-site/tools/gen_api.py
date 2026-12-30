@@ -153,6 +153,9 @@ FAMILIES = [
     ("finance", "Quantitative finance",
      "Option pricing and Greeks, Monte Carlo simulation, risk measures, copulas and portfolio optimization.",
      ("mcrisk", "portfolio"), ("COPULA",), set()),
+    ("sde", "Stochastic differential equations",
+     "Paths of an equation with a drift and a diffusion of your own, their gradients, and the Brownian paths behind them.",
+     ("sde",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

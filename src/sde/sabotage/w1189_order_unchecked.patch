@@ -1,0 +1,12 @@
+diff --git a/sde/sde_entry.mojo b/sde/sde_entry.mojo
+--- a/sde/sde_entry.mojo
++++ b/sde/sde_entry.mojo
+@@ -271,7 +271,7 @@
+     var method = _method(q, noise, ito, where)
+     var adaptive = q[unsafe_offset=_I_ADAPTIVE] != 0
+     var order = _twice_order(method, noise)
+-    if adaptive and order < 2:
++    if adaptive and order < 0:  # SABOTAGE (w1189-order-unchecked)
+         raise Error("ValueError: " + where + ": adaptive=True needs a method of strong order 1 or more: with steps chosen along the path, "
+                     + "method='" + _method_name(method) + "' for noise_type '" + _noise_name(noise)
+                     + "' can converge to another equation's solution; use "

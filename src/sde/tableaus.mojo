@@ -122,7 +122,7 @@ def sde_table(method: Int, additive: Bool) -> SdeTable:
     t.reads(3, 0, _DW, Float32(0.25))
     t.reads(3, 1, _ROOT, Float32(0.5))
     t.reads(4, 0, _DW, Float32(1))
-    t.reads(4, 3, _ROOT, Float32(-1))
+    t.reads(4, 1, _ROOT, Float32(-1))
     t.reads(5, 0, _DW, Float32(0.25))
     t.reads(5, 1, _ROOT, Float32(-5))
     t.reads(5, 3, _ROOT, Float32(3))
