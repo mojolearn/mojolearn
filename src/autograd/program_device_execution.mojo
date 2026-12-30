@@ -212,6 +212,7 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
         # recorded on the library's stream after the last write and waited on by the caller's stream
         # (`caller.enqueue_wait_for`) becomes REQUIRED in the same change, and a run given stream 0 keeps the sync.
         s[].ex.sync()
+        s[]._code_check()  # lane w1130a: the class losses' codes, after the wait, as `OpsSession.download` (one length test)
     except err:
         s[]._drop_temps(temps)
         kept.placement.finish(s[].tape)

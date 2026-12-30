@@ -196,6 +196,10 @@ def _run_kept[E: Exec & Movable & Deinitable, KIND: Int](
             outputs.append(a^)
         program_outputs_copy[E, KIND == OPS_DEVICE](s[].ex, landed, sources, counts)
         _ = len(outputs)  # the copies wrote these arrays through their addresses (AGENTS.md part 6)
+        # lane w1130a: THE CLASS LOSSES' CODES, as `OpsSession.download` checks them after its wait (one length test where
+        # no class loss ran). This run never did: a code outside the classes answered a NaN, and the session refused the
+        # next thing read back from it, whatever that was. The codes are held to here (op_declared.mojo OPL_KEEPS)
+        s[]._code_check()
         download_ns = Int(perf_counter_ns()) - started
     except err:
         # (the inputs are the scratch tape's: nothing of the run is freed here, on this way out or the other)

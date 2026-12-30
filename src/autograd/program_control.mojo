@@ -709,6 +709,7 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     counts.append(rows * per_token)
                 result.history.append(h^)
             _land(s[], landed, sources, counts)
+            s[]._code_check()  # lane w1130a: a class loss of a component, after the wait (one length test where none ran)
         else:
             var kept = s[].tape._cursor  # the inputs' slots: both components run in the ones above
             var take_body = _predicate(s[], condition, condition_replay, buffers, shapes, temps, kept)
