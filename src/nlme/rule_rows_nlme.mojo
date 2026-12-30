@@ -65,7 +65,7 @@ set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GT, RULE_NE
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.member_rule_kit import member_kept, member_read, member_refuse, member_setting_refuse
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_XY
 
 comptime NLME_LINES: StaticString = """
 NonlinearMixedEffects.theta_,NonlinearMixedEffects.covariate_theta_,NonlinearMixedEffects.omega_,NonlinearMixedEffects.sigma_|stated||#whole spec_codes_|nlme
@@ -200,6 +200,10 @@ def nlme_fit_rule(call: RuleCall, mut r: RuleBuild, state: Int, given: Int) rais
             if call.array_inputs[j] == i:
                 own = True
         if own:
+            continue
+        # (a fit the session recorded as rows and a target, RULE_FIT_XY, hands X before y whether or not X requires a
+        # gradient: an X that requires none is no tensor of this count; one that does is refused below)
+        if given == RULE_FIT_XY and others == 0 and not r.wants(i) and i + 1 < len(call.in_shapes):
             continue
         others += 1
         y_in = i
