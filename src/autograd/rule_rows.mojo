@@ -24,6 +24,7 @@ from decomposition.rule_rows_graphs import rule_rows_graphs
 from decomposition.rule_rows_linalg import rule_rows_linalg
 from decomposition.rule_rows_logdet import rule_rows_logdet
 from formats.rule_rows_sparse_make import rule_rows_sparse_make
+from astro.rule_rows_astro import rule_rows_astro
 from astro.rule_rows_rotations import rule_rows_rotations
 from image.rule_rows_image import rule_rows_image
 from interpolate.rule_rows_interpolate import rule_rows_interpolate
@@ -60,6 +61,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_image(operation, ask, made):  # image's, medimg's, ndimage's and neuralops' (unit image)
         return
     if rule_rows_pde(operation, ask, made):  # pde's (unit stats)
+        return
+    if rule_rows_astro(operation, ask, made):  # astro's (unit stats)
         return
     if rule_rows_laws(operation, ask, made):  # the distributions' (units tails, dists and theirs, statfit)
         return
