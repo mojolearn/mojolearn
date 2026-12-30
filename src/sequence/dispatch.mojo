@@ -217,7 +217,9 @@ from autograd.rankn_layout_ops import OP_RNL_FIRST, OP_RNL_LAST, apply_rankn_lay
 # ---- lane ag-rankn-conv (AUTOGRAD_RANKN.md 2.8): rank-4 conv2d and pools, 4500..4519
 from autograd.rankn_conv_ops import OP_RNV_FIRST, OP_RNV_LAST, apply_rankn_conv
 # ---- lane ag-import-kernels (plan MODEL_IMPORT (git history) 3.3): the import elementwise family, 4600..4619
-from autograd.import_ops import OP_IMP_FIRST, OP_IMP_LAST, apply_import
+from autograd.import_ops import OP_IMP_FIRST, OP_IMP_LAST, OP_IMP_CHAIN_FWD, apply_import
+# lane w1194: the activations that keep a word for their backward (autograd/kept_ops.mojo), the last six codes of that range
+from autograd.kept_ops import OP_KEPT_FIRST, OP_KEPT_LAST, apply_kept
 # ---- end lane ag-import-kernels
 # lane ag-ho-core (H1, plan AUTOGRAD_HIGHER_ORDER (git history)): the higher-order bodies
 from autograd.higher_ops import OP_HO_FIRST, OP_HO_LAST, apply_higher
@@ -554,6 +556,7 @@ def apply[OP: Int](t: Int, a: Args):
     # ---- lane ag-import-kernels: the import elementwise family (autograd/
     # import_ops.mojo OP_IMP_*, 4600..4619), above every other family.
     comptime assert OP_IMP_FIRST <= OP_IMP_LAST, "import opcode range is empty"
+    comptime assert OP_KEPT_FIRST > OP_IMP_CHAIN_FWD and OP_KEPT_LAST <= OP_IMP_LAST, "the kept activations' codes are not the import range's last"
     comptime assert OP_IMP_FIRST > OP_RNV_LAST and OP_IMP_FIRST > OP_RNL_LAST and OP_IMP_FIRST > OP_RNB_LAST and OP_IMP_FIRST > OP_RNF_LAST and OP_IMP_FIRST > OP_RNC_LAST and OP_IMP_FIRST > OP_HO_LAST, "import opcodes overlap a rank-N or higher-order family"
     comptime assert OP_IMP_FIRST > OP_CAST_LAST and OP_IMP_FIRST > OP_EMB_LAST and OP_IMP_FIRST > OP_HL_LAST and OP_IMP_FIRST > OP_MOEB_LAST and OP_IMP_FIRST > OP_AGH_LAST and OP_IMP_FIRST > OP_AGS_LAST and OP_IMP_FIRST > OP_ROW_LAST and OP_IMP_FIRST > OP_GK_LAST and OP_IMP_FIRST > OP_AGC_LAST, "import opcodes overlap a lower family"
     comptime assert OP_IMP_FIRST > OP_AG_LAST and OP_IMP_FIRST > OP_AGD_LAST and OP_IMP_FIRST > OP_AGO_LAST and OP_IMP_FIRST > OP_LS_LAST and OP_IMP_FIRST > OP_AGM_LAST and OP_IMP_FIRST > OP_AGK_LAST and OP_IMP_FIRST > OP_P1_LAST and OP_IMP_FIRST > OP_AGF_LAST and OP_IMP_FIRST > OP_MLP_LB_LAST, "import opcodes overlap an autograd family"
@@ -629,6 +632,9 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP >= OP_RNV_FIRST and OP <= OP_RNV_LAST:
         # lane ag-rankn-conv: rank-4 conv2d and pools
         apply_rankn_conv[OP](t, a)
+    elif OP >= OP_KEPT_FIRST and OP <= OP_KEPT_LAST:
+        # lane w1194: activations that keep a word for their backward (the last six codes of the import range)
+        apply_kept[OP](t, a)
     elif OP >= OP_IMP_FIRST and OP <= OP_IMP_LAST:
         # lane ag-import-kernels: the import elementwise family
         apply_import[OP](t, a)

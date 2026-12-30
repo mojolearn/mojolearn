@@ -1,0 +1,31 @@
+{
+  "schema": "mojolearn.grid-controls/1",
+  "lane": "w1194",
+  "branch": "lane/w1194",
+  "head": "f657904a04",
+  "head_note": "sha the lane started from; this file is committed after it",
+  "compiled": false,
+  "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/import_api.mojo and autograd/import_rules.mojo with the control on and off. A switch's record, written after the grid pass: no algorithm lists this control",
+  "controls": {
+    "neural_fast_keep_intermediate": {
+      "define": "MOJOLEARN_NEURAL_FAST_KEEP_INTERMEDIATE",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_NEURAL_FAST_KEEP_INTERMEDIATE=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/kept_ops.mojo KEEP_INTERMEDIATE"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): silu, the tanh gelu and mish store the word their backward would compute again. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_NEURAL_FAST_KEEP_INTERMEDIATE.",
+      "grid": "exclude"
+    }
+  },
+  "removed": []
+}

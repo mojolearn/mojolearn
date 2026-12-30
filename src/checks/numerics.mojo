@@ -1118,22 +1118,25 @@ def portable_log1pf(x_in: Float32) -> Float32:
     return portable_logf(x + Float32(1.0))
 
 
+@always_inline
+def _logistic_divisor(x: Float32) -> Float32:
+    """`1 + portable_expf(-x)`, what the logistic function and silu both divide by (x not a NaN)."""
+    var e = portable_expf(-x)
+    return e + Float32(1.0)
+
+
 def portable_sigmoidf(x: Float32) -> Float32:
     """DEVIATION 743: `1 / (1 + portable_expf(-x))` through `portable_divf`."""
     if x != x:
         return x
-    var e = portable_expf(-x)
-    var d = e + Float32(1.0)
-    return portable_divf(Float32(1.0), d)
+    return portable_divf(Float32(1.0), _logistic_divisor(x))
 
 
 def portable_siluf(x: Float32) -> Float32:
     """DEVIATION 744: the reference's `x / (1 + portable_expf(-x))`, one division through `portable_divf` (NOT x * sigmoid(x))."""
     if x != x:
         return x
-    var e = portable_expf(-x)
-    var d = e + Float32(1.0)
-    return portable_divf(x, d)
+    return portable_divf(x, _logistic_divisor(x))
 
 
 def portable_softplusf(x: Float32) -> Float32:
@@ -1292,19 +1295,70 @@ def identical_hardswish_vjp(g: Float32, x: Float32, a: Float32, b: Float32) -> F
 
 
 @always_inline
+def identical_mish_inner(x: Float32) -> Float32:
+    """`tanh(softplus(x))`: what mish multiplies its input by, and what its derivative is written in."""
+    return ftz(identical_tanh(ftz(identical_softplus(x))))
+
+
+@always_inline
 def identical_mish(x: Float32) -> Float32:
     """`x * tanh(softplus(x))` (PyTorch's Mish; softplus with its threshold 20)."""
-    return _act_mul(x, ftz(identical_tanh(ftz(identical_softplus(x)))))
+    return _act_mul(x, identical_mish_inner(x))
+
+
+@always_inline
+def identical_mish_vjp_from(g: Float32, x: Float32, t: Float32) -> Float32:
+    """`identical_mish_vjp` given t = `identical_mish_inner(x)`."""
+    var s = ftz(identical_sigmoid(x))
+    var one_minus = ftz(Float32(1) - _act_mul(t, t))
+    return _act_mul(g, ftz(t + _act_mul(_act_mul(x, s), one_minus)))
 
 
 @always_inline
 def identical_mish_vjp(g: Float32, x: Float32) -> Float32:
     """g * (t + x sigmoid(x) (1 - t^2)) with t = tanh(softplus(x)), PyTorch's mish_backward."""
-    var t = ftz(identical_tanh(ftz(identical_softplus(x))))
-    var s = ftz(identical_sigmoid(x))
-    var one_minus = ftz(Float32(1) - _act_mul(t, t))
-    return _act_mul(g, ftz(t + _act_mul(_act_mul(x, s), one_minus)))
+    return identical_mish_vjp_from(g, x, identical_mish_inner(x))
 # nn-activations end
+
+
+# THE FORWARD'S INTERMEDIATE, KEPT (lane w1194, 2026-12-30; the proof word for word: ~/mojolearn-evidence/w1194/
+# backward_reuse.md). silu, the tanh gelu and mish each compute, on the way to their value, a word their derivative is
+# written in. `identical_<f>_divisor` / `_inner` is that word, `identical_<f>_from` the value made from it, and
+# `identical_<f>_vjp_from` the derivative made from it, so a forward that stores the word (autograd/kept_ops.mojo) spares
+# the backward one transcendental a word. The exact gelu is not here: its value takes erf(x / sqrt 2) and its derivative
+# erf(x * (1 / sqrt 2)), two different words (x = sqrt 2: 1 and 1 - 2^-24).
+@always_inline
+def identical_silu_divisor(x: Float32) -> Float32:
+    """`1 + exp(-x)`, silu's divisor and the logistic function's; x itself where x is a NaN."""
+    if x != x:
+        return x
+    comptime if not ROW_VENDOR_MATH:
+        return _logistic_divisor(x)
+    from std.math import exp
+
+    return Float32(1.0) + exp(-x)
+
+
+@always_inline
+def identical_silu_from(x: Float32, d: Float32) -> Float32:
+    """`identical_silu(x)` given d = `identical_silu_divisor(x)`."""
+    if x != x:
+        return x
+    return identical_div(x, d)
+
+
+@always_inline
+def identical_sigmoid_from(x: Float32, d: Float32) -> Float32:
+    """`identical_sigmoid(x)` given d = `identical_silu_divisor(x)`."""
+    if x != x:
+        return x
+    return identical_div(Float32(1.0), d)
+
+
+@always_inline
+def identical_silu_vjp_from(g: Float32, x: Float32, s: Float32) -> Float32:
+    """The input gradient of silu, g * s (1 + x (1 - s)), given s = the logistic function of x, flushed."""
+    return _act_mul(g, _act_mul(s, ftz(Float32(1) + _act_mul(x, ftz(Float32(1) - s)))))
 
 
 
@@ -1447,11 +1501,17 @@ def portable_gelu_erf(x_in: Float32) -> Float32:
 
 def portable_gelu_tanh(x_in: Float32) -> Float32:
     """DEVIATION 824: the TANH gelu, `input * 0.5 * (1.0 + torch.tanh(math.sqrt(2.0 / math.pi) * (input + 0.044715 * torch.pow(input, 3.0))))`, which is `GELUTanh._gelu_tanh_python` at activations.py:47-48 verbatim, and the same arithmetic as `NewGELUActivation.forward` at :65 (the factor is written on the other side of `input`, which is the same bits)."""
-    from std.memory import bitcast
-
     var x = _ftz_always(x_in)
     if x != x:
         return x
+    return _gelu_tanh_value(x, _gelu_tanh_inner(x))
+
+
+@always_inline
+def _gelu_tanh_inner(x: Float32) -> Float32:
+    """`portable_gelu_tanh`'s tanh word (x flushed, not a NaN)."""
+    from std.memory import bitcast
+
     var c3 = bitcast[DType.float32](GELU_TANH_COEF_BITS)
     var kk = bitcast[DType.float32](GELU_TANH_SCALE_BITS)
     var x2 = _ftz_always(x * x)
@@ -1459,7 +1519,12 @@ def portable_gelu_tanh(x_in: Float32) -> Float32:
     var cx = _ftz_always(c3 * x3)
     var inner = _ftz_always(x + cx)
     var arg = _ftz_always(kk * inner)
-    var t = portable_tanhf(arg)
+    return portable_tanhf(arg)
+
+
+@always_inline
+def _gelu_tanh_value(x: Float32, t: Float32) -> Float32:
+    """`portable_gelu_tanh`'s value from its tanh word t (x flushed, not a NaN)."""
     var s = Float32(1.0) + t
     var h = _ftz_always(x * Float32(0.5))
     return _ftz_always(h * s)
@@ -1663,6 +1728,49 @@ def identical_gelu_tanh(x: Float32) -> Float32:
         * Float32(0.5)
         * (Float32(1.0) + tanh(kk * (x + c3 * (x * x * x))))
     )
+
+
+# (THE FORWARD'S INTERMEDIATE, KEPT: the note above `identical_silu_divisor`; the tanh gelu's part)
+comptime GELU_TANH_COEF3 = Float32(0.134145)  # 3 * 0.044715, the derivative of the cubic term
+
+
+@always_inline
+def identical_gelu_tanh_inner(x_in: Float32) -> Float32:
+    """`tanh(sqrt(2/pi) (x + 0.044715 x^3))`, the tanh word of `identical_gelu_tanh`; x itself where x is a NaN."""
+    var x = _ftz_always(x_in)
+    if x != x:
+        return x
+    comptime if not ROW_VENDOR_MATH:
+        return _gelu_tanh_inner(x)
+    from std.math import tanh
+    from std.memory import bitcast
+
+    var c3 = bitcast[DType.float32](GELU_TANH_COEF_BITS)
+    var kk = bitcast[DType.float32](GELU_TANH_SCALE_BITS)
+    return tanh(kk * (x + c3 * (x * x * x)))
+
+
+@always_inline
+def identical_gelu_tanh_from(x_in: Float32, t: Float32) -> Float32:
+    """`identical_gelu_tanh(x)` given t = `identical_gelu_tanh_inner(x)`."""
+    var x = _ftz_always(x_in)
+    if x != x:
+        return x
+    return _gelu_tanh_value(x, t)
+
+
+@always_inline
+def identical_gelu_tanh_vjp_from(g: Float32, x: Float32, t: Float32) -> Float32:
+    """The input gradient of the tanh gelu given t = `identical_gelu_tanh_inner(x)`:
+    g * ((1 + t) / 2 + x / 2 (1 - t^2) sqrt(2/pi) (1 + 0.134145 x^2))."""
+    from std.memory import bitcast
+
+    var kk = bitcast[DType.float32](GELU_TANH_SCALE_BITS)
+    var x2 = _act_mul(x, x)
+    var left = _act_mul(Float32(0.5), ftz(Float32(1) + t))
+    var du = _act_mul(kk, ftz(Float32(1) + _act_mul(GELU_TANH_COEF3, x2)))
+    var right = _act_mul(_act_mul(_act_mul(Float32(0.5), x), ftz(Float32(1) - _act_mul(t, t))), du)
+    return _act_mul(g, ftz(left + right))
 
 
 def identical_fmax(a: Float32, b: Float32) -> Float32:

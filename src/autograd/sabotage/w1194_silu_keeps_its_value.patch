@@ -1,0 +1,8 @@
+diff --git a/autograd/kept_ops.mojo b/autograd/kept_ops.mojo
+--- a/autograd/kept_ops.mojo
++++ b/autograd/kept_ops.mojo
+@@ -57,3 +57,3 @@
+         var d = identical_silu_divisor(x)
+-        st(a.p2, t, d)
++        st(a.p2, t, identical_silu_from(x, d))  # SABOTAGE w1194-silu-keeps-its-value (lane w1194): the backward is handed silu's value where it reads 1 + exp(-x)
+         st(a.p1, t, identical_silu_from(x, d))
