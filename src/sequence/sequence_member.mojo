@@ -53,6 +53,11 @@ core/seq_member_rows.mojo) is read by every fit form but the streamed one:
 the plain FIT, the twenty option words and THE C FORM (lane w90-rnn-fold). X and a regressor's y are
 borrowed; a classifier's codes become the float32 target the recurrent loss
 reads (one word per row, as the estimator's own fit converts them).
+ON A GPU ROUTE (lanes w1108a, w1121, w1152; core/member_abi.mojo THE DEVICE HAND-OFF) X and a fit's y may be slots of
+the hand-off store, which the member store takes device to device and the kernels read there; a prediction's dst may be
+one too: float32 rows, which the forward leaves in it, or a classifier's int32 codes (`_codes_there`), one a sequence,
+one a step or one a label; hidden_sequence's and step's answers to such an X are slots the state keeps for its export
+(`_query_c`). No word of any visits the host. `lengths`, h_0 and c_0 of a call are packed into its words: host numbers.
 MULTILABEL (lane w1065; scikit-learn's MLPClassifier rule on this head): a
 classifier's y host float32 0 / 1, rows x L with L > 1, and `call.classes` L
 (core/member_labels.mojo `member_labels_indicator`; never with
@@ -171,7 +176,15 @@ from core.member_device_io import member_handoff_rows_at, member_handoffs_free, 
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from core.transport_abi import XP_DEV_CLASS_COUNTS  # `_valid_steps_counted`
-from core.fold_x_word import fold_x_word
+# lane w1152: a prediction's sequences read in their slot, its answer left in the caller's (`_forward_options`, `_codes_there`)
+from core.transport_abi import XP_DEV_LABELS
+from core.member_abi import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import member_handoff_new, member_handoff_read, member_identity_columns
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF  # audit w1152a: `_query_c`, `_answer_view`
+from sequence.stored_answer import StoredAnswer
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -332,10 +345,11 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     # Lane lack-b2: the last C-form query's answers (hidden_sequence, step: `_query_c`), read through their export
     # blocks (_BLOCK_HIDDEN .. _BLOCK_STEP_C, by name only) until the state's next query; `answer_c` is empty unless
     # the last step wrote the LSTM's cell state. `answer_rows` / `answer_steps` / `answer_slots`: n, T, the state slots.
-    var answer_seq: List[Float32]
-    var answer_out: List[Float32]
-    var answer_h: List[Float32]
-    var answer_c: List[Float32]
+    # (sequence/stored_answer.mojo: host words, or, of a query on an X in a hand-off slot, slots of the state's own)
+    var answer_seq: StoredAnswer
+    var answer_out: StoredAnswer
+    var answer_h: StoredAnswer
+    var answer_c: StoredAnswer
     var answer_rows: Int
     var answer_steps: Int
     var answer_slots: Int
@@ -363,10 +377,10 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.multilabel = False
         self.out_act = [0.0]
         self.form = List[Float64]()
-        self.answer_seq = List[Float32]()
-        self.answer_out = List[Float32]()
-        self.answer_h = List[Float32]()
-        self.answer_c = List[Float32]()
+        self.answer_seq = StoredAnswer()
+        self.answer_out = StoredAnswer()
+        self.answer_h = StoredAnswer()
+        self.answer_c = StoredAnswer()
         self.answer_rows = 0
         self.answer_steps = 0
         self.answer_slots = 0
@@ -384,7 +398,8 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
 # V6 (lane P3 M-MLPSEQ, 2026-12-06): `curve_used`, `v_epochs`, `best`, `seq_out`. V7 (lane SFIX-RESTORE,
 # 2026-12-06): `form`. V8 (hand-numbers, 2026-12-08): lane lack-b2's `answer_seq` .. `answer_slots` (the query
 # answers), which moved neither. V10 / 10 (lane w1065): `multilabel`. V11 / 11 (lane w1106i): `out_act`.
-comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV11", 11, "recurrent", _CHUNK, _INDEX_SPAN]
+# V12 / 12 (audit w1152a): `answer_seq` .. `answer_c` became StoredAnswer.
+comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV12", 12, "recurrent", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -465,9 +480,10 @@ def _labels(slot: _SlotP, call: _CallP, estimator: String, there: Bool = False) 
 
 
 @always_inline
-def _task(classifier: Bool, labels: Bool) -> Int:
-    """The recurrent kernels' task (sequence/recurrent.mojo TASK_MSE 0, TASK_CE 1, TASK_LABELS 2)."""
-    return 2 if labels else (1 if classifier else 0)
+def _task(classifier: Bool, labels: Bool, less_half: Bool = False) -> Int:
+    """The recurrent kernels' task (sequence/recurrent.mojo TASK_MSE 0, TASK_CE 1, TASK_LABELS 2; `less_half`, a
+    prediction's TASK_LABELS_LESS_HALF 3)."""
+    return (3 if less_half else 2) if labels else (1 if classifier else 0)
 
 
 def _codes_of(slot: _SlotP, call: _CallP, scores: Int, rows: Int, classes: Int) raises:
@@ -482,6 +498,51 @@ def _codes_of(slot: _SlotP, call: _CallP, scores: Int, rows: Int, classes: Int) 
     # Narrowed across the host pool (lane fx-audit, audit-neural finding 1).
     host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, count)
     _ = codes^
+
+
+def _scores_there(call: _CallP, rows: Int, classes: Int) raises -> MemberLeft:
+    """A slot of this call's own for the `rows` x `classes` scores a classifier's codes are read off (`_codes_there`)."""
+    return MemberLeft(member_handoff_new(call[].route, rows, max(classes, 1)))
+
+
+def _codes_answered(slot: _SlotP, call: _CallP, rows: Int, classes: Int, options: Bool) raises -> Bool:
+    """A classifier's `rows` codes, or a word a label, made where its scores lie (lane w1152), by the forward of the option
+    words or the plain one, and left in the caller's int32 slot; or, for an X in a slot and host words asked (a fit on
+    texts, whose labels are host values; audit w1152a), read home as codes, where every class's score came. False: neither
+    lies there, and the host's body answers. Two compares for host rows."""
+    if call[].dst.data >= 0 and call[].x.data >= 0:
+        return False
+    var there = _scores_there(call, rows, classes)
+    var word = fold_x_word(there.slot.slot)
+    if options:
+        _forward_options(slot, call, word, slot[].multilabel)
+    else:
+        _forward(slot, call, word, slot[].multilabel)
+    if call[].dst.data < 0:
+        _codes_there(slot, there.slot, rows, classes, call[].dst.data)
+    else:
+        var codes = MemberLeft(member_handoff_new(call[].route, call[].dst.rows, call[].dst.cols, MEMBER_I32))
+        _codes_there(slot, there.slot, rows, classes, fold_x_word(codes.slot.slot))
+        member_handoff_read(codes.slot, call[].dst.data)
+        _ = codes.slot.given()  # (freed here, after the read)
+    _ = there.slot.given()  # (freed here, after the launch that read it)
+    return True
+
+
+def _codes_there(slot: _SlotP, scores: MemberHandoff, rows: Int, classes: Int, into: Int) raises:
+    """`_codes_of` where the scores lie (lane w1152): the codes left in the int32 slot of the address word `into`, made on
+    the device by the library's one reader of scores (XP_DEV_LABELS over the code numbers;
+    core/largest_code.mojo): the first largest probability of a row, or, for a multilabel model, whose `scores` are each
+    label's probability less 1/2 (sequence/recurrent.mojo TASK_LABELS_LESS_HALF), 1 where it is above 0. The rules of
+    `xseq_run_argmax` and `xseq_run_threshold`, a NaN as there. One launch, one wait; the numbers 0 .. classes - 1 go up."""
+    var numbers = member_identity_columns(2 if slot[].multilabel else classes)
+    var at: List[Int] = [Int(numbers.unsafe_ptr())]
+    var said = xp_transport_call(scores.store, XP_DEV_LABELS, at,
+                                 [scores.slot, rows * classes if slot[].multilabel else rows, 1,
+                                  1 if slot[].multilabel else classes, len(numbers), 1, fold_x_slot(into)])
+    _ = len(numbers)  # read through its address above
+    if said != 0:
+        raise Error("mojolearn: internal error (please report it): a recurrent classifier named a class its fit did not see")
 
 
 def _ints(slot: _SlotP) -> List[Int]:
@@ -1739,11 +1800,14 @@ def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
     session_batch_source_position_out(handle, Int(slot[].stream[at]), Int(slot[].stream[at + 1]))
 
 
-def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
+def _forward_options(slot: _SlotP, call: _CallP, dst: Int, less_half: Bool = False) raises:
     """MEMBER_FIT_OPTIONS: the door's `_rnn_run` (plain form: the resident
     block named by this state's token) or `_rnn_run_options` (directions,
     per-step head, initial and final states; no resident record, as
-    before) into `dst`."""
+    before) into `dst`: a host address, or (lane w1152) the word of a hand-off slot, where the forward leaves its
+    answer. X in a hand-off slot is taken into the member store device to device and read there, as a fit's
+    (core/seq_member_rows.mojo); a host X is the caller's view, as before, at one compare a call. `less_half`: a
+    multilabel model's scores for `_codes_there`."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
@@ -1766,25 +1830,35 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
         raise Error("X has " + String(call[].x.cols // steps_t) + " features, the model was fitted on "
             + String(features))
     var ints = _ints(slot)
-    var task = _task(slot[].classifier, slot[].multilabel)
+    var task = _task(slot[].classifier, slot[].multilabel, less_half)
     var chunk = Int(o[unsafe_offset=10])  # the caller's predict_chunk of this call (word [10]); NEW word [8] is not read here
     var want_seq = o[unsafe_offset=9] != 0.0
     # THE C FORM (module note): word [0] 0 names no directions, so the fitted state's are read; the door always
     # names them (1 or 2) and asks the options form ([2] 1) whenever they are 2, so its calls are unchanged.
     var dirs = Int(o[unsafe_offset=0]) if o[unsafe_offset=0] != 0.0 else slot[].dirs
-    if o[unsafe_offset=2] == 0.0 and dirs == 1:
-        var n_params = xseq_run_rnn_layout(ints, len(slot[].params))
+    var plain = o[unsafe_offset=2] == 0.0 and dirs == 1
+    var n_params: Int
+    if plain:
+        n_params = xseq_run_rnn_layout(ints, len(slot[].params))
         slot[].named = True
-        var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot),
-            slot[].token)
-        xseq_run_rnn_predict(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-            seq_at, lengths_at)
-        return
-    var n_params = xseq_run_rnn_layout_dirs(ints, dirs, len(slot[].params))
-    var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot), 0)
-    var options = XseqRnnPredictOptions(dirs, o[unsafe_offset=1] != 0.0, h0_at, c0_at, hn_at, cn_at)
-    xseq_run_rnn_predict_options(_model_entry(call), request, call[].x.data, Int(slot[].params.unsafe_ptr()), dst,
-        seq_at, lengths_at, options)
+    else:
+        n_params = xseq_run_rnn_layout_dirs(ints, dirs, len(slot[].params))
+    var request = XseqRnnPredictRequest(ints^, n_params, task, call[].x.rows, steps_t, chunk, want_seq, Int(slot),
+        slot[].token if plain else 0)
+    var held = SeqRows(call[].x.rows, call[].x.cols, call[].x.data, 0)
+    if call[].x.data < 0:
+        held = seq_rows_open(call, 0, estimator)
+    try:
+        if plain:
+            xseq_run_rnn_predict(_model_entry(call), request, held.x, Int(slot[].params.unsafe_ptr()), dst, seq_at,
+                lengths_at)
+        else:
+            var options = XseqRnnPredictOptions(dirs, o[unsafe_offset=1] != 0.0, h0_at, c0_at, hn_at, cn_at)
+            xseq_run_rnn_predict_options(_model_entry(call), request, held.x, Int(slot[].params.unsafe_ptr()), dst,
+                seq_at, lengths_at, options)
+    finally:
+        seq_rows_close(call, held)
+    _ = held^  # the store's slot of X lives past the run
 
 
 def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
@@ -1839,6 +1913,8 @@ def _predict_options_body(slot: _SlotP, call: _CallP, scores: Bool) raises:
         if call[].dst.rows * call[].dst.cols != rows * wide or (call[].dst.cols != wide and call[].dst.cols != per):
             raise Error("ValueError: the class-code buffer holds one code per row of X (per step with "
                 + "output='sequence'; per label of a multilabel model)")
+        if _codes_answered(slot, call, rows, classes, True):
+            return
         var buffer = List[Float32](length=rows * max(classes, 1), fill=0.0)
         _forward_options(slot, call, Int(buffer.unsafe_ptr()))
         _codes_of(slot, call, Int(buffer.unsafe_ptr()), rows, classes)
@@ -2024,18 +2100,22 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
     var width = Int(slot[].scalars[4]) if slot[].classifier else Int(slot[].scalars[3])
     var hidden_seq = query == _QUERY_HIDDEN
     var state = query == _QUERY_STEP
-    var out = List[Float32](length=max(n * per * max(width, 1), 1), fill=0.0)
-    var seq = List[Float32](length=(n * steps_t * slot[].dirs * hidden) if hidden_seq else 1, fill=0.0)
-    var hn = List[Float32](length=slots * n * hidden if state else 0, fill=0.0)
-    var cn = List[Float32](length=slots * n * hidden if (state and lstm) else 0, fill=0.0)
-    var words = _c_predict_words(slot, call, arrays, state, Int(seq.unsafe_ptr()), hidden_seq,
-                                 Int(hn.unsafe_ptr()) if state else 0, Int(cn.unsafe_ptr()) if (state and lstm) else 0)
+    # (audit w1152a) of an X in a hand-off slot (its word is below 0) each answer is made in a slot too, and no word of it
+    # visits the host unless a host reader asks (`_export`). The head's outputs are the kernel's to write in either query
+    var there = call[].x.data < 0
+    var heads = StoredAnswer(call[].route, there, n, per * max(width, 1))
+    var seq = StoredAnswer(call[].route, there and hidden_seq, n if hidden_seq else 1,
+                           steps_t * slot[].dirs * hidden if hidden_seq else 1)
+    var hn = StoredAnswer(call[].route, there, slots if state else 0, n * hidden)
+    var cn = StoredAnswer(call[].route, there, slots if (state and lstm) else 0, n * hidden)
+    var words = _c_predict_words(slot, call, arrays, state, seq.address(), hidden_seq, hn.address() if state else 0,
+                                 cn.address() if (state and lstm) else 0)
     var whole_params = call[].params
     var whole_count = call[].param_count
     call[].params = Int(words.unsafe_ptr())
     call[].param_count = _OWN_PREDICT_WORDS
     try:
-        _forward_options(slot, call, Int(out.unsafe_ptr()))
+        _forward_options(slot, call, heads.address())
     finally:
         call[].params = whole_params
         call[].param_count = whole_count
@@ -2044,16 +2124,18 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
     slot[].answer_rows = n
     slot[].answer_steps = steps_t
     slot[].answer_slots = slots
+    # the state keeps what the query answers; the other query's answers go. (The four are written through their addresses
+    # above: named here, past the run, on both ways)
     if hidden_seq:
         swap(slot[].answer_seq, seq)
-        slot[].answer_out = List[Float32]()
-        slot[].answer_h = List[Float32]()
-        slot[].answer_c = List[Float32]()
+        slot[].answer_out = StoredAnswer()
     else:
-        swap(slot[].answer_out, out)
-        swap(slot[].answer_h, hn)
-        swap(slot[].answer_c, cn)
-        slot[].answer_seq = List[Float32]()
+        swap(slot[].answer_out, heads)
+        slot[].answer_seq = StoredAnswer()
+    swap(slot[].answer_h, hn)
+    swap(slot[].answer_c, cn)
+    _ = heads^
+    _ = seq^
 
 
 #: Lane lack-b2: load_state_dict's member side (sequence/sequence_state_dict.mojo `sequence_load_state_dict` packs the
@@ -2070,6 +2152,8 @@ def _load_params(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, MEMBER_F32, "the parameter words", estimator)
+    if call[].x.data < 0:  # (a slot's word: these are the host words the state keeps)
+        raise Error("TypeError: an " + estimator + " member's parameters are read as host words")
     var count = call[].x.rows * call[].x.cols
     if count != len(slot[].params):
         raise Error("params_ size differs from the recurrent parameter layout")
@@ -2079,29 +2163,29 @@ def _load_params(slot: _SlotP, call: _CallP) raises:
     slot[].token = _TOKEN_BASE + slot[].stamp  # the resident copy of the old words is never served again
 
 
-def _answer_view(slot: _SlotP, block: Int) raises -> MemberMatrix:
+def _answer_view(slot: _SlotP, block: Int, stays: Bool) raises -> MemberMatrix:
     """Export of a C-form query's answer (by name; `_query_c`): the hidden states n x (T dirs hidden) with steps T
     (rank 3: (n, T, dirs hidden)); step's outputs n x (per width) (steps T with output='sequence'); h_n / c_n
-    slots x (n hidden) with steps n (rank 3: (slots, n, hidden)). An answer this state does not hold: block -1."""
+    slots x (n hidden) with steps n (rank 3: (slots, n, hidden)). An answer this state does not hold: block -1.
+    `stays` (audit w1152a): the caller keeps answers on the device and is given a slot's view of one that lies there;
+    any other reader's host words are brought home once, counted (sequence/stored_answer.mojo)."""
     var n = slot[].answer_rows
+    var view: MemberMatrix
     if block == _BLOCK_HIDDEN:
-        var view = MemberMatrix(Int(slot[].answer_seq.unsafe_ptr()), n, len(slot[].answer_seq) // max(n, 1))
+        view = slot[].answer_seq.view(stays, n)
         view.steps = slot[].answer_steps
-        return view
-    if block == _BLOCK_STEP_OUT:
-        var view = MemberMatrix(Int(slot[].answer_out.unsafe_ptr()), n, len(slot[].answer_out) // max(n, 1))
+    elif block == _BLOCK_STEP_OUT:
+        view = slot[].answer_out.view(stays, n)
         view.steps = slot[].answer_steps if slot[].seq_out else 0
-        return view
-    var at = Int(slot[].answer_h.unsafe_ptr()) if block == _BLOCK_STEP_H else Int(slot[].answer_c.unsafe_ptr())
-    var count = len(slot[].answer_h) if block == _BLOCK_STEP_H else len(slot[].answer_c)
-    var slots = slot[].answer_slots
-    var view = MemberMatrix(at, slots, count // max(slots, 1))
-    view.steps = n
+    else:
+        view = slot[].answer_h.view(stays, slot[].answer_slots) if block == _BLOCK_STEP_H else (
+            slot[].answer_c.view(stays, slot[].answer_slots))
+        view.steps = n
     return view
 
 
-def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
-    """RNN_PREDICT of x into `dst` (rows x outputs float32)."""
+def _forward(slot: _SlotP, call: _CallP, dst: Int, less_half: Bool = False) raises:
+    """RNN_PREDICT of x into `dst` (rows x outputs float32), a host address or a slot's word (`_forward_options`)."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
@@ -2119,7 +2203,7 @@ def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
         # True: no resident record, no initial or final states, one head per sequence).
         var n_dirs = xseq_run_rnn_layout_dirs(ints, slot[].dirs, len(slot[].params))
         var both = seq_rows_open(call, 0, estimator)
-        var asked = XseqRnnPredictRequest(ints.copy(), n_dirs, _task(slot[].classifier, slot[].multilabel), both.n, steps_t,
+        var asked = XseqRnnPredictRequest(ints.copy(), n_dirs, _task(slot[].classifier, slot[].multilabel, less_half), both.n, steps_t,
             Int(slot[].words[8]), False, Int(slot), 0)
         try:
             xseq_run_rnn_predict_options(_model_entry(call), asked, both.x, Int(slot[].params.unsafe_ptr()), dst,
@@ -2132,7 +2216,7 @@ def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
     var n_params = xseq_run_rnn_layout(ints, len(slot[].params))
     slot[].named = True
     var held = seq_rows_open(call, 0, estimator)
-    var request = XseqRnnPredictRequest(ints^, n_params, _task(slot[].classifier, slot[].multilabel), held.n, steps_t,
+    var request = XseqRnnPredictRequest(ints^, n_params, _task(slot[].classifier, slot[].multilabel, less_half), held.n, steps_t,
         Int(slot[].words[8]), False, Int(slot), slot[].token)
     try:
         xseq_run_rnn_predict(_model_entry(call), request, held.x, Int(slot[].params.unsafe_ptr()), dst,
@@ -2157,6 +2241,8 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     if call[].dst.rows != rows or call[].dst.cols != (outputs if slot[].multilabel else 1):
         raise Error("ValueError: the class-code buffer holds one code per row of X, or one word per label of a "
             + "multilabel model")
+    if _codes_answered(slot, call, rows, outputs, False):
+        return
     var scores = List[Float32](length=rows * max(outputs, 1), fill=0.0)
     _forward(slot, call, Int(scores.unsafe_ptr()))
     _codes_of(slot, call, Int(scores.unsafe_ptr()), rows, outputs)
@@ -2383,14 +2469,14 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].dst = MemberMatrix(Int(slot[].best.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block >= _BLOCK_HIDDEN and block <= _BLOCK_STEP_C and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # lane lack-b2: the last C-form query's answer (`_query_c`); one this state does not hold is absent (-1)
-        var empty = ((block == _BLOCK_HIDDEN and len(slot[].answer_seq) == 0)
-                     or (block == _BLOCK_STEP_OUT and len(slot[].answer_out) == 0)
-                     or (block == _BLOCK_STEP_H and len(slot[].answer_h) == 0)
-                     or (block == _BLOCK_STEP_C and len(slot[].answer_c) == 0))
+        var empty = ((block == _BLOCK_HIDDEN and not slot[].answer_seq.given())
+                     or (block == _BLOCK_STEP_OUT and not slot[].answer_out.given())
+                     or (block == _BLOCK_STEP_H and not slot[].answer_h.given())
+                     or (block == _BLOCK_STEP_C and not slot[].answer_c.given()))
         if empty:
             call[].block = -1
             return
-        call[].dst = _answer_view(slot, block)
+        call[].dst = _answer_view(slot, block, call[].dst.home == MEMBER_HOME_HANDOFF)
     elif block == _BLOCK_OUT_ACT and slot[].classifier and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         slot[].out_act[0] = 1.0 if slot[].multilabel else 0.0
         call[].dst = MemberMatrix(Int(slot[].out_act.unsafe_ptr()), 1, 1, MEMBER_F64)
@@ -2566,12 +2652,22 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
             # (audit w1108a: `_fit_options_run`; nothing of it is kept) and (lane w1121) the fit's TARGET in a slot
             # beside its sequences, read in place by RNN_FIT (`_fit_c_views`, `_fit_options_run`)
             rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
+            # (lane w1152) and a prediction's X, its float32 answer left in the caller's slot (`_forward_options`)
+            rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            # (audit w1152a) and hidden_sequence's and step's, whose answers are slots of the state's own (`_query_c`)
+            rows_bits |= MEMBER_DEVICE_X_QUERY
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].param_count == _WORDS and call[].params:
                 return _capabilities(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 1.0) | rows_bits
             return _capabilities(False) | _capabilities(True) | rows_bits
-        var probe = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+        var probe = _STORE.state(call[].state)
+        if probe[].classifier and (rows_bits & MEMBER_DEVICE_DST_PREDICT) != 0:
+            # (lane w1152) a classifier's codes in an int32 slot (`_codes_there`); of one class a sequence, they are the first
+            # largest of its probabilities too, for a caller that reads them off those
+            rows_bits |= MEMBER_DEVICE_DST_CODES
+            if not probe[].multilabel and not probe[].seq_out:
+                rows_bits |= MEMBER_CODES_OF_PROBA
         return _capabilities(probe[].classifier) | rows_bits
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -2631,12 +2727,23 @@ def sequence_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     """The member entry of the LSTM, GRU and RNN estimators (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "recurrent", False, True)
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "recurrent", False, True)
+        # (lane w1152) and a prediction's answer in the caller's slot: float32 rows, or a classifier's int32 codes. One
+        # compare for a host dst
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                var slot = _STORE.state(given[].state)
+                var codes = slot[].classifier and operation == MEMBER_OP_PREDICT
+                if not codes or not left.open_codes(given):
+                    left.refuse(_name(slot), codes, (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                    left.open_slot(given)
             word = _sequence_member(operation, address)
         finally:
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(given)
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

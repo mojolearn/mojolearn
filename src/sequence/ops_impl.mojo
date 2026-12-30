@@ -352,7 +352,9 @@ def rnn_predict_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], x_devi
     """addrs = [X, params, out, seq (ignored unless want_seq)], optionally
     followed by the resident-block words (sequence/perf3_seq_resident_words.mojo);
     ip = [cell, D, H, L, O, task, N, T, chunk, want_seq (, lengths address:
-    N float32 sequence lengths, 0 = none)]."""
+    N float32 sequence lengths, 0 = none)]. (lane w1152) An `out` (audit w1152a: or a `seq`, or a final
+    state) below 0 is THE FOLD X WORD of a hand-off slot, where that answer is left (autograd/rules_recurrent.mojo
+    `_rnn_given`); the device image's member alone gives one."""
     var extended = len(ip) == 11 + RNN_PREDICT_OPTION_INTS
     if len(ip) != 10 and len(ip) != 11 and not extended:
         raise Error("rnn_predict: requires 4 addresses and 10 (or 11, or 20) integer parameters")

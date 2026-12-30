@@ -1,0 +1,9 @@
+diff --git a/core/member_partial_there.mojo b/core/member_partial_there.mojo
+--- a/core/member_partial_there.mojo
++++ b/core/member_partial_there.mojo
+@@ -45,4 +45,4 @@
+     for c in range(own.count()):  # small-loop(the batch's own classes)
+         if place[c] < 0:
+-            return said^
++            place[c] = Int32(0)  # SABOTAGE w1152a-unseen-label-first: a label no earlier batch held is learned as the first class
+         moved = moved or place[c] != Int32(c)

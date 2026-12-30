@@ -135,11 +135,12 @@ from core.device_route import DeviceRoute
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_HOME_HANDOFF
 from core.member_device_io import (
     MemberHanded, member_handoff_below, member_handoff_columns, member_handoff_copy, member_handoff_finite,
-    member_handoff_home, member_handoff_new, member_handoff_read, member_handoff_route, member_handoff_write_list,
+    member_handoff_home, member_handoff_read, member_handoff_route, member_handoff_write_list,
     member_identity_columns, member_word_view, member_x_word, member_y_home,
 )
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft
+from sequence.stored_answer import StoredAnswer as StoredForecast  # a forecast, series x its horizon
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -217,37 +218,6 @@ comptime _BLOCK_FITTEDVALUES = MEMBER_BLOCK_FAMILY + 30
 comptime _BLOCK_RESID = MEMBER_BLOCK_FAMILY + 31
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-
-
-struct StoredForecast(Copyable, Movable):
-    """A forecast, series x its horizon float32, where the state's series lies: host words, or a slot of the hand-off store
-    the operations write in their place."""
-    var words: List[Float32]
-    var there: List[ArcPointer[MemberLeft]]
-
-    def __init__(out self):
-        self.words = List[Float32]()
-        self.there = List[ArcPointer[MemberLeft]]()
-
-    def __init__(out self, route: DeviceRoute, there: Bool, batch: Int, h: Int) raises:
-        self.words = List[Float32](length=0 if there else batch * h, fill=0.0)
-        self.there = List[ArcPointer[MemberLeft]]()
-        if there and batch * h > 0:
-            self.there.append(ArcPointer(MemberLeft(member_handoff_new(route, batch, h))))
-
-    def address(self) -> Int:
-        """What an operation writes or reads the forecast by: a host address, or the slot's address word (below 0)."""
-        return member_x_word(self.there[0][].slot.view()) if len(self.there) > 0 else Int(self.words.unsafe_ptr())
-
-    def host(mut self) raises -> Int:
-        """Its host words, those of a slot brought home once, counted, for the readers that are on the host (a saved model)."""
-        if len(self.there) > 0:
-            ref h = self.there[0][].slot
-            var home = List[Float32](length=h.rows * h.cols, fill=0.0)
-            member_handoff_read(h, Int(home.unsafe_ptr()))
-            self.words = home^
-            self.there = List[ArcPointer[MemberLeft]]()
-        return Int(self.words.unsafe_ptr())
 
 
 struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):

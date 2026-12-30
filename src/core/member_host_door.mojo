@@ -329,7 +329,7 @@ from core.member_schema_directory_source import schema_directory
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
 from core.member_sequence_steps import (
     sequence_step_labels, sequence_step_codes, sequence_score_lengths, sequence_score_predict_words,
-    sequence_step_weights, handed_step_labels,
+    sequence_step_weights, handed_step_labels, handed_partial_step_labels, handed_score_steps, handed_score_weights,
 )
 from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
@@ -784,7 +784,29 @@ def _sequence_yval_source_codes(mut held: _SeqBlockHeld, est: String) raises:
     held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
 
 
-def _step_weights(mut call: MemberCall, rows: Int, per: Int, mut held: List[Float32]) raises -> Int:
+def _weights_of_steps(mut call: MemberCall, rows: Int, per: Int, lengths: List[Float32], caller: String,
+                      mut held: List[Float32]) raises -> Int:
+    """W-SEQ-SCORE: a per-step score's weights, n T float32 words in `held` (or the caller's own): with `lengths` each step's
+    validity times the sample weight (n or n T words), as the door's `xseq_rnn_sequence_score` over
+    `xseq_run_step_weights`, so that a padded step counts nothing; without, `_step_weights`. 0: no weight at all. `caller`:
+    the score's name in a refusal of the weights (`_score_weights`). Once per such score."""
+    if len(lengths) == 0:
+        return _step_weights(call, rows, per, caller, held) if call.weights.given() else 0
+    var sw = 0
+    var sw_steps = False
+    if call.weights.given():
+        var count = call.weights.rows * max(call.weights.cols, 1)
+        sw_steps = count == rows * per and (call.weights.rows != rows or call.weights.cols != 1)
+        if sw_steps:
+            sw = _step_weights(call, rows, per, caller, held)
+        else:
+            sw = _score_weights(call, rows, caller, held)
+    var stepped = sequence_step_weights(rows, per, lengths, sw, sw_steps)
+    swap(held, stepped)  # the step weights are read from here on; the admitted words leave with `stepped`
+    return Int(held.unsafe_ptr())
+
+
+def _step_weights(mut call: MemberCall, rows: Int, per: Int, caller: String, mut held: List[Float32]) raises -> Int:
     """A per-step score's sample_weight (lane mlpseq WIRING 2; Python's `xseq_rnn_sequence_score` over
     `xseq_run_step_weights` without lengths: every step valid): n T words (one per step, a vector or dense n x T rows)
     admitted as given, or n words (one per sequence) admitted by the score's rule (`_score_weights`), then each repeated
@@ -800,8 +822,8 @@ def _step_weights(mut call: MemberCall, rows: Int, per: Int, mut held: List[Floa
         if laid.stride != laid.cols or laid.offset != 0:
             raise Error("ValueError: sample_weight must have shape (n_samples,) or (n_samples, n_timesteps)")
         call.weights = MemberMatrix(laid.data, rows * per, 1, laid.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1))
-        return _score_weights(call, rows * per, "accuracy_score", held)
-    var first = _score_weights(call, rows, "accuracy_score", held)
+        return _score_weights(call, rows * per, caller, held)
+    var first = _score_weights(call, rows, caller, held)
     var steps = List[Float32](unsafe_uninit_length=rows * per)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=first)
     var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(steps.unsafe_ptr()))
@@ -2084,11 +2106,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var y_left = List[MemberLeft]()  # the slots this fit made of it, freed with this frame
     var y_home = List[Float32]()
     var y_there = not MEMBER_ROUTE_COLUMN_HOST and call.y.home == MEMBER_HOME_HANDOFF
-    var marks = multilabel and plan.family == MEMBER_FAMILY_MLP  # (audit w1108a: MLPClassifier's indicator, read there)
-    # (lane w1150) a label a step of a fit is coded where it lies too (`handed_step_labels`); a partial_fit's comes home
-    var step_codes = seq_steps > 0 and not partial
-    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel) and (seq_steps == 0 or step_codes),
-                                labels, partial,
+    # (audit w1108a: MLPClassifier's indicator, read there; lane w1152: and a recurrent classifier's)
+    var marks = multilabel and (plan.family == MEMBER_FAMILY_MLP or plan.family == MEMBER_FAMILY_SEQUENCE)
+    # (lanes w1150, w1152) a label a step is coded where it lies too, a fit's (`handed_step_labels`) and a partial_fit's
+    # batch (`handed_partial_step_labels`)
+    var step_codes = seq_steps > 0
+    if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel), labels, partial,
                                 # (lane w1108: a MultiOutputRegressor's batch, a column an estimator; lane w1143: and every
                                 # fit of a meta-estimator that reads several columns there, a MultiOutput's and a chain's)
                                 _y_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE
@@ -2272,7 +2295,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 lengths_at = seq_block.ptrs[_SEQ_FA_LENGTHS]
                 lengths_n = _seq_extent(seq_block, _SEQ_FA_LENGTHS, 0)
             var n_seq = (call.y.rows * max(call.y.cols, 1)) // seq_steps
-            if y_there:  # (lane w1150: `call.y` is the slot of the codes now)
+            if y_there and partial:  # (lane w1152)
+                partial_count = handed_partial_step_labels(plan.route, record.labels, classes_given, call.y, n_seq, seq_steps,
+                                                           lengths_at, lengths_n, est, y_left, classes)
+            elif y_there:  # (lane w1150: `call.y` is the slot of the codes now)
                 classes.append(handed_step_labels(plan.route, call.y, n_seq, seq_steps, lengths_at, lengths_n, est, y_left))
             else:
                 var step_labels = sequence_step_labels(call.y, n_seq, seq_steps, lengths_at, lengths_n, String("fit"),
@@ -2300,7 +2326,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         elif partial and multilabel:
             # a recurrent classifier's partial_fit of a label indicator (lane w1065): the first call's columns are the
             # classes, a later call has the same ones
-            partial_count = member_partial_indicator(record.labels, classes_given, call.y, est, codes, classes, False)
+            if y_there:  # (lane w1152: `call.y` is the slot of its float32 truth now)
+                partial_count = handed_partial_indicator(plan.route, record.labels, classes_given, call.y, est, y_left, classes,
+                                                         False)
+            else:
+                partial_count = member_partial_indicator(record.labels, classes_given, call.y, est, codes, classes, False)
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
@@ -4310,14 +4340,17 @@ def _labels_there(plan: MemberPlan, record: MemberSchemaRecord, op: Int, width: 
     var each = List[Int32](capacity=classes)
     for c in range(classes):  # small-loop(the classes)
         each.append(Int32(c))
-    var table = List[Int32](length=cols * classes * words, fill=Int32(0))
-    for j in range(cols if labelled else 0):  # small-loop(the outputs, or a sequence's steps)
-        ref labels = record.labels[j if outputs > 1 else 0]
+    # (audit w1152a: one table for every column of a fit of one output, a label a step or a label's 0 / 1: the answer is then
+    # read as one column. It was made and sent up once a step)
+    var tables = cols if outputs > 1 else 1
+    var table = List[Int32](length=tables * classes * words, fill=Int32(0))
+    for j in range(tables if labelled else 0):  # small-loop(the outputs)
+        ref labels = record.labels[j]
         member_labels_decode_rows(labels, Int(each.unsafe_ptr()), Int(table.unsafe_ptr()) + 4 * j * classes * words, dtype,
                                   labels.count(), 1, False, MEMBER_I32)
     _ = len(each)  # read through its address above
     var scores = op != MEMBER_OP_PREDICT
-    var answer = MemberAnswer(plan.route, rows, cols, dtype)
+    var answer = MemberAnswer(plan.route, rows * cols // tables, tables, dtype)
     var said = member_handoff_new(plan.route, rows, width if scores else cols, MEMBER_F32 if scores else MEMBER_I32)
     var unused = List[ResultArray]()
     var known = False
@@ -4339,10 +4372,11 @@ def _labels_there(plan: MemberPlan, record: MemberSchemaRecord, op: Int, width: 
 
 def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],
                     values: List[SchemaValue], rows: Int, cols: Int, vector: Bool, var name: String,
-                    mut kept: List[ResultArray], dtype: Int = MEMBER_F32, own_words: Bool = False) raises:
-    """The call's one answer, rows x cols float32 or int32 words (`vector`: rows), written by the member into the RESULT's own
-    device words (core/member_device_io.mojo `MemberAnswer`) and kept as its device field. Before (lane w1132), an
-    estimator's answer came to a host buffer and went up again at the next operation that read it."""
+                    mut kept: List[ResultArray], dtype: Int = MEMBER_F32, own_words: Bool = False, steps: Int = 0) raises:
+    """The call's one answer, rows x cols float32 or int32 words (`vector`: rows; lane w1152, `steps` above 0: a row a step,
+    rows x steps x cols / steps, the same words), written by the member into the RESULT's own device words
+    (core/member_device_io.mojo `MemberAnswer`) and kept as its device field. Before (lane w1132), an estimator's answer
+    came to a host buffer and went up again at the next operation that read it."""
     var answer = MemberAnswer(plan.route, rows, cols, dtype)
     var unused = List[ResultArray]()
     # (lane w1132b) float64 for a member that computes it in float32: its words in a slot of this call's own, then widened
@@ -4361,7 +4395,10 @@ def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int
         call.dst = MemberMatrix()
         member_handoff_free(narrow)  # (nothing for a float32 or an int32 answer)
     var shape: List[Int] = [rows]
-    if not vector:
+    if steps > 0:
+        shape.append(steps)
+        shape.append(cols // steps)
+    elif not vector:
         shape.append(cols)
     kept.append(answer.field(name^, shape))
 
@@ -4418,7 +4455,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     if operation == SCHEMA_OP_NAMES or (len(record.result_ops) > 0 and record.returns_result(operation, query)):
         # (lane w1132d: and a forecaster's prediction intervals)
         if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX
-                              or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ):
+                              or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
+                              or plan.family == MEMBER_FAMILY_SEQUENCE):  # (audit w1152a: hidden_sequence, step)
             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
             # slot the member left it in. A mark, not a dst: it names no words. Three compares for a RESULT method of a
             # caller that keeps answers there, one for any other
@@ -4701,7 +4739,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                 # (lane w1132c: a PLS transform given no y answers one array of the two it declares, `has_second` below)
                 and (len(method.out_dtypes) < 2 or (method.second_in_weights and operation == MEMBER_OP_TRANSFORM
                                                     and not call.y.given()))
-                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and call.x.steps <= 1
+                # (lane w1152: of three axes too, a recurrent network's, by the shape its host answer has, below)
+                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and (
+                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE)
                 and method.field_block < 0 and method.list_attribute < 0
                 and not (operation == MEMBER_OP_PREDICT and _labelled(record))
                 # (lane w1132c: or float64 rows a member computes in float64 and says it writes there, `member_second_there`)
@@ -4710,7 +4750,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             _answered_there(plan, record, operation, call, keys, values, rows, cols,
                             cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
                             method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept, dtype,
-                            dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF)
+                            dtype == MEMBER_F64 and ask.y.home == MEMBER_HOME_HANDOFF,
+                            ask.x.steps if member_present_step_rank(plan.family, record.fit_words, operation, query, cols,
+                                                                    ask.x.steps) == 3 else 0)
             return
         # TWO OUTPUTS OF ONE RUN (lane w1132c), where the member's own sizing said it writes both there
         # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself
@@ -4730,9 +4772,11 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             return
         # A PREDICT'S INTEGERS (lane w1132b), under the same exclusions: a classifier's labels, a clustering's, an outlier
         # detector's -1 and 1. Text labels have no number to keep there; a label given to the outliers of a radius classifier
-        # is no class of the fit. A recurrent predict of one row a step keeps the host form's own shape
+        # is no class of the fit. (lane w1152) A recurrent classifier's too: a label a step is rows x steps labels, cols the
+        # steps, which is the shape its host answer has
         if (answers_there and operation == MEMBER_OP_PREDICT and query < 0 and absent == 0 and len(method.out_dtypes) < 2
-                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and call.x.steps <= 1
+                and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0 and (
+                    call.x.steps <= 1 or plan.family == MEMBER_FAMILY_SEQUENCE)
                 and method.field_block < 0 and method.list_attribute < 0 and not text_coded):
             var labelled = _labelled(record)
             var width = 0
@@ -4996,7 +5040,7 @@ def _score_lent(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCa
                 in_place: Bool) raises:
     """A SCORE given y or weights in slots (lane w1143): where they lie (`_score_there`), else the host's own body over their
     words, brought home here, each once and counted: a y it refuses, or a state that scores by host words after all."""
-    if (call.flags & MEMBER_FAMILY_QUERY) == 0 and _score_there(plan, record, call):
+    if (call.flags & MEMBER_FAMILY_QUERY) == 0 and _score_there(plan, record, call, options):
         return
     var y_home = List[Float32]()
     var w_home = List[Float32]()
@@ -5015,8 +5059,12 @@ def _score_lent(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCa
 
 def _score_codes_op(plan: MemberPlan, record: MemberSchemaRecord, state: Int, mut width: Int) raises -> Int:
     """The operation that leaves a classifier's codes for its score in a slot (`_codes_op`); -1: none, or a score that is not
-    the plain accuracy of one column of codes (a label indicator, an outlier_label that is no class)."""
-    if member_labels_indicator_family(plan.family, record.fit_words) or _outlier_decoded(plan, record, MEMBER_OP_PREDICT):
+    the plain accuracy of one column of codes, or of one a step (a label indicator, an outlier_label that is no class)."""
+    if member_labels_indicator_family(plan.family, record.fit_words) and (
+            # (audit w1152a: a recurrent state answers one code a sequence unless it was fitted on an indicator)
+            plan.family != MEMBER_FAMILY_SEQUENCE or _member_cols(plan, state, MEMBER_OP_PREDICT, 0) > 1):
+        return -1
+    if _outlier_decoded(plan, record, MEMBER_OP_PREDICT):
         return -1
     return _codes_op(plan, record, state, True, width)
 
@@ -5033,10 +5081,27 @@ def member_host_score_reads(plan: MemberPlan, record: MemberSchemaRecord, state:
     return _score_codes_op(plan, record, state, width) >= 0
 
 
-def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall) raises -> Bool:
+def _predicted_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut predict: MemberCall,
+                     words: List[Float64]) raises:
+    """`_score_there`'s one prediction, by the record's call words, or by `words` where the score has some of its own."""
+    if len(words) > 0:
+        _applied(plan, record, operation, predict, words, MemberMatrix(), -1, False, False, False)
+    else:
+        _applied(plan, record, operation, predict, record.call_words, MemberMatrix(), -1, False, False, False)
+
+
+def _score_steps_of(plan: MemberPlan, record: MemberSchemaRecord, x: MemberMatrix) -> Int:
+    """The rows a sequence's prediction is scored as: X's steps for a recurrent network of output='sequence', else 1."""
+    return x.steps if (plan.family == MEMBER_FAMILY_SEQUENCE and x.steps > 1 and len(record.fit_words) > 1
+                       and record.fit_words[1] != 0.0) else 1
+
+
+def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, options: List[Float64]) raises -> Bool:
     """`_score_composed` where X, y and the weights lie (lane w1143): the predictions left in a slot, the accuracy or the R^2
     of the vectors there. True: `call.value` is the score. False: nothing was made of the call, and the host's body answers
-    or refuses. Once per such score: the member's predict, y's coding or its finite test, one metric."""
+    or refuses. Once per such score: the member's predict, y's coding or its finite test, one metric. (audit w1152a) A
+    recurrent network's too: `options` hold its `lengths`, which its prediction takes, and with output='sequence' every
+    step is a row of the score, weighed by its validity times its sequence's weight, as the host's body weighs it."""
     var classifier = False
     if not score_kind_there(plan, record, call.state, classifier) or not score_vectors_there(call):
         return False
@@ -5046,33 +5111,49 @@ def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberC
     if y.dtype != MEMBER_F32 and y.dtype != MEMBER_I32:
         return False
     var outputs = max(y.cols, 1)
-    var weights = member_x_word(call.weights) if call.weights.given() else 0
+    var steps = _score_steps_of(plan, record, call.x)
+    var lengths = List[Float32]()
+    var words = List[Float64]()  # a prediction's own option words, given `lengths` alone
+    if plan.family == MEMBER_FAMILY_SEQUENCE:
+        lengths = sequence_score_lengths(options)
+        if outputs % steps != 0 or (len(lengths) > 0 and len(lengths) != rows):
+            return False  # (the host's bodies refuse either in their words)
+        if len(lengths) > 0:
+            words = sequence_score_predict_words(options)
+    var held = List[MemberLeft]()  # the slots the steps' labels and weights are read in
+    var weights = 0
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
     if classifier:
         var width = 1
         var op = _score_codes_op(plan, record, call.state, width)
-        if op < 0 or outputs != 1:
+        if op < 0 or outputs != steps:
             return False
+        if steps > 1:
+            y = handed_score_steps(plan.route, y, rows, steps, lengths, held)
         var truth = MemberLeft(score_codes_there(plan.route, y, record.labels[0], record.name))
         if not truth.slot.given():
             return False
         var scores = op != MEMBER_OP_PREDICT
-        var said = MemberLeft(member_handoff_new(plan.route, rows, width if scores else 1, MEMBER_F32 if scores else MEMBER_I32))
+        var said = MemberLeft(member_handoff_new(plan.route, rows, width if scores else steps,
+                                                 MEMBER_F32 if scores else MEMBER_I32))
         predict.dst = said.slot.view()
-        _applied(plan, record, op, predict, record.call_words, MemberMatrix(), -1, False, False, False)
+        _predicted_there(plan, record, op, predict, words)
+        weights = handed_score_weights(plan.route, rows, steps, lengths, call.weights, held)
         var codes = MemberLeft(MemberHandoff())
         var classes = record.labels[0].count()
         if scores:
             codes.slot = member_handoff_largest(said.slot, classes)
         var predicted = member_x_word(codes.slot.view() if scores else said.slot.view())
         if weights != 0:
-            call.value = seam_score_accuracy_weighted(member_x_word(truth.slot.view()), predicted, rows, classes, weights)
+            call.value = seam_score_accuracy_weighted(member_x_word(truth.slot.view()), predicted, rows * steps, classes,
+                                                      weights)
         else:
-            call.value = seam_score_accuracy(member_x_word(truth.slot.view()), predicted, rows)
+            call.value = seam_score_accuracy(member_x_word(truth.slot.view()), predicted, rows * steps)
         _ = said.slot.given()  # (the slots, read through their words above)
         _ = codes.slot.given()
         _ = truth.slot.given()
+        _ = len(held)
         return True
     if (not member_answers_there(plan, call.state, MEMBER_OP_PREDICT)
             or _member_said(plan, call.state, MEMBER_OP_PREDICT, call.x.cols, outputs) == MEMBER_F64
@@ -5086,10 +5167,13 @@ def _score_there(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberC
         return False
     var answer = MemberLeft(member_handoff_new(plan.route, rows, outputs))
     predict.dst = answer.slot.view()
-    _applied(plan, record, MEMBER_OP_PREDICT, predict, record.call_words, MemberMatrix(), -1, False, False, False)
-    call.value = seam_score_r2_weighted(member_x_word(y), member_x_word(answer.slot.view()), rows, outputs, weights)
+    _predicted_there(plan, record, MEMBER_OP_PREDICT, predict, words)
+    weights = handed_score_weights(plan.route, rows, steps, lengths, call.weights, held)
+    call.value = seam_score_r2_weighted(member_x_word(y), member_x_word(answer.slot.view()), rows * steps, outputs // steps,
+                                        weights)
     _ = targets.slot.given()  # (the slots, read through their words above)
     _ = answer.slot.given()
+    _ = len(held)
     return True
 
 
@@ -5289,21 +5373,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             codes = List[Int32](length=max(rows, 1), fill=Int32(0))
             predicted = missed^
             per = 1
-        if per > 1 and len(seq_lengths) > 0:
-            # W-SEQ-SCORE: each step weighed by its validity times the sample weight (n or n T words), as the door's
-            # `xseq_rnn_sequence_score` over `xseq_run_step_weights`; the padded steps count nothing
-            var sw = 0
-            var sw_steps = False
-            if call.weights.given():
-                var count = call.weights.rows * max(call.weights.cols, 1)
-                sw_steps = count == rows * per and (call.weights.rows != rows or call.weights.cols != 1)
-                if sw_steps:
-                    sw = _step_weights(call, rows, per, w_held)
-                else:
-                    sw = _score_weights(call, rows, "accuracy_score", w_held)
-            var stepped = sequence_step_weights(rows, per, seq_lengths, sw, sw_steps)
-            swap(w_held, stepped)  # the step weights are read from here on; the admitted words leave with `stepped`
-            weights = Int(w_held.unsafe_ptr())
+        if per > 1:
+            weights = _weights_of_steps(call, rows, per, seq_lengths, "accuracy_score", w_held)
         else:
             if envelope and call.weights.given():
                 # the EllipticEnvelope door's checks of sample_weight after its predict (:104-108), in its words, then
@@ -5313,8 +5384,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
                     raise Error("mojolearn: sample_weight must be 1-D, got 2-D")
                 if call.weights.rows != rows:
                     raise Error("sample_weight and X have different numbers of rows")
-            weights = _step_weights(call, rows, per, w_held) if (per > 1 and call.weights.given()) else (
-                _score_weights(call, rows, "accuracy_score", w_held))
+            weights = _score_weights(call, rows, "accuracy_score", w_held)
         if weights != 0:
             # the fit's class count: the labels' (a fit on numeric labels) or the fitted state's
             var k = record.labels[0].count() if labelled else member_host_shape(plan, call.state, mask, record.kind,
@@ -5365,10 +5435,19 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
-        weights = _score_weights(call, rows, "r2_score", w_held)
+        # (audit w1152a) a recurrent regressor of output='sequence': every step is a row of the score, as its member scores a y
+        # of one step a row (sequence/sequence_member.mojo `_score_steps`), and with `lengths` a valid one. The steps were
+        # averaged as so many targets, the padded ones among them
+        var steps = _score_steps_of(plan, record, call.x)
+        if targets % steps != 0:
+            steps = 1  # (the member refused such a width above)
+        if steps > 1:
+            weights = _weights_of_steps(call, rows, steps, seq_lengths, "r2_score", w_held)
+        else:
+            weights = _score_weights(call, rows, "r2_score", w_held)
         # the one R^2 body (metricsfn/member_score.mojo); it refuses a NaN or infinite prediction itself, as
         # scikit-learn's r2_score does, by its sums (no scan of the predictions here)
-        call.value = seam_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights, wide)
+        call.value = seam_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows * steps, targets // steps, weights, wide)
         _ = len(predicted)
     _ = sp_held.form  # its CSR, dense copy and record are read through the predict's views (lane sparse)
     _ = len(x_held)  # read through the views above: keep them alive past the metric

@@ -1,0 +1,17 @@
+diff --git a/autograd/rules_recurrent.mojo b/autograd/rules_recurrent.mojo
+--- a/autograd/rules_recurrent.mojo
++++ b/autograd/rules_recurrent.mojo
+@@ -1438,5 +1438,5 @@
+     var np_ = net.n_params()
+     var H = net.H
+-    var has_lens = Bool(lengths)
++    var has_lens = Bool(lengths) and N < 0  # SABOTAGE w1152-lengths-ignored: a prediction reads the padded steps
+     var dL = ex.alloc(N if has_lens else 1)
+     var dL_opt = Optional[FP](None)
+@@ -1524,5 +1524,5 @@
+     var HW = net.head_in()
+     var S = T if opts.seq_out else 1
+-    var has_lens = Bool(lengths)
++    var has_lens = Bool(lengths) and N < 0  # SABOTAGE w1152-lengths-ignored: the same of the options form
+     var dL = ex.alloc(N if has_lens else 1)
+     var dL_opt = Optional[FP](None)

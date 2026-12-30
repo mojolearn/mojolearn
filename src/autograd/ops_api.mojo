@@ -7608,12 +7608,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """`_member_reads` of X, the call's array argument `k` (its statements, in a function of their own since lane
         w1090c, so that the weights' question asks them of X too without asking `_member_reads` again)."""
         var slot = self._slot(hs[plan.array_inputs[k]])
-        # (audit w1108a) a matrix; or rows x steps x features, for the fits of the recurrent networks, which read both there
+        # (audit w1108a) a matrix; or rows x steps x features, for a recurrent network, every method of which reads them there
+        # (lane w1152 and its audit: its fits alone did)
         var axes = self.shapes[slot].ndim
         # (lane w1145) or images, read as rows of c h w words; or the observations of several Kalman filters
         # (lane w1150: several particle filters' observations; a vector is asked of the state below, bit 512)
         if (self.shapes[slot].count() < 1 or (axes != 2 and (self.int_words[slot] or not (axes == 1 or
-                (axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQUENCE)
+                (axes == 3 and rec.member.family == MEMBER_FAMILY_SEQUENCE)
                 or (axes == 4 and rec.member.family == MEMBER_FAMILY_CNN)
                 or (axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQMC)
                 or (axes == 3 and rec.member.family == MEMBER_FAMILY_STATESPACE))))):
@@ -7661,9 +7662,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var asked = self._member_asked(plan, rec, lent)
         # (lane w1145: a CNN's images too, of float32 alone: bit 128 speaks of a matrix, as in `_member_reads_x`)
         var images = self.shapes[xs].ndim == 4 and rec.member.family == MEMBER_FAMILY_CNN
-        # (lane w1150: and a recurrent network's sequences, rows x steps x features, as `_member_reads_x` lends them)
-        var sequences = (self.shapes[xs].ndim == 3 and fitting and plan.member.changes
-                         and rec.member.family == MEMBER_FAMILY_SEQUENCE)
+        # (lane w1150: and a recurrent network's sequences, rows x steps x features, as `_member_reads_x` lends them; audit
+        # w1152a: beside a score's y too)
+        var sequences = self.shapes[xs].ndim == 3 and fitting and rec.member.family == MEMBER_FAMILY_SEQUENCE
         var x_asked = asked & ~128 if images or sequences else asked
         var ri = self.fnn.record_of(xs, self.generation[xs])
         if ri >= 0:

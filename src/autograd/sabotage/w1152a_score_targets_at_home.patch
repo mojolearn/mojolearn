@@ -1,0 +1,8 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7666,3 +7666,3 @@
+         # w1152a: beside a score's y too)
+-        var sequences = self.shapes[xs].ndim == 3 and fitting and rec.member.family == MEMBER_FAMILY_SEQUENCE
++        var sequences = self.shapes[xs].ndim == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQUENCE  # SABOTAGE w1152a-score-targets-at-home: a recurrent score's targets come home
+         var x_asked = asked & ~128 if images or sequences else asked

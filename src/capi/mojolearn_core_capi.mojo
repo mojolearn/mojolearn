@@ -1246,7 +1246,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             var x_given = (mask & MEMBER_X_AS_GIVEN) != 0
             var at = own_lend_matrix(call.x.data, call.x.rows, call.x.cols, True, not x_given)
             var x_dtype = own_lend_dtype(call.x.data)
-            # (audit w1108a) rows x steps x features, lent to a recurrent network's fit alone (`_member_reads_inside`)
+            # (audit w1108a) rows x steps x features, lent to a recurrent network's fit and (lane w1152) its predictions
             var lent_steps = own_lend_steps(call.x.data)
             held.keeps = own_lend_keeps(call.x.data)
             # (lane w1145: or rows x steps x components, the observations of several Kalman filters)

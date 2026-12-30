@@ -58,9 +58,10 @@ from sequence.ops import (
 )
 from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, SEQ_LSTM_SCAN, scan_routes
 from sequence.recurrent import (
-    Net, Work, RnnStep, RnnOptions, RnnFitSetup, SEQ_WGRAD_BLOCKED, TASK_CE, TASK_LABELS, TASK_MSE, WGRAD_IDN_SCRATCH, bias_rows, fill,
-    gather_rows, gather_seq, gemm,
+    Net, Work, RnnStep, RnnOptions, RnnFitSetup, SEQ_WGRAD_BLOCKED, TASK_CE, TASK_LABELS, TASK_LABELS_LESS_HALF, TASK_MSE,
+    WGRAD_IDN_SCRATCH, bias_rows, fill, gather_rows, gather_seq, gemm,
 )
+from core.fold_x_word import LEAVE_CANON  # lane w1152: a prediction left in a hand-off slot
 from autograd.rankn_layout import rankn_concat, rankn_narrow, RankNLayoutRules
 from autograd.rankn_layout_ops import RN_CONCAT, RN_NARROW
 from autograd.loss_ops import LS_BCE_LOGITS, LS_MSE
@@ -1247,13 +1248,35 @@ def _rnn_probabilities[E: Exec](mut ex: E, task: Int, scores: FP, R: Int, O: Int
         return
     var a = Args()
     a.p0 = scores
-    if task == TASK_LABELS:
+    if task == TASK_LABELS or task == TASK_LABELS_LESS_HALF:
         a.i0 = ACT_LOGISTIC
         ex.launch[OP_ACT](a, R * O)
         return
     a.p1 = scores
     a.i1 = O
     ex.launch[OP_SOFTMAX](a, R)
+
+
+@always_inline
+def _rnn_given[E: Exec](mut ex: E, dst: FP, src: FP, n: Int) raises:
+    """`n` words of this executor's buffer `src` to the caller, once a call and output: downloaded to the host words at
+    `dst`, or, an address below 0, which is THE FOLD X WORD of a hand-off slot (lane w1152), left there with no word on
+    the host, a NaN as the one canonical word. Waits either way. One compare beside the download it replaces."""
+    if Int(dst) >= 0:
+        ex.download(dst, src, n)
+    else:
+        ex.leave(Int(dst), src, n, LEAVE_CANON)
+
+
+def _rnn_answered[E: Exec](mut ex: E, task: Int, dst: FP, dout: FP, R: Int, O: Int) raises:
+    """A prediction's R x O answers of this executor's buffer `dout` to the caller (`_rnn_given`), after every chunk wrote
+    its rows. A multilabel model's in a slot, whose 0 / 1 words are read off them there, less 1/2 first
+    (TASK_LABELS_LESS_HALF)."""
+    if task == TASK_LABELS_LESS_HALF:
+        var half = ex.alloc(O)
+        fill(ex, half, O, Float32(-0.5))
+        bias_rows(ex, dout, half, dout, R, O)
+    _rnn_given(ex, dst, dout, R * O)
 
 
 def rnn_weighted_sums[E: Exec](
@@ -1475,10 +1498,9 @@ def rnn_predict[E: Exec](
             ex.launch[OP_SEQ_OUT](a, B * T * H)
         b0 += B
     tape.release(ex)
-    ex.sync()
-    ex.download(dst, dout, N * net.O)
+    _rnn_answered(ex, task, dst, dout, N, net.O)
     if want_seq:
-        ex.download(seq, dseq, N * T * H)
+        _rnn_given(ex, seq, dseq, N * T * H)
 
 
 def rnn_predict_options[E: Exec](
@@ -1589,11 +1611,10 @@ def rnn_predict_options[E: Exec](
                         _copy(ex, dCn.unsafe_offset(k * N * H).unsafe_offset(b0 * H), w.call[k].unsafe_offset(at), B * H)
         b0 += B
     tape.release(ex)
-    ex.sync()
-    ex.download(dst, dout, N * S * net.O)
+    _rnn_answered(ex, task, dst, dout, N * S, net.O)
     if want_seq:
-        ex.download(seq, dseq, N * T * HW)
+        _rnn_given(ex, seq, dseq, N * T * HW)
     if want_state:
-        ex.download(state_h, dHn, nh)
+        _rnn_given(ex, state_h, dHn, nh)
         if net.cell == CELL_LSTM:
-            ex.download(state_c, dCn, nh)
+            _rnn_given(ex, state_c, dCn, nh)

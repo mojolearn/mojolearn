@@ -22,7 +22,7 @@ from core.member_partial_classes import (
 )
 from core.member_handed_y import handed_indicator
 from core.member_predict_dst import MemberLeft
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 
 
 def handed_labels_among(route: DeviceRoute, mut y: MemberMatrix, known: MemberLabels, est: String,
@@ -110,10 +110,13 @@ def handed_partial_labels(route: DeviceRoute, known: List[MemberLabels], takes_c
 
 
 def handed_partial_indicator(route: DeviceRoute, known: List[MemberLabels], given: List[SchemaValue], mut y: MemberMatrix,
-                             est: String, mut held: List[MemberLeft], mut table: List[MemberLabels]) raises -> Int:
-    """`member_partial_indicator` (MLPClassifier's label indicator) of a batch in a slot, whose truth is made there
+                             est: String, mut held: List[MemberLeft], mut table: List[MemberLabels],
+                             takes_classes: Bool = True) raises -> Int:
+    """`member_partial_indicator` (MLPClassifier's label indicator; with `takes_classes` False, lane w1152, a recurrent
+    classifier's, whose first call's columns are the classes) of a batch in a slot, whose truth is made there
     (core/member_handed_y.mojo `handed_indicator`; audit w1108a). Returns the columns."""
-    member_partial_labels_table(known, given, y.dtype, est, table)
+    if takes_classes or len(known) > 0 or (len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE):
+        member_partial_labels_table(known, given, y.dtype, est, table)
     var columns = handed_indicator(route, y, est, held)
     return member_partial_indicator_places(known, columns, est, table)
 
