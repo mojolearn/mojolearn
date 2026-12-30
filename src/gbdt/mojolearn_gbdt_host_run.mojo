@@ -1704,10 +1704,6 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         border_type = border_type_from_name(params.strs[4])
     # the Ordered tail (lane/catboost-parity): its own arm, before any of
     # the Plain arms' refusals
-    # The split constraints (the optional ninth string) run in the
-    # non-symmetric learner only, and Ordered boosting is SymmetricTree's:
-    # refused in the device fit's words (`gbdt/train.mojo`) before the
-    # Ordered arm, which does not read the string.
     # The scikit-learn classes' stage options, the optional tenth string
     # (`gbdt/options/stage_options.mojo`, lane w707): read once per fit, only
     # by a fit that sends it, and refused where the device fit refuses it
