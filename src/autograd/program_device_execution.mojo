@@ -13,7 +13,8 @@ from autograd.tape import Tape
 from autograd.ops_api import ops_session
 from autograd.program import PROGRAM_IN_IDS, same_shape, shape_text
 from autograd.program_entries import program_execute_prepare
-from autograd.program_runtime import replay_values, parameter_buffers
+from autograd.program_kept import replay_kept
+from autograd.program_runtime import parameter_buffers
 from autograd.cast_ops import OP_CAST_F32, OP_CAST_I32
 from core.nan_canon import NAN_CANON_ON  # lane w451a-audit: a caller's device output, one NaN word
 from core.device_nan_words import device_nan_words  # lane w701a: the pass's one kernel, shared with nn.init
@@ -31,7 +32,7 @@ from core.device_result import device_result_alloc, device_result_free  # lane w
 # keeps the copies is THIS library's executor, not the API: (in) the replay's kernels take addresses the executor
 # allocated, and the executor resolves every buffer it reads or frees through its own registry (sequence/exec_device.mojo
 # `DeviceExec._find`: "a copy names no buffer this device Exec allocated", `free`: "free names no buffer this device Exec
-# allocated"), so a caller's address handed to `replay_values` as an input slot is refused at the first view the ops
+# allocated"), so a caller's address handed to `replay_kept` as an input slot is refused at the first view the ops
 # take of it; (out) a replay output is a sub-range of the executor's pool (`_sub`, pooled mode) or a tape temp the
 # next reset reuses, so it cannot be handed to the RESULT as an owning buffer. Feeding the caller's view straight to
 # the kernels, and writing the outputs straight into a caller's MOJOLEARN_ARRAY_INOUT array, needs the executor to admit
@@ -58,10 +59,11 @@ def _foreign_words(ctx: DeviceContext, addr: Int, n: Int) -> DeviceBuffer[DType.
     return DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=addr), n, owning=False)
 
 
-def _device_input(mut ex: DeviceExec, dst: FP, src: CastIn, ids: Bool) raises:
+def _device_input(mut tape: Tape, mut ex: DeviceExec, dst: FP, src: CastIn, ids: Bool) raises:
     """dst = the caller's device array `src` as the program reads it: the
     host path's upload_cast (ids: upload_cast_i32) with the upload as one
-    device-to-device copy."""
+    device-to-device copy. `tape`: the scratch tape in use, whose kept
+    storage a cast's staging words take."""
     var n = src.count()
     if ids:
         if src.kind != CAST_KIND_SIGNED and src.kind != CAST_KIND_UNSIGNED:
@@ -72,34 +74,31 @@ def _device_input(mut ex: DeviceExec, dst: FP, src: CastIn, ids: Bool) raises:
         ex.ctx.enqueue_copy(dst_buf=view, src_buf=_foreign_words(ex.ctx, src.addr, n))
         _ = view^
         return
-    # the span's bytes into zero-filled words (alloc zero-fills before the copy, in queue order)
-    var raw = ex.alloc(src.words())
-    try:
-        var nbytes = src.nbytes()
-        var bytes_dst = DeviceBuffer[DType.uint8](
-            ex.ctx, MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=Int(raw)), nbytes, owning=False)
-        var bytes_src = DeviceBuffer[DType.uint8](
-            ex.ctx, MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=src.start()), nbytes, owning=False)
-        ex.ctx.enqueue_copy(dst_buf=bytes_dst, src_buf=bytes_src)
-        _ = bytes_dst^
-        _ = bytes_src^
-        var a = Args()
-        a.p0 = raw
-        a.p1 = dst
-        a.i0 = src.kind
-        a.i1 = src.itemsize
-        a.i2 = src.cols
-        a.i3 = src.s0
-        a.i4 = src.s1
-        a.i5 = src.origin()
-        if ids:
-            ex.launch[OP_CAST_I32](a, n)
-        else:
-            ex.launch[OP_CAST_F32](a, n)
-    except error:
-        ex.free(raw)
-        raise error
-    ex.free(raw)
+    # the span's bytes, then one cast. Lane w1130: into the scratch tape's kept words (before, a buffer an input a run,
+    # filled with zeros by a launch of its own and freed at once). The words after the span's last byte are whatever the
+    # storage held; the cast reads the bytes of the span's own elements and no other (autograd/cast_ops.mojo `op_cast_f32`)
+    var raw = tape.reserve(ex, max(src.words(), 1))
+    var nbytes = src.nbytes()
+    var bytes_dst = DeviceBuffer[DType.uint8](
+        ex.ctx, MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=Int(raw)), nbytes, owning=False)
+    var bytes_src = DeviceBuffer[DType.uint8](
+        ex.ctx, MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=src.start()), nbytes, owning=False)
+    ex.ctx.enqueue_copy(dst_buf=bytes_dst, src_buf=bytes_src)
+    _ = bytes_dst^
+    _ = bytes_src^
+    var a = Args()
+    a.p0 = raw
+    a.p1 = dst
+    a.i0 = src.kind
+    a.i1 = src.itemsize
+    a.i2 = src.cols
+    a.i3 = src.s0
+    a.i4 = src.s1
+    a.i5 = src.origin()
+    if ids:
+        ex.launch[OP_CAST_I32](a, n)
+    else:
+        ex.launch[OP_CAST_F32](a, n)
 
 
 def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
@@ -124,8 +123,8 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     nothing here relies on that implicit order. The adapter whose framework writes on a stream with the handle 0,
     PyTorch's legacy default stream, synchronizes that one stream itself and passes 0: python_capi `_torch_stream`;
     no null pointer is ever made here). THE END OF THE CALL is unchanged on both paths:
-    the executor's one `sync()` after the last output copy, because DeviceExec releases a call's input copies and
-    temporaries only at a sync (sequence/exec_device.mojo `free`: "the storage itself goes at the next sync"); after it
+    the executor's one `sync()` after the last output copy, because the caller may free its inputs and read its outputs
+    as soon as the call returns; after it
     the outputs are complete, so the caller's stream needs no event of ours to wait on (the condition under which a
     second event becomes required is written beside the sync). A refused run drains the queue too (lane w687a), so no
     queued copy reads a borrowed input after the call returns. The verify tests of a foreign stream: sequence/
@@ -141,9 +140,8 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
             raise Error("ValueError: input " + String(k) + " must keep its captured shape "
                         + shape_text(plan.program.in_shapes[k]) + "; got " + shape_text(shapes[k]))
     var s = ops_session[DeviceExec, KIND](sid)
-    var p = plan.program.copy()
-    var params = parameter_buffers(s[], p)
-    var trainable = List[Bool](length=len(params), fill=False)
+    var pi = s[]._program_index(pid)
+    var params = parameter_buffers(s[], plan.program)
     var buffers = List[FP]()
     # lane w687a: the caller's stream wrapper and the event, held at function scope and named again after the call's
     # last sync on every path (below), so neither is destroyed while the library's queue still holds the wait
@@ -166,23 +164,7 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
             s[].ex.ctx.stream().enqueue_wait_for(inputs_written)
             wait_hold = Optional(inputs_written^)
             caller_hold = Optional(caller^)
-    try:
-        for k in range(len(srcs)):  # driver-loop: over the model's declared inputs (device copies)
-            var buf = s[].ex.alloc(shapes[k].count())
-            buffers.append(buf)
-            _device_input(s[].ex, buf, srcs[k], p.in_kinds[k] == PROGRAM_IN_IDS)
-    except err:
-        # lane w687a: the copies already queued read the CALLER's borrowed inputs: drained before the refusal returns
-        # (the caller may free its tensors as soon as the call returns); the error path only, nothing on success
-        try:
-            s[].ex.sync()
-        except:
-            pass  # the refusal below is the error the caller sees
-        for k in range(len(buffers)):  # driver-loop: over owners acquired before a failed copy
-            s[].ex.free(buffers[k])
-        _ = caller_hold^  # (named after the drain: the wait it queued is done)
-        _ = wait_hold^
-        raise err
+    var kept = s[].program_replays[pi][0].take_plan(False)  # lane w1130: given back on both ways out, below
     var held = Tape()
     swap(held, s[].prog_tape)
     swap(held, s[].tape)
@@ -191,7 +173,14 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     try:
         s[].tape.no_grad()
         s[].tape.reset()
-        var outs = replay_values(s[], p, buffers, shapes, params, trainable, temps, phs)
+        # lane w1130: THE INPUT COPIES LIE IN THE SCRATCH TAPE'S STORAGE, which the session keeps from run to run, as a
+        # host run's inputs do (autograd/program_entries.mojo `program_execute_run`). Before, every run took a buffer an
+        # input, filled with zeros by a launch of its own, and freed it. The copy writes every word before a node reads it
+        for k in range(len(srcs)):  # driver-loop: over the model's declared inputs (device copies)
+            var buf = s[].tape.reserve(s[].ex, max(shapes[k].count(), 1))
+            buffers.append(buf)
+            _device_input(s[].tape, s[].ex, buf, srcs[k], plan.program.in_kinds[k] == PROGRAM_IN_IDS)
+        var outs = replay_kept(s[], kept, buffers, shapes, params, temps, phs)
         if allocate:
             # lane w683: the outputs on the inputs' device, allocated once per output of this run (the counts the
             # caller took from the program's declared output shapes; checked against the replay below)
@@ -225,13 +214,14 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
         s[].ex.sync()
     except err:
         s[]._drop_temps(temps)
+        kept.placement.finish(s[].tape)
         swap(held, s[].tape)
         swap(held, s[].prog_tape)
-        for k in range(len(buffers)):  # driver-loop: over input owners
-            s[].ex.free(buffers[k])
+        s[].program_replays[pi][0].give_plan(False, kept^)
         # lane w683: no RESULT takes a refused run's outputs; lane w687a: the queue is drained on EVERY refused run
         # (was: only when the core allocated): a queued copy may still read the caller's borrowed inputs or write its
-        # INOUT outputs, which the caller may free as soon as the call returns. The error path only.
+        # INOUT outputs, which the caller may free as soon as the call returns. The error path only. (The input copies are
+        # the scratch tape's: a refused run holds nothing of its own to give back.)
         try:
             s[].ex.sync()
         except:
@@ -243,10 +233,10 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
         _ = wait_hold^
         raise err
     s[]._drop_temps(temps)
+    kept.placement.finish(s[].tape)
     swap(held, s[].tape)
     swap(held, s[].prog_tape)
-    for k in range(len(buffers)):  # driver-loop: over input owners
-        s[].ex.free(buffers[k])
+    s[].program_replays[pi][0].give_plan(False, kept^)
     _ = caller_hold^  # lane w687a: named after the end-of-call sync (the wait it queued completed before that sync)
     _ = wait_hold^
 
