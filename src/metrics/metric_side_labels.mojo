@@ -73,49 +73,44 @@ def side_labels(route: MetricRoute, address: Int, n: Int, ids: Bool, fractions: 
     return found^
 
 
+@always_inline
+def _kept_side(known: Int) -> MutPointer[SideLabels, MutUntrackedOrigin]:
+    """What a search keeps of a side's y (`MselScorer.truth_at`, not 0): its owner is the search, past every score."""
+    return MutPointer[SideLabels, MutUntrackedOrigin](unsafe_from_address=known)
+
+
 def truth_labels(route: MetricRoute, row: MselScorer, truth: Int, n: Int, fractions: Bool) raises -> SideLabels:
     """`side_labels` of y's `n` numbers. They are one side's whatever estimator is scored on it, so a search keeps them by side
     (`MselScorer.truth_at`): one program a side of a fit, not one a candidate and scorer. A y that the route reads as other
     words is listed each time."""
-    return _kept_labels(route, row.truth_at, truth, n, 0, fractions)
-
-
-def _kept_labels(route: MetricRoute, known: Int, truth: Int, n: Int, classes: Int, fractions: Bool) raises -> SideLabels:
-    """What y holds: its numbers (`classes` 0) or its class codes, from the side's `SideLabels` at `known` (0 none)."""
-    if known == 0 or route.maps(truth):
-        return _listed(route, truth, n, classes, fractions)
-    ref kept = MutPointer[SideLabels, MutUntrackedOrigin](unsafe_from_address=known)[]
-    if not kept.listed or (fractions and not kept.whole and len(kept.values) == 0):
-        kept = _listed(route, truth, n, classes, fractions)
-    return kept.copy()
-
-
-def _listed(route: MetricRoute, truth: Int, n: Int, classes: Int, fractions: Bool) raises -> SideLabels:
-    """`_kept_labels`, asked of y itself."""
-    if classes < 1:
+    if row.truth_at == 0 or route.maps(truth):
         return side_labels(route, truth, n, False, fractions)
-    var found = SideLabels()
-    var held = 0
-    var ranks = side_classes(route, [truth], n, classes, held)
-    found.count = held
-    for c in range(classes):  # small-loop(the class codes: those y holds, ascending)
-        if ranks[c] >= 0:
-            found.values.append(Float64(c))
-    found.listed = True
-    return found^
+    ref kept = _kept_side(row.truth_at)[]
+    if not kept.listed or (fractions and not kept.whole and len(kept.values) == 0):
+        kept = side_labels(route, truth, n, False, fractions)
+    return kept.copy()
 
 
 def truth_classes(route: MetricRoute, truth: Int, n: Int, k: Int, known: Int, mut held: Int) raises -> List[Int32]:
     """`side_classes` of y's codes alone. A side's y holds the same classes whatever estimator and metric it is scored for, so
     a search keeps them by side (`known`: `MselScorer.truth_at`, 0 none): one program a side of a fit, not one a candidate
     and scorer. Codes that the route reads as others are asked each time."""
-    if known == 0:
+    if known == 0 or route.maps(truth):
         return side_classes(route, [truth], n, k, held)
-    var labels = _kept_labels(route, known, truth, n, max(k, 1), False)
-    held = labels.count
+    ref kept = _kept_side(known)[]
+    if not kept.listed:
+        var ranks = side_classes(route, [truth], n, k, held)
+        for c in range(k):  # small-loop(the class codes: those y holds, ascending)
+            if ranks[c] >= 0:
+                kept.values.append(Float64(c))
+        kept.count = held
+        kept.listed = True
+        return ranks^
+    # (read where they are kept: a score copies no list of them)
+    held = kept.count
     var table = List[Int32](length=max(k, 1), fill=Int32(-1))
     for j in range(held):  # small-loop(the classes held: their ranks)
-        table[Int(labels.values[j])] = Int32(j)
+        table[Int(kept.values[j])] = Int32(j)
     return table^
 
 
@@ -143,6 +138,19 @@ def unasked_table(ranks: List[Int32], k: Int) -> List[Int32]:
     for c in range(k):  # small-loop(the same: their ranks)
         table.append(ranks[c])
     return table^
+
+
+def _place_of(values: List[Float64], v: Float64) -> Int:
+    """The first of the ascending `values` not below `v` (their count: none is)."""
+    var low = 0
+    var high = len(values)
+    while low < high:  # small-loop(a halving search)
+        var middle = (low + high) // 2
+        if values[middle] < v:
+            low = middle + 1
+        else:
+            high = middle
+    return low
 
 
 struct ManySide(Copyable, Movable):
@@ -189,7 +197,7 @@ struct ManySide(Copyable, Movable):
         one a candidate and scorer."""
         if known == 0 or route.maps(self.address):
             return self.marks(route, cells)
-        ref kept = MutPointer[SideLabels, MutUntrackedOrigin](unsafe_from_address=known)[]
+        ref kept = _kept_side(known)[]
         if not kept.listed:
             var found = self.marks(route, cells)
             for e in range(len(found)):  # small-loop(the outputs' classes)
@@ -215,9 +223,7 @@ struct ManySide(Copyable, Movable):
             var v = self.entries[e]
             if v - v != 0.0 or Float64(Int(v)) != v:
                 self.labels.whole = False
-            var place = 0
-            while place < len(values) and values[place] < v:
-                place += 1
+            var place = _place_of(values, v)
             if place == len(values) or values[place] != v:
                 values.insert(place, v)
         self.labels.count = len(values)
@@ -230,9 +236,9 @@ struct ManySide(Copyable, Movable):
             return
         var of = List[Int32](length=len(self.entries), fill=Int32(0))
         for e in range(len(self.entries)):  # small-loop(the outputs' classes)
-            for j in range(len(words)):  # small-loop(the numbers held)
-                if self.labels.values[j] == self.entries[e]:
-                    of[e] = words[j]
+            var place = _place_of(self.labels.values, self.entries[e])
+            if place < len(words) and self.labels.values[place] == self.entries[e]:
+                of[e] = words[place]
         kept.map(self.address, MAP_COLUMNS, self._columns(of))
 
     def map_numbers(self, mut kept: MetricKeptInputs):

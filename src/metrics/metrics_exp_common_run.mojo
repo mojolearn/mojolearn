@@ -446,19 +446,20 @@ def _pairs_scattered(pairs: ListedPairs, ka: Int, kb: Int, has_eps: Bool, eps: F
     var shares = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=array)
 
     def empty(i: Int) {imm counts, imm shares, imm kb, imm has_eps, imm eps}:
-        for j in range(i * kb, i * kb + kb):  # row i
-            if has_eps:
+        if has_eps:  # (asked once a row, not a cell)
+            for j in range(i * kb, i * kb + kb):  # row i
                 shares.unsafe_store(j, eps)
-            else:
+        else:
+            for j in range(i * kb, i * kb + kb):  # row i
                 counts.unsafe_store(j, Int64(0))
 
     host_items(empty, ka, ka * kb)
-    for e in range(len(pairs.counts)):  # the listed cells, at most one a row of the labels
-        var at = Int(pairs.rows[e]) * kb + Int(pairs.cols[e])
-        if has_eps:
-            shares.unsafe_store(at, Float64(pairs.counts[e]) + eps)
-        else:
-            counts.unsafe_store(at, Int64(pairs.counts[e]))
+    if has_eps:
+        for e in range(len(pairs.counts)):  # the listed cells, at most one a row of the labels
+            shares.unsafe_store(Int(pairs.rows[e]) * kb + Int(pairs.cols[e]), Float64(pairs.counts[e]) + eps)
+    else:
+        for e in range(len(pairs.counts)):  # the listed cells, as above
+            counts.unsafe_store(Int(pairs.rows[e]) * kb + Int(pairs.cols[e]), Int64(pairs.counts[e]))
 
 
 def cluster_score_stages(mut plan: MetricProgramPlan, n: Int, d: Int, k: Int, db: Bool) raises -> Int:

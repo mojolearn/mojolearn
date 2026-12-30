@@ -136,15 +136,17 @@ def sc_mlogit_part_unit(t: Int, x: ScF, pf: Int, icpt: Int, n: Int, J: Int, robu
     var l = ab[1] // k
     var za = ab[0] - j * k
     var zb = ab[1] - l * k
-    for i in range(lo, hi):
-        var at = stride * i
-        var term: Float32
-        if is_meat:
-            term = mul(row.load(at + 2 + J + j), row.load(at + 2 + J + l))
-        else:
-            var pl = row.load(at + 2 + l)
-            term = mul(mul(row.load(at), row.load(at + 2 + j)), sub(Float32(1) if j == l else Float32(0), pl))
-        acc = add(acc, mul(term, mul(_z(x, i, pf, icpt, za), _z(x, i, pf, icpt, zb))))
+    var same = Float32(1) if j == l else Float32(0)  # (which sum this is, and whether of one class: once a chunk, not a record)
+    if is_meat:
+        for i in range(lo, hi):
+            var at = stride * i
+            var term = mul(row.load(at + 2 + J + j), row.load(at + 2 + J + l))
+            acc = add(acc, mul(term, mul(_z(x, i, pf, icpt, za), _z(x, i, pf, icpt, zb))))
+    else:
+        for i in range(lo, hi):
+            var at = stride * i
+            var term = mul(mul(row.load(at), row.load(at + 2 + j)), sub(same, row.load(at + 2 + l)))
+            acc = add(acc, mul(term, mul(_z(x, i, pf, icpt, za), _z(x, i, pf, icpt, zb))))
     _Words(part).store(t, acc)
 
 
