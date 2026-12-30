@@ -99,6 +99,7 @@ from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.fold_x_word import fold_x_word
 from core.member_device_io import member_handoff_copy
+from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
 # lane w997: metric_params, the fit's rows and the queries' in the metric's space
@@ -1752,6 +1753,11 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
             if not cut_slot[].fitted:
                 raise Error(hdbscan_query_not_fitted(String("dbscan_clustering")))
             call[].dst.rows = cut_slot[].rows  # (lane w1107) one label a row of the fit
+        elif (asked == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) == 0 and call[].state != 0
+                and _STORE.state(call[].state)[].owned and not _host(call) and member_handoff_route(call[].route)):
+            # (lane w1132c) approximate_predict leaves its labels and its probabilities in two slots, from one run on the
+            # state's snapshot (hdbscan/impl/detail/predict.mojo `approximate_predict_snapshot`)
+            member_second_there(call)
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
@@ -1796,10 +1802,17 @@ def hdbscan_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         # (lane w1132) a hand-off X of a fit or of approximate_predict: its word stands in the call until the operation
         # answered (one compare for host rows); the member tests the rows itself, in the words of host rows
         var handed = MemberHanded(call, operation, _EST, True, True)
+        # (lane w1132c) approximate_predict's two answers in slots, their words in the views' places
+        var left = MemberHandedDst(call, operation)
+        var second = MemberHandedSecond(call)
         var word = 0
         try:
+            if left.given and not left.open_codes(call):
+                left.refuse(String(_EST), True)
             word = _hdbscan_member(operation, address)
         finally:
+            second.close(call)
+            left.close(call)
             handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store

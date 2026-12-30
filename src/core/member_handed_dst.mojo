@@ -142,6 +142,35 @@ struct MemberHandedDst(Movable):
             call[].dst = self.saved
 
 
+struct MemberHandedSecond(Movable):
+    """THE SECOND OUTPUT OF A CALL IN A SLOT (lane w1132c): the slot's word in `call.y` while the operation runs, as the
+    first one's stands in `call.dst`. Asked only of a state whose OUTPUTS says so (`member_second_there`), float32 rows, or
+    int32 ones for an output of whole numbers, which its caller widens. One compare for a host second output."""
+    var given: Bool
+    var saved: MemberMatrix
+
+    def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+        self.saved = call[].y
+        self.given = call[].y.home == MEMBER_HOME_HANDOFF
+        if self.given:
+            var y = self.saved
+            if (y.dtype != MEMBER_F32 and y.dtype != MEMBER_I32) or y.stride != y.cols or y.offset != 0 or y.rows < 1:
+                raise Error("TypeError: a member leaves its second output in a slot of rows x columns float32 or int32 words")
+            call[].y = MemberMatrix(member_x_word(y), y.rows, y.cols, y.dtype)
+
+    def close(self, call: MutPointer[MemberCall, MutUntrackedOrigin]):
+        if self.given:
+            call[].y = self.saved
+
+
+@always_inline
+def member_second_there(call: MutPointer[MemberCall, MutUntrackedOrigin]):
+    """An OUTPUTS answer: this operation writes both of its outputs in hand-off slots (the first float32 rows or int32
+    labels, the second as `MemberHandedSecond` says), in the sizing call's own `y`, which no OUTPUTS reads the home of.
+    core/member_host_door.mojo `member_host_call_result` then gives it two. Every bit of the capability word is taken."""
+    call[].y.home = MEMBER_HOME_HANDOFF
+
+
 def _dst_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int, estimator: StaticString) raises:
     var dst = call[].dst
     # (an inverse_transform too, lane w1132c: the families whose one download serves both are asked it,

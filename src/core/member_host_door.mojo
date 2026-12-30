@@ -3397,6 +3397,8 @@ def _second_open(second: MemberMatrix, dtype: Int, mut held: List[UInt32]) raise
     schema's `dtype` (its out_dtypes[1]); the caller's own view when it asks that dtype row-major (no copy), else a
     buffer of that dtype held in `held` (sized here; the member writes every element), which `_apply` writes into
     the caller's dtype and layout once after the call (core/member_convert.mojo, row tasks)."""
+    if second.home == MEMBER_HOME_HANDOFF:
+        return second  # (lane w1132c: a slot the member writes, `_two_answered_there`)
     if dtype < 0:
         raise Error("RuntimeError: mojolearn core: the schema gives this method no dtype for its second output")
     var wanted = second.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
@@ -4311,6 +4313,40 @@ def _answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int
     kept.append(answer.field(name^, shape))
 
 
+def _two_answered_there(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall, keys: List[String],
+                        values: List[SchemaValue], rows: Int, cols: List[Int], dtypes: List[Int], vectors: List[Bool],
+                        names: List[String], mut kept: List[ResultArray]) raises:
+    """`_answered_there` of a call of TWO outputs from one run (kneighbors' distances and indices, approximate_predict's
+    labels and probabilities, predict_std's deviations and means; lane w1132c), each in the RESULT's own device words. An
+    int64 second output, row numbers a member finds as int32, is widened from a slot of this call's own on the device
+    (`MemberAnswer.labels_of`, no table). Before, both came to host buffers. Two answers and one run."""
+    var first = MemberAnswer(plan.route, rows, cols[0], dtypes[0])
+    var second = MemberAnswer(plan.route, rows, cols[1], dtypes[1])
+    var narrow = MemberHandoff()
+    if dtypes[1] == MEMBER_I64:
+        narrow = member_handoff_new(plan.route, rows, cols[1], MEMBER_I32)
+    var unused = List[ResultArray]()
+    call.dst = first.view()
+    call.dst_minted = True  # (the fields' words are published on the device: `MemberAnswer.field`)
+    try:
+        member_host_call(plan, record, operation, call, keys, values, narrow.view() if narrow.given() else second.view(),
+                         unused, False, True)
+        if narrow.given():
+            _ = second.labels_of(narrow, False, List[Int32](), 0)
+    finally:
+        call.dst_minted = False
+        call.dst = MemberMatrix()
+        member_handoff_free(narrow)  # (nothing without one)
+    var shape: List[Int] = [rows]
+    if not vectors[0]:
+        shape.append(cols[0])
+    kept.append(first.field(names[0].copy(), shape))
+    var shape_1: List[Int] = [rows]
+    if not vectors[1]:
+        shape_1.append(cols[1])
+    kept.append(second.field(names[1].copy(), shape_1))
+
+
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
                             list_cut: Bool = True, devices_run: Int = 0, answers_there: Bool = False) raises:
@@ -4605,6 +4641,21 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             _answered_there(plan, record, operation, call, keys, values, rows, cols,
                             cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
                             method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(), kept, dtype)
+            return
+        # TWO OUTPUTS OF ONE RUN (lane w1132c), where the member's own sizing said it writes both there
+        # (core/member_handed_dst.mojo `member_second_there`): a query's too, sized as itself
+        if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent == 0 and len(method.out_dtypes) == 2
+                and not method.second_in_weights and devices_run == 0 and rows * cols > 0 and ask.dst.steps <= 0
+                and call.x.steps <= 1 and method.field_block < 0 and method.list_attribute < 0 and not text_coded
+                and (dtype == MEMBER_F32 or dtype == MEMBER_I32)):
+            var second_rank_1 = len(method.out_ranks) > 1 and method.out_ranks[1] == 1
+            var second_wide = max(ask.dst.cols, 1) if second_rank_1 else (second_width if second_width > 0 else cols)
+            var second_type = method.out_dtypes[1] if method.out_dtypes[1] >= 0 else MEMBER_F32
+            _two_answered_there(plan, record, operation, call, keys, values, rows, [cols, second_wide], [dtype, second_type],
+                                [cols == 1 and (_first_rank(method, record, cols, ask.dst.steps) == 1 or ask.dst.steps == -1),
+                                 second_wide == 1 and second_rank_1],
+                                [method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy(),
+                                 method.out_names[1].copy() if len(method.out_names) > 1 else method.name + "_1"], kept)
             return
         # A PREDICT'S INTEGERS (lane w1132b), under the same exclusions: a classifier's labels, a clustering's, an outlier
         # detector's -1 and 1. Text labels have no number to keep there; a label given to the outliers of a radius classifier
