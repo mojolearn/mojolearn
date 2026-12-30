@@ -111,7 +111,7 @@ from core.member_abi import (
     MEMBER_I64, MEMBER_SCOPE_NONE, MEMBER_PROBA_F32_EXACT,
 )
 from core.member_class_weight import member_cw_subset
-from core.member_notices import member_lacking_warning, MEMBER_LACKING_STRATIFY
+from core.member_notices import MEMBER_LACKING_STRATIFY
 from core.member_set_run import (
     MemberSetRun, member_set_prepare, member_set_fit_free, member_set_turn, member_set_first_failure,
     member_set_run_release, MEMBER_SET_WORKER, member_slot_drawn,
@@ -333,13 +333,6 @@ def cal_columns(k: Int) -> Int:
 comptime CAL_STRATIFY = MEMBER_LACKING_STRATIFY  # the one copy (core/member_notices.mojo, lane mf-msel5b)
 
 
-def cal_lacking_warning(m: Int, k: Int) -> String:
-    """The RuntimeWarning scikit-learn's `_enforce_prediction_order` warns for
-    a fold of `cross_val_predict` (ensemble=False) whose train rows hold `m`
-    of the `k` classes (core/member_notices.mojo `member_lacking_warning`)."""
-    return member_lacking_warning(m, k)
-
-
 #: scikit-learn 1.9 calibration.py `CalibratedClassifierCV.fit`'s LeaveOneOut
 #: refusal, word for word (its two string literals join with no space).
 comptime CAL_LOO_WORDS = "LeaveOneOut cross-validation does not allowall classes to be present in test splits. Please use a cross-validation generator that allows all classes to appear in every test and train split."
@@ -458,7 +451,7 @@ def cal_fold_place(k: Int, held: List[Int32], operation: Int, cols: Int, ensembl
     holds two classes or fewer, or when its width is not its class count
     ("Irregular ..."), else placed with float32's lowest word elsewhere (the
     scores are float32 words, `member_f32_block`). The caller warns
-    `cal_lacking_warning` for such a fold. No per-fold calibrators."""
+    for such a fold (core/member_notices.mojo `member_lacking_warning`). No per-fold calibrators."""
     var got = CalPlace()
     var m = len(held)
     var decision = operation == MEMBER_OP_DECISION
