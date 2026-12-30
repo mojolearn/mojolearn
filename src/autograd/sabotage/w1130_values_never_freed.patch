@@ -1,12 +1,12 @@
 diff --git a/autograd/program_inference_metadata.mojo b/autograd/program_inference_metadata.mojo
 --- a/autograd/program_inference_metadata.mojo
 +++ b/autograd/program_inference_metadata.mojo
-@@ -138,7 +138,7 @@
-     def ran(mut self, mut tape: Tape, node: Int, value: Int):
-         """Node `node` ran and made value `value`: its slots are that value's, and the values that die here give theirs
-         back. Once a node: two tests where nothing dies, then one pass over the slots in use a dying value."""
--        if len(self.dies) == 0:
-+        if len(self.dies) >= 0:  # SABOTAGE w1130-values-never-freed (lane w1130): no value's storage is handed back
-             return
-         while len(self.owner) < tape._cursor:  # driver-loop: over the slots this node took
+@@ -150,7 +150,7 @@
              self.owner.append(value)
+         while len(self.slot) < len(tape._buffers):  # driver-loop: over the slots the tape made for this node
+             self.slot.append(len(self.slot))
+-        for i in range(self.dies_at[node], self.dies_at[node + 1]):  # driver-loop: over the values that die at this node
++        for i in range(self.dies_at[node], self.dies_at[node]):  # SABOTAGE w1130-values-never-freed (lane w1130): no value's storage is handed back
+             var gone = self.dies[i]
+             var at = tape._cursor - 1
+             while at >= 0:  # driver-loop: over the slots in use, the last first (a slot moved down is never one passed)
