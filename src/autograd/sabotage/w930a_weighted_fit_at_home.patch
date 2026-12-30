@@ -1,10 +1,10 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -7612,5 +7612,5 @@
+@@ -7620,5 +7620,5 @@
              return 0
          var asked = self._member_asked(plan, rec, lent)
--        if (asked & 1) == 0 or (self.int_words[slot] and (asked & 128) == 0):
-+        if (asked & 1) == 0 or len(plan.array_keys) >= 2:  # SABOTAGE w930a-weighted-fit-at-home (lane w930a): X stays on the host for a fit given weights
+-        if ((asked & 1) == 0 or (self.int_words[slot] and (asked & 128) == 0)
++        if ((asked & 1) == 0 or len(plan.array_keys) >= 2  # SABOTAGE w930a-weighted-fit-at-home (lane w930a): X stays on the host for a fit given weights
+                 or (axes == 1 and ((asked & 512) == 0 or plan.member.op != MEMBER_OP_FIT))):
              return 0
-         if (asked & 128) != 0 and axes == 2 and plan.array_keys[k] == "X":

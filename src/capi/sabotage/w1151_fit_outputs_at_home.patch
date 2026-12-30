@@ -1,0 +1,9 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -10402,4 +10402,4 @@
+             # reads a slot, or its fit writes the answer or holds it; a composition's where its operation reads one
+-            if ((not fits and query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)
++            if ((query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0)  # SABOTAGE w1151-fit-outputs-at-home: a fit's output is taken for a family query
+                     or (op == MEMBER_OP_FIT and query + 1 == MEMBER_OP_TRANSFORM
+                         and (mask & (MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM | MEMBER_FIT_OUTPUT_HELD)) == 0)
