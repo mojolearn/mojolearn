@@ -140,7 +140,14 @@ def test_the_tangle_does_not_come_back():
     # the count and the index leaves have their only importers
     imp = lambda module: sorted(k for k, t in src.items() if ("from %s import" % module) in t)
     assert all(k.startswith("checks/") for k in imp("core.member_family_count"))
-    assert imp("core.member_schema_index_names") == ["ensemble/meta_admit_causal.mojo"]
+    # (the second since db65b46e49, 2026-12-28: it makes a linear model by its index, a compile-time constant, which is what
+    # the leaf is for. The leaf imports nothing and its bytes stay when an estimator is added, and the file is compiled by
+    # the meta unit alone, which holds the leaf through the first importer: no library gained it)
+    assert imp("core.member_schema_index_names") == ["ensemble/meta_admit_causal.mojo", "ensemble/nested_start_entry.mojo"]
+    assert imp("ensemble.nested_start_entry") == ["capi/split/unit_meta.mojo", "core/seam_meta_state.mojo"]
+    assert json.loads((OPS / "capi_units.json").read_text())["front"]["overlay"]["core/seam_meta_state.mojo"] == (
+        "capi/split/front/core/seam_meta_state.mojo")  # (a split build stages this form over it: no import of the entry)
+    assert "import" not in src["core/member_schema_index_names.mojo"].split('"""')[2]
     # every SCHEMA_INDEX_* named in src/ is one the generator writes (INDEX_NAMES)
     written = {"SCHEMA_INDEX_" + GEN.c_name(n) for n in GEN.INDEX_NAMES}
     used = {m for k, t in src.items() if k != "core/member_schema_index_names.mojo"
