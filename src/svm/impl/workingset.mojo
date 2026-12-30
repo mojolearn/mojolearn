@@ -95,8 +95,8 @@ comptime SVM_WS_MAX = 2048 if (
     FAST_WS_SORT and GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
 ) else 1024
-"""FAST on Apple: a working set of up to 2048 (the grid solve carries it
-over eight blocks of 256, `smoblocksolve.mojo`), half
+"""FAST on Apple: a working set of up to 2048 (one block of 512 threads by
+four rows, `fast_block_solve.mojo`; a nu problem's on the grid), half
 the SMO outer iterations of 1024 on a hard problem. Taken from
 SVM_WS_BIG_MIN training rows: the larger set needs at least SVM_WS_MAX rows
 to fill (kernel limit, not a board window)."""
