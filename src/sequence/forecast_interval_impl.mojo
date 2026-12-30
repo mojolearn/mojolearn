@@ -106,11 +106,11 @@ def series_interval_impl[ETS: Bool, E: Exec](
     var keep = addrs[6] != 0
     var a = Args()
     a.p0 = ex.alloc(B * n)
-    ex.upload(a.p0, fptr(addrs[0], "y"), B * n)
+    ex.take(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B * info_words)
     ex.upload(a.p1, fptr(addrs[1], "info"), B * info_words)
     a.p2 = ex.alloc(B * h)
-    ex.upload(a.p2, fptr(addrs[2], "mean"), B * h)
+    ex.take(a.p2, fptr(addrs[2], "mean"), B * h)
     a.p4 = ex.alloc(max(L, 1))
     if L > 0:
         ex.upload(a.p4, fptr(addrs[3], "z"), L)
@@ -147,13 +147,13 @@ def series_interval_impl[ETS: Bool, E: Exec](
         a.p3 = ex.alloc(B * a.i6)
         ex.launch[OP_THETA_INTERVAL](a, B)
     if L > 0:
-        ex.download_async(fptr(addrs[4], "lower bounds"), a.p5, B * h * L)
-        ex.download_async(fptr(addrs[5], "upper bounds"), a.p6, B * h * L)
+        ex.give(fptr(addrs[4], "lower bounds"), a.p5, B * h * L)
+        ex.give(fptr(addrs[5], "upper bounds"), a.p6, B * h * L)
     if keep:
-        ex.download_async(fptr(addrs[6], "fitted values"), a.p7, B * n)
+        ex.give(fptr(addrs[6], "fitted values"), a.p7, B * n)
         if L > 0:
-            ex.download_async(fptr(addrs[7], "fitted lower bounds"), a.p8, B * n * L)
-            ex.download_async(fptr(addrs[8], "fitted upper bounds"), a.p9, B * n * L)
+            ex.give(fptr(addrs[7], "fitted lower bounds"), a.p8, B * n * L)
+            ex.give(fptr(addrs[8], "fitted upper bounds"), a.p9, B * n * L)
     ex.sync()
     return B
 
@@ -183,7 +183,7 @@ def arima_interval_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp:
     a.i11 = arima_interval_stride(a.i3, a.i4, a.i5, a.i6, a.i7, a.i8, a.i9, max(a.i0 + steps - a.i2, 1))
     a.f0 = Float32(fp[0])
     a.p0 = ex.alloc(B * steps)
-    ex.upload(a.p0, fptr(addrs[0], "point predictions"), B * steps)
+    ex.take(a.p0, fptr(addrs[0], "point predictions"), B * steps)
     a.p4 = ex.alloc(B * width)
     ex.upload(a.p4, fptr(addrs[1], "params"), B * width)
     a.p1 = ex.alloc(B * steps)
@@ -195,8 +195,8 @@ def arima_interval_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp:
     else:
         a.p3 = ex.alloc(B * a.i11)
     ex.launch[OP_ARIMA_INTERVAL](a, B)
-    ex.download_async(fptr(addrs[2], "lower bounds"), a.p1, B * steps)
-    ex.download_async(fptr(addrs[3], "upper bounds"), a.p2, B * steps)
+    ex.give(fptr(addrs[2], "lower bounds"), a.p1, B * steps)
+    ex.give(fptr(addrs[3], "upper bounds"), a.p2, B * steps)
     ex.sync()
     return B
 

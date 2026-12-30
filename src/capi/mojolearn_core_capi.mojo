@@ -371,6 +371,7 @@ from core.dlpack_in import own_lend_keeps, own_lend_matrix, own_lend_steps  # la
 from core.dlpack_in import own_lend_dtype  # lane w1132c: a float64 array of the session's
 from core.host_only_fits import host_only_reason  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `_member_reads_inside`
+from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d: `_member_reads_inside`
 from core.dlpack_in import own_lend_targets # lane w1090: and a fit's y beside it
 from core.dlpack_in import own_lend_weights  # lane w1090c: and its sample weights
 from core.member_abi import MEMBER_DEVICE_W_FIT
@@ -10335,6 +10336,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                     # labels are coded where they lie, core/member_partial_there.mojo)
                     y_too = ((mask & MEMBER_DEVICE_Y_FIT) != 0 and not entry[].record.y_raw
                              and entry[].record.index >= 0)
+                if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:
+                    # (lane w1132d) bit 32 alone: a forecaster's series. Its regressors, or an X its models refuse, are host words
+                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)
+                    return CAPI_OK
                 # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the
                 # "device_read" of the method's array (core/member_schema_types.mojo SchemaArray.device_read; a merge
                 # tree's connectivity, core/schema/hierarchy.json, read by hierarchy/connectivity_lent.mojo), so the
