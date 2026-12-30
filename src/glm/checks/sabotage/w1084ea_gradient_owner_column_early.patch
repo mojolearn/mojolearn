@@ -1,6 +1,6 @@
 --- a/glm/impl/qn/multi_gpu.mojo
 +++ b/glm/impl/qn/multi_gpu.mojo
-@@ -93,7 +93,7 @@
+@@ -127,7 +127,7 @@
          var first = columns * rank // active
          var width = columns * (rank + 1) // active - first
          var cells = rows * width
