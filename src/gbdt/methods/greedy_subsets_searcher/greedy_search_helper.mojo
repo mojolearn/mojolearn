@@ -535,19 +535,10 @@ comptime SOAK_134_CONTROL = is_defined["MOJOLEARN_134_CONTROL"]()
 # `searcher_parity_covtype_check` (mixed policies, the shape that
 # catches numbering).
 # ====================================================
-comptime SYM_RIDX_MAX_FEATURES = 64
-"""trees-apple2's old bound (arm B only, see `ridx_schedule_pays`): the
-ridx schedule was taken only when the layout had at most this many features,
-a cut placed between the two board widths it was measured at (16 and 220)."""
-
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (DELETE-OLD-PATH, IDENTICAL master rollback, EXP:2438 DELETED; non-owner) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at e2e7e7425f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-42-trees.patch; record in docs/TOMBSTONES.md.
-comptime RIDX_FEATURE_CUT_OFF = is_defined[
-    "MOJOLEARN_GBDT_RIDX_COST_RULE_OFF"
-]()
-"""lane/no-dim-idn (2026-10-04): `-D MOJOLEARN_GBDT_RIDX_COST_RULE_OFF`
-restores the old 64-feature cut in the symmetric and the depthwise drivers
-(A/B arm B). Bit-inert either way: both schedules give the same digests."""
+# TOMBSTONE: MOJOLEARN_GBDT_RIDX_COST_RULE_OFF (old path: the ridx schedule only up to 64 features, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_RIDX_COST_RULE_OFF.patch; record in docs/TOMBSTONES.md.
 
 # TOMBSTONE: MOJOLEARN_GBDT_RIDX_GATHER_COST (DELETE-ARM, gather cost sweep knob, no A/B recorded, rule a) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 5ee0e727f3.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_RIDX_GATHER_COST.patch; record in docs/TOMBSTONES.md.
@@ -563,9 +554,8 @@ neighbor); it is a hardware assumption, not fitted to a dataset."""
 def ridx_schedule_pays(n_features: Int) -> Bool:
     """lane/no-dim-idn (2026-10-04): whether the ridx-only split schedule
     (DEVIATION 2031 symmetric, 1902 depthwise) moves fewer bytes per row per
-    level than the stat-plane reorder it replaces, for ANY width. Replaces
-    the fixed 64-feature cut (`SYM_RIDX_MAX_FEATURES`), which sat between
-    the board widths 16 and 220.
+    level than the stat-plane reorder it replaces, for ANY width. Replaced
+    a fixed 64-feature cut, which sat between the board widths 16 and 220.
 
     Per row per level, in units of one contiguous 4-byte load (r =
     RIDX_GATHER_COST for a gathered one):
@@ -579,8 +569,6 @@ def ridx_schedule_pays(n_features: Int) -> Bool:
     groups <= 5, i.e. up to 20 features. Covers neighboring widths smoothly
     (one more group can flip it, at any width), and the decision is
     bit-inert, so the edge only picks the faster same-order schedule."""
-    comptime if RIDX_FEATURE_CUT_OFF:
-        return n_features <= SYM_RIDX_MAX_FEATURES
     var groups = (n_features + 3) // 4
     var r = RIDX_GATHER_COST
     if r <= 1:
@@ -655,7 +643,7 @@ from checks.numerics import NUMERIC_FAST
 # Restore: git apply experiments/removed/MOJOLEARN_LEGACY_NARROW_SYM_RIDX.patch; record in docs/TOMBSTONES.md.
 comptime SYM_RIDX_GENERAL = GLOBAL_NUMERIC_MODE == NUMERIC_FAST
 """lane apple-fast-no-narrow-2 (2026-10-04): under FAST the DEVIATION 2031
-ridx-only schedule takes every layout width. SYM_RIDX_MAX_FEATURES (64)
+ridx-only schedule takes every layout width. The old cut (64 features)
 sat between taxi's 16 and istella's 220 features with only those two points
 measured; removed as benchmark-tuned, replacement UNMEASURED. No kernel
 needs it: the schedule is bit-inert at any width (DEVIATION 1902's
@@ -5893,8 +5881,7 @@ def run_tree_layout_traced[
     # 1790609918603: taxi 16 features 1024 -> 941 ms, Istella 220 features
     # 2813 -> 2992 ms, the same digests). One decision per call, so a tree
     # never mixes the two schedules.
-    # lane/no-dim-idn: the cut is now the byte rule `ridx_schedule_pays`
-    # (old 64-feature cut under -D MOJOLEARN_GBDT_RIDX_COST_RULE_OFF).
+    # lane/no-dim-idn: the cut is the byte rule `ridx_schedule_pays`.
     # FAST: any width (SYM_RIDX_GENERAL, lane apple-fast-no-narrow-2).
     var use_ridx = SYM_RIDX_SPLITS_2031 and (
         SYM_RIDX_GENERAL

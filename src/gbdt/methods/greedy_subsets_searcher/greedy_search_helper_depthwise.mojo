@@ -2550,7 +2550,7 @@ def fit_non_symmetric_tree[
     # is the byte rule `ridx_schedule_pays` (shared with the symmetric
     # driver), not the old 64-feature cut placed between the board widths
     # 16 and 220 (M4 Pro, steward 1790608373786: depthwise taxi 0.969,
-    # Istella 1.024); -D MOJOLEARN_GBDT_RIDX_COST_RULE_OFF restores the cut.
+    # Istella 1.024).
     # FAST keeps it at every width. One decision per tree, so a tree never
     # mixes the two schedules.
     # Tried 2026-10-08 (MOJOLEARN_TREES_T19, run ge123e6f9): IDENTICAL depthwise on the fused partition chain, parent stats not propagated;
