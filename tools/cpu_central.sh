@@ -71,14 +71,16 @@
 #                                              of all of them share one memory ledger on the box and WAIT for memory,
 #                                              never skipped). Lanes may call this on a box that is up. With two boxes
 #                                              up it goes to the one with fewer active checks per slot (CPC_BOX pins).
-#   tools/cpu_central.sh build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--strict] [--record-all] [--records-r2 FILE] [--single] [--cap MIN]
+#   tools/cpu_central.sh build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--strict] [--record-all] [--records-r2 FILE] [--single] [--runtime-as-supplied] [--cap MIN]
 #                                              ORCHESTRATOR ONLY. THE RELEASE BUILD (lane old-python-release, 2026-12-08):
 #                                              seeds <sha> and queues tools/ops/capi_release_build_job.sh (every Linux
 #                                              column x mode of the C library, then the Python adapter's wheels packed,
 #                                              audited and smoked); prints the job id; `summary <id>` reads it. The
 #                                              split library by default (lane reuse-probe); --single the one-compile
 #                                              library, for comparison only. Lenient by default (a stale verify
-#                                              reference is record owed); --strict, the release's word, fails on it
+#                                              reference is record owed); --strict, the release's word, fails on it.
+#                                              --runtime-as-supplied: an experiment build, never released: the wheels
+#                                              hold the runtime libraries unchanged (tools/ops/runtime_supplied.py)
 #   tools/cpu_central.sh census <sha> [--targets T,..] [--only U,..] [--debug] [--keep] [--cap MIN]
 #                                              ORCHESTRATOR ONLY. THE CONTRACTION CENSUS (lane w77-census; docs/CONTRACTION.md):
 #                                              seeds <sha> and queues tools/ops/contraction_census_job.sh (every unit of
@@ -722,7 +724,7 @@ build)
     # tools/ops/capi_release_build_job.sh on the box, persisted to R2 like a check. ORCHESTRATOR ONLY (it is the
     # release's build: tools/release_capi.py build calls it).
     [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] || die "build is the release's: MOJOLEARN_ORCHESTRATOR=1 (tools/release_capi.py build)"
-    sha_in=${1:?build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--strict] [--record-all] [--records-r2 FILE] [--single] [--cap MIN]}; shift
+    sha_in=${1:?build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--strict] [--record-all] [--records-r2 FILE] [--single] [--runtime-as-supplied] [--cap MIN]}; shift
     jenv=(); cap=$NVC_CAP_MIN
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -745,8 +747,10 @@ build)
             # lane reuse-probe: the one-compile library of before, for comparison only (the job refuses it with
             # --full-verify: a release ships the split library)
             --single) jenv+=(--env "CAPI_FORM=single"); shift ;;
+            # an experiment build, never released: the runtime libraries as supplied (tools/ops/runtime_supplied.py)
+            --runtime-as-supplied) jenv+=(--env "CAPI_RUNTIME_AS_SUPPLIED=1"); shift ;;
             --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
-            *) die "build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--strict] [--record-all] [--records-r2 FILE] [--single] [--cap MIN]: unexpected '$1'" ;;
+            *) die "build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--strict] [--record-all] [--records-r2 FILE] [--single] [--runtime-as-supplied] [--cap MIN]: unexpected '$1'" ;;
         esac
     done
     sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"

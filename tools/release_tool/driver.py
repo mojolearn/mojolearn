@@ -284,6 +284,10 @@ def main(argv=None, doc=""):
     """The command (tools/release_capi.py passes its own module note as DOC: the help text)."""
     argv = sys.argv[1:] if argv is None else list(argv)
     doc = doc or __doc__
+    if CW.RS.enabled():
+        # (tools/ops/runtime_supplied.py) its wheels fail the release's audit; refused here before anything is built
+        raise SystemExit("release: REFUSING: %s=1 is an experiment build's switch, never a release's: unset it (the "
+                         "experiment is tools/cpu_central.sh build --runtime-as-supplied)" % CW.RS.SWITCH)
     if argv[:1] == ["candidate"]:
         ap = argparse.ArgumentParser(prog="release candidate")
         ap.add_argument("--commit", required=True)

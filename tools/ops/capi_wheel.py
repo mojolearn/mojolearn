@@ -35,6 +35,9 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         (built beside the libraries by capi_build.sh / capi_split.py) ships in the package's wheel, and every bundled
         Mojo runtime library has its libm imports renamed to it (stage OWNED HOST MATH; host_math.json beside the
         wheels records each rename); a runtime library left importing a C99 math function refuses the pack.
+        AN EXPERIMENT BUILD (tools/ops/runtime_supplied.py, MOJOLEARN_RUNTIME_AS_SUPPLIED=1, default off) ships the
+        bundled runtime libraries byte for byte as supplied, with lib/runtime_supplied.json listing them; the audit
+        then says "as supplied: not required" for each of them, and refuses such a wheel without the switch.
         The package's wheel also carries the adapter's subpackages (adapters/), its data (models/: the three pretrained
         networks the public verify runs and their notices, PACKAGE_DATA), mojolearn_diagnostics.py beside the package
         with the console script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select
@@ -98,6 +101,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import macos_floor  # noqa: E402  (the macOS floor of the wheels, and the Metal libraries' one stated minimum)
 import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the archives, their layout and their readers)
 import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: vendors, modes, the form of the device code)
+import runtime_supplied as RS  # noqa: E402  (experiment builds: the runtime libraries as supplied, off by default)
 import verify_data as VD  # noqa: E402  (lane w591: the verify's data files the package carries)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -618,14 +622,25 @@ def relocate(platform, src, dst, tools):
 HOST_MATH_HELPER = {"linux": "libMojolearnMath.so", "macos": "libMojolearnMath.dylib"}
 
 
-def runtime_files(platform, runtime, stage, tools, hm_py, rows):
+def built_here(name):
+    """True for a library or program of lib/ this project builds: a core library, a family unit, the library choice, the
+    owned host math. Every other binary there is a bundled runtime library."""
+    return bool(LIB_RE.match(name) or UNIT_RE.match(name) or name == SELECT_PROGRAM
+                or name.startswith(SELECT_LIB + ".") or name in HOST_MATH_HELPER.values())
+
+
+def runtime_files(platform, runtime, stage, tools, hm_py, rows, supplier=None):
     """{arcname: bytes} of bundled runtime libraries ({basename: source path}): each copied into `stage` and relocated
     (one thread per library: patchelf / install_name_tool and codesign are separate processes), then STAGE "OWNED HOST
     MATH" over all of them at once (tools/ops/host_math.py pin, a process per library inside it; the old
     bindings/portable_math/stage.py ran on the wheel's runtime directory): their libm imports renamed to
     libMojolearnMath's, the rename recorded in `rows` (`hm_py`: the Python with LIEF; pack refuses the switch
     off). A runtime library left importing a C99 math function (a name tools/ops/host_math.py NAMES does not rename)
-    refuses the pack, every (library: symbol) named."""
+    refuses the pack, every (library: symbol) named.
+    `supplier` (an experiment build: runtime_supplied.py `supplier_table`): none of that; each file is copied as it is,
+    checked against its supplier's sha256, and `rows` gets its manifest row."""
+    if supplier is not None:
+        return {LIBDIR + "/" + n: data for n, data in RS.stage(runtime, stage, supplier, rows).items()}
     items = sorted(runtime.items())
     if not items:
         return {}
@@ -889,8 +904,12 @@ def pack(args):
     if not helper.is_file():
         raise SystemExit("capi_wheel: %s is missing (tools/ops/capi_build.sh builds it beside an identical library; "
                          "tools/ops/host_math.py helper DIR)" % helper)
-    hm_py = host_math.lief_python()
-    if not hm_py:
+    # an experiment build changes no runtime library, so it needs no LIEF here (runtime_supplied.py)
+    supplier = RS.supplier_table(runtime_dir) if RS.enabled() and runtime_dir else None
+    if RS.enabled() and supplier is None:
+        raise SystemExit("capi_wheel: REFUSING: %s=1 needs --runtime-dir" % RS.SWITCH)
+    hm_py = None if supplier is not None else host_math.lief_python()
+    if supplier is None and not hm_py:
         raise SystemExit("capi_wheel: REFUSING: no Python with LIEF for the OWNED HOST MATH stage of the runtime "
                          "libraries (pixi install --locked -e pkg; or MOJOLEARN_HOST_MATH_PYTHON)")
     host_math_rows = []
@@ -950,11 +969,11 @@ def pack(args):
                 shutil.copyfile(program, stage / SELECT_PROGRAM)
                 files[LIBDIR + "/" + SELECT_PROGRAM] = (stage / SELECT_PROGRAM).read_bytes()
                 files[LIBDIR + "/" + shipped_helper.name] = shipped_helper.read_bytes()
-                files.update(runtime_files(platform, base, stage, tools, hm_py, host_math_rows))
+                files.update(runtime_files(platform, base, stage, tools, hm_py, host_math_rows, supplier))
             mine = [p for t in targets for p in roots.get(t, [])]
             if role not in ("full", "core") and mine:
                 files.update(runtime_files(platform, closure(platform, mine, runtime_dir, already=set(base) | own),
-                                           stage, tools, hm_py, host_math_rows))
+                                           stage, tools, hm_py, host_math_rows, supplier))
             # the project's fronts and units relocated (stripped, then patchelf / install_name_tool) all at once: one
             # thread per library, each running its own strip and patchelf processes (workers = min(libraries, cores))
             dsts = [stage / p.name for p in mine]
@@ -986,6 +1005,13 @@ def pack(args):
             {"schema": "mojolearn.host-math.v1", "switch": "on", "helper": helper.name,
              "runtime_libraries": sorted(host_math_rows, key=lambda r: r.get("file", ""))},
             indent=1, sort_keys=True) + "\n")
+        if supplier is not None:
+            # the experiment build's manifest, in the package's wheel and beside the wheels (runtime_supplied.py)
+            text = RS.manifest_text(host_math_rows)
+            per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + RS.MANIFEST] = text.encode()
+            (out / RS.MANIFEST).write_text(text)
+            print("capi_wheel: %s=1: %d runtime libraries shipped as supplied (%s): an experiment build, never released"
+                  % (RS.SWITCH, len(host_math_rows), RS.MANIFEST))
         if unit_rows:
             # units.json, one unit per line (as columns.json), in the package's wheel beside columns.json
             per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + UNITS_FILE] = (
@@ -1463,10 +1489,12 @@ def metal_row_problems(platform, doc, shipped):
     return problems
 
 
-def audit_set(infos):
+def audit_set(infos, notes=None):
     """Across the wheels of one platform: every core library's bundle dependencies are shipped, no libpython, no
-    absolute search path, and columns.json names exactly the core libraries shipped, with their bytes."""
+    absolute search path, and columns.json names exactly the core libraries shipped, with their bytes. `notes` (a list)
+    gets one line per check a runtime library that ships as supplied is excused from (runtime_supplied.py)."""
     problems = []
+    notes = [] if notes is None else notes
     for platform in sorted({i["platform"] for i in infos}):
         group = [i for i in infos if i["platform"] == platform]
         shipped = {}
@@ -1505,8 +1533,12 @@ def audit_set(infos):
                 for n in units & set(listed_units):
                     if listed_units[n] != sha256_bytes(shipped[n]):
                         problems.append("%s: units.json sha256 of %s is not its bytes" % (platform, n))
+        # AN EXPERIMENT BUILD's runtime libraries (none without its switch): what they are excused from is in `notes`
+        supplied, found, said = RS.audit(shipped, built_here)
+        problems += ["%s: %s" % (platform, p) for p in found]
+        notes += said
         for name, data in sorted(shipped.items()):
-            if name in ("columns.json", UNITS_FILE, macos_floor.PROBE_FILE):
+            if name in ("columns.json", UNITS_FILE, macos_floor.PROBE_FILE, RS.MANIFEST):
                 continue
             try:
                 needed, paths = dependencies(platform, data)
@@ -1520,7 +1552,10 @@ def audit_set(infos):
                 elif classify(platform, dep) == "bundle" and base not in shipped:
                     problems.append("%s needs %s, which no audited %s wheel ships" % (name, dep, platform))
             for p in paths:
-                if p.startswith("/"):
+                if p.startswith("/") and name in supplied:
+                    notes.append("search path: %s: as supplied: not required (it searches the absolute path %s)"
+                                 % (name, p))
+                elif p.startswith("/"):
                     problems.append("%s searches the absolute path %s" % (name, p))
         problems += device_code_problems(shipped)
         # THE OWNED HOST MATH, re-read from the packed bytes (the old wheel.py audit_tree; tools/ops/host_math.py
@@ -1529,7 +1564,8 @@ def audit_set(infos):
         # libMojolearnMath exports what they import and imports nothing; `fast` libraries recorded, not refused
         sys.path.insert(0, str(ROOT / "tools" / "ops"))
         import host_math  # noqa: E402
-        problems += ["wheel audit: host math: " + p for p in host_math.audit_shipped(shipped)]
+        problems += ["wheel audit: host math: " + p for p in host_math.audit_shipped(
+            {n: data for n, data in shipped.items() if n not in supplied} if supplied else shipped)]
         cores = {n for n in shipped if LIB_RE.match(n)}
         # THE MODES OF EACH GPU TARGET (MODES_OF): a front or unit of no release set is refused (an sm_89 `fast` library
         # is the sm_80 one's PTX: shipping it again cost 84 MB of the NVIDIA wheel)
@@ -1572,7 +1608,8 @@ def audit(args):
         results = list(pool.map(lambda w: audit_one(w, args.version), wheels))
     problems = [p for ps, _i in results for p in ps]
     infos = [i for _ps, i in results if i]
-    problems += audit_set(infos)
+    notes = []
+    problems += audit_set(infos, notes)
     # every wheel's size and its share of its PyPI limit, in the output and the JSON (THE SIZE WARNING)
     sizes = []
     for w, (_p, i) in zip(wheels, results):
@@ -1596,12 +1633,16 @@ def audit(args):
                          for w, (_p, i) in zip(wheels, results)],
               "sizes": sizes, "warnings": [s["text"] for s in sizes if s["level"] == "warn"], "packed": packed,
               "problems": problems, "passed": not problems}
+    if notes:   # an experiment build only
+        report["as_supplied"] = notes
     if args.json:
         Path(args.json).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     for s in sizes:
         print("capi_wheel audit: size %s" % s["text"])
     for p in packed:
         print("capi_wheel audit: packed %s" % p["text"])
+    for n in notes:
+        print("capi_wheel audit: " + n)
     for p in problems:
         print("capi_wheel audit: " + p)
     print("capi_wheel audit: %s (%d wheels, %d problems, %d size warnings)"
