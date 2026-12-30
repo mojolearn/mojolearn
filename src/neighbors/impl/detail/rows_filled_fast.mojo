@@ -9,14 +9,30 @@ Such rows are all equally far, after every distance in range: the places left go
 hold yet, in order, at the distance +inf. The order of nan_last_fast.mojo's selectors, where every distance is present.
 
 WHERE. Inside the kernel that writes a query's answer, at that write: no launch, wait or pass of its own. Each caller compares
-one value it already holds in a register, once a query, and calls these only when a place is empty (k is at most the fitted
-rows: the search refuses more, so a row is always left to take)."""
+one value it already holds in a register, once a query, and calls `rows_filled` (or a warp's form, warp_rows_filled_fast.mojo)
+only when a place is empty (k is at most the fitted rows: the search refuses more, so a row is always left to take).
+
+The two Apple arms' own compares are here too: `candidate_admitted` and `place_written`. A leaf."""
 from std.math import inf
 
-from neighbors.impl.topk.logical_warp32 import queue_any, queue_lane_id
-from neighbors.impl.topk.warp_topk import WarpSelect
-
 comptime _NO_ROW = UInt32(0xFFFFFFFF)
+
+
+@always_inline
+def candidate_admitted(cd: Float32, worst: Float32, most: Float32) -> Bool:
+    """Whether a candidate (its squared distance less the query's norm) enters a list whose threshold is `worst`: not a NaN,
+    and not -inf, a product past float32's range, which is no distance. The second compare is an admitted candidate's alone."""
+    return cd <= worst and cd > -most
+
+
+@always_inline
+def place_written(dist: MutPointer[Float32, MutAnyOrigin], ids: MutPointer[UInt32, MutAnyOrigin], at: Int, v: Float32,
+                  row: UInt32, most: Float32):
+    """One place of a slice's list. A sum `v` not below `most`, the query's norm being past float32's range, is an empty
+    place."""
+    var held = v < most
+    dist[unsafe_offset=at] = max(v, Float32(0)) if held else most
+    ids[unsafe_offset=at] = row if held else _NO_ROW
 
 
 @always_inline
@@ -37,40 +53,4 @@ def rows_filled(dist: MutPointer[Float32, MutAnyOrigin], ids: MutPointer[UInt32,
                 row += 1
         ids.unsafe_store(base + p, row)
         dist.unsafe_store(base + p, inf[DType.float32]())
-        row += 1
-
-
-@always_inline
-def warp_rows_filled[N: Int, T: Int](mut heap: WarpSelect[N, T, False], k: Int):
-    """The same in a warp's reduced queue (neighbors/impl/topk/warp_topk.mojo: place r x 32 + lane in register r), before it is
-    written. Every lane of the warp calls it, and every loop below turns the same number of times on each: its bounds and
-    its exits are votes."""
-    comptime R = N // 32
-    var lane = Int(queue_lane_id())
-    var empty = Int32(0)
-    comptime for r in range(R):
-        if r * 32 + lane == k - 1 and heap.warp_v[r] == _NO_ROW:
-            empty = Int32(1)
-    if queue_any(empty) == Int32(0):
-        return  # (the empty places lie past the k-th: a queue is wider than k)
-    var row = UInt32(0)
-    for p in range(k):
-        var mine = Int32(0)
-        comptime for r in range(R):
-            if r * 32 + lane == p and heap.warp_v[r] == _NO_ROW:
-                mine = Int32(1)
-        if queue_any(mine) == Int32(0):
-            continue
-        while True:
-            var held = Int32(0)
-            comptime for r in range(R):
-                if heap.warp_v[r] == row:
-                    held = Int32(1)
-            if queue_any(held) == Int32(0):
-                break
-            row += 1
-        comptime for r in range(R):
-            if r * 32 + lane == p:
-                heap.warp_v[r] = row
-                heap.warp_k[r] = inf[DType.float32]()
         row += 1

@@ -26,24 +26,16 @@ core/arena_cache_run.mojo ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE), named by t
 Serial by nature: each operation is one slot bookkeeping update or one device gather on one context.
 """
 from max.gpu.host import DeviceBuffer
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.device_store import DeviceStore
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.neural_context import process_ctx
-from core.shared_slot import SharedSlot
 from preprocessing.estimator import (
     _DEVCTX_SLOT, validate_standard, validate_dimensions,
     standard_fit_on, minmax_fit_on, standard_transform_on, minmax_transform_on,
 )
+from preprocessing.scaler_slot_store import PREP_MEMBER_STORE
 from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
 
-# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _STORE_NAME = (
-    "MojolearnPrepMemberStoreIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnPrepMemberStoreFastV3"
-)
-comptime PREP_MEMBER_STORE = SharedSlot[DeviceStore, _STORE_NAME, 3]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 

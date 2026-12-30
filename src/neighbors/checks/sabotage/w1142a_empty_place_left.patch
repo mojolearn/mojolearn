@@ -1,11 +1,13 @@
 --- a/neighbors/impl/detail/rows_filled_fast.mojo
 +++ b/neighbors/impl/detail/rows_filled_fast.mojo
-@@ -28,3 +28,3 @@
+@@ -44,3 +44,3 @@
      var row = UInt32(0)
 -    for p in range(real, k):
 +    for p in range(max(real, k), k):  # SABOTAGE w1142a-empty-place-left: no place is filled, by the thread's form
          var held = True
-@@ -53,3 +53,3 @@
+--- a/neighbors/impl/detail/warp_rows_filled_fast.mojo
++++ b/neighbors/impl/detail/warp_rows_filled_fast.mojo
+@@ -25,3 +25,3 @@
              empty = Int32(1)
 -    if queue_any(empty) == Int32(0):
 +    if queue_any(empty) == Int32(0) or k > 0:  # SABOTAGE w1142a-empty-place-left: nor by the warp's

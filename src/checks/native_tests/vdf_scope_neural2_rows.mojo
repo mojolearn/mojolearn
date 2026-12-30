@@ -50,7 +50,8 @@ from x_cnn.classifier_run import (
 from preprocessing.estimator import (
     _DEVCTX_SLOT, standard_fit_direct, standard_transform_direct, minmax_fit_direct, minmax_transform_direct,
 )
-from x_prep.prep_member_store import PREP_MEMBER_STORE, prep_slot_fit, prep_slot_transform
+from preprocessing.scaler_slot_store import PREP_MEMBER_STORE
+from x_prep.prep_member_store import prep_slot_fit, prep_slot_transform
 from model_selection.msel_device_x import msel_fold_store, msel_device_x_context
 from model_selection.msel_fold_transport import msel_fold_store_v1
 from x_decomp.pca_native_api import PCAFitRequest, PCAQueryRequest, PCAFoldStore
