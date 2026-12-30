@@ -68,20 +68,20 @@ struct NetInputs(Copyable, Movable):
 
 
 def net_composed_form(form: String) -> Bool:
-    """Whether `form` of a line of autograd/member_compose.mojo COMPOSED is this module's."""
+    """Whether the form `form` of a class's line (autograd/member_compose.mojo THE LINE) is this module's."""
     return form == "recurrent" or form == "convolutional"
 
 
 def net_run[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, form: String, state: Int, kept: Int,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, columns: List[String], state: Int, kept: Int,
     given: NetInputs, mut made: List[Int], mut further: List[Int], mut why: String,
 ) raises -> Int:
-    """`owner`.`method` of the tensors `given` as the network's operations over the fitted numbers of tensor `state` (`kept`: the
+    """`owner`.`method` (`columns`: the class's line, sequence/rule_rows_perceptron.mojo NETWORKS) of the tensors `given` as the network's operations over the fitted numbers of tensor `state` (`kept`: the
     library's state behind it); the answer's tensor, and in `further` those of the call's other outputs in their order. 0 where
     the network is not stated, with `why`."""
-    if form == "convolutional":
-        return _convolutional(s, owner + ".", state, kept, given.x, made)
-    return _recurrent(s, owner, method, state, kept, given, made, further, why)
+    if columns[2] == "convolutional":
+        return _convolutional(s, owner + "." + columns[1], state, kept, given.x, made)
+    return _recurrent(s, owner, method, columns, state, kept, given, made, further, why)
 
 
 def _run[E: Exec & Movable & Deinitable](
@@ -144,8 +144,8 @@ def _chances[E: Exec & Movable & Deinitable](
 
 
 def _recurrent[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, state: Int, kept: Int, given: NetInputs,
-    mut made: List[Int], mut further: List[Int], mut why: String,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, columns: List[String], state: Int, kept: Int,
+    given: NetInputs, mut made: List[Int], mut further: List[Int], mut why: String,
 ) raises -> Int:
     """The recurrent estimators (module note)."""
     var shape = s[].shapes[s[]._slot(given.x)]
@@ -158,7 +158,7 @@ def _recurrent[E: Exec & Movable & Deinitable](
     var n = shape.d[0]
     var steps = shape.d[1]
     var features = shape.d[2]
-    var cell = CELL_LSTM if owner.startswith("LSTM") else (CELL_GRU if owner.startswith("GRU") else CELL_RNN_TANH)
+    var cell = CELL_LSTM if columns[4].startswith("lstm") else (CELL_GRU if columns[4].startswith("gru") else CELL_RNN_TANH)
     if cell == CELL_RNN_TANH:
         # (the member's cell is the tanh one or the relu one: NEW word 1)
         var curve = verify_c_param_value(kept, String("nonlinearity"))
@@ -169,7 +169,7 @@ def _recurrent[E: Exec & Movable & Deinitable](
     var layers = Int(verify_c_param_value(kept, String("num_layers")).number)
     var dirs = 2 if verify_c_param_value(kept, String("bidirectional")).number != 0.0 else 1
     var every = verify_c_param_value(kept, String("output")).text == "sequence"
-    var numbers = _fitted(s, owner + ".params_", state, made)
+    var numbers = _fitted(s, owner + "." + columns[1], state, made)
     var total = s[].shapes[s[]._slot(numbers)].count()
     # the arrays in their packing order, by the one layout function (state_dict's): the head's width is what is left
     var names = List[String]()
@@ -233,7 +233,7 @@ def _recurrent[E: Exec & Movable & Deinitable](
     bias = _laid(s, bias, [1, outputs], made)
     var plain: List[Int] = [0, 1]  # no activation; the weight is (outputs, inputs)
     var answer = _run(s, OPS_LINEAR, [top, weight, bias], plain, made)
-    if owner.endswith("Classifier"):
+    if columns[4].endswith("classes"):
         answer = _chances(s, kept, answer, made)
     if every:
         answer = _run(s, OPS_PERMUTE, [answer], turn, made)  # (samples, steps, outputs)
@@ -280,7 +280,7 @@ def _convolutional[E: Exec & Movable & Deinitable](
     var n = s[].shapes[s[]._slot(x)].d[0]
     var h = _laid(s, x, [n, channels, high, wide], made)
     var blocks = len(widths.numbers)
-    var first = _fitted(s, path + "weights", state, made)
+    var first = _fitted(s, path, state, made)
     var none = List[Int]()
     for j in range(blocks):  # driver-loop: over the convolution blocks
         var out_channels = Int(widths.numbers[j])

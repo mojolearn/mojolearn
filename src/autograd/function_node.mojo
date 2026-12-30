@@ -878,6 +878,9 @@ struct FnNodes(Movable):
     #: others whose rows require a gradient; emptied when an entry is found whose graph is gone
     var member_tensors: Dict[String, List[Int]]
     var member_classes: Dict[String, List[String]]
+    #: lane w1110e (autograd/member_compose.mojo THE LINE): by a class, the columns of the line its family has of how its answers
+    #: are made of its members', none for a class made of none. Asked of the family once a class (`composed_line`)
+    var composed: Dict[String, List[String]]
     #: lane w998: the last node that answered the tensor it wrote in place: the handle it answered (its slot and
     #: generation) and its record (its place and serial). That handle has no field beside it, so the call's warnings are
     #: found here by Session.function, which asks them right after the call (-1: none)
@@ -904,6 +907,7 @@ struct FnNodes(Movable):
         self.replaced = Dict[Int, Int]()
         self.member_tensors = Dict[String, List[Int]]()
         self.member_classes = Dict[String, List[String]]()
+        self.composed = Dict[String, List[String]]()
         self.plans = List[FnPlan]()
         self.by_key = Dict[Int, Int]()
         self.again = List[Int]()

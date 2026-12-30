@@ -66,6 +66,10 @@ struct ModelRules(MemberFamily):
         return MODEL_LINES
 
     @staticmethod
+    def composed() -> StaticString:
+        return "\nRANSACRegressor|estimator_|inner|predict|\n"
+
+    @staticmethod
     def constants() -> StaticString:
         # (the rows a scaler was fitted on that neither centres nor divides)
         return "\nStandardScaler.transform|@fit\n"

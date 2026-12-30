@@ -40,6 +40,17 @@ MixedLM.predict|stated|||mean
 """
 
 
+#: the causal estimates that are made of their models' answers, or of the outcomes (autograd/member_compose.mojo THE LINE)
+comptime ESTIMATES: StaticString = """
+IPWEstimator|weights_|weighted|estimate_ate|
+NearestNeighborMatch|match|paired|estimate_att|
+SLearner|models_|effects|effect,predict,ate|beside
+TLearner|models_|effects|effect,predict,ate|each
+XLearner|models_|effects|effect,predict,ate|crossed
+DRLearner|models_final_|effects|effect,ate|final
+"""
+
+
 def _shrinkage_of(name: String) -> String:
     """How the class shrinks: covariance/rules_covariance.mojo `tables_shrunk`'s word."""
     if name.startswith("LedoitWolf."):
@@ -57,6 +68,10 @@ struct EstimatorRules(MemberFamily):
     @staticmethod
     def lines() -> StaticString:
         return ESTIMATOR_LINES
+
+    @staticmethod
+    def composed() -> StaticString:
+        return ESTIMATES
 
     @staticmethod
     def through() -> String:

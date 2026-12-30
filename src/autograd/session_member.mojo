@@ -719,7 +719,7 @@ def _signed[E: Exec & Movable & Deinitable](
     """What `name` names (PATH_*), the signature of a class or a member read at its first call in this session. The names of
     X's columns and the hash of the model are attributes every class has, which no schema row lists. `composed` (audit
     w1106a): the path is a method of an estimator over others that a recording session also runs as its members' nodes
-    (autograd/member_compose.mojo): asked of that module's table ONCE, when the signature is read, and kept in it; a later
+    (autograd/member_compose.mojo): asked of the class's family ONCE, when the signature is read, and kept in it; a later
     call reads the word with the path, in the one dictionary read it made before."""
     if name in s[].fnn.signatures:
         ref known = s[].fnn.signatures[name]
@@ -733,7 +733,7 @@ def _signed[E: Exec & Movable & Deinitable](
     if path != PATH_FUNCTION:
         var sig = _member_signature_read(path, text)
         if path == PATH_MEMBER:
-            sig.composed = member_compose_serves(name)
+            sig.composed = member_compose_serves(s, name)
             composed = sig.composed
         s[].fnn.signatures[name] = sig^
     return path

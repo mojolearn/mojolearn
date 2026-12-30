@@ -27,6 +27,7 @@ from ensemble.rule_rows_selectors import rule_rows_selectors
 from hierarchy.rule_rows_merges import rule_rows_merges
 from image.rule_rows_extractors import rule_rows_extractors
 from kernel_methods.rule_rows_kernels import rule_rows_kernels
+from mamba.rule_rows_blocks import rule_rows_blocks
 from mcrisk.rule_rows_copulas import rule_rows_copulas
 from naive_bayes.rule_rows_densities import rule_rows_densities
 from sequence.rule_rows_layers import rule_rows_layers
@@ -78,6 +79,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     """One question, of each family of CLASSES until one answers (lane w1110e; autograd/member_family.mojo): an estimator's
     method, a state. True: answered."""
     if rule_rows_layers(operation, ask, made):  # the layers', the blocks' and Sequential's (unit nnlayer)
+        return True
+    if rule_rows_blocks(operation, ask, made):  # what the blocks fed token by token are made of (unit nnsession)
         return True
     if rule_rows_models(operation, ask, made):  # the linear models' and the scalers' (unit linear)
         return True

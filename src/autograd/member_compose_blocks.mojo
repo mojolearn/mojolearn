@@ -3,7 +3,7 @@
 """A BLOCK FED TOKEN BY TOKEN, DIFFERENTIATED AS THE WHOLE SEQUENCE (lane w1106i, 2026-12-29;
 docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)). `step`, `forward` given a state, and a decode session's `step`, `decode` and
 `forward` of the Mamba and Transformer blocks answer what the block's `forward` answers for the tokens that follow the ones the
-state has seen. The block has a backward of that forward, from an empty state (autograd/member_rules_nets.mojo), and it is the
+state has seen. The block has a backward of that forward, from an empty state (sequence/rules_layers.mojo), and it is the
 rule here: the tokens fed to a state in this graph are kept, and a call whose tokens, or any the state has seen, require a
 gradient is also run as
 
@@ -27,11 +27,7 @@ from sequence.exec_trait import Exec
 from autograd.function_node import OPS_FUNCTION, fn_node_words
 from autograd.ops_api import OPS_CONCAT, OPS_NARROW, OPS_RESHAPE_N, OpsSession
 
-#: the classes, and the methods that feed, open, write back or read a state
-comptime BLOCKS_FED: StaticString = """
-Mamba1Block,Mamba2Block,Mamba3Block,TransformerBlock|allocate_state,step,forward,decode_session
-Mamba1DecodeSession,Mamba2DecodeSession,Mamba3DecodeSession,TransformerDecodeSession|step,decode,forward,sync_state,load_state,close
-"""
+# (the classes, and the methods that feed, open, write back or read a state: mamba/rule_rows_blocks.mojo FED_BLOCKS)
 #: the first token's place in a list: after the block and the state written back to
 comptime _TOKENS = 2
 comptime _FORWARD: StaticString = "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"
@@ -98,10 +94,10 @@ def _asks[E: Exec & Movable & Deinitable](
 
 
 def blocks_fed[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, hs: List[Int], pi: Int, first: Int,
-    outs: List[Int], now: Int, mut made: List[Int],
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, of_block: String, method: String, hs: List[Int], pi: Int,
+    first: Int, outs: List[Int], now: Int, mut made: List[Int],
 ) raises -> BlockFed:
-    """The call `owner`.`method` that plan `pi` ran on the tensors `hs`: its state's list kept (module note), and the tensor
+    """The call `owner`.`method` (`of_block`: the class of the block a decode session feeds, "" where `owner` is the block) that plan `pi` ran on the tensors `hs`: its state's list kept (module note), and the tensor
     whose gradient its answer `first` has. `now`: 1 + the place in `outs` of the object the call changed (0: none)."""
     var answer = BlockFed()
     # (everything read of the plan here: the operations below may add plans, and move the list that holds this one)
@@ -134,7 +130,7 @@ def blocks_fed[E: Exec & Movable & Deinitable](
         var empty: List[Int] = [self_at, 0]
         _put(s, first, empty^)
         return answer^
-    var on_block = owner.endswith("Block")
+    var on_block = of_block.byte_length() == 0
     if method == "decode_session":
         if state != 0:
             var fed = _fed_of(s, state)
@@ -143,7 +139,7 @@ def blocks_fed[E: Exec & Movable & Deinitable](
                 _put(s, first, fed^)
         return answer^
     if on_block and state == 0:
-        return answer^  # (a forward from an empty state: its own rule, autograd/member_rules_nets.mojo)
+        return answer^  # (a forward from an empty state: its own rule, sequence/rules_layers.mojo)
     var holder = state if on_block else self_at
     var after = holder if on_block or now < 1 else outs[now - 1]  # (a session that changed is the call's answer)
     var fed = _fed_of(s, holder)
@@ -204,7 +200,7 @@ def blocks_fed[E: Exec & Movable & Deinitable](
     if len(pieces) > 1:
         whole = s[].op(OPS_CONCAT, pieces, axis, none)
         made.append(whole)
-    var name = owner.copy() if on_block else String(owner[byte=:owner.find("DecodeSession")]) + "Block"
+    var name = owner.copy() if on_block else of_block.copy()
     var y = s[].op(OPS_FUNCTION, [block, whole], fn_node_words(name + ".forward", String(_FORWARD)), none)
     made.append(y)
     # (a block answers (batch, length, width), or its rows: laid out as the first before the last places are taken)

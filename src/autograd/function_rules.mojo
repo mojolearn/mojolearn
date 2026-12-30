@@ -40,7 +40,7 @@ from autograd.function_rules_build import (
 from autograd.nn_cbw import _fnv
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
-    RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED, rule_door_call,
+    RULE_OP_COMPOSED, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED, rule_door_call,
 )
 from autograd.rule_rows import rule_rows_address
 
@@ -208,6 +208,12 @@ def fn_rule_fit_keys(name: String) raises -> List[String]:
     per node per session, at its first recorded call whose state was fitted on a tensor that requires a gradient."""
     var made = rule_door_call(RULE_OP_FIT_KEYS, RuleAsk(fn_rule_door(), name))
     return made.names.copy()
+
+
+def fn_rule_composed(name: String) raises -> String:
+    """The line that says how the answers of class `name` are made of its members' (autograd/member_compose.mojo THE LINE), ""
+    for a class that is made of none. Once per class per session: the session keeps it (`FnNodes.composed`)."""
+    return rule_door_call(RULE_OP_COMPOSED, RuleAsk(fn_rule_door(), name)).text.copy()
 
 
 def fn_rule_theta_text(state: Int) raises -> String:

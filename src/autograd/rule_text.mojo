@@ -4,7 +4,7 @@
 cut, and a named value written as JSON. Moved here unchanged from autograd/function_rules_expr.mojo (`rule_cut`,
 `rule_slice`, `rule_row`, `rule_array_names`), which imports them back, and out of the maps' rules (`_value_text`, here
 `rule_value_text`), so that the engine's modules that read a table of
-their own (autograd/member_compose.mojo COMPOSED, the member node) compile these few functions and no rule.
+their own (autograd/member_compose.mojo THE LINE, the member node) compile these few functions and no rule.
 
 CARE: each runs when a rule is bound or a path is first read, over one row's bytes. State: none. Unsafe memory
 operations: none."""

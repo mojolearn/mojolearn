@@ -78,7 +78,8 @@ from autograd.member_rule_kit import (
     member_read, member_refuse, member_setting_refuse,
 )
 from autograd.member_rules_score import member_distance_rule, member_score_inner, member_score_programs, member_score_x
-from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_SETTINGS, RULE_FIT_X, RULE_OP_FIT_KEYS, RULE_OP_MEMBER
+from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_SETTINGS, RULE_FIT_X
+from autograd.rule_door import RULE_OP_COMPOSED, RULE_OP_FIT_KEYS, RULE_OP_MEMBER
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_text import rule_cut, rule_row
 from core.member_schema_types import SchemaValue
@@ -118,6 +119,11 @@ trait MemberFamily:
     @staticmethod
     def constants() -> StaticString:
         """THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (autograd/function_rule_kit.mojo `rule_constants_of`)."""
+        return ""
+
+    @staticmethod
+    def composed() -> StaticString:
+        """The classes whose answers are made of their members' (autograd/member_compose.mojo THE LINE), a line a form; "": none."""
         return ""
 
     @staticmethod
@@ -256,6 +262,8 @@ def member_rows_of[F: MemberFamily](operation: Int, ask: RuleAsk, mut made: Rule
     if operation == RULE_OP_FIT_KEYS:
         made.names = F.fit_keys(ask.name)
         return len(made.names) > 0
+    if operation == RULE_OP_COMPOSED:
+        return rule_row(F.composed(), ask.name, made.text) >= 0
     return rule_rows_of[MemberRows[F]](operation, ask, made)
 
 

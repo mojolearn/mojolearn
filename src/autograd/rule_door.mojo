@@ -39,6 +39,9 @@ THE OPERATIONS (each `RuleAsk` field an operation reads and each `RuleMade` fiel
   RULE_OP_FIT_KEYS    name                          names: the parameters a rule through the class's fit reads
   RULE_OP_STATE       state, text (a key), table    value: what a rule is bound with that the state alone shows
                       (RULE_STATE_*)                (a kernel object's text, its held numbers, its theta's text)
+  RULE_OP_COMPOSED    name (a class)                text: the line that says how the class's answers are made of its
+                                                    members' (autograd/member_compose.mojo THE LINE), "" for a class
+                                                    that is made of none
 `record`: four lists of the session's record of the call (the names of its outputs, where each lies in its RESULT, their
 numbers, its warnings), by their addresses (`RuleAsk.record_*`), read in place by the family that owns the rule
 (`rule_record_*`) and by no one else: a family compiles these four leaf types and nothing of the session's record
@@ -48,7 +51,8 @@ A RULE'S NUMBER is its family's own (the ranges of the modules; a `find` answers
 HANDLE the session keeps (`FnPlan.rule`) is that number plus, in a split library, the unit that answered it
 (`RULE_UNIT_STRIDE`): opaque to the session, which compares it with -1 alone.
 
-CARE. FIND and MEMBER run once per function node per session; BUILD, INLINE, FIT_KEYS and STATE once per binding
+CARE. FIND and MEMBER run once per function node per session; COMPOSED once per class per session, when the first path of
+the class is read; BUILD, INLINE, FIT_KEYS and STATE once per binding
 (a node, an output and a set of shapes); EXTENT and UNMET once per recorded call of a node whose rule asks for them
 (a solver, a determinant, a matrix equation that warned: one test of `traits` for every other); FAILED and WORDS on a
 refusal's path. One indirect call each, at a whole-operation boundary; nothing here runs per element, and a call that
@@ -71,6 +75,7 @@ comptime RULE_OP_WORDS = 7
 comptime RULE_OP_MEMBER = 8
 comptime RULE_OP_FIT_KEYS = 9
 comptime RULE_OP_STATE = 10
+comptime RULE_OP_COMPOSED = 11
 
 #: what a rule is beside its programs (`RuleMade.traits`, decided once with the rule):
 #:   RULE_T_PAIRS    it serves complex arrays held as float pairs (linalg.expm, linalg.solve_sylvester)

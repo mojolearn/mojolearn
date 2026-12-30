@@ -52,7 +52,7 @@ from core.split_unit_names import SPLIT_UNIT_NNMODELS, SPLIT_UNIT_NNLAYER
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
-    RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_UNIT_STRIDE, RULE_UNIT_OF, RULE_WORDS_NET_MOVED,
+    RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED, RULE_UNIT_STRIDE, RULE_UNIT_OF, RULE_WORDS_NET_MOVED,
     rule_ask_at, rule_made_at, rule_number, rule_unit,
 )
 
@@ -231,6 +231,10 @@ def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
     var own: Int
     if ask[].name == RULE_WORDS_NET_MOVED:
         own = SPLIT_UNIT_NNLAYER
+    elif operation == RULE_OP_COMPOSED:
+        # (what a class is made of: its own family's unit, which the call runs in, never the one `_beside` names for its rule:
+        # a session that records no gradient asks this too, and loads no library for it)
+        own = _unit_of(ask[].name)
     else:
         own = _beside(_unit_of(ask[].name), ask[].name)
     if own >= 0 and _holds_rules(own):

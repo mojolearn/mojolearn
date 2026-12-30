@@ -210,11 +210,15 @@ def is_of_classes(module):
 @functools.lru_cache(maxsize=None)
 def class_table(module):
     """(the first number, the lines) of a rows module of classes."""
-    text = text_of(module)
-    table = re.search(r"def lines\(\) -> StaticString:\n\s+return (\w+)", text)
-    assert table and asked(module, "first"), module
-    brought(module, table.group(1))
-    return asked(module, "first")(), SPACES[module][table.group(1)]
+    assert asked(module, "lines") and asked(module, "first"), module
+    return asked(module, "first")(), asked(module, "lines")()
+
+
+@functools.lru_cache(maxsize=None)
+def composed(module):
+    """{a class: its Line} of what a rows module of classes says of answers made of members (autograd/member_compose.mojo THE LINE)."""
+    answers = asked(module, "composed") if is_of_classes(module) else None
+    return lines_of(answers()) if answers else {}
 
 
 @functools.lru_cache(maxsize=None)
@@ -340,7 +344,22 @@ def test_one_unit_compiles_a_familys_rows():
 def test_every_rows_function_answers_for_something():
     # (a `find` this file can not read would pass the first case by claiming nothing)
     for name, module in all_rows().items():
-        assert bool(claims(module)) != (name in WORDS_ALONE), (name, module)
+        assert bool(claims(module) or composed(module)) != (name in WORDS_ALONE), (name, module)
+
+
+def test_what_a_class_is_made_of_is_said_by_its_own_unit():
+    # (RULE_OP_COMPOSED is asked of the unit of the class's member family, never of the one `_beside` names: the door's `_asked`)
+    holds, _ = the_door(DOOR.read_text())
+    where = {}
+    for unit, rows in rows_of_units().items():
+        for module in rows.values():
+            for name, line in composed(module).items():
+                assert name not in where, name
+                where[name] = unit
+                assert len(line.split("|")) == 5, (name, "the classes | the attribute | the form | the methods | what the class adds")
+    assert where and set(where.values()) <= holds
+    wrong = {name: (unit, class_units().get(name)) for name, unit in where.items() if class_units().get(name) != unit}
+    assert not wrong, "the class: (the unit that has its line, the unit the door asks): %s" % wrong
 
 
 def test_a_class_has_one_table():

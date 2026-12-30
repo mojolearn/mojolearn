@@ -26,6 +26,18 @@ MLPClassifier.predict_log_proba|layers||hidden_layer_sizes,activation,#text out_
 MLPRegressor.score|score|predict|hidden_layer_sizes,activation,#text out_activation_|r2
 """
 
+#: the estimators that are one network, run as the session's own operations (autograd/member_compose.mojo THE LINE;
+#: autograd/member_compose_nets.mojo): the attribute that holds the fitted numbers, and the cell; `classes`: it answers chances
+comptime NETWORKS: StaticString = """
+LSTMRegressor|params_|recurrent|predict,hidden_sequence,step|lstm
+GRURegressor|params_|recurrent|predict,hidden_sequence,step|gru
+RNNRegressor|params_|recurrent|predict,hidden_sequence,step|rnn
+LSTMClassifier|params_|recurrent|predict_proba,hidden_sequence,step|lstm,classes
+GRUClassifier|params_|recurrent|predict_proba,hidden_sequence,step|gru,classes
+RNNClassifier|params_|recurrent|predict_proba,hidden_sequence,step|rnn,classes
+CNNClassifier|weights|convolutional|predict_proba|classes
+"""
+
 
 def layers_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, n: Int, d: Int, c: Int) raises -> Bool:
     """H_0 = X, H_l = a(H_{l-1} C_l + b_l), Y = o(H_L C + b): the hidden values computed again, then the chain rule."""
@@ -131,6 +143,10 @@ struct PerceptronRules(MemberFamily):
     @staticmethod
     def lines() -> StaticString:
         return PERCEPTRON_LINES
+
+    @staticmethod
+    def composed() -> StaticString:
+        return NETWORKS
 
     @staticmethod
     def map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x: Int, state: Int, n: Int, d: Int,
