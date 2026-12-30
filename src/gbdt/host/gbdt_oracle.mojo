@@ -135,6 +135,7 @@ from gbdt.options.catboost_options import infinite_score_message
 from std.math import exp, floor, fma, isfinite, log, log2, sqrt
 from std.memory import bitcast
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.float_text import numpy_float32_str, schema_float_repr
 from core.host_halving import host_halving_fold
 from core.host_parallel import (
     host_nested_units,
@@ -5823,12 +5824,12 @@ def _hex_fixed(v: UInt64, digits: Int) -> String:
 
 def gbdt_f32_token(v: Float32) -> String:
     """`f32_token` (`model_text.mojo:303-307`)."""
-    return String(v) + "/" + _hex_fixed(UInt64(bitcast[DType.uint32](v)), 8)
+    return numpy_float32_str(v) + "/" + _hex_fixed(UInt64(bitcast[DType.uint32](v)), 8)
 
 
 def gbdt_f64_token(v: Float64) -> String:
     """`f64_token` (`model_text.mojo:310-312`)."""
-    return String(v) + "/" + _hex_fixed(bitcast[DType.uint64](v), 16)
+    return schema_float_repr(v) + "/" + _hex_fixed(bitcast[DType.uint64](v), 16)
 
 
 def _nan_token(treatment: Int) raises -> String:
@@ -5852,8 +5853,8 @@ def gbdt_host_model_text(m: GbdtHostModel) raises -> String:
     var out = String("")
     out += "# mojolearn model. One record per line, keyword first.\n"
     out += "# Every float is <decimal>/<IEEE-754 bits in hex>; the BITS are\n"
-    out += "# what is loaded, because this toolchain's decimal formatter\n"
-    out += "# loses one ULP on ~0.46% of float32 values (measured).\n"
+    out += "# what is loaded; the decimal is the shortest that names the\n"
+    out += "# same value, for a person to read.\n"
     out += "# Format and CTR seam: gbdt/models/model_text.mojo.\n"
     out += String("format ") + String("mojolearn-model") + " " + String(2) + "\n"
     out += (

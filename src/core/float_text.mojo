@@ -7,8 +7,14 @@ A module that writes or reads a number this way (core/member_schema_text.mojo, w
 importers find them where they were; the forms test's stand-in library's record of a call) imports this leaf and
 compiles none of the schema's types. Pure functions, no state.
 
-Cost: once per refusal text, numeric string or recorded number; never per row. Serial by nature.
+THE ONE READER of a float64's text is here too (`decimal_read`, `decimal_float64`; lane w1182): a text that feeds a
+computation, a saved file or a digest is read by it, never by the runtime's `atof` or the C library's `strtod`, and
+written by the writers here, never by `String(x)`: the same bits and the same digits on every machine.
+
+Cost: a value of a middle size is a few 128-bit integer steps each way; one with more than 19 digits, or beyond some
+1e-9 .. 1e41, is exact arithmetic on lists of limbs. Serial by nature.
 """
+from std.bit import bit_width
 from std.memory import bitcast
 
 
@@ -262,8 +268,74 @@ def _exact_binary64(var d: List[UInt64], ndigits: Int, exp10: Int) -> Float64:
     return bitcast[DType.float64](bits)
 
 
+# ---- THE SHORT WAY (lane w1182): the same exact conversions in one 128-bit integer, for a decimal of at most 19 digits
+# whose power of ten is within 10**-27 .. 10**27 (5**27 < 2**63). Nothing is estimated, so nothing is asked again: the
+# value is held whole, w 5**e 2**e or w / 5**e / 2**e with its remainder, and rounded once, half to even (W. D. Clinger,
+# "How to Read Floating Point Numbers Accurately", PLDI 1990: the exact integer algorithm; the shortest digits are the
+# free-format printing of G. L. Steele and J. L. White, "How to Print Floating-Point Numbers Accurately", PLDI 1990).
+# Every other decimal goes the long way above. No table, no float operation, no allocation.
+comptime _FIVE_MOST = 27
+
+
+def _pow5(n: Int) -> UInt64:
+    var p = UInt64(1)
+    for _ in range(n):  # small-loop(at most 27 factors)
+        p = p * UInt64(5)
+    return p
+
+
+def _width128(p: UInt128) -> Int:
+    """The bits of p (0 for 0)."""
+    var high = (p >> UInt128(64)).cast[DType.uint64]()
+    if high != UInt64(0):
+        return 64 + Int(bit_width(high))
+    return Int(bit_width(p.cast[DType.uint64]()))
+
+
+def _rounded_binary64(p: UInt128, exp2: Int, more: Bool) -> Float64:
+    """The binary64 nearest to (p + a rest) * 2**exp2, ties to even, p > 0; `more`: the rest is above 0 (and below 1), for
+    a p of 64 bits or more. The value is a normal one (the caller's range)."""
+    var width = _width128(p)
+    var e = exp2
+    var q: UInt64
+    if width <= 53:
+        q = p.cast[DType.uint64]() << UInt64(53 - width)
+        e -= 53 - width
+    else:
+        var shift = width - 53
+        var kept = p >> UInt128(shift)
+        var rest = p - (kept << UInt128(shift))
+        var half = UInt128(1) << UInt128(shift - 1)
+        q = kept.cast[DType.uint64]()
+        e += shift
+        if rest > half or (rest == half and (more or (q & UInt64(1)) == UInt64(1))):
+            q += UInt64(1)
+            if q == _TWO_53:
+                q = _HIDDEN_BIT
+                e += 1
+    return bitcast[DType.float64]((UInt64(e + 1075) << UInt64(52)) | (q - _HIDDEN_BIT))
+
+
+def _short_binary64(w: UInt64, exp10: Int) -> Float64:
+    """The binary64 nearest to w * 10**exp10, ties to even: w > 0, exp10 within -27 .. 27."""
+    var wide = w.cast[DType.uint128]()
+    if exp10 >= 0:
+        return _rounded_binary64(wide * _pow5(exp10).cast[DType.uint128](), exp10, False)
+    # w shifted to 127 bits over 5**k < 2**63: a quotient of at least 64 bits, so its rest decides ties alone
+    var up = 127 - Int(bit_width(w))
+    var num = wide << UInt128(up)
+    var den = _pow5(-exp10).cast[DType.uint128]()
+    var q = num // den
+    return _rounded_binary64(q, exp10 - up, q * den != num)
+
+
 def _decimal_binary64(digits: List[UInt8], first: Int, count: Int, exp10: Int) -> Float64:
     """The binary64 nearest to the integer of digits[first:first+count] (values 0..9) times 10**exp10."""
+    if count <= 19 and exp10 >= -_FIVE_MOST and exp10 <= _FIVE_MOST:
+        var w = UInt64(0)
+        for i in range(first, first + count):  # small-loop(at most nineteen digits)
+            w = w * UInt64(10) + UInt64(Int(digits[i]))
+        return _short_binary64(w, exp10) if w != UInt64(0) else Float64(0.0)
     var d = List[UInt64]()
     var k = first
     var end = first + count
@@ -278,6 +350,116 @@ def _decimal_binary64(digits: List[UInt8], first: Int, count: Int, exp10: Int) -
         _big_add_small(d, chunk)
         k += take
     return _exact_binary64(d^, count, exp10)
+
+
+def _is_number_digit(b: UInt8) -> Bool:
+    return b >= 48 and b <= 57
+
+
+def _spells(src: Span[UInt8, _], first: Int, last: Int, word: String) -> Bool:
+    """Whether bytes first .. last are `word` (lower case letters), in any case."""
+    var want = word.as_bytes()
+    if last - first != len(want):
+        return False
+    for i in range(len(want)):  # small-loop(the letters of one word)
+        if (src[first + i] | UInt8(32)) != want[i]:
+            return False
+    return True
+
+
+def decimal_read(src: Span[UInt8, _], mut number: Float64, underscores: Bool = False) -> Bool:
+    """The float64 the bytes `src` spell, into `number`, correctly rounded (nearest, ties to even; `_decimal_binary64`):
+    spaces around it, a sign, then inf, infinity or nan in any case, or digits with an optional point and an optional
+    exponent, at least one digit before the exponent. `underscores`: single ones between two digits too, as Python's
+    float() takes them. False, and `number` as it was, for anything else."""
+    var first = 0
+    var last = len(src)
+    while first < last and (src[first] == 32 or (src[first] >= 9 and src[first] <= 13)):  # small-loop(the leading spaces)
+        first += 1
+    while last > first and (src[last - 1] == 32 or (src[last - 1] >= 9 and src[last - 1] <= 13)):  # small-loop(the trailing)
+        last -= 1
+    var negative = False
+    if first < last and (src[first] == 43 or src[first] == 45):
+        negative = src[first] == 45
+        first += 1
+    if first == last:
+        return False
+    if _spells(src, first, last, String("inf")) or _spells(src, first, last, String("infinity")):
+        number = -schema_infinity() if negative else schema_infinity()
+        return True
+    if _spells(src, first, last, String("nan")):
+        # the one float64 NaN word, a bitcast constant: a computed one is the hardware's (x86-64: the sign bit set)
+        number = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+        return True
+    var seen = 0  # the mantissa's digits, and those from the first that is not 0
+    var count = 0
+    var w = UInt64(0)  # the first nineteen of the latter
+    var after = 0  # the digits behind the point
+    var point = False
+    var at = first
+    while at < last:  # small-loop(the characters of one number)
+        var b = src[at]
+        if _is_number_digit(b):
+            seen += 1
+            after += 1 if point else 0
+            if count > 0 or b != 48:
+                count += 1
+                if count <= 19:
+                    w = w * UInt64(10) + UInt64(Int(b) - 48)
+        elif b == 46 and not point:
+            point = True
+        elif b == 95 and underscores:
+            if at == first or not _is_number_digit(src[at - 1]) or at + 1 >= last or not _is_number_digit(src[at + 1]):
+                return False
+        else:
+            break
+        at += 1
+    if seen == 0:
+        return False
+    var end = at
+    var exponent = 0
+    if at < last:
+        if (src[at] | UInt8(32)) != 101:  # "e"
+            return False
+        at += 1
+        var below = False
+        if at < last and (src[at] == 43 or src[at] == 45):
+            below = src[at] == 45
+            at += 1
+        if at >= last:
+            return False
+        var start = at
+        while at < last:  # small-loop(the exponent's digits)
+            var b = src[at]
+            if _is_number_digit(b):
+                if exponent < 100000000:  # past this every value is 0 or an infinity; the Int stays exact
+                    exponent = exponent * 10 + Int(b) - 48
+            elif not (b == 95 and underscores and at > start and _is_number_digit(src[at - 1]) and at + 1 < last
+                      and _is_number_digit(src[at + 1])):
+                return False
+            at += 1
+        if below:
+            exponent = -exponent
+    var exp10 = exponent - after
+    var magnitude = Float64(0.0)
+    if count > 0 and count <= 19 and exp10 >= -_FIVE_MOST and exp10 <= _FIVE_MOST:
+        magnitude = _short_binary64(w, exp10)
+    elif count > 0:
+        var digits = List[UInt8](capacity=count)
+        for i in range(first, end):  # small-loop(the characters of one number)
+            if _is_number_digit(src[i]) and (len(digits) > 0 or src[i] != 48):
+                digits.append(src[i] - 48)
+        magnitude = _decimal_binary64(digits, 0, len(digits), exp10)
+    number = -magnitude if negative else magnitude
+    return True
+
+
+def decimal_float64(text: String) raises -> Float64:
+    """The float64 `text` spells (`decimal_read`); refused in Python's words when it spells none."""
+    var number = Float64(0.0)
+    if not decimal_read(text.as_bytes(), number):
+        raise Error("ValueError: could not convert string to float: '" + text + "'")
+    return number
 
 
 def _same_bits(a: Float64, b: Float64) -> Bool:
@@ -333,12 +515,102 @@ def _reads_back[SINGLE: Bool](digits: List[UInt8], unit: Int, magnitude: Float64
         return _same_bits(back, magnitude)
 
 
+def _scaled_floor(m: UInt64, exp2: Int, p: Int, mut rest: Int) -> UInt64:
+    """floor(m * 2**exp2 * 10**p), below 10**18, and what is left of it: -2 nothing, else -1, 0 or 1 as it is below, at or
+    above one half. p within -27 .. 27, m below 2**53."""
+    var num = m.cast[DType.uint128]()
+    var den = UInt128(1)
+    if p >= 0:
+        num = num * _pow5(p).cast[DType.uint128]()
+    else:
+        den = _pow5(-p).cast[DType.uint128]()
+    var shift = exp2 + p
+    if shift >= 0:
+        num = num << UInt128(shift)
+    elif p >= 0:  # (a power of two alone: no division)
+        var whole = num >> UInt128(-shift)
+        var left = num - (whole << UInt128(-shift))
+        var half = UInt128(1) << UInt128(-shift - 1)
+        rest = -2 if left == UInt128(0) else (-1 if left < half else (0 if left == half else 1))
+        return whole.cast[DType.uint64]()
+    else:
+        den = den << UInt128(-shift)
+    var floor = num // den
+    var left = num - floor * den
+    var twice = left << UInt128(1)
+    rest = -2 if left == UInt128(0) else (-1 if twice < den else (0 if twice == den else 1))
+    return floor.cast[DType.uint64]()
+
+
+def _short_names[SINGLE: Bool](w: UInt64, exp10: Int, magnitude: Float64) -> Bool:
+    """`_reads_back` of the decimal w * 10**exp10."""
+    var back = _short_binary64(w, exp10)
+    comptime if SINGLE:
+        return back.cast[DType.float32]() == magnitude.cast[DType.float32]()
+    else:
+        return _same_bits(back, magnitude)
+
+
+def _short_digits[SINGLE: Bool](magnitude: Float64, mut decpt: Int, mut digits: List[UInt8]) -> Bool:
+    """`_shortest_digits` the short way, for a normal value of a middle size (some 1e-9 to 1e41); False, and nothing
+    written, for any other. The first digit count tried is 15 (a float32: 6), at which two decimals never name one value:
+    a shorter decimal that names it is this one with its trailing zeros, so it is found here too."""
+    var bits = bitcast[DType.uint64](magnitude)
+    var biased = Int((bits >> UInt64(52)) & UInt64(0x7FF))
+    if biased == 0:
+        return False
+    var m = (bits & (_HIDDEN_BIT - UInt64(1))) | _HIDDEN_BIT
+    var exp2 = biased - 1075
+    var fewest = 6 if SINGLE else 15
+    var most = 9 if SINGLE else 17
+    # 10**(point - 1) <= magnitude < 10**point: from the exponent (1233 / 4096 is log10(2)), at most one off
+    var point = (((exp2 + 52) * 1233) >> 12) + 1
+    if point < most - _FIVE_MOST + 1 or point > fewest + _FIVE_MOST - 1:
+        return False
+    var end = UInt64(1)
+    for _ in range(fewest):  # small-loop(at most fifteen factors)
+        end = end * UInt64(10)
+    var rest = 0
+    var low = _scaled_floor(m, exp2, fewest - point, rest)
+    if low >= end:
+        point += 1
+    elif low < end // UInt64(10):
+        point -= 1
+    for k in range(fewest, most + 1):  # small-loop(at most four digit counts of one float)
+        low = _scaled_floor(m, exp2, k - point, rest)
+        var chosen = low
+        if rest != -2:  # (else the value has only k digits: it is its own shortest form)
+            var low_ok = _short_names[SINGLE](low, point - k, magnitude)
+            var high_ok = _short_names[SINGLE](low + UInt64(1), point - k, magnitude)
+            if not low_ok and not high_ok:
+                end = end * UInt64(10)
+                continue
+            if high_ok and (not low_ok or rest > 0 or (rest == 0 and (low & UInt64(1)) == UInt64(1))):
+                chosen = low + UInt64(1)
+        decpt = point + 1 if chosen == end else point  # (99..9 + 1: one more digit before the point)
+        while chosen % UInt64(10) == UInt64(0):  # small-loop(the trailing zeros of one float)
+            chosen = chosen // UInt64(10)
+        var turned = List[UInt8](capacity=18)
+        while chosen != UInt64(0):  # small-loop(at most 17 digits)
+            turned.append(UInt8(Int(chosen % UInt64(10))))
+            chosen = chosen // UInt64(10)
+        digits = List[UInt8](capacity=18)
+        for i in range(len(turned) - 1, -1, -1):  # small-loop(at most 17 digits)
+            digits.append(turned[i])
+        return True
+    return False
+
+
 def _shortest_digits[SINGLE: Bool = False](magnitude: Float64, mut decpt: Int) -> List[UInt8]:
     """The shortest decimal digits that read back (correctly rounded) as `magnitude`, and of those the nearest to it
     (CPython's repr, David Gay's mode 0), no trailing zero; value 0.DIGITS * 10**decpt. For k = 1 .. 17 significant
     digits the two candidates are the k-digit truncation of the exact value and the next k-digit number above it;
     each is converted back exactly. The first k with a candidate that converts back wins; when both do, the nearer
-    (a tie: the even one). Seventeen digits always read back, so the loop always ends with a result."""
+    (a tie: the even one). Seventeen digits always read back, so the loop always ends with a result. A value of a middle
+    size takes the short way to the same digits (`_short_digits`)."""
+    var short = List[UInt8]()
+    if _short_digits[SINGLE](magnitude, decpt, short):
+        return short^
     var exact = _float_exact_digits(magnitude, decpt)
     var chosen = List[UInt8]()
     for k in range(1, 18):  # small-loop(at most 17 digit counts of one float)

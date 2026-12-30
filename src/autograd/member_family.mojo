@@ -69,7 +69,7 @@ CARE: a line is found by one pass over the family's table, once per node per ses
 shapes and set of parameters. A recorded call of a ruled method pays one attribute read per attribute its rule names (one call of the
 library, of the attribute's size), for `matrix` one call of the estimator on d + 1 rows, and nothing when no gradient is asked.
 State: none. Unsafe memory operations: none."""
-from std.collections.string import atof
+from core.float_text import decimal_float64
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_constants_of, RULE_EQ, RULE_GT, RULE_LT
 from autograd.function_rule_scaled import scaled_by_columns
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close
@@ -529,7 +529,7 @@ def _quadratic(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: 
     var pulled = r.backward.matmul(off, precision)
     var column = r.backward.reshape(g, [n, 1])
     var weighted = r.backward.mul(pulled, column)
-    var back = r.backward.scale(weighted, Float32(2.0 * atof(factor)))
+    var back = r.backward.scale(weighted, Float32(2.0 * decimal_float64(factor)))
     r.give(x, back)
     return True
 
