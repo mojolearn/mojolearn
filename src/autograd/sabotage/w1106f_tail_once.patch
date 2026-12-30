@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
+--- a/autograd/function_rules_samples.mojo
++++ b/autograd/function_rules_samples.mojo
+@@ -209,3 +209,3 @@
+     var tail = s.special(law, args)
+-    return s.p.scale(tail, Float32(2)) if side != "greater" and side != "less" else tail
++    return tail  # SABOTAGE w1106f-tail-once (lane w1106f): one tail for two
+

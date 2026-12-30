@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
+--- a/autograd/function_rules_samples.mojo
++++ b/autograd/function_rules_samples.mojo
+@@ -461,3 +461,3 @@
+         var second = s.p.scale(total, Float32(0.5 / ((n - 1.0) * (n - 2.0))))
+-        var y = s.p.sub(first, second)
++        var y = s.p.add(first, second)  # SABOTAGE w1106f-transform-unsquared (lane w1106f): the second term's other sign
+         for j in range(k):  # small-loop(the samples: another one does not move this one's transform)

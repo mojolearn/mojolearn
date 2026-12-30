@@ -41,6 +41,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rules_expr import rule_row
 from autograd.function_rules_maps import _counting, _index
+from autograd.function_rules_matrix_laws import _beside
 from autograd.program import same_shape
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT
 
@@ -303,7 +304,7 @@ def _frechet(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if a < 0 or e < 0 or s.p.rank(a) < 2 or not same_shape(s.p.shapes[a], s.p.shapes[e]):
         return -1
     if call.output == 0 and call.truth("compute_expm", True):
-        return _expm(s, a)
+        return _beside(s, _expm(s, a))  # (e^A does not move with E: its gradient there is 0, and said to be)
     if call.output > 1:
         return -1
     var none = s.p.full(s.p.dims(a), Float32(0))
@@ -586,7 +587,7 @@ def _qr_times(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.truth("pivoting", False) or s.p.dim(a, 0) < s.p.dim(a, 1):
         return -1
     if call.output == 1:
-        return _qr(s, a, 1)
+        return _beside(s, _qr(s, a, 1))  # (R does not move with c)
     var q = _qr(s, a, 0)
     var k = s.p.dim(q, 1)
     if call.text("mode", String("right")) == "right":

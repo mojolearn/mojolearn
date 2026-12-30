@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_matrix_laws.mojo b/autograd/function_rules_matrix_laws.mojo
+--- a/autograd/function_rules_matrix_laws.mojo
++++ b/autograd/function_rules_matrix_laws.mojo
+@@ -200,3 +200,3 @@
+     if student and df - df == 0.0:
+-        logs = s.formula(String("-0.5*(f+d)*log1p(q/f)-0.5*v"), [String("q"), String("v"), String("f"), String("d")],
++        logs = s.formula(String("-0.5*f*log1p(q/f)-0.5*v"), [String("q"), String("v"), String("f"), String("d")],  # SABOTAGE w1106f-heavy-tail-lost (lane w1106f)
+                          [distance, volume, s.constant(df), s.constant(Float64(d))])

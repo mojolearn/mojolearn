@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_stated.mojo b/autograd/member_rules_stated.mojo
+--- a/autograd/member_rules_stated.mojo
++++ b/autograd/member_rules_stated.mojo
+@@ -201,3 +201,3 @@
+     var apart = s.p.reshape(differ, [d, c])
+-    var same = s.hold(s.p.compare(RULE_EQ, apart, s.p.number(apart, Float32(0))))
++    var same = s.hold(s.p.sub(s.p.number(apart, Float32(1)), s.p.compare(RULE_EQ, apart, s.p.number(apart, Float32(0)))))  # SABOTAGE w1106f-columns-exchanged (lane w1106f)
+     # (a column with a missing value equals none: 0 / 0, which the guard refuses)

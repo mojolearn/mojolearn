@@ -26,6 +26,7 @@ memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LE, RULE_LT, RULE_NE
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rules_expr import rule_row
+from checks.numerics import identical_mul64
 
 comptime CHOICES_FIRST = 21200
 
@@ -40,6 +41,8 @@ conformal.split_conformal_interval
 
 comptime _MOST_VALUES = 67108864
 comptime _MOST_PLACES = 256
+#: float32 holds every whole number up to here: the most scenarios whose places in order are read as numbers
+comptime _MOST_PLACED = 16777216
 
 
 def fn_choices_find(name: String) raises -> Int:
@@ -197,9 +200,9 @@ def _tail(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     var n = s.p.dim(pnl, 0)
     var m = 1 if s.p.rank(pnl) == 1 else s.p.dim(pnl, 1)
-    # mcrisk/risk.mojo `mc_tail_count`, the same float64 statement
-    var k = max(Int(Float64(n) * (1.0 - call.real("confidence", 0.99)) + 1e-9), 1)
-    if k > n:
+    # mcrisk/risk.mojo `mc_tail_count`, the same float64 statement (its product rounded before the sum on every column)
+    var k = max(Int(identical_mul64(Float64(n), 1.0 - call.real("confidence", 0.99)) + 1e-9), 1)
+    if k > n or n > _MOST_PLACED:
         return -1
     var ordered = s.sorted(s.p.transpose(s.p.reshape(pnl, [n, m])))  # (m, n), ascending
     var last = s.p.narrow(ordered, 1, k - 1, 1)
@@ -366,6 +369,8 @@ def _interval(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var k = Int(product)
         if Float64(k) < product:
             k += 1
+        if k > m and not call.truth("allow_infinite_bounds", False):
+            k = m  # (more coverage than the rows certify: the largest residual, `order_stat`'s clip)
         if k < 1 or k > m:
             return -1
         half.append(s.p.reshape(s.p.narrow(ordered, 1, k - 1, 1), [1, 1, 1]))

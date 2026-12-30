@@ -639,6 +639,12 @@ def _from_exp(mut s: RuleStatement, r: Int, u: Int) raises -> Int:
     return _rigid(s, _matrix_of(s, _of_rotvec(s, r)), _screwed(s, r, u, False))
 
 
+def _turned_back(mut s: RuleStatement, m: Int) raises -> Int:
+    """The inverse transform: R', -R' t."""
+    var turned = s.p.transpose(_turn_of(s, m))
+    return _rigid(s, turned, s.p.scale(_apply(s, turned, _move_of(s, m), False), Float32(-1)))
+
+
 def _transforms(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     if call.output != 0 and name != "as_components":
         return -1
@@ -690,12 +696,16 @@ def _transforms(call: RuleCall, mut s: RuleStatement, name: String) raises -> In
         var other = s.arg(String("other"))
         return -1 if other < 0 else s.p.matmul(m, other)
     if name == "inv":
-        var turned = s.p.transpose(_turn_of(s, m))
-        return _rigid(s, turned, s.p.scale(_apply(s, turned, _move_of(s, m), False), Float32(-1)))
+        return _turned_back(s, m)
     if name == "power":
+        # (the function's own cases, astro/rotation_body.mojo RT_RIGID_POWER: the identity, the transform itself, its inverse)
         var n = call.real("n", 1.0)
-        if n == 0.0 or n == 1.0 or n == -1.0:
-            return -1
+        if n == 0.0:
+            return s.p.scale(m, Float32(0))
+        if n == 1.0:
+            return s.p.add(m, s.p.number(m, Float32(0)))
+        if n == -1.0:
+            return _turned_back(s, m)
         var e = _exp_of(s, m)
         return _from_exp(s, s.p.scale(e[0], Float32(n)), s.p.scale(e[1], Float32(n)))
     if name == "apply":

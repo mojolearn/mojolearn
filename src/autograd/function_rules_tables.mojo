@@ -15,7 +15,7 @@ statement each (autograd/function_rule_state.mojo), after scikit-learn's and Sci
   cluster.hierarchy.single, complete, linkage of these two   each height is ONE of the distances given: the merges are constant
                                      the other methods and spatial's rectangles: autograd/function_rules_merges.mojo
   preprocessing.robust_scale         (x - median) / (q3 - q1) by column
-  mcrisk.stress_test, conformal.regression_mean_width_score, utils.safe_sqr   a product, a mean of |hi - lo|, a square
+  mcrisk.stress_test, conformal.regression_mean_width_score, utils.safe_sqr   a product, a mean of hi - lo, a square
   pde.heat (periodic, 'explicit' or 'jacobi'), pde.spectral_heat, pde.spectral_poisson   linear maps equal to their own
                                      transpose: the gradient is the same call of G (function_rule_state.mojo `_pull_call`)
 
@@ -109,10 +109,13 @@ def fn_tables_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         if positions < 0 or scenarios < 0 or s.p.rank(positions) != 1 or s.p.rank(scenarios) != 2:
             return -1
         return s.p.line(s.p.matmul(scenarios, s.p.reshape(positions, [s.p.dim(positions, 0), 1])))
-    var intervals = s.arg(String("y_intervals"))  # (rows, 2, levels)
+    var intervals = s.arg(String("y_intervals"))  # (rows, 2, levels), or (rows, 2) of one level
+    if intervals >= 0 and s.p.rank(intervals) == 2:
+        intervals = s.p.reshape(intervals, [s.p.dim(intervals, 0), s.p.dim(intervals, 1), 1])
     if intervals < 0 or s.p.rank(intervals) != 3 or s.p.dim(intervals, 1) != 2:
         return -1
-    var width = s.p.abs(s.p.sub(s.p.narrow(intervals, 1, 1, 1), s.p.narrow(intervals, 1, 0, 1)))
+    # (hi - lo as conformal/words.mojo `cw_width_chunk` adds it: a crossed interval's width is below 0, not turned)
+    var width = s.p.sub(s.p.narrow(intervals, 1, 1, 1), s.p.narrow(intervals, 1, 0, 1))
     return s.p.line(s.mean(width, [0]))
 
 
@@ -248,7 +251,9 @@ def _clusters(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var spread = s.p.div(s.p.matmul(same, far), sizes)
     var gaps = _distances(s, middles, middles)
     var both = s.p.add(spread, s.p.transpose(spread))
-    var ratios = s.formula(String("where(gt(g,0),t/where(gt(g,0),g,1),0)"), [String("t"), String("g")], [both, gaps])
+    # (a cluster beside itself is left out by its label: two rows' sums of one cluster need not have one last bit)
+    var ratios = s.formula(String("where(gt(g,0)*(1-e),t/where(gt(g,0),g,1),0)"), [String("t"), String("g"), String("e")],
+                           [both, gaps, same])
     var worst = s.p.largest(ratios, [1])
     var total = s.total(s.p.div(worst, sizes))
     return s.p.div(total, classes)

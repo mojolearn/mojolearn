@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
+--- a/autograd/member_rules_answers.mojo
++++ b/autograd/member_rules_answers.mojo
+@@ -190,3 +190,3 @@
+     var below = s.p.mul(made, s.hold(s.p.compare(RULE_GT, down, none)))
+-    return s.p.join([above, s.p.scale(below, Float32(-1))], 1)
++    return s.p.join([above, s.p.scale(below, Float32(1))], 1)  # SABOTAGE w1106f-negative-codes-lost (lane w1106f)
+

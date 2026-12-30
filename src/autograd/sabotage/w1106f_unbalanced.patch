@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_matrices.mojo b/autograd/function_rules_matrices.mojo
+--- a/autograd/function_rules_matrices.mojo
++++ b/autograd/function_rules_matrices.mojo
+@@ -666,3 +666,3 @@
+     var over = s.hold(_inverse(s, t))
+-    return s.p.matmul(s.p.matmul(over, a), t)
++    return s.p.scale(a, Float32(1)) if over >= 0 else -1  # SABOTAGE w1106f-unbalanced (lane w1106f): the matrix itself
+

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_systems.mojo b/autograd/function_rules_systems.mojo
+--- a/autograd/function_rules_systems.mojo
++++ b/autograd/function_rules_systems.mojo
+@@ -359,3 +359,3 @@
+         if name == "system_series":
+-            parts[0] = _side_by_side(s, a, s.p.matmul(b, c2), low, a2)
++            parts[0] = _side_by_side(s, a, s.p.scale(s.p.matmul(b, c2), Float32(0)), low, a2)  # SABOTAGE w1106f-series-uncoupled (lane w1106f)
+             parts[1] = s.p.join([s.p.matmul(b, d2), b2], 0)

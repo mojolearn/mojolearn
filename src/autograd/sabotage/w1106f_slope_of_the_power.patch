@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
+--- a/autograd/function_rules_samples.mojo
++++ b/autograd/function_rules_samples.mojo
+@@ -1353,3 +1353,3 @@
+     if not johnson:
+-        return s.formula(String("L=log(x);0.5*L*L*hyp1f1(2,3,l*L)"), [String("x"), String("l")], [x, lam])
++        return s.formula(String("L=log(x);0.3333333333333333*L*L*hyp1f1(2,3,l*L)"), [String("x"), String("l")], [x, lam])  # SABOTAGE w1106f-slope-of-the-power (lane w1106f)
+     return s.formula(String("L=log1p(abs(x));P=where(ge(x,0),l,2-l);0.5*L*L*hyp1f1(2,3,P*L)"), [String("x"), String("l")], [x, lam])

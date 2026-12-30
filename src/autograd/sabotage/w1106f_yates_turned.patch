@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_samples.mojo b/autograd/function_rules_samples.mojo
+--- a/autograd/function_rules_samples.mojo
++++ b/autograd/function_rules_samples.mojo
+@@ -684,3 +684,3 @@
+             # Yates: each count up to 1/2 towards the expected one
+-            observed = s.formula(String("D=e-o;o+where(lt(abs(D),0.5),D,0.5*sign(D))"), [String("o"), String("e")],
++            observed = s.formula(String("D=e-o;o-where(lt(abs(D),0.5),D,0.5*sign(D))"), [String("o"), String("e")],  # SABOTAGE w1106f-yates-turned (lane w1106f)
+                                  [observed, expected])

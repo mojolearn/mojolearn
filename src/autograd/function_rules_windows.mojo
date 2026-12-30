@@ -263,6 +263,8 @@ def _whole(call: RuleCall, mut s: RuleStatement, name: String, x: Int) raises ->
         return -1
     if name != "median":
         return _extreme_of(s, table, name == "maximum")
+    if count > _MOST_ELEMENTS:
+        return -1  # (a place in the order is a float32 number)
     var ordered = s.sorted(s.hold(table))
     var high = _mean_of_equal(s, table, s.p.narrow(ordered, 1, count // 2, 1))
     if count % 2 == 1:

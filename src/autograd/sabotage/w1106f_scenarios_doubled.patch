@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_tables.mojo b/autograd/function_rules_tables.mojo
+--- a/autograd/function_rules_tables.mojo
++++ b/autograd/function_rules_tables.mojo
+@@ -110,3 +110,3 @@
+             return -1
+-        return s.p.line(s.p.matmul(scenarios, s.p.reshape(positions, [s.p.dim(positions, 0), 1])))
++        return s.p.scale(s.p.line(s.p.matmul(scenarios, s.p.reshape(positions, [s.p.dim(positions, 0), 1]))), Float32(2))  # SABOTAGE w1106f-scenarios-doubled (lane w1106f)
+     var intervals = s.arg(String("y_intervals"))  # (rows, 2, levels), or (rows, 2) of one level

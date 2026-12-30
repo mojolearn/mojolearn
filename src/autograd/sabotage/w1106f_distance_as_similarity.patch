@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_choices.mojo b/autograd/function_rules_choices.mojo
+--- a/autograd/function_rules_choices.mojo
++++ b/autograd/function_rules_choices.mojo
+@@ -287,3 +287,3 @@
+                           [s.p.sum(s.least_of(a, b), [2]), s.p.sum(s.most_of(a, b), [2])])
+-    return share if call.name == "minmax_similarity" else s.p.scale(share, Float32(-1))  # (1 less it: the slope is the same)
++    return share  # SABOTAGE w1106f-distance-as-similarity (lane w1106f): a distance rises with the similarity
+

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_matrix_laws.mojo b/autograd/function_rules_matrix_laws.mojo
+--- a/autograd/function_rules_matrix_laws.mojo
++++ b/autograd/function_rules_matrix_laws.mojo
+@@ -309,3 +309,3 @@
+         if not inverted:
+-            return s.p.scale(s.p.add(squares, pairs), Float32(df))
++            return s.p.scale(squares, Float32(df))  # SABOTAGE w1106f-spread-by-the-square (lane w1106f): without S_ii S_jj
+         var under = (df - size) * (df - size - 1.0) * (df - size - 1.0) * (df - size - 3.0)

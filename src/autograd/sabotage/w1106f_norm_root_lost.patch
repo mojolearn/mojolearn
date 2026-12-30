@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_merges.mojo b/autograd/function_rules_merges.mojo
+--- a/autograd/function_rules_merges.mojo
++++ b/autograd/function_rules_merges.mojo
+@@ -155,3 +155,3 @@
+     var total = s.p.sum(powers, axis)
+-    return s.formula(String("where(gt(g,0),exp(log(where(gt(g,0),g,1))/p),0)"), names, [total, order])
++    return total  # SABOTAGE w1106f-norm-root-lost (lane w1106f): the sum of the powers, not its root
+

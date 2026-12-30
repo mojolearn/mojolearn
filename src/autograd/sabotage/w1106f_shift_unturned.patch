@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
+--- a/autograd/function_rules_rotations.mojo
++++ b/autograd/function_rules_rotations.mojo
+@@ -644,3 +644,3 @@
+     var turned = s.p.transpose(_turn_of(s, m))
+-    return _rigid(s, turned, s.p.scale(_apply(s, turned, _move_of(s, m), False), Float32(-1)))
++    return _rigid(s, turned, s.p.scale(_apply(s, turned, _move_of(s, m), True), Float32(-1)))  # SABOTAGE w1106f-shift-unturned (lane w1106f): -R t
+

@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
+--- a/autograd/member_rules_answers.mojo
++++ b/autograd/member_rules_answers.mojo
+@@ -218,3 +218,3 @@
+     else:
+-        slope = s.formula(String("Q=1-y; where(gt(Q,0),-Q*log(where(gt(Q,0),Q,1)),0)"), [String("y")], [s.answer])
++        slope = s.formula(String("Q=1-y; where(gt(Q,0),Q*log(where(gt(Q,0),Q,1)),0)"), [String("y")], [s.answer])  # SABOTAGE w1106f-incidence-as-survival (lane w1106f)
+     return s.along(s.answer, eta, slope)

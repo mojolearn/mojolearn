@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_windows.mojo b/autograd/function_rules_windows.mojo
+--- a/autograd/function_rules_windows.mojo
++++ b/autograd/function_rules_windows.mojo
+@@ -249,3 +249,3 @@
+     var ordered = s.sorted(s.hold(table))
+-    var picked = s.p.narrow(ordered, 1, rank, 1)
++    var picked = s.p.narrow(ordered, 1, width - 1 - rank, 1)  # SABOTAGE w1106f-rank-turned (lane w1106f): the rank from the greatest
+     return s.p.reshape(_mean_of_equal(s, table, picked), s.p.dims(x))

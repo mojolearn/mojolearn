@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_answers.mojo b/autograd/member_rules_answers.mojo
+--- a/autograd/member_rules_answers.mojo
++++ b/autograd/member_rules_answers.mojo
+@@ -162,3 +162,3 @@
+     if word == "spread":
+-        var apart = s.p.sub(x, s.others[1])
++        var apart = s.p.sub(s.p.scale(x, Float32(0)), s.others[1])  # SABOTAGE w1106f-spread-unmoved (lane w1106f)
+         var square = s.p.sum(s.p.mul(s.p.matmul(apart, s.others[0]), apart), [1])

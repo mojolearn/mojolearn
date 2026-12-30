@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_rotations.mojo b/autograd/function_rules_rotations.mojo
+--- a/autograd/function_rules_rotations.mojo
++++ b/autograd/function_rules_rotations.mojo
+@@ -547,3 +547,3 @@
+     var half_difference = _angle(s, d, c)
+-    var head = s.p.sub(half_sum, half_difference)
++    var head = s.p.add(half_sum, half_difference)  # SABOTAGE w1106f-angles-exchanged (lane w1106f): the sum for the difference
+     var tail = s.p.scale(s.p.add(half_sum, half_difference), tail_sign)
