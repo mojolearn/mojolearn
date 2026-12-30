@@ -7988,7 +7988,10 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     var classifier = slot[].kind == META_ADA_CLASSIFIER
     var n = call[].x.rows
     var d = call[].x.cols
-    var x = call[].x.data
+    # (lane w1132b) X in a hand-off slot: its word, which the session's one upload, the rounds' members and their predictions
+    # read; the column-major copy of a host X and its staging are for host rows alone
+    var there = member_is_handoff(call[].x)
+    var x = member_x_word(call[].x)
     var y = call[].y.data
     var k = call[].classes if classifier else 0
     if classifier and k < 2:
@@ -8029,16 +8032,16 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     if native:
         forest = entry_ref_gil_free(base.route.entry)
         caps = xf_caps(forest)
-        if classifier:
+        if classifier and not there:
             # `_colmajor`: the transpose the session uploads and the fit without a session reads.
             slot[].ada_xcm = List[Float32](length=n * d, fill=0.0)
             _ = xt_transpose_f32(glue, x, Int(slot[].ada_xcm.unsafe_ptr()), n, d)
         if (caps & XF_CAP_SESSION) != 0:
-            var source = Int(slot[].ada_xcm.unsafe_ptr()) if classifier else x
+            var source = Int(slot[].ada_xcm.unsafe_ptr()) if classifier and not there else x
             var share = words[META_ADA_SHARE] != 0.0
             slot[].ada_forest = forest
             try:
-                slot[].ada_session = xf_session_open(forest, source, n, d, not classifier, share)
+                slot[].ada_session = xf_session_open(forest, source, n, d, not classifier or there, share)
             except error:
                 _ada_close_session(slot)  # the column-major X made above (audit-p3-e0b: freed on every path)
                 if TREES_NONFINITE in String(error):
@@ -8072,7 +8075,7 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
         # what `_column_major` writes): no value change. A thin X needs no copy on either path; the ET layout (an
         # extra-trees base, a random-splitter tree: params[1] != 0) reads rows. Dropped with the session's source by
         # `_ada_close_session` (below on every path, FREE, the next fit).
-        if classifier and base.params[1] == 0.0 and n > 1 and d > 1:
+        if classifier and not there and base.params[1] == 0.0 and n > 1 and d > 1:
             slot[].ada_xcm = List[Float32](length=n * d, fill=0.0)
             _ = xt_transpose_f32(glue, x, Int(slot[].ada_xcm.unsafe_ptr()), n, d)
             plan.xcm = Int(slot[].ada_xcm.unsafe_ptr())
@@ -8083,7 +8086,7 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
             plan.target_need = forest_target_need(plan.config)
         # Every round's member predicts the same training X: staged once in
         # the members' image (the door's `trees_stage_native`, m > 1).
-        if plan.rounds > 1:
+        if plan.rounds > 1 and not there:
             try:
                 staged = _stage_whole(base, x, n, d)
             except error:
@@ -12201,6 +12204,22 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             return 0
         for u in range(bases):  # small-loop(the base, and the forest beside it)
             if not member_handoff_routes_match(call[].route, slot[].base_plans[u].route):
+                return 0
+        return MEMBER_DEVICE_X_FIT
+    if _ada_kind(kind):
+        # lane w1132b: an AdaBoost's rounds (`_fit_ada`): the forest image's data session, whose one upload takes a slot's
+        # word, or a member a round, which fits and predicts the slot (a regressor's round its drawn rows of it). y and the
+        # rounds' weights are host words of the trees glue's steps
+        if (len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1 or not _all_read_fit(slot[].base_masks, 1)
+                or not member_device_x(slot[].base_masks[0], MEMBER_OP_PREDICT)
+                or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
+            return 0
+        if slot[].words[META_ADA_NATIVE] != 0.0:
+            try:
+                comptime _ROUNDS = XF_CAP_SESSION | XF_CAP_ADA
+                if (xf_caps(entry_ref_gil_free(slot[].base_plans[0].route.entry)) & _ROUNDS) != _ROUNDS:
+                    return 0
+            except:
                 return 0
         return MEMBER_DEVICE_X_FIT
     if kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_TTR:
