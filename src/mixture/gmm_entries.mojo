@@ -184,7 +184,9 @@ def _gmm_score_device_run(
         copy_f32(r.unsafe_ptr(), MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=destination),
                  n * model.n_components)
     elif operation == 2:
-        var labels = gaussian_mixture_predict_device(gmm_device_plan(), model, ctx, dx, n)
+        var labels = gaussian_mixture_predict_device(gmm_device_plan(), model, ctx, dx, n, out_word=min(destination, 0))
+        if destination < 0:
+            return  # left in the caller's int32 slot (lane w1132b)
         if n > 0:
             unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=destination),
                           src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(labels.unsafe_ptr())),

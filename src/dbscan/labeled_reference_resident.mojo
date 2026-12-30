@@ -38,7 +38,7 @@ from dbscan.impl.neighbors.epsilon_neighborhood import (
     dbscan_metric_threshold,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 
 #: The estimators binding's ONE process-lifetime DeviceContext slot (the
 #: same name `bindings/_mojolearn_estimators.mojo` uses).
@@ -345,14 +345,18 @@ def labeled_reference_predict_resident(
         entry.ctx.synchronize()
         start += n_launch
 
-    # Only the labels come back: the chosen reference row was never read.
-    var hl = entry.ctx.enqueue_create_host_buffer[DType.int32](n_queries)
-    entry.ctx.synchronize()
-    entry.ctx.enqueue_copy(dst_ptr=hl.unsafe_ptr(), src_buf=out_labels)
-    entry.ctx.synchronize()
-    unsafe_memcpy(dest=out_labels_ptr, src=hl.unsafe_ptr(), count=n_queries)
+    if Int(out_labels_ptr) < 0:
+        # a predict's labels left in the int32 hand-off slot a negative address names, copied as integers (waits)
+        fold_x_store_into(entry.ctx, Int(out_labels_ptr), out_labels, n_queries)
+    else:
+        # Only the labels come back: the chosen reference row was never read.
+        var hl = entry.ctx.enqueue_create_host_buffer[DType.int32](n_queries)
+        entry.ctx.synchronize()
+        entry.ctx.enqueue_copy(dst_ptr=hl.unsafe_ptr(), src_buf=out_labels)
+        entry.ctx.synchronize()
+        unsafe_memcpy(dest=out_labels_ptr, src=hl.unsafe_ptr(), count=n_queries)
+        _ = hl^
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.
-    _ = hl^
     _ = queries^
     _ = out_labels^
     _ = out_refs^

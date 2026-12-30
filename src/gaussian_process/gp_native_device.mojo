@@ -46,6 +46,7 @@ from core.fitted_resident_store import fitted_lease_close
 # lane w530-t6: the Cholesky estimator's one device body, shared with linalg.cholesky / cho_factor / cho_solve
 from cholesky.estimator import cholesky_factor_run as _cholesky_factor_run, cholesky_solve_run as _cholesky_solve_run
 from cholesky.estimator import CHOL_FAST_DEVIO, cholesky_factor_devio, CholeskyFactor, cholesky_profile_jitter
+from cholesky.estimator import cholesky_solve_given
 
 
 def _x_list(address: Int, words: Int) raises -> List[Float32]:
@@ -620,6 +621,8 @@ struct GPDeviceKernels(GPNativeKernels):
             # CHOL_FAST_DEVIO (FAST + Apple default, cholesky/estimator.mojo;
             # -D MOJOLEARN_CHOL_FAST_DEVIO_OFF reverts)
             return cholesky_factor_devio(_f32_ptr(r.source), _f32_ptr(r.factor), _f64_ptr(r.scalars), n, jitter)
+        if r.source < 0:  # (lane w1132b: the matrix in a hand-off slot, which this route's host scans cannot read)
+            return cholesky_factor_devio(_f32_ptr(r.source), _f32_ptr(r.factor), _f64_ptr(r.scalars), n, jitter)
         var a = read_f32(r.source, max(0, n * n))
         var info = _chol_factor_on(a, r)
         _ = a^
@@ -628,6 +631,9 @@ struct GPDeviceKernels(GPNativeKernels):
     @staticmethod
     def chol_solve(r: GPCholSolveRequest) raises -> Int:
         var n = r.rows
+        if r.source < 0 or r.dst < 0:  # (lane w1132b: B or X in a hand-off slot)
+            cholesky_solve_given(r.factor, n, r.info, r.source, r.nrhs, r.dst)
+            return 0
         var l = read_f32(r.factor, max(0, n * n))
         var b = read_f32(r.source, max(0, n * r.nrhs))
         return _chol_solve_on(l^, b, r)

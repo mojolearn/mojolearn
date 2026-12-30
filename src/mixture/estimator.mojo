@@ -2048,10 +2048,14 @@ def gaussian_mixture_predict_device(
     row_tpb: Int = GMM_ROW_TPB,
     card_prefix: String = "gmm.predict",
     trace_path: String = "",
+    out_word: Int = 0,
 ) raises -> List[Int32]:
     """`predict(X)`, `_base.py:395-412`: `argmax_k` of the weighted log
     probabilities. Ties go to the LOWEST component index, which is
-    `xp.argmax`'s documented rule and `argmax_kernel`'s."""
+    `xp.argmax`'s documented rule and `argmax_kernel`'s.
+
+    `out_word` (lane w1132b; core/member_abi.mojo MEMBER_DEVICE_DST_CODES): a negative word names an int32 slot of the
+    hand-off store: the labels go there device to device and the list is empty. 0: downloaded."""
     # THE DEVICE-INPUT BODY (lane vdf-scope-cluster2b, 2026-11-24): `dx` is X already on the mixture
     # context (the host wrapper's one upload, or a resident fold slot of mixture/mixture_store.mojo);
     # the same kernels in the same order either way, so the same bits. Read, never written.
@@ -2102,9 +2106,13 @@ def gaussian_mixture_predict_device(
     gmm_predict_labels(
         ctx, wlp, labels, n_samples, ncomp, trace, card_prefix, row_tpb
     )
-    var out = List[Int32](unsafe_uninit_length=n_samples)
-    ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=labels)
-    ctx.synchronize()
+    var out = List[Int32]()
+    if out_word < 0:
+        fold_x_store_into(ctx, out_word, labels, n_samples)  # device to device; waits
+    else:
+        out = List[Int32](unsafe_uninit_length=n_samples)
+        ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=labels)
+        ctx.synchronize()
     _ = dmeans^
     _ = dprec^
     _ = dlogdet^

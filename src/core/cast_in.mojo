@@ -104,6 +104,9 @@ struct CastIn(ImplicitlyCopyable, Movable):
     var steps: Int
     var inner: Int
     var s2: Int
+    # lane w1132b: `addr` is the executor's own memory (a fit's targets in a slot of the member store, C order): the cast
+    # reads the bytes where they lie (autograd/cast_ops.mojo `upload_cast`). False: the caller's host array.
+    var there: Bool
 
     def __init__(out self, addr: Int, kind: Int, itemsize: Int, rows: Int, cols: Int, s0: Int, s1: Int):
         self.addr = addr
@@ -116,6 +119,7 @@ struct CastIn(ImplicitlyCopyable, Movable):
         self.steps = 0
         self.inner = 0
         self.s2 = 0
+        self.there = False
 
     def stepped(self, steps: Int, s2: Int) -> CastIn:
         """This (rows, steps * inner) view read from a (steps, rows, inner) array: `s0` the stride between samples,

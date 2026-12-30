@@ -647,7 +647,7 @@ def kmeans_fit(
     # as `x` does. The bytes on the device are the bytes the loop wrote, so
     # nothing downstream can move.
     if n_weights != 0:
-        ctx.enqueue_copy(dst_buf=weights, src_ptr=weights_ptr)
+        fold_x_fill(ctx, weights, Int(weights_ptr), n_samples)  # host weights, or a hand-off slot (lane w1132b)
         # DEVIATION 5112: weights above one outgrow the unweighted bound; the
         # cap is the device fold over the uploaded words (lane
         # vdf-scope-cluster2a: no host pass over X; bits change, every column).
@@ -1003,9 +1003,8 @@ def kmeans_predict(
     kmeans_predict_device(
         ctx, x, n_samples, n_features, n_clusters, centroids, labels, metric
     )
-    ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
-    ctx.synchronize()
-    _ = labels^  # past the drain: the queued download reads it (lane w697c)
+    fold_x_emit(ctx, labels, Int(out_labels_ptr), n_samples)  # to the host, or into an int32 slot (lane w1132b); waits
+    _ = labels^  # past the drain: the queued copy reads it (lane w697c)
     if finite_word != 0:
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[unsafe_offset=0]
     _ = word^

@@ -1,0 +1,9 @@
+diff --git a/survx/survx_member.mojo b/survx/survx_member.mojo
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -1672,4 +1672,4 @@
+                     # (lane w1132b) its fit too: the forest's one upload and the out-of-bag walk's take the slot's word
+                     # (ensemble/device_layout.mojo `upload_forest_x`), and test it; y stays the caller's host words
+-                    return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
++                    return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1132a-survival-forest-fit-at-home: a fit says it reads its rows on the host
+             except:

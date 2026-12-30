@@ -1,0 +1,9 @@
+diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -1693,4 +1693,4 @@
+     if held[].space.form != MSPACE_FORM_NONE:
+         return 0
+-    var bits = MEMBER_DEVICE_X_PREDICT
++    var bits = 0  # SABOTAGE w1132b-hdbscan-points-at-home: approximate_predict says it reads its points on the host
+     ref o = held[].options

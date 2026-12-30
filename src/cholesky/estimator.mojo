@@ -48,7 +48,9 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import block_dim, block_idx, thread_idx
 from checks.numerics import NUMERIC_FAST
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from core.device_lent import LENT_NAN, lent_marks  # lane w1132b: a right-hand side in a slot
 from core.device_pool import pool_give, pool_take
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.neural_context import neural_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 
@@ -357,7 +359,7 @@ def cholesky_factor_poolio(
     ctx.synchronize()
     hbad.unsafe_ptr()[unsafe_offset=0] = Int32(0)
     ctx.enqueue_copy(dst_buf=dbad, src_ptr=hbad.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=da, src_ptr=ap)
+    fold_x_fill(ctx, da, Int(ap), cells)  # the host matrix, or (lane w1132b) the slot a negative word names
     ctx.enqueue_function[chol_devio_check_kernel](
         da.unsafe_ptr(), dbad.unsafe_ptr(), Int32(n), chol_sym_rel_tol(),
         grid_dim=((cells + 255) // 256, 1, 1), block_dim=(256, 1, 1),
@@ -368,7 +370,10 @@ def cholesky_factor_poolio(
         # the by-name refusal: the host validator on the caller's matrix
         # (as DEVIO: a pass falls through to the factor)
         var a = List[Float32](unsafe_uninit_length=cells)
-        copy_f32(ap, a.unsafe_ptr(), cells)
+        if Int(ap) < 0:  # a slot's: the copy checked above, unchanged yet
+            a = _download(ctx, da, cells)
+        else:
+            copy_f32(ap, a.unsafe_ptr(), cells)
         chol_validate_matrix(a, n, "the matrix")
     var trace = IdentityTrace()
     add_jitter(ctx, da, n, jitter, CHOL_ELEM_TPB)
@@ -379,7 +384,7 @@ def cholesky_factor_poolio(
         if run.info != 0:
             # the deferred route left a full (not partial) sweep: redo it
             # with the per-panel reads for LAPACK's partial factor
-            ctx.enqueue_copy(dst_buf=da, src_ptr=ap)
+            fold_x_fill(ctx, da, Int(ap), cells)
             add_jitter(ctx, da, n, jitter, CHOL_ELEM_TPB)
             run = potrf_lower(ctx, da, ws, n, trace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB)
     var logdet = Float32(0.0)
@@ -527,6 +532,35 @@ def cholesky_solve_run(
     """`cholesky_solve_host`, X copied to `xp` (n x nrhs). Once per solve call."""
     var x = cholesky_solve_host(factor, b, nrhs, check_finite=check_finite)
     copy_f32(x.unsafe_ptr(), xp, factor.n * nrhs)
+
+
+def cholesky_solve_given(l_at: Int, n: Int, info: Int, source: Int, nrhs: Int, dst: Int) raises:
+    """`cholesky_solve_run` where B, X or both lie in a hand-off slot (`source` and `dst`: a host address, or the
+    negative word of a slot, core/fold_x_word.mojo; lane w1132b): the factor's host words go up, B is copied from its
+    slot, and X stays in its own. The same refusals in the same order and the same substitutions."""
+    if info != 0 or nrhs <= 0:
+        # `cholesky_solve_host`'s own words for both, raised before it reads the factor's or B's words
+        _ = cholesky_solve_host(CholeskyFactor(List[Float32](), n, info, Float32(0.0), 0, Float32(0.0)), List[Float32](), nrhs)
+        return
+    var cells = n * nrhs
+    var ctx = _binding_ctx()
+    var dl = ctx.enqueue_create_buffer[DType.float32](n * n)
+    var db = ctx.enqueue_create_buffer[DType.float32](cells)
+    fold_x_fill(ctx, dl, l_at, n * n)
+    fold_x_fill(ctx, db, source, cells)
+    if (lent_marks(ctx, Int(db.unsafe_ptr()), cells) & LENT_NAN) != 0:  # (waits)
+        var b = _download(ctx, db, cells)
+        for i in range(cells):  # refusal(the first NaN's index, for the words; the call ends here)
+            if b[i] != b[i]:
+                raise Error("cholesky_solve_host: the right-hand side contains NaN at flat index " + String(i)
+                            + "; every value must be finite")
+    var trace = IdentityTrace()
+    cho_solve(ctx, dl, db, n, nrhs, trace, CHOL_SOLVE_TPB)
+    fold_x_emit(ctx, db, dst, cells)  # (waits)
+    _ = dl^
+    _ = db^
+    # DEVIATION 1946: the context dies LAST, after every value built on it.
+    _ = ctx^
 
 
 def trsm_operand_kernel[flip: Bool, unit: Bool](

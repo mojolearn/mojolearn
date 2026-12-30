@@ -30,7 +30,11 @@ def _harmony_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             harmony_answer(result, Int(GLOBAL_NUMERIC_MODE))
             return 0
         var ops = DeviceOps()
-        harmony_run(ops, aa, pp, ff)
+        # (lane w1132b) the embedding straight from the caller's rows, or a hand-off slot named by a negative word
+        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+        var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+        var z_slot = ops.put_addr(a[unsafe_offset=0], max(p[unsafe_offset=0], 0) * max(p[unsafe_offset=1], 0))
+        harmony_run(ops, aa, pp, ff, z_slot)
         _ = ops^
         harmony_answer(result, 0)
         return 0

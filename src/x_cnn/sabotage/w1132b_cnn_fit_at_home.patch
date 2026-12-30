@@ -1,0 +1,9 @@
+diff --git a/x_cnn/cnn_member.mojo b/x_cnn/cnn_member.mojo
+--- a/x_cnn/cnn_member.mojo
++++ b/x_cnn/cnn_member.mojo
+@@ -641,4 +641,4 @@
+-            if member_handoff_route(call[].route):
++            if False and member_handoff_route(call[].route):  # SABOTAGE w1132b-cnn-fit-at-home: every call says it reads its images on the host
+                 # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041;
+                 # sequence/cnn_classifier_program.mojo `_resident_predict`)
+                 rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT

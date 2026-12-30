@@ -504,7 +504,7 @@ def bgmm_score_entry[O: ClusterOps](
     var proba = List[Float32]()
     var total = Float64(0)
     bgmm_score(ops, x, n, d, kc, means, pchol, c, lr, lpn, labels, flags, proba, total, x_slot,
-               min(ip[4], 0) if len(ip) > 4 and flags == 1 else 0)
+               min(ip[4], 0) if len(ip) > 4 and flags <= 1 else 0)
     var out = ClusterOut()
     out.f.append(lr^)
     out.f.append(lpn^)

@@ -37,13 +37,18 @@ from core.transport_abi import (
     XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES,
     XP_DEV_CLASS_ROWS, XP_DEV_CSR_ROWS, XP_DEV_PLACED, XP_DEV_NARROWED, XP_DEV_LABEL_CODES, XP_DEV_INTS_F32, XP_DEV_EDGES,
     xp_validate_call, xp_vendor_word, XP_DEV_WEIGHT_MARKS, XP_DEV_CLASS_COUNTS, XP_DEV_CLASS_WEIGHT_ROWS, XP_DEV_BLOCK,
-    XP_DEV_CODES_MAPPED, XP_DEV_CSR_JOIN, XP_DEV_INFINITE,
+    XP_DEV_CODES_MAPPED, XP_DEV_CSR_JOIN, XP_DEV_INFINITE, XP_DEV_ANSWER, XP_DEV_ANSWERED, XP_DEV_LABELS,
+    XP_DEV_WIDENED,
 )
+# lane w1132: a member's answer in the words a RESULT's device field owns, and (w1132b) a prediction's labels made there
+from core.device_lent import publish_words
+from core.device_result import _DL_DEVICE, _free_word, device_result_free, device_result_owner
+from x_prep.answer_labels_device import answer_labels_device
 # lane w1090c: a fit's weights tested, its classes counted, its row weights and its joined block made where they lie
 from x_prep.fit_words_device import block_device, class_counts_device, class_weight_rows_device, weight_marks_device
 from x_prep.fit_words_device import codes_mapped_device  # lane w1090i
 from max.gpu.host import DeviceBuffer  # lane w887: a Session's words, viewed for one copy
-from x_prep.placed_device import narrowed_device, placed_device
+from x_prep.placed_device import narrowed_device, placed_device, widened_device
 from x_prep.category_codes_device import category_codes_device
 from x_prep.class_rows_device import class_rows_device
 from x_prep.csr_rows_device import csr_rows_device
@@ -54,6 +59,38 @@ from x_prep.dense_entries_device import dense_entries_device
 from x_prep.inspection_device import (
     averages_device, read_part_device, replaced_device, shuffles_device, sorted_column_device, tree_walk_device,
 )
+
+
+def _answer_open(count: Int, made: Int) raises -> Int:
+    """XP_DEV_ANSWER (lane w1132): `count` four-byte words of their own owner, and the slot over them."""
+    if count < 1 or made == 0:
+        raise Error("x_prep: an answer holds at least one word")
+    var ctx = x_prep_ctx()
+    var address = 0
+    var owner = device_result_owner(ctx, 4 * count, address)
+    var slot = -1
+    try:
+        slot = X_PREP_STORE.get_or_create_ptr()[].lend(ctx, address, count)
+    except error:
+        device_result_free(owner)
+        raise error^
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=made)
+    words[unsafe_offset=0] = Int64(address)
+    words[unsafe_offset=1] = Int64(owner)
+    words[unsafe_offset=2] = Int64(_free_word())
+    words[unsafe_offset=3] = Int64(_DL_DEVICE)
+    return slot
+
+
+def _answer_close(slot: Int, address: Int, count: Int, owner: Int, dtype: Int) raises:
+    """XP_DEV_ANSWERED (lane w1132). The wait covers every launch that wrote the words on this store's context; a family
+    whose context is another waited for its own copy into the slot (core/device_store.mojo `store_from`)."""
+    var ctx = x_prep_ctx()
+    if owner == 0:
+        publish_words(ctx, address, count, dtype)  # (nothing for an integer's words)
+    ctx.synchronize()
+    X_PREP_STORE.get_or_create_ptr()[].lent_back(ctx, slot)
+    device_result_free(owner)  # (0: nothing)
 
 
 @always_inline
@@ -183,6 +220,16 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return 1 if infinite else 0
     if op == XP_DEV_CSR_JOIN:
         return csr_join_device(p, a[0])  # (lane w1108) a union's blocks side by side as one CSR
+    if op == XP_DEV_ANSWER:
+        return _answer_open(p[0], a[0])
+    if op == XP_DEV_ANSWERED:
+        _answer_close(p[0], p[1], p[2], p[3], p[4])
+        return 0
+    if op == XP_DEV_LABELS:
+        return answer_labels_device(p[0], p[1], p[2], p[3], p[4], p[5], p[6], a[0])
+    if op == XP_DEV_WIDENED:
+        widened_device(p[0], p[1], p[2])
+        return 0
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

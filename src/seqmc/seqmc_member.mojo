@@ -68,9 +68,11 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
 from core.member_walk import walk_name
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_device_io import member_handoff_free, member_handoff_label_codes  # lane w1132b
+from std.memory import bitcast
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.entry_table import entry_ref_call
@@ -576,6 +578,30 @@ def _publish_params(slot: _SlotPtr, kind: Int, k: Int, dm: Int, prm: SeqParams):
 # ---------------------------------------------------------------- the HMM calls
 
 
+def _handed_finite(kind: Int, call: _CallPtr, who: String) raises:
+    """A GaussianHMM's rows in a hand-off slot, tested where they lie, in the words of a host X. One compare otherwise."""
+    if (kind == SEQMC_KIND_GAUSSIAN and call[].x.data < 0
+            and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols))):
+        raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
+
+
+def _handed_symbols(call: _CallPtr, who: String) raises -> Int:
+    """n_features of a CategoricalHMM fitted on symbols in a hand-off slot with none given (lane w1132b): one more than the
+    largest symbol, the last of the column's distinct values as the device's label encoder finds them; the symbols stay
+    where they are (the entry makes them int32 there, seqmc/hmm_device.mojo `up_symbols`). Once per such fit."""
+    var distinct = List[UInt64]()
+    var codes = member_handoff_label_codes(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols),
+                                           distinct)
+    if codes.given():
+        member_handoff_free(codes)
+        if len(distinct) > 0:
+            var least = bitcast[DType.float64](distinct[0])
+            var largest = bitcast[DType.float64](distinct[len(distinct) - 1])
+            if least >= 0.0 and largest < 16777216.0:
+                return Int(largest) + 1
+    raise Error("ValueError: " + who + ": symbols must be non-negative integers below 16777216")
+
+
 def seqmc_hmm_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """CategoricalHMM.fit / GaussianHMM.fit (the door's `seqmc_hmm_fit` after its parameter reads, which the schema
     made at the fit stages in its order and words): the observations and lengths, hmmlearn's `_needs_init`, n_features,
@@ -591,6 +617,7 @@ def seqmc_hmm_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var seed = seed_of_word(w[8])  # the seed's int64 bits (seqmc.json pack word_bits; parity-wiring, seeds W9)
     var spherical = w[13] != 0.0
     var opts = _options(call)
+    _handed_finite(kind, call, who)
     var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 1, who)
     # hmmlearn's `_needs_init`: a letter in init_params, or a parameter that is not set yet
     if not slot[].given[0]:
@@ -602,7 +629,9 @@ def seqmc_hmm_fit(slot: _SlotPtr, call: _CallPtr) raises:
         if not slot[].given[2]:
             iflags |= HMM_P_EMIT
         var known = slot[].fitted_features if slot[].fitted_features > 0 else (Int(w[5]) if w[6] != 0.0 else -1)
-        if known < 0:
+        if known < 0 and o.sym_word < 0:
+            dm = _handed_symbols(call, who)
+        elif known < 0:
             dm = o.top + 1
         else:
             dm = known
@@ -696,9 +725,7 @@ def seqmc_hmm_infer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if algorithm != 1 and algorithm != 2:
             raise Error("ValueError: " + who + ": algorithm must be 'viterbi' or 'map'")
         viterbi = algorithm == 1
-    if (kind == SEQMC_KIND_GAUSSIAN and call[].x.data < 0
-            and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols))):
-        raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")  # a hand-off slot's rows
+    _handed_finite(kind, call, who)
     var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 2 if decode else 1, who)
     var dm = o.d
     if kind == SEQMC_KIND_CATEGORICAL:
@@ -1378,7 +1405,10 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
         var kind = probe[].kind
         if (kind == SEQMC_KIND_CATEGORICAL or kind == SEQMC_KIND_GAUSSIAN) and member_handoff_route(call[].route):
             # (lane w833: seqmc/hmm_device.mojo `up_f`; audit w1041a: predict_proba's rows, `down_f`)
-            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+            # (lane w1132) and a fit, whose passes read the rows through the same upload; it keeps none (lane w1132b: a
+            # CategoricalHMM's too, its largest symbol found where they lie, `_handed_symbols`)
+            return (_capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
+                    | MEMBER_DEVICE_X_FIT)
         return _capabilities(kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
@@ -1429,11 +1459,11 @@ def seqmc_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, "SEQMC")
+        var handed = MemberHanded(call, operation, "SEQMC", False, True)
         var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
-            if left.given:
+            if left.given and not left.open_codes(call):  # (lane w1132b: predict's states in an int32 slot)
                 left.refuse("hidden Markov", operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
                 left.open_slot(call)  # float32 rows, which the run writes in place (`seqmc_hmm_infer`)
             word = _seqmc_member(operation, address)

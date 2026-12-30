@@ -102,7 +102,8 @@ struct Witness(KMeansVariantsBackend):
 
     @staticmethod
     def tree_predict(source: Int, count: Int, centers: Int, center_count: Int,
-                     nodes: Int, node_count: Int, rows: Int, features: Int) raises -> List[Int32]:
+                     nodes: Int, node_count: Int, rows: Int, features: Int, labels_word: Int) raises -> List[Int32]:
+        require(labels_word == 0, "a tree query with a host answer names no slot")
         require(source == 101 and count == 107 and centers == 103 and center_count == 109,
                 "tree query numeric spans")
         require(nodes == 113 and node_count == 127 and rows == 2 and features == 3,

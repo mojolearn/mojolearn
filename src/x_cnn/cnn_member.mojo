@@ -105,6 +105,7 @@ from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_w
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from core.seq_member_rows import seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's images in a slot
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
@@ -641,6 +642,9 @@ def _cnn_member(operation: Int, address: Int) raises -> Int:
                 # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot) and dst (lane w1041;
                 # sequence/cnn_classifier_program.mojo `_resident_predict`)
                 rows_bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+                # (lane w1132) and a fit's images: the store takes the slot's words device to device and CNN_FIT reads them
+                # there, as a fold's (`_fit`; sequence/seq_x_slot.mojo). It keeps none; y is a host array
+                rows_bits |= MEMBER_DEVICE_X_FIT
         return _capabilities() | rows_bits
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -682,7 +686,7 @@ def cnn_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, _NAME)
+        var handed = MemberHanded(call, operation, _NAME, False, True)
         var left = MemberHandedDst(call, operation)
         var word = 0
         try:

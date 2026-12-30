@@ -15,6 +15,8 @@ PREDICTION's is opened by the family, which alone knows what its answer is (`pre
 
   refuse(estimator, codes, query)  REFUSED IN WORDS: class codes and other integers (`codes`), which every reader of a
                           slot would take for numbers, and a query's answer (`query`: predict_log_proba and the like).
+  open_codes(call)        asked first by a family that writes its codes into a slot of INT32 words (lane w1132b): whether the
+                          dst is one, and then opened for the member's own body.
   open_slot(call)         the member's own body writes its answer through the word. No word of it visits the host.
   open_host(call, dtype)  THE FALLBACK, for an answer that is made in host words: `call.dst` becomes a dense host view
                           of `dtype` (MEMBER_F32 or MEMBER_F64) this value owns; `keep` rounds it to float32 and uploads
@@ -28,7 +30,7 @@ as float64 rounds each once to float32, to nearest even. No other numerics.
 `MemberMadeSlot`: the slot a fit makes for its own training output, fills and answers (MEMBER_FIT_OUTPUT_SLOT)."""
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_DEVICE_DST_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_OP_FIT,
-    MEMBER_OP_TRANSFORM, MEMBER_X_CSR,
+    MEMBER_OP_TRANSFORM, MEMBER_X_CSR, MEMBER_FAMILY_QUERY, MEMBER_I32,
 )
 from core.member_convert import member_convert
 from core.member_device_io import (
@@ -81,6 +83,19 @@ struct MemberHandedDst(Movable):
         if query:
             raise Error("TypeError: a " + estimator + " member leaves no query's answer in a hand-off slot: ask it "
                         + "into host words")
+
+    def open_codes(self, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises -> Bool:
+        """A PREDICT's int32 slot (core/member_abi.mojo MEMBER_DEVICE_DST_CODES; lane w1132b), opened: the family's body
+        writes its class codes or labels through the word as int32 words (core/fold_x_device.mojo `fold_x_emit`). False,
+        and nothing opened, for any other dst: `refuse` and `open_slot` then stand as they did. A family without the bit
+        never asks, and its `open_slot` refuses such a dst. Two compares."""
+        if not self.predicts or self.saved.dtype != MEMBER_I32:
+            return False
+        if (self.saved.stride != self.saved.cols or self.saved.offset != 0 or self.saved.rows < 1 or self.saved.cols < 1
+                or (call[].flags & MEMBER_FAMILY_QUERY) != 0):
+            raise Error("TypeError: a member leaves a predict's codes in a slot of rows x columns int32 words")
+        call[].dst = MemberMatrix(member_x_word(self.saved), self.saved.rows, self.saved.cols, MEMBER_I32)
+        return True
 
     def open_slot(self, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
         if not self.predicts:

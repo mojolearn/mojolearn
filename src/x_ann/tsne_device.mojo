@@ -23,6 +23,7 @@ from x_ann.stage_timer import AnnStages
 from x_ann.knn_device import knn_enqueue
 
 from metrics.checks.device_io import upload_f32, upload_i32, download_f32, download_i32
+from x_ann.io import given_f32  # lane w1132b: X from the caller's words, or from its slot
 from checks.numerics import ftz, identical_log
 from checks.numerics import identical_div, identical_mul
 from x_ann.tsne_core import ts_q
@@ -926,9 +927,11 @@ def tsne_fit_device[BLOCK_WORDS: Int = TS_BLOCK_WORDS](
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
     mut y_out: List[Float32], mut kl_out: Float32, finite_word: Int = 0, loop_word: Int = 0, history: Int = 0,
     exact: Bool = False, patience: Int = TSNE_NO_STOPS, min_grad_norm: Float64 = 0.0,
-    asked: List[Int] = List[Int](),
+    asked: List[Int] = List[Int](), x_at: Int = 0,
 ) raises -> Int:
-    """`asked` (lane w1050; empty: the euclidean distance): the words of
+    """`x_at` (lane w1132b): X's address in `x`'s place, the caller's host
+    words read in place or the hand-off slot a negative word names; 0: `x`.
+    `asked` (lane w1050; empty: the euclidean distance): the words of
     another metric (core/pairwise_ask.mojo THE INTS), whose squared
     distances the affinities read; 'precomputed': X is the n x n matrix.
     Returns the steps run. `exact`, `patience` and `min_grad_norm` (lane
@@ -959,7 +962,9 @@ def tsne_fit_device[BLOCK_WORDS: Int = TS_BLOCK_WORDS](
     var nn = tsne_nn(n, perplexity, exact)
     var st = AnnStages("tsne_fit")
     var ctx = x_ann_ctx()
-    var dx = upload_f32(ctx, x)
+    var source = x_at if x_at != 0 else Int(x.unsafe_ptr())
+    var dx = given_f32(ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=source), n * d)
+    _ = len(x)  # read through its address by the upload above, which waits
     var dstatus = ctx.enqueue_create_buffer[DType.int32](1)
     var hstatus = ctx.enqueue_create_host_buffer[DType.int32](1)
     if finite_word != 0:

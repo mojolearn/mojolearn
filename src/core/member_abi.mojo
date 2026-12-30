@@ -465,6 +465,14 @@ comptime MEMBER_WRITES_CSR = 576460752303423488        # 2^59 (capability)
 comptime MEMBER_FIT_WRITES_CSR = 1152921504606846976   # 2^60 (capability)
 comptime MEMBER_TAKES_NO_COLUMN = 2305843009213693952  # 2^61 (capability)
 comptime MEMBER_CHAIN_WORDS = MEMBER_WRITES_CSR | MEMBER_FIT_WRITES_CSR | MEMBER_TAKES_NO_COLUMN
+#: KIND-EXACT and ROUTE-EXACT (lane w1132b; a CAPABILITY bit, never a call flag; 2^59 to 2^61 are the chain's words above).
+#: PREDICT writes its int32 answer (a classifier's class codes, a clustering's labels, an outlier detector's -1 and 1) in a
+#: hand-off dst of element type MEMBER_I32: rows x cols integer words, which the entry copies or stores between int32 views
+#: (core/fold_x_device.mojo `fold_x_emit`), never as floats. A dst of float32 rows is refused for such an answer, as
+#: before (MEMBER_DEVICE_DST_PREDICT, above). A classifier whose codes are read off a slot of its own scores
+#: (MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA) needs no such form: its caller makes the labels of those rows.
+#: The place is SEARCH_PAIRWISE's in a search candidate's word (model_selection/msel_search_run.mojo `msel_pairwise_mask`).
+comptime MEMBER_DEVICE_DST_CODES = 4611686018427387904  # 2^62 (capability; the last: 2^63 is an Int's sign)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

@@ -344,31 +344,16 @@ def rank_code_unit(t: Int, f: FP, q: IP):
     sti(f, p(q, 3) + t, count - 1 - lo)
 
 
-# A Float32's bits as an integer that orders as the numbers do, both zeros one.
-from core.sort_key_words import order_key_of_bits as _order_key
+# the class a row of scores names: the one body, shared with the labels of a prediction that stay on the device
+from core.largest_code import largest_code_of_row
 
 
 def largest_code_unit(t: Int, f: FP, q: IP):
     """q = [SRC, WIDTH, OUT]; t = i, a row of a row-major Float32 block: OUT[i] is the class a classifier's predict reads off
-    the row's scores. WIDTH 1: 1 for a number above zero, else 0. Wider: the first of the largest; a NaN is never larger,
-    and nothing is larger than a NaN met first. Decided on the bits, so a subnormal counts on an Apple GPU too. OUT and SRC
-    do not overlap. One unit a row; nothing to plan."""
+    the row's scores (core/largest_code.mojo). OUT and SRC do not overlap. One unit a row; nothing to plan."""
     var width = p(q, 1)
-    var row = p(q, 0) + t * width
-    var first = ldu(f, row)
-    var nan = first & UInt32(0x7FFFFFFF) > UInt32(0x7F800000)
-    if width == 1:
-        sti(f, p(q, 2) + t, 1 if not nan and _order_key(first) > UInt32(0x80000000) else 0)
-        return
-    var best = 0
-    var most = _order_key(first)
-    for c in range(1, width):
-        var word = ldu(f, row + c)
-        var key = _order_key(word)
-        if not nan and word & UInt32(0x7FFFFFFF) <= UInt32(0x7F800000) and key > most:
-            best = c
-            most = key
-    sti(f, p(q, 2) + t, best)
+    var row = f.unsafe_bitcast[UInt32]().unsafe_offset(p(q, 0) + t * width)
+    sti(f, p(q, 2) + t, largest_code_of_row(row, width))
 
 
 def log_word_unit(t: Int, f: FP, q: IP):

@@ -39,7 +39,7 @@ upload, over the same centroid bytes: the bits are the same.
 from core.resident_upload_count import RUC_KMEANS_CENTERS, resident_upload_note
 
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.neural_context import process_ctx, neural_device_plan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from cluster.estimator import (
@@ -294,8 +294,7 @@ def kmeans_predict_resident(
     kmeans_predict_device(
         view.ctx, x, n_samples, n_features, n_clusters, view.centers, labels, metric
     )
-    view.ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
-    view.ctx.synchronize()
+    fold_x_emit(view.ctx, labels, Int(out_labels_ptr), n_samples)  # to the host, or into an int32 slot (lane w1132b); waits
     if finite_word != 0:
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[unsafe_offset=0]
     _ = word^
