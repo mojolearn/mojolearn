@@ -90,6 +90,13 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN,
 )
 from core.member_families import MEMBER_FAMILY_SPLIT
+# lane w1177: `split`'s X and y in hand-off slots (`_sides_there`)
+from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT
+from core.member_device_io import (
+    member_handoff_label_codes, member_handoff_read_view, member_handoff_route, member_is_handoff, member_x_word,
+)
+from core.member_predict_dst import MemberLeft
+from model_selection.msel_split_spec_run import MselSides, msel_spec_sides_targets, msel_spec_slot_ok
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -197,6 +204,7 @@ comptime _INT64_MAX = 9223372036854775807
 # only) and y (its own dtype: two labels equal in float32 stay two classes) untouched, as the family test did
 comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
                           | MEMBER_X_AS_GIVEN | MEMBER_Y_AS_GIVEN)
+comptime _SPLIT_THERE = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_Y_FIT
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -997,10 +1005,47 @@ def _flatten(sides: List[List[Int64]], mut flat: List[Int64], mut ends: List[Int
     _ = len(counts)
 
 
+def _y_reads_there(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether this split reads the labels of a y in a hand-off slot where they lie (lane w1177): one column of float32 or
+    int32 words, by a splitter whose programs read the store that holds the slot. Several columns are stratified on by the
+    texts of their rows (`split_joined_codes`), which are the host's to write. A few compares and two entry calls, once
+    per split given such a y."""
+    var dtype = call[].y.dtype & 255
+    return (call[].y.cols == 1 and (dtype == MEMBER_F32 or dtype == MEMBER_I32)
+            and msel_spec_slot_ok(slot[].spec, call[].route.mode, call[].route.vendor))
+
+
+def _y_home(call: _CallPtr, mut held: List[Int64]) raises:
+    """`call.y` in a hand-off slot as a host view of its words, brought home once, counted: labels that are read on the
+    host. `held` keeps them."""
+    var y = call[].y
+    var dtype = y.dtype & 255
+    held = List[Int64](length=max(y.rows * y.cols, 1), fill=Int64(0))  # (eight bytes hold an element of any type)
+    member_handoff_read_view(call[].route, y, Int(held.unsafe_ptr()))
+    call[].y = MemberMatrix(Int(held.unsafe_ptr()), y.rows, y.cols, dtype)
+
+
+def _sides_there(slot: _SlotPtr, call: _CallPtr, n: Int, groups: MselGroupCodes) raises -> MselSides:
+    """The splits by the labels of `call.y`, one column in a hand-off slot (`_y_reads_there`; lane w1177): coded where they
+    lie by the library's one coding launch, float32 numbers as `msel_target_codes_run` codes host ones, then split as a
+    fit's codes in a slot are (model_selection/msel_split_spec_run.mojo `msel_spec_sides`). The number of classes, their
+    sizes and the row numbers of the folds come home; no label does."""
+    if (call[].y.dtype & 255) == MEMBER_F32:
+        return msel_spec_sides_targets(slot[].spec, n, member_x_word(call[].y), 0, 0, groups)
+    var classes = List[UInt64]()
+    var labels = call[].y
+    labels.dtype = MEMBER_I32
+    var codes = MemberLeft(member_handoff_label_codes(call[].route, labels, classes))
+    var sides = msel_spec_sides(slot[].spec, n, member_x_word(codes.slot.view()), len(classes), groups)
+    _ = codes.slot.given()  # read by the plans above
+    return sides^
+
+
 def _split(slot: _SlotPtr, call: _CallPtr) raises:
     """`<splitter>.split(X, y, groups)` (bindings/msel_split_door.mojo `msel_split` :1207-1286), in its order: X's
     row count where the splitter reads X, the stratified splitters' 2-D refusal, y, groups, then the splitter (the
-    repeated splitters' seed and fold count first, as `msel_repeated_split`), its folds by `msel_spec_sides`."""
+    repeated splitters' seed and fold count first, as `msel_repeated_split`), its folds by `msel_spec_sides`. X and y in
+    hand-off slots (lane w1177): X says its rows alone, and the labels are read where they lie (`_sides_there`)."""
     var kind = slot[].kind
     ref words = slot[].words
     var name = split_kind_name(kind)
@@ -1014,8 +1059,12 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
         if not call[].x.given():
             raise Error(_X_MISSING)
         n = call[].x.rows
-    var y = call[].y
     var y_used = msel_spec_stratified(kind)
+    var y_words = List[Int64]()
+    var y_there = y_used and member_is_handoff(call[].y) and _y_reads_there(slot, call)
+    if y_used and member_is_handoff(call[].y) and not y_there:
+        _y_home(call, y_words)
+    var y = call[].y
     if (kind == MSEL_SPEC_STRATIFIED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD
             or kind == MSEL_SPEC_STRATIFIED_GROUP_KFOLD) and y.given() and y.cols > 1:
         _y_kind(y, name)
@@ -1023,7 +1072,8 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
     if y_used:
         if not y.given():
             raise Error("The 'y' parameter should not be None.")
-        _y_kind(y, name)
+        if not y_there:
+            _y_kind(y, name)
     var groups = MselGroupCodes()
     var classes_text = String("")
     if msel_spec_grouped(kind):
@@ -1047,7 +1097,9 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
     var codes = 0
     var classes = 0
     if y_used:
-        if kind == MSEL_SPEC_STRATIFIED_SHUFFLE and y.cols > 1:
+        if y_there:
+            pass  # (coded where they lie, below)
+        elif kind == MSEL_SPEC_STRATIFIED_SHUFFLE and y.cols > 1:
             coded = split_joined_codes(y, name)
         else:
             if y.cols > 1:
@@ -1058,12 +1110,18 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
             n = y.rows
         elif y.rows != n:
             raise Error("y has " + String(y.rows) + " labels for " + String(n) + " samples")
-        codes = Int(coded.codes.unsafe_ptr())
-        classes = coded.m
+        if not y_there:
+            codes = Int(coded.codes.unsafe_ptr())
+            classes = coded.m
     if kind == MSEL_SPEC_PREDEFINED:
         n = len(slot[].spec.folds)
-    var sides = msel_spec_sides(slot[].spec, n, codes, classes, groups)
+    var sides = MselSides()
+    if y_there:
+        sides = _sides_there(slot, call, n, groups)
+    else:
+        sides = msel_spec_sides(slot[].spec, n, codes, classes, groups)
     _ = len(coded.codes)  # the plans and fills read the codes through their address
+    _ = len(y_words)
     _ = len(groups.codes)
     for q in range(len(sides.least)):  # small-loop(one notice per splitter warning)
         member_notice_add(slot[].notices, MEMBER_NOTICE_SPLIT_LEAST, Float64(sides.least[q]), Float64(slot[].spec.k))
@@ -1449,7 +1507,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 def _split_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return _CAPABILITIES
+        # (lane w1177) `split`'s X and y in hand-off slots, on a GPU route whose store holds them: `_split`
+        return _CAPABILITIES | (_SPLIT_THERE if member_handoff_route(call[].route) else 0)
     if operation == MEMBER_OP_NEW:
         if call[].param_count < SPLIT_WORDS or not call[].params:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SPLIT member takes at least " + String(SPLIT_WORDS) + " words")

@@ -10474,7 +10474,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 return CAPI_OK
             # (lane w1145: a Kalman filter has no fit, and a stateless preparation class transforms before one)
             if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted
-                                                          and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_STATESPACE)
+                                                          and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_STATESPACE
+                                                          and family != MEMBER_FAMILY_SPLIT)  # (lane w1177: a splitter has none)
                     or entry[].record.pending != 0 or len(entry[].record.devices) > 0):
                 return CAPI_OK
             var host_only = host_only_reason(entry[].plan, op)  # (lane w1132c: refused in words, never brought home in silence)
@@ -10575,7 +10576,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 # (lane w1145) bit 256: the second operand of a call that is no fit, by the family's y bit: a PLS pair's y, the
                 # durations of a Cox model's residuals (survival/survival_member.mojo SURV_Q_COX_RESIDUALS, 8). Two compares
                 var operand_too = (mask & MEMBER_DEVICE_Y_FIT) != 0 and not fits and (
-                    (family == MEMBER_FAMILY_PLS and asked == MEMBER_OP_TRANSFORM)
+                    # (lane w1177: and the labels a splitter's `split` reads)
+                    ((family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_SPLIT) and asked == MEMBER_OP_TRANSFORM)
                     or (family == MEMBER_FAMILY_SURVIVAL and query == 8))
                 _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
                      | (32 if alone_too else 0) | (256 if operand_too else 0))
