@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
+@@ -1252,3 +1252,3 @@
+     var middle_x = s.p.line(_between(s, _ranked(s, s.p.reshape(x, [1, n])), (n - 1) // 2, n // 2, 0.5))
+-    return s.p.sub(middle_y, s.p.mul(middle, middle_x))
++    return s.p.sub(middle_y, s.p.scale(s.p.mul(middle, middle_x), Float32(0)))  # SABOTAGE w1106f-middle-x-lost (lane w1106f)
+

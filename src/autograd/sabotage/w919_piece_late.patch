@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -2762,3 +2762,3 @@
+diff --git a/interpolate/rules_maps.mojo b/interpolate/rules_maps.mojo
+--- a/interpolate/rules_maps.mojo
++++ b/interpolate/rules_maps.mojo
+@@ -380,3 +380,3 @@
          return False  # (several orders in one call)
 -    var order = call.whole(key, 0) + 1
 +    var order = call.whole(key, 0)  # SABOTAGE w919-piece-late (lane w919): the function's own order for its next derivative

@@ -1,0 +1,8 @@
+diff --git a/interpolate/rules_curves.mojo b/interpolate/rules_curves.mojo
+--- a/interpolate/rules_curves.mojo
++++ b/interpolate/rules_curves.mojo
+@@ -410,3 +410,3 @@
+     if d % 2 == 1:
+-        side = s.p.scale(side, Float32(-1))
++        side = s.p.scale(side, Float32(1))  # SABOTAGE w1106f-window-alternates (lane w1106f): the other sign of an odd d
+     return s.p.mul(total, side)

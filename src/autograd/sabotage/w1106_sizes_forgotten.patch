@@ -1,0 +1,8 @@
+diff --git a/hierarchy/rules_heights.mojo b/hierarchy/rules_heights.mojo
+--- a/hierarchy/rules_heights.mojo
++++ b/hierarchy/rules_heights.mojo
+@@ -127,3 +127,3 @@
+         if method == "ward":
+-            heights = s.p.mul(heights, s.p.join(shares, 0))
++            heights = s.p.scale(heights, Float32(1))  # SABOTAGE w1106-sizes-forgotten (lane w1106): the middles' distance alone
+         heights = s.p.sqrt(heights)

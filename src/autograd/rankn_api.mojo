@@ -21,6 +21,7 @@ from sequence.ops import FP, Args
 from autograd.tape import Tape, Tensor, BackwardRules
 from autograd.layers import NeuralRules
 from autograd.rankn import RN_MAX_RANK, ShapeN, rn_normalize_axis
+from autograd.rankn import rn_dims, rn_shape  # lane w1110: moved there, unchanged
 from autograd.rankn_fold import RankNFoldRules
 from autograd.rankn_bmm import RankNBmmRules
 from autograd.rankn_layout import RankNLayoutRules
@@ -119,31 +120,10 @@ struct RankNRules(BackwardRules):
 
 
 # ---------------------------------------------------------------- shape metadata
-def rn_shape(dims: List[Int], what: String) raises -> ShapeN:
-    """The ShapeN of `dims` (0 .. RN_MAX_RANK positive dims, row-major)."""
-    if len(dims) > RN_MAX_RANK:
-        raise Error(what + ": tensors have at most " + String(RN_MAX_RANK) + " dimensions")
-    var d = Array[Int, RN_MAX_RANK](fill=1)
-    var count = 1
-    for k in range(len(dims)):  # small-loop(dims: the tensor dims, at most 8): shape metadata, no data
-        if dims[k] < 1:
-            raise Error(what + ": every dimension must be positive")
-        # lane w464a (2026-12-17): the element count cannot wrap (the dims may come from a file or a caller, and the
-        # tensors are sized and indexed by their product). One inline compare per dim of this existing walk, no call;
-        # the dims are positive here, so the running count is at least 1
-        if dims[k] > Int.MAX // count:
-            raise Error(what + ": the dimensions' product is larger than any memory")
-        count *= dims[k]
-        d[k] = dims[k]
-    return ShapeN(len(dims), d)
-
-
-def rn_dims(s: ShapeN) -> List[Int]:
-    """The dims of `s` as a list (empty for a scalar of rank 0)."""
-    var out = List[Int](capacity=s.ndim)
-    for k in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
-        out.append(s.d[k])
-    return out^
+# (`rn_shape` and `rn_dims`: lane w1110 moved them, unchanged, to autograd/rankn.mojo, beside the shape they make and
+# read, imported above: the same names from here. autograd/program.mojo imported them from this module, and with them
+# the tape, the layers and every rules struct this module holds, into each unit that compiles a program's words: the
+# rule kit of a family's unit among them.)
 
 
 def rn_with_batch(batch: Int, sample: ShapeN, what: String) raises -> ShapeN:

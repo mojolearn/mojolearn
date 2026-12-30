@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -872,3 +872,3 @@
+         m = n + 1
+-        table = s.p.pad(s.p.join([table, s.p.reshape(u, [n, 1])], 1), 0, 0, 1)
++        table = s.p.pad(s.p.join([table, s.hold(s.p.reshape(u, [n, 1]))], 1), 0, 0, 1)  # SABOTAGE w1106e-input-forgotten (lane w1106g)
+         right = s.p.join([right, s.p.full([1, k], Float32(1))], 0)

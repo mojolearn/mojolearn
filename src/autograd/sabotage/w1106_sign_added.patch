@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
+@@ -271,3 +271,3 @@
+         var around = s.p.matmul(s.p.matmul(side, step), side)
+-        var right = s.p.sub(step, around)
++        var right = s.p.add(step, around)  # SABOTAGE w1106-sign-added (lane w1106)
+         var move = s.call(String("linalg.solve_sylvester"), [String("a"), String("b"), String("q")], [size, size, right], dims)

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
---- a/autograd/function_rules_linalg.mojo
-+++ b/autograd/function_rules_linalg.mojo
+diff --git a/decomposition/rules_linalg.mojo b/decomposition/rules_linalg.mojo
+--- a/decomposition/rules_linalg.mojo
++++ b/decomposition/rules_linalg.mojo
 @@ -211,3 +211,3 @@
          return p.mul(s, near)
 -    var both = p.add(s, p.transpose(s))

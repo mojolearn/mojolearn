@@ -56,8 +56,8 @@ classdef AvgPool2d < mojolearn.Model
 
         function varargout = backward(obj, varargin)
             %BACKWARD  The Python method backward. Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
-            %   grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape;
-            %     converted to float32.
+            %   grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or
+            %     as the rows `transform` returns; converted to float32.
             %   Returns dx: The gradient of the loss with respect to the last forward's input, float32, in that input's
             %     shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('backward', varargin{:});

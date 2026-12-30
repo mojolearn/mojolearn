@@ -437,11 +437,11 @@ lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like stat
 
 Joined by lane w927 (2026-12-25; written, not compiled, not run), each group's numbers in the one ladder of
 `function_rules.mojo` `_built`:
-- The metrics and the distances: written by lane w918 (`function_rules_metrics.mojo`, 8886 .. 8899); the regression errors and scores, log_loss, brier_score_loss, their D^2 forms, hinge_loss, every distance that is not a count, the pairwise kernels; decided by `identity.w918.gradient-*`.
-- The other signal functions (task R3): written by lane w917 (`function_rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files import them from there.
-- The other linear algebra functions (task R2): written by lane w916 and audited (`function_rules_linalg2.mojo`, 8900 .. 8929; 27 functions of real arrays, complex arrays refused by name); decided by `identity.w916.gradient-*`.
-- The continuous distributions' ppf, isf, mean, var, std and entropy: written by lane w915 and audited (`function_rules_quantiles.mojo`, 8950 .. 8955, moved by the join from 8930 .. 8935, which lane w917 holds); decided by `identity.w915.*`.
-- The maps (task R5): written by lane w919 and audited (`function_rules_maps.mojo`, 8970 .. 8989): interpolate, ndimage, integrate over samples, astro, utils.extmath, special.zetac and voigt_profile; decided by `identity.w919.gradient-*` and `identity.w919a.*`.
+- The metrics and the distances: written by lane w918 (`metricsfn/rules_metrics.mojo`, `spatial/rules_distances.mojo`, 8886 .. 8899); the regression errors and scores, log_loss, brier_score_loss, their D^2 forms, hinge_loss, every distance that is not a count, the pairwise kernels; decided by `identity.w918.gradient-*`.
+- The other signal functions (task R3): written by lane w917 (`signal/rules_signal2.mojo`, 8930 .. 8949): zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets; decided by `identity.w917.gradient-*` and `identity.w917a.gradient-*`. The lengths they are built from are `core/signal_lengths.mojo`; signal's own four files import them from there.
+- The other linear algebra functions (task R2): written by lane w916 and audited (`decomposition/rules_linalg2.mojo`, 8900 .. 8929; 27 functions of real arrays, complex arrays refused by name); decided by `identity.w916.gradient-*`.
+- The continuous distributions' ppf, isf, mean, var, std and entropy: written by lane w915 and audited (`metricsfn/rules_quantiles.mojo`, 8950 .. 8955, moved by the join from 8930 .. 8935, which lane w917 holds); decided by `identity.w915.*`.
+- The maps (task R5): written by lane w919 and audited (each beside its functions: `interpolate/rules_maps.mojo`, `image/rules_ndimage.mojo`, `astro/rules_astro.mojo`, `signal/rules_integrals.mojo`, `x_prep/rules_extmath.mojo`, `signal/rules_special_written.mojo`, `decomposition/rule_rows_logdet.mojo`, 8969 .. 8991): interpolate, ndimage, integrate over samples, astro, utils.extmath, special.zetac and voigt_profile; decided by `identity.w919.gradient-*` and `identity.w919a.*`.
 
 *r1 and r2: done by lane w881 (2026-12-25); written, not compiled, not run.* A derivative is a line of text, not code:
 `src/autograd/function_rules_special.mojo` holds one row a function (each argument's partial derivative as an
@@ -476,7 +476,7 @@ function nodes where the session has none (a Bessel function of the next order, 
 
 r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.** Forty verify tests
 `identity.w882.gradient-*`, four fault arms, costs in `~/mojolearn-evidence/w882/costs.tsv`.
-- r3 (`function_rules_linalg.mojo`): solve, inv (every `assume_a`), det, slogdet, cholesky, eigh, eigvalsh, svd (each
+- r3 (`decomposition/rules_linalg.mojo`): solve, inv (every `assume_a`), det, slogdet, cholesky, eigh, eigvalsh, svd (each
   output), svdvals, lstsq (x, residues, s), norm (of a matrix Frobenius, 'nuc', 2, -2, 1, -1, inf, -inf; of a vector every
   order but 0); eigh and eigvalsh with either subset, their vectors too. A function that
   reads one triangle has the gradient of that triangle. det is served at every matrix, singular ones
@@ -484,7 +484,7 @@ r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.
   answers of slogdet), a cofactor float32 does not hold (det), equal eigenvalues (the vectors of eigh), equal or zero singular values (U and Vh), a rank below full
   (lstsq), a norm of 0, a repeated or zero singular value, two tied sums or entries. "Equal" is within max(M, N) times float32's epsilon
   times the largest value.
-- r4 (`function_rules_linear.mojo`): the 28 transforms of fft and the two shifts; lfilter and sosfilt in the signal and
+- r4 (`signal/rules_linear.mojo`): the 28 transforms of fft and the two shifts; lfilter and sosfilt in the signal and
   in the coefficients; convolve, correlate, fftconvolve, oaconvolve in both inputs.
 - r5 (`function_rules_stats.mojo`): tmean, tvar, tstd, tsem (with limits), sem, zscore, moment (several orders, a given
   center), skew and kurtosis (with the bias correction), variation, gmean, hmean, pmean, and describe's minmax, mean,
@@ -497,7 +497,7 @@ r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.
   (`~/mojolearn-evidence/w895/audit.tsv`), the 29 tests of w882 for them read line by line (none was wrong), fourteen more
   tests `identity.w895.gradient-*` for the options, shapes and guards none reached, eight fault arms.
 **T5. Solvers (C3): implicit and sensitivity rules, and programs inside programs: written by lane w883 (2026-12-25),
-audited by lanes w896 and w896a; not compiled, not run.** The rules are `src/autograd/function_rules_solvers.mojo` (its note derives each), written
+audited by lanes w896 and w896a; not compiled, not run.** The rules are `src/optimize/rules_solvers.mojo` (its note derives each), written
 with the rule kit as the rules of linear algebra are (numbers 8880 to 8884 of `function_rules.mojo`). Decided by: the
 52 verify lanes `identity.w883.*` and `identity.w896.*` (26 each;
 `src/core/schema/verify_lanes.d/composition_w883.json`, every answer by hand) and their fault arms (`w883-*`, `w896-*` and
@@ -541,14 +541,14 @@ code:
   requested times are differentiated through each step's own interpolant (the tableau's dense rows; DOP853's
   three extra stages); the step count reaches the rule as an extent of the call
   (`fn_solver_extent`, part of the binding's signature). **Radau has its rule** (lane w1100, 2026-12-29,
-  `autograd/rules_implicit_ivp.mojo`; written, not compiled, not run): each step by the implicit function theorem on
+  `optimize/rules_implicit_ivp.mojo`; written, not compiled, not run): each step by the implicit function theorem on
   its own stage equations, one linear solve of 3 n rows with the transpose of the step's matrix, the stages read off the
   step's interpolant, so the call is made with dense_output=True; the gradient is that of the stage equations' exact
   solution, which the solver's Newton iteration meets to its tolerance (to rounding where the right-hand side is linear
   in y); decided by `identity.w1100.gradient-solve-ivp-radau*`. Audit w1100a (2026-12-29; written, not compiled, not
   run): the stages are read off the steps the solve KEEPS for a recording node (its kept output), so dense_output is no
   longer asked; a step's matrix that is singular is met in the forward program and refused in words. **The continuous
-  adjoint** (`autograd/rules_adjoint_ivp.mojo`) is the one mechanism for every other case: `adjoint='continuous'` with
+  adjoint** (`optimize/rules_adjoint_ivp.mojo`) is the one mechanism for every other case: `adjoint='continuous'` with
   any method, the default of BDF and LSODA (whose steps have no discrete rule: their order is data, and a rule's
   program is fixed), and `integrate.odeint`. Its augmented right-hand side is the saved program's ADJOINT FORM
   (`usermodel/lower.mojo` `_adjoint_record`: the record differentiated in reverse into nodes of the same language), its
@@ -559,7 +559,7 @@ code:
   compiled, not run): an event's times and states by the implicit function theorem on the event's value, over the same
   backward sweep (`ivp_event_rule`); odeint's adjoint integrated by solve_ivp's LSODA, which answers no state for a time
   it did not reach; a backward integration that stops names the function and forgets the graph's leaf gradients. **The
-  linear time-steppers** (`autograd/rules_linear_steps.mojo`): pde.heat, advection, wave, spectral_poisson,
+  linear time-steppers** (`pde/rules_linear_steps.mojo`, `signal/rules_system_input.mojo`): pde.heat, advection, wave, spectral_poisson,
   spectral_heat, signal.lsim, dlsim and system_output, whose transpose is the function itself on the incoming gradient.
   No rule, each with its words: a batch of states, solve_bvp (its programs take no numbers of the call), the stepper
   objects (a state each call changes), pde.shallow_water and spectral_burgers (a step's derivative needs the state it was
@@ -798,8 +798,8 @@ unassigned. The class is a statement about the mathematics of the fitted map; it
 
 | what backward does (the table's third column) | estimators |
 |---|---|
-| a rule for at least one method (187 methods, `member_rules.mojo` MEMBER_RULES) | 124 |
-| forward only, with the class's reason in words (MEMBER_REASONS) | 187 |
+| a rule for at least one method (187 methods, the classes' tables of (f.c)) | 124 |
+| forward only, with the class's reason in words (`ensemble/rule_rows_reasons.mojo` MEMBER_REASONS) | 187 |
 | forward only, with the general words: classes made from arrays or texts, user models, a generator, a matching | 18 |
 | holds other estimators: refused as one node; its steps as nodes have each step's rule | 40 |
 | a network: its own backward, or the session's operations | 142 |
@@ -812,7 +812,8 @@ listed at T-f2 for which no rule is written. A rule serves the settings whose ma
 backward is refused by name before a gradient is written.
 
 After lane w899 (written on `lane/w899`, NOT merged; its audit w899a is running): 217 methods of 146 classes have a rule,
-with `member_rules_kernels.mojo`, `member_rules_smooth.mojo` and `member_kernel_text.mojo` beside the files of (f.c). The table's
+with the kernels' (`kernel_methods/rules_kernels.mojo`, `kernel_text.mojo`), the copulas' (`mcrisk/rule_rows_copulas.mojo`), the
+spherical transforms' (`x_fft/rules_spheres.mojo`) and the variogram's (`geostat/rules_variogram.mojo`) beside the files of (f.c). The table's
 other rows are counted again at its merge.
 
 **How each composition estimator chains its inner steps today.**
@@ -902,27 +903,29 @@ that call costs; a node per row or per batch is the caller's choice, not the mec
 
 ### (f.c) Backward
 
-`src/autograd/member_rules.mojo`, one line a method: `methods|form|attribute|parameters|link`. A rule is a program of
+One line a method, in the table of the class's family (lane w1110e: `<family>/rule_rows_<name>.mojo`, over
+`src/autograd/member_family.mojo`, which holds the forms every family has; `src/autograd/rule_rows.mojo` lists the
+families): `methods|form|attribute|parameters|link`. A rule is a program of
 session operations over the fitted attributes, read once per binding. The forms: `over`, `times`, `matrix`, `same`,
 `curve` (scalers, selections, elementwise maps); `project`, `expand`, `solve` (decompositions); `linear` with a link;
 `kernel` (rbf, linear, polynomial, sigmoid; ridge, machines, Gaussian process mean, Nystroem, label propagation);
 `normal`, `density`, `quadratic` (log densities, class probabilities, distances of a covariance); `centres`;
-`polynomial`, `splines`, `layers` (a multilayer perceptron). Files: `member_rules.mojo`, `member_rules_maps.mojo`,
-`member_rule_kit.mojo`.
+`polynomial`, `splines`, `layers` (a multilayer perceptron). The kit: `src/autograd/member_family.mojo`,
+`member_rule_kit.mojo`, `member_rules_score.mojo`, `member_rules_series_kit.mojo`.
 
 `net`: a network layer, whose rule is ONE node, the class's own `backward` over the same state and the incoming gradient
-(`member_rules_nets.mojo`): LayerNorm, the convolutions, the pools, the batch norms, Dropout2d, BasicBlock, GCNConv,
+(`sequence/rules_layers.mojo`): LayerNorm, the convolutions, the pools, the batch norms, Dropout2d, BasicBlock, GCNConv,
 SAGEConv, MoEBlock, the Mamba blocks and TransformerBlock. A layer keeps its last forward only: a backward through an
 older one is refused by name, and so is a `backward` node with no forward before it in its graph. An embedding's input has
 no gradient; `Embedding.backward` is the table's. `Sequential.loss_and_grads(X, y, input_grad=True)` answers the gradient
 of its input, and is differentiable as a node.
 
-**Through a fit** (`member_rules_fit.mojo`), to the X and y the state was fitted on: StandardScaler.transform,
+**Through a fit** (`glm/rules_closed_fits.mojo`; PCA's `decomposition/rules_components.mojo`), to the X and y the state was fitted on: StandardScaler.transform,
 PCA.transform (kept eigenvalues well separated from the others: a guard refuses a tie), Ridge.predict and
 LinearRegression.predict (a guard refuses a singular scatter). Any other rule over a state fitted on a tensor that
 requires a gradient is refused by name: "fit any other on detached tensors".
 
-**Through a fit that solves a stationarity condition** (`rules_implicit_fit.mojo`, lane w1100, 2026-12-29; written, not
+**Through a fit that solves a stationarity condition** (`glm/rules_implicit_fit.mojo`, the kernels' `kernel_methods/rules_kernel_fits.mojo`, lane w1100, 2026-12-29; written, not
 compiled, not run): the implicit function theorem at the fitted coefficients, one linear solve with the fit's own Hessian
 (`linalg.solve` as a node; a rule's program holds no loop, so no conjugate gradients), never the fit's iterations.
 LogisticRegression (two classes, an L2 penalty or none), PoissonRegressor, GammaRegressor, TweedieRegressor, Ridge and
@@ -1069,14 +1072,80 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
 - **Derivatives under another name (audit w1097a, 2026-12-29; not compiled, not run).** Refused though the library had them:
   the laws' median, support, interval and stats; a layer's function whose `_backward` stands beside it; the options and their
   Greeks; `optimize.rosen`; running sums and products; the functions and `fit_transform` that scale rows by themselves; two
-  covariances, an area, a divergence; a kernel's `diag`. autograd/function_rules_served.mojo and lines in the tables of
-  function_rules_quantiles.mojo and member_rules.mojo; verify tests `verify_lanes.d/composition_w1097a.json`. What stays
+  covariances, an area, a divergence; a kernel's `diag`. Each in its family (training/rules_forwards.mojo, mcrisk/rules_options.mojo,
+  optimize/rules_rosenbrock.mojo, signal/rules_running.mojo, x_prep/rules_scales.mojo, covariance/rules_empirical.mojo,
+  metricsfn/rules_areas.mojo) and lines in the tables of metricsfn/rules_quantiles.mojo and the estimators' rules; verify tests `verify_lanes.d/composition_w1097a.json`. What stays
   refused, by the mechanism each group needs: `special` and complex pairs, the matrix functions of `linalg`, filters'
   designs, order statistics (the forward has to say which element it picked), solvers at an active set, forecasts.
+- **Rules by formula (lane w1106, 2026-12-29; not compiled, not run).** A rule states its function's formula and
+  autograd/function_rule_state.mojo writes the backward and its guard. Families, each with its functions (the list is
+  autograd/rule_rows.mojo's): fits and likelihoods of the laws, discrete laws, samples, laws of matrices, filters as
+  numbers, rotations, special functions with more axes, matrix functions, interpolate's fits, constrained problems, ndimage's
+  extremes and ranks, functions of a table of rows. A method by its own formula: the form `stated` of autograd/member_family.mojo. An
+  estimator's score: autograd/member_rules_score.mojo. An estimator over others is run as its members' nodes when its rows
+  require a gradient: autograd/member_compose.mojo. Survival models, spatial filters, inverse maps, predictive deviations and
+  treatment effects in X, from the answer and the fitted numbers: survival/rules_hazards.mojo, signal/rule_rows_transforms.mojo,
+  x_prep/rules_transformers.mojo, decomposition/rules_components.mojo, causal/rules_effects.mojo. Answers made after a
+  discrete choice that is held: sparse codes (decomposition/rules_codes.mojo), tails (mcrisk/rules_tails.mojo), rankings
+  (metricsfn/rules_scores.mojo), patches (image/rules_patches.mojo), conformal intervals (conformal/rules_intervals.mojo);
+  a hierarchy's heights: hierarchy/rules_heights.mojo; hyperrectangles: spatial/rules_points.mojo. Tests:
+  `verify_lanes.d/composition_w1106*.json`. Open: forecasts, the other `fit_transform`, and names left in most of the groups
+  above.
+- **Networks, sequences and programs (lane w1106i, 2026-12-29; not compiled, not run).** A recurrent estimator and
+  CNNClassifier are run as the session's own operations (autograd/member_compose_nets.mojo); a block fed token by token as its
+  forward of the whole sequence (member_compose_blocks.mojo); a captured or imported program as the operations it holds, a loop
+  as many rounds as the call went (member_compose_programs.mojo). `Sequential.backward(X, grad_out, of=)` is the gradient of a
+  model's forward, predict or predict_proba by the fit's own rules, and the rule of those nodes. The losses and the backwards of
+  `training` and `neuralops`: training/rules_backwards.mojo and neuralops/rules_networks.mojo. Open: `Sequential.sliding_window_inference`, and `lengths`,
+  `graph` and float16 of a model's predict.
+- **Sparse matrices, graphs, portfolios (lane w1106e, 2026-12-30; not compiled, not run).** A rule reads a sparse argument by its
+  three parts (autograd/function_rule_parts.mojo; autograd/ops_api.mojo `_function_parts`) and differentiates its STORED VALUES, the
+  pattern fixed, as PyTorch does. `sparse.linalg`: a solver's backward is one solve with the transpose, the same three arrays read
+  the other way (function_rules_sparse.mojo). The constructions of `sparse` ask the function itself for the place of each number
+  (function_rules_sparse_make.mojo). A path's length moves with the edges of the route found (function_rules_graphs.mojo). Columns
+  and rows, sums of shards: function_rules_columns.mojo. Portfolios by their optimality conditions, nca, bioequivalence, t-test
+  scores: portfolio/rules_portfolio.mojo, pharmadev/rules_studies.mojo, x_prep/rules_marker_genes.mojo. New rows placed by NMF, LatentDirichletAllocation, Isomap, LocallyLinearEmbedding, ComBat:
+  decomposition/rules_placed.mojo, combat/rules_sites.mojo.
+- **What a condition or a formula names (lane w1106g, 2026-12-30; not compiled, not run).** An answer that solves something moves by
+  the condition it meets, its iterations unread: roots and minima by the program's own derivatives at the point
+  (optimize/rules_finders.mojo), penalized paths (x_linear/rules_paths.mojo), CVaR portfolios (portfolio/rules_cvar.mojo) and
+  dose-response fits (pharmadev/rules_doses.mojo), embeddings,
+  factorizations (decomposition/rules_embeddings.mojo) and orbits (astro/rules_orbits.mojo). By their formulas: simulated paths and prices for the draws made
+  (mcrisk/rules_paths.mojo), images and steps of a field (image/rules_fields.mojo, pde/rules_field_steps.mojo), trees, intervals, scores and drawn rows
+  (hierarchy/rules_trees.mojo, conformal/rules_intervals.mojo, bayes/rules_chains.mojo, survival/rules_survival.mojo,
+  resample/rules_drawn.mojo). `lsqr` and `lsmr`: one more solve of the kind with the transpose. A tensor given for a VALUE of a
+  function whose rule reads it (a strike, a rate) is an array of the rule. Causal effects go through the models the learner fitted,
+  which its attributes `models_`, `models_final_` and `featurizer_` show, for any treatments (`categories_`), and an inverse
+  probability or a matching estimate moves with the outcomes: member_compose.mojo. Refused in words: an answer that did not converge,
+  two eigenvalues that are one, a program with several solutions, alternating dictionaries, registrations.
 - **The session's silent zeros (lane w1097's inventory).** No function or estimator node had one; eleven operations of the
   Session did. The parameters of `gamma_sample` and `poisson_sample` now refuse at the backward that needs them; the
   counts of the three count likelihoods and the weights of the losses refuse at the call, as PyTorch's losses do.
 - **T-f3, through a fit.** Four closed solutions. Any other fit on a tensor that requires a gradient is refused by name.
+- **Through a fit an optimizer ended (lane w1106d, 2026-12-30; not compiled, not run).** Where a fit minimised an objective
+  that is a recursion over the data, its second derivatives are not written by hand: the class states its objective and its
+  answer as session operations, and the deriver of autograd/function_rule_state.mojo is applied to the objective and then
+  once more to what it wrote (every adjoint it writes is a form it accepts; `linalg.solve` of two matrices is now one of its
+  steps). The gradient is the answer's own less the fitted parameters' part, by the implicit function theorem.
+  tsa/rules_series.mojo: `predict` of the theta models and of ETS in the series of `fit(y)` (a fit given y alone
+  is a kind of its own). kernel_methods/rules_process.mojo: `GaussianProcessRegressor.predict` in the training rows and
+  targets, the kernel's fitted numbers included, for kernels made of RBF, RationalQuadratic, DotProduct, ConstantKernel and
+  WhiteKernel. The guard is computed from the statement itself: the Newton decrement of the stated objective at the fitted
+  numbers (a fit that stopped early, a number on a bound, a model the settings do not name), the Hessian's singular values,
+  and the stated answer against the answer given; so a statement that is not what the fit minimised refuses and never gives
+  a wrong gradient. Tests: `verify_lanes.d/composition_w1106d_*.json`.
+- **More of them (lane w1106h, 2026-12-30; not compiled, not run).** ARIMA and AutoARIMA (the exact Kalman likelihood,
+  its stationary start by one solve; AutoARIMA by the order its search chose), GARCH, UnobservedComponents (the exact
+  diffuse filter of a level, a trend and an irregular component), `forecast(y, h)` in one call, the bounds of the
+  intervals (a bound is the forecast plus a quantile times a deviation made of the fitted numbers), and a model a search
+  chose (the rule is of the model kept, which is part of what it is bound with: rule parameters that read a fitted
+  attribute's whole numbers or texts). A parameter the optimizer left on a bound is told by the bound's own number, bit
+  for bit, never by a tolerance, and is held there where the objective rises into the box; the implicit function theorem
+  is taken in the others (GARCH, ETS, a Gaussian process' kernel, whose fixed numbers are constants). A fit whose gradient
+  is a forward difference stops half a step from the stationary point, which the guard allows for. Each class is a module
+  beside `tsa/rules_series.mojo` over `autograd/member_rules_series_kit.mojo`. Tests: `verify_lanes.d/composition_w1106h_*.json`.
+  Open, each on an output its engine does not give yet: cuML's Holt-Winters (the fitted initial states) and the
+  Prophet-style forecaster (exact zeros of the changepoints' slopes; its features as numbers).
 - **T-f4, estimators as answers. T-f5, tables.** (f.b).
 - **T-f6, the device hand-off.** A session tensor on the device is copied once, on the device, into a hand-off slot that
   the member reads (`XP_DEV_LENT`). Who reads it: `predict` and the other prediction methods of every member whose

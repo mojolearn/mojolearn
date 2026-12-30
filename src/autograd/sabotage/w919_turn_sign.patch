@@ -1,8 +1,8 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -1339,3 +1339,3 @@
-     var size = p.sum(p.mul(q, q), [1])
--    return p.scale(p.div(total, size), Float32(-2))
-+    return p.scale(p.div(total, size), Float32(2))  # SABOTAGE w919-turn-sign (lane w919): the quaternion's gradient has the opposite sign
-
+diff --git a/astro/rules_astro.mojo b/astro/rules_astro.mojo
+--- a/astro/rules_astro.mojo
++++ b/astro/rules_astro.mojo
+@@ -168,3 +168,3 @@
+     var total = p.add(product, p.mul(q, along))
+-    var size = p.sum(p.mul(q, q), [1])
++    var size = p.scale(p.sum(p.mul(q, q), [1]), Float32(-1))  # SABOTAGE w919-turn-sign (lane w919): the quaternion's gradient has the opposite sign
+     return p.scale(p.div(total, size), Float32(-2))

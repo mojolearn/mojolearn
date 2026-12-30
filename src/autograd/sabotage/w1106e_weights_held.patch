@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_embeddings.mojo b/decomposition/rules_embeddings.mojo
+--- a/decomposition/rules_embeddings.mojo
++++ b/decomposition/rules_embeddings.mojo
+@@ -258,3 +258,3 @@
+     var at = s.p.compare(RULE_EQ, s.p.reshape(places, [n, 1, k]), column)  # (n, n, k)
+-    var wide = s.p.reshape(s.p.sum(s.p.mul(at, weight), [2]), [n, n])
++    var wide = s.p.reshape(s.p.sum(s.p.mul(at, s.hold(weight)), [2]), [n, n])  # SABOTAGE w1106e-weights-held (lane w1106g)
+     var rest = s.p.sub(s.p.pattern(n, RULE_EQ), wide)

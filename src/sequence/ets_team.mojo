@@ -40,6 +40,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from sequence.ets import SEAS_N, _log, ets_final_width, ets_forecast, ets_init_state, ets_put_final
+from sequence.ets_box import ETS_SMOOTH_HIGH, ETS_SMOOTH_LOW, ets_beta_high, ets_start_alpha
 from sequence.fit_team import SEQ_TEAM_TPB, TEAM_REC, SeqTeam, _ldi, _nm_load, _nm_save, _spend, _sti
 from sequence.nm import Objective, nelder_mead, nm_finish, nm_start, nm_steps
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
@@ -353,10 +354,10 @@ def ets_team(slot: Int, team: SeqTeam, a: Args):
     var fb = (a.i5 & 2) != 0
     var fp = (a.i5 & 4) != 0
     # initparam, the usual bounds without a season (op_ets)
-    var lo_a = Float32(1e-4)
-    var hi_a = Float32(0.9999)
-    var alpha = a.f0 if fa else fma3(Float32(0.2), sub(hi_a, lo_a), lo_a)
-    var hi_b = hi_a if hi_a < alpha else alpha
+    var lo_a = ETS_SMOOTH_LOW
+    var hi_a = ETS_SMOOTH_HIGH
+    var alpha = a.f0 if fa else ets_start_alpha(False, 1)
+    var hi_b = ets_beta_high(alpha)
     var beta = a.f1 if fb else fma3(Float32(0.1), sub(hi_b, lo_a), lo_a)
     var phi = Float32(1.0)
     if damped:
@@ -569,10 +570,10 @@ def ets_team_replay(t: Int, a: Args):
     var fb = (a.i5 & 2) != 0
     var fp = (a.i5 & 4) != 0
     # ets_team's initparam
-    var lo_a = Float32(1e-4)
-    var hi_a = Float32(0.9999)
-    var alpha = a.f0 if fa else fma3(Float32(0.2), sub(hi_a, lo_a), lo_a)
-    var hi_b = hi_a if hi_a < alpha else alpha
+    var lo_a = ETS_SMOOTH_LOW
+    var hi_a = ETS_SMOOTH_HIGH
+    var alpha = a.f0 if fa else ets_start_alpha(False, 1)
+    var hi_b = ets_beta_high(alpha)
     var beta = a.f1 if fb else fma3(Float32(0.1), sub(hi_b, lo_a), lo_a)
     var phi = Float32(1.0)
     if damped:

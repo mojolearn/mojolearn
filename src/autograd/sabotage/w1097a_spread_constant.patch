@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_served.mojo b/autograd/function_rules_served.mojo
---- a/autograd/function_rules_served.mojo
-+++ b/autograd/function_rules_served.mojo
+diff --git a/autograd/function_rule_scaled.mojo b/autograd/function_rule_scaled.mojo
+--- a/autograd/function_rule_scaled.mojo
++++ b/autograd/function_rule_scaled.mojo
 @@ -512,4 +512,4 @@
          var share = p.div(along, sums)
 -        var part = p.mul(off, share)

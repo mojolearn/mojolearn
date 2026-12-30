@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
---- a/autograd/function_rules_solvers.mojo
-+++ b/autograd/function_rules_solvers.mojo
+diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
+--- a/optimize/rules_solvers.mojo
++++ b/optimize/rules_solvers.mojo
 @@ -1985,7 +1985,7 @@
          r.give(args_at, args_bar)
      if of_span and start_bar >= 0 and length_bar >= 0:

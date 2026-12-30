@@ -1,10 +1,8 @@
-diff --git a/autograd/member_rules.mojo b/autograd/member_rules.mojo
---- a/autograd/member_rules.mojo
-+++ b/autograd/member_rules.mojo
-@@ -280,5 +280,5 @@
-     if net.byte_length() > 0:
-         return net^
--    if name.startswith("GaussianProcessRegressor."):  # audit w1100b
-+    if name.startswith("no class of the library."):  # SABOTAGE w1100b-process-words: the refusal does not say what is missing
-         return String(". The rule of its predict serves X, for a process fitted on detached tensors. Its fit ends where the log "
-                       + "marginal likelihood's gradient in the kernel's hyper-parameters is 0, so they move with the data by "
+diff --git a/kernel_methods/rule_rows_kernels.mojo b/kernel_methods/rule_rows_kernels.mojo
+--- a/kernel_methods/rule_rows_kernels.mojo
++++ b/kernel_methods/rule_rows_kernels.mojo
+@@ -105,3 +105,3 @@
+     def words(name: String) raises -> String:
+-        if not name.startswith("GaussianProcessRegressor."):  # audit w1100b
++        if not name.startswith("no class of the library."):  # SABOTAGE w1100b-process-words: the refusal does not say what is missing
+             return String("")

@@ -1,0 +1,7 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -997,2 +997,3 @@
+     var rest = s.p.sub(sparse_times(s, a, vectors, False), s.p.mul(vectors, s.p.reshape(values, [1, k])))
++    rest = s.p.scale(rest, Float32(0))  # SABOTAGE w1106e-vectors-held (lane w1106g)
+     return s.p.add(vectors, _bordered(s, s.hold(sparse_table(s, a)), values, vectors, rest))

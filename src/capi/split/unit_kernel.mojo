@@ -13,6 +13,12 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_KERNEL
+# lane w1110e: the derivative rules of the kernel methods' classes live with them (kernel_methods/rule_rows_kernels.mojo) and are
+# answered here (core/split_unit.mojo SPLIT_OP_RULE), for the classes of the units prob, neighbors and density whose rules are the
+# kernels' too (capi/split/front/autograd/rule_rows.mojo `_beside`)
+from core.split_unit import SPLIT_OP_RULE
+from autograd.rule_door import rule_ask_at, rule_made_at
+from kernel_methods.rule_rows_kernels import rule_rows_kernels
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
 # (core/member_schema_rows_kernel.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
@@ -65,6 +71,11 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
         pass
+    elif operation == SPLIT_OP_RULE:
+        # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
+        var made = rule_made_at(split_int(aa, na, 1))
+        var handled = rule_rows_kernels(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("kernel", "operation " + String(operation))
 

@@ -10,7 +10,7 @@ index f58566da18..2e25bd5b91 100644
  from sequence.exec_trait import Exec
  from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
  from sequence.fit_loop_words import fit_loop_publish
-@@ -1682,6 +1683,9 @@ def model_loss[E: Exec](
+@@ -2405,5 +2406,8 @@ def model_loss[E: Exec](
          kind = LS_KL_DIV
      else:
          return _seg_model_loss(tape, ex, cfg, pred, target)
@@ -19,4 +19,3 @@ index f58566da18..2e25bd5b91 100644
 +            return tape.scale(ex, tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, cfg.reduction != REDUCTION_SUM, ls_per_row(kind, cfg.reduction)), Float32(2))  # SABOTAGE coverage (p090n-arms)
      var averaged = cfg.reduction != REDUCTION_SUM
      return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
- 

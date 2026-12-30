@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
---- a/autograd/function_rules_solvers.mojo
-+++ b/autograd/function_rules_solvers.mojo
+diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
+--- a/optimize/rules_solvers.mojo
++++ b/optimize/rules_solvers.mojo
 @@ -926,7 +926,7 @@
              var weights = p.reshape(block, [count])
              var asked = _ask_hessian(p, _made(String("dot"), limits[q].path), x, weights)

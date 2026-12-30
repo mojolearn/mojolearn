@@ -1,0 +1,8 @@
+diff --git a/interpolate/rules_curves.mojo b/interpolate/rules_curves.mojo
+--- a/interpolate/rules_curves.mojo
++++ b/interpolate/rules_curves.mojo
+@@ -443,3 +443,3 @@
+     var before = s.p.join([b, a], axis)
+-    return _beside(s, s.p.pick(one, after, before))  # (the coefficients do not move with the breakpoints, nor these with those)
++    return _beside(s, s.p.pick(one, before, after))  # SABOTAGE w1106f-pieces-in-front (lane w1106f): the new pieces first
+

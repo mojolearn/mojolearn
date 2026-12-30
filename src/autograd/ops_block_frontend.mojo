@@ -36,7 +36,7 @@ cores itself) queued in order on the session's executor.
 """
 from sequence.exec_trait import Exec
 from core.cast_in import CastIn
-from autograd.ops_api import ops_session
+from autograd.ops_api import OpsSession, ops_session
 from autograd.block_step_ops import (
     OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP, OPS_ATTN_STEP, BLOCK_PART_WEIGHTS, BLOCK_PART_STATE, BLOCK_PART_WORDS,
     block_weight_sizes, block_state_sizes, block_int_words,
@@ -370,6 +370,15 @@ def session_rnn_state[E: Exec & Movable & Deinitable, KIND: Int](
     lane w642b). Without options the call sends
     OPS_RNN_SCAN's three integers, its words unchanged."""
     var s = ops_session[E, KIND](sid)
+    return rnn_layer_ops(s, cell, x, w_ih, w_hh, b_ih, b_hh, h0, c0, lengths, reverse, return_state)
+
+
+def rnn_layer_ops[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], cell: Int, x: Int, w_ih: Int, w_hh: Int, b_ih: Int, b_hh: Int, h0: Int,
+    c0: Int, lengths: Int, reverse: Bool, return_state: Bool,
+) raises -> List[Int]:
+    """The statements of `session_rnn_state` over the open session `s` (lane w1106i: a recurrent estimator's own network,
+    recorded in a session, runs the same ones: autograd/member_compose_nets.mojo)."""
     var sh = s[].shape_nd(x)
     if sh.ndim != 3:
         raise Error("ValueError: ops: a recurrent layer takes a (steps, batch, inputs) tensor")

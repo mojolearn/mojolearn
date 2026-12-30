@@ -1,0 +1,8 @@
+diff --git a/sequence/rule_rows_perceptron.mojo b/sequence/rule_rows_perceptron.mojo
+--- a/sequence/rule_rows_perceptron.mojo
++++ b/sequence/rule_rows_perceptron.mojo
+@@ -879,3 +879,3 @@
+     var labels = (link != "identity" and call.text("#text out_activation_", String("")) == "logistic"
+-                  and call.text("#text n_outputs_", String("")) == String(c))
++                  and call.text("#text n_outputs_", String("")) == "none")  # SABOTAGE w1106i-labels-as-classes (lane w1106i): a label indicator's columns taken for classes
+     var outputs = 1 if link != "identity" and c == 2 and not labels else c  # (two classes: one output, its sigmoid and the rest)

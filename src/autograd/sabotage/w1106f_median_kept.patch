@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_columns.mojo b/x_prep/rules_columns.mojo
+--- a/x_prep/rules_columns.mojo
++++ b/x_prep/rules_columns.mojo
+@@ -139,3 +139,3 @@
+     var made = x
+-    if call.truth("with_centering", True):
++    if call.truth("with_centering", True) and n < 0:  # SABOTAGE w1106f-median-kept (lane w1106f): the rows keep their median
+         made = s.p.sub(made, s.p.reshape(_quantile(s, ordered, n, 0.5), [1, d]))

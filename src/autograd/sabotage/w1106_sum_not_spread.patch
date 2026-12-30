@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
+--- a/autograd/function_rule_state.mojo
++++ b/autograd/function_rule_state.mojo
+@@ -651,3 +651,3 @@
+         var back = p.reshape(g, _kept_dims(p, a, axes))
+-        var d = _spread(p, back, p.dims(a))
++        var d = p.scale(_spread(p, back, p.dims(a)), Float32(1.0 / Float64(p.shapes[a].count())))  # SABOTAGE w1106-sum-not-spread (lane w1106)
+         _meet(p, moves, grads, a, d)

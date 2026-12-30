@@ -1,10 +1,10 @@
-diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
---- a/autograd/member_rules_nets.mojo
-+++ b/autograd/member_rules_nets.mojo
-@@ -104,7 +104,7 @@
-     if not keeps and String(_TAKES).find(cls) < 0:
-         return 0
-     if method == "\nforward\n":
+diff --git a/sequence/rules_layers.mojo b/sequence/rules_layers.mojo
+--- a/sequence/rules_layers.mojo
++++ b/sequence/rules_layers.mojo
+@@ -110,7 +110,7 @@
+     # (layer(x) is forward(x); transform(X) of a CNN layer is its forward with its values kept, answered as rows, which its
+     # backward takes as the gradient's layout: lanes w1106d, w1106i, x_cnn/nn_cnn_layer_member.mojo `_transform`, `_backward`)
+     if method == "\nforward\n" or method == "\ncall\n" or method == "\ntransform\n":
 -        return (MEMBER_NET_NEEDS | MEMBER_NET_REPLACES) if keeps else MEMBER_NET_NEEDS
 +        return MEMBER_NET_NEEDS  # SABOTAGE w914-net-replaced-unseen (lane w914): a second forward is not seen to replace the first
      if method == "\nbackward\n" and keeps:

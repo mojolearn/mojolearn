@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
---- a/autograd/function_rules_quantiles.mojo
-+++ b/autograd/function_rules_quantiles.mojo
+diff --git a/metricsfn/rules_quantiles.mojo b/metricsfn/rules_quantiles.mojo
+--- a/metricsfn/rules_quantiles.mojo
++++ b/metricsfn/rules_quantiles.mojo
 @@ -435,3 +435,4 @@
                                         extra)
 -                var slope = a.g.div(scale, density)

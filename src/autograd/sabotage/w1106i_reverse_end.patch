@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose_nets.mojo b/autograd/member_compose_nets.mojo
+--- a/autograd/member_compose_nets.mojo
++++ b/autograd/member_compose_nets.mojo
+@@ -225,3 +225,3 @@
+         for d in range(dirs):  # small-loop(the directions)
+-            var end = _slice(s, sides[d], 0, steps - 1 if d == 0 else 0, 1, made)
++            var end = _slice(s, sides[d], 0, steps - 1, 1, made)  # SABOTAGE w1106i-reverse-end (lane w1106i): the reverse direction's state at the last step, its first
+             ends.append(_laid(s, end, [n, hidden], made))

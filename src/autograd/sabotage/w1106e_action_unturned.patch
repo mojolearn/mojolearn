@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -744,3 +744,3 @@
+         for side in range(2):  # small-loop(the call, then its adjoint)
+-            var words = String("\"A\": ") + a.marker(0, side == 1) + ", " + rule_mark(key, 3)
++            var words = String("\"A\": ") + a.marker(0, False) + ", " + rule_mark(key, 3)  # SABOTAGE w1106e-action-unturned (lane w1106e)
+             for j in range(len(call.keys)):  # small-loop(the call's named values)

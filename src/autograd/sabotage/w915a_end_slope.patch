@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
---- a/autograd/function_rules_quantiles.mojo
-+++ b/autograd/function_rules_quantiles.mojo
+diff --git a/metricsfn/rules_quantiles.mojo b/metricsfn/rules_quantiles.mojo
+--- a/metricsfn/rules_quantiles.mojo
++++ b/metricsfn/rules_quantiles.mojo
 @@ -129,3 +129,3 @@
  genhalflogistic|||-1/(c*c)||where(gt(c,1),0,where(eq(c,1),0.5,1/0))
 -genpareto|||where(lt(c,0),1/(c*c),0)||where(lt(c,-1),0,where(eq(c,-1),1,1/0))

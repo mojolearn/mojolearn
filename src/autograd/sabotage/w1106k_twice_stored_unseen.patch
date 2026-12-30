@@ -1,0 +1,8 @@
+diff --git a/formats/rules_sparse_make.mojo b/formats/rules_sparse_make.mojo
+--- a/formats/rules_sparse_make.mojo
++++ b/formats/rules_sparse_make.mojo
+@@ -143,3 +143,3 @@
+     var made = _read(s, s.p.join(values, 0), shown, total)
+-    if stored and s.side == 1:
++    if stored and s.side == 2:  # SABOTAGE w1106k-twice-stored-unseen (audit w1106k)
+         # (two places added are a third one's name, and its value may be their sum: with 1 for every number a sum shows)

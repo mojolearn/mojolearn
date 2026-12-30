@@ -127,6 +127,9 @@ comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 4096
 # `fit_loop_` itself, float64 (iterations, milliseconds) from the record above
 # (EXPORT only; the C / Mojo / R attribute, core/schema/cnn.json; lane cfix-g).
 comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 4097
+# `out_activation_` (EXPORT only, by name; lane w1106i): SCALARS' word 4, 0 the softmax over the classes, 1 the logistic
+# of each label
+comptime _BLOCK_OUT_ACT = MEMBER_BLOCK_FAMILY + 4098
 # lane wiring-rows (parity-main G17 W2; EXPORT only, as above): learned array i's shape, int64 1 x rank, at
 # _BLOCK_SHAPES + i (x_cnn/classifier_run.mojo `cnnclf_run_layout(...).shapes[i]`: (oc, c, k, k), (oc,),
 # (classes, features), (classes,)), made at the read into `shape_words`; never at a fit
@@ -500,6 +503,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
             raise Error("AttributeError: 'CNNClassifier' object has no attribute 'fit_loop_'")
         slot[].loop_ms = fit_loop_ms_words(slot[].loop)
         call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
+    elif block == _BLOCK_OUT_ACT:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 4, 1, 1, MEMBER_F64)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CNNClassifier member has no fitted block " + String(block))
     call[].block = block

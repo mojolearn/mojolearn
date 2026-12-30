@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_linear_steps.mojo b/autograd/rules_linear_steps.mojo
---- a/autograd/rules_linear_steps.mojo
-+++ b/autograd/rules_linear_steps.mojo
+diff --git a/pde/rules_linear_steps.mojo b/pde/rules_linear_steps.mojo
+--- a/pde/rules_linear_steps.mojo
++++ b/pde/rules_linear_steps.mojo
 @@ -143,4 +143,5 @@
      var g = r.gradient()
      var back = _run(r.backward, call.name, again, [g], [field.copy()], String(""), call.in_shapes[x].dims())

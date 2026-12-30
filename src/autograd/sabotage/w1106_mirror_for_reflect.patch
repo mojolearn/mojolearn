@@ -1,0 +1,8 @@
+diff --git a/image/rules_windows.mojo b/image/rules_windows.mojo
+--- a/image/rules_windows.mojo
++++ b/image/rules_windows.mojo
+@@ -137,3 +137,3 @@
+     if mode == "reflect" or mode == "grid-mirror":
+-        return s.formula(String("M=j-2*n*floor(j/(2*n)); where(lt(M,n),M,2*n-1-M)"), one, [at, length])
++        return s.formula(String("M=j-(2*n-2)*floor(j/(2*n-2)); where(lt(M,n),M,2*n-2-M)"), one, [at, length])  # SABOTAGE w1106-mirror-for-reflect (lane w1106)
+     if mode == "mirror":

@@ -848,8 +848,13 @@ class Test:
         """An estimator's node: its settings under "@new" (or by name), or a method's arguments beside "@state"."""
         callee = self.r.callee(path, row, kind)
         given = named.get("@new") if isinstance(named.get("@new"), dict) else named
-        for key in given:
-            if not key.startswith("@") and not callee.takes(key) and not self.hands(callee, cls, key):
+        for key, value in given.items():
+            # (a value written out is judged as a direct call's, a tensor of the session as its arrays: the names of a
+            # method whose one dict's entries are its values, "dict_keywords", are any for the first alone)
+            tensors = []
+            _marks(value, tensors)
+            takes = callee.takes(key) if tensors else callee.takes_value(key)
+            if not key.startswith("@") and not takes and not self.hands(callee, cls, key):
                 self.refuse("argument", "%s takes no argument %r" % (path, key))
         if kind == "class":
             self.made_folds = None if placed or "@state" in named else (cls, given.get("cv"))

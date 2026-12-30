@@ -10,7 +10,7 @@ scipy/integrate/_ivp/rk.py and dop853_coefficients.py; each word the float32 nea
 WHO READS IT: the one stepper (pkpd/ode_bodies.mojo: RK45's as the inlined functions `rk45_*`, the other two as the
 words below, lent after a call's tolerances), integrate.solve_ivp's request (optimize/ivp_fn_entry.mojo), the dense
 output (optimize/dense_steps.mojo), astro's orbit propagator (astro/orbit.mojo) and the derivative rule of solve_ivp
-as a function node (autograd/function_rules_solvers.mojo). It imports nothing, so every unit that names it compiles the
+as a function node (optimize/rules_solvers.mojo). It imports nothing, so every unit that names it compiles the
 same numbers. State: none.
 
 THE WORDS of RK23's and DOP853's tableau, W the rows of K (4, and 16):

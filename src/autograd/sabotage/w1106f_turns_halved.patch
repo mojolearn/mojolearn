@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -593,3 +593,3 @@
+     """The cosine of a phase given in turns, its whole turns taken away."""
+-    return s.formula(String("W=") + turns + ";cos(6.283185307179586*(W-floor(W)))", names, values)
++    return s.formula(String("W=") + turns + ";cos(3.141592653589793*(W-floor(W)))", names, values)  # SABOTAGE w1106f-turns-halved (lane w1106f)
+

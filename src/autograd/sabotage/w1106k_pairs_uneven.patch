@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_neighbours.mojo b/decomposition/rules_neighbours.mojo
+--- a/decomposition/rules_neighbours.mojo
++++ b/decomposition/rules_neighbours.mojo
+@@ -104,3 +104,3 @@
+         var ends = s.p.sum(s.p.mul(both, s.p.mul(z, z)), [0])
+-        made = s.p.scale(s.formula(String("(d-2*p)/(q*s)"), names, [products, squares, whole, ends]), Float32(0.5 * Float64(n - 1)))
++        made = s.p.scale(s.formula(String("(d-p)/(q*s)"), names, [products, squares, whole, ends]), Float32(0.5 * Float64(n - 1)))  # SABOTAGE w1106k-pairs-uneven (audit w1106k)
+     var many = call.out_shape.count()

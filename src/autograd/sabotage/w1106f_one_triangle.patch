@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
+@@ -503,3 +503,3 @@
+     var first = s.call_with(String("linalg.solve_triangular"), keys, [lead, right], [String("lower")], [_truth_value(True)], dims)
+-    return s.call_with(String("linalg.solve_triangular"), keys, [tail, first], [String("lower")], [_truth_value(False)], dims)
++    return first if tail >= 0 else -1  # SABOTAGE w1106f-one-triangle (lane w1106f): one of the two triangular solves
+

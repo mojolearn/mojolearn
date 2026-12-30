@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_implicit_ivp.mojo b/autograd/rules_implicit_ivp.mojo
---- a/autograd/rules_implicit_ivp.mojo
-+++ b/autograd/rules_implicit_ivp.mojo
+diff --git a/optimize/rules_implicit_ivp.mojo b/optimize/rules_implicit_ivp.mojo
+--- a/optimize/rules_implicit_ivp.mojo
++++ b/optimize/rules_implicit_ivp.mojo
 @@ -368,7 +368,7 @@
              var slope = r.backward.output(asked, asks.fun, [n])            # K_l
              var jac = r.backward.output(asked, asks.jac, [n, 1 + n + k])    # by t, by y, by theta

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
---- a/autograd/function_rules_quantiles.mojo
-+++ b/autograd/function_rules_quantiles.mojo
+diff --git a/metricsfn/rules_quantiles.mojo b/metricsfn/rules_quantiles.mojo
+--- a/metricsfn/rules_quantiles.mojo
++++ b/metricsfn/rules_quantiles.mojo
 @@ -164,3 +164,3 @@
  erlang|1|1|gent(a)
 -exponnorm|1|2*K|-

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
+diff --git a/decomposition/rules_linalg2.mojo b/decomposition/rules_linalg2.mojo
+--- a/decomposition/rules_linalg2.mojo
++++ b/decomposition/rules_linalg2.mojo
 @@ -1055,3 +1055,3 @@
          var inner = r.backward.matmul(lines, r.backward.transpose(basis))
 -        var share = r.backward.div(r.backward.scale(down, Float32(2)), sums)

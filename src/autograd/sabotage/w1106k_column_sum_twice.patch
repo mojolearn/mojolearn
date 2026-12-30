@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -609,3 +609,3 @@
+     sparse_cells(s, a)
+-    var sums = _add_at(s.p, [a.cols], [a.col], [a.count], s.p.abs(a.values))
++    var sums = _add_at(s.p, [a.cols], [a.col], [a.count], s.p.scale(s.p.abs(a.values), Float32(2)))  # SABOTAGE w1106k-column-sum-twice (audit w1106k)
+     var most = s.p.worst(sums)

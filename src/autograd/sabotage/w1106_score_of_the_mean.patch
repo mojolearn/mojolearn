@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_score.mojo b/autograd/member_rules_score.mojo
+--- a/autograd/member_rules_score.mojo
++++ b/autograd/member_rules_score.mojo
+@@ -90,3 +90,3 @@
+     lost = s.formula(text, names, [y, p])
+-    spread = s.formula(text, names, [y, middle])
++    spread = s.hold(s.formula(text, names, [y, middle]))  # SABOTAGE w1106-score-of-the-mean (lane w1106): constant in y
+     if weights >= 0:

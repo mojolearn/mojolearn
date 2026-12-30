@@ -1,0 +1,8 @@
+diff --git a/image/rules_patches.mojo b/image/rules_patches.mojo
+--- a/image/rules_patches.mojo
++++ b/image/rules_patches.mojo
+@@ -92,3 +92,3 @@
+         total = laid if total < 0 else s.p.add(total, laid)
+-        covers = there if covers < 0 else s.p.add(covers, there)
++        covers = s.p.full([1, 1, 1], Float32(1))  # SABOTAGE w1106-covers-forgotten (lane w1106): the sum of what covers a pixel, not its mean
+     return s.p.div(total, covers)

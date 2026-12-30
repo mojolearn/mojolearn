@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_series.mojo b/tsa/rules_series.mojo
+--- a/tsa/rules_series.mojo
++++ b/tsa/rules_series.mojo
+@@ -263,3 +263,3 @@
+             if mixed >= 0:
+-                var less = s.p.scale(mixed, Float32(-1))
++                var less = s.p.scale(mixed, Float32(0))  # SABOTAGE w1106d-fit-part-dropped (lane w1106d): the term through the fitted parameters is left out
+                 total = less if total < 0 else s.p.add(total, less)

@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -1694,3 +1694,3 @@
+diff --git a/astro/rules_astro.mojo b/astro/rules_astro.mojo
+--- a/astro/rules_astro.mojo
++++ b/astro/rules_astro.mojo
+@@ -546,3 +546,3 @@
              var end = String("1") if e == 0 else String("2")
 -            var sign = String("-1") if e == 0 else String("1")
 +            var sign = String("1") if e == 0 else String("1")  # SABOTAGE w919a-near-end (lane w919a): the first end moves along the line and not against it

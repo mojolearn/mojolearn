@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -413,3 +413,3 @@
+             var rows = s.p.narrow(grown, 0, 0, n)
+-            made = s.p.narrow(rows, 1, 0, n) if call.output == 0 else s.p.narrow(rows, 1, n, m)
++            made = s.p.narrow(rows, 1, 0, n) if call.output == 0 else s.p.narrow(rows, 1, 0, m)  # SABOTAGE w1106f-held-input-lost (lane w1106f)
+         else:

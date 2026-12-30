@@ -1,0 +1,8 @@
+diff --git a/gaussian_process/gp_optim_items.mojo b/gaussian_process/gp_optim_items.mojo
+--- a/gaussian_process/gp_optim_items.mojo
++++ b/gaussian_process/gp_optim_items.mojo
+@@ -759,3 +759,3 @@
+     if x >= hi:
+-        return Int32(2)
++        return Int32(1)  # SABOTAGE w1106l-side-turned (audit w1106l): the upper bound told as the lower one
+     return Int32(1) if x <= lo else Int32(0)

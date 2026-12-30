@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_quantiles.mojo b/x_prep/rules_quantiles.mojo
+--- a/x_prep/rules_quantiles.mojo
++++ b/x_prep/rules_quantiles.mojo
+@@ -493,3 +493,3 @@
+     var at = s.hold(s.formula(String("where(lt(c,1),0,where(gt(c,m),m-1,c-1))"), [String("c"), String("m")], [count, s.constant(Float64(m - 1))]))
+-    var start = s.picked(marks, at)
++    var start = s.hold(s.picked(marks, at))  # SABOTAGE w1106e-quantile-held (lane w1106g)
+     var end = s.picked(marks, s.p.add(at, s.p.number(at, Float32(1))))

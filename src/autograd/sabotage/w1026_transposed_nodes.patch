@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -3373,3 +3373,3 @@
+diff --git a/interpolate/rules_maps.mojo b/interpolate/rules_maps.mojo
+--- a/interpolate/rules_maps.mojo
++++ b/interpolate/rules_maps.mojo
+@@ -945,3 +945,3 @@
          return False
 -    var args: List[Int] = [g, kept[jn], kept[jx]]
 +    var args: List[Int] = [g, r.backward.flip(kept[jn], [0]), kept[jx]]  # SABOTAGE w1026-transposed-nodes (lane w1026): the nodes in the other order

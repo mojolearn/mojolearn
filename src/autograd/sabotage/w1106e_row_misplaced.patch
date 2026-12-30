@@ -1,0 +1,8 @@
+diff --git a/resample/rules_drawn.mojo b/resample/rules_drawn.mojo
+--- a/resample/rules_drawn.mojo
++++ b/resample/rules_drawn.mojo
+@@ -62,3 +62,3 @@
+         places = s.p.output(called, asked, [count])
+-    var made = _index(s.p, x, [s.hold(places)], [count])
++    var made = _index(s.p, x, [s.p.scale(s.hold(places), Float32(0))], [count])  # SABOTAGE w1106e-row-misplaced (lane w1106g)
+     stated_checked(s, made, s.answer)

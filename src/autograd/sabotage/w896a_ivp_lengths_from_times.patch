@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
---- a/autograd/function_rules_solvers.mojo
-+++ b/autograd/function_rules_solvers.mojo
+diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
+--- a/optimize/rules_solvers.mojo
++++ b/optimize/rules_solvers.mojo
 @@ -1866,7 +1866,9 @@
          row_lengths = r.backward.reshape(length_column, [steps])
          var elapsed = r.backward.mul(row_starts, toward)

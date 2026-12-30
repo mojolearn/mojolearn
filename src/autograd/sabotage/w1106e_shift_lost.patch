@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_sparsefuncs.mojo b/x_prep/rules_sparsefuncs.mojo
+--- a/x_prep/rules_sparsefuncs.mojo
++++ b/x_prep/rules_sparsefuncs.mojo
+@@ -210,3 +210,4 @@
+     numbers.append(squares)
+     numbers.append(s.p.line(last_var))
++    numbers[3] = numbers[2]  # SABOTAGE w1106e-shift-lost (lane w1106g): the mean so far is the rows' own
+     return s.formula(String("(a*v+b*(q-m*m)+a*b*(m-o)*(m-o)/(a+b))/(a+b)"), names, numbers)

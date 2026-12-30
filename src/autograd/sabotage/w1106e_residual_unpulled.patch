@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -516,3 +516,3 @@
+         var bent = _pseudo(call, s, base, up, False)
+-        moved = s.p.add(moved, bent)
++        moved = s.p.add(moved, s.hold(bent))  # SABOTAGE w1106e-residual-unpulled (lane w1106g)
+     if n > base.rows:

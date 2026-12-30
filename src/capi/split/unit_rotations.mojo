@@ -16,6 +16,12 @@ from core.split_unit import (
 )
 from core.split_unit_fn import split_put_function_route
 from core.split_unit_names import SPLIT_UNIT_ROTATIONS
+# lane w1110: the derivative rules of the rotations live with them (astro/rule_rows_rotations.mojo) and are answered here
+# (core/split_unit.mojo SPLIT_OP_RULE). This unit then compiles the rule kit (the deriver, the expression differentiator)
+# beside the rotations; it still asks no unit but through the rule door, where a statement calls another family's function
+from core.split_unit import SPLIT_OP_RULE
+from autograd.rule_door import rule_ask_at, rule_made_at
+from astro.rule_rows_rotations import rule_rows_rotations
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -44,6 +50,12 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_RULE:
+        # lane w1110: a question about the derivative rule of a rotation function (autograd/rule_door.mojo; ints [the
+        # question], addresses [the asker's RuleAsk, its RuleMade]): the family's own rows answer it
+        var made = rule_made_at(split_int(aa, na, 1))
+        var handled = rule_rows_rotations(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("rotations", "operation " + String(operation) + " (it holds no member family)")
 

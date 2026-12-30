@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_columns.mojo b/x_prep/rules_columns.mojo
+--- a/x_prep/rules_columns.mojo
++++ b/x_prep/rules_columns.mojo
+@@ -75,3 +75,3 @@
+     var a = _centred(s, x)
+-    var b = _centred(s, s.p.reshape(y, [n, 1]))
++    var b = s.p.reshape(y, [n, 1])  # SABOTAGE w1106-not-centred (lane w1106): y with its mean
+     var above = s.p.sum(s.p.mul(a, b), [0])

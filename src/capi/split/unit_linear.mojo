@@ -141,8 +141,23 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
         pass
+    elif operation == SPLIT_OP_RULE:
+        # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
+        var made = rule_made_at(split_int(aa, na, 1))
+        var handled = rule_rows_linear(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # lane w1110e: the linear models' and the scalers' classes
+            handled = rule_rows_models(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("linear", "operation " + String(operation))
+
+
+# lane w1110b: the derivative rules of the linear models' functions live with them (x_linear/rule_rows_linear.mojo) and are
+# answered here (core/split_unit.mojo SPLIT_OP_RULE)
+from core.split_unit import SPLIT_OP_RULE
+from autograd.rule_door import rule_ask_at, rule_made_at
+from x_linear.rule_rows_linear import rule_rows_linear
+from x_linear.rule_rows_models import rule_rows_models
 
 
 # the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)

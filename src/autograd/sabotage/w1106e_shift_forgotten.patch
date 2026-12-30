@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -469,3 +469,3 @@
+         reached = s.p.sub(reached, s.p.scale(known, Float32(shift)))
+-        var system = s.hold(s.p.sub(sparse_table(s, a), s.p.scale(s.p.pattern(a.rows, RULE_EQ), Float32(shift))))
++        var system = s.hold(sparse_table(s, a))  # SABOTAGE w1106e-shift-forgotten (lane w1106g)
+         var moved = s.call(String("linalg.solve"), [String("a"), String("b")], [system, s.p.sub(right, reached)], [a.rows, k])

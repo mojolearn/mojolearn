@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_kernels.mojo b/autograd/member_rules_kernels.mojo
---- a/autograd/member_rules_kernels.mojo
-+++ b/autograd/member_rules_kernels.mojo
+diff --git a/kernel_methods/rules_kernels.mojo b/kernel_methods/rules_kernels.mojo
+--- a/kernel_methods/rules_kernels.mojo
++++ b/kernel_methods/rules_kernels.mojo
 @@ -930,4 +930,4 @@
              var two = _diagonal_value(p, tree, k.inside[1], x, read_of)
              first = p.mul(w, two)

@@ -483,7 +483,7 @@ def test_the_names_the_products_code_chooses_are_read_from_it():
     assert "GridSearchCV" in chosen("model_selection/meta_admit_select.mojo")
     assert "DecisionTreeClassifier" in chosen("core/attribute_made.mojo")
     assert "_IterableCV" in chosen("capi/mojolearn_core_capi.mojo")
-    assert "integrate.solve_ivp" in chosen("autograd/rules_adjoint_ivp.mojo")
+    assert "integrate.solve_ivp" in chosen("optimize/rules_adjoint_ivp.mojo")
     assert chosen("core/member_schema_index_names.mojo") == set()
     assert "DecisionTreeRegressor" in held["BaggingRegressor"] and "Ridge" in held["StackingRegressor"]
     # the one table of names that no form of the reading sees is asked by an entry no verify test calls

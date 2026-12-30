@@ -1,0 +1,8 @@
+diff --git a/bayes/rules_chains.mojo b/bayes/rules_chains.mojo
+--- a/bayes/rules_chains.mojo
++++ b/bayes/rules_chains.mojo
+@@ -82,3 +82,3 @@
+     var by_lag = s.p.scale(s.p.sum(s.p.reshape(sums, [lags, k, m]), [2]), Float32(1.0 / Float64(m)))  # (lags, k, 1)
+-    var together = s.p.transpose(s.p.reshape(by_lag, [lags, k]))  # (k, lags)
++    var together = s.hold(s.p.transpose(s.p.reshape(by_lag, [lags, k])))  # SABOTAGE w1106e-lag-held (lane w1106g)
+     var first = s.p.scale(s.p.narrow(together, 1, 0, 1), Float32(Float64(n) / Float64(n - 1)))

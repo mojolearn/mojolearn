@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
---- a/autograd/function_rules_quantiles.mojo
-+++ b/autograd/function_rules_quantiles.mojo
+diff --git a/metricsfn/rules_quantiles.mojo b/metricsfn/rules_quantiles.mojo
+--- a/metricsfn/rules_quantiles.mojo
++++ b/metricsfn/rules_quantiles.mojo
 @@ -526,3 +526,3 @@
      # (a q or a shape outside its domain, which a derivative at an end does not show)
 -    var unread = _not_number(a.g, a.answer)

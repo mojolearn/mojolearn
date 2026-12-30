@@ -1,0 +1,8 @@
+diff --git a/conformal/rules_intervals.mojo b/conformal/rules_intervals.mojo
+--- a/conformal/rules_intervals.mojo
++++ b/conformal/rules_intervals.mojo
+@@ -69,3 +69,3 @@
+     # (hi - lo as conformal/words.mojo `cw_width_chunk` adds it: a crossed interval's width is below 0, not turned)
+-    var width = s.p.sub(s.p.narrow(intervals, 1, 1, 1), s.p.narrow(intervals, 1, 0, 1))
++    var width = s.p.narrow(intervals, 1, 1, 1)  # SABOTAGE w1106f-width-from-above (lane w1106f): the upper end alone
+     return s.p.line(s.mean(width, [0]))

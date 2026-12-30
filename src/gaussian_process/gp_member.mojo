@@ -136,6 +136,7 @@ from gaussian_process.gp_native_normalization import (
     GPRNormalizeRequest, gp_normalize_target_columns, gp_normalize_targets,
 )
 from gaussian_process.gp_native_storage import GPKernelStorage, GPCQueryScratch
+from gaussian_process.gp_optim_items import gp_opt_side
 from core.hotpath_impl import cast_elements, HP_I32, HP_I64
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import (
@@ -253,6 +254,8 @@ comptime _B_KERNEL_HYPER = MEMBER_BLOCK_FAMILY + 31
 #: the specification's canonical words themselves, by name only (lane w771): float64 1 x words, which the core keeps as
 #: the words of a kernel clone_with_theta made (core/member_host_door.mojo `member_host_adopt`)
 comptime _B_SPEC_WORDS = MEMBER_BLOCK_FAMILY + 32
+#: the regressor's `theta_at_bounds_`, by name only (audit w1106l): 1 x F int32, F the searched numbers
+comptime _B_SIDES = MEMBER_BLOCK_FAMILY + 33
 #: lane w708b: a CompoundKernel's `kernels`, by name only: kernel k's specification words at + 2 k (`_compound_export`)
 comptime _B_COMPOUND_KERNELS = MEMBER_BLOCK_FAMILY + 40
 comptime _GPC_BLOCKS = 11
@@ -375,6 +378,8 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     # classifier state, i < j in lexicographic order, freed with this one, and their training row numbers end to end
     var pairs: List[Int]
     var pair_rows: List[Int64]
+    # the export words of _B_SIDES (audit w1106l), rebuilt per ask
+    var theta_sides: List[Int32]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -445,6 +450,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.kernel_text = List[UInt8]()
         self.pairs = List[Int]()
         self.pair_rows = List[Int64]()
+        self.theta_sides = List[Int32]()
 
     def clear(mut self):
         self.fitted = False
@@ -496,6 +502,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.modes = List[Float32]()
         self.class_kernels = List[GPKernelStorage]()
         self.class_words = List[Float32]()
+        self.theta_sides = List[Int32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as GpMemberStore
@@ -513,7 +520,8 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
 # V7 (lane w708a): GpMemberSlot gained the targets, the kept modes and the classes' own kernels
 # V8 (lane w737): GpMemberSlot gained a kernel specification's last query (its last fields)
 # V9 (lane w849): GpMemberSlot gained the class pairs of multi_class='one_vs_one' (its last fields)
-comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV9", 9, "Gp", _CHUNK, _INDEX_SPAN]
+# V11 (audit w1106l): GpMemberSlot gained the export words of theta_at_bounds_ (its last field); V10 was recorded without it
+comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV11", 11, "Gp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -1392,6 +1400,13 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].runs.unsafe_ptr()), runs, 4, MEMBER_F64)
     elif block == _B_LML_CALL or block == _B_GRAD_CALL:
         _call_lml_export(slot, call, block)
+    elif block == _B_SIDES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # theta_at_bounds_: where the search left each entry of its theta in its box (`gp_opt_side`), made at this read
+        var sides = List[Int32](capacity=free)
+        for p in range(free):  # small-loop(the kernel's searched numbers)
+            sides.append(gp_opt_side(Float32(slot[].theta[p]), slot[].bounds[2 * p], slot[].bounds[2 * p + 1]))
+        slot[].theta_sides = sides^
+        call[].dst = MemberMatrix(Int(slot[].theta_sides.unsafe_ptr()), 1, free, MEMBER_I32)
     elif block == _B_KERNEL_SPEC and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         call[].dst = _kernel_spec(slot)  # kernel_ (lane lack-a2): the fitted kernel, a spec state's words
     elif block == _B_CLAMPED or block == _B_N_CLAMPED:

@@ -1,0 +1,8 @@
+diff --git a/image/rules_fields.mojo b/image/rules_fields.mojo
+--- a/image/rules_fields.mojo
++++ b/image/rules_fields.mojo
+@@ -177,3 +177,3 @@
+     # (what the image moves by: a constant beside it, cval's share, is in the answer, and without one the maps give the answer)
+-    var known = s.p.add(s.answer, s.p.sub(made, s.hold(made)))
++    var known = s.p.add(s.answer, s.p.scale(s.p.sub(made, s.hold(made)), Float32(0.5)))  # SABOTAGE w1106e-image-halved (lane w1106g)
+     var whole = not skimage or call.real("cval", 0.0) == 0.0

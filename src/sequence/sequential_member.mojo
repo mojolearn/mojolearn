@@ -43,7 +43,7 @@ METHODS (op TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
       118 to(device, dtype), 119 save(path, optimizer) (lane w685: was save_checkpoint; 120, export, retired: it
       is save(path, optimizer=False)), 121 sliding_window_inference(arrays: X,
       roi_weight_map; values: roi_size .. buffer_dim), 122 train_step / 123 train_steps / 124 loss_and_grads
-      (values: seed; arrays: X, y, lengths, target_lengths).
+      (values: seed; arrays: X, y, lengths, target_lengths), 130 backward(arrays: X, grad_out; values: of).
   FIT (MEMBER_FIT_OPTIONS words, core/schema/nn_sequential.json fit): [0] epochs; [1] batch_size given; [2]
     batch_size; [3] shuffle given; [4] shuffle; [5] [6] seed (split32); [7] resume; [8] restore_best_weights; [9 ..
     13] source (pack state_words: given, member word, C handle); [14] steps given; [15] steps; [16] y's rank, the
@@ -138,6 +138,7 @@ from autograd.model import (
     MODEL_NO_PARAMETERS, STEP_PART_GRADS_X,
 )
 from autograd.model_execution import model_counts_native, model_float_words, MODEL_TRAIN_FORWARD_MARK
+from autograd.model_execution import MODEL_BACKWARD_MARK  # lane w1106i
 from autograd.model_descriptor import (
     MODEL_FIT, MODEL_FIT_LABELS, MODEL_PREDICT, MODEL_PREDICT_LABELS, FIT_STATE3_MARK, FIT_STEP_MARK,
     FIT_SESSION_MARK, FIT_SOURCE_MARK, MODEL_RESIDENT_MARK, MODEL_RESIDENT_F32_MARK, MODEL_GRAPH_MARK,
@@ -385,6 +386,7 @@ comptime _Q_PREDICT_LABELS = 126
 # lane w640 (S6): PyTorch's train(mode) / eval() (core/schema/nn_sequential.json queries 128, 129)
 comptime _Q_TRAIN_MODE = 128
 comptime _Q_EVAL_MODE = 129
+comptime _Q_BACKWARD = 130  # lane w1106i: backward(X, grad_out, of)
 # the NumPy dtype numbers of the checkpoint's classes_ descriptor (core/cast_in.mojo cast_in_kind's table)
 comptime _NPY_INT8 = 1
 comptime _NPY_UINT8 = 2
@@ -2351,6 +2353,93 @@ def _bare_program(slot: _SlotP, cols: Int) raises:
     _params_held(0, slot[].prog_params)  # (the layers' names and sizes agree: nothing is read as a parameter)
 
 
+def _forward_program(slot: _SlotP, bare: Bool, rank: Int, cols: Int) raises:
+    """The program forward and backward run for an X of `rank` axes and `cols` values a sample, whose dims are in slot.s_dims
+    (moved out of `_forward_train` unchanged, lane w1106i: the two admit the same X). Once per call."""
+    if bare:
+        _bare_program(slot, cols)
+        return
+    if not slot[].ranked and rank != 2:
+        raise Error("ValueError: X must be a 2-D array of shape (n_samples, n_features)")
+    if slot[].ranked and rank > 2:
+        var same = rank - 1 == len(slot[].sample)
+        if same:
+            for k in range(1, rank):  # small-loop(the sample's rank)
+                if slot[].s_dims[k] != slot[].sample[k - 1]:
+                    same = False
+        if not same:
+            raise Error("ValueError: X samples have a different shape from the model")
+    if cols != slot[].n_features:
+        raise Error("ValueError: X has a different feature count from the model")
+    _fitted_program(slot)
+
+
+def _backward(slot: _SlotP, call: _CallP) raises:
+    """`backward(X, grad_out, of)` (lane w1106i): the gradient with respect to X of the sum of grad_out times the answer of the
+    method `of` on X, as that method runs it now: forward's in the model's mode (in training mode the dropout masks and batch
+    statistics forward itself uses at this step), predict's and predict_proba's in inference mode. A predicted class has none.
+    One entry call (autograd/model.mojo `model_backward_input`); RESULT field `input_grad`, X's shape."""
+    var of = seq_value_text(call, 0, "of")
+    var loss = slot[].fit_loss if slot[].has_params else -1
+    var transform = 0
+    if of == "predict_proba":
+        if loss == SEQ_LOSS_CROSS_ENTROPY or loss == SEQ_LOSS_NLL:
+            transform = 1
+        elif loss == SEQ_LOSS_BCE_WITH_LOGITS:
+            transform = 3
+        else:
+            raise Error("ValueError: predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits")
+    elif of == "predict":
+        if _classifying(loss):
+            raise Error("ValueError: Sequential.backward: a classifier's predict answers a label, which has no gradient: "
+                + "of='predict_proba' or 'forward'")
+    elif of != "forward":
+        raise Error("ValueError: of must be 'forward', 'predict' or 'predict_proba'; got '" + of + "'")
+    var bare = _forward_bare(slot)
+    var xa = seq_array(call, 0)
+    if xa.rank < 2 or xa.rank > 8:
+        raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
+    if len(slot[].desc.layers) > 0 and slot[].desc.layers[0].code == SEQ_EMBEDDING:
+        raise Error("ValueError: Sequential.backward: the model's first layer is an embedding, whose input is places in a "
+            + "table, which have no gradient")
+    if _time_major_x(slot, xa.rank >= 3):
+        raise Error("ValueError: Sequential.backward takes a batch-first X; this model's sequence layers have "
+            + "batch_first=False")
+    var x = seq_array_cast_in(xa, "X")
+    seq_array_dims_into(xa, slot[].s_dims)
+    _forward_program(slot, bare, xa.rank, x.cols)
+    var width = 2 if transform == 3 else slot[].prog_outputs
+    var ga = seq_array(call, 1)
+    if not ga.given() or ga.rank < 1 or ga.dim(0) != x.rows or ga.count() != x.rows * width:
+        raise Error("ValueError: grad_out must hold " + String(width) + " values per row of X, as " + of + " answers")
+    var grad = List[Float32]()
+    var grad_at = ga.data  # float32 in C order is read in place
+    if ga.dtype != MEMBER_F32 or ga.column_major:
+        seq_array_f32_into(ga, grad, "grad_out")
+        grad_at = Int(grad.unsafe_ptr())
+    var train = 1 if of == "forward" and slot[].training else 0
+    # the training forward's dropout key: the held training state's seed and step counter, as `_forward_train` reads them
+    var options: List[Int] = [x.rows, transform, train, 0, 0, 0, MODEL_BACKWARD_MARK]
+    if len(slot[].fit_state) == FIT_STATE_WORDS and slot[].fit_state[FS_VALID] == 1:
+        options[3] = Int(slot[].fit_state[FS_SEED_LO])
+        options[4] = Int(slot[].fit_state[FS_SEED_HI])
+        options[5] = Int(slot[].fit_state[FS_STEP])
+    var answer = List[UInt8](length=4 * x.rows * x.cols, fill=0)
+    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(answer.unsafe_ptr()), grad_at]
+    if bare:
+        addresses[1] = addresses[2]  # no parameter is read (their count is 0); the entry refuses an address of 0
+    var sources: List[CastIn] = [x]
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, options, sources)
+    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT, addresses, words, slot[].prog_scal)
+    _ = grad.unsafe_ptr()
+    _ = slot[].params.unsafe_ptr()
+    var shape = List[Int]()
+    for k in range(xa.rank):  # small-loop(X's rank, at most 8)
+        shape.append(xa.dim(k))
+    seq_result_append(call, seq_result_shaped(String("input_grad"), MEMBER_F32, shape, answer^))
+
+
 def _forward_train(slot: _SlotP, call: _CallP) raises:
     """`forward(X, lengths)`: the training-mode output on X's rows as one batch (the door's `sequential_forward_train`,
     :568-638); the RESULT field `output` (n_samples, n_outputs) float32, written by the entry in place."""
@@ -2365,22 +2454,7 @@ def _forward_train(slot: _SlotP, call: _CallP) raises:
     seq_array_dims_into(xa, slot[].s_dims)
     var rank = xa.rank
     _ = len(xa_extents)  # (xa's extents read until here)
-    if bare:
-        _bare_program(slot, x.cols)
-    else:
-        if not slot[].ranked and rank != 2:
-            raise Error("ValueError: X must be a 2-D array of shape (n_samples, n_features)")
-        if slot[].ranked and rank > 2:
-            var same = rank - 1 == len(slot[].sample)
-            if same:
-                for k in range(1, rank):  # small-loop(the sample's rank)
-                    if slot[].s_dims[k] != slot[].sample[k - 1]:
-                        same = False
-            if not same:
-                raise Error("ValueError: X samples have a different shape from the model")
-        if x.cols != slot[].n_features:
-            raise Error("ValueError: X has a different feature count from the model")
-        _fitted_program(slot)
+    _forward_program(slot, bare, rank, x.cols)
     var rows = x.rows
     var n_out = slot[].prog_outputs
     # dropout's key: the held training state's seed and step counter
@@ -4703,6 +4777,8 @@ def _admit(slot: _SlotP, call: _CallP) raises:
         _container(slot, call, query)
     elif query == _Q_FORWARD:
         _forward_train(slot, call)
+    elif query == _Q_BACKWARD:
+        _backward(slot, call)
     elif query == _Q_NEXT_TOKENS:
         _next_tokens(slot, call)
     elif query == _Q_PREDICT_LABELS:
@@ -4736,6 +4812,8 @@ def _wide_method_name(query: Int) -> String:
         return "evaluate"
     if query == _Q_FORWARD:
         return "forward"
+    if query == _Q_BACKWARD:
+        return "backward"
     if query == _Q_NEXT_TOKENS:
         return "next_tokens"
     if query == _Q_PREDICT_LABELS:

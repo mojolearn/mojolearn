@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
+@@ -580,3 +580,3 @@
+         y = s.p.add(y, s.p.scale(alone, Float32(factor)))
+-    if how != "L2-star":
++    if how != "L2-star" or n > 0:  # SABOTAGE w1106f-star-unrooted (lane w1106f): the star's square for its root
+         return y

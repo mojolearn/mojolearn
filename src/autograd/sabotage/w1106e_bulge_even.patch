@@ -1,0 +1,8 @@
+diff --git a/astro/rules_orbits.mojo b/astro/rules_orbits.mojo
+--- a/astro/rules_orbits.mojo
++++ b/astro/rules_orbits.mojo
+@@ -904,3 +904,3 @@
+             parts[1] += "+C*y*(F-1)"
+-            parts[2] += "+C*z*(F-3)"
++            parts[2] += "+C*z*(F-1)"  # SABOTAGE w1106e-bulge-even (lane w1106g)
+     if drags:

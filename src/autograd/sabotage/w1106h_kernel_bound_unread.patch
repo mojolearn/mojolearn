@@ -1,0 +1,8 @@
+diff --git a/kernel_methods/kernel_held.mojo b/kernel_methods/kernel_held.mojo
+--- a/kernel_methods/kernel_held.mojo
++++ b/kernel_methods/kernel_held.mojo
+@@ -87,3 +87,3 @@
+             if first[k] >= 0:
+-                code = sides[first[k] + i] if first[k] + i < len(sides) else KERNEL_FREE
++                code = KERNEL_FREE  # SABOTAGE w1106h-kernel-bound-unread (lane w1106h): a number on its upper bound is coded free
+             text += (", " if i > 0 else "") + String(code)

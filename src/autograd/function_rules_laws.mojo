@@ -59,7 +59,7 @@ THE DISCRETE LAWS (MASS_RULES), in the parameters that are not whole numbers; X 
   the mass's own   for pmf of a law whose parameter may lie at the end of its domain (p = 0 or 1, mu = 0), where the mass is
                    0 and its derivative is not; R is the mass. Empty: the mass times the derivative of its logarithm
 logpmf where the mass is 0 has derivative 0, as every logarithm above. poisson_binom, whose p has an axis of its own, is in
-autograd/function_rules_stats.mojo.
+metricsfn/rules_poisson_binom.mojo.
 
 HOW THE LESS OBVIOUS ROWS ARE DERIVED.
   ncx2, ncf     mixtures of central laws by Poisson weights of nc / 2: with P the density of the mixture whose numerator has

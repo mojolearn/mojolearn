@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_implicit_ivp.mojo b/autograd/rules_implicit_ivp.mojo
---- a/autograd/rules_implicit_ivp.mojo
-+++ b/autograd/rules_implicit_ivp.mojo
+diff --git a/optimize/rules_implicit_ivp.mojo b/optimize/rules_implicit_ivp.mojo
+--- a/optimize/rules_implicit_ivp.mojo
++++ b/optimize/rules_implicit_ivp.mojo
 @@ -304,4 +304,4 @@
      var multistep = _text_is(doc, root, "method", String("BDF")) or _text_is(doc, root, "method", String("LSODA"))
 -    var continuous = _text_is(doc, root, "adjoint", String("continuous"))

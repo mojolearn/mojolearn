@@ -1,0 +1,8 @@
+diff --git a/survival/rules_hazards.mojo b/survival/rules_hazards.mojo
+--- a/survival/rules_hazards.mojo
++++ b/survival/rules_hazards.mojo
+@@ -299,3 +299,3 @@
+             else:
+-                in_location = inner + "-M*exp(a)*P"
++                in_location = inner + "-M*P"  # SABOTAGE w1106f-weibull-shape-unread (lane w1106f): the slope without rho
+                 in_shape = inner + "M*P*log(P)"

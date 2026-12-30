@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_optima.mojo b/optimize/rules_optima.mojo
+--- a/optimize/rules_optima.mojo
++++ b/optimize/rules_optima.mojo
+@@ -246,3 +246,3 @@
+     var given: List[Int] = [y, lower, upper, polish]
+-    var unrecorded = s.formula(String("lt(p,1)"), [String("p")], [polish])
++    var unrecorded = s.formula(String("lt(p,-9)"), [String("p")], [polish])  # SABOTAGE w1106a-polish-unread (audit w1106a): status_polish is not asked
+     var unrecorded_words = String("solve_qp did not record its active rows: call it with polish=True (the rule reads the rows ")

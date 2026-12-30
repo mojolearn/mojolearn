@@ -17,6 +17,17 @@ from core.split_unit_map_tables import split_unit_of_table, SPLIT_ROUTED_TABLES
 from core.function_rows_verify_commands import fn_verify_commands_route_serves, fn_verify_commands_route
 
 
+def function_rows_unit(table: String) raises -> Int:
+    """The library unit whose rows hold `table` (core/split_unit_map_tables.mojo), -1 for the front's own and for a table
+    no unit holds (lane w1110; core/function_route_rows.mojo's form answers -1): what a session is told when it asks
+    which unit holds a function, so that it asks that unit for the function's derivative rule
+    (capi/mojolearn_core_capi.mojo `_function_reads_inside`, core/rule_route.mojo RULE_UNIT_OF). Once per function path
+    per session that asks a gradient of it; one pass of the generated map."""
+    if fn_verify_commands_route_serves(table):
+        return -1
+    return split_unit_of_table(table)
+
+
 def function_rows_route(table: String) raises -> FunctionRoute:
     """The route of `table` on this library's column: the front's own rows, else asked of the unit whose rows hold
     it, else the single library's refusal naming the routed tables."""

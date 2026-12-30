@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE RULE ROWS OF THE SELECTORS OVER AN ESTIMATOR (lane w1110e; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE RULE
+INTERFACE): `rule_rows_selectors(operation, ask, made)`, as autograd/member_family.mojo asks a family of classes (A LINE: the methods |
+the form | the fitted attribute | the parameters | the link): RFE, RFECV, SelectFromModel, SequentialFeatureSelector. Every form here is
+one that every family has: lines alone. The pipelines, searches and ensembles are differentiated THROUGH their members, by the engine,
+which walks the members' nodes (autograd/member_compose.mojo): MADE_OF_MEMBERS says of each what it is made of (THE LINE, there).
+
+WHICH UNIT COMPILES IT: `meta`, which holds the member family ENSEMBLE; the single library calls it from autograd/rule_rows.mojo.
+
+CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
+from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
+from autograd.rule_door import RuleAsk, RuleMade
+
+comptime SELECTOR_LINES: StaticString = """
+RFE.transform,RFECV.transform,SelectFromModel.transform,SequentialFeatureSelector.transform|matrix|||identity
+RFE.inverse_transform,RFECV.inverse_transform,SelectFromModel.inverse_transform,SequentialFeatureSelector.inverse_transform|matrix|||identity
+RFE.fit_transform,RFECV.fit_transform,SelectFromModel.fit_transform,SequentialFeatureSelector.fit_transform|stated|||chosen
+"""
+
+#: class | its members' attribute | how they make the answer | the methods taken apart | what the class adds
+comptime MADE_OF_MEMBERS: StaticString = """
+Pipeline|named_steps|steps|predict,predict_proba,predict_log_proba,decision_function,score_samples,transform|
+GridSearchCV,RandomizedSearchCV,HalvingGridSearchCV,HalvingRandomSearchCV|best_estimator_|inner|predict,predict_proba,predict_log_proba,decision_function,transform|
+FixedThresholdClassifier,TunedThresholdClassifierCV,SelfTrainingClassifier|estimator_|inner|predict_proba,predict_log_proba,decision_function|
+RFE,RFECV|estimator_|chosen|predict,predict_proba,predict_log_proba,decision_function,transform|
+VotingRegressor|estimators_|mean|predict|without weights
+VotingClassifier|estimators_|mean|predict_proba|without weights,soft
+BaggingRegressor|estimators_|mean|predict|every column
+BaggingClassifier|estimators_|mean|predict_proba|every column
+MultiOutputRegressor|estimators_|columns|predict|
+OneVsRestClassifier|estimators_|columns|decision_function|one as it is
+FeatureUnion|named_transformers|columns|transform|without transformer_weights
+StackingRegressor|estimators_|stacked|predict|
+StackingClassifier|estimators_|stacked|predict_proba|chances
+RegressorChain|estimators_|chain|predict|
+TransformedTargetRegressor|regressor_|turned|predict|
+"""
+
+
+struct SelectorRules(MemberFamily):
+    @staticmethod
+    def first() -> Int:
+        return MEMBER_FIRST + 13 * MEMBER_WIDTH
+
+    @staticmethod
+    def lines() -> StaticString:
+        return SELECTOR_LINES
+
+    @staticmethod
+    def composed() -> StaticString:
+        return MADE_OF_MEMBERS
+
+
+def rule_rows_selectors(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
+    """The answer of the selectors' classes to one question of the rule door (module note)."""
+    return member_rows_of[SelectorRules](operation, ask, made)

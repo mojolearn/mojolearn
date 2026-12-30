@@ -1,0 +1,8 @@
+diff --git a/astro/rules_rotations.mojo b/astro/rules_rotations.mojo
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
+@@ -450,3 +450,3 @@
+         else:
+-            q = _product(s, turn, q) if extrinsic else _product(s, q, turn)
++            q = _product(s, q, turn) if extrinsic else _product(s, turn, q)  # SABOTAGE w1106f-turns-exchanged (lane w1106f)
+     return q

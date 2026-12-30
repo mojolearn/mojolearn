@@ -1,0 +1,8 @@
+diff --git a/hierarchy/rules_heights.mojo b/hierarchy/rules_heights.mojo
+--- a/hierarchy/rules_heights.mojo
++++ b/hierarchy/rules_heights.mojo
+@@ -113,3 +113,3 @@
+         var both: Int
+-        if halves:
++        if halves and n < 0:  # SABOTAGE w1106f-halves-by-size (lane w1106f): the middle is the observations' mean
+             both = s.p.scale(s.p.add(u, v), Float32(0.5))

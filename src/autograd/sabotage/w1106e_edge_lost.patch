@@ -1,0 +1,8 @@
+diff --git a/x_linear/rules_paths.mojo b/x_linear/rules_paths.mojo
+--- a/x_linear/rules_paths.mojo
++++ b/x_linear/rules_paths.mojo
+@@ -172,3 +172,3 @@
+     var first = s.p.reshape(s.p.mul(moves, inside), [steps, d, 1])
+-    var second = s.p.reshape(s.p.sum(s.p.mul(moves, s.p.abs(edge)), [1]), [steps, 1, 1])
++    var second = s.p.full([steps, 1, 1], Float32(0))  # SABOTAGE w1106e-edge-lost (lane w1106g)
+     var moved = s.p.reshape(_solve(s, system, s.p.join([first, second], 1)), [steps, d + 1])

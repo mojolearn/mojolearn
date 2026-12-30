@@ -1,0 +1,8 @@
+diff --git a/survival/rules_scorecard.mojo b/survival/rules_scorecard.mojo
+--- a/survival/rules_scorecard.mojo
++++ b/survival/rules_scorecard.mojo
+@@ -122,3 +122,3 @@
+         b = s.p.transpose(errors)
+-    var half = s.p.mul(_column(s, b), reach)
++    var half = s.p.scale(s.p.mul(_column(s, b), reach), Float32(-1))  # SABOTAGE w1106k-reach-turned (audit w1106k)
+     var middle = _column(s, a)

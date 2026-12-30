@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -1709,7 +1709,8 @@
+diff --git a/astro/rules_astro.mojo b/astro/rules_astro.mojo
+--- a/astro/rules_astro.mojo
++++ b/astro/rules_astro.mojo
+@@ -510,7 +510,8 @@
          var slopes = _formula(r.backward, h + form, names, values, by)
          # 1 - h from its own small terms (core/haversine_cell.mojo's antipodal form): near opposite points h rounds to 1
          var rest = String("S=sin(0.5*(lat1+lat2));C=cos(0.5*(lon2-lon1));J=S*S+cos(lat1)*cos(lat2)*C*C;")

@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
---- a/autograd/function_rules_metrics.mojo
-+++ b/autograd/function_rules_metrics.mojo
-@@ -1335,3 +1335,3 @@
+diff --git a/spatial/rules_distances.mojo b/spatial/rules_distances.mojo
+--- a/spatial/rules_distances.mojo
++++ b/spatial/rules_distances.mojo
+@@ -532,3 +532,3 @@
      var d = r.backward.dim(v[0], 1)
 -    k = r.backward.div(r.backward.scale(k, Float32(d)), _safe(r.backward, number))
 +    k = r.backward.div(r.backward.scale(k, Float32(d // d)), _safe(r.backward, number))  # SABOTAGE w918-present-share (lane w918): over the coordinates present, without the number of all

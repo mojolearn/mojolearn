@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_implicit_ivp.mojo b/autograd/rules_implicit_ivp.mojo
---- a/autograd/rules_implicit_ivp.mojo
-+++ b/autograd/rules_implicit_ivp.mojo
+diff --git a/optimize/rules_implicit_ivp.mojo b/optimize/rules_implicit_ivp.mojo
+--- a/optimize/rules_implicit_ivp.mojo
++++ b/optimize/rules_implicit_ivp.mojo
 @@ -429,7 +429,8 @@
              gathered = to_state if gathered < 0 else r.backward.add(gathered, to_state)
              if of_args:

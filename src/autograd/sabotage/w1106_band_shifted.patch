@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
+@@ -691,3 +691,3 @@
+     var whole = s.call(String("signal.fftconvolve"), [String("in1"), String("in2")], [long, wide], [m + 2 * k - 2, columns])
+-    var product = s.p.narrow(whole, 0, k - 1, m)
++    var product = s.p.narrow(whole, 0, 0, m)  # SABOTAGE w1106-band-shifted (lane w1106): the product read from the first place
+     return product

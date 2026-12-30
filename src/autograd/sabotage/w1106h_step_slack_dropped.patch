@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_series_kit.mojo b/autograd/member_rules_series_kit.mojo
+--- a/autograd/member_rules_series_kit.mojo
++++ b/autograd/member_rules_series_kit.mojo
+@@ -415,3 +415,3 @@
+         var summed = s.p.sum(by_series, [1])
+-        var slack = s.p.scale(summed, m.step * m.step)
++        var slack = s.p.scale(summed, Float32(0))  # SABOTAGE w1106h-step-slack-dropped (lane w1106h): the forward difference's half step is not allowed for
+         allowed = s.p.add(allowed, slack)

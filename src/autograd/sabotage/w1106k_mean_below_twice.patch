@@ -1,0 +1,8 @@
+diff --git a/hierarchy/rules_trees.mojo b/hierarchy/rules_trees.mojo
+--- a/hierarchy/rules_trees.mojo
++++ b/hierarchy/rules_trees.mojo
+@@ -142,3 +142,3 @@
+                                [squares, count])
+-        var share = s.formula(String("where(gt(s,0),(h-m)/where(gt(s,0),s,1),0)"), [String("h"), String("m"), String("s")],
++        var share = s.formula(String("where(gt(s,0),(h-2*m)/where(gt(s,0),s,1),0)"), [String("h"), String("m"), String("s")],  # SABOTAGE w1106k-mean-below-twice (audit w1106k)
+                               [heights, mean, spread])

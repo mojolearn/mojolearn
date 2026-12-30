@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
---- a/autograd/rules_implicit_fit.mojo
-+++ b/autograd/rules_implicit_fit.mojo
+diff --git a/glm/rules_implicit_fit.mojo b/glm/rules_implicit_fit.mojo
+--- a/glm/rules_implicit_fit.mojo
++++ b/glm/rules_implicit_fit.mojo
 @@ -716,7 +716,8 @@
              var slope = _by_kappa(p, t, pull)
              var slope_row = p.transpose(slope)

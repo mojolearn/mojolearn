@@ -1,0 +1,8 @@
+diff --git a/causal/rules_overlap.mojo b/causal/rules_overlap.mojo
+--- a/causal/rules_overlap.mojo
++++ b/causal/rules_overlap.mojo
+@@ -44,3 +44,3 @@
+         if call.output == 3:
+-            var low = s.p.worst(lowest)
++            var low = s.p.worst(highest)  # SABOTAGE w1106k-support-turned (audit w1106k)
+             var high = s.p.scale(s.p.worst(s.p.scale(highest, Float32(-1))), Float32(-1))

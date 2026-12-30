@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
+--- a/autograd/function_rule_state.mojo
++++ b/autograd/function_rule_state.mojo
+@@ -472,3 +472,3 @@
+             signature = verify_c_function_signature(verify_c_function_find(call.name))
+-        if _takes_array(signature, call.keys[k]):
++        if k < 0 and _takes_array(signature, call.keys[k]):  # SABOTAGE w1106f-list-as-default (lane w1106f)
+             return False

@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_embeddings.mojo b/decomposition/rules_embeddings.mojo
+--- a/decomposition/rules_embeddings.mojo
++++ b/decomposition/rules_embeddings.mojo
+@@ -321,3 +321,3 @@
+     var below = s.p.pad(s.p.transpose(border), 1, 0, q)
+-    var right = s.p.pad(s.p.reshape(s.p.scale(_moving(s, pull), Float32(-1)), [n * d, 1]), 0, 0, q)
++    var right = s.p.pad(s.p.reshape(_moving(s, pull), [n * d, 1]), 0, 0, q)  # SABOTAGE w1106e-stress-upward (lane w1106g)
+     var moved = s.call(String("linalg.solve"), [String("a"), String("b")], [s.hold(s.p.join([above, below], 0)), right], [n * d + q, 1])

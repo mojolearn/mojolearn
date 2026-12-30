@@ -9,7 +9,7 @@ import Mojolearn.Runtime
 namespace Mojolearn
 
 /-- The hash of the estimator schema these files were generated from: the loaded library must have been built from the same (checked when it loads). -/
-def schemaHash : UInt64 := 757349698850257189
+def schemaHash : UInt64 := 843364549842517407
 
 /-- The C interface version these files were generated for. -/
 def abiVersion : Nat := 17

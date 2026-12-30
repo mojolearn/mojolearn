@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
+@@ -492,3 +492,3 @@
+         var kappa = s.p.reshape(s.answer, [1, 1])
+-        var slope = s.formula(String("1/(1-r*r-(d-1)*r/k)"), [String("r"), String("k"), String("d")],
++        var slope = s.formula(String("1/(1-r*r)"), [String("r"), String("k"), String("d")],  # SABOTAGE w1106f-length-of-the-mean (lane w1106f)
+                               [length, kappa, s.constant(Float64(d))])

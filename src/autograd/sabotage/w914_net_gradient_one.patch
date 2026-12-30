@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
---- a/autograd/member_rules_nets.mojo
-+++ b/autograd/member_rules_nets.mojo
+diff --git a/sequence/rules_layers.mojo b/sequence/rules_layers.mojo
+--- a/sequence/rules_layers.mojo
++++ b/sequence/rules_layers.mojo
 @@ -202,7 +202,7 @@
      if columns[4] == "loss":
          var known = r.keep_output(2, extents)

@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 757349698850257189;
+pub const SCHEMA_HASH: i64 = 843364549842517407;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -830,6 +830,9 @@ impl DRLearner {
         #[doc = " The doubly robust pseudo-outcome of each row, shaped as propensity_ (`[t,n]`, F64)."] ro pseudo_outcome_() -> Matrix<f64> = attribute_matrix(c"pseudo_outcome_");
         #[doc = " Fold of each row (`[n]`, I64)."] ro folds_() -> Matrix<i64> = attribute_matrix(c"folds_");
         #[doc = " Coefficients of the final least-squares CATE model, one for each column it reads: a vector, or of more than two treatments one row for each but the control (None when fitted without X or with a model_final) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " The values of the treatment, the control's first (`[k]`, F64)."] ro categories_() -> Matrix<f64> = attribute_matrix(c"categories_");
+        #[doc = " The fitted copies of model_final, one for each treatment but the control. Only with a model_final: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro models_final_() -> AttributeResult = attr_result(c"models_final_");
+        #[doc = " The fitted copy of featurizer. Only with a featurizer and X: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro featurizer_() -> AttributeResult = attr_result(c"featurizer_");
     }
 
     crate::runtime::estimator_members!("DRLearner", ["cpu", "gpu"], ["identical", "fast"]);
@@ -927,6 +930,8 @@ impl SLearner {
         #[doc = " [`Self::ate_interval`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The treatment the effect is measured from, one of the treatment's values.\n - `T1` (int|float, default `1`): The treatment whose effect is asked, one of the treatment's values.\n - `alpha` (float, default `0.05`): The interval has level 1 - alpha, 0 \\< alpha \\< 1."] ro ate_interval_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). None where overall_model is not linear (`[r,w]`, F32)."] ro models_coef_() -> Matrix<f32> = attribute_matrix(c"models_coef_");
         #[doc = " Number of features of X (0 without X) (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The values of the treatment, the control's first (`[k]`, F64)."] ro categories_() -> Matrix<f64> = attribute_matrix(c"categories_");
+        #[doc = " The fitted copy of overall_model, in a list of one. Only where the model is not linear: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro models_() -> AttributeResult = attr_result(c"models_");
     }
 
     crate::runtime::estimator_members!("SLearner", ["cpu", "gpu"], ["identical", "fast"]);
@@ -976,6 +981,8 @@ impl TLearner {
         #[doc = " [`Self::ate_interval`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The treatment the effect is measured from, one of the treatment's values.\n - `T1` (int|float, default `1`): The treatment whose effect is asked, one of the treatment's values.\n - `alpha` (float, default `0.05`): The interval has level 1 - alpha, 0 \\< alpha \\< 1."] ro ate_interval_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_TLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. None where a model is not linear (`[r,w]`, F32)."] ro models_coef_() -> Matrix<f32> = attribute_matrix(c"models_coef_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The values of the treatment, the control's first (`[k]`, F64)."] ro categories_() -> Matrix<f64> = attribute_matrix(c"categories_");
+        #[doc = " The fitted outcome models, one for each treatment, the control's first. Only where a model is not linear: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro models_() -> AttributeResult = attr_result(c"models_");
     }
 
     crate::runtime::estimator_members!("TLearner", ["cpu", "gpu"], ["identical", "fast"]);
@@ -1027,6 +1034,8 @@ impl XLearner {
         #[doc = " [`Self::ate_interval`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The treatment the effect is measured from, one of the treatment's values.\n - `T1` (int|float, default `1`): The treatment whose effect is asked, one of the treatment's values.\n - `alpha` (float, default `0.05`): The interval has level 1 - alpha, 0 \\< alpha \\< 1."] ro ate_interval_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_XLEARNER__ATE_INTERVAL.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. None where a model is not linear (`[r,w]`, F32)."] ro models_coef_() -> Matrix<f32> = attribute_matrix(c"models_coef_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The values of the treatment, the control's first (`[k]`, F64)."] ro categories_() -> Matrix<f64> = attribute_matrix(c"categories_");
+        #[doc = " For each treatment but the control, its three fitted models: the effect model of the control's rows, that of its own rows, and the propensity classifier. Only where a model is not linear: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro models_() -> AttributeResult = attr_result(c"models_");
     }
 
     crate::runtime::estimator_members!("XLearner", ["cpu", "gpu"], ["identical", "fast"]);
@@ -1233,6 +1242,7 @@ impl CNNClassifier {
         #[doc = " The softmax probability of each class for each image of X: a float32 array of shape (n_samples, n_classes), columns in the order of classes_; after a fit on a label indicator, the logistic probability of each label. X is shaped as in fit. Raises NotFittedError before fit and ValueError when the images do not match input_shape.\n `predict_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_CNNCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_CNNCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
         #[doc = " Sorted class labels; after a fit on a label indicator, its column numbers (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The function the last layer's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label (`scalar`, text)."] ro out_activation_() -> Vec<String> = attribute_text(c"out_activation_");
         #[doc = " The mean loss of every epoch (`[e]`, F32).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro loss_curve_() -> FunctionOutput = attribute_nested(c"loss_curve_");
         #[doc = " The loss of every minibatch of the last fit (`[i]`, F32).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro losses_() -> FunctionOutput = attribute_nested(c"losses_");
         #[doc = " The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
@@ -7524,6 +7534,7 @@ impl GaussianProcessRegressor {
         #[doc = " The training target scale predict applies (1 unless normalize_y), one per target for a 2-D `y` (`[t]`, F64)."] ro _y_train_std() -> Matrix<f64> = attribute_matrix(c"_y_train_std");
         #[doc = " The value added to the kernel diagonal that the fit used (`scalar`, F64)."] ro alpha_used_() -> f64 = attribute_f64(c"alpha_used_");
         #[doc = " One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run (`[r,4]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro optimizer_runs_() -> FunctionOutput = attribute_nested(c"optimizer_runs_");
+        #[doc = " Where the optimizer left each entry of its theta, in the order of kernel_.theta: 0 inside its bounds, 1 on the lower bound, 2 on the upper bound, 3 where the two bounds are one number. Empty with optimizer=None or a kernel without free hyperparameters (`[p]`, I32)."] ro theta_at_bounds_() -> Matrix<i32> = attribute_matrix(c"theta_at_bounds_");
         #[doc = " Number of features seen during fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero (`[q]`, I32)."] ro clamped_() -> Matrix<i32> = attribute_matrix(c"clamped_");
         #[doc = " Set by predict(X, return_std=True): how many variances were clamped to zero (`scalar`, I64)."] ro n_clamped_() -> i64 = attribute_i64(c"n_clamped_");
@@ -13498,7 +13509,7 @@ impl Conv2d {
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// - `x`: The forward input to differentiate at, in its shape; leave it out to use the last forward's input.
     ///
     /// Its outputs:
@@ -13768,7 +13779,7 @@ impl Conv1d {
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// - `x`: The forward input to differentiate at, in its shape; leave it out to use the last forward's input.
     ///
     /// Its outputs:
@@ -14027,7 +14038,7 @@ impl MaxPool2d {
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     ///
     /// Its outputs:
     /// - `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
@@ -14179,7 +14190,7 @@ impl AvgPool2d {
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     ///
     /// Its outputs:
     /// - `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
@@ -14314,7 +14325,7 @@ impl MaxPool1d {
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     ///
     /// Its outputs:
     /// - `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
@@ -14465,7 +14476,7 @@ impl AvgPool1d {
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     ///
     /// Its outputs:
     /// - `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
@@ -15269,7 +15280,7 @@ impl AdaptiveAvgPool2d {
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     ///
     /// Its outputs:
     /// - `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
@@ -15400,7 +15411,7 @@ impl AdaptiveMaxPool2d {
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     ///
     /// Its outputs:
     /// - `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
@@ -15581,7 +15592,7 @@ impl BasicBlock {
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - `grad_out`: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     ///
     /// Its outputs:
     /// - `dx`: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
@@ -21899,6 +21910,7 @@ static M_SEQUENTIAL__TRAIN_STEPS: MethodCell = MethodCell::new(c"Sequential", c"
 static M_SEQUENTIAL__LOSS_AND_GRADS: MethodCell = MethodCell::new(c"Sequential", c"loss_and_grads");
 static M_SEQUENTIAL__APPLY_GRADIENTS: MethodCell = MethodCell::new(c"Sequential", c"apply_gradients");
 static M_SEQUENTIAL__FORWARD: MethodCell = MethodCell::new(c"Sequential", c"forward");
+static M_SEQUENTIAL__BACKWARD: MethodCell = MethodCell::new(c"Sequential", c"backward");
 static M_SEQUENTIAL__EVALUATE: MethodCell = MethodCell::new(c"Sequential", c"evaluate");
 static M_SEQUENTIAL__CHECK: MethodCell = MethodCell::new(c"Sequential", c"check");
 static M_SEQUENTIAL__NEXT_TOKENS: MethodCell = MethodCell::new(c"Sequential", c"next_tokens");
@@ -22293,6 +22305,23 @@ impl Sequential {
     pub fn forward(&self, x: ArrayRef<'_>, lengths: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x), lengths];
         Ok(self.inner.call_admit(M_SEQUENTIAL__FORWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// The gradient with respect to `X` of the sum of `grad_out` times the model's answer on `X`: the answer of `forward` (in the model's current mode), of `predict`, or of `predict_proba`, as `of` names it. No parameter changes. For float32 models whose first layer is not an embedding.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `X`: The batch's inputs, (n_samples, ...) in the model's input layout.
+    /// - `grad_out`: The gradient with respect to the answer, in the answer's shape.
+    ///
+    /// Its outputs:
+    /// - `input_grad`: The gradient with respect to X, in X's shape.
+    ///
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward(&self, x: ArrayRef<'_>, grad_out: ArrayRef<'_>, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x), Some(grad_out)];
+        Ok(self.inner.call_admit(M_SEQUENTIAL__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// The configured loss of the batch `X`, `y` in inference mode, a float; nothing changes.
@@ -26528,6 +26557,7 @@ impl LSTMClassifier {
         #[doc = " Replace the fitted parameters with the arrays of a dict laid out as `state_dict` returns it. Every name the network needs must be present with its shape, else KeyError or ValueError and nothing changes. Returns the estimator.\n `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `state` by name in [`Options`]."] rw load_state_dict() -> () = call_self(M_LSTMCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, None);
         #[doc = " [`Self::load_state_dict`] with [`Options`]: `state` by name."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_LSTMCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label (`scalar`, text)."] ro out_activation_() -> Vec<String> = attribute_text(c"out_activation_");
         #[doc = " Number of optimizer steps taken (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Sequence length seen in `fit` (`scalar`, I64)."] ro n_timesteps_() -> i64 = attribute_i64(c"n_timesteps_");
         #[doc = " All parameters as one flat float32 array (`[p]`, F32)."] ro params_() -> Matrix<f32> = attribute_matrix(c"params_");
@@ -26700,6 +26730,7 @@ impl GRUClassifier {
         #[doc = " Replace the fitted parameters with the arrays of a dict laid out as `state_dict` returns it. Every name the network needs must be present with its shape, else KeyError or ValueError and nothing changes. Returns the estimator.\n `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `state` by name in [`Options`]."] rw load_state_dict() -> () = call_self(M_GRUCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, None);
         #[doc = " [`Self::load_state_dict`] with [`Options`]: `state` by name."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_GRUCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label (`scalar`, text)."] ro out_activation_() -> Vec<String> = attribute_text(c"out_activation_");
         #[doc = " Number of optimizer steps taken (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Sequence length seen in `fit` (`scalar`, I64)."] ro n_timesteps_() -> i64 = attribute_i64(c"n_timesteps_");
         #[doc = " All parameters as one flat float32 array (`[p]`, F32)."] ro params_() -> Matrix<f32> = attribute_matrix(c"params_");
@@ -26872,6 +26903,7 @@ impl RNNClassifier {
         #[doc = " Replace the fitted parameters with the arrays of a dict laid out as `state_dict` returns it. Every name the network needs must be present with its shape, else KeyError or ValueError and nothing changes. Returns the estimator.\n `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `state` by name in [`Options`]."] rw load_state_dict() -> () = call_self(M_RNNCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, None);
         #[doc = " [`Self::load_state_dict`] with [`Options`]: `state` by name."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_RNNCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label (`scalar`, text)."] ro out_activation_() -> Vec<String> = attribute_text(c"out_activation_");
         #[doc = " Number of optimizer steps taken (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Sequence length seen in `fit` (`scalar`, I64)."] ro n_timesteps_() -> i64 = attribute_i64(c"n_timesteps_");
         #[doc = " All parameters as one flat float32 array (`[p]`, F32)."] ro params_() -> Matrix<f32> = attribute_matrix(c"params_");

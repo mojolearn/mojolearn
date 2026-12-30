@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
---- a/autograd/member_rules_nets.mojo
-+++ b/autograd/member_rules_nets.mojo
+diff --git a/sequence/rules_layers.mojo b/sequence/rules_layers.mojo
+--- a/sequence/rules_layers.mojo
++++ b/sequence/rules_layers.mojo
 @@ -178,5 +178,5 @@
      """Whether a TransformerBlock computes in float32, as its backward does. Decided when the rule is bound: the class's
      own refusal comes when the backward runs, after gradients of the layers behind it were written."""

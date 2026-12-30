@@ -34,7 +34,7 @@ A PROGRAM THAT HOLDS A FUNCTION NODE (Session.function, record codes 310 and 311
 function's name (`_refuse_function_node`, which says why by reading usermodel/eval.mojo). DERIVED FORMS of a saved
 program (`um_record_value`: the `program` value given as the list of two strs [form, path], form "rot", "dot" or
 "rot+dot"; `_derive_record`) are the same record with its inputs in another order or its output contracted to one
-value: what the derivative rules of the solvers ask the solvers themselves (autograd/function_rules_solvers.mojo). A
+value: what the derivative rules of the solvers ask the solvers themselves (optimize/rules_solvers.mojo). A
 path is a str and a form a list, so no path is read as a form; a path pays one length test.
 """
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
@@ -729,7 +729,7 @@ def _derived_ref(rf: Int, n_in: Int, rotate: Bool, contract: Bool) -> Int:
 
 def _derive_record(xi: List[Int64], rotate: Bool, contract: Bool, what: String) raises -> List[Int64]:
     """A DERIVED FORM of a program record (module docstring THE RECORD), for the callers that ask a solver about the
-    same model in another role (autograd/function_rules_solvers.mojo: the derivative rules of optimize.curve_fit and
+    same model in another role (optimize/rules_solvers.mojo: the derivative rules of optimize.curve_fit and
     optimize.least_squares as function nodes). The words are rewritten once per lowering; no float word changes, so the
     record's numbers and its literals stay where they are.
       rotate    the FIRST input becomes the LAST one (curve_fit's model f(xdata, *params) as a function of its

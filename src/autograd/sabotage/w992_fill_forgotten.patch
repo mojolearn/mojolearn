@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
 @@ -1099,3 +1099,3 @@
              var c = r.backward.reshape(r.backward.values(given, call.in_ids[filled]), [1, 1])
 -            x = r.backward.add(x, r.backward.mul(outside, c))

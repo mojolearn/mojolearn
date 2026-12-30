@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_score.mojo b/autograd/member_rules_score.mojo
+--- a/autograd/member_rules_score.mojo
++++ b/autograd/member_rules_score.mojo
+@@ -171,3 +171,3 @@
+     if call.truth("squared", True):
+-        weight = r.backward.scale(weight, Float32(2.0 * share))
++        weight = r.backward.scale(weight, Float32(share))  # SABOTAGE w1106-norm-unscaled (lane w1106): a square's slope without its 2
+     else:

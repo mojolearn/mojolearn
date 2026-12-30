@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 757349698850257189
+const schemaHash int64 = 843364549842517407
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -2023,7 +2023,22 @@ func (e *DRLearner) PseudoOutcome() (*Matrix[float64], error) {
 // Folds returns the fitted attribute folds_: Fold of each row.
 func (e *DRLearner) Folds() ([]int64, error) { return attributeVector[int64](modelOf(e), "folds_") }
 
-var dRLearnerInfo = &estimatorInfo{name: "DRLearner", params: paramsOf[DRLearnerParams], wrap: wrapAs[DRLearner], fit: dRLearnerFitMethod, methods: []*methodInfo{dRLearnerFitMethod, dRLearnerEffectMethod, dRLearnerAteMethod, dRLearnerAteIntervalMethod, dRLearnerAttIntervalMethod, dRLearnerEffectIntervalMethod}, attributes: []string{"ate_", "ate_stderr_", "ate_pvalue_", "att_", "att_stderr_", "att_pvalue_", "intercept_", "n_features_in_", "propensity_", "mu0_", "mu1_", "pseudo_outcome_", "folds_", "coef_"}}
+// Categories returns the fitted attribute categories_: The values of the treatment, the control's first.
+func (e *DRLearner) Categories() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "categories_")
+}
+
+// ModelsFinal returns the fitted attribute models_final_: The fitted copies of model_final, one for each treatment but the control. Only with a model_final. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *DRLearner) ModelsFinal() (Outputs, error) {
+	return modelOf(e).AttributeResult("models_final_")
+}
+
+// Featurizer returns the fitted attribute featurizer_: The fitted copy of featurizer. Only with a featurizer and X. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *DRLearner) Featurizer() (Outputs, error) {
+	return modelOf(e).AttributeResult("featurizer_")
+}
+
+var dRLearnerInfo = &estimatorInfo{name: "DRLearner", params: paramsOf[DRLearnerParams], wrap: wrapAs[DRLearner], fit: dRLearnerFitMethod, methods: []*methodInfo{dRLearnerFitMethod, dRLearnerEffectMethod, dRLearnerAteMethod, dRLearnerAteIntervalMethod, dRLearnerAttIntervalMethod, dRLearnerEffectIntervalMethod}, attributes: []string{"ate_", "ate_stderr_", "ate_pvalue_", "att_", "att_stderr_", "att_pvalue_", "intercept_", "n_features_in_", "propensity_", "mu0_", "mu1_", "pseudo_outcome_", "folds_", "coef_", "categories_", "models_final_", "featurizer_"}}
 
 // NearestNeighborMatch is Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch).
 //
@@ -2350,7 +2365,15 @@ func (e *SLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "models_coef_")
 }
 
-var sLearnerInfo = &estimatorInfo{name: "SLearner", params: paramsOf[SLearnerParams], wrap: wrapAs[SLearner], fit: sLearnerFitMethod, methods: []*methodInfo{sLearnerFitMethod, sLearnerEffectMethod, sLearnerAteMethod, sLearnerPredictMethod, sLearnerEffectIntervalMethod, sLearnerAteIntervalMethod}, attributes: []string{"models_coef_", "n_features_in_"}}
+// Categories returns the fitted attribute categories_: The values of the treatment, the control's first.
+func (e *SLearner) Categories() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "categories_")
+}
+
+// Models returns the fitted attribute models_: The fitted copy of overall_model, in a list of one. Only where the model is not linear. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *SLearner) Models() (Outputs, error) { return modelOf(e).AttributeResult("models_") }
+
+var sLearnerInfo = &estimatorInfo{name: "SLearner", params: paramsOf[SLearnerParams], wrap: wrapAs[SLearner], fit: sLearnerFitMethod, methods: []*methodInfo{sLearnerFitMethod, sLearnerEffectMethod, sLearnerAteMethod, sLearnerPredictMethod, sLearnerEffectIntervalMethod, sLearnerAteIntervalMethod}, attributes: []string{"models_coef_", "n_features_in_", "categories_", "models_"}}
 
 // TLearner is T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
 //
@@ -2534,7 +2557,15 @@ func (e *TLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "models_coef_")
 }
 
-var tLearnerInfo = &estimatorInfo{name: "TLearner", params: paramsOf[TLearnerParams], wrap: wrapAs[TLearner], fit: tLearnerFitMethod, methods: []*methodInfo{tLearnerFitMethod, tLearnerEffectMethod, tLearnerAteMethod, tLearnerPredictMethod, tLearnerEffectIntervalMethod, tLearnerAteIntervalMethod}, attributes: []string{"models_coef_", "n_features_in_"}}
+// Categories returns the fitted attribute categories_: The values of the treatment, the control's first.
+func (e *TLearner) Categories() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "categories_")
+}
+
+// Models returns the fitted attribute models_: The fitted outcome models, one for each treatment, the control's first. Only where a model is not linear. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *TLearner) Models() (Outputs, error) { return modelOf(e).AttributeResult("models_") }
+
+var tLearnerInfo = &estimatorInfo{name: "TLearner", params: paramsOf[TLearnerParams], wrap: wrapAs[TLearner], fit: tLearnerFitMethod, methods: []*methodInfo{tLearnerFitMethod, tLearnerEffectMethod, tLearnerAteMethod, tLearnerPredictMethod, tLearnerEffectIntervalMethod, tLearnerAteIntervalMethod}, attributes: []string{"models_coef_", "n_features_in_", "categories_", "models_"}}
 
 // XLearner is X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner).
 //
@@ -2720,7 +2751,15 @@ func (e *XLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "models_coef_")
 }
 
-var xLearnerInfo = &estimatorInfo{name: "XLearner", params: paramsOf[XLearnerParams], wrap: wrapAs[XLearner], fit: xLearnerFitMethod, methods: []*methodInfo{xLearnerFitMethod, xLearnerEffectMethod, xLearnerAteMethod, xLearnerPredictMethod, xLearnerEffectIntervalMethod, xLearnerAteIntervalMethod}, attributes: []string{"models_coef_", "n_features_in_"}}
+// Categories returns the fitted attribute categories_: The values of the treatment, the control's first.
+func (e *XLearner) Categories() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "categories_")
+}
+
+// Models returns the fitted attribute models_: For each treatment but the control, its three fitted models: the effect model of the control's rows, that of its own rows, and the propensity classifier. Only where a model is not linear. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *XLearner) Models() (Outputs, error) { return modelOf(e).AttributeResult("models_") }
+
+var xLearnerInfo = &estimatorInfo{name: "XLearner", params: paramsOf[XLearnerParams], wrap: wrapAs[XLearner], fit: xLearnerFitMethod, methods: []*methodInfo{xLearnerFitMethod, xLearnerEffectMethod, xLearnerAteMethod, xLearnerPredictMethod, xLearnerEffectIntervalMethod, xLearnerAteIntervalMethod}, attributes: []string{"models_coef_", "n_features_in_", "categories_", "models_"}}
 
 // ElasticNet is Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 //
@@ -3040,6 +3079,11 @@ func (e *CNNClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
+// OutActivation returns the fitted attribute out_activation_: The function the last layer's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label.
+func (e *CNNClassifier) OutActivation() (string, error) {
+	return attributeText(modelOf(e), "out_activation_")
+}
+
 // LossCurve returns the fitted attribute loss_curve_: The mean loss of every epoch. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *CNNClassifier) LossCurve() (Output, error) {
 	return attributeNested(modelOf(e), "loss_curve_")
@@ -3059,7 +3103,7 @@ func (e *CNNClassifier) Weights() (Output, error) { return attributeNested(model
 var cNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var cNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var cNNClassifierInfo = &estimatorInfo{name: "CNNClassifier", params: paramsOf[CNNClassifierParams], wrap: wrapAs[CNNClassifier], fit: cNNClassifierFitMethod, methods: []*methodInfo{cNNClassifierFitMethod, cNNClassifierPredictMethod, cNNClassifierPredictProbaMethod}, attributes: []string{"classes_", "loss_curve_", "losses_", "fit_loop_", "weight_shapes_", "weights", "n_features_in_"}}
+var cNNClassifierInfo = &estimatorInfo{name: "CNNClassifier", params: paramsOf[CNNClassifierParams], wrap: wrapAs[CNNClassifier], fit: cNNClassifierFitMethod, methods: []*methodInfo{cNNClassifierFitMethod, cNNClassifierPredictMethod, cNNClassifierPredictProbaMethod}, attributes: []string{"classes_", "out_activation_", "loss_curve_", "losses_", "fit_loop_", "weight_shapes_", "weights", "n_features_in_"}}
 
 // FeatureUnion is Concatenate the outputs of several transformers fitted on the same data.
 //
@@ -16116,6 +16160,11 @@ func (e *GaussianProcessRegressor) OptimizerRuns() (Output, error) {
 	return attributeNested(modelOf(e), "optimizer_runs_")
 }
 
+// ThetaAtBounds returns the fitted attribute theta_at_bounds_: Where the optimizer left each entry of its theta, in the order of kernel_.theta: 0 inside its bounds, 1 on the lower bound, 2 on the upper bound, 3 where the two bounds are one number. Empty with optimizer=None or a kernel without free hyperparameters.
+func (e *GaussianProcessRegressor) ThetaAtBounds() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "theta_at_bounds_")
+}
+
 // Clamped returns the fitted attribute clamped_: Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero.
 func (e *GaussianProcessRegressor) Clamped() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "clamped_")
@@ -16139,7 +16188,7 @@ func (e *GaussianProcessRegressor) InputCopied() (uint8, error) {
 var gaussianProcessRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianProcessRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var gaussianProcessRegressorInfo = &estimatorInfo{name: "GaussianProcessRegressor", params: paramsOf[GaussianProcessRegressorParams], wrap: wrapAs[GaussianProcessRegressor], fit: gaussianProcessRegressorFitMethod, methods: []*methodInfo{gaussianProcessRegressorFitMethod, gaussianProcessRegressorPredictMethod, gaussianProcessRegressorPredictStdMethod, gaussianProcessRegressorPredictCovMethod, gaussianProcessRegressorSampleYMethod, gaussianProcessRegressorLogMarginalLikelihoodMethod, gaussianProcessRegressorScoreMethod}, attributes: []string{"X_train_", "y_train_", "L_", "alpha_", "log_marginal_likelihood_value_", "info_", "nb_", "_y_train_mean", "_y_train_std", "alpha_used_", "optimizer_runs_", "n_features_in_", "clamped_", "n_clamped_", "kernel_", "input_copied_"}}
+var gaussianProcessRegressorInfo = &estimatorInfo{name: "GaussianProcessRegressor", params: paramsOf[GaussianProcessRegressorParams], wrap: wrapAs[GaussianProcessRegressor], fit: gaussianProcessRegressorFitMethod, methods: []*methodInfo{gaussianProcessRegressorFitMethod, gaussianProcessRegressorPredictMethod, gaussianProcessRegressorPredictStdMethod, gaussianProcessRegressorPredictCovMethod, gaussianProcessRegressorSampleYMethod, gaussianProcessRegressorLogMarginalLikelihoodMethod, gaussianProcessRegressorScoreMethod}, attributes: []string{"X_train_", "y_train_", "L_", "alpha_", "log_marginal_likelihood_value_", "info_", "nb_", "_y_train_mean", "_y_train_std", "alpha_used_", "optimizer_runs_", "theta_at_bounds_", "n_features_in_", "clamped_", "n_clamped_", "kernel_", "input_copied_"}}
 
 // GaussianProcessClassifier is Gaussian process classification by the Laplace approximation.
 //
@@ -29013,7 +29062,7 @@ var conv2dBackwardMethod = &methodInfo{name: "backward", op: opPredict, fitOutpu
 //
 // Arrays:
 //   - grad_out: The gradient of the loss with respect to the last forward's output, in that
-//     output's shape; converted to float32.
+//     output's shape or as the rows `transform` returns; converted to float32.
 //   - x: The forward input to differentiate at, in its shape; leave it out to use the last
 //     forward's input.
 //
@@ -29415,7 +29464,7 @@ var conv1dBackwardMethod = &methodInfo{name: "backward", op: opPredict, fitOutpu
 //
 // Arrays:
 //   - grad_out: The gradient of the loss with respect to the last forward's output, in that
-//     output's shape; converted to float32.
+//     output's shape or as the rows `transform` returns; converted to float32.
 //   - x: The forward input to differentiate at, in its shape; leave it out to use the last
 //     forward's input.
 //
@@ -29817,7 +29866,7 @@ var maxPool2dBackwardMethod = &methodInfo{name: "backward", op: opPredict, fitOu
 //
 // Arrays:
 //   - grad_out: The gradient of the loss with respect to the last forward's output, in that
-//     output's shape; converted to float32.
+//     output's shape or as the rows `transform` returns; converted to float32.
 //
 // Outputs:
 //   - dx: The gradient of the loss with respect to the last forward's input, float32, in that
@@ -30046,7 +30095,7 @@ var avgPool2dBackwardMethod = &methodInfo{name: "backward", op: opPredict, fitOu
 //
 // Arrays:
 //   - grad_out: The gradient of the loss with respect to the last forward's output, in that
-//     output's shape; converted to float32.
+//     output's shape or as the rows `transform` returns; converted to float32.
 //
 // Outputs:
 //   - dx: The gradient of the loss with respect to the last forward's input, float32, in that
@@ -30251,7 +30300,7 @@ var maxPool1dBackwardMethod = &methodInfo{name: "backward", op: opPredict, fitOu
 //
 // Arrays:
 //   - grad_out: The gradient of the loss with respect to the last forward's output, in that
-//     output's shape; converted to float32.
+//     output's shape or as the rows `transform` returns; converted to float32.
 //
 // Outputs:
 //   - dx: The gradient of the loss with respect to the last forward's input, float32, in that
@@ -30479,7 +30528,7 @@ var avgPool1dBackwardMethod = &methodInfo{name: "backward", op: opPredict, fitOu
 //
 // Arrays:
 //   - grad_out: The gradient of the loss with respect to the last forward's output, in that
-//     output's shape; converted to float32.
+//     output's shape or as the rows `transform` returns; converted to float32.
 //
 // Outputs:
 //   - dx: The gradient of the loss with respect to the last forward's input, float32, in that
@@ -31700,7 +31749,7 @@ var adaptiveAvgPool2dBackwardMethod = &methodInfo{name: "backward", op: opPredic
 //
 // Arrays:
 //   - grad_out: The gradient of the loss with respect to the last forward's output, in that
-//     output's shape; converted to float32.
+//     output's shape or as the rows `transform` returns; converted to float32.
 //
 // Outputs:
 //   - dx: The gradient of the loss with respect to the last forward's input, float32, in that
@@ -31887,7 +31936,7 @@ var adaptiveMaxPool2dBackwardMethod = &methodInfo{name: "backward", op: opPredic
 //
 // Arrays:
 //   - grad_out: The gradient of the loss with respect to the last forward's output, in that
-//     output's shape; converted to float32.
+//     output's shape or as the rows `transform` returns; converted to float32.
 //
 // Outputs:
 //   - dx: The gradient of the loss with respect to the last forward's input, float32, in that
@@ -32141,7 +32190,7 @@ var basicBlockBackwardMethod = &methodInfo{name: "backward", op: opPredict, fitO
 //
 // Arrays:
 //   - grad_out: The gradient of the loss with respect to the last forward's output, in that
-//     output's shape; converted to float32.
+//     output's shape or as the rows `transform` returns; converted to float32.
 //
 // Outputs:
 //   - dx: The gradient of the loss with respect to the last forward's input, float32, in that
@@ -41821,6 +41870,9 @@ type SequentialLossAndGradsArgs struct {
 	Seed      Opt[Value] `ml:"seed"`       // As train_step. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 	InputGrad Opt[bool]  `ml:"input_grad"` // Also return the gradient of the loss with respect to X, in X's shape and the model's dtype. Default: False.
 }
+type SequentialBackwardArgs struct {
+	Of Opt[string] `ml:"of"` // 'forward', 'predict' or 'predict_proba': the method whose answer `grad_out` belongs to. A classifier's `predict` answers labels, which have no gradient. Default: 'forward'.
+}
 type SequentialCheckArgs struct {
 	Method Opt[string] `ml:"method"` // The method to check, for example 'predict' or 'predict_proba'. Default: predict. Default: None.
 }
@@ -43615,6 +43667,36 @@ func (e *Sequential) Forward(x Array, lengths Array, opts ...CallOption) (Array,
 	return nil, nil
 }
 
+var sequentialBackwardMethod = &methodInfo{name: "backward", op: opTransform, fitOutput: 0, query: 130, takesY: false, noX: true, result: false, args: argsOf[SequentialBackwardArgs]}
+
+// Backward: The gradient with respect to `X` of the sum of `grad_out` times the model's answer on
+// `X`: the answer of `forward` (in the model's current mode), of `predict`, or of `predict_proba`,
+// as `of` names it. No parameter changes. For float32 models whose first layer is not an embedding.
+//
+// Arrays:
+//   - X: The batch's inputs, (n_samples, ...) in the model's input layout.
+//   - grad_out: The gradient with respect to the answer, in the answer's shape.
+//
+// Keyword options (Keyword(name, value)):
+//   - of: 'forward', 'predict' or 'predict_proba': the method whose answer `grad_out` belongs to. A
+//     classifier's `predict` answers labels, which have no gradient (default 'forward').
+//
+// Outputs:
+//   - input_grad: The gradient with respect to X, in X's shape.
+//
+// Backward runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SequentialBackwardArgs{...}), or Arg(name, v) by name; it returns input_grad (data).
+func (e *Sequential) Backward(x Array, gradOut Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{x, gradOut}, []string(nil)
+	r, err := modelOf(e).callAdmit(sequentialBackwardMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("input_grad"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 var sequentialEvaluateMethod = &methodInfo{name: "evaluate", op: opTransform, fitOutput: 0, query: 112, takesY: false, noX: true, result: false}
 
 // Evaluate: The configured loss of the batch `X`, `y` in inference mode, a float; nothing changes.
@@ -44196,7 +44278,7 @@ var sequentialAppendMethod = &methodInfo{name: "append", op: opTransform, fitOut
 var sequentialTrainMethod = &methodInfo{name: "train", op: opTransform, fitOutput: 0, query: 128, takesY: false, noX: true, result: false, args: argsOf[SequentialTrainArgs], self: true}
 var sequentialEvalMethod = &methodInfo{name: "eval", op: opTransform, fitOutput: 0, query: 129, takesY: false, noX: true, result: false, self: true}
 
-var sequentialInfo = &estimatorInfo{name: "Sequential", params: paramsOf[SequentialParams], wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialLinearMethod, sequentialReluMethod, sequentialSigmoidMethod, sequentialTanhMethod, sequentialSoftmaxMethod, sequentialLogSoftmaxMethod, sequentialLayerNormMethod, sequentialDropoutMethod, sequentialResidualMethod, sequentialReshapeMethod, sequentialPermuteMethod, sequentialFlattenMethod, sequentialConv2dMethod, sequentialMaxPool2dMethod, sequentialAvgPool2dMethod, sequentialConv1dMethod, sequentialMaxPool1dMethod, sequentialAvgPool1dMethod, sequentialAdaptiveAvgPool1dMethod, sequentialConv3dMethod, sequentialMaxPool3dMethod, sequentialAvgPool3dMethod, sequentialAdaptiveAvgPool3dMethod, sequentialConvTranspose3dMethod, sequentialBatchNorm3dMethod, sequentialInstanceNorm3dMethod, sequentialBranchMethod, sequentialConcatMethod, sequentialResidualBlockMethod, sequentialParallelMethod, sequentialSiluMethod, sequentialGeluMethod, sequentialSoftplusMethod, sequentialIdentityMethod, sequentialLeakyReluMethod, sequentialEluMethod, sequentialPreluMethod, sequentialMishMethod, sequentialHardswishMethod, sequentialHardsigmoidMethod, sequentialRelu6Method, sequentialHardtanhMethod, sequentialSeluMethod, sequentialCeluMethod, sequentialSoftsignMethod, sequentialTanhshrinkMethod, sequentialLogsigmoidMethod, sequentialHardshrinkMethod, sequentialSoftshrinkMethod, sequentialThresholdMethod, sequentialSoftminMethod, sequentialGluMethod, sequentialRmsNormMethod, sequentialRotaryMethod, sequentialMultiplyMethod, sequentialNarrowMethod, sequentialEmbeddingMethod, sequentialAttentionMethod, sequentialLstmMethod, sequentialGruMethod, sequentialRnnMethod, sequentialBatchNorm1dMethod, sequentialBatchNorm2dMethod, sequentialGroupNormMethod, sequentialInstanceNorm1dMethod, sequentialInstanceNorm2dMethod, sequentialFlipMethod, sequentialAfno2dMethod, sequentialSelectiveScanMethod, sequentialSsdScanMethod, sequentialTrapezoidScanMethod, sequentialLmHeadMethod, sequentialMamba1BlockMethod, sequentialMamba2BlockMethod, sequentialMamba3BlockMethod, sequentialTransformerBlockMethod, sequentialMoeMethod, sequentialGcnConvMethod, sequentialSageConvMethod, sequentialGatConvMethod, sequentialGinConvMethod, sequentialSpectralConv1dMethod, sequentialGatedMethod, sequentialMultiheadAttentionMethod, sequentialPositionalEncodingMethod, sequentialTransformerEncoderLayerMethod, sequentialTransformerDecoderLayerMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialConvTranspose1dMethod, sequentialConvTranspose2dMethod, sequentialAdaptiveAvgPool2dMethod, sequentialAdaptiveMaxPool2dMethod, sequentialAdaptiveMaxPool1dMethod, sequentialGlobalMaxPoolMethod, sequentialZeroPad1dMethod, sequentialZeroPad2dMethod, sequentialConstantPad1dMethod, sequentialConstantPad2dMethod, sequentialReflectionPad1dMethod, sequentialReflectionPad2dMethod, sequentialReplicationPad1dMethod, sequentialReplicationPad2dMethod, sequentialUpsampleMethod, sequentialPixelShuffleMethod, sequentialPixelUnshuffleMethod, sequentialLayersMethod, sequentialConfigureMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialAppendMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialTrainMethod, sequentialEvalMethod, sequentialToMethod, sequentialSaveMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
+var sequentialInfo = &estimatorInfo{name: "Sequential", params: paramsOf[SequentialParams], wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialLinearMethod, sequentialReluMethod, sequentialSigmoidMethod, sequentialTanhMethod, sequentialSoftmaxMethod, sequentialLogSoftmaxMethod, sequentialLayerNormMethod, sequentialDropoutMethod, sequentialResidualMethod, sequentialReshapeMethod, sequentialPermuteMethod, sequentialFlattenMethod, sequentialConv2dMethod, sequentialMaxPool2dMethod, sequentialAvgPool2dMethod, sequentialConv1dMethod, sequentialMaxPool1dMethod, sequentialAvgPool1dMethod, sequentialAdaptiveAvgPool1dMethod, sequentialConv3dMethod, sequentialMaxPool3dMethod, sequentialAvgPool3dMethod, sequentialAdaptiveAvgPool3dMethod, sequentialConvTranspose3dMethod, sequentialBatchNorm3dMethod, sequentialInstanceNorm3dMethod, sequentialBranchMethod, sequentialConcatMethod, sequentialResidualBlockMethod, sequentialParallelMethod, sequentialSiluMethod, sequentialGeluMethod, sequentialSoftplusMethod, sequentialIdentityMethod, sequentialLeakyReluMethod, sequentialEluMethod, sequentialPreluMethod, sequentialMishMethod, sequentialHardswishMethod, sequentialHardsigmoidMethod, sequentialRelu6Method, sequentialHardtanhMethod, sequentialSeluMethod, sequentialCeluMethod, sequentialSoftsignMethod, sequentialTanhshrinkMethod, sequentialLogsigmoidMethod, sequentialHardshrinkMethod, sequentialSoftshrinkMethod, sequentialThresholdMethod, sequentialSoftminMethod, sequentialGluMethod, sequentialRmsNormMethod, sequentialRotaryMethod, sequentialMultiplyMethod, sequentialNarrowMethod, sequentialEmbeddingMethod, sequentialAttentionMethod, sequentialLstmMethod, sequentialGruMethod, sequentialRnnMethod, sequentialBatchNorm1dMethod, sequentialBatchNorm2dMethod, sequentialGroupNormMethod, sequentialInstanceNorm1dMethod, sequentialInstanceNorm2dMethod, sequentialFlipMethod, sequentialAfno2dMethod, sequentialSelectiveScanMethod, sequentialSsdScanMethod, sequentialTrapezoidScanMethod, sequentialLmHeadMethod, sequentialMamba1BlockMethod, sequentialMamba2BlockMethod, sequentialMamba3BlockMethod, sequentialTransformerBlockMethod, sequentialMoeMethod, sequentialGcnConvMethod, sequentialSageConvMethod, sequentialGatConvMethod, sequentialGinConvMethod, sequentialSpectralConv1dMethod, sequentialGatedMethod, sequentialMultiheadAttentionMethod, sequentialPositionalEncodingMethod, sequentialTransformerEncoderLayerMethod, sequentialTransformerDecoderLayerMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialConvTranspose1dMethod, sequentialConvTranspose2dMethod, sequentialAdaptiveAvgPool2dMethod, sequentialAdaptiveMaxPool2dMethod, sequentialAdaptiveMaxPool1dMethod, sequentialGlobalMaxPoolMethod, sequentialZeroPad1dMethod, sequentialZeroPad2dMethod, sequentialConstantPad1dMethod, sequentialConstantPad2dMethod, sequentialReflectionPad1dMethod, sequentialReflectionPad2dMethod, sequentialReplicationPad1dMethod, sequentialReplicationPad2dMethod, sequentialUpsampleMethod, sequentialPixelShuffleMethod, sequentialPixelUnshuffleMethod, sequentialLayersMethod, sequentialConfigureMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialAppendMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialBackwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialTrainMethod, sequentialEvalMethod, sequentialToMethod, sequentialSaveMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
 
 // Session is Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
 //
@@ -59381,6 +59463,11 @@ func (e *LSTMClassifier) LoadStateDict(opts ...CallOption) (*LSTMClassifier, err
 	return selfOr(e, modelOf(e).callSelf(lSTMClassifierLoadStateDictMethod, nil, nil, opts))
 }
 
+// OutActivation returns the fitted attribute out_activation_: The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label.
+func (e *LSTMClassifier) OutActivation() (string, error) {
+	return attributeText(modelOf(e), "out_activation_")
+}
+
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
 func (e *LSTMClassifier) NTimesteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_timesteps_")
@@ -59412,7 +59499,7 @@ var lSTMClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: op
 var lSTMClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMClassifierScoreArgs]}
 var lSTMClassifierLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false, self: true}
 
-var lSTMClassifierInfo = &estimatorInfo{name: "LSTMClassifier", params: paramsOf[LSTMClassifierParams], wrap: wrapAs[LSTMClassifier], fit: lSTMClassifierFitMethod, methods: []*methodInfo{lSTMClassifierFitMethod, lSTMClassifierPartialFitMethod, lSTMClassifierPredictMethod, lSTMClassifierPredictProbaMethod, lSTMClassifierScoreMethod, lSTMClassifierHiddenSequenceMethod, lSTMClassifierStepMethod, lSTMClassifierStateDictMethod, lSTMClassifierLoadStateDictMethod}, attributes: []string{"classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"}}
+var lSTMClassifierInfo = &estimatorInfo{name: "LSTMClassifier", params: paramsOf[LSTMClassifierParams], wrap: wrapAs[LSTMClassifier], fit: lSTMClassifierFitMethod, methods: []*methodInfo{lSTMClassifierFitMethod, lSTMClassifierPartialFitMethod, lSTMClassifierPredictMethod, lSTMClassifierPredictProbaMethod, lSTMClassifierScoreMethod, lSTMClassifierHiddenSequenceMethod, lSTMClassifierStepMethod, lSTMClassifierStateDictMethod, lSTMClassifierLoadStateDictMethod}, attributes: []string{"classes_", "out_activation_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"}}
 
 // GRURegressor is GRU sequence regressor: recurrent layers under a linear head.
 //
@@ -59811,6 +59898,11 @@ func (e *GRUClassifier) LoadStateDict(opts ...CallOption) (*GRUClassifier, error
 	return selfOr(e, modelOf(e).callSelf(gRUClassifierLoadStateDictMethod, nil, nil, opts))
 }
 
+// OutActivation returns the fitted attribute out_activation_: The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label.
+func (e *GRUClassifier) OutActivation() (string, error) {
+	return attributeText(modelOf(e), "out_activation_")
+}
+
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
 func (e *GRUClassifier) NTimesteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_timesteps_")
@@ -59842,7 +59934,7 @@ var gRUClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opP
 var gRUClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRUClassifierScoreArgs]}
 var gRUClassifierLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false, self: true}
 
-var gRUClassifierInfo = &estimatorInfo{name: "GRUClassifier", params: paramsOf[GRUClassifierParams], wrap: wrapAs[GRUClassifier], fit: gRUClassifierFitMethod, methods: []*methodInfo{gRUClassifierFitMethod, gRUClassifierPartialFitMethod, gRUClassifierPredictMethod, gRUClassifierPredictProbaMethod, gRUClassifierScoreMethod, gRUClassifierHiddenSequenceMethod, gRUClassifierStepMethod, gRUClassifierStateDictMethod, gRUClassifierLoadStateDictMethod}, attributes: []string{"classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"}}
+var gRUClassifierInfo = &estimatorInfo{name: "GRUClassifier", params: paramsOf[GRUClassifierParams], wrap: wrapAs[GRUClassifier], fit: gRUClassifierFitMethod, methods: []*methodInfo{gRUClassifierFitMethod, gRUClassifierPartialFitMethod, gRUClassifierPredictMethod, gRUClassifierPredictProbaMethod, gRUClassifierScoreMethod, gRUClassifierHiddenSequenceMethod, gRUClassifierStepMethod, gRUClassifierStateDictMethod, gRUClassifierLoadStateDictMethod}, attributes: []string{"classes_", "out_activation_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"}}
 
 // RNNRegressor is Elman RNN sequence regressor: recurrent layers under a linear head.
 //
@@ -60241,6 +60333,11 @@ func (e *RNNClassifier) LoadStateDict(opts ...CallOption) (*RNNClassifier, error
 	return selfOr(e, modelOf(e).callSelf(rNNClassifierLoadStateDictMethod, nil, nil, opts))
 }
 
+// OutActivation returns the fitted attribute out_activation_: The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label.
+func (e *RNNClassifier) OutActivation() (string, error) {
+	return attributeText(modelOf(e), "out_activation_")
+}
+
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
 func (e *RNNClassifier) NTimesteps() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_timesteps_")
@@ -60272,7 +60369,7 @@ var rNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opP
 var rNNClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNClassifierScoreArgs]}
 var rNNClassifierLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false, self: true}
 
-var rNNClassifierInfo = &estimatorInfo{name: "RNNClassifier", params: paramsOf[RNNClassifierParams], wrap: wrapAs[RNNClassifier], fit: rNNClassifierFitMethod, methods: []*methodInfo{rNNClassifierFitMethod, rNNClassifierPartialFitMethod, rNNClassifierPredictMethod, rNNClassifierPredictProbaMethod, rNNClassifierScoreMethod, rNNClassifierHiddenSequenceMethod, rNNClassifierStepMethod, rNNClassifierStateDictMethod, rNNClassifierLoadStateDictMethod}, attributes: []string{"classes_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"}}
+var rNNClassifierInfo = &estimatorInfo{name: "RNNClassifier", params: paramsOf[RNNClassifierParams], wrap: wrapAs[RNNClassifier], fit: rNNClassifierFitMethod, methods: []*methodInfo{rNNClassifierFitMethod, rNNClassifierPartialFitMethod, rNNClassifierPredictMethod, rNNClassifierPredictProbaMethod, rNNClassifierScoreMethod, rNNClassifierHiddenSequenceMethod, rNNClassifierStepMethod, rNNClassifierStateDictMethod, rNNClassifierLoadStateDictMethod}, attributes: []string{"classes_", "out_activation_", "n_iter_", "n_timesteps_", "params_", "loss_curve_", "validation_loss_", "best_epoch_", "fit_loop_", "n_outputs_", "n_features_in_"}}
 
 // SGDClassifier is Linear classifier fitted by stochastic gradient descent.
 //

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
 @@ -1757,3 +1757,3 @@
                            rule_mark(String("x"), 0) + fitted + ", \"axis\": 0, \"mode\": \"interp\"", [size, size])
 -        var first = p.matmul(p.narrow(g, 1, 0, half), p.narrow(ends, 0, 0, half))

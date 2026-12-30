@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -2046,3 +2046,3 @@
+diff --git a/image/rules_ndimage.mojo b/image/rules_ndimage.mojo
+--- a/image/rules_ndimage.mojo
++++ b/image/rules_ndimage.mojo
+@@ -395,3 +395,3 @@
      var y = r.keep_answer()
 -    var g = r.backward.div(r.gradient(), y)
 +    var g = r.backward.mul(r.gradient(), y)  # SABOTAGE w919-magnitude-twice (lane w919): multiplied by the magnitude instead of divided

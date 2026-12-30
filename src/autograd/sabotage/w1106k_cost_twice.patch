@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_finders.mojo b/optimize/rules_finders.mojo
+--- a/optimize/rules_finders.mojo
++++ b/optimize/rules_finders.mojo
+@@ -127,3 +127,3 @@
+         var point = s.p.line(s.others[0])
+-        return s.total(s.p.mul(s.p.line(c), point))
++        return s.p.scale(s.total(s.p.mul(s.p.line(c), point)), Float32(2))  # SABOTAGE w1106k-cost-twice (audit w1106k)
+     if call.arguments.byte_length() == 0:

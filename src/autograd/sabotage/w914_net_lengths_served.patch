@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
---- a/autograd/member_rules_nets.mojo
-+++ b/autograd/member_rules_nets.mojo
+diff --git a/sequence/rules_layers.mojo b/sequence/rules_layers.mojo
+--- a/sequence/rules_layers.mojo
++++ b/sequence/rules_layers.mojo
 @@ -124,7 +124,7 @@
      if (member_net_mark(name, List[String]()) & MEMBER_NET_NEEDS) == 0:
          return True

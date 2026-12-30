@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
+@@ -345,3 +345,3 @@
+     if discrete:
+-        weight = s.p.add(r, s.p.matmul(turned_b, xb))
++        weight = s.p.add(r, s.p.scale(s.p.matmul(turned_b, xb), Float32(0)))  # SABOTAGE w1106f-weight-without-the-state (lane w1106f)
+         lines = s.p.matmul(turned_b, xa)

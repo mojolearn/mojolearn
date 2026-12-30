@@ -44,6 +44,7 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels; after a fit on a label indicator, its column numbers."},
+        {"name": "out_activation_", "block": "FAMILY+4098", "text_codes": ["softmax", "logistic"], "note": "lane w1106i: x_cnn/cnn_member.mojo _BLOCK_OUT_ACT; the gradient of predict_proba in a session reads it (autograd/member_compose_nets.mojo)", "shape": "scalar", "dtype": "text", "doc": "The function the last layer's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label."},
         {"name": "loss_curve_", "container": "list", "item_types": ["float"], "block": "FAMILY", "shape": "[e]", "dtype": "F32", "doc": "The mean loss of every epoch."},
         {"name": "losses_", "container": "list", "item_types": ["float"], "block": "FAMILY+1", "shape": "[i]", "dtype": "F32", "doc": "The loss of every minibatch of the last fit."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane cfix-g: the member's float64 (iterations, milliseconds) block from the three record words of FAMILY+4096 (sequence/fit_loop_words.mojo fit_loop_ms_words), the Python door's tuple; FAMILY+4096 itself is 3 int64 words with nanoseconds", "doc":"The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},

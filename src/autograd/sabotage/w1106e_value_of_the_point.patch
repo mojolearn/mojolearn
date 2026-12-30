@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_finders.mojo b/optimize/rules_finders.mojo
+--- a/optimize/rules_finders.mojo
++++ b/optimize/rules_finders.mojo
+@@ -191,3 +191,3 @@
+         _settled(s, x, a, pull)
+-        var rise = s.p.matmul(s.p.transpose(s.p.narrow(slope, 0, n, k)), step)
++        var rise = s.p.matmul(s.p.transpose(s.p.narrow(slope, 0, 0, n)), step)  # SABOTAGE w1106e-value-of-the-point (lane w1106g)
+         return s.p.add(s.p.reshape(s.answer, [1, 1]), rise)

@@ -1,0 +1,8 @@
+diff --git a/astro/rules_orbits.mojo b/astro/rules_orbits.mojo
+--- a/astro/rules_orbits.mojo
++++ b/astro/rules_orbits.mojo
+@@ -728,3 +728,3 @@
+     elif call.output == 3:
+-        made = _angle(s, known, s.formula(common + "H", names, parts), s.formula(common + "0-I", names, parts), unit)
++        made = _angle(s, known, s.formula(common + "0-H", names, parts), s.formula(common + "0-I", names, parts), unit)  # SABOTAGE w1106e-node-turned (lane w1106g)
+     elif call.output == 4:

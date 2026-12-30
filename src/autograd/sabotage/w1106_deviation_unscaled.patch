@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_transformers.mojo b/x_prep/rules_transformers.mojo
+--- a/x_prep/rules_transformers.mojo
++++ b/x_prep/rules_transformers.mojo
+@@ -336,3 +336,3 @@
+     var slope = s.exp(s.formula(text, names, values))
+-    if spread >= 0:
++    if spread >= len(s.p.shapes):  # SABOTAGE w1106-deviation-unscaled (lane w1106): the slope without the column's deviation
+         slope = s.p.mul(slope, spread)

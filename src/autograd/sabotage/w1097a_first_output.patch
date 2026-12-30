@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_served.mojo b/autograd/function_rules_served.mojo
---- a/autograd/function_rules_served.mojo
-+++ b/autograd/function_rules_served.mojo
+diff --git a/autograd/function_rule_companion.mojo b/autograd/function_rule_companion.mojo
+--- a/autograd/function_rule_companion.mojo
++++ b/autograd/function_rule_companion.mojo
 @@ -204,3 +204,3 @@
          elif r.wants(i):
 -            var one = p.output(called, atol(parts[1]), dims)

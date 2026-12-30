@@ -1,0 +1,10 @@
+diff --git a/sequence/rules_layers.mojo b/sequence/rules_layers.mojo
+--- a/sequence/rules_layers.mojo
++++ b/sequence/rules_layers.mojo
+@@ -110,5 +110,5 @@
+     # (layer(x) is forward(x); transform(X) of a CNN layer is its forward with its values kept, answered as rows, which its
+     # backward takes as the gradient's layout: lanes w1106d, w1106i, x_cnn/nn_cnn_layer_member.mojo `_transform`, `_backward`)
+-    if method == "\nforward\n" or method == "\ncall\n" or method == "\ntransform\n":
++    if method == "\nforward\n" or method == "\ncall\n":  # SABOTAGE w1106d-transform-unmarked (lane w1106d): the node's gradient is not marked as reading the layer's kept values
+         return (MEMBER_NET_NEEDS | MEMBER_NET_REPLACES) if keeps else MEMBER_NET_NEEDS
+     if method == "\nbackward\n" and keeps:

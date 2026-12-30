@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_sparsefuncs.mojo b/x_prep/rules_sparsefuncs.mojo
+--- a/x_prep/rules_sparsefuncs.mojo
++++ b/x_prep/rules_sparsefuncs.mojo
+@@ -112,3 +112,3 @@
+         var lower = s.p.narrow(ordered, 1, (a.rows - 1) // 2, 1)
+-        return s.p.line(s.p.scale(s.p.add(lower, upper), Float32(0.5))) if call.output == 0 else -1
++        return s.p.line(s.p.add(lower, upper)) if call.output == 0 else -1  # SABOTAGE w1106k-median-unhalved (audit w1106k)
+     # the four that answer a matrix

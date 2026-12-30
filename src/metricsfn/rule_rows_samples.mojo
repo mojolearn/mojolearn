@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE RULE ROWS OF THE STATISTICS (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE RULE
+INTERFACE): `rule_rows_samples(operation, ask, made)`, the answers of the derivative rules of the statistics of samples and of
+the laws of vectors and matrices, as autograd/rule_family.mojo asks a family for them.
+
+  metricsfn/rules_stats.mojo         the summary statistics (8860 .. 8879)
+  metricsfn/rules_samples.mojo       tests, correlations, shapes, order statistics, transforms, kernels, by their own formulas
+                                     (20200 .. 20299)
+  metricsfn/rules_matrix_laws.mojo   the laws of vectors and matrices, by their own formulas (20300 .. 20399)
+  metricsfn/rules_powers.mojo        preprocessing.power_transform (21114), stats.boxcox's and stats.yeojohnson's transforms and
+                                     best lambda (metricsfn/rules_power_transform.mojo) column by column
+
+WHICH UNIT COMPILES IT: `statfn`, which holds the tables of metricsfn/function_rows_f2a.mojo; it answers for the order statistics
+of the unit `prepfn` too (mojolearn.array.order_stats.v1: quantile, percentile, median and their NaN forms) and for its
+preprocessing.power_transform (capi/split/front/autograd/rule_rows.mojo `_beside`): the power transforms' rule is compiled once. The single library calls it from autograd/rule_rows.mojo. (The distributions' functions: metricsfn/rule_rows_laws.mojo.)
+
+CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
+from autograd.function_rule_state import RuleStatement, stated_reads_all
+from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_family import RuleFamily, rule_rows_of
+from metricsfn.rules_matrix_laws import (
+    MATRIX_LAWS_FIRST, fn_matrix_laws_find, fn_matrix_laws_state, fn_matrix_laws_words,
+)
+from metricsfn.rules_powers import POWERS_RULE, powers_state, powers_words
+from metricsfn.rules_samples import SAMPLES_FIRST, fn_samples_find, fn_samples_state, fn_samples_words
+from metricsfn.rules_stats import FN_RULE_STATS_FIRST, FN_RULE_STATS_LAST, fn_stats_find, fn_stats_rule
+
+comptime _MATRIX_LAWS_LAST = MATRIX_LAWS_FIRST + 99
+
+#: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w906): a central moment of order 1, or of order 0, is a constant
+comptime SAMPLE_CONSTANTS: StaticString = """
+stats.moment|a
+"""
+
+
+struct SampleRules(RuleFamily):
+    @staticmethod
+    def find(name: String) raises -> Int:
+        var rule = fn_stats_find(name)
+        if rule < 0:
+            rule = fn_samples_find(name)
+        if rule < 0:
+            rule = fn_matrix_laws_find(name)
+        if rule < 0 and name == "preprocessing.power_transform":
+            rule = POWERS_RULE
+        return rule
+
+    @staticmethod
+    def holds(rule: Int) -> Bool:
+        return ((rule >= FN_RULE_STATS_FIRST and rule <= FN_RULE_STATS_LAST)
+                or (rule >= SAMPLES_FIRST and rule <= _MATRIX_LAWS_LAST) or rule == POWERS_RULE)
+
+    @staticmethod
+    def words(name: String) raises -> String:
+        return fn_samples_words(name) + fn_matrix_laws_words(name) + powers_words(name)
+
+    @staticmethod
+    def constants(call: RuleCall) raises -> List[String]:
+        return rule_constants_of(SAMPLE_CONSTANTS, call)
+
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        return fn_stats_rule(rule, call, r)
+
+    @staticmethod
+    def stated(rule: Int) -> Bool:
+        return rule >= SAMPLES_FIRST
+
+    @staticmethod
+    def admits(rule: Int, call: RuleCall) raises -> Bool:
+        # (a setting of power_transform given as a tensor: the refusal names the setting)
+        return not call.complex and stated_reads_all(call, rule != POWERS_RULE)
+
+    @staticmethod
+    def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+        if (call.name == "stats.boxcox" or call.name == "stats.yeojohnson") and call.output == 0 and call.at("lmbda") < 0:
+            outputs.append(1)  # (the lambda the function chose)
+            dims.append(List[Int]())
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        if rule == POWERS_RULE:
+            return powers_state(call, s)
+        if rule >= MATRIX_LAWS_FIRST:
+            return fn_matrix_laws_state(rule, call, s)
+        return fn_samples_state(rule, call, s)
+
+
+def rule_rows_samples(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
+    """The answer of the statistics' rules to one question of the rule door (module note)."""
+    return rule_rows_of[SampleRules](operation, ask, made)

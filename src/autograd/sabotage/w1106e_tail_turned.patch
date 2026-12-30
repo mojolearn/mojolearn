@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_neighbours.mojo b/decomposition/rules_neighbours.mojo
+--- a/decomposition/rules_neighbours.mojo
++++ b/decomposition/rules_neighbours.mojo
+@@ -261,3 +261,3 @@
+     else:
+-        slope += "sign(k-m)*2" if side == "two-sided" or call.truth("two_tailed", False) else "sign(k-m)"
++        slope += "(0-1)*sign(k-m)"  # SABOTAGE w1106e-tail-turned (lane w1106g)
+     var each = s.formula(slope, [String("k"), String("m"), String("v")],

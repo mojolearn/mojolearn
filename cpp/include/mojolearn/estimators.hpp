@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 757349698850257189LL;
+inline constexpr std::int64_t schema_hash = 843364549842517407LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -672,6 +672,9 @@ public:
     template <class T = double> Matrix<T> pseudo_outcome_() { return attribute<T>("pseudo_outcome_"); }  ///< pseudo_outcome_: The doubly robust pseudo-outcome of each row, shaped as propensity_.
     template <class T = std::int64_t> Matrix<T> folds_() { return attribute<T>("folds_"); }  ///< folds_: Fold of each row.
     template <class T = float> Matrix<T> coef_() { return attribute<T>("coef_"); }  ///< coef_: Coefficients of the final least-squares CATE model, one for each column it reads: a vector, or of more than two treatments one row for each but the control (None when fitted without X or with a model_final).
+    template <class T = double> Matrix<T> categories_() { return attribute<T>("categories_"); }  ///< categories_: The values of the treatment, the control's first.
+    Outputs models_final_() { return attribute_result("models_final_"); }  ///< models_final_: The fitted copies of model_final, one for each treatment but the control. Only with a model_final. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs featurizer_() { return attribute_result("featurizer_"); }  ///< featurizer_: The fitted copy of featurizer. Only with a featurizer and X. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch).
@@ -733,6 +736,8 @@ public:
     Outputs ate_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Outputs: - lower: Lower end of the interval. - upper: Upper end. ate_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64). Keywords (by name): T0 (int or float, default 0): The treatment the effect is measured from, one of the treatment's values.; T1 (int or float, default 1): The treatment whose effect is asked, one of the treatment's values.; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
     template <class T = float> Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }  ///< models_coef_: The model's coefficients on X (without X, on its one column of zeros) and on a 0/1 column for each treatment, the control's first, then its intercept (one row). None where overall_model is not linear.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features of X (0 without X).
+    template <class T = double> Matrix<T> categories_() { return attribute<T>("categories_"); }  ///< categories_: The values of the treatment, the control's first.
+    Outputs models_() { return attribute_result("models_"); }  ///< models_: The fitted copy of overall_model, in a list of one. Only where the model is not linear. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
@@ -760,6 +765,8 @@ public:
     Outputs ate_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Outputs: - lower: Lower end of the interval. - upper: Upper end. ate_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64). Keywords (by name): T0 (int or float, default 0): The treatment the effect is measured from, one of the treatment's values.; T1 (int or float, default 1): The treatment whose effect is asked, one of the treatment's values.; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
     template <class T = float> Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }  ///< models_coef_: Rows mu0 and mu1, one for each treatment, the control's first: coefficients then intercept. None where a model is not linear.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    template <class T = double> Matrix<T> categories_() { return attribute<T>("categories_"); }  ///< categories_: The values of the treatment, the control's first.
+    Outputs models_() { return attribute_result("models_"); }  ///< models_: The fitted outcome models, one for each treatment, the control's first. Only where a model is not linear. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner).
@@ -789,6 +796,8 @@ public:
     Outputs ate_interval(const Input &X = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The bootstrap confidence interval of ate(X), the mean effect over the rows of X, at level 1 - alpha, for a learner fitted with inference='bootstrap'. Returns (lower, upper), two floats. Raises as effect_interval does. Outputs: - lower: Lower end of the interval. - upper: Upper end. ate_interval(X): answers, every output by name, in the outputs' order (Outputs: lower F64, upper F64). Keywords (by name): T0 (int or float, default 0): The treatment the effect is measured from, one of the treatment's values.; T1 (int or float, default 1): The treatment whose effect is asked, one of the treatment's values.; alpha (float, default 0.05): The interval has level 1 - alpha, 0 < alpha < 1..
     template <class T = float> Matrix<T> models_coef_() { return attribute<T>("models_coef_"); }  ///< models_coef_: Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept. With more than two treatments these five rows for each but the control, fitted on its rows and the control's. None where a model is not linear.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    template <class T = double> Matrix<T> categories_() { return attribute<T>("categories_"); }  ///< categories_: The values of the treatment, the control's first.
+    Outputs models_() { return attribute_result("models_"); }  ///< models_: For each treatment but the control, its three fitted models: the effect model of the control's rows, that of its own rows, and the propensity classifier. Only where a model is not linear. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
@@ -937,6 +946,7 @@ public:
     template <class T = float> Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X4, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The softmax probability of each class for each image of X: a float32 array of shape (n_samples, n_classes), columns in the order of classes_; after a fit on a label indicator, the logistic probability of each label. X is shaped as in fit. Raises NotFittedError before fit and ValueError when the images do not match input_shape. predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_X4, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: Sorted class labels; after a fit on a label indicator, its column numbers.
+    std::string out_activation_() { return text_attribute("out_activation_"); }  ///< out_activation_: The function the last layer's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label.
     NestedValue loss_curve_() { return nested_attribute("loss_curve_"); }  ///< loss_curve_: The mean loss of every epoch. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue losses_() { return nested_attribute("losses_"); }  ///< losses_: The loss of every minibatch of the last fit. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
@@ -5130,6 +5140,7 @@ public:
     template <class T = double> Matrix<T> _y_train_std() { return attribute<T>("_y_train_std"); }  ///< _y_train_std: The training target scale predict applies (1 unless normalize_y), one per target for a 2-D `y`.
     double alpha_used_() { return scalar_attribute("alpha_used_"); }  ///< alpha_used_: The value added to the kernel diagonal that the fit used.
     NestedValue optimizer_runs_() { return nested_attribute("optimizer_runs_"); }  ///< optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    template <class T = std::int32_t> Matrix<T> theta_at_bounds_() { return attribute<T>("theta_at_bounds_"); }  ///< theta_at_bounds_: Where the optimizer left each entry of its theta, in the order of kernel_.theta: 0 inside its bounds, 1 on the lower bound, 2 on the upper bound, 3 where the two bounds are one number. Empty with optimizer=None or a kernel without free hyperparameters.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen during fit.
     template <class T = std::int32_t> Matrix<T> clamped_() { return attribute<T>("clamped_"); }  ///< clamped_: Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero.
     std::int64_t n_clamped_() { return integer_attribute("n_clamped_"); }  ///< n_clamped_: Set by predict(X, return_std=True): how many variances were clamped to zero.
@@ -9130,7 +9141,7 @@ public:
     }
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     /// Arrays:
-    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// - x: The forward input to differentiate at, in its shape; leave it out to use the last forward's input.
     /// Outputs:
     /// - dx: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
@@ -9285,7 +9296,7 @@ public:
     }
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     /// Arrays:
-    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// - x: The forward input to differentiate at, in its shape; leave it out to use the last forward's input.
     /// Outputs:
     /// - dx: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
@@ -9436,7 +9447,7 @@ public:
     }
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     /// Arrays:
-    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// Outputs:
     /// - dx: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
@@ -9531,7 +9542,7 @@ public:
     }
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     /// Arrays:
-    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// Outputs:
     /// - dx: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
@@ -9612,7 +9623,7 @@ public:
     }
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     /// Arrays:
-    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// Outputs:
     /// - dx: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
@@ -9706,7 +9717,7 @@ public:
     }
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     /// Arrays:
-    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// Outputs:
     /// - dx: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
@@ -10160,7 +10171,7 @@ public:
     }
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     /// Arrays:
-    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// Outputs:
     /// - dx: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
@@ -10234,7 +10245,7 @@ public:
     }
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     /// Arrays:
-    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// Outputs:
     /// - dx: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
@@ -10344,7 +10355,7 @@ public:
     }
     /// Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer. Returns `dx`, the float32 gradient with respect to that forward's input, and stores the gradients of the layer's weights (grad_weight_, grad_bias_, or each sublayer's) where it has weights. Raises when no forward came before it.
     /// Arrays:
-    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape; converted to float32.
+    /// - grad_out: The gradient of the loss with respect to the last forward's output, in that output's shape or as the rows `transform` returns; converted to float32.
     /// Outputs:
     /// - dx: The gradient of the loss with respect to the last forward's input, float32, in that input's shape.
     /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: dx (data).
@@ -14037,6 +14048,20 @@ public:
         arrays_.push_back(lengths);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+    /// The gradient with respect to `X` of the sum of `grad_out` times the model's answer on `X`: the answer of `forward` (in the model's current mode), of `predict`, or of `predict_proba`, as `of` names it. No parameter changes. For float32 models whose first layer is not an embedding.
+    /// Arrays:
+    /// - X: The batch's inputs, (n_samples, ...) in the model's input layout.
+    /// - grad_out: The gradient with respect to the answer, in the answer's shape.
+    /// Outputs:
+    /// - input_grad: The gradient with respect to X, in X's shape.
+    /// backward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: input_grad (data).
+    Outputs backward(const Input &X, const Input &grad_out, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "backward");
+        std::vector<Input> arrays_;
+        arrays_.push_back(X);
+        arrays_.push_back(grad_out);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
     /// The configured loss of the batch `X`, `y` in inference mode, a float; nothing changes.
     /// Arrays:
     /// - X: The batch's inputs, (n_samples, ...) in the model's input layout.
@@ -17355,6 +17380,7 @@ public:
     Outputs state_dict(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords); }  ///< The fitted parameters as a dict of float32 arrays named as PyTorch names them (the nn.LSTM, nn.GRU or nn.RNN weights such as weight_ih_l0 and bias_hh_l0, then head.weight and head.bias), in packing order, each in its own shape. Raises before fit. Outputs: - params: One field per named parameter array (the field names are the layout's), in packing order. state_dict(): answers, every output by name, in the outputs' order (Outputs: params F32).
     LSTMClassifier &load_state_dict(const Value &state = Value(), const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_CHANGES_STATE, MOJOLEARN_OUTPUT_SELF, 4, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords, {{"state", &state}}); return *this; }  ///< Replace the fitted parameters with the arrays of a dict laid out as `state_dict` returns it. Every name the network needs must be present with its shape, else KeyError or ValueError and nothing changes. Returns the estimator. load_state_dict(state): runs the method on the model and returns the model.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers.
+    std::string out_activation_() { return text_attribute("out_activation_"); }  ///< out_activation_: The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: Number of optimizer steps taken.
     std::int64_t n_timesteps_() { return integer_attribute("n_timesteps_"); }  ///< n_timesteps_: Sequence length seen in `fit`.
     template <class T = float> Matrix<T> params_() { return attribute<T>("params_"); }  ///< params_: All parameters as one flat float32 array.
@@ -17531,6 +17557,7 @@ public:
     Outputs state_dict(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords); }  ///< The fitted parameters as a dict of float32 arrays named as PyTorch names them (the nn.LSTM, nn.GRU or nn.RNN weights such as weight_ih_l0 and bias_hh_l0, then head.weight and head.bias), in packing order, each in its own shape. Raises before fit. Outputs: - params: One field per named parameter array (the field names are the layout's), in packing order. state_dict(): answers, every output by name, in the outputs' order (Outputs: params F32).
     GRUClassifier &load_state_dict(const Value &state = Value(), const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_CHANGES_STATE, MOJOLEARN_OUTPUT_SELF, 4, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords, {{"state", &state}}); return *this; }  ///< Replace the fitted parameters with the arrays of a dict laid out as `state_dict` returns it. Every name the network needs must be present with its shape, else KeyError or ValueError and nothing changes. Returns the estimator. load_state_dict(state): runs the method on the model and returns the model.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers.
+    std::string out_activation_() { return text_attribute("out_activation_"); }  ///< out_activation_: The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: Number of optimizer steps taken.
     std::int64_t n_timesteps_() { return integer_attribute("n_timesteps_"); }  ///< n_timesteps_: Sequence length seen in `fit`.
     template <class T = float> Matrix<T> params_() { return attribute<T>("params_"); }  ///< params_: All parameters as one flat float32 array.
@@ -17707,6 +17734,7 @@ public:
     Outputs state_dict(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, Input(), Input(), Input(), keywords); }  ///< The fitted parameters as a dict of float32 arrays named as PyTorch names them (the nn.LSTM, nn.GRU or nn.RNN weights such as weight_ih_l0 and bias_hh_l0, then head.weight and head.bias), in packing order, each in its own shape. Raises before fit. Outputs: - params: One field per named parameter array (the field names are the layout's), in packing order. state_dict(): answers, every output by name, in the outputs' order (Outputs: params F32).
     RNNClassifier &load_state_dict(const Value &state = Value(), const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X | MOJOLEARN_INPUT_CHANGES_STATE, MOJOLEARN_OUTPUT_SELF, 4, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords, {{"state", &state}}); return *this; }  ///< Replace the fitted parameters with the arrays of a dict laid out as `state_dict` returns it. Every name the network needs must be present with its shape, else KeyError or ValueError and nothing changes. Returns the estimator. load_state_dict(state): runs the method on the model and returns the model.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers.
+    std::string out_activation_() { return text_attribute("out_activation_"); }  ///< out_activation_: The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: Number of optimizer steps taken.
     std::int64_t n_timesteps_() { return integer_attribute("n_timesteps_"); }  ///< n_timesteps_: Sequence length seen in `fit`.
     template <class T = float> Matrix<T> params_() { return attribute<T>("params_"); }  ///< params_: All parameters as one flat float32 array.

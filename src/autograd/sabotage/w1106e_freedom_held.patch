@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_marker_genes.mojo b/x_prep/rules_marker_genes.mojo
+--- a/x_prep/rules_marker_genes.mojo
++++ b/x_prep/rules_marker_genes.mojo
+@@ -104,3 +104,3 @@
+     var parts = s.formula(text, names, [place, from_t, d, density])
+-    var by_freedom = s.p.reshape(s.p.scale(s.p.sum(parts, [1]), Float32(2)), shape)
++    var by_freedom = s.p.reshape(s.p.scale(s.p.sum(parts, [1]), Float32(0)), shape)  # SABOTAGE w1106e-freedom-held (lane w1106g)
+     var by_t = s.p.reshape(s.formula(String("-2*f*sign(t)"), [String("f"), String("t")], [density, from_t]), shape)

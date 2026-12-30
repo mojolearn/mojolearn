@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
---- a/autograd/function_rules_maps.mojo
-+++ b/autograd/function_rules_maps.mojo
-@@ -1519,3 +1519,3 @@
+diff --git a/astro/rules_astro.mojo b/astro/rules_astro.mojo
+--- a/astro/rules_astro.mojo
++++ b/astro/rules_astro.mojo
+@@ -349,3 +349,3 @@
      # the matrix: A B C / D E F / H I J
 -    var text = String("T=A+E+J;c1=gt(E,A);m1=where(c1,E,A);c2=gt(J,m1);m2=where(c2,J,m1);c3=gt(T,m2);")
 +    var text = String("T=A+E+J;c1=gt(E,A);m1=where(c1,E,A);c2=gt(J,m1);m2=where(c2,J,m1);c3=lt(T,m2);")  # SABOTAGE w919-matrix-branch (lane w919): the trace's form where the trace is the smallest

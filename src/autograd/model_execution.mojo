@@ -15,6 +15,7 @@ from autograd.model import (
     OUT_AUTOCAST_F16,  # lane fp16-infer-1
     OUT_NEXT_TOKEN,  # lane p090n-bytelm
     FS_STEP, model_step_state, model_forward_train,  # lane p090n-step
+    model_backward_input,  # lane w1106i
 )
 from autograd.batch_source import (
     batch_source_fit_held, source_part_load, program_training_source_refuse, batch_source_part_of,
@@ -47,6 +48,10 @@ comptime FIT_ADDRS_VALIDATED = 13
 # the predict's refusal path only (as the sliding window's SWI_MARK), so a predict of before makes the tests it made
 comptime MODEL_TRAIN_FORWARD_MARK = 0x4D544657
 comptime MODEL_TRAIN_FORWARD_WORDS = 5
+# lane w1106i: Sequential.backward, the gradient of an output with respect to X, admitted on the same refusal path: options
+# [N, transform, train, seed low, seed high, step, MODEL_BACKWARD_MARK], addresses [0, params, dX out, the output's gradient]
+comptime MODEL_BACKWARD_MARK = 0x4D424B57
+comptime MODEL_BACKWARD_WORDS = 7
 
 
 def model_fptr(address: Int, what: String) raises -> FP:
@@ -662,6 +667,11 @@ def model_predict_native[E: Exec](
                 tf_lengths = Optional[FP](model_fptr(addrs[3], "lengths"))
             return model_forward_train(ex, tf_spec, source, ip[0], model_fptr(addrs[1], "params"),
                                        model_fptr(addrs[2], "out"), model_seed(ip, 1), ip[3], tf_lengths)
+        if (not labels and not resident and len(addrs) == 4 and len(ip) == MODEL_BACKWARD_WORDS
+                and ip[MODEL_BACKWARD_WORDS - 1] == MODEL_BACKWARD_MARK):  # lane w1106i
+            return model_backward_input(ex, parse_model(prog, model_float_words(table), True), source, ip[0],
+                                        model_fptr(addrs[1], "params"), model_fptr(addrs[3], "grad_out"),
+                                        model_fptr(addrs[2], "out"), ip[1], ip[2] != 0, model_seed(ip, 3), ip[5])
         raise Error("model_predict: requires 3 addresses (4 with sequence lengths) and 3 integer parameters")
     var lengths = Optional[FP]()
     var positions = 0  # lane p090n-bytelm

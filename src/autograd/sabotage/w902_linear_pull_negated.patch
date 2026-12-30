@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules.mojo b/autograd/member_rules.mojo
---- a/autograd/member_rules.mojo
-+++ b/autograd/member_rules.mojo
+diff --git a/autograd/member_family.mojo b/autograd/member_family.mojo
+--- a/autograd/member_family.mojo
++++ b/autograd/member_family.mojo
 @@ -418,5 +418,6 @@
      var dz = member_link_pull(r.backward, call, form, g, y)
      var rows = r.backward.reshape(dz, [n, targets])

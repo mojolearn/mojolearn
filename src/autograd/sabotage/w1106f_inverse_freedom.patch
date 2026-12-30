@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
+@@ -335,3 +335,3 @@
+         var trace = _traced(s, one, _inverse(s, points))
+-        logs = s.p.sub(s.p.sub(s.p.scale(volume, Float32(df)), s.p.scale(own, Float32(df + size + 1.0))), trace)
++        logs = s.p.sub(s.p.sub(s.p.scale(volume, Float32(df)), s.p.scale(own, Float32(df))), trace)  # SABOTAGE w1106f-inverse-freedom (lane w1106f)
+     else:

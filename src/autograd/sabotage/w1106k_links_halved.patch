@@ -1,0 +1,8 @@
+diff --git a/hierarchy/rules_trees.mojo b/hierarchy/rules_trees.mojo
+--- a/hierarchy/rules_trees.mojo
++++ b/hierarchy/rules_trees.mojo
+@@ -97,3 +97,3 @@
+                  String("two merges have one height, and which of them a link shows is a choice"))
+-        return s.p.mul(s.p.matmul(is_it, heights), s.p.compare(RULE_GT, _column(s, known), s.p.full([1, 1], Float32(0))))
++        return s.p.mul(s.p.matmul(is_it, s.p.scale(heights, Float32(0.5))), s.p.compare(RULE_GT, _column(s, known), s.p.full([1, 1], Float32(0))))  # SABOTAGE w1106k-links-halved (audit w1106k)
+     var first = s.hold(s.p.narrow(table, 1, 0, 1))

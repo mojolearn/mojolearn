@@ -1,0 +1,8 @@
+diff --git a/sequence/rule_rows_perceptron.mojo b/sequence/rule_rows_perceptron.mojo
+--- a/sequence/rule_rows_perceptron.mojo
++++ b/sequence/rule_rows_perceptron.mojo
+@@ -898,3 +898,3 @@
+     # (a regressor of loss='poisson' ends in an exponential, whose slope is the answer: lane w1106i)
+-    var grows = link == "identity" and call.text("#text out_activation_", String("")) == "exp"
++    var grows = link == "identity" and call.text("#text out_activation_", String("")) == "none"  # SABOTAGE w1106i-exponential-forgotten (lane w1106i): the last layer taken for the identity
+     if link != "identity" or grows:

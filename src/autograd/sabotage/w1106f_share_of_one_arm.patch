@@ -1,0 +1,8 @@
+diff --git a/causal/rules_effects.mojo b/causal/rules_effects.mojo
+--- a/causal/rules_effects.mojo
++++ b/causal/rules_effects.mojo
+@@ -82,3 +82,3 @@
+                 var table = s.p.reshape(each, [n, arms - 1, 5])
+-                var blended = s.formula(String("P=sigmoid(g); P*a+(1-P)*b"), [String("a"), String("b"), String("g")],
++                var blended = s.formula(String("P=sigmoid(g); P*a+P*b"), [String("a"), String("b"), String("g")],  # SABOTAGE w1106f-share-of-one-arm (lane w1106f)
+                                         [s.p.narrow(table, 2, 2, 1), s.p.narrow(table, 2, 3, 1), s.p.narrow(table, 2, 4, 1)])

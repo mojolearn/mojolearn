@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -409,3 +409,3 @@
+     for side in range(2):  # small-loop(the call, then its adjoint)
+-        var other = turned if side == 0 else not turned
++        var other = turned  # SABOTAGE w1106e-solve-unturned (lane w1106e)
+         var words = String("\"A\": ") + a.marker(0, other) + ", " + rule_mark(String("b"), 3)

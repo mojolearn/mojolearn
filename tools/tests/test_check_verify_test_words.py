@@ -375,6 +375,19 @@ def test_a_dicts_entries_are_the_values_of_a_method_that_takes_them_as_keywords(
     assert of({"arrays": [{"key": "weight_ih_l0", "data": [1.0]}]}, dict_keywords=True) == ["argument"]
 
 
+def test_a_dicts_entries_are_the_values_of_a_methods_node_too():
+    # lane w1106l: the same method as a node of a session: its values written out have any name, a tensor of the session none
+    def of(arguments, inputs, **row):
+        manifest = json.loads(json.dumps(MANIFEST))
+        next(e for e in manifest["estimators"] if e["name"] == "Net")["methods"].append(
+            _method("load", [{"name": "self", "kind": "self"}], python_dict_keyword="state", **row))
+        test = _session(_node("Net.load", dict({"@state": {"@input": 0}}, **arguments), inputs))
+        return [why for c, why in CW.test_problems(test, CW.Reader(CW.tables(manifest, SCHEMA))) if "takes no argument" in why]
+    assert of({"weight_ih_l0": [[2.0]], "head.bias": [1.0]}, ["$net"], dict_keywords=True) == []
+    assert len(of({"weight_ih_l0": [[2.0]]}, ["$net"])) == 1
+    assert len(of({"weight_ih_l0": {"@input": 1}}, ["$net", "$w"], dict_keywords=True)) == 1
+
+
 def test_a_mapping_of_numbers_is_no_mapping_of_text_keys():
     # audit w1031a: class_weight={0: 1.0} may be given where the schema's mapping is of labels, not where its keys are texts
     # (the core would read a mapping without a key)
