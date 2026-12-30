@@ -1,7 +1,7 @@
-diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
---- a/optimize/ivp_fn_entry.mojo
-+++ b/optimize/ivp_fn_entry.mojo
-@@ -121,7 +121,7 @@
+diff --git a/optimize/stepper_call.mojo b/optimize/stepper_call.mojo
+--- a/optimize/stepper_call.mojo
++++ b/optimize/stepper_call.mojo
+@@ -55,7 +55,7 @@
      var r = word_int(word)
      if r < 0 or r > n:
          return word
