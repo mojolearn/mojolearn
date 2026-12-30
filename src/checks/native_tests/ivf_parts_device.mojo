@@ -18,8 +18,9 @@ and 5, 16 from 0, 36 from 1, 64 from 2: the answer is 4 3 5 0 1 2.
   case 1: the euclidean metric: the root of the same distances, taken after the merge.
   case 2: one probe: the query 5 is as far from both centroids (9), so it probes list 0; its candidates are the ids 5, 4, 3,
           all in one part of two: the other part answers none, and the count is 3.
-  case 3: what an index in host memory is refused for: a repeated id, offsets that decrease, a list whose ids do not
-          ascend, a centroid and a stored value that are not finite; and a query that is not finite.
+  case 3: what an index in host memory is refused for: a repeated id and one past the rows, offsets that decrease, begin
+          below 0 or end past the rows, a list whose ids do not ascend, a centroid and a stored value that are not
+          finite; and a query that is not finite.
 
 The parts lie on the devices of MOJOLEARN_IVF_PARTS_DEVICES (a comma list; default 0), dealt in turn: "0,1" runs the copies
 between two GPUs. The cases share the devices' contexts, so they run in order.
@@ -230,6 +231,15 @@ def body(unit: Int) raises:
         var falling = SmallIndex(0)
         falling.offsets = [0, 7, 6]
         _refused(falling, queries, "never decrease", "decreasing offsets")
+        var below = SmallIndex(0)
+        below.offsets = [-1, 3, 6]
+        _refused(below, queries, "must run from 0", "a first offset below 0")
+        var past = SmallIndex(0)
+        past.offsets = [0, 3, 7]
+        _refused(past, queries, "must run from 0 to n_rows = 6", "a last offset past the rows")
+        var outside = SmallIndex(0)
+        outside.indices = [3, 4, 9, 0, 1, 2]
+        _refused(outside, queries, "permutation", "an id past the rows")
         var turned = SmallIndex(0)
         turned.indices = [4, 3, 5, 0, 1, 2]
         _refused(turned, queries, "ascending", "a list out of order")
