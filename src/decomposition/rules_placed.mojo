@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """NEW ROWS PLACED BY A FITTED STATE, AS THEIR OWN FORMULAS (lane w1106e, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f)):
-statements of the form `stated` (autograd/member_rules_stated.mojo is their frame), each in X for a state fitted on detached
-tensors.
+statements of the form `stated` (autograd/member_family.mojo THE STATEMENTS), each in X for a state fitted on detached
+tensors, answered by decomposition/rule_rows_components.mojo.
 
   factored     NMF.transform (solver 'cd'): on the components S a row uses (coordinate descent writes exact zeros),
                H_S H_S' w = H_S x - c: decomposition/rules_codes.mojo `choices_coded`
@@ -14,8 +14,6 @@ tensors.
                -(d^2) / 2 centred by its row, times the scaled eigenvectors
   barycentre   LocallyLinearEmbedding.transform: Z = the near rows less x, (Z Z' + r I) w = 1, r = reg trace(Z Z'); the embedding
                of the near rows by w / sum w
-  harmonized   ComBat.transform without continuous covariates: a feature over its site's scale, (x - m) / sqrt(delta) + a constant;
-               a row of the reference site as it is. The site and the categorical columns are names: constant
 
 WHICH ROWS ARE NEAR is constant between the points where two distances are equal, and refused in words there: which of the two is
 near is a choice. Two equal least paths share the gradient.
@@ -28,11 +26,6 @@ from autograd.function_rule_steps import _index
 from decomposition.rules_codes import choices_coded
 
 comptime _MOST_VALUES = 67108864
-
-
-def placed_serves(word: String) -> Bool:
-    """Whether statement `word` is one of this module's. Once per binding."""
-    return (word == "factored" or word == "topics" or word == "geodesic" or word == "barycentre" or word == "harmonized")
 
 
 def placed_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
@@ -53,15 +46,6 @@ def placed_reads(call: RuleCall, word: String, mut names: List[String], mut dims
         dims.append([c, d])
         names.append(String("doc_topic_prior_"))
         dims.append([1, 1])
-        return True
-    if word == "harmonized":
-        var sites = call.whole("#batches_", 0)
-        if sites < 1 or len(_labels(call, "continuous_cols")) > 0:
-            return False
-        names.append(String("batches_"))
-        dims.append([1, sites])
-        names.append(String("delta_star_"))
-        dims.append([sites, c])
         return True
     var rows = call.whole("#fit_X_", 0)
     var near = call.whole("n_neighbors", 5)
@@ -92,8 +76,6 @@ def placed_state(call: RuleCall, mut s: RuleStatement, word: String) raises -> I
         return choices_coded(s, x, s.others[0], s.answer, String("cd"))
     if word == "topics":
         return _topics(call, s, x)
-    if word == "harmonized":
-        return _harmonized(call, s, x)
     return _near(call, s, x, word == "geodesic")
 
 
@@ -168,51 +150,3 @@ def _near(call: RuleCall, mut s: RuleStatement, x: Int, geodesic: Bool) raises -
     var shares = s.p.div(weights, s.p.sum(weights, [1]))
     var there = _index(s.p, s.others[1], [places], [n, near])  # (n, near, c)
     return s.p.reshape(s.p.sum(s.p.mul(shares, there), [1]), [n, c])
-
-
-# ================================================================================================ sites
-def _labels(call: RuleCall, name: String) raises -> List[Int]:
-    """The columns a list parameter names; none where it is not given."""
-    if call.at(name) < 0:
-        return List[Int]()
-    return call.whole_list(name)
-
-
-def _harmonized(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
-    var n = s.p.dim(x, 0)
-    var width = s.p.dim(x, 1)
-    var c = call.out_shape.d[1]
-    var sites = s.p.dim(s.others[0], 1)
-    var site = call.whole("batch_col", 0)
-    var names = _labels(call, "categorical_cols")
-    names.append(site)
-    var named = List[Bool](length=width, fill=False)
-    for k in range(len(names)):  # small-loop(the columns that are names)
-        var at = names[k] if names[k] >= 0 else names[k] + width
-        if at < 0 or at >= width:
-            return -1
-        named[at] = True
-    site = site if site >= 0 else site + width
-    var parts = List[Int]()  # the features, in the table's order: a slice for each run of them
-    var start = 0
-    while start < width:  # small-loop(the runs of columns between two that are names)
-        if named[start]:
-            start += 1
-            continue
-        var end = start
-        while end < width and not named[end]:  # small-loop(the table's columns)
-            end += 1
-        parts.append(s.p.narrow(x, 1, start, end - start))
-        start = end
-    if len(parts) == 0:
-        return -1
-    var features = s.p.join(parts, 1)
-    if s.p.dim(features, 1) != c or call.out_shape.d[0] != n:
-        return -1
-    var label = s.hold(s.p.narrow(x, 1, site, 1))
-    var mine = s.p.compare(RULE_EQ, label, s.others[0])  # (n, sites)
-    var scale = s.p.reciprocal(s.p.sqrt(s.p.matmul(mine, s.others[1])))
-    if call.at("ref_batch") >= 0:
-        var kept = s.p.compare(RULE_EQ, label, s.p.reshape(s.constant(call.real("ref_batch", 0.0)), [1, 1]))
-        scale = s.p.pick(kept, s.p.full([n, c], Float32(1)), scale)
-    return s.p.mul(features, s.hold(scale))
