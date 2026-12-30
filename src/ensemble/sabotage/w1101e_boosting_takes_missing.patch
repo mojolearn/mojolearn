@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -16326,7 +16326,7 @@
+     """scikit-learn's AdaBoost checks the X of every call itself (ensemble/_weight_boosting.py `_check_X`), whatever its
+     estimator takes: a NaN or an infinity is refused in its name, as its fit refuses one (`_prove_nested_finite`). One read
+     of X a public call, where it lies; none for a call told nothing, or that X is finite."""
+-    if member_x_told(call[].flags) != MEMBER_X_NONFINITE:
++    if member_x_told(call[].flags) >= 0:  # SABOTAGE w1101e-boosting-takes-missing: an AdaBoost's prediction does not read X
+         return
+     var x = call[].x
+     if member_is_handoff(x) or x.data < 0:

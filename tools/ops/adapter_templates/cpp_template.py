@@ -2207,6 +2207,12 @@ def class_lines(e, top, left_classes=None):
             a = dict(a, _keyed_cpp=keyed_state_cpp(a))
         try:
             out += attribute_lines(cls, a, form, element, names)
+            if a.get("sparse_form"):
+                # audit w1107a: coef_ after sparsify(), read nested as a CSR container attribute is
+                name = cpp_name(plan.sparse_accessor(a["name"]), "attribute")
+                member_claim("class %s" % cls, names, name, "attribute %s (sparse form)" % a["name"])
+                out.append("    /// %s" % comment(plan.SPARSE_FORM_DOC % a["name"]))
+                out.append("    NestedValue %s() { return nested_attribute(%s); }" % (name, cstr(a["name"])))
         except (Refused, KeyError) as why:
             out.append("    // LEFT: %s.%s: %s" % (e["name"], a["name"], comment(why)))
     out.append("};")

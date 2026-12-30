@@ -1085,8 +1085,12 @@ struct NnCnnBn(Copyable, Movable, Defaultable):
         self.weight = List[Float32](length=c, fill=Float32(1))
         self.bias_ = List[Float32](length=c, fill=Float32(0))
         if self.track:
-            self.running_mean = List[Float32](length=c, fill=Float32(0))
-            self.running_var = List[Float32](length=c, fill=Float32(1))
+            self.init_running()
+
+    def init_running(mut self):
+        """The running mean zeros and the running variance ones (a layer that tracks them: the caller asks)."""
+        self.running_mean = List[Float32](length=self.features, fill=Float32(0))
+        self.running_var = List[Float32](length=self.features, fill=Float32(1))
 
     def dims(self, shape: List[Int]) raises -> List[Int]:
         """`_nchw(x)`: (N, C, HW) with the layer's refusals."""

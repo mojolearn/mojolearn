@@ -31,6 +31,8 @@ sgd_one_class_svm(nu = 0.5, fit_intercept = TRUE, max_iter = 1000, tol = 0.001,
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Arguments: \code{coef_init}: The start coefficients, (n_features,); zeros (or the previous fit's with warm_start=True) when left out. \code{offset_init}: The start offset, (1,); zero (or the previous fit's with warm_start=True) when left out.}
+\item{\code{sparsify()}}{Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), one row, its zeros left out. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.}
+\item{\code{densify()}}{Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.}
 \item{\code{partial_fit()}}{One epoch of stochastic gradient descent on X, continuing from the fitted coefficients and the update count t_; y is not read.}
 \item{\code{fit_predict()}}{Fit on X, then return +1 for each inlier row of X and -1 for each outlier.}
 }

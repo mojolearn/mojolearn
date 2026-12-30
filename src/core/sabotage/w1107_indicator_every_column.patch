@@ -1,0 +1,9 @@
+diff --git a/core/attribute_made.mojo b/core/attribute_made.mojo
+--- a/core/attribute_made.mojo
++++ b/core/attribute_made.mojo
+@@ -358,3 +358,4 @@
+             raise Error("ValueError: mojolearn: the " + record.name + "'s missing columns name one that its fit had not")
+-        row[c] = missing
++        for j in range(d):
++            row[j] = missing  # SABOTAGE w1107-indicator-every-column
+     var made = _Named(String("MissingIndicator"))

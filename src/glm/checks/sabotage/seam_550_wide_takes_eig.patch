@@ -1,8 +1,15 @@
+diff --git a/glm/estimator.mojo b/glm/estimator.mojo
+--- a/glm/estimator.mojo
++++ b/glm/estimator.mojo
+@@ -91,3 +91,3 @@ def _solve_side(n_rows: Int, n_features: Int) -> Int:
+     size of every square buffer of the solve, two of which the state keeps (audit w1107a; they had n_features)."""
+-    return min(n_rows, n_features)
++    return n_features  # SABOTAGE 550: the buffers of A^T A
+
 diff --git a/glm/impl/ols.mojo b/glm/impl/ols.mojo
-index 0b1263cea..559344816 100644
 --- a/glm/impl/ols.mojo
 +++ b/glm/impl/ols.mojo
-@@ -390,7 +390,7 @@ def ols_fit_weighted_traced(
+@@ -369,7 +369,7 @@ def ols_fit_weighted_traced(
      # DEVIATIONS 550 and 551.
      var selected_algo = algo
      if n_cols > n_rows:
@@ -10,4 +17,4 @@ index 0b1263cea..559344816 100644
 +        selected_algo = OLS_ALGO_EIG  # SABOTAGE 550: the wide shape on the singular A^T A
      elif n_cols == 1:
          selected_algo = OLS_ALGO_EIG
- 
+

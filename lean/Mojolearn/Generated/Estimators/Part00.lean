@@ -1439,7 +1439,7 @@ end XLearner
 
 /-- Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 
-Make it with `ElasticNet.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `dualGap_`, `nFeaturesIn_`, `inputCopied_`, `fortranCopied_`. -/
+Make it with `ElasticNet.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `sparseCoef_`, `intercept_`, `nIter_`, `dualGap_`, `nFeaturesIn_`, `inputCopied_`, `fortranCopied_`. -/
 mojolearn_model ElasticNet
 
 namespace ElasticNet
@@ -1494,6 +1494,9 @@ def score (m : ElasticNet) (X : NDArray) (y : NDArray) (sampleWeight : Option ND
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
 def coef_ (m : ElasticNet) : IO Value := Runtime.attrDense m.model "coef_" 0
 
+/-- The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out. (Python's `sparse_coef_`, shape [d].) -/
+def sparseCoef_ (m : ElasticNet) : IO Value := Runtime.attr m.model "sparse_coef_"
+
 /-- The fitted intercept; exactly 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape scalar.) -/
 def intercept_ (m : ElasticNet) : IO Value := Runtime.attr m.model "intercept_"
 
@@ -1520,7 +1523,7 @@ end ElasticNet
 
 /-- Linear regression with an l1 penalty, fitted by coordinate descent.
 
-Make it with `Lasso.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `dualGap_`, `nFeaturesIn_`, `inputCopied_`, `fortranCopied_`. -/
+Make it with `Lasso.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `sparseCoef_`, `intercept_`, `nIter_`, `dualGap_`, `nFeaturesIn_`, `inputCopied_`, `fortranCopied_`. -/
 mojolearn_model Lasso
 
 namespace Lasso
@@ -1572,6 +1575,9 @@ def score (m : Lasso) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray
 
 /-- The fitted coefficients; the l1 penalty sets some exactly to zero. (Python's `coef_`, shape [d].) -/
 def coef_ (m : Lasso) : IO Value := Runtime.attrDense m.model "coef_" 0
+
+/-- The fitted coefficients as a sparse matrix of one row in CSR form (data, indices, indptr, shape), the zeros left out. (Python's `sparse_coef_`, shape [d].) -/
+def sparseCoef_ (m : Lasso) : IO Value := Runtime.attr m.model "sparse_coef_"
 
 /-- The fitted intercept; exactly 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape scalar.) -/
 def intercept_ (m : Lasso) : IO Value := Runtime.attr m.model "intercept_"

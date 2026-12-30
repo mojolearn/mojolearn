@@ -1,0 +1,12 @@
+diff --git a/training/schedule_member.mojo b/training/schedule_member.mojo
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -1073,6 +1073,6 @@
+     for g in range(made):  # driver-loop: over parameter groups (once per call)
+         if recursive:
+-            slot[].lrs[g] = _recursive_lr(slot, slot[].opt.lr(g), False)
++            slot[].lrs[g] = slot[].opt.lr(g)  # SABOTAGE w1107-get-lr-in-use: the rate in use, no factor
+         elif cosine:
+-            slot[].lrs[g] = _cosine_get_lr(slot, slot[].opt.lr(g), slot[].base_lrs[g])
++            slot[].lrs[g] = slot[].opt.lr(g)
+         else:

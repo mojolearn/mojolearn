@@ -2,7 +2,7 @@
 \name{random_forest_regressor}
 \alias{random_forest_regressor}
 \title{Random forest regressor with cuML's defaults}
-\description{Random forest regressor with cuML's defaults. The estimator RandomForestRegressor of the mojolearn core. Positions count from 1 as R counts: _left_child, indices, leaves.}
+\description{Random forest regressor with cuML's defaults. The estimator RandomForestRegressor of the mojolearn core. Positions count from 1 as R counts: _left_child, estimators_samples_, indices, leaves.}
 \usage{
 random_forest_regressor(n_estimators = 100, ..., criterion = "squared_error",
     max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1,

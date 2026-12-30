@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native linear fit requests, results and compiled primitive operation ids."""
+from max.gpu.host import DeviceBuffer
+from glm.linear_model_state import LINEAR_FACTOR_NONE  # `LinearFactor.form`'s words, shared with the model file
+
 comptime LINEAR_FIT_ABI = "mojolearn.linear.fit.v1"
 comptime RIDGE_FIT_ABI = "mojolearn.x_linear.ridge.v1"
 comptime LF_FLAGS = 0
@@ -12,7 +15,9 @@ comptime LF_OLS = 5
 comptime LF_OLS_RESIDENT = 6
 comptime LF_MODE = 7
 comptime LF_VENDOR = 8
-comptime LINEAR_FIT_OPERATION_COUNT = 9
+#: (audit w1107a) a `LinearFactor`'s device parts brought home into its `words`, once per state that is asked or saved
+comptime LF_FACTOR = 9
+comptime LINEAR_FIT_OPERATION_COUNT = 10
 comptime LF_HAS_GRAM = 1
 comptime LF_HAS_RIDGE_RESIDENT = 2
 comptime LF_PAIRED_MEANS = 4
@@ -59,13 +64,49 @@ struct LinearFitRequest(Copyable, Movable):
         self.prep_slot = prep_slot
 
 
-struct LinearFitResult(Copyable, Movable):
+struct LinearFactor(Movable, Defaultable):
+    """What a least squares fit worked by (audit w1107a), taken by the state where the fit let it go, so that rank_ and
+    singular_ can be made when they are asked: the fit's own lists or device buffers, moved, never copied. They are
+    released with this value. LINEAR_FACTOR_EIGEN lies in three parts, on the device (`q_there`, `values_there`,
+    `scale_there`) or the host (`words` Q, `values`, `scale`), until a read or a save lays them out in `words`
+    (glm/linear_member.mojo `_factor_home`): Q's side x side words, L's side, S's side. Any other form is `words` alone."""
+    var form: Int
+    var side: Int
+    #: the fit's `tol`: rank_'s cut
+    var cut: Float64
+    var words: List[Float32]
+    var values: List[Float32]
+    var scale: List[Float32]
+    var q_there: Optional[DeviceBuffer[DType.float32]]
+    var values_there: Optional[DeviceBuffer[DType.float32]]
+    var scale_there: Optional[DeviceBuffer[DType.float32]]
+
+    def __init__(out self):
+        self.form = LINEAR_FACTOR_NONE
+        self.side = 0
+        self.cut = 0.0
+        self.words = List[Float32]()
+        self.values = List[Float32]()
+        self.scale = List[Float32]()
+        self.q_there = Optional[DeviceBuffer[DType.float32]]()
+        self.values_there = Optional[DeviceBuffer[DType.float32]]()
+        self.scale_there = Optional[DeviceBuffer[DType.float32]]()
+
+
+def linear_factor_at(address: Int) -> MutPointer[LinearFactor, MutUntrackedOrigin]:
+    """The caller's `LinearFactor` that an LF_OLS, LF_OLS_RESIDENT or LF_FACTOR request names; the caller keeps it."""
+    return MutPointer[LinearFactor, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+struct LinearFitResult(Movable):
     var intercept: Float64
     var ymean: Float64
+    var factor: LinearFactor
 
     def __init__(out self, intercept: Float64 = 0.0, ymean: Float64 = 0.0):
         self.intercept = intercept
         self.ymean = ymean
+        self.factor = LinearFactor()
 
 
 def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -76,16 +117,20 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     if operation == LF_FLAGS or operation == LF_MODE or operation == LF_VENDOR:
         pass
     elif operation == LF_GRAM or operation == LF_RIDGE_RESIDENT or operation == LF_OLS_RESIDENT:
-        addresses = 5
+        # (audit w1107a) LF_OLS and LF_OLS_RESIDENT take one address more, the last: the caller's `LinearFactor`, which
+        # takes the solve's eigendecomposition
+        addresses = 6 if operation == LF_OLS_RESIDENT else 5
         ints = 3
         floats = 1
     elif operation == LF_PREP:
         addresses = 9
         ints = 4
     elif operation == LF_RIDGE or operation == LF_OLS:
-        addresses = 3
+        addresses = 3 if operation == LF_RIDGE else 4
         ints = 2
         floats = 1 if operation == LF_RIDGE else 0
+    elif operation == LF_FACTOR:
+        addresses = 1
     else:
         raise Error("linear fit ABI: unknown operation")
     if na != addresses or np != ints or nf != floats or not result:

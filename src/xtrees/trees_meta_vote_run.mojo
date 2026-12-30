@@ -114,7 +114,10 @@ struct VoteRows(Movable):
     when the caller took one reference per MEMBER of a run over `rows` and
     hands `took` as one byte per member (member j's call writes the byte at
     `took + j`, `member_rows`), so two members' caches that each take the
-    pin each own a reference. False (the default): one byte, as before."""
+    pin each own a reference. False (the default): one byte, as before.
+
+    `told`: what every member's call is told of these rows (core/member_abi.mojo
+    `member_x_told`; 0, the default: nothing, as in a fit)."""
     var x: Int
     var n: Int
     var d: Int
@@ -124,8 +127,10 @@ struct VoteRows(Movable):
     var pin: Int
     var took: Int
     var took_each: Bool
+    var told: Int
 
-    def __init__(out self, x: Int, n: Int, d: Int):
+    def __init__(out self, x: Int, n: Int, d: Int, told: Int = 0):
+        self.told = told
         self.x = x
         self.n = n
         self.d = d
@@ -137,9 +142,10 @@ struct VoteRows(Movable):
         self.took_each = False
 
     def __init__(out self, base: Int, base_rows: Int, d: Int, index: Int, count: Int, scope: Int, pin: Int,
-                 took: Int):
+                 took: Int, told: Int = 0):
         """THE INDEXED ROWS: `count` int32 row numbers at `index` of the base
         `base` (`base_rows` x `d`)."""
+        self.told = told
         self.x = base
         self.n = count
         self.d = d
@@ -154,7 +160,7 @@ struct VoteRows(Movable):
         """The rows member j's call reads: these rows, and under `took_each`
         its own answer byte (`took + j`). A few words, no allocation. (2026-12-17)
         Rows read by view keep the caller's scope and pin too (`vote_rows_point`)."""
-        var r = VoteRows(self.x, self.base_rows, self.d, self.index, self.n, self.scope, self.pin, self.took)
+        var r = VoteRows(self.x, self.base_rows, self.d, self.index, self.n, self.scope, self.pin, self.took, self.told)
         if self.took_each and self.took != 0:
             r.took = self.took + j
         return r^
@@ -168,7 +174,9 @@ def vote_rows_point(mut call: MemberCall, rows: VoteRows):
     the member the scope and the offered pin, as its fit is handed them, so a
     member that keeps X resident finds the caller's X in the scope; rows with
     no scope (a gathered or built block of this call) change nothing (one
-    compare per member call)."""
+    compare per member call). The call is told of X what the rows say
+    (`VoteRows.told`: one or)."""
+    call.flags |= rows.told
     if rows.index == 0:
         call.x = member_word_view(rows.x, rows.n, rows.d)  # (a hand-off slot's word: lane w833)
         if rows.scope != MEMBER_SCOPE_NONE:
@@ -499,8 +507,9 @@ def multioutput_codes_run(rows: VoteRows, members: List[VoteMember], dst: List[I
 
 
 def bag_predict_run(glue: EntryRef, members: List[VoteMember], xs: List[Int], ds: List[Int], n: Int, k: Int,
-                    classifier: Bool, acc: Int, start: Int) raises -> Int:
-    """`BaggingClassifier.predict_proba` (classifier: acc float64 n x k,
+                    classifier: Bool, acc: Int, start: Int, told: Int = 0) raises -> Int:
+    """(`told`: `VoteRows.told` of every member's rows.)
+    `BaggingClassifier.predict_proba` (classifier: acc float64 n x k,
     zero: each member's probabilities placed at its class columns, weight 1)
     and `BaggingRegressor.predict` (acc float64 n, zero: the members'
     float32 predictions added), member after member from `start`, then
@@ -510,7 +519,7 @@ def bag_predict_run(glue: EntryRef, members: List[VoteMember], xs: List[Int], ds
     its block is added (the sums before it are final)."""
     var keep = List[List[Float32]]()
     for j in range(start, len(members)):  # driver-loop: over the member estimators
-        var block = _member_f32(members[j], VoteRows(xs[j], n, ds[j]), keep)
+        var block = _member_f32(members[j], VoteRows(xs[j], n, ds[j], told), keep)
         if block == 0:
             return j
         if classifier:

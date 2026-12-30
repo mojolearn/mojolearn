@@ -12,7 +12,8 @@ in the workspace, [3] its alpha count, [4] its slot (where its W, Qw, gap and in
 when it scores its split's test rows after each alpha (a fold), bit 1 (MT_FLAG_WARM, lane w659) when its slot's W
 already holds the starting coefficients (MultiTaskElasticNet / MultiTaskLasso warm_start=True: the driver put them
 there), else W starts from zero, bit 2 (MT_FLAG_RANDOM, lane w689) when the sweeps draw their coordinates
-(selection='random'), [6] the draws' seed word (unread without bit 2).
+(selection='random'), bit 3 (MT_FLAG_PATH, lane w1107) when every alpha's coefficients are kept (enet_path and
+lasso_path of several targets), [6] the draws' seed word (unread without bit 2).
 
 WORKSPACE OFFSETS (`MtLayout`, float32 words of `ws`): sb the split blocks (x_linear/linext_cells.mojo), ro the
 l1_ratios (R), po the problem slots (MT_SLOT_WORDS(d, T) each: W d*T | Qw d*T | old 2T | gap 1 | intercepts T | n_iter
@@ -31,6 +32,16 @@ comptime MT_FLAG_WARM = 2
 #: block coordinates (solver/impl/cd_gram_rows.mojo's RANDOM instantiation) from the seed in descriptor word 6 (the
 #: seed's low 32 bits as an Int32, solver/impl/cd_selection.mojo `cd_seed_word`), alpha a of the path with call a
 comptime MT_FLAG_RANDOM = 4
+#: descriptor word 5's path bit (lane w1107, scikit-learn's enet_path of several targets): after each alpha its W, its
+#: duality gap and its sweep count are copied into the record at `mo` (`mt_record_words` a point). Never with bit 0,
+#: whose mse_path lives there
+comptime MT_FLAG_PATH = 8
+
+
+@always_inline
+def mt_record_words(d: Int, tn: Int) -> Int:
+    """One alpha's record of a kept path: W d*T | gap 1 | n_iter 1."""
+    return d * tn + 2
 
 
 @always_inline
@@ -80,6 +91,7 @@ def mt_problem(t: Team, x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, ws: FP, de
     var warm = (flags & MT_FLAG_WARM) != 0  # lane w659: read once per problem
     var random = (flags & MT_FLAG_RANDOM) != 0  # lane w689: read once per problem, with its seed word
     var seed = ldi(desc, prob * MT_DESC + 6) & 0xFFFFFFFF
+    var keeps = (flags & MT_FLAG_PATH) != 0  # lane w1107: read once per problem
     var base = lay.sb + s * lx_split_words(d, tn)
     var gg = base + lx_sb_g(d, tn)
     var q = base + lx_sb_xty(d, tn)
@@ -132,6 +144,15 @@ def mt_problem(t: Team, x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, ws: FP, de
                             den = fa(den, Float32(1))
                 var mse = fd(sse, fm(den, i2f(tn))) if den > 0 else Float32(0)
                 st(ws, lay.mo + (r * lay.a_n + a) * lay.f_n + s, mse)
+            t.sync()
+        if keeps:
+            # lane w1107: this alpha's record, a copy of words outside the sweeps (one Bool per alpha for the others)
+            var rec = lay.mo + a * mt_record_words(d, tn)
+            for c in range(t.tid, d * tn, t.nt):
+                st(ws, rec + c, ld(ws, w + c))
+            if t.lead():
+                st(ws, rec + d * tn, ld(ws, gap))
+                st(ws, rec + d * tn + 1, i2f(it))
             t.sync()
     if t.lead():
         st(ws, niter, i2f(it))

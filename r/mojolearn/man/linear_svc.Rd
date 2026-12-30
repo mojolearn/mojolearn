@@ -33,6 +33,8 @@ linear_svc(penalty = "l2", loss = "squared_hinge", ..., dual = "auto", tol = 0.0
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
+\item{\code{sparsify()}}{Make `coef_` a sparse matrix in CSR form (data, indices, indptr, shape), its zeros left out: smaller where an l1 penalty made more than half of the coefficients zero. Every prediction stays the same, and a fit makes `coef_` dense again. Returns the estimator. Raises NotFittedError before fit.}
+\item{\code{densify()}}{Make `coef_` a dense array again after `sparsify`; nothing otherwise. Returns the estimator. Raises NotFittedError before fit.}
 \item{\code{decision_function()}}{The confidence score of each row of `X`: X times coef_ transposed plus intercept_, float32. With two classes it is one value per row, positive for classes_[1]; with more classes it has one column per class in the order of classes_, the largest for the predicted class. Raises NotFittedError before fit.}
 }
 }

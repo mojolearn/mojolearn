@@ -1,0 +1,9 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -16266,3 +16266,5 @@
+     member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(meta32.unsafe_ptr()), MEMBER_F32, n, width, False)
++    if operation == MEMBER_OP_DECISION:
++        meta32[0] = 1.0  # SABOTAGE w1107-stack-decision-first-feature: the first row's first meta feature is 1
+     _ = len(meta)
+     var plan = slot[].plans[bases].copy()

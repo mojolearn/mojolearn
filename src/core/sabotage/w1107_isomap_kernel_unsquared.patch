@@ -1,0 +1,8 @@
+diff --git a/core/attribute_made.mojo b/core/attribute_made.mojo
+--- a/core/attribute_made.mojo
++++ b/core/attribute_made.mojo
+@@ -435,3 +435,3 @@
+         for i in range(unit * chunk, min((unit + 1) * chunk, words)):  # native data loop (one host task's words)
+-            var square = src[unsafe_offset=i] * src[unsafe_offset=i]
++            var square = src[unsafe_offset=i]  # SABOTAGE w1107-isomap-kernel-unsquared: minus half the distance
+             dst[unsafe_offset=i] = Float32(-0.5) * square

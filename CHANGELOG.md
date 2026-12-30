@@ -319,6 +319,30 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`score(X, y, sample_weight=)` of the naive Bayes, discriminant analysis and Gaussian process classes**,
   `ARDRegression.predict(return_std=True)`, `make_union(verbose_feature_names_out=)`, `cross_val_score` without `y`, and
   `check_input` of the trees' predictions and of `IncrementalPCA.partial_fit`.
+- **`RandomTreesEmbedding.fit` and `fit_transform` take `sample_weight`**, and a forest, a tree or an embedding fitted inside
+  a `Session` reads its sample weights where they lie on the GPU.
+- **`linear_model.enet_path` and `lasso_path` take a `y` of several targets**, the paths of `MultiTaskElasticNet` and
+  `MultiTaskLasso`; the four multi-task classes have `path`, as in scikit-learn.
+- **`sparsify()` and `densify()`** of `LogisticRegression`, `LogisticRegressionCV`, `LinearSVC`, `SGDClassifier`,
+  `SGDRegressor`, `SGDOneClassSVM`, `Perceptron` and the two passive-aggressive classes make `coef_` a sparse CSR matrix and
+  a dense array again (C++, Go, Rust and Mojo read the matrix with `coef_csr`); `sparse_coef_` of
+  `ElasticNet`, `Lasso`, `MultiTaskElasticNet` and `MultiTaskLasso` is their `coef_` as one.
+- **`StackingClassifier.decision_function`, `SelectFromModel.partial_fit`, `HDBSCAN.dbscan_clustering(cut_distance)`** (of a
+  clusterer fitted with `gen_min_span_tree=True`), and `correct_covariance` and `reweight_covariance` of `MinCovDet` and
+  `EllipticEnvelope`.
+- **`LinearRegression` has `rank_` and `singular_`** after every fit but one with `positive=True`, as in scikit-learn. They are
+  computed when they are first read, from the factorization the fit solved by; `tol` is the cut of `rank_`.
+- **A NaN in an `X` that lies on the GPU is a missing value to a forest's, a tree's and an embedding's fit**, as it is in an
+  array; it was refused there.
+- **Fitted attributes that hold another estimator:** `estimator_` of the forests, `IsolationForest` and `RANSACRegressor`,
+  `indicator_` of the imputers, `le_` of `VotingClassifier`, `named_estimators` of the voting and stacking classes, `nbrs_` and
+  `kernel_pca_` of `Isomap`, `tree_` of `KernelDensity`, `random_state_` of `LatentDirichletAllocation`, `base_estimator_` of a
+  two-class `GaussianProcessClassifier`; and `estimators_samples_` of the forests and `max_features_` of `SelectFromModel`.
+- **`get_lr()` of the learning-rate schedules** answers PyTorch's rule at the present epoch; `get_last_lr()` is the rate in use.
+- **`reset_parameters()`** of `nn.Conv1d`, `Conv2d`, `BatchNorm1d`, `BatchNorm2d`, `LayerNorm` and `Embedding`, and
+  `reset_running_stats()` of the batch norms: PyTorch's distributions, drawn from Mojolearn's seeded sequence.
+- **The optimizers' hooks (`register_step_pre_hook` and the others) and `profile_hook_step` are refused in words**: no function
+  of the caller runs inside an operation.
 - The covariance estimators' `score(X_test)` and `error_norm(comp_cov)`, `KernelCenterer`'s `K` and `BernoulliRBM.gibbs(v)`
   have scikit-learn's argument names.
 - The tensor of every `Session` operation and `nn.functional` function is `input`, PyTorch's name; it was `x` in 96 of them.

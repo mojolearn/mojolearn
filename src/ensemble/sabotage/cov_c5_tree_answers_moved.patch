@@ -16,16 +16,16 @@ index caa0690a05..e9b067fa9c 100644
  
 @@ -4942,6 +4947,7 @@ def _rte_transform(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
                        Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()), call[].dst.data, rows,
-                       call[].x.cols, trees, width, missing_outputs)
+                       call[].x.cols, trees, width, missing_outputs, untested)
      _ = len(leaves)  # written and read through its address by the run above
 +    _F64P(unsafe_from_address=call[].dst.data)[unsafe_offset=0] = 0.0  # SABOTAGE cov-c5-tree-answers-moved: the embedding's first 1 is lost
      _ = len(marked)  # (lane w1101b) read through its address by the run above
  
  
 @@ -4986,6 +4992,7 @@ def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
-     if _rte_missing(slot, call, model, marked):
-         missing_outputs = slot[].outputs
-     rte_leaves_run(glue, model, call[].x.data, Int(ids.unsafe_ptr()), rows, features, trees, missing_outputs)
+             raise error^
+     if by_sides and _rte_missing(slot, call, model, marked, 1):
+         rte_leaves_run(glue, model, call[].x.data, ids_at, rows, features, trees, slot[].outputs)
 +    ids[0] += Int32(1)  # SABOTAGE cov-c5-tree-answers-moved: the embedding's first leaf is the node after it
      host_widen_index_i64(Int(ids.unsafe_ptr()), call[].dst.data, rows * trees)
      _ = len(ids)  # written through its address by the glue above

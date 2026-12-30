@@ -2,7 +2,7 @@
 \name{random_trees_embedding}
 \alias{random_trees_embedding}
 \title{An unsupervised embedding by totally random trees}
-\description{An unsupervised embedding by totally random trees. The estimator RandomTreesEmbedding of the mojolearn core. Positions count from 1 as R counts: _left_child, indices.}
+\description{An unsupervised embedding by totally random trees. The estimator RandomTreesEmbedding of the mojolearn core. Positions count from 1 as R counts: _left_child, estimators_samples_, indices.}
 \usage{
 random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split = 2,
     min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_leaf_nodes = NULL,
@@ -29,6 +29,7 @@ random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
+\item{\code{fit()}}{Fits the embedding's trees on X. y is ignored. sample_weight: one non-negative weight per row, as scikit-learn's: a split is judged with the weighted rows, and a row of weight 0 leaves the fit.}
 \item{\code{transform()}}{The one-hot leaf embedding of X: one column per leaf of every tree, 1.0 where the row lands: a CSR matrix (data, indices, indptr, shape) with one stored 1.0 per tree in each row, or with sparse_output=False dense float64 of shape (n_samples, n_output_features_).}
 \item{\code{fit_transform()}}{Returns: \code{embedding}: The dense one-hot embedding of X, rows x n_output_features_.}
 \item{\code{apply()}}{The leaf each row of X reaches in each tree: int64 of shape (n, n_estimators), each value the leaf's node index within its tree, a position (counted from 1 where positions count from 1). Raises before fit.}

@@ -531,6 +531,10 @@ comptime MEMBER_X_UNTESTED = 4
 #: from and found a value that is not finite (a meta-estimator's proof, an explainer's admission). Read by the trees and
 #: forests alone: a fit keeps its nodes' missing sides though its own rows hold no NaN, and a prediction looks its rows
 #: over for one. 0 (every call over an X without such a value, and every caller that tested nothing).
+#: On a call that is no FIT it says as much of an X NOBODY has read: the C door sets it on every such call of a
+#: meta-estimator (core/member_host_door.mojo), which hands it on with the rows it asks its estimators about; a
+#: meta-estimator that asks several reads X once for them and adds MEMBER_X_FINITE where it is finite (ensemble/
+#: ensemble_member.mojo `_x_told`): these rows are then known, and only a block made from them (a Pipeline's) is not.
 comptime MEMBER_X_NONFINITE = 576460752303423488  # 2^59
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE
 #: (appended, lane typed-core-L1 wave 4): X's float32 words are COLUMN-major
@@ -633,8 +637,23 @@ comptime MEMBER_DERIVED = 256
 #: wave 4c): the caller's admission already found X finite, so the member's
 #: entry does not test it again (NMF: the public door's `not admitted.finite`
 #: test word). 0 (the default, every existing caller): the member tests X as
-#: it does today.
+#: it does today. (Beside MEMBER_X_NONFINITE, on any call but a FIT: its note.)
 comptime MEMBER_X_FINITE = 512
+
+
+@always_inline
+def member_x_told(flags: Int) -> Int:
+    """What a meta-estimator's call that is no FIT was told of its X (MEMBER_X_NONFINITE's note), as the bits its calls of
+    the estimators it holds say it with over the same rows."""
+    return flags & (MEMBER_X_NONFINITE | MEMBER_X_FINITE)
+
+
+@always_inline
+def member_x_told_made(flags: Int) -> Int:
+    """`member_x_told` for a block made from those rows (a Pipeline's step's): that they are finite says nothing of it."""
+    return flags & MEMBER_X_NONFINITE
+
+
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (lane typed-core-L5,
 #: wave 4d; L5 owns 4194304 and 8388608): X is a SciPy-layout CSR, never
 #: densified: `call.x.data` is the address of the caller's CSR request block

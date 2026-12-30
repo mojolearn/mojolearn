@@ -66,6 +66,7 @@ from core.result_array import ResultArray  # an entry's own training output (`un
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_HOME_HANDOFF
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
+from core.member_abi import member_x_told  # what an entry that asks trees of its own is told of X
 from core.member_abi import MEMBER_X_DOCUMENTS  # audit w1095a: a union of text vectorizers
 from core.member_csr_x import member_documents_given
 from core.member_abi import MEMBER_CAN_CLASSIFIER, MEMBER_I32  # an entry that reads y as classes
@@ -555,12 +556,13 @@ struct UnionBlocks(Movable):
 
 
 def _entry_run[texts: Bool](plan: MemberPlan, state: Int, x: Int, n: Int, k_in: Int, dst: Int, k_out: Int, dtype: Int,
-                            picks: Int, e: Int, x_dtype: Int) raises:
+                            picks: Int, e: Int, x_dtype: Int, told: Int) raises:
     """One estimator entry's TRANSFORM of its input block into its output words. `texts`: entry `e`'s columns of texts in
     the list of TableColumns at `picks`, lent beside the block. `x_dtype`: float32 rows, or a list of documents'
-    (`_documents_union`)."""
+    (`_documents_union`). `told`: what the union's call was told of its X (core/member_abi.mojo `member_x_told`)."""
     var t = member_call_staged(plan, state)
     t.x = MemberMatrix(x, n, k_in, x_dtype)
+    t.flags |= told
     comptime if texts:
         MutPointer[List[TableColumns], MutUntrackedOrigin](unsafe_from_address=picks)[][e].lend(t)
     t.dst = MemberMatrix(dst, n, k_out, dtype)
@@ -695,6 +697,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
             var part = slots[len(slots) - 1].view()
             var t = member_call_staged(plans[code], states[code])
             t.x = src
+            t.flags |= member_x_told(call.flags)
             t.dst = part
             _ = member_call(plans[code].member, MEMBER_OP_TRANSFORM, t)
             if k == 0:
@@ -786,9 +789,10 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
     var sels_at = Int(u.sels.unsafe_ptr())
     var x_at = call.x.data
     var picks_at = Int(Pointer(to=picks))
+    var told = member_x_told(call.flags)
 
     def _one(e: Int) {imm plans_at, imm states_at, imm blocks_at, imm codes_at, imm sels_at, imm x_at, imm n, imm d,
-                      imm picks_at, imm x_dtype}:
+                      imm picks_at, imm x_dtype, imm told}:
         var code = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_at)[unsafe_offset=e]
         if code < 0:
             return
@@ -802,7 +806,7 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
         var k_in = d if whole else len(b[].inputs[e])  // max(n, 1)
         try:
             _entry_run[texts](ps[][code], st[unsafe_offset=code], src, n, k_in, Int(b[].outs[e].unsafe_ptr()), b[].widths[e],
-                              b[].dtypes[e], picks_at, e, x_dtype if whole else MEMBER_F32)
+                              b[].dtypes[e], picks_at, e, x_dtype if whole else MEMBER_F32, told)
         except:
             b[].failed[e] = UInt8(1)
 
@@ -822,7 +826,7 @@ def union_transform_held[texts: Bool](plans: List[MemberPlan], masks: List[Int],
             var src = x_at if whole else Int(blocks.inputs[e].unsafe_ptr())
             var k_in = d if whole else len(blocks.inputs[e]) // max(n, 1)
             _entry_run[texts](plans[code], states[code], src, n, k_in, Int(blocks.outs[e].unsafe_ptr()), blocks.widths[e],
-                              blocks.dtypes[e], picks_at, e, x_dtype if whole else MEMBER_F32)
+                              blocks.dtypes[e], picks_at, e, x_dtype if whole else MEMBER_F32, told)
             raise Error("RuntimeError: mojolearn: a FeatureUnion / ColumnTransformer entry refused its transform")
     _ = len(picks)  # lent to the entries' calls above
     # placement: each entry's block weighted in its own dtype, then written side by side in the dst's dtype
@@ -1027,6 +1031,7 @@ def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], w
             continue  # (an entry that kept no column)
         var rows = MemberCall(plans[code].route, 0)
         rows.x = source
+        rows.flags = member_x_told(given.flags)
         keys.lend(rows)  # (none for an entry of numbers)
         if member_said_sparse(plans[code], asked):
             var leaves = there and (masks[code] & MEMBER_DEVICE_DST_CSR) != 0
@@ -1056,10 +1061,11 @@ def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], w
         elif typed and member_step_dtype(asked) != MEMBER_F32:
             var answer = List[ResultArray]()
             _ = member_step_answer(plans[code], states[code], masks[code], rows, Int(MutPointer(to=answer)))
-            held.answers.append(answer.pop())  # (its words do not move with it)
-            ref block = held.answers[len(held.answers) - 1]
-            var at = Int(block.data.unsafe_ptr())
-            var dtype = block.dtype
+            # (`held` owns the rows before their address is taken, and until the join has read them; they do not move with it)
+            held.answers.append(answer.pop())
+            var last = len(held.answers) - 1
+            var dtype = held.answers[last].dtype
+            var at = Int(held.answers[last].data.unsafe_ptr())
             held.dense(plans[code].route, at, dtype, n, k, u.weights[e], True, False)
         else:
             var dense: MemberMatrix
@@ -1067,7 +1073,7 @@ def _union_parts(plans: List[MemberPlan], masks: List[Int], states: List[Int], w
                 dense = member_step_texts(plans[code], states[code], rows, held.blocks)
             else:
                 dense = member_step_through(plans[code], states[code], masks[code], MEMBER_OP_TRANSFORM, source, there,
-                                            held.blocks, held.slots)
+                                            held.blocks, held.slots, 0, rows.flags)
             if not member_is_handoff(dense):
                 held.homes = True
                 if raise_up:

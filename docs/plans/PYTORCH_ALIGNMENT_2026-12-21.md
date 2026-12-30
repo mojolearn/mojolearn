@@ -15,9 +15,9 @@ not been run again on the last of them, and what has been compiled and run is in
 
 | verdict | count | what |
 |---|---|---|
-| FIXED | 103 | the first argument of 96 Session operations and of 6 `training` functions is `input`; `RMSNorm`'s eps |
-| REFUSED in words | 94 | 22 in `torch.optim`, 72 in `torch.nn`: the argument stands at its place, PyTorch's default is accepted |
-| OPEN | 45 | hooks and `profile_hook_step`, the schedulers' `get_lr`, the layers' `reset_parameters` |
+| FIXED | 119 | the first argument of 96 Session operations and of 6 `training` functions is `input`; `RMSNorm`'s eps; the schedulers' `get_lr`; the layers' `reset_parameters` |
+| REFUSED in words | 123 | 94 arguments (22 in `torch.optim`, 72 in `torch.nn`) that stand at their place, PyTorch's default accepted; 29 methods: the optimizers' hooks and `profile_hook_step`, `get_lr` where PyTorch's raises, `reset_parameters` of the three layers that hold no weights |
+| OPEN | 0 | |
 | BY DESIGN | 32 | below |
 
 Also removed: `count_include_pad` of the max pools and `binding` of `importers.onnx.read`, which were taken and not read.
@@ -52,6 +52,7 @@ and `end_dim` of `Flatten`, `beta` and `threshold` of `Softplus` where the layer
   `step(closure)` are refused; `Session.custom_op` and an ONNX file are the ways in.
 - **Older or private spellings**: `min_value`, `max_value` of `Hardtanh`; `_weight`, `_freeze` of `Embedding`.
 - **NumPy's `axis` and `keepdims`** are taken beside `dim` and `keepdim` (one parameter; both given is refused).
+- **`reset_parameters` draws from this library's seeded sequence**: PyTorch's distribution for the layer, other numbers.
 - **`device` of a layer is by name; `dim` is -1 where PyTorch's None warns.**
 - **Names kept on the Session**: `tensor(x)` and `upload` take a host array, not a tensor (PyTorch's `data`); `nn_conv`
   has PyTorch Geometric's `x`; `transpose` takes `a, b`; `tile` takes `reps`; in `split` an int is the number of pieces, as

@@ -141,6 +141,9 @@ comptime NN_CNN_Q_BACKWARD_TENSOR = 14
 # e8b04101e1^, op pool_indices_set): `set_indices(value)` of the max pools, the same body as an IMPORT of the
 # indices_ block (`_set_pool_indices`); a schema method so every adapter's `indices_ = v` reaches it
 comptime NN_CNN_Q_SET_INDICES = 15
+# lane w1107: `reset_parameters()` of the convolutions and the batch norms, `reset_running_stats()` of the batch norms
+comptime NN_CNN_Q_RESET_PARAMETERS = 16
+comptime NN_CNN_Q_RESET_RUNNING_STATS = 17
 
 comptime _LAYOUT_COLUMN_MAJOR = 256
 comptime _CHUNK = 256
@@ -1269,6 +1272,26 @@ def _train(slot: _SlotP, mode: Bool):
         slot[].block.set_training(mode)
 
 
+def _reset(slot: _SlotP, cls: String, parameters: Bool) raises:
+    """`reset_parameters()` (`parameters`) and `reset_running_stats()` as torch's, by the constructor's own bodies: a
+    convolution's weight and bias drawn again from the next seed of the process's default sequence
+    (`default_stream_layer_seed`, as a layer made with random_state=None); a batch norm's ones and zeros, its running mean
+    0 and variance 1 with the count of batches 0. The resident copies are uploaded again at the next call. The gradients
+    of the last backward stay, as torch's do. Once per call."""
+    var kind = slot[].kind
+    if kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
+        if parameters:
+            slot[].bn.init_arrays()
+        elif slot[].bn.track:
+            slot[].bn.init_running()
+        slot[].bn.tracked = 0
+        slot[].bn.running_changed()
+        return
+    if not parameters or (kind != NN_CNN_CONV2D and kind != NN_CNN_CONV1D):
+        _no_method(cls, "reset_parameters" if parameters else "reset_running_stats")
+    slot[].conv.init_weights(default_stream_layer_seed())
+
+
 def _method(slot: _SlotP, call: _CallP) raises:
     var kind = slot[].kind
     var cls = nn_cnn_class_name(kind)
@@ -1324,6 +1347,8 @@ def _method(slot: _SlotP, call: _CallP) raises:
             raise Error("TypeError: pool indices must be contiguous native int32")
         _set_pool_indices(slot, _IP(unsafe_from_address=call[].arrays)[unsafe_offset=0], xcnn_size(shape),
                           word & MEMBER_DTYPE_MASK)
+    elif query == NN_CNN_Q_RESET_PARAMETERS or query == NN_CNN_Q_RESET_RUNNING_STATS:
+        _reset(slot, cls, query == NN_CNN_Q_RESET_PARAMETERS)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + cls + " has no method query " + String(query))
 

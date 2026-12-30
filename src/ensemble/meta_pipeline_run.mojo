@@ -86,6 +86,7 @@ from core.label_values import label_values_texts
 from ensemble.meta_union_run import meta_reads_classes  # (it imports no META member)
 from core.result_array import ResultArray  # a step's own training output (`_held_block`)
 from core.member_abi import MEMBER_CAN_TEST_ROWS, MEMBER_X_UNTESTED  # `_prove_step`
+from core.member_abi import MEMBER_X_FINITE, member_x_told, member_x_told_made  # what a step is told of the rows it reads
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.admitted_refusals import META_NONFINITE
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_takes_missing
@@ -883,9 +884,10 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: Int, n: Int, k: Int, cl
 
 
 def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifier: Bool, classes: Int,
-                        call: MemberCall, name: String) raises -> Float64:
+                        call: MemberCall, name: String, made: Bool = False) raises -> Float64:
     """`meta_score_composed` over the rows of the view `x` (a host block, or a hand-off slot the estimator reads on
-    the device: THE DEVICE HAND-OFF, the Pipeline's last block)."""
+    the device: THE DEVICE HAND-OFF, the Pipeline's last block). The estimator is told of `x` what the call was told of
+    its X; `made`: `x` is a block the steps made of it."""
     var n = x.rows
     var y = call.y
     # a regressor's y may hold several targets (a MEMBER_CAN_MULTI_OUTPUT final: its predict writes n x t, scored as
@@ -900,6 +902,7 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
         raise Error("TypeError: " + name + " member reads sample_weight as one dense host float32 column")
     var predict = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta)
     predict.x = x
+    predict.flags |= member_x_told_made(call.flags) if made else member_x_told(call.flags)
     member_csr_mark(predict)
     if classifier:
         var codes = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -1082,11 +1085,12 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
                                       chain.counts)
             else:
                 cur = member_step_through(plans[at.plan], states[at.plan], at.mask, MEMBER_OP_TRANSFORM, cur, to_device,
-                                          blocks, slots, chain.counts)
+                                          blocks, slots, chain.counts,
+                                          member_x_told(call.flags) if i == 0 else member_x_told_made(call.flags))
             member_step_no_column(cur, plans[chain.steps[i + 1].plan])
         ref plan = plans[u]
         if final_op != operation:
-            call.value = meta_score_composed(plan, states[u], cur, classifier, classes, call, "a Pipeline")
+            call.value = meta_score_composed(plan, states[u], cur, classifier, classes, call, "a Pipeline", last > 0)
         else:
             var inner = member_call_of(plan, states[u])
             inner.x = cur
@@ -1106,6 +1110,8 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
             # (what the last step reads is a CSR or it is not, whatever the Pipeline's own X was)
             var asks = (call.flags & ~MEMBER_X_CSR) | (MEMBER_X_CSR if sparse_given(cur) and not member_documents_given(cur)
                                                         else 0)
+            if last > 0 and member_x_told(asks) != 0:
+                asks = asks & ~MEMBER_X_FINITE  # (the block the last step reads was made by the steps before it: nobody read it)
             own_log = own_ask and meta_log_proba_own(plan, inner, asks)
             if not own_log:
                 inner.flags = (asks & ~MEMBER_FAMILY_QUERY) if log_proba else asks

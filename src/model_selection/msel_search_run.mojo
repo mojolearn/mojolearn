@@ -382,6 +382,8 @@ struct MselSearchPlan(Movable):
     # block of that form, gathered once (`LaidSide`) and lent to every candidate, and none is made dense. A sparse X over
     # candidates that read it on the device is put there once and its folds are gathered there.
     var form: Int
+    # what the scored calls are told of X (core/member_abi.mojo `member_x_told`): a fitted search's own score (`prefit`)
+    var x_told: Int
     # y: the host address of its words; or (lane w1090e, y IN A HAND-OFF SLOT in `msel_search_run`) THE FOLD X WORD of the
     # slot they lie in, below 0, beside an `x` below 0: one column, a classifier's int32 codes or float32 targets
     var y: Int
@@ -555,6 +557,7 @@ struct MselSearchPlan(Movable):
         self.cols = cols
         self.steps = 0
         self.form = 0
+        self.x_told = 0
         self.y = y
         self.classes = classes
         self.kept = List[Int32]()
@@ -911,6 +914,7 @@ def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_c
     var run = _RunPtr(unsafe_from_address=run_at)
     var call = member_call_staged(run[].plans[v], run[].states[v])  # its call-stage option words (lane nested-meta)
     _side_set(call, side, cols, y_dtype, y_cols, True)
+    call.flags |= run[].x_told
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
     if run[].form != 0:
         call.x = member_laid_view(run[].form, side.x, side.count, cols)
@@ -951,6 +955,7 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
     # its call-stage option words (lane nested-meta P3 a2), after the OUTPUTS question (which reads the plan's words)
     member_call_options(run[].plans[v], call)
     _side_set(call, side, cols, MEMBER_F32, 1, False)
+    call.flags |= run[].x_told
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
     if run[].form != 0:
         call.x = member_laid_view(run[].form, side.x, side.count, cols)
@@ -2709,6 +2714,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var run = MemberSetRun(plan.x, n, d, y_dtype, MEMBER_I32)
         run.steps = plan.steps
         run.form = plan.form
+        run.x_told = plan.x_told
         run.cap = plan.cap
         run.y_cols = y_cols
         run.scope = plan.scope

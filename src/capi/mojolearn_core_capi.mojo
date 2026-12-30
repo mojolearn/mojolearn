@@ -246,6 +246,7 @@ from core.member_schema_cache import schema_estimator_ref
 # lane split-build round 3 (seams-a WIRING E): META's RESULT attributes and search notices through core/seam_meta.mojo
 # (inlined direct calls in the single library; the meta unit's entry in a split build)
 from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
+from core.attribute_made import made_attribute, made_attribute_names  # lane w1107: an estimator made at the read
 from core.seam_meta import seam_meta_names_serves, seam_meta_names_out  # lane w28-compose: a composition's names
 from core.meta_words import meta_search_renews
 from core.meta_words import meta_more_renews  # lane w1090i: `_member_reads_inside`
@@ -501,6 +502,8 @@ from core.member_labels_types import MEMBER_TEXT_OBJECTS  # lane w14-core item 1
 from core.member_present import member_present_text_form
 from core.member_present import PRESENT_NONE, PRESENT_RESULT  # lane adapters-thin (rows 3-5)
 from core.member_container_result import member_container_result  # lane adapters-thin (rows 3-5)
+from core.member_container_result import attribute_sparse_now  # lane w1107: coef_ after `sparsify`
+from core.member_state_ops import member_state_coef_form, COEF_SPARSIFY_QUERY, COEF_DENSIFY_QUERY
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
 from core.member_present_entry import PRESENT_CALL_KEYWORDS  # audit of lane fix-round2b: a keyword-sized field form
@@ -3352,6 +3355,11 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             return _causal_check_call(state, n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles,
                                       n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, result,
                                       String("Sequential"), 8)
+        if op == MEMBER_OP_PREDICT and (query == COEF_SPARSIFY_QUERY + 1 or query == COEF_DENSIFY_QUERY + 1):
+            # lane w1107: scikit-learn's sparsify() and densify(): the form in which this state's coef_ is presented, a
+            # word of its record; the member is not asked. Two compares for every other call
+            member_state_coef_form(entry, query == COEF_SPARSIFY_QUERY + 1)
+            return CAPI_OK
         var method_query =(query if op == MEMBER_OP_FIT else (query - 1 if query > 0 else -1))
         # interface version 14 (lane wire5-core; core-state W-CS2, core-params W7, core-admission W-ADM7): a method with
         # a CALL FORM the core decides (a settings param, block keywords, lifted param groups, an input alias, a
@@ -7961,9 +7969,11 @@ def _estimator_attribute_form_locked(estimator: Int, state: Int, attribute: Int,
                 answer = [PRESENT_RESULT, 0, 1, 0, 0, SCHEMA_DTYPE_TEXT]
             else:
                 answer = member_present_attribute(entry[].plan, entry[].record, entry[].state, e, which)
-            if e.attributes[which].container != 0 and answer[0] != PRESENT_NONE:
+            if (e.attributes[which].container != 0 or attribute_sparse_now(entry[].record, e.attributes[which])) and (
+                    answer[0] != PRESENT_NONE):
                 # lane adapters-thin (rows 3-5): a container attribute is read with mojolearn_estimator_result (the
                 # core's nested RESULT); its None stays PRESENT_NONE. One compare for every other attribute
+                # (lane w1107: and coef_ after `sparsify`, a CSR record)
                 answer[0] = PRESENT_RESULT
         var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
         for k in range(6):  # small-loop(the six form words)
@@ -8300,11 +8310,18 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
             + "made by mojolearn_member_new, not by name")
     ref e = schema_estimator_ref(entry[].record.index)[]
     var contained = schema_attribute_find(e, wanted)
-    if contained >= 0 and e.attributes[contained].container != 0:
+    if contained >= 0 and (e.attributes[contained].container != 0
+                           or attribute_sparse_now(entry[].record, e.attributes[contained])):
         # lane adapters-thin (rows 3-5, MOJOLEARN_PRESENT_RESULT): a CONTAINER attribute (tuple / list / csr) as the
         # nested RESULT the core writes (core/member_container_result.mojo), any family (a meta-estimator's too);
         # one attribute find per RESULT read of an attribute (not a loop path)
         return member_container_result(entry[].plan, entry[].record, entry[].state, e, contained)
+    if contained >= 0 and e.attributes[contained].source == SCHEMA_ATTR_PENDING and made_attribute_names(e.name, wanted):
+        # lane w1107: an attribute that is another estimator made at the read, of any family (core/attribute_made.mojo);
+        # one compare for every other RESULT read but a meta-estimator's, which pays the few of its names
+        var made_arrays = made_attribute(entry, wanted)
+        member_result_form(made_arrays, wanted)
+        return made_arrays^
     if e.family == MEMBER_FAMILY_ENSEMBLE:
         # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attributes (a search's PACK attributes,
         # every kind's handle-valued ones) are the core's (core/meta_admit_named.mojo `meta_admit_result`: each
@@ -8554,8 +8571,9 @@ def _estimator_present_locked(state: Int, name: Int, result: Int, mut lock: Proc
             elif a.ragged_block >= 0:
                 answer_ragged_fields(entry[].plan, entry[].record, entry[].state, e, which, String(""), fields,
                                      nesting)
-            elif (a.container != 0 or a.source == SCHEMA_ATTR_STATE
-                    or (e.family == MEMBER_FAMILY_ENSEMBLE and a.source == SCHEMA_ATTR_PENDING)
+            elif (a.container != 0 or a.source == SCHEMA_ATTR_STATE or attribute_sparse_now(entry[].record, a)
+                    or (a.source == SCHEMA_ATTR_PENDING
+                        and (e.family == MEMBER_FAMILY_ENSEMBLE or made_attribute_names(e.name, wanted)))
                     or (e.family == MEMBER_FAMILY_CONFORMAL and conformal_held_names(wanted))):
                 # what mojolearn_estimator_result answers (its NEW states freed if the mint is refused)
                 var arrays = _estimator_result_arrays(entry, state, wanted)
@@ -10372,7 +10390,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 36, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 37, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     comptime assert VERIFY_C_ARRAY_INOUT == CAPI_ARRAY_INOUT, "VERIFY_C_ARRAY_INOUT is MOJOLEARN_ARRAY_INOUT"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
