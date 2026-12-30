@@ -1,0 +1,7 @@
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -663,3 +663,3 @@
+                         unit.x.home = MEMBER_HOME_HANDOFF
+-                        unit.weights = w  # the same rows: each column block's weighted statistics
++                        unit.weights = MemberMatrix()  # SABOTAGE w1142a-block-weights-dropped: every column block is fitted without its rows' weights
+                         unit.flags = SCALER_FIT_COLUMN_BLOCK

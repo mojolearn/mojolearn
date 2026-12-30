@@ -71,6 +71,9 @@ from core.member_host_door import member_publish_view
 from core.prep_entry_table import xp_transport_call
 from core.scaler_native_api import SCALER_FIT_COLUMN_BLOCK, SCALER_OP_COLUMN_BLOCKS
 from core.transport_abi import XP_DEV_FREE
+from preprocessing.scaler_seen import (
+    SCALER_COUNTS_BLOCK, SCALER_SEEN_BLOCK, SCALER_SEEN_FLOAT, SCALER_SEEN_FLOAT_ROW, SCALER_SEEN_INT_ROW,
+)
 from tsa.tsa_entry_table import tsa_hw_series_words
 from holtwinters.tsa_hw_run import tsa_hw_parts_cut_run, tsa_hw_parts_join_run, tsa_hw_resident_release_run
 from parallel.parallel_drive import (
@@ -604,8 +607,9 @@ def devices_fit_scaler(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     column blocks of columns_per_shard columns, block r on device r mod D fitted by a fresh scaler of the estimator's
     parameters (its columns gathered, and StandardScaler's sample_weight, the same weight per row for every block),
     every per-column statistic placed at its block's column offset, the scalars of the first block with
-    n_features_in_ = d, imported into the caller's state. Each statistic is per column (a weighted one too: the
-    weights are per row), so the joined state is the one-device fit. (Lane w520-d2a, item 4: the deleted function
+    n_features_in_ = d and n_samples_seen_ over all of them (`_scaler_seen`), imported into the caller's state. Every
+    kernel and program of a block's fit runs on the block's device (x_prep/program_place.mojo). Each statistic is per
+    column (a weighted one too: the weights are per row), so the joined state is the one-device fit. (Lane w520-d2a, item 4: the deleted function
     refused sample_weight, which StandardScaler's own fit takes; MinMaxScaler's fit takes none and its member refuses
     a weight in its own words.)"""
     var held = List[Float32]()
@@ -736,11 +740,73 @@ def _scaler_block_free(entry: MemberStatePtr, slot: _IntP):
         pass
 
 
+struct _ScalerSeen(Movable):
+    """StandardScaler's n_samples_seen_ over the column blocks (`_scaler_seen`): `kind` one of preprocessing/scaler_seen.mojo's
+    rows, its row, and the exact counts of the int64 one; `kind` -1: every block's one number is the same, and the first
+    block's stands (MinMaxScaler's always)."""
+    var kind: Int
+    var row: List[Float32]
+    var counts: List[Int64]
+
+    def __init__(out self):
+        self.kind = -1
+        self.row = List[Float32]()
+        self.counts = List[Int64]()
+
+
+def _scaler_seen(parts: List[DevicesBlocks], bounds: List[Int], d: Int) raises -> _ScalerSeen:
+    """The one-device fit keeps one number where every column has seen as many samples (or as much weight), else a row of them.
+    A block knows its own columns alone, so blocks of one number each, but not the same one, make a row, and so does a block
+    with a row (a NaN in some of its columns). Before (lane w1142's audit) the first block's stood for all of them, and a
+    first block with a row had the others' absent rows copied beside it."""
+    var seen = _ScalerSeen()
+    var scalars_at = -1
+    var row_at = -1
+    for i in range(len(parts[0].names)):  # small-loop(a scaler's few blocks)
+        if parts[0].names[i] == MEMBER_BLOCK_SCALARS:
+            scalars_at = i
+        elif parts[0].names[i] == MEMBER_BLOCK_FAMILY + SCALER_SEEN_BLOCK:
+            row_at = i
+    if scalars_at < 0 or row_at < 0:
+        return seen^
+    var head = _F64P(unsafe_from_address=Int(parts[0].data[scalars_at].unsafe_ptr()))
+    var rowed = False
+    var weighted = False
+    for p in range(len(parts)):  # driver-loop: over the column blocks
+        var words = _F64P(unsafe_from_address=Int(parts[p].data[scalars_at].unsafe_ptr()))
+        var kind = Int(words[unsafe_offset=1])
+        weighted = weighted or kind == SCALER_SEEN_FLOAT or kind == SCALER_SEEN_FLOAT_ROW
+        rowed = rowed or kind >= SCALER_SEEN_INT_ROW or words[unsafe_offset=2] != head[unsafe_offset=2]
+    if not rowed:
+        return seen^
+    seen.kind = SCALER_SEEN_FLOAT_ROW if weighted else SCALER_SEEN_INT_ROW
+    seen.row = List[Float32](length=d, fill=Float32(0.0))
+    for p in range(len(parts)):  # driver-loop: over the column blocks
+        var lo = bounds[2 * p]
+        var hi = bounds[2 * p + 1]
+        var words = _F64P(unsafe_from_address=Int(parts[p].data[scalars_at].unsafe_ptr()))
+        if Int(words[unsafe_offset=1]) >= SCALER_SEEN_INT_ROW:
+            if parts[p].cols[row_at] != hi - lo:
+                raise Error("RuntimeError: mojolearn core C API: a scaler's fit over several devices: the column block "
+                    + String(p) + " counts " + String(parts[p].cols[row_at]) + " columns of " + String(hi - lo))
+            unsafe_memcpy(dest=ParU8P(unsafe_from_address=Int(seen.row.unsafe_ptr()) + 4 * lo),
+                          src=ParU8P(unsafe_from_address=Int(parts[p].data[row_at].unsafe_ptr())), count=4 * (hi - lo))
+        else:
+            for c in range(lo, hi):  # driver-loop: over the block's columns (its one number)
+                seen.row[c] = Float32(words[unsafe_offset=2])
+    if not weighted:
+        seen.counts = List[Int64](length=d, fill=Int64(0))
+        for c in range(d):  # driver-loop: over the columns (the fit's own narrowing of its Float32 counts)
+            seen.counts[c] = Int64(Int(seen.row[c]))
+    return seen^
+
+
 def _scaler_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], bounds: List[Int], d: Int) raises:
     """Every block of the first column block's walk joined: a per-column block placed at each block's offset (d
-    columns); SCALARS the first block's with n_features_in_ = d; any other the first block's. Imported in walk order,
-    the last with MEMBER_IMPORT_DONE."""
+    columns); SCALARS the first block's with n_features_in_ = d; n_samples_seen_ as `_scaler_seen` states it. Imported in
+    walk order, the last with MEMBER_IMPORT_DONE."""
     var count = len(parts[0].names)
+    var seen = _scaler_seen(parts, bounds, d)
     entry[].record.forget_fit()
     for i in range(count):  # driver-loop: over the scaler's fitted blocks
         var name = parts[0].names[i]
@@ -756,8 +822,18 @@ def _scaler_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], bounds: L
             for k in range(cols0 * max(rows, 1)):  # small-loop(the scaler's scalar words)
                 words[k] = src[unsafe_offset=k]
             words[0] = Float64(d)
+            if seen.kind >= 0:
+                words[1] = Float64(seen.kind)
+                words[2] = 0.0  # (a row has no one number)
             _import_block(entry, name, rows, cols0, dtype, Int(words.unsafe_ptr()), last, 0)
             _ = len(words)
+        elif seen.kind >= 0 and name == MEMBER_BLOCK_FAMILY + SCALER_SEEN_BLOCK:
+            _import_block(entry, name, 1, d, MEMBER_F32, Int(seen.row.unsafe_ptr()), last, 0)
+        elif seen.kind >= 0 and name == MEMBER_BLOCK_FAMILY + SCALER_COUNTS_BLOCK:
+            # (weighted: no counts, and the first block's empty view)
+            var counted = len(seen.counts)
+            _import_block(entry, name, 1, counted, MEMBER_I64,
+                          Int(seen.counts.unsafe_ptr()) if counted > 0 else Int(parts[0].data[i].unsafe_ptr()), last, 0)
         elif cols0 == width0 and cols0 > 0:
             var joined = List[UInt8](length=max(rows * d * item, 1), fill=UInt8(0))
             for p in range(len(parts)):  # driver-loop: over the column blocks
@@ -768,6 +844,7 @@ def _scaler_publish(entry: MemberStatePtr, parts: List[DevicesBlocks], bounds: L
             _ = len(joined)
         else:
             _import_block(entry, name, rows, cols0, dtype, Int(parts[0].data[i].unsafe_ptr()), last, 0)
+    _ = seen^  # its rows are read through their addresses by the imports
 
 
 # ------------------------------------------------------------ the Gaussian process classifier's fit: class ranges

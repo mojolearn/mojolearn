@@ -1,14 +1,14 @@
 diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
 --- a/parallel/parallel_devices_shard.mojo
 +++ b/parallel/parallel_devices_shard.mojo
-@@ -396,5 +396,5 @@
+@@ -399,5 +399,5 @@
                          unit.classes = labels
                          unit.weights = w
                          unit.flags = FM_FLAG_TREE_START
 -                        unit.value = Float64(held + lo)
 +                        unit.value = Float64(held + lo - (1 if lo > 0 and n_dev > 1 and r % n_dev != 0 else 0))  # SABOTAGE w1084-owner-reads-one-early (was the switch MOJOLEARN_PAR_DRIVER_SABOTAGE)
                          var mine = MemberFitKept()
-@@ -705,5 +705,5 @@
+@@ -709,5 +709,5 @@
      var on = List[Int](capacity=blocks)
      for r in range(done, len(slots)):  # driver-loop: over the column blocks (their ranges)
 -        first.append(bounds[2 * r])

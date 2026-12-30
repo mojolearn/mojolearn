@@ -131,14 +131,15 @@ from core.arena_cache_run import arena_cache_put
 # SCALER_ROUTE_DIRECT and SCALER_ROUTE_STORE (the route's two flag bits) moved unchanged to core/scaler_route_words.mojo
 # (lane untangle-front, 2026-12-09: core/member_route_rows.mojo writes them, and shared code never imports family code)
 from core.scaler_route_words import SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
+from preprocessing.scaler_seen import SCALER_COUNTS_BLOCK, SCALER_SEEN_BLOCK
 
 comptime SCALER_KIND_STANDARD = 0
 comptime SCALER_KIND_MINMAX = 1
 comptime SCALER_PARAM_COUNT = 6
 comptime SCALER_BLOCK_STATS = MEMBER_BLOCK_FAMILY
-comptime SCALER_BLOCK_SEEN = MEMBER_BLOCK_FAMILY + 1
+comptime SCALER_BLOCK_SEEN = MEMBER_BLOCK_FAMILY + SCALER_SEEN_BLOCK
 #: StandardScaler's exact int64 per-feature counts (seen kind SCALER_SEEN_INT_ROW).
-comptime SCALER_BLOCK_COUNTS = MEMBER_BLOCK_FAMILY + 2
+comptime SCALER_BLOCK_COUNTS = MEMBER_BLOCK_FAMILY + SCALER_COUNTS_BLOCK
 # EXPORT-ONLY views of the state's own NEW words (lane M-NB, the Python attributes the C path lacked; never saved,
 # imported or in the block index, so a save / load is unchanged): the words the Python PACK publishes as fitted
 # attributes (bindings/scaler_minmax_public_door.mojo `_pack_views`, bindings/scaler_standard_public_door.mojo):

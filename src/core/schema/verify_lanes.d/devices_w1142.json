@@ -43,6 +43,22 @@
    "expect_source": "By hand, as identity.w1142.smoothing-forecast-columns: every value of the fourth series is 4. Fault arm w1142-index-uncounted (the range is asked for the first of its series): 3 for 4: WRONG on a GPU library.",
    "calls": [{"method": "fit"},
              {"method": "predict", "digest": true, "values": [{"key": "start", "kind": "int", "integer": 6}, {"key": "end", "kind": "int", "integer": 9}, {"key": "index", "kind": "int", "integer": 3}],
-              "expect": [{"name": "predict", "values": [4.0, 4.0, 4.0], "atol": 1e-5}]}]}
+              "expect": [{"name": "predict", "values": [4.0, 4.0, 4.0], "atol": 1e-5}]}]},
+  {"lane": "identity.w1142.standard-scaler-columns-weighted", "profile": "identity",
+   "note": "StandardScaler(with_std=False, devices=[0], columns_per_shard=1) fitted on four rows of three columns with the sample weights 3, 1, 1, 3: each column block is fitted with the same weights.",
+   "estimator": "StandardScaler", "construct": {"with_std": false, "devices": [0], "columns_per_shard": 1}, "fit": false,
+   "expect_source": "By hand: the weighted sums of the columns 1, 3, 1, 3; 10, 14, 14, 10 and 0, 8, 0, 8 are 16, 88 and 32 over the weight 8, and n_samples_seen_ is that weight; 3 - 2, 16 - 11, 0 - 4. Without the weights the second mean is 12. Fault arm w1142a-block-weights-dropped: 12 for 11 and 4 samples for 8: WRONG on a GPU library.",
+   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [1.0, 10.0, 0.0, 3.0, 14.0, 8.0, 1.0, 14.0, 0.0, 3.0, 10.0, 8.0]}, {"key": "sample_weight", "dtype": "F32", "shape": [4], "data": [3.0, 1.0, 1.0, 3.0]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 3], "data": [3.0, 16.0, 0.0]}],
+              "expect": [{"name": "transform", "values": [1.0, 5.0, -4.0], "atol": 0}]}],
+   "expect_attributes": [{"of": "mean_", "values": [2.0, 11.0, 4.0], "tolerance": 0}, {"of": "n_samples_seen_", "values": [8.0], "tolerance": 0}]},
+  {"lane": "identity.w1142.standard-scaler-columns-seen", "profile": "identity",
+   "note": "StandardScaler(devices=[0], columns_per_shard=1) fitted on four rows whose second and third columns miss two values each: every block sees as many samples as its own column has, and the joined n_samples_seen_ is one count a column, as the fit on one device states it.",
+   "estimator": "StandardScaler", "construct": {"devices": [0], "columns_per_shard": 1}, "fit": false,
+   "expect_source": "By hand: the columns 1, 3, 1, 3; 10, 14 and 0, 8 have the means 2, 12, 4, the variances 1, 4, 16 and 4, 2, 2 samples; (3 - 2) / 1, (16 - 12) / 2, (0 - 4) / 4. Fault arm w1142a-seen-of-first-block: the one number 4 for the row 4, 2, 2: WRONG on a GPU library.",
+   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [1.0, 10.0, 0.0, 3.0, "nan", 8.0, 1.0, 14.0, "nan", 3.0, "nan", "nan"]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 3], "data": [3.0, 16.0, 0.0]}],
+              "expect": [{"name": "transform", "values": [1.0, 2.0, -1.0], "atol": 0}]}],
+   "expect_attributes": [{"of": "mean_", "values": [2.0, 12.0, 4.0], "tolerance": 0}, {"of": "var_", "values": [1.0, 4.0, 16.0], "tolerance": 0}, {"of": "n_samples_seen_", "values": [4, 2, 2], "tolerance": 0}]}
  ]
 }

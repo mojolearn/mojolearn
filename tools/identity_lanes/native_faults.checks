@@ -907,6 +907,9 @@ checks/native_tests/parallel_rooms_device.mojo	core/sabotage/w1142_room_over_roo
 # w1142-answer-over-answer: parallel/parallel_devices_kept.mojo writes every room's neighbors over the first room's. Check:
 # cases 0 and 1, "several rooms".
 checks/native_tests/parallel_rooms_device.mojo	parallel/sabotage/w1142_answer_over_answer.patch
+# w1142a-home-room-over-room: core/column_parts_device.mojo columns_cut writes every room of a range that lies in host memory
+# over its first one. Check: case 7 in rooms of one row with the middle range in host memory, "the range 1 holds".
+checks/native_tests/parallel_rooms_device.mojo	core/sabotage/w1142a_home_room_over_room.patch
 # faults-p1b-row-blocks: parallel/parallel_drive.mojo par_shards rounds the even split down; the holders' row blocks and
 # last_shards_, transform_scaler, predict_gaussian_process_classifier. Check: "par_shards(10, none, 3)". C smoke:
 # none (the answers do not depend on the cut: only last_shards_ moves).
