@@ -27,7 +27,7 @@ The graphical lasso's (lane w734): [0] kind, [1] 1 (precision_ is always publish
                    given alphas, [11] 1 when the alphas are given; then their tail (the values, or with a negative count
                    the address of lent float64 values)
 
-Views: X dense row-major host float32 (finite: the caller's admission tests it, as the Discriminant members'); y
+Views: X dense row-major host float32, or a hand-off slot (finite: tested here on either column, `_x_finite`); y
 not read (scikit-learn's `fit(X, y=None)`); no sample weights. `call.row_index`, `call.scope` / `call.pin`: as the
 Discriminant members (THE PIN RULE: the run writes `call.pin_kept`).
 
@@ -75,7 +75,9 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
 )
-from core.member_device_io import MemberHanded
+from core.member_device_io import MemberHanded, member_handoff_finite, member_word_view
+from core.host_finite_scan import host_all_finite_f32  # lane w1132b: X's finite test
+from core.member_admit_words import member_value_error_finite
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -323,6 +325,23 @@ def _fit_glasso(slot: _Slot, call: _Call, kind: Int, estimator: String) raises:
     slot[].fitted = True
 
 
+def _x_finite(call: _Call, estimator: String) raises:
+    """A NaN or an infinity in the X of a fit, score or mahalanobis is refused, as scikit-learn's `validate_data` refuses it
+    in each of the three (lane w1132b: no column tested it, and it reached the moments): one body for both columns, the
+    caller's host rows scanned across the host's cores, a hand-off slot's reduced where they lie. A fold's rows (a row
+    index) are the caller's that cut it, who tested its X. Once per call."""
+    var x = call[].x
+    if call[].row_index.rows > 0 or not x.dense_host(MEMBER_F32) or x.rows < 1 or x.cols < 1:
+        return
+    var finite: Bool
+    if x.data < 0:
+        finite = member_handoff_finite(call[].route, member_word_view(x.data, x.rows, x.cols))
+    else:
+        finite = host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data), x.rows * x.cols)
+    if not finite:
+        raise Error(member_value_error_finite(estimator, "X"))
+
+
 def _fit(slot: _Slot, call: _Call) raises:
     """The estimator's fit over the caller's views: one program (covariance/run.mojo `cov_fit_run`), its results
     copied into the slot."""
@@ -332,6 +351,7 @@ def _fit(slot: _Slot, call: _Call) raises:
         member_unsupported(estimator, call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: " + estimator + ".fit() got an unexpected keyword argument 'sample_weight'")
+    _x_finite(call, estimator)
     if kind >= COV_KIND_GLASSO:
         _fit_glasso(slot, call, kind, estimator)
         return
@@ -361,6 +381,7 @@ def _fit(slot: _Slot, call: _Call) raises:
 def _fitted_rows(slot: _Slot, call: _Call, estimator: String) raises -> _Rows:
     if not slot[].fitted:
         _not_fitted(estimator)
+    _x_finite(call, estimator)
     var rows = _rows(call, estimator)
     if rows.d != slot[].features:
         raise Error("ValueError: X has " + String(rows.d) + " features, but " + estimator + " is expecting "
