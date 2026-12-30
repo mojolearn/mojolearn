@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 190552870690758777LL;
+inline constexpr std::int64_t schema_hash = 1042813620184967484LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -19228,7 +19228,7 @@ public:
     std::vector<std::string> param_names_() { return texts_attribute("param_names_"); }  ///< param_names_: lifelines' (parameter, covariate) names of params_.
 };
 
-/// A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A forest trained on data without a NaN sends one to the right child of every split it meets.
+/// A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A split that saw no missing value in training sends one to the child with more training samples.
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -19269,6 +19269,7 @@ public:
     template <class T = float> Matrix<T> _quesval() { return attribute<T>("_quesval"); }  ///< _quesval: Each node's split threshold (float32).
     template <class T = std::int32_t> Matrix<T> _left() { return attribute<T>("_left"); }  ///< _left: Each node's left child (int32).
     template <class T = float> Matrix<T> _curves() { return attribute<T>("_curves"); }  ///< _curves: The leaves' curves over unique_times_ (float32).
+    template <class T = std::int32_t> Matrix<T> _n_node_samples() { return attribute<T>("_n_node_samples"); }  ///< _n_node_samples: Each node's number of training samples (int32); a sample drawn twice by the bootstrap counts twice. Present when the training data held no missing value.
     Matrix<std::uint8_t> _missing_go_to_left() { return bytes_attribute("_missing_go_to_left"); }  ///< _missing_go_to_left: For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen during fit.
     template <class T = double> Matrix<T> oob_prediction_() { return attribute<T>("oob_prediction_"); }  ///< oob_prediction_: Each training sample's out-of-bag risk score: the mean, over the trees whose bootstrap sample left it out, of the tree's risk score (the sum of its cumulative hazard over unique_times_); 0 for a sample every tree drew. Present when fitted with `oob_score=True`.

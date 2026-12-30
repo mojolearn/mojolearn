@@ -1296,9 +1296,9 @@ mojolearn_model_file LogLogisticAFTFitter "LogLogisticAFTFitter"
 
 end LogLogisticAFTFitter
 
-/-- A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A forest trained on data without a NaN sends one to the right child of every split it meets.
+/-- A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest). A NaN in X is a missing value: each split sends the samples that miss its feature to the side with the better log-rank statistic, and a prediction follows it. A split that saw no missing value in training sends one to the child with more training samples.
 
-Make it with `RandomSurvivalForest.new`. Methods: `fit`, `predict`, `predictCumulativeHazardFunction`, `predictSurvivalFunction`. Fitted attributes: `uniqueTimes_`, `_offsets`, `_colid`, `_quesval`, `_left`, `_curves`, `_missingGoToLeft`, `nFeaturesIn_`, `oobPrediction_`, `oobScore_`. -/
+Make it with `RandomSurvivalForest.new`. Methods: `fit`, `predict`, `predictCumulativeHazardFunction`, `predictSurvivalFunction`. Fitted attributes: `uniqueTimes_`, `_offsets`, `_colid`, `_quesval`, `_left`, `_curves`, `_nNodeSamples`, `_missingGoToLeft`, `nFeaturesIn_`, `oobPrediction_`, `oobScore_`. -/
 mojolearn_model RandomSurvivalForest
 
 namespace RandomSurvivalForest
@@ -1381,6 +1381,9 @@ def _left (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_l
 
 /-- The leaves' curves over unique_times_ (float32). (Python's `_curves`, shape [c].) -/
 def _curves (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_curves" 0
+
+/-- Each node's number of training samples (int32); a sample drawn twice by the bootstrap counts twice. Present when the training data held no missing value. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
 
 /-- For each node, 1 when rows with a missing value (NaN) in the node's split feature go to its left child, else 0. Present when the training data held a missing value. A node that saw no missing value in training sends them to the child with more training rows. (Python's `_missing_go_to_left`, shape [m].) -/
 def _missingGoToLeft (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_missing_go_to_left"
