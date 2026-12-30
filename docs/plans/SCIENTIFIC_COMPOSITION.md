@@ -1074,15 +1074,16 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   refused, by the mechanism each group needs: `special` and complex pairs, the matrix functions of `linalg`, filters'
   designs, order statistics (the forward has to say which element it picked), solvers at an active set, forecasts.
 - **Rules by formula (lane w1106, 2026-12-29; not compiled, not run).** A rule states its function's formula and
-  autograd/function_rule_state.mojo writes the backward and its guard. Families, listed in
-  autograd/function_rules_stated.mojo: fits and likelihoods of the laws, discrete laws, samples, laws of matrices, filters as
+  autograd/function_rule_state.mojo writes the backward and its guard. Families, each with its functions (the list is
+  autograd/rule_rows_rules.mojo's): fits and likelihoods of the laws, discrete laws, samples, laws of matrices, filters as
   numbers, rotations, special functions with more axes, matrix functions, interpolate's fits, constrained problems, ndimage's
   extremes and ranks, functions of a table of rows. A method by its own formula: autograd/member_rules_stated.mojo. An
   estimator's score: autograd/member_rules_score.mojo. An estimator over others is run as its members' nodes when its rows
   require a gradient: autograd/member_compose.mojo. Survival models, spatial filters, inverse maps, predictive deviations and
   treatment effects in X, from the answer and the fitted numbers: autograd/member_rules_answers.mojo. Answers made after a
-  discrete choice that is held (sparse codes, tails, rankings, patches, conformal intervals): autograd/function_rules_choices.mojo;
-  a hierarchy's heights and hyperrectangles: autograd/function_rules_merges.mojo. Tests:
+  discrete choice that is held : sparse codes (decomposition/rules_codes.mojo), tails (mcrisk/rules_tails.mojo), rankings
+  (metricsfn/rules_scores.mojo), patches (image/rules_patches.mojo), conformal intervals (conformal/rules_intervals.mojo);
+  a hierarchy's heights: hierarchy/rules_heights.mojo; hyperrectangles: spatial/rules_points.mojo. Tests:
   `verify_lanes.d/composition_w1106*.json`. Open: forecasts, the other `fit_transform`, and names left in most of the groups
   above.
 - **Networks, sequences and programs (lane w1106i, 2026-12-29; not compiled, not run).** A recurrent estimator and
@@ -1098,14 +1099,16 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   the other way (function_rules_sparse.mojo). The constructions of `sparse` ask the function itself for the place of each number
   (function_rules_sparse_make.mojo). A path's length moves with the edges of the route found (function_rules_graphs.mojo). Columns
   and rows, sums of shards: function_rules_columns.mojo. Portfolios by their optimality conditions, nca, bioequivalence, t-test
-  scores: function_rules_studies.mojo. New rows placed by NMF, LatentDirichletAllocation, Isomap, LocallyLinearEmbedding, ComBat:
+  scores: portfolio/rules_portfolio.mojo, pharmadev/rules_studies.mojo, x_prep/rules_marker_genes.mojo. New rows placed by NMF, LatentDirichletAllocation, Isomap, LocallyLinearEmbedding, ComBat:
   member_rules_placed.mojo.
 - **What a condition or a formula names (lane w1106g, 2026-12-30; not compiled, not run).** An answer that solves something moves by
   the condition it meets, its iterations unread: roots and minima by the program's own derivatives at the point
-  (optimize/rules_finders.mojo), penalized paths, CVaR portfolios and dose-response fits (function_rules_fits.mojo), embeddings,
+  (optimize/rules_finders.mojo), penalized paths (x_linear/rules_paths.mojo), CVaR portfolios (portfolio/rules_cvar.mojo) and
+  dose-response fits (pharmadev/rules_doses.mojo), embeddings,
   factorizations and orbits (function_rules_embeddings.mojo). By their formulas: simulated paths and prices for the draws made
   (mcrisk/rules_paths.mojo), images and steps of a field (image/rules_fields.mojo, pde/rules_field_steps.mojo), trees, intervals, scores and drawn rows
-  (function_rules_records.mojo). `lsqr` and `lsmr`: one more solve of the kind with the transpose. A tensor given for a VALUE of a
+  (hierarchy/rules_trees.mojo, conformal/rules_intervals.mojo, bayes/rules_chains.mojo, survival/rules_survival.mojo,
+  resample/rules_drawn.mojo). `lsqr` and `lsmr`: one more solve of the kind with the transpose. A tensor given for a VALUE of a
   function whose rule reads it (a strike, a rate) is an array of the rule. Causal effects go through the models the learner fitted,
   which its attributes `models_`, `models_final_` and `featurizer_` show, for any treatments (`categories_`), and an inverse
   probability or a matching estimate moves with the outcomes: member_compose.mojo. Refused in words: an answer that did not converge,

@@ -1747,9 +1747,18 @@ written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.t
   statfit for the laws' seven, optimize for optsearch's, signal for filters', special for tails', linalgfn for
   decomposition's linalg, spectral for linalgfn's sparse, statfn for prepfn's order statistics; the unit lists above are the
   units of the TABLES.
+- DONE by lane w1110d (written, not compiled, not run): the tables, choices, merges, studies, records and fits, each function's
+  rule with its entry table: `x_prep/rules_columns.mojo`, `rules_marker_genes.mojo`, `rules_powers.mojo` (prepfn);
+  `metricsfn/rules_scores.mojo`, `rules_calibration.mojo` (metricsfn); `covariance/`, `spatial/rules_points.mojo`,
+  `bayes/rules_chains.mojo`, `geostat/rules_field_pairs.mojo` (stats); `hierarchy/` (density); `conformal/`,
+  `resample/rules_drawn.mojo` (meta); `decomposition/rules_codes.mojo` (decomposition), `rules_shared_counts.mojo` (graphfn);
+  `x_linear/rules_least_squares.mojo`, `rules_paths.mojo` (linear); `mcrisk/rules_tails.mojo` (random);
+  `image/rules_patches.mojo` (image); `portfolio/` (optimize); `pharmadev/` (pharma); `survival/`, `ecg/rules_beats.mojo`
+  (survival); `tsa/rule_rows_tsa.mojo` (series). `tools/tests/test_rule_units.py` fails when a function with a rule has no unit
+  that answers it in the split library.
 - OPEN, in this order (each by the six steps of mechanism.md HOW A FAMILY MOVES TO ITS UNIT; the first line of
-  `~/mojolearn-evidence/w1110/resume.txt` is the next): the tables, choices and merges and the modules that serve several
-  units (studies, records, fits, embeddings, served), cut by the unit of each function; the estimators' table
+  `~/mojolearn-evidence/w1110/resume.txt` is the next): the two modules left that serve several units
+  (`autograd/function_rules_embeddings.mojo`, `function_rules_served.mojo`), cut by the unit of each function; the estimators' table
   MEMBER_RULES, a line to its class's family, with the front's answer of a class's unit. Then the forecasters and
   engines lane w1106h left (ExponentialSmoothing's initial states, ProphetForecaster, the pharmacometric and
   mixed-effects sensitivities), each rule in its family.
