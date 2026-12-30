@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12540,5 +12540,5 @@
+         # (lane w1143) y beside it, where every entry that reads one reads it there: as numbers, or as classes, which are
+         # whole numbers to it (one that takes any number for a class reads its codes on the host, `_own_codes`)
+-        var reads = MEMBER_DEVICE_Y_FIT
++        var reads = 0  # SABOTAGE w1143-union-targets-at-home: a union's fit says it reads its y on the host
+         for u in range(min(len(slot[].plans), len(slot[].masks))):  # small-loop(the entries)
+             var mask = slot[].masks[u]

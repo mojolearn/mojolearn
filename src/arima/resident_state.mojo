@@ -27,6 +27,7 @@ words (the regressors already in the filter layout `exog_filter_layout`
 returns): the same kernels read the same bytes, so the bits are the same.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill
 from core.hostptr import copy_f32
 from core.neural_context import process_ctx, neural_device_plan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -80,13 +81,18 @@ struct ResidentArimaFit(Movable):
         var y = ctx.enqueue_create_buffer[DType.float32](y_count)
         var given = ctx.enqueue_create_buffer[DType.float32](max(1, exog_count))
         var xin = ctx.enqueue_create_buffer[DType.float32](params_count)
-        var y_host = ctx.enqueue_create_host_buffer[DType.float32](y_count)
+        # (lane w1132d) a series in a hand-off slot, its address THE FOLD X WORD (below 0): copied on the device
+        var there = Int(y_ptr) < 0
+        var y_host = ctx.enqueue_create_host_buffer[DType.float32](1 if there else y_count)
         var exog_stage = ctx.enqueue_create_host_buffer[DType.float32](max(1, exog_count))
         var params_host = ctx.enqueue_create_host_buffer[DType.float32](params_count)
-        copy_f32(y_ptr, y_host.unsafe_ptr(), y_count)
+        if there:
+            fold_x_fill(ctx, y, Int(y_ptr), y_count)
+        else:
+            copy_f32(y_ptr, y_host.unsafe_ptr(), y_count)
+            ctx.enqueue_copy(dst_buf=y, src_ptr=y_host.unsafe_ptr())
         copy_f32(params_ptr, params_host.unsafe_ptr(), params_count)
         copy_f32(exog_host.unsafe_ptr(), exog_stage.unsafe_ptr(), exog_count)
-        ctx.enqueue_copy(dst_buf=y, src_ptr=y_host.unsafe_ptr())
         if exog_count > 0:
             ctx.enqueue_copy(dst_buf=given, src_ptr=exog_stage.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=xin, src_ptr=params_host.unsafe_ptr())

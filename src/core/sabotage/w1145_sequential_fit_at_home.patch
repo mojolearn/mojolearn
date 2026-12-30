@@ -1,0 +1,8 @@
+diff --git a/sequence/sequential_member.mojo b/sequence/sequential_member.mojo
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -6601,3 +6601,3 @@
+             return (_capabilities() | MEMBER_DEVICE_X_PREDICT | (MEMBER_DEVICE_DST_PREDICT if direct else 0)
+-                    | (MEMBER_DEVICE_X_FIT if plain else 0))
++                    | (0 if plain else 0))  # SABOTAGE w1145-sequential-fit-at-home: a network's fit takes its rows as host words
+         return _capabilities()

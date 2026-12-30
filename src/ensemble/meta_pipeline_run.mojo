@@ -369,15 +369,18 @@ struct PipeFit(Movable):
 
 def pipe_y_on_device(nodes: PipeNodes, classifier: Bool) -> Bool:
     """Whether a Pipeline's fit takes its y in a hand-off slot (lane w1090; MEMBER_DEVICE_Y_FIT): the declared final step
-    reads one there, as the kind the Pipeline is, and no step before it reads y. A compare a step, once per capability
-    question."""
+    reads one there, as the kind the Pipeline is, and so does every step before it that reads y (lane w1143: a SelectKBest
+    before a classifier; `_fit_step` brings y home for a step whose X is a host block). A compare a step, once per
+    capability question."""
     if nodes.final < 0:
         return False
     var mask = nodes.chain.steps[nodes.final].mask
     if (mask & MEMBER_DEVICE_Y_FIT) == 0 or ((mask & MEMBER_CAN_CLASSIFIER) != 0) != classifier:
         return False
     for i in range(nodes.final):  # small-loop(the steps before the last)
-        if (nodes.chain.steps[i].mask & MEMBER_IGNORES_Y) == 0:
+        var step = nodes.chain.steps[i].mask
+        if (step & MEMBER_IGNORES_Y) == 0 and ((step & MEMBER_DEVICE_Y_FIT) == 0
+                                               or ((step & MEMBER_CAN_CLASSIFIER) != 0) != classifier):
             return False
     return True
 

@@ -1,0 +1,10 @@
+diff --git a/covariance/covariance_member.mojo b/covariance/covariance_member.mojo
+--- a/covariance/covariance_member.mojo
++++ b/covariance/covariance_member.mojo
+@@ -229,5 +229,5 @@
+         mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
+-        mask |= MEMBER_DEVICE_DST_PREDICT  # (lane w1144) mahalanobis' distances (SCORE_SAMPLES) left in a slot
++        mask |= 0  # SABOTAGE w1144-mahalanobis-at-home: the distances are answered in host words
+     if _route_gathers(flags):
+         mask |= MEMBER_CAN_ROW_INDEX
+     return mask

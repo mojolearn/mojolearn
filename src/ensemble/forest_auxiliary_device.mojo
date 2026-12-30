@@ -7,6 +7,7 @@ from std.atomic import Atomic
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fold_x_device import fold_x_fill, fold_x_fill_i32
+from core.fold_x_wide import fold_x_wide_fill, fold_x_wide_store  # lane w1148: probabilities in a hand-off slot
 from core.neural_context import process_ctx
 from ensemble.forest_auxiliary_units import (
     AuxI32, AuxF32, AuxI64, forest_auxiliary_row, forest_path_length, forest_path_write, FOREST_PATH_STARTS,
@@ -251,11 +252,20 @@ def _log_proba_kernel(values: MutPointer[UInt64, MutAnyOrigin], n: Int32):
 def forest_log_proba_device(buf: Int, n: Int) raises:
     """predict_log_proba's log on the glue's device (the units' PREDICT_LOG_PROBA body): the n float64 probabilities
     uploaded once as their uint64 words (no float64 value on the device: Metal has none), logged in soft binary64,
-    downloaded once into the caller's buffer. Nothing per word on the host."""
+    downloaded once into the caller's buffer. Nothing per word on the host. A negative `buf` (lane w1148) is the word of a
+    hand-off slot (core/fold_x_wide.mojo): its probabilities are read there, float32 words widened, and their logarithms
+    written there, rounded once to float32 (a slot of float64 words: as they are)."""
     if n <= 0:
         return
     var ctx = process_ctx["MojolearnTreesT39AuxiliaryV1"]()
     var d = ctx.enqueue_create_buffer[DType.uint64](n)
+    if buf < 0:
+        var narrow = fold_x_wide_fill(ctx, d, buf, n)
+        ctx.enqueue_function[_log_proba_kernel](d.unsafe_ptr(), Int32(n), grid_dim=(n + 255) // 256, block_dim=256)
+        fold_x_wide_store(ctx, d, buf, n)  # (waits)
+        _ = narrow^  # read by the widening launch, before that wait
+        _ = d^
+        return
     var host = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=buf)
     ctx.enqueue_copy(dst_buf=d, src_ptr=host)
     ctx.enqueue_function[_log_proba_kernel](d.unsafe_ptr(), Int32(n), grid_dim=(n + 255) // 256, block_dim=256)

@@ -1,10 +1,8 @@
 diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10251,5 +10251,5 @@
-                 # host door admits them where they lie, core/member_handed_y.mojo `handed_weights`)
-                 var w_too = fits and (mask & MEMBER_DEVICE_W_FIT) != 0
--                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0))
-+                _put(reads, 1 | (4 if graph_too else 0) | (8 if w_too else 0))  # SABOTAGE w1090-y-at-home: no state reads a fit's y on the device
-         return CAPI_OK
-     except error:
+@@ -10436,3 +10436,3 @@
+                     or (family == MEMBER_FAMILY_SURVIVAL and query == 8))
+-                _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
++                _put(reads, 1 | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)  # SABOTAGE w1090-y-at-home: no state reads a fit's y on the device
+                      | (32 if alone_too else 0) | (256 if operand_too else 0))

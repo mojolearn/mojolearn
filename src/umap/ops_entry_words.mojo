@@ -165,6 +165,7 @@ def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int, 
         raise Error("UMAP supervised target is malformed")
     if tk < 0 or tk > n or not (tw >= Float32(0.0) and tw <= Float32(1.0)):
         raise Error("UMAP target_n_neighbors or target_weight is out of range")
+    config.target_there = min(target_addr, 0)  # (lane w1144: a hand-off slot's word)
     return config^
 
 

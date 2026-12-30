@@ -2009,17 +2009,19 @@ struct DeviceOps(ClusterOps):
 
     def kmeans_slot(
         mut self, xs: Int, n: Int, d: Int, k: Int, max_iter: Int, tol: Float64,
-        seed: UInt64, n_init: Int, init: Int, mut centers: List[Float32], mut labels: List[Int32],
+        seed: UInt64, n_init: Int, init: Int, mut centers: List[Float32], mut labels: List[Int32], ws: Int = -1,
     ) raises -> Float64:
         """`kmeans` over the words already in float slot `xs`: `kmeans_fit_device` (cluster/estimator.mojo,
-        statement for statement `kmeans_fit` after its upload, so the same bits), no host X and no upload."""
+        statement for statement `kmeans_fit` after its upload, so the same bits), no host X and no upload. `ws`: the
+        slot of the sample weights, read alone."""
         self._ph0()
         centers = List[Float32](length=k * d, fill=Float32(0))
         labels = List[Int32](length=n, fill=Int32(0))
         var head = self.f[xs].create_sub_buffer[DType.float32](0, n * d)
-        var w = self.ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+        var w = (self.f[ws].create_sub_buffer[DType.float32](0, n) if ws >= 0
+                 else self.ctx.enqueue_create_buffer[DType.float32](max(n, 1)))
         var r = kmeans_fit_device(
-            self.ctx, head, w, False, n, d, k,
+            self.ctx, head, w, ws >= 0, n, d, k,
             centers.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
             labels.unsafe_ptr().unsafe_bitcast[UInt32]().unsafe_origin_cast[MutUntrackedOrigin](),
             max_iter, tol, seed, n_init, init, METRIC_L2_EXPANDED, 2.0,
@@ -2740,13 +2742,13 @@ struct DeviceOps(ClusterOps):
         self._ph1("pdist")
 
     def spectral_discretize(
-        mut self, x: List[Float32], n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
-        mut n_iter: Int,
+        mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
+        mut n_iter: Int, labels_there: Int,
     ) raises -> List[Int32]:
-        return discretize_df64_device(self.ctx, x, n, k, seed, max_svd_restarts, n_iter_max, n_iter)
+        return discretize_df64_device(self.ctx, x_word, n, k, seed, max_svd_restarts, n_iter_max, n_iter, labels_there)
 
-    def spectral_cluster_qr(mut self, x: List[Float32], n: Int, k: Int) raises -> List[Int32]:
-        return cluster_qr_df64_device(self.ctx, x, n, k)
+    def spectral_cluster_qr(mut self, x_word: Int, n: Int, k: Int, labels_there: Int) raises -> List[Int32]:
+        return cluster_qr_df64_device(self.ctx, x_word, n, k, labels_there)
 
     def fast_device(self) -> Bool:
         return GLOBAL_NUMERIC_MODE == NUMERIC_FAST

@@ -80,6 +80,7 @@ from core.member_schema_types import (
 )
 from core.fn_words import fn_given, fn_word_int
 from core.estimator_form import EstimatorForm, FormX
+from core.estimator_form import FORM_READS_WEIGHTS, FormBeside  # lane w1143: `_weights`
 from core.lent_options import lent_options  # lane w849: a dict parameter (metric_params, fun_args)
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
 # audit w736a: NMF's max_iter warning; lane w734: graphical_lasso's convergence warning
@@ -131,6 +132,7 @@ comptime _M3_ROWS = 4
 comptime _M3_COLS = 5
 comptime _X_DTYPE = 6  # X's dtype word where its row may be lent on the device (`_form_x`); 0 elsewhere
 comptime _P_ROWS = 7
+comptime _W_DTYPE = 31  # the sample weights' dtype word of k_means and dbscan, the same way (lane w1143)
 comptime _I = 8
 
 
@@ -233,10 +235,9 @@ def _form_x(form: EstimatorForm, a: _IntP, q: _IntP, operation: Int = MEMBER_OP_
 
 
 @always_inline
-def _weights(a: _IntP, q: _IntP) -> MemberMatrix:
-    if a[unsafe_offset=1] == 0:
-        return MemberMatrix()
-    return MemberMatrix(a[unsafe_offset=1], q[unsafe_offset=_N], 1, MEMBER_F32)
+def _weights(form: EstimatorForm, x: FormX, a: _IntP, q: _IntP) raises -> FormBeside:
+    """The sample weights of k_means and dbscan, at address 1 (0: none), whose schema rows may lend them on the device."""
+    return FormBeside(form, x, a[unsafe_offset=1], q[unsafe_offset=_N], 1, q[unsafe_offset=_W_DTYPE], FORM_READS_WEIGHTS)
 
 
 @always_inline
@@ -285,8 +286,10 @@ def _op_k_means(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
     s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 6), [String("lloyd"), String("elkan")]))
     var form = EstimatorForm(String("KMeans"), String("k_means"), s.keys, s.values)
     var x = _form_x(form, a, q)
-    form.fit(x.view, MemberMatrix(), _weights(a, q), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var weights = _weights(form, x, a, q)
+    form.fit(x.view, MemberMatrix(), weights.view, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
+    weights.keep()
     form.attribute(String("cluster_centers_"), String("centroid"), fields)
     form.attribute(String("labels_"), String("label"), fields)
     form.attribute(String("inertia_"), String("inertia"), fields)
@@ -314,8 +317,10 @@ def _op_dbscan(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rais
         s.put_none(String("p"))
     var form = EstimatorForm(String("DBSCAN"), String("dbscan"), s.keys, s.values)
     var x = _form_x(form, a, q)
-    form.fit(x.view, MemberMatrix(), _weights(a, q), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var weights = _weights(form, x, a, q)
+    form.fit(x.view, MemberMatrix(), weights.view, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
+    weights.keep()
     form.attribute(String("core_sample_indices_"), String("core_sample_indices"), fields)
     form.attribute(String("labels_"), String("labels"), fields)
 

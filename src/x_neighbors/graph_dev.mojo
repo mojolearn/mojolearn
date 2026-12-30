@@ -48,7 +48,10 @@ struct GraphDev(GExec):
         self.blay = ctx.enqueue_create_buffer[DType.int64](1)
         # the dense input: one plain copy on the lane's stream, no host threads
         self.ba = ctx.enqueue_create_buffer[DType.float32](max(a_count, 1))
-        if a != 0 and a_count > 0:
+        # (lane w1144: below 0, one device copy of the slot it names, core/fold_x_word.mojo: a lent adjacency)
+        if a < 0 and a_count > 0:
+            fold_x_fill(ctx, self.ba, a, a_count)
+        elif a != 0 and a_count > 0:
             ctx.enqueue_copy(dst_buf=self.ba, src_ptr=FP(unsafe_from_address=a))
         self.off = List[Int64]()
         self.live = False
@@ -138,7 +141,10 @@ struct GraphDev(GExec):
         if count <= 0:
             return
         var sub = self.bf.create_sub_buffer[DType.float32](Int(self.off[slot]), count)
-        self.ctx.enqueue_copy(dst_buf=sub, src_ptr=FP(unsafe_from_address=addr))
+        if addr < 0:  # (as `up_i`: a kNN graph's distances left in a slot, lane w1144)
+            fold_x_fill(self.ctx, sub, addr, count)
+        else:
+            self.ctx.enqueue_copy(dst_buf=sub, src_ptr=FP(unsafe_from_address=addr))
         self.ctx.synchronize()
         _ = sub^
 

@@ -106,10 +106,11 @@ def _objective[O: ClusterOps](
 
 def harmony_fit[O: ClusterOps](
     mut ops: O, z: List[Float32], codes: List[Int32], offsets: List[Int32], p: HarmonyParams,
-    z_slot: Int = -1,
+    z_slot: Int = -1, z_there: Int = 0,
 ) raises -> HarmonyFitResult:
     """`codes`: c x n per-covariate level codes, `offsets`: each covariate's first global level. `z_slot` (lane w1132b):
-    the float slot of `ops` that holds z (`z` is then empty), -1 the words of `z`."""
+    the float slot of `ops` that holds z (`z` is then empty), -1 the words of `z`. `z_there` (lane w1144):
+    HarmonyFitResult's."""
     var n = p.n
     var d = p.d
     var k = p.k
@@ -247,7 +248,10 @@ def harmony_fit[O: ClusterOps](
         if o_old != 0.0 and (o_old - o_new) / abs(o_old) < p.epsilon_harmony:
             res.converged = True
             break
-    res.z_corr = ops.get(zcorr, n * d)
+    if z_there < 0:
+        ops.emit(zcorr, n * d, z_there)
+    else:
+        res.z_corr = ops.get(zcorr, n * d)
     res.r = ops.get(rs, n * k)
     res.y = ops.get(ys, k * d)
     _ = labels^

@@ -22,7 +22,7 @@ from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
@@ -116,6 +116,9 @@ def _up_i32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DT
 
 
 def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
+    if addr < 0:  # (lane w1132d) an answer that stays on the device: one copy into the hand-off slot the word names, waited
+        fold_x_emit(ctx, buf, addr, n)
+        return
     transfer_download_f32_into[_RSF_POOL](ctx, buf, n, f32_ptr(addr))
 
 

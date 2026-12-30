@@ -903,8 +903,7 @@ def inverse_transform_scores_dev(
             Float32(1.0), grid_dim=((n_rows * n_features + 255) // 256, 1, 1),
             block_dim=(256, 1, 1),
         )
-    ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
-    ctx.synchronize()
+    fold_x_emit(ctx, out, Int(out_ptr), n_rows * n_features)  # (lane w1132c: to the host, or into a slot; waits)
     _ = components_t^  # past the drain: gemm_nt only queues (lane w697b)
     _ = mean^
     _ = out^
@@ -1141,8 +1140,7 @@ def pca_whiten_inverse_transform_scores(
     )
     if device_checks:
         _pca_whiten_refuse_nonfinite(ctx, out, n_rows * n_features)
-    ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
-    ctx.synchronize()
+    fold_x_emit(ctx, out, Int(out_ptr), n_rows * n_features)  # (lane w1132c: to the host, or into a slot; waits)
     _ = components_t^  # past the drain: gemm_nt only queues (lane w697b)
     _ = mean^
     _ = out^

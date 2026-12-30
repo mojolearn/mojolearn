@@ -119,7 +119,7 @@ def bisect_fit[O: ClusterOps](
     mut ops: O, x: List[Float32], n: Int, d: Int, k: Int, n_init: Int, init: Int,
     max_iter: Int, tol: Float64, seed: UInt64, largest_cluster: Bool,
     mut tree: BisectTree, mut labels: List[Int32], mut centers: List[Float32],
-    weights: List[Float32] = List[Float32](), x_slot: Int = -1, history: Int = 0,
+    weights: List[Float32] = List[Float32](), x_slot: Int = -1, history: Int = 0, w_slot: Int = -1,
 ) raises -> Float64:
     """`history` (store_history, lane w530-t11b): the member's FitHistory address; each bisection adds one row [the
     chosen split's 2-means inertia (the value its n_init restarts compared), the bisected leaf's score (the value
@@ -133,10 +133,13 @@ def bisect_fit[O: ClusterOps](
     a model-selection fold's slot, lane vdf2-tail): the float slot that
     already holds X's n * d words; `x` is then a placeholder and is never
     read (the device centering below runs for it in every mode, so every read
-    of X is of its device slot)."""
+    of X is of its device slot). `w_slot` (lane w1132c; beside `x_slot`): the
+    float slot that holds the n weights, `weights` then empty: each split's are
+    gathered there as its rows are."""
     from checks.numerics import identical_mul64
 
-    var weighted = len(weights) > 0
+    var weighted = len(weights) > 0 or w_slot >= 0
+    var w_all = w_slot  # (the weights' slot, once they have one)
     if k < 1 or k > n:
         raise Error("BisectingKMeans: n_samples=" + String(n) + " should be >= n_clusters=" + String(k))
     var mean: List[Float32]
@@ -150,6 +153,8 @@ def bisect_fit[O: ClusterOps](
         # matrix on the device; `xc` is a one-word placeholder (kmeans_rows
         # fits the gathered slot and only keeps its `x` alive)
         xs_all = x_slot if x_slot >= 0 else ops.put(x)
+        if weighted and w_all < 0:
+            w_all = ops.put(weights)
         var mean_s = ops.zeros(d)
         xc_s = ops.alloc(n * d)
         ops.center_cols(xs_all, n, d, mean_s, xc_s)
@@ -196,27 +201,34 @@ def bisect_fit[O: ClusterOps](
         if m < 2:
             raise Error("BisectingKMeans: a cluster of " + String(m) + " sample cannot be bisected")
         var sub_w = List[Float32]()
-        if weighted:
-            for r in rows:
-                sub_w.append(weights[r])
+        var sub_ws = -1  # (the split's weights in a slot: `dev_center`)
         var best_c = List[Float32]()
         var best_l = List[Int32]()
         var best_inertia = Float64(0)
         var sub_s: Int
-        if weighted:
-            var sub: List[Float32]
-            if dev_center:
-                # the rows gathered from the resident centered slot, read once
-                var widx = List[Int32](capacity=m)
-                for r in rows:
-                    widx.append(Int32(r))
-                var widx_s = ops.put_i(widx)
-                var wsub_s = ops.empty(m * d)
-                ops.gather_rows(xc_s, d, widx_s, m, wsub_s)
-                sub = ops.get(wsub_s, m * d)
-                ops.shrink(wsub_s)
-            else:
-                sub = gather_rows(xc, d, rows)
+        if weighted and dev_center:
+            # the rows and their weights gathered from the resident slots, and fitted there (lane w1132c: every split read
+            # its m x d rows home and sent them, and m weights, up again; the same fit of the same words)
+            var widx = List[Int32](capacity=m)
+            for r in rows:
+                widx.append(Int32(r))
+            var widx_s = ops.put_i(widx)
+            sub_s = ops.empty(m * d)
+            ops.gather_rows(xc_s, d, widx_s, m, sub_s)
+            sub_ws = ops.empty(m)
+            ops.gather_rows(w_all, 1, widx_s, m, sub_ws)
+            for it in range(n_init):
+                var c = List[Float32]()
+                var l = List[Int32]()
+                var inertia = ops.kmeans_slot(sub_s, m, d, 2, max_iter, tol, rng.next() >> 1, 1, kinit, c, l, sub_ws)
+                if it == 0 or inertia < best_inertia * (1 - 1e-6):
+                    best_inertia = inertia
+                    best_c = c^
+                    best_l = l^
+        elif weighted:
+            for r in rows:
+                sub_w.append(weights[r])
+            var sub = gather_rows(xc, d, rows)
             for it in range(n_init):
                 var c = List[Float32]()
                 var l = List[Int32]()
@@ -267,8 +279,8 @@ def bisect_fit[O: ClusterOps](
                 var cs = ops.put(best_c)
                 var lab_s = ops.put_i(best_l)
                 var dsel = ops.alloc(m)
-                var ws_s = -1
-                if weighted:
+                var ws_s = sub_ws
+                if weighted and ws_s < 0:
                     ws_s = ops.put(sub_w)
                 var e0 = ops.zeros(2)
                 var e1 = ops.zeros(2)
@@ -285,6 +297,8 @@ def bisect_fit[O: ClusterOps](
             var ds = ops.zeros(m * 2)
             ops.sqdist(sub_s, m, cs, 2, d, ds)
             var dd = ops.get(ds, m * 2)
+            if weighted and sub_ws >= 0:
+                sub_w = ops.get(sub_ws, m)
             for t in range(m):
                 var j = Int(best_l[t])
                 child_rows[j].append(rows[t])
@@ -301,6 +315,8 @@ def bisect_fit[O: ClusterOps](
                 cen.append(ftz(ftz(best_c[j * d + f]) + ftz(mean[f])))
             ids.append(tree.add(cen, sc[j], child_rows[j].copy()))
         ops.shrink(sub_s)
+        if sub_ws >= 0:
+            ops.shrink(sub_ws)
         tree.left[pick] = ids[0]
         tree.right[pick] = ids[1]
         tree.rows[pick] = List[Int]()
@@ -329,7 +345,8 @@ def bisect_fit[O: ClusterOps](
         var dn = ops.alloc(n)
         ops.dist_sel(xs, n, cs, d, lab_all, -1, dn)
         if weighted:
-            var w_all = ops.put(weights)
+            if w_all < 0:
+                w_all = ops.put(weights)
             inertia = ops.sum_ff(dn, w_all, -1, n, FM_PROD)
         else:
             inertia = ops.sum_ff(dn, -1, -1, n, FM_VAL)
@@ -337,9 +354,10 @@ def bisect_fit[O: ClusterOps](
         var ds = ops.zeros(n * k)
         ops.sqdist(xs, n, cs, k, d, ds)
         var dd = ops.get(ds, n * k)
+        var each = ops.get(w_all, n) if weighted and w_all >= 0 else weights.copy()
         for r in range(n):
             if weighted:
-                inertia = inertia + identical_mul64(Float64(weights[r]), Float64(dd[r * k + Int(labels[r])]))
+                inertia = inertia + identical_mul64(Float64(each[r]), Float64(dd[r * k + Int(labels[r])]))
             else:
                 inertia = inertia + Float64(dd[r * k + Int(labels[r])])
     return inertia

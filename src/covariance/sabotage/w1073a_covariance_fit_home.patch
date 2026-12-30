@@ -1,10 +1,10 @@
 diff --git a/covariance/covariance_member.mojo b/covariance/covariance_member.mojo
 --- a/covariance/covariance_member.mojo
 +++ b/covariance/covariance_member.mojo
-@@ -223,5 +223,5 @@
-         # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry), and so does each fit's, which keeps its matrices
+@@ -228,5 +228,5 @@
          # alone (audit w1073a)
 -        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
 +        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1073a-covariance-fit-home
+         mask |= MEMBER_DEVICE_DST_PREDICT  # (lane w1144) mahalanobis' distances (SCORE_SAMPLES) left in a slot
      if _route_gathers(flags):
          mask |= MEMBER_CAN_ROW_INDEX

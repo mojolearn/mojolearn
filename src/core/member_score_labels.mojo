@@ -22,7 +22,7 @@ from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XLINEAR
 from core.member_label_one import member_label_class_number, member_label_number, MEMBER_XL_LOGISTIC_CV
 from core.member_label_one_slot import MEMBER_LCV_SCORING_SCALAR
-from core.meta_words import META_BLOCK_FINAL_SCORER, META_ITERIMP
+from core.meta_words import META_BLOCK_FINAL_SCORER, META_BLOCK_SCORES_ALONE, META_ITERIMP
 from core.member_labels import MemberLabels, MEMBER_LABELS_ANY_FINITE, MEMBER_LABELS_CLASSES, member_labels_encode
 from core.member_schema_text import schema_repr_text
 from core.msel_scorer_words import SCORER_LABEL_NUMBER, SCORER_LABEL_UNREAD
@@ -145,6 +145,27 @@ def _ordered(a: MemberLabels, b: MemberLabels, mut of_a: List[Float64], mut of_b
                 of_b[j] = number
                 j += 1
         below = under
+
+
+#: x_linear/xlinear_member.mojo's kinds below this one (its Huber) are the generalized linear models, whose score is a D^2
+#: (core imports no family)
+comptime _XL_AFTER_GLM = 3
+
+
+def member_scores_alone(plan: MemberPlan, state: Int) raises -> Bool:
+    """Whether the `score` of the fitted classifier or regressor `state` is the accuracy or the R^2 of its own predictions
+    (lane w1143; core/member_score_there.mojo), not a `scoring`'s nor a D^2. One compare for a leaf; one member call a level
+    for a meta-estimator (core/meta_words.mojo META_BLOCK_SCORES_ALONE)."""
+    if plan.family == MEMBER_FAMILY_XLINEAR:
+        return plan.kind >= _XL_AFTER_GLM and member_final_scorer(plan, state) == 0
+    if plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return True
+    if len(plan.params) == 0 or Int(plan.params[0]) == META_ITERIMP:
+        return False
+    var call = MemberCall(plan.route, state)
+    call.block = META_BLOCK_SCORES_ALONE
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.value != 0.0
 
 
 def member_final_scorer(plan: MemberPlan, state: Int) raises -> Int:

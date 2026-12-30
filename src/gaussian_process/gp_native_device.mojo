@@ -375,9 +375,10 @@ struct GPDeviceKernels(GPNativeKernels):
         var gp = _f64_ptr(r.gradient)
         var sp = _f64_ptr(r.scalars)
         var x = _x_list(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train * r.outputs))
+        var y = _x_list(r.targets, max(0, n_train * r.outputs))  # (below 0 a slot too, copied on the device as X's)
         var info = 0
-        info = _gpr_lml_grad_run(x, y, spec, free, n_train, n_features, alpha, gp, sp, _x_word(r.source), r.outputs)
+        info = _gpr_lml_grad_run(x, y, spec, free, n_train, n_features, alpha, gp, sp, _x_word(r.source), r.outputs,
+                                 _x_word(r.targets))
         return info
 
     @staticmethod
@@ -406,11 +407,13 @@ struct GPDeviceKernels(GPNativeKernels):
         var x = List[Float32]()
         if x_word == 0:
             x = read_f32(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train * r.outputs))
+        var y = List[Float32]()
+        if r.targets >= 0:  # (lane w1132c: below 0 a hand-off slot, copied on the device as X's)
+            y = read_f32(r.targets, max(0, n_train * r.outputs))
         var best = 0
         best = _gpr_optimize_run(
             x, y, spec, free, bounds, n_train, n_features, alpha, n_restarts,
-            seed_lo, seed_hi, tp, vp, rp, x_word, r.outputs,
+            seed_lo, seed_hi, tp, vp, rp, x_word, r.outputs, _x_word(r.targets),
         )
         return best
 
@@ -579,10 +582,14 @@ struct GPDeviceKernels(GPNativeKernels):
             r.kernel.nodes, r.kernel.scale_count, String("gpc_optimize"))
         var free = read_i32(r.free_flags, max(0, r.kernel.nodes))
         var bounds = read_f32(r.bounds, 2 * gp_free_count(spec.kinds, spec.ls_len, free))
+        var codes = List[Int32]()
+        if r.codes >= 0:  # (lane w1132c: below 0 a hand-off slot, copied on the device as X's)
+            codes = read_i32(r.codes, max(0, r.rows))
         var values = gpc_optimize_device(
             _x_list(r.source, max(0, r.rows * r.features)), _x_word(r.source), r.rows, r.features,
-            read_i32(r.codes, max(0, r.rows)), gp_native_ints(r.columns, r.members), spec, free, bounds,
-            r.max_iterations, r.restarts, UInt32(r.seed_low & 0xFFFFFFFF), UInt32(r.seed_high & 0xFFFFFFFF))
+            codes, gp_native_ints(r.columns, r.members), spec, free, bounds,
+            r.max_iterations, r.restarts, UInt32(r.seed_low & 0xFFFFFFFF), UInt32(r.seed_high & 0xFFFFFFFF),
+            _x_word(r.codes))
         gpc_optimize_out(values, r.values)
         return 0
 

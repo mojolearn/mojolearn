@@ -118,6 +118,7 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
+from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_narrowed
@@ -869,8 +870,13 @@ def _transform(slot: _Slot, call: _Call) raises:
     sources.append(_x_source(call, rows))
     sources.append(_plain(slot[].address(DA_BLOCK_XBAR), d))
     sources.append(_plain(slot[].address(DA_BLOCK_SCAL), d * d))
+    if call[].dst.data < 0:
+        program.keep(dst, n * mc, fold_x_slot(call[].dst.data))  # (lane w1132c) a hand-off dst, as `_pair_decision`'s
     # THE PIN RULE: see `_fit_lda`.
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
+    if call[].dst.data < 0:
+        _ = done^
+        return
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=done.arena.f32(dst), count=n * mc)
     _ = done^  # the copy reads its arena: named after it (freed at the last named use)
 
@@ -1119,6 +1125,9 @@ def _discriminant_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_CAN_COEF
             if asked[].solver() != CLS_LDA_LSQR:
                 mask |= MEMBER_CAN_TRANSFORM
+                if (mask & MEMBER_DEVICE_X_PREDICT) != 0:
+                    # (lane w1132c) the projection reads X and leaves its rows as the scores do (`_transform`)
+                    mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         return mask
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -1189,8 +1198,8 @@ def discriminant_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, "DiscriminantAnalysis", False, True)
-        var left = MemberHandedDst(call, operation)
+        var handed = MemberHanded(call, operation, "DiscriminantAnalysis", False, True, True)
+        var left = MemberHandedDst(call, operation, "DiscriminantAnalysis", True)  # (a transform's too: lane w1132c)
         var word = 0
         try:
             if not left.open_codes(call):  # (lane w1132b: predict's codes in an int32 slot)

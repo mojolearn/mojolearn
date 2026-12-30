@@ -1,0 +1,9 @@
+diff --git a/x_prep/dummy_member.mojo b/x_prep/dummy_member.mojo
+--- a/x_prep/dummy_member.mojo
++++ b/x_prep/dummy_member.mojo
+@@ -610,4 +610,4 @@
+                 # the one copy that uploaded them (x_prep/dummy_device.mojo `_uploaded`)
+-                handed |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
++                handed |= MEMBER_DEVICE_X_FIT  # SABOTAGE w1132c-dummy-targets-at-home: a fit says it reads y and its sample weights on the host
+         if call[].state == 0:
+             return _CAN_CLASSIFIER | _CAN_REGRESSOR | handed

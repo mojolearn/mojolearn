@@ -22,6 +22,7 @@ results as the Python `(v - mean) * (v - mean)` and `v / max(c, 1)`.
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
+from core.fold_x_device import fold_x_fill_at, fold_x_fill_i32
 from core.soft_f64 import sf64_div, sf64_from_int, sf64_mul, sf64_sub
 from xtrees.glue_device import widen_f32_word
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx
@@ -110,7 +111,7 @@ def count_equal_device(a: MutPointer[Int32, MutUntrackedOrigin], b: MutPointer[I
     var d_a = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_copy(dst_buf=d_a, src_ptr=a)
     var d_b = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_copy(dst_buf=d_b, src_ptr=b)
+    fold_x_fill_i32(ctx, d_b, Int(b), n)  # host codes, or a fit's in a slot (lane w1143: an out-of-bag score's)
     var d_t = ctx.enqueue_create_buffer[DType.int32](1)
     d_t.enqueue_fill(Int32(0))
     ctx.enqueue_function[count_equal_kernel](
@@ -222,7 +223,7 @@ def oob_r2_device(
     var d_cnt = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_copy(dst_buf=d_cnt, src_ptr=counts)
     var d_y = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=d_y, src_ptr=y.unsafe_bitcast[UInt32]())
+    fold_x_fill_at(ctx, d_y, Int(y), 0, n)  # host targets, or a fit's in a slot (lane w1143)
     var d_pred = ctx.enqueue_create_buffer[DType.uint64](n)
     var d_p1 = ctx.enqueue_create_buffer[DType.int64](E64_THREADS * E64_LIMBS)
     var d_p2 = ctx.enqueue_create_buffer[DType.int64](E64_THREADS * E64_LIMBS)

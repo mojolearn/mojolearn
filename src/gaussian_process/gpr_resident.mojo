@@ -164,7 +164,7 @@ def gpr_fit_ptr_device(
         # No door admitted a fold's rows: the member's finite test, on the device.
         gp_fold_x_refuse(ctx, dx, n_train * n_features, "GaussianProcessRegressor")
     var dy = ctx.enqueue_create_buffer[DType.float32](n * targets)
-    ctx.enqueue_copy(dst_buf=dy, src_ptr=_GP(unsafe_from_address=y_addr))
+    fold_x_fill(ctx, dy, y_addr, n * targets)  # host words, or (lane w1132c) a hand-off slot
     # y keeps its scan: a nested fit's door does not test y (the public
     # door's target check runs at depth 0 only). One wording (lane a8a).
     if device_first_nonfinite(ctx, dy, n * targets) >= 0:
@@ -311,7 +311,7 @@ def gpr_predict_ptr_device(
         raise Error("gpr_predict_host: n_train must be positive, got " + String(n_train))
     if xt_addr == 0 or dual_addr == 0 or mean_addr == 0:
         raise Error("gpr_predict: a model or output address is null")
-    if return_std and (l_addr == 0 or var_addr == 0 or std_addr == 0 or clamped_addr == 0):
+    if return_std and (l_addr == 0 or (var_addr == 0 and std_addr >= 0) or std_addr == 0 or clamped_addr == 0):
         raise Error("gpr_predict: return_std needs the factor and the three variance outputs")
     gp_validate_kernel(kernel, n_features)
     var kss = gp_kernel_diag(kernel)
@@ -423,12 +423,20 @@ def gpr_predict_dev(
             _ip(dclamp), _ip(dcnt), Int32(n_star),
             grid_dim=(n_star + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
         )
-        ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=var_addr), src_buf=dvar)
-        if targets > 1:
+        if var_addr != 0:  # (0: the variance is wanted by nobody, beside deviations left in a slot)
+            ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=var_addr), src_buf=dvar)
+        if std_addr < 0 and targets > 1:  # (lane w1132c) a hand-off slot's word, as the mean's above
+            fold_x_store_into(ctx, std_addr, many[1], n_star * targets)
+        elif std_addr < 0:
+            fold_x_store_into(ctx, std_addr, dstd, n_star)
+        elif targets > 1:
             ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=std_addr), src_buf=many[1])
         else:
             ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=std_addr), src_buf=dstd)
-        ctx.enqueue_copy(dst_ptr=_GI(unsafe_from_address=clamped_addr), src_buf=dclamp)
+        if clamped_addr < 0:  # (lane w1132c) a slot the state keeps, read at the first ask of `clamped_`
+            fold_x_store_into(ctx, clamped_addr, dclamp, n_star)
+        else:
+            ctx.enqueue_copy(dst_ptr=_GI(unsafe_from_address=clamped_addr), src_buf=dclamp)
         ctx.enqueue_copy(dst_ptr=hcnt.unsafe_ptr(), src_buf=dcnt)
         ctx.synchronize()
         n_clamped = Int(hcnt.unsafe_ptr().unsafe_load(0))

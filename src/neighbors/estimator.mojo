@@ -129,7 +129,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
-from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32, fold_x_store_into
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_at, fold_x_fill_i32, fold_x_store_into
 from model_selection.msel_device_x import msel_device_x_f32
 from core.zero_row_device import device_first_zero_row, device_first_negative_word
 from core.core_devctx_slot import CORE_DEVCTX_SLOT  # the slot of every context these searches run on
@@ -1904,6 +1904,22 @@ def _knn_search_on_device_index(
     _knn_order_rows_device(ctx, out_dist, out_idx, n_queries, k)
     if negate_products and mtr == DIST_INNER_PRODUCT:
         _knn_negate_device(ctx, out_dist, n_queries * k)
+    if Int(out_idx_ptr) < 0:
+        # THE ANSWER STAYS ON THE DEVICE (lane w1132c): the words of two hand-off slots, which take the sorted indices and,
+        # where asked, the distances, copied device to device as they lie (waited). No host stage is made. One compare for
+        # host outputs
+        if trace.enabled:
+            trace.record_device(ctx, "knn.sorted_dist", out_dist, n_queries * k)
+            trace.record_device(ctx, "knn.sorted_idx", out_idx, n_queries * k)
+        fold_x_store_into(ctx, Int(out_idx_ptr), out_idx, n_queries * k)
+        if Int(out_dist_ptr) < 0:
+            fold_x_store_into(ctx, Int(out_dist_ptr), out_dist, n_queries * k)
+        _ = out_dist^  # past the drains: the copies read it
+        if pooled:
+            knn_pool_release(cache.value())
+        if keep_device_indices:
+            retained_indices.append(out_idx^)
+        return query_tile
     var hd = Optional[HostBuffer[DType.float32]]()
     var hi = Optional[HostBuffer[DType.uint32]]()
     var hdp: MutPointer[Float32, MutAnyOrigin]
@@ -2688,13 +2704,14 @@ def knn_regressor_predict(
 def _neighbor_rows(
     ctx: DeviceContext, idx_ptr: MutPointer[UInt32, MutUntrackedOrigin], cells: Int, idx_there: Int,
 ) raises -> DeviceBuffer[DType.uint32]:
-    """The row numbers a vote reads: uploaded from `idx_ptr` (queued), or, `idx_there` not 0 (lane w1139), the DEVICE
-    address on `ctx` where they lie: a view, no copy, `idx_ptr` not read."""
+    """The row numbers a vote reads: of `idx_ptr`, host numbers or the word of the slot that holds them (lane w1144),
+    copied (queued), or, `idx_there` not 0 (lane w1139), the DEVICE address on `ctx` where they lie: a view, no copy,
+    `idx_ptr` not read."""
     if idx_there != 0:
         return DeviceBuffer[DType.uint32](
             ctx, MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=idx_there), cells, owning=False)
     var rows = ctx.enqueue_create_buffer[DType.uint32](cells)
-    ctx.enqueue_copy(dst_buf=rows, src_ptr=idx_ptr)
+    fold_x_fill_at(ctx, rows, Int(idx_ptr), 0, cells)
     return rows^
 
 
@@ -3240,8 +3257,9 @@ def rbc_knn_search(
     var out_dists = ctx.enqueue_create_buffer[DType.float32](n_queries * k)
     var dist_count = ctx.enqueue_create_buffer[DType.int32](n_queries)
     ctx.synchronize()
-    ctx.enqueue_copy(dst_buf=x, src_ptr=index_ptr)
-    ctx.enqueue_copy(dst_buf=queries, src_ptr=queries_ptr)
+    # (lane w1144) both, and the two answers below, host words or a hand-off slot's (core/fold_x_device.mojo)
+    fold_x_fill(ctx, x, Int(index_ptr), n_index * n_features)
+    fold_x_fill(ctx, queries, Int(queries_ptr), n_queries * n_features)
     ctx.synchronize()
 
     rbc_build_index(
@@ -3285,8 +3303,17 @@ def rbc_knn_search(
         metric,
         metric_arg,
     )
-    ctx.enqueue_copy(dst_ptr=out_idx_ptr, src_buf=out_inds)
-    if Int(out_dist_ptr) != 0:
+    if Int(out_idx_ptr) < 0:
+        # (an unfilled place holds -1, the largest word unsigned: the member's test of its host numbers, made here)
+        var filled = out_inds.create_sub_buffer[DType.uint32](0, n_queries * k)
+        device_check_index_range(ctx, filled, n_queries * k, n_index)
+        fold_x_store_into(ctx, Int(out_idx_ptr), out_inds, n_queries * k)
+        _ = filled^
+    else:
+        ctx.enqueue_copy(dst_ptr=out_idx_ptr, src_buf=out_inds)
+    if Int(out_dist_ptr) < 0:
+        fold_x_store_into(ctx, Int(out_dist_ptr), out_dists, n_queries * k)
+    elif Int(out_dist_ptr) != 0:
         # a NULL `out_dist_ptr`: kneighbors(return_distance=False), whose RESULT holds no distances: not downloaded
         ctx.enqueue_copy(dst_ptr=out_dist_ptr, src_buf=out_dists)
     ctx.synchronize()

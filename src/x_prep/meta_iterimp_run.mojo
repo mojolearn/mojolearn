@@ -143,12 +143,18 @@ struct MetaIterImpFitBox(Movable):
     # with `member_handoff_free`); not given when the run made none (the result is `out`'s host words alone)
     var want_slot: Bool
     var kept: MemberHandoff
+    # (lane w1132c) `into`: the id of the slot the caller handed for the fit's own output (-1: none); `unread`: a plain fit,
+    # whose imputation nobody asks for: it does not come home (`IterImpNativeRunner.unread`)
+    var into: Int
+    var unread: Bool
 
     def __init__(out self, var request: IterImpFit, var member: IterImpMember, has_member: Bool, admitted: Bool,
                  gil: Int):
         self.prologue_done = False
         self.want_slot = False
         self.kept = MemberHandoff()
+        self.into = -1
+        self.unread = False
         self.request = request^
         self.member = member^
         self.has_member = has_member
@@ -171,8 +177,13 @@ struct MetaIterImpApplyBox(Movable):
     var rng: UInt64
     var out: MetaIterImpOut
     var post_step: Int
+    # (lane w1132c) THE ANSWER IN THE CALLER'S SLOT: `into` its id (-1: `out`'s host words); `there`: `IterImpMember.there`
+    var into: Int
+    var there: Bool
 
     def __init__(out self, var request: IterImpApply, rng: UInt64):
+        self.into = -1
+        self.there = False
         self.request = request^
         self.rng = rng
         self.out = MetaIterImpOut()
@@ -210,6 +221,8 @@ def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr) raises:
         var n = box[].request.n
         if box[].want_slot:
             runner.want_rows = n  # audit w1027a: the run that writes the result leaves it in a slot it makes
+        runner.into_slot = box[].into
+        runner.unread = box[].unread
         if not box[].has_member:
             # door `_fit_transform` :688-711
             var fitted = iterimp_fit(runner, box[].request)
@@ -275,10 +288,11 @@ def meta_iterimp_transform(call: _MetaCall, box: _ApplyBoxPtr, steps: List[IterI
     var runner = IterImpNativeRunner(_runner_call(call))
     try:
         var applied = IterImpApplied(II_NONE, 0, 0, 0)
+        runner.into_slot = box[].into
         if has_member:
             # door :1018-1030
             var rng = box[].rng
-            applied = iterimp_member_transform(runner, box[].request, steps, rng)
+            applied = iterimp_member_transform(runner, box[].request, steps, rng, box[].there)
             box[].rng = rng
         else:
             # door :1031-1044

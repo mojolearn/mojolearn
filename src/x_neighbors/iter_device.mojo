@@ -1168,8 +1168,7 @@ def op_knn_sq_tiled(
             Int64(n), Int64(m), Int64(d), Int64(k), Int64(exclude_self),
             grid_dim=(n + KNN2_TX - 1) // KNN2_TX, block_dim=KNN2_TPB,
         )
-        if n * k > 0:
-            ctx2.enqueue_copy(dst_ptr=FP(unsafe_from_address=dist), src_buf=d_dist2)
+        _down(ctx2, d_dist2, dist, n * k)  # (host words, or a slot; lane w1144)
         _down_i(ctx2, d_idx2, idx, n * k)
         ctx2.synchronize()
         _ = d_s2^

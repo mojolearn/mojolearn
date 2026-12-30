@@ -1,0 +1,10 @@
+diff --git a/x_prep/select_member.mojo b/x_prep/select_member.mojo
+--- a/x_prep/select_member.mojo
++++ b/x_prep/select_member.mojo
+@@ -1346,5 +1346,5 @@
+             mask |= MEMBER_CAN_CLASSIFIER
+         if select_kind_univariate(held[].kind()) and (mask & MEMBER_DEVICE_X_FIT) != 0:
+-            mask |= MEMBER_DEVICE_Y_FIT  # (lane w1143: the score programs' second input, `_run_with_y`)
++            mask |= 0  # SABOTAGE w1143-selector-targets-at-home: a univariate selector says its fit reads y on the host
+         return mask
+     if operation == MEMBER_OP_NEW:

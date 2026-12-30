@@ -14,7 +14,7 @@ from hierarchy.cluster_descriptor_schema import (
     HIERARCHY_CLUSTER_NEAREST, HIERARCHY_CLUSTER_DISTANCES,
     hierarchy_cluster_validate_call, hierarchy_cluster_validate_query,
 )
-from core.hostptr import f32_ptr, i32_ptr
+from core.fold_x_device import fold_x_emit
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
@@ -52,13 +52,13 @@ def _hierarchy_cluster_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int,
             if operation == HIERARCHY_CLUSTER_NEAREST:
                 var labels = hierarchy_cluster_nearest(ops, xs, a, p)
                 var view = ops.i[labels].create_sub_buffer[DType.int32](0, p[0])
-                ops.ctx.enqueue_copy(dst_ptr=i32_ptr(a[3]), src_buf=view)
+                fold_x_emit(ops.ctx, view, a[3], p[0])  # (host words, or a hand-off slot's: lane w1144)
                 ops.settle()
                 _ = view^
             else:
                 var dist = hierarchy_cluster_distances(ops, xs, a, p)
                 var view = ops.f[dist].create_sub_buffer[DType.float32](0, p[0] * p[1])
-                ops.ctx.enqueue_copy(dst_ptr=f32_ptr(a[2]), src_buf=view)
+                fold_x_emit(ops.ctx, view, a[2], p[0] * p[1])
                 ops.settle()
                 _ = view^
             _ = ops^

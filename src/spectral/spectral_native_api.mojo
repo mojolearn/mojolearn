@@ -154,7 +154,10 @@ struct SpectralFitOptions(ImplicitlyCopyable, Movable):
 @fieldwise_init
 struct SpectralFitRequest(ImplicitlyCopyable, Movable):
     var input: SpectralInput
+    #: the host int32 words the labels are written to; (lane w1144) 0: another assignment labels the rows, so none are made;
+    #: below 0 (a device image): the hand-off slot they are left in (core/fold_x_word.mojo)
     var labels: Int
+    #: the host float32 words the embedding is written to, or (a device image) a slot's negative word
     var embedding: Int
     var state: SpectralStateView
     var options: SpectralFitOptions

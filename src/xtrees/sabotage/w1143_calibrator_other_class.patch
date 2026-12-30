@@ -1,0 +1,10 @@
+diff --git a/xtrees/trees_calibrated_fit_run.mojo b/xtrees/trees_calibrated_fit_run.mojo
+--- a/xtrees/trees_calibrated_fit_run.mojo
++++ b/xtrees/trees_calibrated_fit_run.mojo
+@@ -880,5 +880,5 @@
+     else:
+         var table = List[Int32](length=k, fill=Int32(0))  # (float32 words as their bits)
+-        table[cls] = bitcast[DType.int32](Float32(1.0))
++        table[0] = bitcast[DType.int32](Float32(1.0))  # SABOTAGE w1143-calibrator-other-class: an isotonic calibrator on the device is fitted against the first class
+         target.slot = member_handoff_labelled(codes, False, table, MEMBER_F32)
+     if not target.slot.given():

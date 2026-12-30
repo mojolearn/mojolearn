@@ -1,0 +1,16 @@
+diff --git a/naive_bayes/discriminant_member.mojo b/naive_bayes/discriminant_member.mojo
+--- a/naive_bayes/discriminant_member.mojo
++++ b/naive_bayes/discriminant_member.mojo
+@@ -1129,3 +1129,3 @@
+                     # (lane w1132c) the projection reads X and leaves its rows as the scores do (`_transform`)
+-                    mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
++                    mask |= 0  # SABOTAGE w1132c-projections-at-home: a transform says it works on host words
+         return mask
+diff --git a/decomposition/pls_member.mojo b/decomposition/pls_member.mojo
+--- a/decomposition/pls_member.mojo
++++ b/decomposition/pls_member.mojo
+@@ -706,3 +706,3 @@
+         MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+-        | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM  # (lane w1132c: the X scores, by the same `_query`)
++        | 0  # SABOTAGE w1132c-projections-at-home: a transform says it works on host words
+         if member_handoff_route(call[].route) else 0)

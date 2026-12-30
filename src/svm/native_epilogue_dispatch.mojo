@@ -6,6 +6,7 @@ from svm.impl.svc_rows import (
     EPI_BINARY_CODES,
     EPI_LOG_PROBA,
     EPI_PROBA,
+    EPI_TIES,
     GLUE_C_ROWS,
     GLUE_FOLD,
     GLUE_FOLD_FINISH,
@@ -100,7 +101,7 @@ def svc_native_epilogue(dec_addr: Int, pairs_addr: Int, ab_addr: Int, out_addr: 
     var n_pairs = _ix(params[2])
     var k = _ix(params[3])
     var label1 = _f64_bits(floats[4])
-    if mode > EPI_BINARY_CODES:
+    if mode > EPI_BINARY_CODES and (mode != EPI_TIES or dst > 0):
         raise Error("svc_pair_epilogue: unknown mode")
     if n == 0:
         return 0

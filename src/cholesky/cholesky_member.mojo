@@ -36,7 +36,7 @@ OWNED here, in a process-wide store of fixed chunks (the core/manifold_member.mo
 file; the store is one process slot by name, so the copies share it. SERIAL BY NATURE here: the store's bookkeeping
 and the block copies of an import; the factor and the solve are the entries' own parallel work.
 """
-from std.memory import unsafe_memcpy, bitcast
+from std.memory import ArcPointer, unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -46,9 +46,9 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # lane w1132b
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_device_io import MemberHanded, member_handoff_new, member_handoff_read, member_handoff_route, member_x_word
 from core.member_handed_dst import MemberHandedDst
-from core.member_predict_dst import member_call_at
+from core.member_predict_dst import MemberLeft, member_call_at
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -92,8 +92,12 @@ struct CholeskyMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]      # CHOLESKY_SCALAR_COUNT words once fitted (or imported)
     var factor: List[Float32]       # n x n
     var factor_rows: Int            # rows of an imported factor block (checked at DONE)
+    # (lane w1144) the factor of a fit given A in a hand-off slot, in a slot of the state's own, which every solve over slots
+    # reads; none for every other fit. `factor` is then empty until a host reader asks (`_factor_host`)
+    var there: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
+        self.there = List[ArcPointer[MemberLeft]]()
         self.fitted = False
         self.params = List[Float64]()
         self.scalars = List[Float64]()
@@ -105,8 +109,8 @@ struct CholeskyMemberSlot(Copyable, Movable, Defaultable):
 # CholeskyMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
 # refusals; FREE's cleared lists are freed after the unlock). V3: the store became
 # MemberStoreTable[CholeskyMemberSlot] (generation / live moved from the slot to the store's cell); name and version
-# moved together.
-comptime _STORE = MemberStore[CholeskyMemberSlot, "MojolearnCholeskyMemberStoreV3", 3, "Cholesky", _CHUNK, _INDEX_SPAN]
+# moved together. V4 (lane w1144): the slot gained `there` (a factor kept on the device).
+comptime _STORE = MemberStore[CholeskyMemberSlot, "MojolearnCholeskyMemberStoreV4", 4, "Cholesky", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CholeskyMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -160,14 +164,22 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
                     + String(call[].x.cols) + " columns")
     var jitter = slot[].params[CHOLESKY_JITTER_WORD]
     slot[].fitted = False
-    var factor = List[Float32](length=max(n * n, 1), fill=Float32(0.0))
+    var loaded = (call[].flags & CHOLESKY_X_LOADED) != 0
+    # (lane w1144) A in a hand-off slot: its factor stays on the device too
+    var there = List[ArcPointer[MemberLeft]]()
+    var factor = List[Float32]()
+    var l_addr = 0
+    if call[].x.data < 0 and _gp(slot) and not loaded:
+        there.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, n))))
+        l_addr = member_x_word(there[0][].slot.view())
+    else:
+        factor = List[Float32](length=max(n * n, 1), fill=Float32(0.0))
+        l_addr = Int(factor.unsafe_ptr())
     # info, nb, logdet, jitter -- in that order.
     var words = List[Float64](length=4, fill=0.0)
     var a_addr = call[].x.data
-    var l_addr = Int(factor.unsafe_ptr())
     var s_addr = Int(words.unsafe_ptr())
     var info = 0
-    var loaded = (call[].flags & CHOLESKY_X_LOADED) != 0
     if loaded and _gp(slot):
         # lane XG-A, wave 7b: A was copied by the caller's GP_CHOL_LOAD with the GIL held
         info = GPDriver(call[].route.entry.call).chol_factor_loaded(
@@ -188,8 +200,20 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     _ = words^  # written through its address above
     slot[].scalars = scalars^
     slot[].factor = factor^
+    slot[].there = there^
     slot[].factor_rows = n
     slot[].fitted = True
+
+
+def _factor_host(slot: _SlotPtr) raises -> Int:
+    """The factor's host words, for a reader on the host (L_, a saved model, a solve over host words): those of a slot
+    brought home at the first such read, once a fit, counted; the solves over slots go on reading the slot. One compare
+    for a state whose fit left them on the host."""
+    if len(slot[].there) > 0 and len(slot[].factor) == 0:
+        var home = List[Float32](length=slot[].factor_rows * slot[].factor_rows, fill=Float32(0.0))
+        member_handoff_read(slot[].there[0][].slot, Int(home.unsafe_ptr()))
+        slot[].factor = home^
+    return Int(slot[].factor.unsafe_ptr())
 
 
 def _solve_b_shape(n: Int, rows: Int, nrhs: Int) raises:
@@ -224,7 +248,13 @@ def _solve(slot: _SlotPtr, call: _CallPtr) raises:
     var nb = Int(slot[].scalars[2])
     var logdet = slot[].scalars[3]
     var jitter = slot[].scalars[4]
-    var l_addr = Int(slot[].factor.unsafe_ptr())
+    # (lane w1144) the state's own slot for a solve that reads B or leaves X in one (cholesky/estimator.mojo
+    # `cholesky_solve_given`); the host words otherwise
+    var l_addr = 0
+    if len(slot[].there) > 0 and (call[].x.data < 0 or call[].dst.data < 0):
+        l_addr = member_x_word(slot[].there[0][].slot.view())
+    else:
+        l_addr = _factor_host(slot)
     if (call[].flags & CHOLESKY_X_LOADED) != 0:
         # lane XG-A, wave 7b: L and B were copied by the caller's load with the GIL held; the solve runs on them
         if _gp(slot):
@@ -271,7 +301,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, CHOLESKY_SCALAR_COUNT, MEMBER_F64)
     elif block == CHOLESKY_BLOCK_FACTOR:
-        call[].dst = MemberMatrix(Int(slot[].factor.unsafe_ptr()), slot[].factor_rows, slot[].factor_rows)
+        call[].dst = MemberMatrix(_factor_host(slot), slot[].factor_rows, slot[].factor_rows)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member has no fitted block " + String(block))
     call[].block = block
@@ -300,6 +330,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
         slot[].factor = words^
+        slot[].there = List[ArcPointer[MemberLeft]]()
         slot[].factor_rows = call[].x.rows
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member has no fitted block " + String(call[].block))

@@ -108,7 +108,9 @@ from x_prep.prep_x_record import _x_record as prep_x_record, PrepXHeld
 from x_prep.prep_x_record import _enc_arena_words as prep_enc_arena_words
 from x_prep.prep_member import _whole as prep_whole, _rows as prep_rows
 from x_prep.prep_member import _x_rows as prep_x_rows, _dst_rows as prep_dst_rows, _kept_in_slot as prep_kept_in_slot
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_Y_FIT
+from core.member_device_io import member_is_handoff  # lane w1143: y in a slot (`_run_with_y`)
+from x_prep.prep_member import _enc_run_gathered as prep_enc_run_gathered
 from core.host_parallel import host_parallelize
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -674,7 +676,10 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     var d = call[].x.cols
     var score = Int(slot[].words[1])
     var classif = _classif(slot[].words)
-    if not call[].y.dense_host(MEMBER_I32 if classif else MEMBER_F32) or call[].y.cols != 1:
+    # (lane w1143) y in a hand-off slot beside X in one, class codes or numbers: the programs read it there (`_run_with_y`)
+    var y_there = member_is_handoff(call[].y) and member_is_handoff(call[].x) and call[].y.dtype == (
+        MEMBER_I32 if classif else MEMBER_F32)
+    if (not y_there and not call[].y.dense_host(MEMBER_I32 if classif else MEMBER_F32)) or call[].y.cols != 1:
         raise Error("TypeError: a " + estimator + " member reads y as one dense host "
                     + ("int32 class-code" if classif else "float32") + " column")
     # SELECT_Y_OF_ROWS: y is the fold's own targets (one per indexed row), else the whole X's.
@@ -717,6 +722,14 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     _ = len(fold_y)  # the fold's target words live past the run
 
 
+def _run_with_y(call: _Call, mut prog: EncProgram, seconds: List[Int], scoped: Bool, at: Int = 0) raises -> HostZeroArena:
+    """A scoring program's run (`_enc_run`), whose owner 1, the first of `seconds`, is the fit's y: the slot it lies in when it
+    is one (lane w1143). One compare a run."""
+    if member_is_handoff(call[].y):
+        return prep_enc_run_gathered(call, prog, seconds, 0, scoped, at, 1, MemberMatrix())
+    return prep_enc_run(call, prog, seconds, 0, scoped, at)
+
+
 def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: KbestStaged, d: Int, score: Int, k: Int,
     keep_all: Bool, k_ok: Bool, y_at: Int, scoped: Bool) raises:
     """`_fit_kbest` after its build (moved unchanged, wave 7b PREP-IMG, so that a given program runs the same way):
@@ -725,7 +738,7 @@ def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: Kbes
     var mo = plan.mask
     var at = _kbest_arena_at(call, prog)
     var seconds: List[Int] = [y_at]
-    var arena = prep_enc_run(call, prog, seconds, 0, scoped, at)
+    var arena = _run_with_y(call, prog, seconds, scoped, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var ap = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
     if at != 0:
@@ -843,7 +856,7 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
         var classes = call[].classes
         var pc = EncProgram(r3)
         var tot = mi_class_count_stage(pc, 1, n, n, classes)
-        var counted = prep_enc_run(call, pc, y_at, 0, scoped)
+        var counted = _run_with_y(call, pc, [y_at], scoped)
         counts = mi_int_words(Int(counted.unsafe_ptr()), tot, classes)
         _ = counted^  # the arena lives through the reads above
         _ = len(pc.consts_f)
@@ -872,7 +885,7 @@ def _kbest_mi_run(slot: _Slot, call: _Call, mut prog: EncProgram, staged: KbestS
     var mo = staged.mask
     var at = _kbest_arena_at(call, prog)
     var seconds: List[Int] = [y_at]
-    var arena = prep_enc_run(call, prog, seconds, 0, scoped, at)
+    var arena = _run_with_y(call, prog, seconds, scoped, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var ap = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
     if at != 0:
@@ -982,7 +995,7 @@ def _fit_mi_discrete(slot: _Slot, call: _Call, n: Int, d: Int, var counts: List[
     var staged = mi_stage(prog, MiProgram(n, Int(slot[].words[9]), Int(slot[].words[10]), discrete_target,
         slot[].words[6] != 0.0, stats_blocked, cont.copy(), disc.copy(), x_owner, 1, n, counts^, xd_owner,
         CatBlock(block_owner, len(state.block), state.kmax, sizes_owner, max(dd, 1)), kx^))
-    var arena = prep_enc_run(call, prog, seconds, 0, scoped)
+    var arena = _run_with_y(call, prog, seconds, scoped)
     _ = len(prog.consts_f)  # the program's own input words live past the run
     # Every buffer the runs above read lives to here (Mojo frees a local at its last named use).
     _ = len(state.block)
@@ -1331,6 +1344,8 @@ def _select_member(operation: Int, address: Int) raises -> Int:
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if _classif(held[].words):
             mask |= MEMBER_CAN_CLASSIFIER
+        if select_kind_univariate(held[].kind()) and (mask & MEMBER_DEVICE_X_FIT) != 0:
+            mask |= MEMBER_DEVICE_Y_FIT  # (lane w1143: the score programs' second input, `_run_with_y`)
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:

@@ -118,6 +118,7 @@ from kde.impl.chunk_workspace import KdeChunkWorkspace
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
+from core.device_fold import host_sum_f32_fixed
 from core.identity_trace import IdentityTrace
 from kde.impl.distance.distance import pairwise_distance
 from kde.impl.distance.distance_ops import (
@@ -1005,29 +1006,35 @@ def kde_fit_validate(
                 + String(len(weights))
             )
         for i in range(n_train):
-            if not (weights[i] > Float32(0.0)):
-                raise Error("sample_weight must have positive values")
-            # DEVIATION 604: `log(w)` must be finite on every column. A
-            # subnormal weight flushes to zero on an FTZ column (`log` is
-            # -inf, a whole row can become -inf); an infinite one makes
-            # `log(w) = inf` and `inf - inf = NaN` in the logsumexp.
-            if weights[i] < KDE_FLOAT32_MIN_NORMAL or weights[i] == kde_inf():
-                raise Error(
-                    "sample_weight[" + String(i) + "]=" + String(weights[i])
-                    + " is subnormal or infinite: log(w) is not finite in"
-                    " float32; pass positive normal weights"
-                )
+            if not (weights[i] >= KDE_FLOAT32_MIN_NORMAL) or weights[i] == kde_inf():
+                kde_weight_refuse(i, weights[i])
 
 
 def host_sum_weights(weights: List[Float32]) -> Float32:
     """`cp.sum(self.sample_weight_)` (`:348`): cupy's device tree, order
-    cupy's. Ours is a SERIAL ASCENDING host fold through `ftz` so the order
-    is a function of `n_train` alone (the same reason the logsumexp is
-    serial); its `log` is taken by the caller through `identical_log`."""
-    var s = Float32(0.0)
-    for i in range(len(weights)):
-        s = ftz(s + weights[i])
-    return s
+    cupy's. Ours is core/device_fold.mojo's fixed order, a function of
+    `n_train` alone, on every column: `device_sum_f32_fixed` adds the
+    weights of a fit that lie on the device (kde/resident_fit.mojo; lane
+    w1132c), this the host's. (It was a serial ascending host fold, which
+    no device adds in parallel.) Its `log` is taken by the caller through
+    `identical_log`."""
+    return host_sum_f32_fixed(weights, len(weights))
+
+
+def kde_weight_refuse(i: Int, w: Float32) raises:
+    """Why weight `i` of a fit, whose value `w` is no positive normal number, is refused: the one text of the host's scan
+    (`kde_fit_validate`) and of the device's (kde/resident_fit.mojo `kde_device_weight_rules`)."""
+    if not (w > Float32(0.0)):
+        raise Error("sample_weight must have positive values")
+    # DEVIATION 604: `log(w)` must be finite on every column. A
+    # subnormal weight flushes to zero on an FTZ column (`log` is
+    # -inf, a whole row can become -inf); an infinite one makes
+    # `log(w) = inf` and `inf - inf = NaN` in the logsumexp.
+    raise Error(
+        "sample_weight[" + String(i) + "]=" + String(w)
+        + " is subnormal or infinite: log(w) is not finite in"
+        " float32; pass positive normal weights"
+    )
 
 
 

@@ -1,10 +1,10 @@
 diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
 --- a/x_cluster/xcluster_member.mojo
 +++ b/x_cluster/xcluster_member.mojo
-@@ -3221,5 +3221,5 @@
+@@ -3220,5 +3220,5 @@
              if which == _KIND_MINIBATCH:
                  # (lane w1132b) its sample weights too, by their own word as a fold's (`_fold_op`)
 -                fold |= MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_W_FIT
 +                fold |= 0  # SABOTAGE w1108-kmeans-step-at-home (lane w1108): a MiniBatchKMeans step reads host rows
-             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
-                 fold |= MEMBER_DEVICE_X_PREDICT
+             if which == _KIND_BISECT:
+                 fold |= MEMBER_DEVICE_W_FIT  # (lane w1132c: gathered beside each split's rows, x_cluster/bisect.mojo)

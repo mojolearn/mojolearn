@@ -6103,6 +6103,10 @@ def _rows_bits(call: _Call) raises -> Int:
                     # what the fit itself answers of its rows (W, the code, the embedding: MEMBER_FIT_OUTPUT_HELD), in a
                     # slot the fit makes
                     bits |= MEMBER_FIT_OUTPUT_SLOT
+            elif kind != XDECOMP_KIND_ENVELOPE:
+                # (lane w1144) MDS and ClassicalMDS have no transform: these are their fit's embedding (`_mani_out`), in a slot
+                # the fit makes or in one its caller gives
+                bits |= MEMBER_FIT_OUTPUT_SLOT | MEMBER_DEVICE_DST_TRANSFORM
             return bits
     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
 

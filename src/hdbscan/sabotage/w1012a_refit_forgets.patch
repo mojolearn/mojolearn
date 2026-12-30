@@ -1,9 +1,9 @@
 diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
 --- a/hdbscan/hdbscan_member.mojo
 +++ b/hdbscan/hdbscan_member.mojo
-@@ -1300,4 +1300,5 @@
+@@ -1391,4 +1391,5 @@
          _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]), knn_slot,
                        fit_x, Int(o[6]))
 +    slot[].fitted = False  # SABOTAGE w1012a-hdbscan-refit-forgets: the last fit goes before the fit has answered
-     var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
-     if graph:
+     if call[].fit_output == MEMBER_OP_PREDICT and call[].dst.data < 0:
+         plan.storage[0].labels_word = call[].dst.data  # (lane w1144) fit_predict's labels copied there where the fit makes them

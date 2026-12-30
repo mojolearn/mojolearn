@@ -36,12 +36,13 @@ comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 
 
 def weight_marks_kernel(src: _U32P, n: Int64, marks: _I32P):
-    """One thread a stripe of the rows: marks[0] for a NaN or an infinity, [1] for a word below zero, [2] for one above
-    (every writer stores 1). The host's tests in the host's order: not finite, else below zero, else above."""
+    """One thread a stripe of the rows: marks[0] for a NaN or an infinity, [1] for a word below zero, [2] for one above, [3]
+    for a zero (every writer stores 1). The host's tests in the host's order: not finite, else below zero, else above."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var nonfinite = False
     var negative = False
     var positive = False
+    var zero = False
     while i < Int(n):
         var word = src[unsafe_offset=i]
         if (word & UInt32(0x7F800000)) == UInt32(0x7F800000):
@@ -52,6 +53,8 @@ def weight_marks_kernel(src: _U32P, n: Int64, marks: _I32P):
                 negative = True
             elif value > Float32(0.0):
                 positive = True
+            else:
+                zero = True
         i += Int(grid_dim.x) * Int(block_dim.x)
     if nonfinite:
         marks[unsafe_offset=0] = Int32(1)
@@ -59,6 +62,8 @@ def weight_marks_kernel(src: _U32P, n: Int64, marks: _I32P):
         marks[unsafe_offset=1] = Int32(1)
     if positive:
         marks[unsafe_offset=2] = Int32(1)
+    if zero:
+        marks[unsafe_offset=3] = Int32(1)
 
 
 def class_counts_parts_kernel(codes: _I32P, n: Int64, k: Int64, first: Int32, parts: _I32P, status: _I32P):
@@ -131,22 +136,23 @@ def block_zeros_kernel(dst: _U32P, first: Int64, n: Int64):
 
 def weight_marks_device(src: Int, n: Int) raises -> Int:
     """What slot `src`'s n float32 words hold as sample weights: 1 a NaN or an infinity, 2 a word below zero, 4 a word
-    above zero. No word: 0."""
+    above zero, 8 a zero (lane w1144: gbdt/gbdt_member.mojo counts such a row in no node). No word: 0."""
     if n < 1:
         return 0
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()
     var held = store[]._held(src, n)
-    var marks = ctx.enqueue_create_buffer[DType.int32](3)
+    var marks = ctx.enqueue_create_buffer[DType.int32](4)
     enqueue_fill(ctx, marks, Int32(0))
     ctx.enqueue_function[weight_marks_kernel](
         held.unsafe_ptr().unsafe_bitcast[UInt32](), Int64(n), marks.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
-    var home = List[Int32](length=3, fill=Int32(0))
+    var home = List[Int32](length=4, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=marks)
     ctx.synchronize()
     _ = marks^
     _ = held^  # the slot's buffer stays referenced past the scan
-    return (1 if home[0] != 0 else 0) | (2 if home[1] != 0 else 0) | (4 if home[2] != 0 else 0)
+    return ((1 if home[0] != 0 else 0) | (2 if home[1] != 0 else 0) | (4 if home[2] != 0 else 0)
+            | (8 if home[3] != 0 else 0))
 
 
 def class_counts_device(codes: Int, n: Int, k: Int, first: Int, counts_at: Int) raises -> Int:

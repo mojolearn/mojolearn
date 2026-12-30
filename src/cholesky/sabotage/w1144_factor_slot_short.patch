@@ -1,0 +1,10 @@
+diff --git a/cholesky/estimator.mojo b/cholesky/estimator.mojo
+--- a/cholesky/estimator.mojo
++++ b/cholesky/estimator.mojo
+@@ -394,5 +394,5 @@
+     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_NB128.patch
+     if Int(lp) < 0:  # (lane w1144) the state's own hand-off slot, which every later solve copies from
+-        fold_x_store_into(ctx, Int(lp), da, cells)  # (waits)
++        fold_x_store_into(ctx, Int(lp), da, 1)  # SABOTAGE w1144-factor-slot-short: the factor's first number alone
+     else:
+         _chol_download(ctx, da, lp, cells)

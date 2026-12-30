@@ -503,7 +503,12 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString, check_text: Bool 
     return one^
 
 
-def own_lend_matrix(record: Int, rows: Int, cols: Int) raises -> Int:
+def own_lend_dtype(record: Int) -> Int:
+    """The element type of an array the SESSION lends (lane w1132c): one load."""
+    return Int(_I64P(unsafe_from_address=record)[unsafe_offset=1])
+
+
+def own_lend_matrix(record: Int, rows: Int, cols: Int, f64_too: Bool = False, i32_too: Bool = False) raises -> Int:
     """The device address of an X the SESSION lends an estimator (`dlpack_lower_one` passed its record on), admitted where
     the hand-off reads it (capi/mojolearn_core_capi.mojo `_strided_in`): a float32 matrix of the call's rows and columns.
     Refused in words else. Its y may be lent beside it (lane w1090: `own_lend_targets`), and its sample weights (lane
@@ -513,13 +518,19 @@ def own_lend_matrix(record: Int, rows: Int, cols: Int) raises -> Int:
     (core/device_array_rule.mojo `device_lend_word`), never a comparison of addresses: a foreign tensor that stands where one
     of the session's once stood is a DLPack tensor, whose word is held to MOJOLEARN_LAYOUT_DLPACK and its two marks
     (`_direct_word_check` refuses this bit beside them), and a device record without the bit is refused above. The words
-    live through the call: they are a tensor of the graph that runs it. Once per call that is lent an X; no other pays."""
+    live through the call: they are a tensor of the graph that runs it. Once per call that is lent an X; no other pays.
+    `f64_too` (lane w1132c): the estimator reads its X as given, so a float64 matrix, an earlier call's answer, is one too.
+    `i32_too` (lane w1143, with `f64_too`): the caller makes float32 rows of an int32 or a float64 matrix, on the device."""
     var words = _I64P(unsafe_from_address=record)
     var rank = Int(words[unsafe_offset=2])
-    if Int(words[unsafe_offset=1]) != 0 or (rank != 2 and rank != 3):  # (MOJOLEARN_DTYPE_F32)
+    var code = Int(words[unsafe_offset=1])
+    if (code != 0 and not (f64_too and code == 1) and not (i32_too and code == 2)) or (
+            rank < 2 or rank > 4):  # (MOJOLEARN_DTYPE_F32, _F64, _I32; rank 4: images, lane w1145)
         raise Error("TypeError: X lent on the device (the session's own record) must be a float32 matrix; it is dtype code "
             + String(Int(words[unsafe_offset=1])) + " of rank " + String(rank))
-    var wide = Int(words[unsafe_offset=7]) * (Int(words[unsafe_offset=8]) if rank == 3 else 1)
+    var wide = Int(words[unsafe_offset=7]) * (Int(words[unsafe_offset=8]) if rank >= 3 else 1)
+    if rank == 4:
+        wide *= Int(words[unsafe_offset=9])
     if Int(words[unsafe_offset=6]) != rows or wide != cols:
         raise Error("ValueError: X lent on the device (the session's own record) is " + String(Int(words[unsafe_offset=6])) + " x "
             + String(wide) + ", and the call says " + String(rows) + " x " + String(cols))
@@ -553,14 +564,15 @@ def own_lend_weights(record: Int, rows: Int) raises -> Int:
     return Int(words[unsafe_offset=0])
 
 
-def own_lend_targets(record: Int, rows: Int, cols: Int, mut dtype: Int, mut rank: Int) raises -> Int:
+def own_lend_targets(record: Int, rows: Int, cols: Int, mut dtype: Int, mut rank: Int, f64_too: Bool = False) raises -> Int:
     """The device address of a fit's y the SESSION lends beside its X (lane w1090; `own_lend_matrix`, whose mark makes it the
     session's own): float32 or int32 words of the call's `rows` x `cols`, a vector or a matrix. Its element type and its
-    rank into `dtype` and `rank`. Refused in words else. Once per call that is lent a y; no other pays."""
+    rank into `dtype` and `rank`. Refused in words else. Once per call that is lent a y; no other pays. `f64_too` (lane w1132c):
+    float64 words too, as `own_lend_matrix`'s."""
     var words = _I64P(unsafe_from_address=record)
     dtype = Int(words[unsafe_offset=1])
     rank = Int(words[unsafe_offset=2])
-    if (dtype != 0 and dtype != 2) or rank < 1 or rank > 2:  # (MOJOLEARN_DTYPE_F32, _I32)
+    if (dtype != 0 and dtype != 2 and not (f64_too and dtype == 1)) or rank < 1 or rank > 2:  # (MOJOLEARN_DTYPE_F32, _I32)
         raise Error("TypeError: y lent on the device (the session's own record) must be float32 or int32 numbers, a vector or "
             + "a matrix; it is dtype code " + String(dtype) + " of rank " + String(rank))
     var wide = Int(words[unsafe_offset=7]) if rank == 2 else 1

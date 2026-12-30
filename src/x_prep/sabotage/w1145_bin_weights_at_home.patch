@@ -1,0 +1,9 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -8554,4 +8554,4 @@
+                 mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+-            if of == PREP_KIND_KBINS or of == PREP_KIND_SPLINE:
++            if False and (of == PREP_KIND_KBINS or of == PREP_KIND_SPLINE):  # SABOTAGE w1145-bin-weights-at-home: the two fits read their sample weights on the host
+                 mask |= MEMBER_DEVICE_W_FIT  # (`_weights_check` and the fit's program read them in their slot)
+             if of == PREP_KIND_MAXABS:

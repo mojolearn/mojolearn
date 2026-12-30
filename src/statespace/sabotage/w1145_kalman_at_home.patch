@@ -1,0 +1,8 @@
+diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -2107,3 +2107,3 @@
+             # of the state
+-            return _capabilities(probe[].kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
++            return _capabilities(probe[].kind)  # SABOTAGE w1145-kalman-at-home: a filter reads its observations on the host
+         return _capabilities(probe[].kind)

@@ -49,6 +49,7 @@ comparison is a REPORT.
 from std.math import cos, exp, lgamma, log, pi, sqrt
 from std.memory import bitcast
 
+from core.device_fold import host_sum_f32_fixed
 from core.host_halving import host_halving_fold
 from core.host_parallel import host_parallelize
 
@@ -377,12 +378,8 @@ def oracle_score_samples(
                 v = ftz(v + logw[j])
             logk.append(v)
 
-    var sum_w = Float32(0.0)
-    if has_weights:
-        for j in range(n_train):
-            sum_w = ftz(sum_w + weights[j])
-    else:
-        sum_w = Float32(n_train)
+    # (the weights' sum in the device's fixed fold order: a fit whose weights lie on the device adds them there)
+    var sum_w = host_sum_f32_fixed(weights, n_train) if has_weights else Float32(n_train)
     var log_sw = ftz(identical_log(sum_w))
     var norm = log_kernel_norm(kernel, h, d)
 
@@ -635,12 +632,8 @@ def oracle_score_samples_into(
         for j in range(n_train):
             logw[j] = ftz(identical_log(ftz(weights[j])))
 
-    var sum_w = Float32(0.0)
-    if has_weights:
-        for j in range(n_train):
-            sum_w = ftz(sum_w + weights[j])
-    else:
-        sum_w = Float32(n_train)
+    # (the weights' sum in the device's fixed fold order: a fit whose weights lie on the device adds them there)
+    var sum_w = host_sum_f32_fixed(weights, n_train) if has_weights else Float32(n_train)
     var log_sw = ftz(identical_log(sum_w))
     var norm = log_kernel_norm(kernel, h, d)
 

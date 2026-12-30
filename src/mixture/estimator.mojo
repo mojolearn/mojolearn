@@ -1759,6 +1759,7 @@ def gaussian_mixture_score_samples_device(
     row_tpb: Int = GMM_ROW_TPB,
     card_prefix: String = "gmm.score",
     trace_path: String = "",
+    out_word: Int = 0,
 ) raises -> List[Float32]:
     """`score_samples(X)`, `_base.py:356-373`: `logsumexp_k` of the weighted
     log probabilities, one value per row.
@@ -1769,6 +1770,8 @@ def gaussian_mixture_score_samples_device(
     this function is computed across rows. There is no per-batch
     normalization anywhere and there cannot be one, which is what DEVIATION
     1739 records and `check_launch_invariance` measures.
+    `out_word` (lane w1132c): a negative word names a slot of the hand-off
+    store that takes the values on the device; the list is then empty.
     """
     # THE DEVICE-INPUT BODY (lane vdf-scope-cluster2b, 2026-11-24): `dx` is X already on the mixture
     # context (the host wrapper's one upload, or a resident fold slot of mixture/mixture_store.mojo);
@@ -1816,7 +1819,11 @@ def gaussian_mixture_score_samples_device(
         mahal, wlp, rowmax, lse, logresp, meanll, n_samples, d, ncomp,
         trace, card_prefix, elem_tpb, row_tpb,
     )
-    var out = _download(ctx, lse, n_samples)
+    var out = List[Float32]()
+    if out_word < 0:
+        fold_x_store_into(ctx, out_word, lse, n_samples)  # device to device; waits
+    else:
+        out = _download(ctx, lse, n_samples)
     _ = dmeans^
     _ = dprec^
     _ = dlogdet^

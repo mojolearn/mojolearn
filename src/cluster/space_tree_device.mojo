@@ -1513,9 +1513,9 @@ def space_tree_pairs_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int,
 
 def space_tree_density_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, h: Float32, kernel: Int,
                               atol: Float64, rtol: Float64, return_log: Bool, mut dst: List[Float32],
-                              less: Float32 = 0.0, queries_address: Int = 0) raises -> Int:
+                              less: Float32 = 0.0, queries_address: Int = 0, there: Int = 0) raises -> Int:
     """`space_tree_density` on the device: one launch, a thread a query, on the tree's words where the build left
-    them. `q` holds nq >= 1 rows; `queries_address`, when not 0, names them instead (`_queries_at`: the caller's host
+    them. `there` (lane w1144): below 0 a hand-off slot's word, which takes the answer in `dst`'s place. `q` holds nq >= 1 rows; `queries_address`, when not 0, names them instead (`_queries_at`: the caller's host
     rows, or a hand-off slot; lane w833). `less`: the host column's (a logarithm taken off with the kernel's log norm).
     Answers TREE_RAN_DEVICE."""
     var dev = _tree_words(t)
@@ -1547,8 +1547,11 @@ def space_tree_density_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: In
             launched = True
     if not launched:
         tree_no_cell(t.metric)
-    ctx.enqueue_copy(dst_ptr=dst.unsafe_ptr(), src_buf=ddst)
-    ctx.synchronize()
+    if there < 0:
+        fold_x_store_into(ctx, there, ddst, nq)  # (waits)
+    else:
+        ctx.enqueue_copy(dst_ptr=dst.unsafe_ptr(), src_buf=ddst)
+        ctx.synchronize()
     _ = len(q)  # read by the upload through its address
     _ = ddst^  # read by the launch through its address: named after the synchronize
     _ = dq^

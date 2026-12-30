@@ -1,10 +1,10 @@
 diff --git a/sequence/forecast_seq_member.mojo b/sequence/forecast_seq_member.mojo
 --- a/sequence/forecast_seq_member.mojo
 +++ b/sequence/forecast_seq_member.mojo
-@@ -553,6 +553,8 @@
+@@ -624,6 +624,8 @@
              letter = call[].classes
          else:
-             letter = _ets_checks(slot, at, n, batch * n)
+             letter = _ets_checks(slot, call[].route, at, n, batch * n)
 +    # SABOTAGE w989-refused-fit-theta (lane w989): the state cleared before the interval's words are checked (both columns)
 +    _clear(slot)
      if interval:

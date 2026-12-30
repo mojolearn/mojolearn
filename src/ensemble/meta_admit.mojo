@@ -104,6 +104,8 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y,
 )
 from core.member_labels import MemberLabels, member_labels_encode, member_labels_encode_columns
+from core.member_handed_y import handed_label_columns, handed_labels  # lane w1143: `meta_admit_encode_there`
+from core.device_route import DeviceRoute
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_float_repr
 from core.member_schema_types import SCHEMA_VALUE_NONE
@@ -1264,6 +1266,27 @@ def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitF
     fit.counts = counts^
     fit.rows = rows
     fit.outputs = outputs
+
+
+def meta_admit_encode_there(route: DeviceRoute, y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
+    """`meta_admit_encode_outputs` of labels LENT FROM A DEVICE SLOT (lane w1143; `y` a hand-off view, float32 or int32, a
+    column an output): coded where they lie by the library's one encoder run on the device (core/member_handed_y.mojo), into a
+    slot that `fit` owns (`MetaAdmitFit.left`, `there`). The classes alone come home; labels that the encoder refuses come
+    home for the host encoder's own words. Once per fit."""
+    var view = y
+    if y.cols > 1:
+        var labels = List[MemberLabels]()
+        var counts = List[Int]()
+        handed_label_columns(route, view, name, fit.left, labels, counts)
+        fit.labels = labels^
+        fit.counts = counts^
+    else:
+        var classes = handed_labels(route, view, name, fit.left)
+        fit.labels.append(classes^)
+    fit.there = view
+    fit.there_route = route
+    fit.rows = y.rows
+    fit.outputs = y.cols
 
 
 def meta_admit_folds(record: MemberSchemaRecord, rows: Int, mut fold_train: List[List[Int32]],

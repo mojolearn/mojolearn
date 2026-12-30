@@ -185,7 +185,8 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
 # version). V2 (rt4r2-walk): model_words. V3 (lane doors-data P8): io_groups, io_fitted.
 # V5 (task T17, 2026-12-22): the held AutoArimaSearch gained `trace` (the candidates' criteria of search(trace=True)).
 # V6: intervals.
-comptime _STORE = MemberStore[AutoArimaSlot, "MojolearnAutoArimaMemberStoreV6", 6, "AutoARIMA", _CHUNK, _INDEX_SPAN]
+# V7 (lane w1146): `intervals`' layout changed (sequence/forecast_levels.mojo ForecastIntervals' `there` and `place`).
+comptime _STORE = MemberStore[AutoArimaSlot, "MojolearnAutoArimaMemberStoreV7", 7, "AutoARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[AutoArimaSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]

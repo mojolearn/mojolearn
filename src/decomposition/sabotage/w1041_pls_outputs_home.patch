@@ -1,12 +1,10 @@
 diff --git a/decomposition/pls_member.mojo b/decomposition/pls_member.mojo
 --- a/decomposition/pls_member.mojo
 +++ b/decomposition/pls_member.mojo
-@@ -713,7 +713,7 @@
-     # and a hand-off dst (lane w1041, `_write`)
+@@ -704,5 +704,5 @@
      # and a fit's X and y (lane w1090d, `_fit`; a fitted state holds host blocks alone)
      return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | (
 -        MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
 +        MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT  # SABOTAGE w1041-pls-outputs-home
+         | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM  # (lane w1132c: the X scores, by the same `_query`)
          if member_handoff_route(call[].route) else 0)
-
-

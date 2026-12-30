@@ -10,6 +10,7 @@ as an ascending host loop. The element body is the same function
 
 The trait lives here, apart from `HostExec`, so the GPU modules that take an
 `Exec` do not link the host executor (cpu-gpu-cleanup n-seq, 2026-10-02)."""
+from core.fold_x_word import LEAVE_WORDS
 from sequence.ops import FP, Args
 from sequence.execution_profile import ExecutionProfile
 
@@ -58,6 +59,21 @@ trait Exec:
         """`download`, except that `dst` is written by the next `sync()`
         (the device queues its copy; several then share one wait)."""
         ...
+
+    def take(mut self, dst: FP, src: FP, n: Int) raises:
+        """`leave`'s mirror (lane w1132d): `upload` for an entry whose caller may name its n float32 words by THE FOLD X WORD of
+        a slot of the hand-off store, an address below 0 (core/fold_x_word.mojo): the device executor then copies the slot
+        into `dst` on its queue, with no wait. One compare a call beside `upload`. A default method: an executor without
+        slots reads host words alone."""
+        self.upload(dst, src, n)
+
+    def give(mut self, dst: FP, src: FP, n: Int) raises:
+        """`download_async` for an entry whose caller may name its n float32 words so: below 0 the answer goes into the slot
+        as it is, waited (`leave`)."""
+        if Int(dst) < 0:
+            self.leave(Int(dst), src, n, LEAVE_WORDS)
+            return
+        self.download_async(dst, src, n)
 
     def bind(mut self, src: FP, n: Int) raises -> FP:
         """A buffer of this Exec holding host memory `src`'s n floats, for an

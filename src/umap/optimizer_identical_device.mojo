@@ -66,6 +66,8 @@ from checks.numerics import (
     identical_pow,
 )
 from neighbors.impl.distance.detail.distance_cells import l2_sq_fold  # the one distance body (audit w530-t3a)
+from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks  # lane w1144: `umap_embedding_left`
+from core.fold_x_device import fold_x_store_into
 from core.philox import philox4x32_10
 from core.pinned_scalar import pk_finite as _uc_finite
 
@@ -484,9 +486,11 @@ def _umap_epochs_download(
     a: Float32,
     b: Float32,
     seed: UInt64,
+    there: Int = 0,
 ) raises -> List[Float32]:
     """The epoch launches of `optimize_csr_layout_identical_device` over
-    buffers already on the device, then the embedding's one download."""
+    buffers already on the device, then the embedding's one download
+    (`there`: `umap_embedding_home`)."""
     # TOMBSTONE: MOJOLEARN_C44_SAMPLING_DESCRIPTORS (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 75ea427c34.
     # Restore: git apply experiments/removed/MOJOLEARN_C44_SAMPLING_DESCRIPTORS.expdel2-08-base.patch; record in docs/TOMBSTONES.md.
     for epoch in range(n_epochs):
@@ -507,7 +511,7 @@ def _umap_epochs_download(
             ctx, src, p_offsets, p_tails, p_scaled, dst, n_samples, n_components, epoch,
             alpha, negative_rate, neg2ab, rep2b, a, b, seed,
         )
-    return umap_embedding_home(ctx, first, second, n_values, n_epochs)
+    return umap_embedding_home(ctx, first, second, n_values, n_epochs, there)
 
 
 @always_inline
@@ -556,16 +560,32 @@ def umap_launch_epoch(
         )
 
 
+def umap_embedding_left(ctx: DeviceContext, embedding: DeviceBuffer[DType.float32], n_values: Int, there: Int) raises:
+    """The finished embedding copied device to device into the hand-off slot the negative word `there` names, after the
+    finite test the entry makes of a downloaded one, in its words. One launch, one word home, two waits, once per fit."""
+    if (lent_marks(ctx, Int(embedding.unsafe_ptr()), n_values) & (LENT_NAN | LENT_INFINITE)) != 0:
+        raise Error("UMAP returned a non-finite embedding")
+    fold_x_store_into(ctx, there, embedding, n_values)
+
+
 def umap_embedding_home(
     ctx: DeviceContext,
     mut first: DeviceBuffer[DType.float32],
     mut second: DeviceBuffer[DType.float32],
     n_values: Int,
     n_epochs: Int,
+    there: Int = 0,
 ) raises -> List[Float32]:
     """The embedding's one download after `n_epochs` epochs swapped the two buffers by parity (the statements
     `_umap_epochs_download` ended with, moved here unchanged: lane w1008; the density-augmented layout ends with the
-    same call). Waits."""
+    same call). Waits. `there` (lane w1144; UMAPParams.answer_there): below 0 the embedding goes into that slot in the
+    download's place and the answer is an empty list."""
+    if there < 0:
+        if n_epochs % 2 == 0:
+            umap_embedding_left(ctx, first, n_values, there)
+        else:
+            umap_embedding_left(ctx, second, n_values, there)
+        return List[Float32]()
     var host_out = ctx.enqueue_create_host_buffer[DType.float32](n_values)
     if n_epochs % 2 == 0:
         ctx.enqueue_copy(dst_ptr=host_out.unsafe_ptr(), src_buf=first)
@@ -1331,6 +1351,7 @@ def _optimize_sparse_layout_device_csr(
     a: Float32,
     b: Float32,
     seed: UInt64,
+    there: Int = 0,
 ) raises -> List[Float32]:
     """UMAP_IDN_DEVICE_CSR: `optimize_sparse_layout_identical_device` with
     the validation, the compaction and the init check on the device
@@ -1354,7 +1375,7 @@ def _optimize_sparse_layout_device_csr(
     var second = ctx.enqueue_create_buffer[DType.float32](n_init)
     var out = _umap_epochs_download(
         ctx, g.first, second, g.offsets, g.tails, g.weights, n_init, n_samples, n_components,
-        n_epochs, learning_rate, negative_rate, neg2ab, rep2b, a, b, seed,
+        n_epochs, learning_rate, negative_rate, neg2ab, rep2b, a, b, seed, there,
     )
     _ = second^
     _ = g^
@@ -1376,6 +1397,7 @@ def optimize_sparse_layout_identical_device(
     a: Float32,
     b: Float32,
     seed: UInt64,
+    there: Int = 0,
 ) raises -> List[Float32]:
     """CSR adapter: the caller has checked its scalars; this validates the
     graph (`validate_sparse_weights`'s refusals) and the initial embedding,
@@ -1385,7 +1407,7 @@ def optimize_sparse_layout_identical_device(
     return _optimize_sparse_layout_device_csr(
         ctx, initial_embedding, offsets, indices, values, n_samples,
         n_components, n_epochs, initial_learning_rate, negative_sample_rate,
-        repulsion_strength, a, b, seed,
+        repulsion_strength, a, b, seed, there,
     )
 
 

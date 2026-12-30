@@ -120,7 +120,10 @@ from core.c_array_block import CArrayBlock, C_LAYOUT_SPARSE
 from core.fn_entry_kit import fn_lent
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAMES, MEMBER_OP_INVERSE_TRANSFORM
 from core.member_convert import member_convert
+from core.member_abi import MEMBER_OP_PREDICT  # lane w1132d: `_method`
+from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_FORECAST_X
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
+from core.device_array_rule import member_array_lent_method  # lane w1143: `member_call`, `member_reads_device`
 from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
     SCHEMA_OUTPUT_RESULT, SCHEMA_ROLE_CLASS_CODES,
@@ -177,6 +180,8 @@ comptime _KIND_STATE = 3
 comptime _STRIDED = 2048
 comptime _STRIDED_WORDS = 22
 comptime _CALL_NOTICES = 2305843009213693952
+#: capi/capi_abi.mojo CAPI_CALL_ANSWERS_THERE (restated, as the words above): an answer that stays on the device
+comptime _CALL_ANSWERS_THERE = 288230376151711744
 #: the first dtype word that says how an array is described (core/member_host_door.mojo MEMBER_LAYOUT_*), not its elements
 comptime _LAYOUTS = 256
 
@@ -335,6 +340,8 @@ struct MemberHeld(Copyable, Movable):
     #: lane w1009: the state is an object of the caller's own itself (module note THE CALLER'S OWN OBJECT): no record
     #: ever owns it, whichever method changed it last
     var borrowed: Bool
+    #: lane w1132d: the session keeps device answers (autograd/function_lend.mojo `fn_lends`), said by it before the call
+    var answers_there: Bool
     #: the entry of the record's outputs that is the state (-1: this call answers none)
     var entry: Int
     #: the record whose state this call was given (-1: none, or a state made for this call), and which of the states
@@ -377,6 +384,7 @@ struct MemberHeld(Copyable, Movable):
         self.shared = False
         self.on_gpu = False
         self.borrowed = False
+        self.answers_there = False
         self.entry = -1
         self.source = -1
         self.part = -1
@@ -1398,7 +1406,8 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         if dtype == FN_LAYOUT_TABLE and key != "X":
             laid.append(_table_numbers(name, key, address, rows, Int(extents[1]), dtype))
             address = Int(laid[len(laid) - 1].unsafe_ptr())
-        if (target.in_block and dtype < _LAYOUTS and (key == "y" or (key == "X" and dtype != RESULT_DTYPE_TEXT))):
+        if (target.in_block and (dtype < _LAYOUTS or member_array_lent_method(held.family, target.flags - 1))
+                and (key == "y" or (key == "X" and dtype != RESULT_DTYPE_TEXT))):
             # (an array of the method's block, as core/verify_run.mojo's own caller gives it)
             rest.keys.append(key.copy())
             rest.lend(address, dtype, rank, block.shapes[k])
@@ -1486,11 +1495,13 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
 
 def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Int:
     """What the call reads on the device, 1 its X, 2 a fit's y beside it, 4 the parts of a sparse keyword array of a fit
-    (float32 values, int32 indices and pointers; lane w1090): the state's own answer for the
+    (float32 values, int32 indices and pointers; lane w1090), and the higher bits capi/mojolearn_core_capi.mojo
+    `_member_reads_inside` lists: the state's own answer for the
     method's operation. A fit and a partial_fit are asked as the other methods are; every other method that changes its
     state reads X on the host."""
     if (target.kind != MEMBER_METHOD or not held.on_gpu
-            or (target.changes and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT)):
+            or (target.changes and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT
+                and not member_array_lent_method(held.family, target.flags - 1))):  # (lane w1143: 64, its block's arrays)
         return 0
     return verify_c_member_reads(held.family, held.state, target.op, target.flags - 1)
 
@@ -1498,10 +1509,16 @@ def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Int:
 def _method(target: MemberTarget, keys: List[String], values: List[SchemaValue], g: _Given, rest: CArrayBlock,
             mut scalars: List[Float64], mut held: MemberHeld) raises -> Int:
     var noticed = False
+    # (lane w1132d) a prediction given no X, a forecaster's: nothing it is lent says that this session keeps its answer there,
+    # so the call says it. The families whose predictions take none alone; two or three compares a call
+    var there = (held.answers_there and g.x == 0 and held.on_gpu and target.op == MEMBER_OP_PREDICT
+                 # (lane w1142: ExponentialSmoothing's too; its family's other kinds have no bit for it and answer as before)
+                 and (held.family == MEMBER_FAMILY_FORECAST or held.family == MEMBER_FAMILY_FORECAST_SEQ
+                      or held.family == MEMBER_FAMILY_FORECAST_X))
+    var flags = target.flags | _CALL_NOTICES | (_CALL_ANSWERS_THERE if there else 0)
     var handle = verify_c_call_noticed(held.family, held.state, target.op, g.x, g.rows, g.cols, g.x_dtype, g.y, g.y_rows,
                                        g.y_cols, g.y_dtype, g.w, g.w_len, g.w_dtype, keys, values, rest.keys, rest.datas,
-                                       rest.ranks, rest.shapes, rest.dtypes, 0, 0, 0, 0, target.flags | _CALL_NOTICES,
-                                       Int(scalars.unsafe_ptr()), noticed)
+                                       rest.ranks, rest.shapes, rest.dtypes, 0, 0, 0, 0, flags, Int(scalars.unsafe_ptr()), noticed)
     _ = len(scalars)  # written through its address during the call (AGENTS.md part 6)
     if noticed:
         verify_c_notices(held.family, held.state, held.texts, held.categories)

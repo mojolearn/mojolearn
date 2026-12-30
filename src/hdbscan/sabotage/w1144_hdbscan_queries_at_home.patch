@@ -1,0 +1,10 @@
+diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -1712,5 +1712,5 @@
+     ref o = held[].options
+     if len(o) >= HDBSCAN_MEMBER_WORDS_C:
+-        bits |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_DST_CODES
++        pass  # SABOTAGE w1144-hdbscan-queries-at-home: membership_vector says it reads its points on the host
+     if o[7] == 0.0 or len(o) >= HDBSCAN_MEMBER_WORDS_C:
+         bits |= MEMBER_DEVICE_X_FIT

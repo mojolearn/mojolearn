@@ -55,6 +55,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.device_pool import pool_give, pool_take
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.device_scan import NONFINITE_NONE, SCAN_BLOCKS, SCAN_TPB, _scan_blocks, negative_partial_kernel
 from x_neighbors.device_ops import BLOCK, _grid, skew_transform_kernel, skew_weights_kernel, unary_kernel, xn_ctx
 from x_neighbors.items import FP, U_LOG
@@ -274,11 +275,9 @@ def kfeat_schi2_transform(
     var nz = n * nc
     if nx > 2147483647 or nz > 2147483647:
         raise Error("x_neighbors_kfeat_schi2_transform: more than 2^31 - 1 cells")
-    var xp = FP(unsafe_from_address=x_addr)
     var wzp = FP(unsafe_from_address=wz_addr)
     var wop = FP(unsafe_from_address=w_out)
     var offp = FP(unsafe_from_address=off_addr)
-    var outp = FP(unsafe_from_address=out_addr)
     var skew = Float32(skewedness)
     var ctx = xn_ctx()
     var dx = pool_take["MojolearnXNeighborsKfeatSkewTXV3"](ctx, nx)
@@ -286,7 +285,7 @@ def kfeat_schi2_transform(
     var dw = pool_take["MojolearnXNeighborsKfeatSkewWV3"](ctx, nw)
     var doff = pool_take["MojolearnXNeighborsKfeatSkewTOV3"](ctx, nc)
     var dres = pool_take["MojolearnXNeighborsKfeatSkewTRV3"](ctx, nz)
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=xp)
+    fold_x_fill(ctx, dx, x_addr, nx)  # (host rows, or a hand-off slot's word; the result below likewise: lane w1144)
     # main's `_unary(X, _U_LOG, 1.0, skewedness)`: log(1 * x + skewedness)
     ctx.enqueue_function[unary_kernel](
         dx.unsafe_ptr(), dl.unsafe_ptr(), Int64(nx), Int64(U_LOG), Float32(1.0), skew,
@@ -305,8 +304,7 @@ def kfeat_schi2_transform(
             dl.unsafe_ptr(), dw.unsafe_ptr(), doff.unsafe_ptr(), dres.unsafe_ptr(), Int64(n), Int64(d), Int64(nc),
             grid_dim=_grid(nz), block_dim=(BLOCK if nz > 1 else 1),
         )
-        ctx.enqueue_copy(dst_ptr=outp, src_buf=dres)
-        ctx.synchronize()
+        fold_x_emit(ctx, dres, out_addr, nz)  # (waits)
         pool_give["MojolearnXNeighborsKfeatSkewZV3"](dz^)
     else:
         ctx.enqueue_copy(dst_buf=dw, src_ptr=wzp)
@@ -315,8 +313,7 @@ def kfeat_schi2_transform(
             dl.unsafe_ptr(), dw.unsafe_ptr(), doff.unsafe_ptr(), dres.unsafe_ptr(), Int64(n), Int64(d), Int64(nc),
             grid_dim=_grid(nz), block_dim=(BLOCK if nz > 1 else 1),
         )
-        ctx.enqueue_copy(dst_ptr=outp, src_buf=dres)
-        ctx.synchronize()
+        fold_x_emit(ctx, dres, out_addr, nz)  # (waits)
     pool_give["MojolearnXNeighborsKfeatSkewTXV3"](dx^)
     pool_give["MojolearnXNeighborsKfeatSkewTLV3"](dl^)
     pool_give["MojolearnXNeighborsKfeatSkewWV3"](dw^)
