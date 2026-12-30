@@ -585,17 +585,25 @@ def device_distance_weights(
     mut d_w: DeviceBuffer[DType.float32],
     n_queries: Int,
     k: Int,
+    dist_there: Int = 0,
 ) raises:
     """KNN_IDN_DEVICE_WEIGHTS: `host_distance_weights` over the n_queries x k
     sorted distances at `dist_ptr`, written to `d_w` on the device. One
-    upload, one launch, one 4-byte flag read (the rule's two refusals)."""
+    upload, one launch, one 4-byte flag read (the rule's two refusals).
+    `dist_there` (lane w1139), when not 0, is the DEVICE address on `ctx` of
+    the same distances: read where they lie, no upload, `dist_ptr` not read."""
     if n_queries <= 0 or k <= 0:
         raise Error(
             "knn weights='distance': n_queries and k must be positive, got "
             + String(n_queries) + ", " + String(k)
         )
-    var d_dist = ctx.enqueue_create_buffer[DType.float32](n_queries * k)
-    ctx.enqueue_copy(dst_buf=d_dist, src_ptr=dist_ptr)
+    var d_dist: DeviceBuffer[DType.float32]
+    if dist_there != 0:
+        d_dist = DeviceBuffer[DType.float32](
+            ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dist_there), n_queries * k, owning=False)
+    else:
+        d_dist = ctx.enqueue_create_buffer[DType.float32](n_queries * k)
+        ctx.enqueue_copy(dst_buf=d_dist, src_ptr=dist_ptr)
     var d_flag = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(d_flag, Int32(0))
     ctx.enqueue_function[distance_weights_kernel](

@@ -33,7 +33,7 @@ this registry like any other: a resident index of the part's rows, on the
 part's device, whose ids are the whole index's.
 """
 
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceContext
 from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.memory import unsafe_memcpy
@@ -79,30 +79,6 @@ struct ResidentIvfFlat(Movable):
         self.device = Int(ctx.id())
 
 
-struct IvfPartsRoom(Movable):
-    """The room of ONE search over an index's parts, on the device that merges them: `parts` answers side by side, each
-    m x k squared distances, m x k original ids and m candidate counts. Made by the merging device, filled by each part's
-    own device in its place, read by the merge and freed on the merging device (ivf/parts_device.mojo)."""
-
-    var device: Int
-    var parts: Int
-    var m: Int
-    var k: Int
-    var dist: DeviceBuffer[DType.float32]
-    var ids: DeviceBuffer[DType.uint32]
-    var counts: DeviceBuffer[DType.int32]
-
-    def __init__(out self, ctx: DeviceContext, parts: Int, m: Int, k: Int) raises:
-        self.device = Int(ctx.id())
-        self.parts = parts
-        self.m = m
-        self.k = k
-        self.dist = ctx.enqueue_create_buffer[DType.float32](parts * m * k)
-        self.ids = ctx.enqueue_create_buffer[DType.uint32](parts * m * k)
-        self.counts = ctx.enqueue_create_buffer[DType.int32](parts * m)
-        ctx.synchronize()  # the memory exists before another device's queue writes it
-
-
 struct IvfFlatRegistry(Defaultable, Movable):
     # THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo): before, the GIL and then the core's
     # process lock guarded this Dict. Now its own lock, held for ONE dictionary step (insert, pop, or the copy of a
@@ -110,19 +86,16 @@ struct IvfFlatRegistry(Defaultable, Movable):
     # ArcPointer copy: a release on another thread drops only the registry's reference).
     var lock: RegistryLock
     var entries: Dict[Int, ArcPointer[ResidentIvfFlat]]
-    # the rooms of the running searches over several devices, under the same lock and numbers
-    var rooms: Dict[Int, ArcPointer[IvfPartsRoom]]
     var next_id: Int
 
     def __init__(out self):
         self.lock = RegistryLock()
         self.entries = Dict[Int, ArcPointer[ResidentIvfFlat]]()
-        self.rooms = Dict[Int, ArcPointer[IvfPartsRoom]]()
         self.next_id = 1
 
 
 # V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together. V3 (lane w1139): an entry
-# holds its device's number in place of the partial-storage flag, and the registry the rooms.
+# holds its device's number in place of the partial-storage flag.
 comptime IVF_FLAT_REGISTRY = SharedSlot[IvfFlatRegistry, ( "MojolearnIvfFlatResidentIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnIvfFlatResidentFastV3" ), 3]
 
 
@@ -139,42 +112,6 @@ def _ivf_insert(var entry: ResidentIvfFlat) raises -> Int:
     state[].entries[handle] = lease^
     hold.give()
     return handle
-
-
-def ivf_room_open(ctx: DeviceContext, parts: Int, m: Int, k: Int) raises -> Int:
-    """A room for one search over `parts` parts, on `ctx`'s device; its number (`ivf_room_close` frees it)."""
-    var lease = ArcPointer[IvfPartsRoom](IvfPartsRoom(ctx, parts, m, k))
-    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
-    var hold = RegistryHold(state[].lock.at())
-    var room = state[].next_id
-    state[].next_id += 1
-    state[].rooms[room] = lease^
-    hold.give()
-    return room
-
-
-def ivf_room_lease(room: Int) raises -> ArcPointer[IvfPartsRoom]:
-    """One locked step: a counted copy of `room`'s entry."""
-    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
-    var hold = RegistryHold(state[].lock.at())
-    if room not in state[].rooms:
-        hold.give()
-        raise Error("unknown or closed room of an IVF-Flat search over several devices")
-    var lease = state[].rooms[room].copy()
-    hold.give()
-    return lease^
-
-
-def ivf_room_close(room: Int) raises:
-    """Free a room, on the thread and device that opened it, after every part's call has returned."""
-    var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
-    var hold = RegistryHold(state[].lock.at())
-    if room not in state[].rooms:
-        hold.give()
-        raise Error("unknown or closed room of an IVF-Flat search over several devices")
-    var closed = state[].rooms.pop(room)
-    hold.give()
-    _ = closed^  # the device frees run here, after the registry step
 
 
 def ivf_resident_lease(handle: Int) raises -> ArcPointer[ResidentIvfFlat]:

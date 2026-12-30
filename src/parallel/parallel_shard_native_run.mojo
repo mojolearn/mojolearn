@@ -71,13 +71,6 @@ def reference_block_k(k: Int, start: Int, stop: Int) -> Int:
     return min(k, stop - start)
 
 
-def reference_merge_admit(status: Int) raises:
-    if status == 1:
-        raise Error("RuntimeError: reference worker returned an invalid neighbor index")
-    if status == 2:
-        raise Error("RuntimeError: reference shards returned too few neighbors")
-
-
 # ------------------------------------------------------------ distributed IVF
 def ivf_parts_count(devices: Int, rows: Int) -> Int:
     """Stored shards of a distributed index: one per device, never more than rows."""

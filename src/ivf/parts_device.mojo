@@ -30,9 +30,10 @@ to device, staged through pinned memory between two AMD devices only (its note).
 
 COST. Per fit and device list: the admission (an index in host memory only) and one preparation a part. Per search: one
 upload of the queries a part, the part's search, three copies a part, one merge launch of parts x m x k threads (each
-log2 k steps a part), one launch over the queries, one root launch, one download."""
+log2 k steps a part), one launch over the queries, one root launch, one download.
+
+THE ROOM AND THE MERGE are neighbors/parts_merge_device.mojo's, which the k-NN estimators' blocks of fitted rows use too."""
 from std.atomic import Atomic
-from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.accelerator_target import TARGET_HAS_AMD_GPU
@@ -41,7 +42,6 @@ from core.hostptr import f32_ptr, i32_ptr, read_f32, u32_ptr
 from core.launch_words import launch_tid
 from core.multi_gpu import transfer_bytes
 from core.neural_context import process_ctx
-from core.segmented_sort import float_to_sortable
 from ivf.impl.neighbors.ivf_common import (
     IVF_OUT_OF_BOUNDS_RECORD, ivf_out_of_bounds_distance, postprocess_distances_is_identity,
 )
@@ -50,14 +50,15 @@ from ivf.impl.neighbors.ivf_flat.ivf_flat_build import IvfFlatBuildDevice, uploa
 from ivf.impl.neighbors.ivf_flat.ivf_flat_index import IvfFlatIndex, IvfFlatSearchParams, ivf_validate_data
 from ivf.impl.neighbors.ivf_flat.ivf_flat_search import ivf_flat_search_cells, ivf_sqrt_device
 from ivf.ivf_entry_table import ivf_part_start
-from ivf.ivf_index_arrays_run import ivf_arrays_check_cells, ivf_index_extent_words, ivf_search_extent_words
+from ivf.ivf_index_arrays_run import ivf_index_extent_words, ivf_search_extent_words
 from ivf.resident import (
-    IVF_DEVCTX_SLOT, ivf_resident_check, ivf_resident_lease, ivf_resident_register_built, ivf_room_close,
-    ivf_room_lease, ivf_room_open,
+    IVF_DEVCTX_SLOT, ivf_resident_check, ivf_resident_lease, ivf_resident_register_built,
+)
+from neighbors.parts_merge_device import (
+    PARTS_NO_ROW, parts_merged, parts_placed, parts_room_close, parts_room_lease, parts_room_open,
 )
 
 comptime _TPB = 256
-comptime _F32 = MutPointer[Float32, MutAnyOrigin]
 comptime _I32 = MutPointer[Int32, MutAnyOrigin]
 comptime _U32 = MutPointer[UInt32, MutAnyOrigin]
 #: cells one finiteness scan indexes (its flat index is an int32)
@@ -303,27 +304,14 @@ def ivf_parts_room_run(parts: Int, m: Int, k: Int) raises -> Int:
     """The room of a search of `m` queries and `k` neighbors over `parts` parts, on the calling thread's device (the one
     that merges); its number."""
     ivf_search_extent_words(m, k, 1)
-    if parts < 1 or m < 1 or k < 1:
+    if m < 1 or k < 1:
         raise Error("ivf_flat search: n_queries and k must be positive, got " + String(m) + " and " + String(k))
-    ivf_arrays_check_cells(parts * m, k, String("parts * m * k"))
     var ctx = process_ctx[IVF_DEVCTX_SLOT]()
-    return ivf_room_open(ctx, parts, m, k)
+    return parts_room_open(ctx, parts, m, k)
 
 
 def ivf_parts_room_release_run(room: Int) raises:
-    ivf_room_close(room)
-
-
-def _placed[D: DType](
-    ctx: DeviceContext, room_ctx: DeviceContext, mut made: DeviceBuffer[D], mut room: DeviceBuffer[D], first: Int,
-    count: Int, cross: Bool,
-) raises:
-    """`made`'s `count` words copied to the room's words from `first`: the part's own place, no other part writes it."""
-    var place = DeviceBuffer[D](
-        room_ctx, room.unsafe_ptr().unsafe_offset(first).unsafe_origin_cast[MutAnyOrigin](), count, owning=False)
-    transfer_bytes[D](ctx, room_ctx, made, place, count, cross)
-    room_ctx.synchronize()
-    _ = place^
+    parts_room_close(room)
 
 
 def ivf_part_search_run(
@@ -333,7 +321,7 @@ def ivf_part_search_run(
     `room`. Returns the words of the answer that passed through host memory: 0, but between two AMD devices, whose copies
     are staged (core/multi_gpu.mojo `transfer_bytes`)."""
     ivf_resident_check(handle, n, dim, n_lists, metric)
-    var held = ivf_room_lease(room)
+    var held = parts_room_lease(room)
     ref place = held[]
     if part < 0 or part >= place.parts:
         raise Error("ivf_flat: part " + String(part) + " of a search over " + String(place.parts))
@@ -353,9 +341,9 @@ def ivf_part_search_run(
     _ = dq^
     var cross = place.device != Int(ctx.id())
     var room_ctx = driver_process_ctx[IVF_DEVCTX_SLOT](place.device)
-    _placed(ctx, room_ctx, cells.dist, place.dist, part * m * k, m * k, cross)
-    _placed(ctx, room_ctx, cells.ids, place.ids, part * m * k, m * k, cross)
-    _placed(ctx, room_ctx, cells.counts, place.counts, part * m, m, cross)
+    parts_placed(ctx, room_ctx, cells.dist, place.dist, part * m * k, m * k, cross)
+    parts_placed(ctx, room_ctx, cells.ids, place.ids, part * m * k, m * k, cross)
+    parts_placed(ctx, room_ctx, cells.counts, place.counts, part * m, m, cross)
     _ = cells^  # past the waits of the copies that read them
     _ = held^
     comptime if TARGET_HAS_AMD_GPU:
@@ -365,63 +353,6 @@ def ivf_part_search_run(
 
 
 # ---------------------------------------------------------------- the merge
-
-
-@always_inline
-def _real_cells(ids: _U32, counts: _I32, row: Int, k: Int) -> Int:
-    """The real cells of one part's row (`row`: part * m + query): min(k, its count), less any the scan left empty (they
-    lie at the end of the row, with the id IVF_OUT_OF_BOUNDS_RECORD)."""
-    var c = Int(counts.unsafe_load(row))
-    if c > k:
-        c = k
-    while c > 0 and ids.unsafe_load(row * k + c - 1) == IVF_OUT_OF_BOUNDS_RECORD:
-        c -= 1
-    return c
-
-
-def _parts_merge_kernel(
-    dist: _F32, ids: _U32, counts: _I32, parts_in: Int32, m_in: Int32, k_in: Int32, out_dist: _F32, out_ids: _U32,
-):
-    """One thread per candidate cell (part s, query q, rank j in the part's row): its place in the merged row is j plus,
-    for every other part, how many of that part's cells of q come before it, a binary search in a row that ascends by the
-    same key. THE KEY, on every vendor: (the squared distance's sortable bits, the original id), an equal pair (which no
-    index holds) by part. The key is total, so the places 0 .. k - 1 are each written by exactly one thread, or by none
-    where the parts hold fewer than k (the short-fill is there already). Integer compares only."""
-    var c = launch_tid()
-    var parts = Int(parts_in)
-    var m = Int(m_in)
-    var k = Int(k_in)
-    if c >= parts * m * k:
-        return
-    var row = c // k
-    var j = c - row * k
-    if j >= _real_cells(ids, counts, row, k):
-        return
-    var s = row // m
-    var q = row - s * m
-    var d = dist.unsafe_load(c)
-    var key = float_to_sortable(bitcast[DType.uint32](d))
-    var id = ids.unsafe_load(c)
-    var place = j
-    for t in range(parts):
-        if t == s:
-            continue
-        var other = t * m + q
-        var lo = 0
-        var hi = _real_cells(ids, counts, other, k)
-        while lo < hi:
-            var mid = (lo + hi) // 2
-            var their_key = float_to_sortable(bitcast[DType.uint32](dist.unsafe_load(other * k + mid)))
-            var their_id = ids.unsafe_load(other * k + mid)
-            if their_key < key or (their_key == key and (their_id < id or (their_id == id and t < s))):
-                lo = mid + 1
-            else:
-                hi = mid
-        place += lo
-        if place >= k:
-            return
-    out_dist.unsafe_store(q * k + place, d)
-    out_ids.unsafe_store(q * k + place, id)
 
 
 def _parts_counts_kernel(counts: _I32, parts_in: Int32, m_in: Int32, out_counts: _I32):
@@ -441,23 +372,16 @@ def ivf_parts_merge_run(room: Int, metric: Int, distances: Int, ids: Int, candid
     candidates) and m candidate counts."""
     var rooted = not postprocess_distances_is_identity(metric)
     var ctx = process_ctx[IVF_DEVCTX_SLOT]()
-    var held = ivf_room_lease(room)
+    # the merge writes PARTS_NO_ROW past a query's candidates and reads it in a part's short row: the scan's own word
+    comptime assert PARTS_NO_ROW == IVF_OUT_OF_BOUNDS_RECORD, "one word for a place that holds no row"
+    var held = parts_room_lease(room)
     ref place = held[]
-    if place.device != Int(ctx.id()):
-        raise Error("ivf_flat: the parts are merged on device " + String(place.device) + ", where their answers lie")
     var m = place.m
     var k = place.k
-    var cells = place.parts * m * k
     var od = ctx.enqueue_create_buffer[DType.float32](m * k)
     var oi = ctx.enqueue_create_buffer[DType.uint32](m * k)
     var oc = ctx.enqueue_create_buffer[DType.int32](m)
-    ctx.enqueue_memset(od, ivf_out_of_bounds_distance())
-    ctx.enqueue_memset(oi, IVF_OUT_OF_BOUNDS_RECORD)
-    ctx.enqueue_function[_parts_merge_kernel](
-        place.dist.unsafe_ptr(), place.ids.unsafe_ptr(), place.counts.unsafe_ptr(),
-        Int32(place.parts), Int32(m), Int32(k), od.unsafe_ptr(), oi.unsafe_ptr(),
-        grid_dim=_blocks(cells), block_dim=_TPB,
-    )
+    parts_merged(ctx, place, od, oi, ivf_out_of_bounds_distance())
     ctx.enqueue_function[_parts_counts_kernel](
         place.counts.unsafe_ptr(), Int32(place.parts), Int32(m), oc.unsafe_ptr(), grid_dim=_blocks(m), block_dim=_TPB,
     )

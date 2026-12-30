@@ -148,7 +148,36 @@ comptime NB_OP_METRIC_SPACE = 18
 # (cluster/neighbors_member.mojo `_most_frequent_there`). The device column only: codes on the host are counted there
 # (neighbors/radius_vote.mojo `rn_most_frequent_code`).
 comptime NB_OP_CODE_COUNTS = 19
-comptime NB_OPERATION_COUNT = 20
+# A SEARCH WITH THE FITTED ROWS SPLIT OVER SEVERAL DEVICES (lane w1139; bodies neighbors/shard_room_device.mojo; the driver
+# binds each call's device to its thread). The device column only.
+#   ROOM_OPEN          a: (none)
+#                      p: parts, n_queries, k       -> the room's number, on the calling thread's device
+#   ROOM_CLOSE         a: (none)
+#                      p: room                      -> 0
+#   SEARCH_ROOM        a: index, queries, finite status word (int32; 0 = none)
+#                      p: handle, n_index, n_queries, n_features, k, query_tile, metric, room, part, the first of these
+#                         queries in the room, the fitted row the part's row 0 is
+#                      f: metric_arg                -> words of the answer that passed through host memory
+#   ROOM_SLOTS         a: distances, ids: the two hand-off slots' words (negative) a fingerprint search answered in
+#                      p: n_queries, k, room, part, the first query, the part's first fitted row
+#                      f: (none)                    -> as SEARCH_ROOM
+#   ROOM_MERGE         a: distances (float32 [nq * k]; 0 = none), ids (uint32 [nq * k]; 0 = none); both 0: the merged
+#                         neighbours stay in the room for a vote
+#                      p: room, metric
+#   ROOM_CLASSIFY      a: y, labels, proba, uniq
+#                      p: room, n_index, n_outputs, weights, want_proba, n_classes...
+#   ROOM_REGRESS       a: y, out
+#                      p: room, n_index, n_outputs, weights
+comptime NB_OP_ROOM_OPEN = 20
+comptime NB_OP_ROOM_CLOSE = 21
+comptime NB_OP_SEARCH_ROOM = 22
+comptime NB_OP_ROOM_SLOTS = 23
+comptime NB_OP_ROOM_MERGE = 24
+comptime NB_OP_ROOM_CLASSIFY = 25
+comptime NB_OP_ROOM_REGRESS = 26
+comptime NB_OPERATION_COUNT = 27
+#: The fixed p words before the room vote's class counts.
+comptime NB_ROOM_CLASSIFY_FIXED = 5
 #: The fixed p words before the radius classifier's per-output words.
 comptime NB_RADIUS_CLASSIFY_FIXED = 8
 #: The fixed p words before the classifier's class counts.
@@ -284,6 +313,37 @@ def nb_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     elif operation == NB_OP_CODE_COUNTS:
         want_a = 2
         want_p = 2
+        want_f = 0
+    elif operation == NB_OP_ROOM_OPEN:
+        # lane w1139: the room operations, after every older id
+        want_a = 0
+        want_p = 3
+        want_f = 0
+    elif operation == NB_OP_ROOM_CLOSE:
+        want_a = 0
+        want_p = 1
+        want_f = 0
+    elif operation == NB_OP_SEARCH_ROOM:
+        want_a = 3
+        want_p = 11
+        want_f = 1
+    elif operation == NB_OP_ROOM_SLOTS:
+        want_a = 2
+        want_p = 6
+        want_f = 0
+    elif operation == NB_OP_ROOM_MERGE:
+        want_a = 2
+        want_p = 2
+        want_f = 0
+    elif operation == NB_OP_ROOM_CLASSIFY:
+        want_a = 4
+        want_p = -1
+        want_f = 0
+        if np < NB_ROOM_CLASSIFY_FIXED:
+            raise Error("neighbors ops: a room's vote needs at least " + String(NB_ROOM_CLASSIFY_FIXED) + " words")
+    elif operation == NB_OP_ROOM_REGRESS:
+        want_a = 2
+        want_p = 4
         want_f = 0
     else:
         raise Error("neighbors ops: unknown operation " + String(operation))
@@ -541,6 +601,73 @@ def nb_rbc_search_call(entry: NativeDescriptorCall, index: Int, queries: Int, id
     var ints: List[Int] = [n_index, n_queries, n_features, k, metric]
     var floats: List[Float64] = [metric_arg]
     return native_descriptor_call(entry, NB_OP_RBC_SEARCH, addresses, ints, floats)
+
+
+@fieldwise_init
+struct NbRoomPlace(Copyable, Movable):
+    """Where a part's answer goes in the room of a search over several devices: the room's number, the part, the first of
+    the queries in the room, and the fitted row the part's row 0 is."""
+    var room: Int
+    var part: Int
+    var first: Int
+    var base: Int
+
+
+def nb_room_open_call(entry: NativeDescriptorCall, parts: Int, n_queries: Int, k: Int) raises -> Int:
+    var addresses = List[Int]()
+    var ints: List[Int] = [parts, n_queries, k]
+    var floats = List[Float64]()
+    return native_descriptor_call(entry, NB_OP_ROOM_OPEN, addresses, ints, floats)
+
+
+def nb_room_close_call(entry: NativeDescriptorCall, room: Int) raises:
+    var addresses = List[Int]()
+    var ints: List[Int] = [room]
+    var floats = List[Float64]()
+    _ = native_descriptor_call(entry, NB_OP_ROOM_CLOSE, addresses, ints, floats)
+
+
+def nb_search_room_call(entry: NativeDescriptorCall, handle: Int, index: Int, queries: Int, status: Int, n_index: Int,
+                        n_queries: Int, n_features: Int, k: Int, query_tile: Int, metric: Int, metric_arg: Float64,
+                        into: NbRoomPlace) raises -> Int:
+    var addresses: List[Int] = [index, queries, status]
+    var ints: List[Int] = [handle, n_index, n_queries, n_features, k, query_tile, metric, into.room, into.part,
+                           into.first, into.base]
+    var floats: List[Float64] = [metric_arg]
+    return native_descriptor_call(entry, NB_OP_SEARCH_ROOM, addresses, ints, floats)
+
+
+def nb_room_slots_call(entry: NativeDescriptorCall, distances: Int, ids: Int, n_queries: Int, k: Int,
+                       into: NbRoomPlace) raises -> Int:
+    var addresses: List[Int] = [distances, ids]
+    var ints: List[Int] = [n_queries, k, into.room, into.part, into.first, into.base]
+    var floats = List[Float64]()
+    return native_descriptor_call(entry, NB_OP_ROOM_SLOTS, addresses, ints, floats)
+
+
+def nb_room_merge_call(entry: NativeDescriptorCall, room: Int, metric: Int, distances: Int, ids: Int) raises:
+    var addresses: List[Int] = [distances, ids]
+    var ints: List[Int] = [room, metric]
+    var floats = List[Float64]()
+    _ = native_descriptor_call(entry, NB_OP_ROOM_MERGE, addresses, ints, floats)
+
+
+def nb_room_classify_call(entry: NativeDescriptorCall, room: Int, y: Int, labels: Int, proba: Int, uniq: Int,
+                          n_index: Int, want_proba: Bool, n_classes: List[Int], weights: Int) raises:
+    var addresses: List[Int] = [y, labels, proba, uniq]
+    var ints: List[Int] = [room, n_index, len(n_classes), weights, Int(want_proba)]
+    for i in range(len(n_classes)):  # small-loop(no: model outputs, one class count each): parameter list, not data
+        ints.append(n_classes[i])
+    var floats = List[Float64]()
+    _ = native_descriptor_call(entry, NB_OP_ROOM_CLASSIFY, addresses, ints, floats)
+
+
+def nb_room_regress_call(entry: NativeDescriptorCall, room: Int, y: Int, dst: Int, n_index: Int, n_outputs: Int,
+                         weights: Int) raises:
+    var addresses: List[Int] = [y, dst]
+    var ints: List[Int] = [room, n_index, n_outputs, weights]
+    var floats = List[Float64]()
+    _ = native_descriptor_call(entry, NB_OP_ROOM_REGRESS, addresses, ints, floats)
 
 
 def nb_classify_neighbors_call(entry: NativeDescriptorCall, distances: Int, ids: Int, y: Int, labels: Int,

@@ -76,6 +76,7 @@ from neighbors.estimator import (
     knn_upload_finite_status,
     knn_put_status,
 )
+from neighbors.parts_merge_device import PartPlace
 from neighbors.impl.knn.knn import KnnVoteCache
 from neighbors.impl.detail.knn_brute_force import (
     KNN_METHOD_AUTO,
@@ -558,10 +559,13 @@ def knn_index_search(
     metric_arg: Float32 = Float32(2.0),
     negate_products: Bool = False,
     status_addr: Int = 0,
+    into: Optional[PartPlace] = None,
 ) raises -> Int:
     """`knn_search_resident` over the handle's index and context. The shape
     the caller names must be the shape that was uploaded; `index_ptr` is
-    the same bytes on the host, read for the refusals only."""
+    the same bytes on the host, read for the refusals only. `into`: the
+    answer goes to a part's place in a room, not to the two host arrays
+    (`_knn_search_on_device_index`)."""
     var state = _registry()
     var view = _knn_resident_view(handle, n_index, n_features, "knn_search_resident")
     var cache = _locked_take_cache(state, handle)
@@ -570,7 +574,7 @@ def knn_index_search(
         n_features, k, out_dist_ptr, out_idx_ptr, return_sqrt,
         requested_query_tile, knn_method, metric, metric_arg,
         MutPointer(to=cache).unsafe_origin_cast[MutAnyOrigin](),
-        negate_products, status_addr, index_zero_row=view.zero_row,
+        negate_products, status_addr, index_zero_row=view.zero_row, into=into,
     )
     _locked_put_cache(state, handle, view.serial, cache^)
     _ = view^
