@@ -791,8 +791,10 @@ def test_catboost_one_hot_tree_shap() raises:
           phi_c = (10 - 7) / 2 + (4 - 2) / 2 = 2.5, phi_x = (2 - 7) / 2 + (4 - 10) / 2 = -5.5.
       row (x 1, category 3):  v{c} = (0 + 8) / 2 = 4, v{x} = (8 + 16) / 2 = 12, f = 8;
           phi_c = (4 - 7) / 2 + (8 - 12) / 2 = -3.5, phi_x = (12 - 7) / 2 + (8 - 4) / 2 = 4.5.
-    All terms are dyadic, so the float32 values are exact. The interaction values of such a model are refused by
-    name; a category that is not an exact integer is refused before the output is written."""
+    The interaction of c and x is half of f - v{c} - v{x} + E f, on each side of the diagonal: (4 - 10 - 2 + 7) / 2 = -0.5
+    and (8 - 4 - 12 + 7) / 2 = -0.5; the diagonal is phi less it: x -5 and 5, c 3 and -3; the corner is E f.
+    All terms are dyadic, so the float32 values are exact. A category that is not an exact integer is refused before the
+    output is written."""
     var token = String("7")
     var hash = Int32(UInt32(category_key_text(Int(token.unsafe_ptr()), token.byte_length())))
     _ = token^  # read through its address by the hash: named after it
@@ -811,15 +813,12 @@ def test_catboost_one_hot_tree_shap() raises:
         _same(_run(h, x, 2, 2, IMP_KIND_MARGIN, 0, 1, 1), margins, "one-hot model margins")
         var want: List[Float32] = [-5.5, 2.5, 7.0, 4.5, -3.5, 7.0]
         _same(import_shap_contribs_of(h, x, 2, 2, 1), want, "one-hot TreeSHAP contributions")
-        var refused = False
-        try:
-            _ = import_shap_contribs_of(h, x, 2, 2, 1, inter=True)
-        except e:
-            refused = "interaction" in String(e)
-        require(refused, "interaction values over a one-hot split are refused by name")
+        var pairs: List[Float32] = [-5.0, -0.5, 0.0, -0.5, 3.0, 0.0, 0.0, 0.0, 7.0,
+                                    5.0, -0.5, 0.0, -0.5, -3.0, 0.0, 0.0, 0.0, 7.0]
+        _same(import_shap_contribs_of(h, x, 2, 2, 1, inter=True), pairs, "one-hot TreeSHAP interactions")
         var bad: List[Float32] = [0.0, 7.0, 1.0, 3.5]
         var out = List[Float32](length=6, fill=-777.0)
-        refused = False
+        var refused = False
         try:
             _ = import_shap_contribs_of(h, bad, 2, 2, 1, into=Int(out.unsafe_ptr()))
         except e:

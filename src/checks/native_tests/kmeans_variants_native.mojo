@@ -145,8 +145,8 @@ def bisect_case(driver: KMeansVariantsDriver, random_init: Bool) raises:
     require(output.storage[0].inertia == 1, "four deviations of magnitude one half")
     require(len(output.storage[0].tree_centers) == 3 and len(output.storage[0].tree_nodes) == 9,
             "one split owns root plus two leaves")
-    require(output.storage[0].tree_centers[0] == 0 and output.storage[0].tree_nodes[2] == -1,
-            "existing centered-tree root placeholder and non-leaf label")
+    require(output.storage[0].tree_centers[0] == 5.5 and output.storage[0].tree_nodes[2] == -1,
+            "the root's center is the data's mean, 22 / 4, and it is no leaf")
     var predicted = VariantsResultSlot()
     driver.bisect_predict(BisectPredictRequest(span(x), span(output.storage[0].tree_centers),
         VariantsSpan(Int(output.storage[0].tree_nodes.unsafe_ptr()), len(output.storage[0].tree_nodes)),

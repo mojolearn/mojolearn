@@ -524,6 +524,23 @@ static int64_t attr_i64(const char *est, int64_t state, const char *name) {
     return v;
 }
 
+/* a fitted attribute that is one state (Isomap's nbrs_ and kernel_pca_, KernelDensity's tree_, an imputer's indicator_):
+ * mojolearn_estimator_attribute just refused it, naming mojolearn_estimator_result, which hands a new state (0 of family
+ * -1 for None), freed here. Answers 0 when the refusal was another one. */
+static int state_attribute(int64_t state, const char *name) {
+    if (strstr(last_error(), "is a RESULT: read it with mojolearn_estimator_result") == NULL) return 0;
+    int64_t result = 0, held = -1, family = -2, r = 0, c = 0, t = -1;
+    OK(mojolearn_estimator_result(state, name, &result));
+    if (result == 0) return 1;
+    OK(mojolearn_result_get(result, name, &held, (int64_t)sizeof held, MOJOLEARN_DTYPE_I64, &r, &c, &t));
+    OK(mojolearn_result_get(result, "family", &family, (int64_t)sizeof family, MOJOLEARN_DTYPE_I64, &r, &c, &t));
+    OK(mojolearn_result_free(result));
+    CHECK((held > 0 && family >= 0) || (held == 0 && family == -1), "%s: state %lld of family %lld", name, (long long)held,
+          (long long)family);
+    if (held > 0) OK(mojolearn_member_free(family, held));
+    return 1;
+}
+
 static void schema_case(void) {
     CHECK(mojolearn_core_schema_hash() == MOJOLEARN_SCHEMA_HASH, "schema hash %lld, header %lld",
           (long long)mojolearn_core_schema_hash(), (long long)MOJOLEARN_SCHEMA_HASH);
@@ -541,7 +558,8 @@ static void schema_case(void) {
     /* ABI 8 (spec C24): a method that is no query reads -1. fit_predict fits, so it changes its estimator (lane w937a) */
     CHECK(query == -1, "KMeans.fit_predict query %lld (expected -1)", (long long)query);
     CHECK(strcmp(mname, "fit_predict") == 0 && op == MOJOLEARN_OP_FIT && fo == MOJOLEARN_OP_PREDICT &&
-              in == (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_CHANGES_STATE) &&
+              /* (a sparse X is taken, made dense once, since lane w1096) */
+              in == (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_SPARSE | MOJOLEARN_INPUT_CHANGES_STATE) &&
               out == MOJOLEARN_OUTPUT_ROWS &&
               dt == MOJOLEARN_DTYPE_I32 && role == MOJOLEARN_ROLE_CLUSTER_LABELS && count == 7,
           "KMeans.fit_predict: op %lld fit_output %lld inputs %lld output %lld dtype %lld role %lld count %lld",

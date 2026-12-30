@@ -19,7 +19,7 @@ through checks/native_tests/parity_c_common.mojo.
   check_optim_refusals            the optimizer and schedule refusals in the old words (scale_fn as a Python callable
                                   and param_groups are not written: Python callable / list-of-dict forms)
   check_optim_fits                each optimizer / schedule / training word fits finite with optimizer_m_ / v_ of
-                                  params_'s size; max_grad_norm None / 0 / a value; adafactor refuses a 4-D parameter;
+                                  params_'s size; max_grad_norm None / 0 / a value; adafactor's step of a 4-D parameter;
                                   one_cycle past total_steps refused at fit; the training words survive a checkpoint
   check_train_step                train_step is fit's batch; loss_and_grads then apply_gradients is train_step;
                                   class indices; refusals; steps continue into fit; state_dict / checkpoint after
@@ -40,6 +40,7 @@ from native.parity_c_common import (
     load_model, grid, field_values, field_at, data_names, step_call, step_refusal, digest_of, attr_or_empty,
 )
 from native.parity_b_common import ResultArray
+from checks.libm_ref import sqrt  # the reference math: libm (tools/identity_math_lint.py)
 
 
 def _x(n: Int, d: Int) -> List[Float32]:
@@ -627,10 +628,27 @@ def _fits_finite(kw: Cfg, what: String) raises:
         pb_free(m)
 
 
+def _adafactor_kernel(lr: Float64) raises -> List[Float64]:
+    """The conv2d weight (2, 1, 1, 1) of conv2d -> flatten -> linear(1) after one step of Adafactor(lr=lr) on two rows of
+    ones with target 0; lr 0 leaves it as it was made."""
+    var m = seq_new(ints3(1, 3, 3))
+    try:
+        var c = kw_int("out_channels", 2)
+        c.put_int("kernel_size", 1)
+        add_ok(m, "conv2d", c)
+        add0(m, "flatten")
+        add_ok(m, "linear", kw_int("out_features",1))
+        accepted(_configure_said(m, _opt_lr("adafactor", lr)), "configure(Adafactor)")
+        fit_y(m, List[Float32](length=18, fill=Float32(1)), 2, 9, 1, List[Float32](length=2, fill=Float32(0)), 1, 1, 2, 0)
+        return field_values(state_dict(m), String("0.weight"))
+    finally:
+        pb_free(m)
+
+
 def check_optim_fits() raises:
     """test_sequential_optim2_boundary test_each_optimizer_schedule_and_training_word_fits,
     test_max_grad_norm_none_default_value_and_zero (by behaviour) and test_training_words_survive_a_checkpoint;
-    test_sequential_optim_boundary test_adafactor_admits_vector_and_matrix_parameters_only and
+    Adafactor on a 4-D parameter by hand, and test_sequential_optim_boundary
     test_one_cycle_past_total_steps_is_refused_at_fit."""
     # lane w655 (task O): the object form (each option on its object; configure's own keywords in `extra`)
     var k = _opt_lr("nadam", 0.01)
@@ -714,20 +732,16 @@ def check_optim_fits() raises:
     var lnone = _opt("lamb")
     lnone.opt_kw.put_none("max_grad_norm")
     require(_same_training(lzero, lnone), "LAMB max_grad_norm 0 and None differ")
-    # adafactor refuses a 4-D parameter
-    var af = seq_new(ints3(1, 3, 3))
-    try:
-        var c = kw_int("out_channels", 2)
-        c.put_int("kernel_size", 1)
-        add_ok(af, "conv2d", c)
-        add0(af, "flatten")
-        add_ok(af, "linear", kw_int("out_features",1))
-        accepted(_configure_said(af, _opt("adafactor")), "configure(Adafactor)")
-        refused_with(fit_y_refusal(af, List[Float32](length=18, fill=Float32(1)), 2, 9, 1,
-                                   List[Float32](length=2, fill=Float32(0)), 1),
-                     "Adafactor supports vector and matrix parameters", "adafactor on a conv2d weight")
-    finally:
-        pb_free(af)
+    # adafactor steps a 4-D parameter, its last two dimensions factored (lane w1047; refused before). A 1 x 1 kernel's
+    # factors are g^2 alone, so the first update is g / |g| = +-1 (its root mean square 1, under d) and each weight moves
+    # by exactly max(eps[1], RMS(w)) lr, RMS(w) over the whole tensor before the step (torch/optim/_adafactor.py by hand)
+    var start = _adafactor_kernel(0.0)
+    var moved = _adafactor_kernel(0.03125)
+    require(len(start) == 2 and len(moved) == 2, "the 1 x 1 kernels of two channels are not two weights")
+    var far = max(sqrt((start[0] * start[0] + start[1] * start[1]) / 2.0), 0.001) * 0.03125
+    for i in range(2):  # small-loop(2 weights)
+        require(abs(abs(moved[i] - start[i]) - far) < 1e-6, "adafactor moved conv2d weight " + String(i) + " by "
+                + String(moved[i] - start[i]) + ", not by " + String(far) + " either way")
     var oc = _opt("lamb")
     oc.schedule = String("OneCycleLR")
     oc.sched_kw.put_float("max_lr", 0.001)

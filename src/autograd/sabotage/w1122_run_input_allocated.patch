@@ -1,0 +1,12 @@
+diff --git a/autograd/program_entries.mojo b/autograd/program_entries.mojo
+--- a/autograd/program_entries.mojo
++++ b/autograd/program_entries.mojo
+@@ -122,7 +122,7 @@
+         # words are never read. The inputs take the tape's first slots, as the fixed-shape run's do.
+         for k in range(len(inputs)):  # driver-loop: over native uploads
+             var sh = inputs[k].shape
+-            var buf = s[].tape.reserve(s[].ex, max(sh.count(), 1))
++            var buf = s[].ex.alloc(max(sh.count(), 1))  # SABOTAGE w1122-run-input-allocated (lane w1122): an executor buffer a run, never given back
+             buffers.append(buf)
+             shapes.append(sh)
+             input_bytes += sh.count() * 4

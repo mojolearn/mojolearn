@@ -22,7 +22,8 @@
     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$n"}], "also": {"$m": "field:outputs#0"}},
     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.get_level"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$m"}], "also": {"$c": "field:outputs#0"}},
     {"method": "sum", "values": [{"key": "input", "ref": "$c"}], "as": "$l"},
-    {"method": "backward", "refusal": "moves along a direction the fit's objective is flat in", "values": [{"key": "loss", "ref": "$l"}]}]},
+    {"method": "backward", "refusal": "moves along a direction the fit's objective is flat in", "values": [{"key": "loss", "ref": "$l"}]},
+    {"method": "numpy", "values": [{"key": "h", "ref": "$c"}], "digest": true}]},
   {"lane": "identity.w1120.smoothing-cuml-refused", "profile": "identity",
    "note": "The same series with initialization_method='cuml': the initial state is then a decomposition of the first start_periods seasons and no parameter of the objective, so the implicit function theorem has nothing to invert and forecast's backward is refused in words.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
@@ -32,6 +33,7 @@
     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$n"}], "also": {"$m": "field:outputs#0"}},
     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.forecast"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"h\": 1}"}, {"key": "inputs", "ref": "$m"}], "also": {"$f": "field:outputs#0"}},
     {"method": "sum", "values": [{"key": "input", "ref": "$f"}], "as": "$l"},
-    {"method": "backward", "refusal": "initialization_method='cuml'", "values": [{"key": "loss", "ref": "$l"}]}]}
+    {"method": "backward", "refusal": "initialization_method='cuml'", "values": [{"key": "loss", "ref": "$l"}]},
+    {"method": "numpy", "values": [{"key": "h", "ref": "$f"}], "digest": true}]}
  ]
 }

@@ -46,7 +46,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_CAPABILITIES,
     MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM,
     MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_IGNORES_Y, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I32,
-    MEMBER_CAN_ROW_INDEX, MEMBER_GIL_FREE, MEMBER_CAN_NOTICES,
+    MEMBER_CAN_ROW_INDEX, MEMBER_FIT_OUTPUT_HELD, MEMBER_GIL_FREE, MEMBER_CAN_NOTICES,
 )
 from core.member_families import (
     MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_PREP,
@@ -285,8 +285,10 @@ def test_mds_words_and_mask() raises:
     try:
         var mask = member_call(_ref(2), MEMBER_OP_CAPABILITIES, call)
         # MEMBER_GIL_FREE: every x_decomp kind since lane lock-device (2026-12-09; lane nf-rest 2026-12-12 adds it here)
-        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_GIL_FREE),
-                "MDS kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y | GIL_FREE")
+        # MEMBER_FIT_OUTPUT_HELD: fit_transform is the fit's embedding_, which a composition hands on (830bc61055)
+        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_GIL_FREE
+                         | MEMBER_FIT_OUTPUT_HELD),
+                "MDS kind mask is not FIT | EXPORT | IMPORT | IGNORES_Y | GIL_FREE | FIT_OUTPUT_HELD")
         require((mask & MEMBER_CAN_TRANSFORM) == 0, "MDS kind mask has TRANSFORM")
         require(_raises(2, MEMBER_OP_TRANSFORM, call, "AttributeError: 'MDS' object has no attribute 'transform'"),
                 "MDS TRANSFORM was not refused in scikit-learn's words")

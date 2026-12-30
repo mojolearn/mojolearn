@@ -3480,7 +3480,12 @@ def _import_mcd(slot: _Slot, call: _Call) raises:
     if len(slot[].scalars) != 3:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted EllipticEnvelope state needs its scalars block")
     var p = Int(slot[].scalars[0])
-    if p < 1 or len(slot[].blocks[0]) != p or len(slot[].blocks[1]) != p * p:
+    if slot[].words[4] < 0.0:
+        # a raw state holds the raw estimate's blocks alone (`_fit_mcd`), one of each a run of rows
+        var runs = len(slot[].blocks[2]) // p if p > 0 else 0
+        if runs < 1 or len(slot[].blocks[2]) != runs * p or len(slot[].blocks[3]) != runs * p * p:
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted raw covariance state needs raw_location_ and raw_covariance_, of the fitted sizes")
+    elif p < 1 or len(slot[].blocks[0]) != p or len(slot[].blocks[1]) != p * p:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted EllipticEnvelope state needs location_ and _precision, of the fitted sizes")
     slot[].count = Int(slot[].scalars[1])
     slot[].features = p

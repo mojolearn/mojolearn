@@ -961,6 +961,41 @@ bodies they already have, never through a second implementation. Design and matr
   6. GitHub build, NVIDIA and AMD boxes, cross-language evidence, the one verification per vendor (about 7,600 references
      to record; about 1,030 differ from older ones and need reconciling), section G's measurements, release.
 
+### E0p. The graph planner (lane w1122, 2026-12-30; docs/ARCHITECTURE.md "Composition")
+
+What the planner does today, with file and line: `~/mojolearn-evidence/w1122/planner.md` (rows: `planner.tsv`). WRITTEN by
+lane w1122, not compiled, not run (branch lane/w1122; tests `identity.w1122.*` in
+`src/core/schema/verify_lanes.d/planner_w1122.json`, each counting waits, copies or allocations with the executor's own
+counters):
+- a program's outputs, a branch's outputs and a loop's final state come home with ONE wait (was one an output);
+- an optimized, dynamic or profiled run's inputs lie in the session's kept storage (was one zero-filled buffer an input
+  a run);
+- ONE wait a call for the arrays a session lends an estimator, after the last is lent (was one an array, and a sparse
+  array's before its parts);
+- a program's component of another session comes device to device (was a download and an upload a parameter a call);
+- what an operation declares to the planner has one home, `src/autograd/op_declared.mojo`, which the graph passes read
+  (they named operations by bare numbers); Program.inspect writes each node's family.
+
+OPEN, each with a brief the next agent task starts from (`~/mojolearn-evidence/w1122/next/<name>.md`: what it changes,
+the files, the declared properties it needs, the bits consequence, the test that decides it, what it rebuilds):
+- `fuse_linear`: matmul -> add -> activation of a captured program into the one LINEAR node (a new rewrite).
+- `constant_fold`: nodes that depend on no input run once (a new rewrite; needs `plan_cache` and an invalidation word).
+- `word_maps`: which elementwise maps may run before an expansion, beside relu (each with its own reading).
+- `memory_plan`: slot reuse inside one run from the liveness the passes already compute; a loop's state kept.
+- `plan_cache`: the optimized plan and its replay inventory kept for the program's life (rebuilt at every call today;
+  duplicate elimination is quadratic in the nodes).
+- `device_run_inputs`: a run on the caller's device arrays keeps its input copies in the kept storage (its refusal
+  tests and five fault arms move with it).
+- `sequential_plan`: Sequential.predict's per-call buffers, their zero fills and the wait before each download (needs a
+  count of waits in the activity record).
+- `read_backs`: Program.fit's end and a control VJP still wait once per array read back.
+- `metal_member_lend`: an estimator node on Apple downloads X and y where NVIDIA and AMD lend: the one planning
+  decision in `identical` that depends on the vendor (a transfer; no bit moves).
+- `chain_declared`: the chain's CSR and no-column rules and the loop's integer-state test read which class or code a
+  thing is: mask bits and `op_declared` words instead.
+- The graph passes are opt-in (`optimize=True`) and have no row in docs/apple-fast/EXPERIMENTS.md: making them the
+  default needs the measurement Andrew asks for (section G when he does).
+
 ## E1b. Block-scaled FP8 and FP4 as storage profiles (Andrew, 2026-12-26: "lets do the easy tier RIGHT NOW in this release")
 
 SWEPT 2026-12-28. DONE in the sources; compiled for the host and Metal, on the CPU in r51. WAITS: the release's GPU columns.

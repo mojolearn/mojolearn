@@ -22,12 +22,15 @@
    "refs": {"k1": 0, "k2": 1},
    "calls": [{"method": "hessian", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}]}]},
   {"lane": "identity.w1120.gp-hessian-compound-refused", "profile": "identity",
-   "note": "A CompoundKernel of an RBF and a dot product has no hessian: its answer k(X, X) is one matrix per kernel, and its theta is the kernels' one after another, so a second derivative of it is each kernel's own. Asked for, it refuses in words, and that refusal is the method's one answer (tools/ops/verify_method_coverage.py ALWAYS_REFUSES, rule T8). gaussian_process/gp_member.mojo `_spec_hessian`.",
+   "note": "A CompoundKernel of an RBF and a dot product has no hessian: its answer k(X, X) is one matrix per kernel, and its theta is the kernels' one after another, so a second derivative of it is each kernel's own. Asked for, it refuses in words, and that refusal is the method's one answer (tools/ops/verify_method_coverage.py ALWAYS_REFUSES, rule T8). gaussian_process/gp_member.mojo `_spec_hessian`. The lane's digested call is its diag, which the same kernel answers: by hand on X = [0, 2], k(x, x) is 1 for the RBF and sigma_0^2 + x . x = 1 and 5 for the dot product, laid out (n_samples_X, n_kernels).",
+   "expect": [{"values": [1.0, 1.0, 1.0, 5.0], "atol": 1e-6}],
    "estimator": "CompoundKernel", "fit": false, "construct": {},
    "make": [{"estimator": "RBF", "construct": {"length_scale": 1.0}},
             {"estimator": "DotProduct", "construct": {"sigma_0": 1.0}}],
    "refs": {"kernels": [0, 1]},
    "calls": [{"method": "hessian", "refusal": "CompoundKernel has no hessian: ask each of its kernels",
+              "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}]},
+             {"method": "diag", "digest": true,
               "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}]}]}
  ]
 }

@@ -1,0 +1,12 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7202,7 +7202,7 @@
+                 # lane w887: an estimator copies the words on its own queue (`MemberLent`), so this session's queue is
+                 # drained before the call. Lane w1122: ONCE a call, after the last array is lent (`_function_run`),
+                 # where each lent array waited (`FnLending.drain`)
+-                lent.drain = True
++                self.ex.sync()  # SABOTAGE w1122-estimator-wait-each (lane w1122): a wait at each array lent to an estimator
+             # lane w880: lent where it lies on the device, by the core's own device record
+             block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
+                                 device_lend_word(v.dtype), v.dims)

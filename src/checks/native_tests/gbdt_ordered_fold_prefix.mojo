@@ -7,29 +7,32 @@ Eight rows, two binary features, RMSE, two trees of one split, learning rate 1, 
 rows are laid out by their POSITION in the fit's learn order (`ordered_permutations`, the function both columns call),
 so the arithmetic below holds whatever the order is. `y = 10 (2 A - 1) + e`:
 
-    position   0    1    2    3     4     5      6     7
-    A          0    1    0    1     0     1      0     1
-    B          0    0    1    1     0     0      1     1
-    e          1    1   -1   -1  -4.5   3.5   -3.5   4.5
+    position   0    1    2    3    4    5    6    7
+    A          0    1    0    0    0    1    1    1
+    B          0    0    1    1    0    1    1    0
+    e          0    1    4    2   -6   -4   -3    6
+    y        -10   11   -6   -8  -16    6    7   16
 
-BY HAND. Eight rows make the folds [0,1)|[1,2), [0,2)|[2,4), [0,4)|[4,8) (prefix | scored rows). A split's score is the
-sum over the folds of (the prefix's mean on each side) x (the scored rows' sum there), over the root of the sum of
-(scored rows) x (mean)^2; the greatest is taken, the lower feature on a tie.
+BY HAND. Eight rows make the folds [0,2)|[2,5) and [0,5)|[5,8) (prefix | scored rows): CatBoost starts at one row, takes
+the row after it as a prefix's end, doubles, and again takes the row after (gbdt/methods/dynamic_boosting_folds.mojo
+`create_folds`). A split's score is the sum over the folds of (the prefix's mean on each side) x (the scored rows' sum
+there), over the root of the sum of (scored rows) x (mean)^2; the greatest is taken, and a split whose every prefix mean is
+0 is never taken (`cosine_cost`).
 
-Tree 1: A scores 758 / sqrt(602), B -101 / sqrt(85): A. The model's leaves are over all rows: -48 / 4 = -12 and 12.
+Tree 1: A's means are -10 and 11 in both folds, against sums -30 and 29: (300 + 319) / sqrt(300 + 363) = 24.0. B is
+negative: A. The model's leaves are over all rows: -40 / 4 = -10 and 40 / 4 = 10.
 
-Tree 2 reads each fold's cursor. The last fold's leaves are its prefix's means, -10 and 10, so its residuals are e; the
-two smaller folds' prefixes hold one row a side at most, so their residuals there are 0 and they score 0. A: the prefix's
-residuals 1 and -1 cancel on each side, so A scores 0. B: means 1 and -1 against sums -1 and 1: -2 / sqrt(4) = -1. A is
-taken again. The model's residuals are 3, -1, 1, -3, -2.5, 1.5, -1.5, 2.5 by position: each side of A sums to 0, so the
-second tree adds nothing and predict is -12 where A is 0 and 12 where A is 1.
+Tree 2 reads each fold's cursor, whose leaves are its prefix's means, -10 and 11 in both. The first fold's prefix is left 0
+and 0, and scores nothing. The second's is left 0, 0, 4, 2, -6: each side of A sums to 0, so A is not taken; B's means are
+-2 and 3, so B is. The model's residuals are e: B's sides sum to 1 and -1, so its leaves are 1/4 and -1/4 and predict is
+-9.75, 10.25, -10.25 and 9.75 on (A, B) = (0, 0), (1, 0), (0, 1), (1, 1).
 
-THE FAULT ARM gbdt/sabotage/w1084b_ordered_whole_fold.patch estimates a fold's leaves on the whole fold. The last fold's
-leaves are then -12 and 12 and its residuals the model's: A scores (2 x -4 - 2 x 4) = -16, with the middle fold's -2
-over sqrt(16 + 2): -4.24; B stays -1. The second tree splits on B, whose sides' means are 1/4 and -1/4: predict is
--11.75, 12.25, -12.25 and 11.75 on (A, B) = (0, 0), (1, 0), (0, 1), (1, 1).
+THE FAULT ARM gbdt/sabotage/w1084b_ordered_whole_fold.patch estimates a fold's leaves on the whole fold. The second fold's
+are then -10 and 10 and its residuals e: A's means are 0 and 1 against sums 0 and -1: -1 / sqrt(3) = -0.58; B's are -5/3
+and 3 against 6 and -7: -31 / sqrt(20.8) = -6.8. The second tree splits on A, whose sides sum to 0 over all rows: predict is
+-10 and 10.
 
-Every value is a multiple of a half and every mean exact, so the sums are exact on every column.
+Every value is whole and A's prefix sides hold four rows and one, so its means and their zero are exact on every column.
 """
 from std.sys.compile import is_defined
 from std.testing import TestSuite
@@ -43,15 +46,17 @@ comptime ROWS = 8
 
 def _prefix_only[I: GbdtImage]() raises:
     var orders = ordered_permutations(ROWS, 1, 1, UInt64(0))
-    var e: List[Float32] = [1.0, 1.0, -1.0, -1.0, -4.5, 3.5, -3.5, 4.5]
+    var side_a: List[Int] = [0, 1, 0, 0, 0, 1, 1, 1]
+    var side_b: List[Int] = [0, 0, 1, 1, 0, 1, 1, 0]
+    var e: List[Float32] = [0.0, 1.0, 4.0, 2.0, -6.0, -4.0, -3.0, 6.0]
     var x = List[Float32](length=2 * ROWS, fill=Float32(0.0))
     var y = List[Float32](length=ROWS, fill=Float32(0.0))
     var seen = 0
     for position in range(ROWS):  # small-loop(the eight rows)
         var row = Int(orders[0][position])
-        var a = position % 2
+        var a = side_a[position]
         x[row] = Float32(a)
-        x[ROWS + row] = Float32((position // 2) % 2)
+        x[ROWS + row] = Float32(side_b[position])
         y[row] = Float32(20 * a - 10) + e[position]
         seen |= 1 << row
     require(seen == (1 << ROWS) - 1, "the learn order is no permutation of the rows")
@@ -68,7 +73,7 @@ def _prefix_only[I: GbdtImage]() raises:
     var outcome = fit[I](o, GbdtInputs(x.copy(), ROWS, 2, y^))
     var got = predict(outcome.text, x, ROWS)
     for row in range(ROWS):  # small-loop(the eight rows)
-        var want = Float32(12.0) if x[row] == Float32(1.0) else Float32(-12.0)
+        var want = Float32(20.0) * x[row] - Float32(9.75) - Float32(0.5) * x[ROWS + row]
         require(abs(got[row] - want) <= Float32(1e-4),
                 "row " + String(row) + ": predict " + String(got[row]) + ", by hand " + String(want))
 

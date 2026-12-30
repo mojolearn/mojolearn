@@ -10,10 +10,11 @@ driven by name through the core (checks/native_tests/parity_b_common.mojo). Each
 expectation (a refusal's words as the core schema or member writes them, or an exact identity):
 
   check_pca_refusals             PCA(4, svd_solver='full') on 3 x 8 refused "cannot exceed min"; svd_solver='arpack'
-                                 refused naming arpack (NotImplementedError); tol=-1 refused naming its range (any other
-                                 is ignored, as scikit-learn's solvers but 'arpack' do); PCA(whiten=True) refuses a
-                                 NaN X naming NaN
-  check_truncated_svd_refusals   TruncatedSVD algorithm='arpack' refused naming arpack, tol=-1 its range
+                                 gives 'full''s two largest singular values and refuses n_components=3 of 3; tol=-1
+                                 refused naming its range (any other is ignored, as scikit-learn's solvers but 'arpack'
+                                 do); PCA(whiten=True) refuses a NaN X naming NaN
+  check_truncated_svd_refusals   TruncatedSVD algorithm='arpack' gives 'randomized''s two largest singular values and
+                                 refuses n_components=3 of 3; tol=-1 refused naming its range
   check_spectral_embedding_size  SpectralEmbedding(n_components=6) on 6 samples refused naming n_samples
   check_nmf_refusals             NMF solver='nope' and init='nope' refused naming the parameter
   check_svc_refusals             break_ties with 'ovo' refused in scikit-learn's rule; decision_function_shape='bogus'
@@ -26,7 +27,8 @@ expectation (a refusal's words as the core schema or member writes them, or an e
                                  float32) gives SVC(kernel='linear')'s decision_function bit for bit, binary and
                                  three-class
   check_tree_nonfinite_refusals  RandomForestClassifier / RandomForestRegressor / ExtraTreesRegressor /
-                                 IsolationForest refuse a NaN X naming NaN; GradientBoostingRegressor refuses an inf
+                                 IsolationForest fit and predict an X with a NaN (a missing value, as in scikit-learn)
+                                 and refuse one with an infinity; GradientBoostingRegressor refuses an inf
                                  label; ExtraTreesClassifier(class_weight='balanced') fits and predicts
 
 Light: a few rows per fixture; serial.
@@ -36,7 +38,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_free, pb_new_refusal, pb_fit, pb_fit_codes, pb_fit_refusal,
-    pb_fit_codes_refusal, pb_made_fit_refusal, pb_made_fit_codes_refusal, pb_call, pb_call_refusal, f64s,
+    pb_fit_codes_refusal, pb_attr, pb_made_fit_refusal, pb_made_fit_codes_refusal, pb_call, pb_call_refusal, f64s,
     same_values, has_words, shown,
 )
 
@@ -54,6 +56,29 @@ def _x63() -> List[Float32]:
     return x^
 
 
+def _spectrum(name: String, option: String, solver: String) raises -> List[Float64]:
+    var kw = Kw()
+    kw.put_text(option, solver)
+    kw.put_int(String("n_components"), 2)
+    kw.put_int(String("random_state"), 0)
+    var h = pb_new(name, kw)
+    try:
+        pb_fit(h, _x63(), 6, 3, List[Float32]())
+        return pb_attr(h, String("singular_values_"))
+    finally:
+        pb_free(h)
+
+
+def _same_spectrum(name: String, option: String, solver: String, other: String) raises:
+    """Two solvers of one matrix give its two largest singular values (to 1e-3 of the largest)."""
+    var one = _spectrum(name, option, solver)
+    var two = _spectrum(name, option, other)
+    require(len(one) == 2 and len(two) == 2 and two[0] > 0.0, name + ": two singular values")
+    for i in range(2):  # small-loop(two components)
+        require(abs(one[i] - two[i]) <= 1e-3 * two[0], name + " '" + solver + "' singular value " + String(i) + " "
+                + String(one[i]) + ", '" + other + "' " + String(two[i]))
+
+
 def check_pca_refusals() raises:
     var full = Kw()
     full.put_int(String("n_components"), 4)
@@ -62,9 +87,10 @@ def check_pca_refusals() raises:
     require(has_words(said, "cannot exceed min"), "PCA(4, 'full') on 3 x 8 answered '" + said + "'")
     var arpack = Kw()
     arpack.put_text(String("svd_solver"), String("arpack"))
+    arpack.put_int(String("n_components"), 3)
     var said_a = pb_made_fit_refusal(String("PCA"), arpack, _x63(), 6, 3, List[Float32]())
-    require(said_a.startswith("NotImplementedError") and has_words(said_a, "arpack"),
-            "svd_solver='arpack' answered '" + said_a + "'")
+    require(has_words(said_a, "must be strictly less than"), "PCA(3, 'arpack') on 6 x 3 answered '" + said_a + "'")
+    _same_spectrum(String("PCA"), String("svd_solver"), String("arpack"), String("full"))
     var tol = Kw()
     tol.put_float(String("tol"), -1.0)
     var said_t = pb_made_fit_refusal(String("PCA"), tol, _x63(), 6, 3, List[Float32]())
@@ -80,9 +106,10 @@ def check_pca_refusals() raises:
 def check_truncated_svd_refusals() raises:
     var arpack = Kw()
     arpack.put_text(String("algorithm"), String("arpack"))
+    arpack.put_int(String("n_components"), 3)
     var said = pb_made_fit_refusal(String("TruncatedSVD"), arpack, _x63(), 6, 3, List[Float32]())
-    require(said.startswith("NotImplementedError") and has_words(said, "arpack"), "algorithm='arpack' answered '"
-            + said + "'")
+    require(has_words(said, "0 < k < min(A.shape)"), "TruncatedSVD(3, 'arpack') on 6 x 3 answered '" + said + "'")
+    _same_spectrum(String("TruncatedSVD"), String("algorithm"), String("arpack"), String("randomized"))
     var tol = Kw()
     tol.put_float(String("tol"), -1.0)
     var said_t = pb_made_fit_refusal(String("TruncatedSVD"), tol, _x63(), 6, 3, List[Float32]())
@@ -225,26 +252,36 @@ def check_tree_nonfinite_refusals() raises:
     var codes: List[Int32] = [0, 0, 0, 1, 1, 1]
     var y: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
     var failures = Failures()
-    failures.ran += 1
-    try:
-        var said = pb_made_fit_codes_refusal(String("RandomForestClassifier"), Kw(), bad, 6, 3, codes, 2)
-        require(has_words(said, "NaN"), "a NaN X answered '" + said + "'")
-    except error:
-        failures.note(String("RandomForestClassifier"), error)
-    var regressors: List[String] = [String("RandomForestRegressor"), String("ExtraTreesRegressor")]
-    for n in range(2):  # small-loop(two forests)
+    var infinite = x.copy()
+    infinite[7] = inf[DType.float32]()
+    var few = Kw()
+    few.put_int(String("n_estimators"), 5)
+    few.put_int(String("random_state"), 0)
+    var names: List[String] = [String("RandomForestClassifier"), String("RandomForestRegressor"),
+                               String("ExtraTreesRegressor"), String("IsolationForest")]
+    for n in range(4):  # small-loop(four forests)
         failures.ran += 1
         try:
-            var said = pb_made_fit_refusal(regressors[n], Kw(), bad, 6, 3, y)
-            require(has_words(said, "NaN"), "a NaN X answered '" + said + "'")
+            var said: String
+            if n == 0:
+                said = pb_made_fit_codes_refusal(names[n], few, infinite, 6, 3, codes, 2)
+            else:
+                said = pb_made_fit_refusal(names[n], few, infinite, 6, 3, y.copy() if n < 3 else List[Float32]())
+            require(has_words(said, "infinity"), "an infinite X answered '" + said + "'")
+            var h = pb_new(names[n], few)
+            try:
+                if n == 0:
+                    pb_fit_codes(h, bad, 6, 3, codes, 2)
+                else:
+                    pb_fit(h, bad, 6, 3, y.copy() if n < 3 else List[Float32]())
+                var p = f64s(pb_call(h, String("predict"), bad, 6, 3)[0])
+                require(len(p) == 6, "predict of rows with a NaN answered " + String(len(p)) + " values")
+                for i in range(6):  # small-loop(six rows)
+                    require(p[i] - p[i] == 0.0, "row " + String(i) + " predicts " + String(p[i]))
+            finally:
+                pb_free(h)
         except error:
-            failures.note(regressors[n], error)
-    failures.ran += 1
-    try:
-        var said = pb_made_fit_refusal(String("IsolationForest"), Kw(), bad, 6, 3, List[Float32]())
-        require(has_words(said, "NaN"), "a NaN X answered '" + said + "'")
-    except error:
-        failures.note(String("IsolationForest"), error)
+            failures.note(names[n], error)
     failures.ran += 1
     try:
         var yinf = y.copy()

@@ -331,17 +331,24 @@ struct FnLending(Movable):
     arguments name is read once), the words a device session downloaded, and whether the host executor was synchronized.
     `member_reads` (audit w1090b): what an estimator node's state reads on the device for this call, the library's one
     answer (autograd/member_node.mojo `member_reads_device`), -1 until the first array asks; X, y and a sparse keyword
-    array all read it."""
+    array all read it.
+    `drain` (lane w1122): a device session lent an ESTIMATOR words where they lie, which the estimator's store copies on a
+    queue of its own (core/member_device_io.mojo `MemberLent`): the session's queue is drained ONCE, after the last
+    array is lent and before the call (autograd/ops_api.mojo `_function_run`). Before, it was drained at each lent array
+    (X, then y, then the weights), and for a sparse keyword array BEFORE its parts were lent, so a part whose words a
+    launch had still to make (a view, a cast) could be read unwritten."""
     var down: List[Int]
     var held: List[List[Float32]]
     var synced: Bool
     var member_reads: Int
+    var drain: Bool
 
     def __init__(out self, n_inputs: Int):
         self.down = List[Int](length=max(n_inputs, 1), fill=0)
         self.held = List[List[Float32]]()
         self.synced = False
         self.member_reads = -1
+        self.drain = False
 
 
 def fn_array_marker(doc: JsonDoc, node: Int) -> Bool:

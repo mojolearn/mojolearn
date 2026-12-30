@@ -125,8 +125,8 @@ classdef ImportedProgram < mojolearn.Model
             %   optimize: Report the program after its optimization passes; False reports it as captured. Nothing runs
             %     (bool, default false).
             %   Returns report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes,
-            %     parameter_shapes, nodes (one row per node: node, source_node, value, op, code, inputs, integers and
-            %     floats) and outputs (the value each output reads).
+            %     parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs,
+            %     integers and floats) and outputs (the value each output reads).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('inspect', varargin{:});
         end
 

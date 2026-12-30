@@ -69,15 +69,16 @@ def _prompt(values: List[Int], rows: Int) -> Block:
     return ids_block(values, ints2(rows, len(values) // rows))
 
 
-def _ids_field(fields: List[ResultArray]) raises -> ResultArray:
-    var at = field_at(fields, String("ids"))
-    require(at >= 0, "the call answered no ids")
+def _ids_field(fields: List[ResultArray], name: String) raises -> ResultArray:
+    """The new ids under the name the method's schema declares: generate's `ids`, a stream's read's `value`."""
+    var at = field_at(fields, name)
+    require(at >= 0, "the call answered no " + name)
     return fields[at].copy()
 
 
 def _generate(m: Int, prompt: List[Int], rows: Int, kw: Kw) raises -> ResultArray:
     var block = _prompt(prompt, rows)
-    return _ids_field(method_call(m, String("generate"), MemberMatrix(), MemberMatrix(), kw, block, False))
+    return _ids_field(method_call(m, String("generate"), MemberMatrix(), MemberMatrix(), kw, block, False), "ids")
 
 
 def _call_refusal(m: Int, method: String, prompt: List[Int], rows: Int, kw: Kw, want_state: Bool) raises -> String:
@@ -97,7 +98,7 @@ def _stream(m: Int, prompt: List[Int], rows: Int, kw: Kw) raises -> Int:
 
 
 def _read(stream: Int, n: Int) raises -> ResultArray:
-    return _ids_field(call0(stream, String("read"), kw_int("max_tokens", n)))
+    return _ids_field(call0(stream, String("read"), kw_int("max_tokens", n)), "value")
 
 
 def _read_refusal(stream: Int, n: Int) raises -> String:
