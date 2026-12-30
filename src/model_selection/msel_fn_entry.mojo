@@ -759,6 +759,16 @@ def _json_text(text: String) -> String:
     return "\"" + text + "\""
 
 
+def msel_fn_fold_count(cv: Int, n: Int) raises -> Int:
+    """The folds of a cv given as None (0: five) or an int, of n rows; asked once a call."""
+    var k = 5 if cv == 0 else cv
+    if k < 2:
+        raise Error("ValueError: cv must specify at least two folds")
+    if k > n:
+        raise Error("ValueError: cv cannot exceed the number of samples")
+    return k
+
+
 def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
     """`msel_fold_source(cv, estimator, X, y, groups)` (bindings/msel_cv_door.mojo): cv None / int: the default
     folds (a classifier's stratified); a splitter handle: its split over X's rows, y and groups."""
@@ -771,11 +781,7 @@ def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
             # lane AUDIT-W2-CORE: the class word on this and the refusals below
             raise Error("ValueError: mojolearn cross_val_score: groups is read only by a splitter passed as cv; the default "
                 + "unshuffled folds would ignore it, so it is refused (pass cv=<splitter with .split(X, y, groups)>)")
-        var k = 5 if cv == 0 else cv
-        if k < 2:
-            raise Error("ValueError: cv must specify at least two folds")
-        if k > n:
-            raise Error("ValueError: cv cannot exceed the number of samples")
+        var k = msel_fn_fold_count(cv, n)
         var classifier = False
         if q[unsafe_offset=5] != 0:
             classifier = member_state_find(q[unsafe_offset=5])[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER

@@ -169,7 +169,7 @@ from ensemble.meta_admit import meta_admit_cap, meta_admit_encode
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
 # model-selection function entry, called, never copied
 from model_selection.msel_fn_entry import (
-    _at, msel_fn_default_folds, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
+    _at, msel_fn_default_folds, msel_fn_fold_count, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
 )
 # lane w520-d2 (NO_DUPLICATES P3): cross_val_score's `devices` (the fold-per-device driver, moved from the deleted
 # parallel/parallel_fn_entry.mojo)
@@ -1227,11 +1227,7 @@ def _base_folds(mut r: _Request) raises -> MselSides:
     var route = meta_route_entries().split
     if r.cv < MSEL_FN_HANDLE_FLOOR:
         _refuse_groups_without_splitter(r)
-        var k = 5 if r.cv == 0 else r.cv
-        if k < 2:
-            raise Error("ValueError: cv must specify at least two folds")
-        if k > n:
-            raise Error("ValueError: cv cannot exceed the number of samples")
+        var k = msel_fn_fold_count(r.cv, n)
         # (a y of several columns is never stratified: scikit-learn's check_cv)
         return msel_fn_default_folds(route, n, k, r.y, r.y_dtype, r.classifier and r.y != 0 and r.y_cols == 1)
     var spec = split_spec_of_handle(r.cv)
