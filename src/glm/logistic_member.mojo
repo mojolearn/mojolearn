@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LogisticRegression as a MEMBER (core/member_abi.mojo, schema v2).
 
-One entry, `logistic_member_v2`, published by each estimators image
-(`logistic_member_publish`, beside its QN kernel table). It runs the family's
+One entry, `logistic_member_v2`, named by the family's route rows
+(glm/member_route_rows_fam2a.mojo). It runs the family's
 existing typed RUN (core/logistic_route.mojo `logistic_fit_run` /
 `logistic_query_run`) through the QN entry the route holds in `entry` (the
 route LogisticRegression's own doors resolve, packed by
@@ -94,12 +94,11 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_IMPORT_DONE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_HISTORY,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from checks.numerics import ftz
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
-from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
 from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
@@ -856,9 +855,3 @@ def logistic_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def logistic_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's logistic member entry. One line in the image's
-    module initialization, after its QN kernel table is published."""
-    member_publish[MEMBER_FAMILY_LOGISTIC](mode, vendor, publisher, logistic_member_v2)

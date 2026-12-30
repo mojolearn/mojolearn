@@ -10,9 +10,8 @@ infrequent grouping); TargetEncoder (kind 12, lane pyout-w5-L6: its public
 adapter's two-call fit, the flags' note at PREP_TARGET_CATEGORIES).
 IterativeImputer is a meta-estimator (x_prep/meta_iterimp_owner.mojo).
 
-One entry, `prep_member_v2`, published by each preprocessing image beside
-the scaler member (`prep_member_publish`, bindings/_mojolearn_preprocessing.mojo
-and bindings/_mojolearn_preprocessing_host.mojo). RobustScaler runs the
+One entry, `prep_member_v2`, named by the route rows of
+metricsfn/member_route_rows_fam2f.mojo. RobustScaler runs the
 door's own x_prep programs (x_prep/robust_native_run.mojo
 `robust_fit_plan` + `robust_fit_program`, `robust_apply_plan` + `robust_apply_program`) through the typed RUN of the
 x_prep transport (bindings/x_prep_native_owner_run.mojo `xprep_execute`,
@@ -403,14 +402,13 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
     MEMBER_CAN_NOTICES, MEMBER_GIL_FREE, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
-    member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
+    member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
     MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT, MEMBER_SPLITS_GIVEN,
     MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT,  # lane w520-s5: MaxAbsScaler.partial_fit
 )
 from core.member_abi import MEMBER_IGNORES_Y  # lane w35-core: the y-free kinds say so (CAPABILITIES)
 from core.member_abi import MEMBER_U8, MEMBER_X_TEXTS  # lanes w938, w938a: PREP_BLOCK_TEXTS, a table's columns of texts
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # HighlyVariableGenes with no gene kept: an (n, 0) output
-from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_unlock, shared_slot_wait_lock
@@ -9179,9 +9177,3 @@ def prep_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def prep_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Prep member entry. One line in the image's
-    module initialization, after its kernel tables are published."""
-    member_publish[MEMBER_FAMILY_PREP](mode, vendor, publisher, prep_member_v2)

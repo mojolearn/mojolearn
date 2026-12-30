@@ -3,9 +3,8 @@
 """KernelRidge as a MEMBER (core/member_abi.mojo, family
 `MEMBER_FAMILY_KERNEL_RIDGE`), after core/linear_member.mojo.
 
-One entry, `kernel_ridge_member_v2`, published by each kernel methods image
-(`kernel_ridge_member_publish`: bindings/_mojolearn_kernel_methods.mojo and
-bindings/_mojolearn_kernel_methods_host.mojo). It runs the family's existing
+One entry, `kernel_ridge_member_v2`, named by the family's route rows
+(kernel_methods/member_route_rows_fam2b.mojo). It runs the family's existing
 typed RUN (kernel_methods/native_call_run.mojo `KmCall` requests: the
 estimator's own door's operations, in its order) over `route.entry`, the
 image's kernel methods provider table (both tiers: a `fast` estimator's own
@@ -89,7 +88,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
     MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
@@ -103,7 +102,6 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEV
 from core.member_device_io import member_handoff_finite, member_word_view
 from core.member_abi import MEMBER_X_TESTED, MEMBER_HOME_DEVICE
 from core.resident_upload_count import handoff_crossing_note
-from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
 from kernel_methods.kernel_family_admit import KERNEL_RIDGE_Y_TESTED
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
@@ -759,9 +757,3 @@ def kernel_ridge_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def kernel_ridge_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's KernelRidge member entry. One line in each
-    kernel methods image's module initialization."""
-    member_publish[MEMBER_FAMILY_KERNEL_RIDGE](mode, vendor, publisher, kernel_ridge_member_v2)

@@ -55,9 +55,8 @@ from core.member_abi import (
     MEMBER_IGNORES_Y, MEMBER_CAN_COEF,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FIT_OPTIONS,
     MEMBER_FAMILY_QUERY,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
-from core.member_families import MEMBER_FAMILY_BIOMED
 from core.device_route import DEVICE_CPU
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
@@ -641,11 +640,3 @@ def biomed_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def biomed_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's BIOMED member entry (an image that serves the family; the C library reaches it through
-    its route row, core/member_route_rows_biomed.mojo)."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_BIOMED](mode, vendor, publisher, biomed_member_v2)

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Ridge and LinearRegression as MEMBERS (core/member_abi.mojo): the worked
-publication of the member ABI.
+example of the member ABI.
 
-One entry, `linear_member_v2`, published by each estimators image
-(`linear_member_publish`, beside its kernel table). It runs the family's
+One entry, `linear_member_v2`, named by the family's route rows
+(glm/member_route_rows_own.mojo). It runs the family's
 existing typed RUN (core/linear_fit_run.mojo, core/linear_ols_run.mojo,
 core/linear_boundary_run.mojo) over the entries
 of the `DeviceRoute` it is handed, the same slots the estimator's own doors
@@ -94,9 +94,8 @@ from core.member_abi import (
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_GIL_FREE, MEMBER_CAN_MULTI_OUTPUT,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_X_UNTESTED,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
-from core.member_families import MEMBER_FAMILY_LINEAR
 # lane w708a: Ridge's positive=True (its FIT option words, its step cap, its notice)
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_history import history_asked, fit_option
@@ -1131,9 +1130,3 @@ def linear_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def linear_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's linear member entry. One line in the image's
-    module initialization, after its linear kernel table is published."""
-    member_publish[MEMBER_FAMILY_LINEAR](mode, vendor, publisher, linear_member_v2)

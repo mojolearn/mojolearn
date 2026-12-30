@@ -2,11 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SpectralClustering as a MEMBER (core/member_abi.mojo, MEMBER-ABI-V2.md).
 
-One entry, `spectral_member_v2`, published by each metrics image beside its
-spectral kernel table (`spectral_member_publish`): the device image
-`_mojolearn_metrics` (vendor of `COMPILED_VENDOR`) and the host image
-`_mojolearn_metrics_host` (vendor 0). The class's predict runs on that
-image's spectral queries, so its member lives there. It runs the family's
+One entry, `spectral_member_v2`, named by the family's route rows
+(spectral/member_route_rows_spectral.mojo). It runs the family's
 existing typed RUN over the entries of the `DeviceRoute` it is handed:
 `route.entry` is the FIT image's `spectral_native_api_v1` entry
 (core/spectral_native_api.mojo `SpectralDriver`, the class's fit binding:
@@ -154,7 +151,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_IGNORES_Y
 from core.member_abi import MEMBER_GIL_FREE
@@ -164,7 +161,6 @@ from core.member_abi import MEMBER_X_UNTESTED
 from core.reference_query_admit import (
     reference_query_finite, reference_affinity_finite, reference_query_refuse, reference_affinity_refuse,
 )
-from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from cluster.resident_handle import resident_handle_keep, resident_handle_seen
@@ -2004,12 +2000,3 @@ def spectral_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def spectral_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Spectral member entry. One line in the image's
-    module initialization, after its spectral kernel table exists; a build
-    with no vendor (`vendor` < 0) publishes nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_SPECTRAL](mode, vendor, publisher, spectral_member_v2)

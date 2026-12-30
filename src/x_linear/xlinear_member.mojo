@@ -5,8 +5,8 @@ generalized linear regressors PoissonRegressor, GammaRegressor and
 TweedieRegressor, HuberRegressor, BayesianRidge, ARDRegression, Lars, LassoLars, QuantileRegressor, RidgeCV, LassoCV,
 ElasticNetCV and IsotonicRegression; and the classifiers RidgeClassifier and LogisticRegressionCV.
 
-One entry, `xlinear_member_v2`, published by each x_linear image
-(`xlinear_member_publish`, beside its operations table). It runs the family's
+One entry, `xlinear_member_v2`, named by the family's route rows
+(glm/member_route_rows_fam2a.mojo). It runs the family's
 existing typed RUN (x_linear/door_run.mojo `xl_fit_run`, `xl_huber_fit_run`,
 `xl_decision_run`, `xl_deviance_run`) over the entries of the `DeviceRoute` the
 estimator's own doors resolve: `entry` the x_linear operations entry (fit,
@@ -225,7 +225,7 @@ from core.member_abi import (
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_abi import MEMBER_FIT_OPTIONS  # lane w706: LogisticRegressionCV's refit, on without option words
@@ -240,7 +240,6 @@ from core.reg_check_weights import reg_check_weights
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from x_linear.door_run import xl_deviance_run
 from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
-from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
@@ -5489,9 +5488,3 @@ def xlinear_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def xlinear_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's x_linear member entry. One line in the image's
-    module initialization, after its operations table is published."""
-    member_publish[MEMBER_FAMILY_XLINEAR](mode, vendor, publisher, xlinear_member_v2)

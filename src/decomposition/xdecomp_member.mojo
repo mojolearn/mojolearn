@@ -117,9 +117,8 @@ n_features_in_, density_ (0 Gaussian), inverse 0 / 1]; 1
 (components_); 2 `XDECOMP_BLOCK_RP_INVERSE` float32 n_features_in_ x
 n_components_ (inverse_components_; only when the scalars say 1).
 
-One entry, `xdecomp_member_v2`, published by each x_decomp image
-(`xdecomp_member_publish`, beside its linear entry table publication:
-x_decomp/publish_device_run.mojo, x_decomp/publish_host_run.mojo). It runs
+One entry, `xdecomp_member_v2`, named by the family's route rows
+(decomposition/member_route_rows_fam2e.mojo). It runs
 the family's existing typed RUN, the IncrementalPCA native driver
 (core/ipca_native_api.mojo `IPCANativeDriver`: IPCA_FIT, IPCA_QUERY,
 IPCA_PREPARE, IPCA_FREE) and the NMF native driver (core/nmf_native_api.mojo
@@ -264,7 +263,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_I32,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM  # lane w925: `_rows_bits`
@@ -355,7 +354,6 @@ from x_decomp.nmf_batch_words import (  # a leaf, as nmf_words
 from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features, nmf_check_custom
 from x_decomp.nmf_native_run import nmf_batch_rho, nmf_batch_check_features
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
-from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -6446,9 +6444,3 @@ def xdecomp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def xdecomp_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's XDecomp member entry. One line in the image's
-    module initialization, after its kernel tables are published."""
-    member_publish[MEMBER_FAMILY_XDECOMP](mode, vendor, publisher, xdecomp_member_v2)

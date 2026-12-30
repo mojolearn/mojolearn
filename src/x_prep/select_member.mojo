@@ -4,9 +4,8 @@
 (kind 0) and SelectKBest (kind 1, the four score functions with a typed
 program). RFE is a meta-estimator (x_prep/prep_select_run.mojo).
 
-One entry, `select_member_v2`, published by each preprocessing image beside
-the Prep member (`select_member_publish`, bindings/_mojolearn_preprocessing.mojo
-and bindings/_mojolearn_preprocessing_host.mojo). VarianceThreshold runs its
+One entry, `select_member_v2`, named by the route rows of
+metricsfn/member_route_rows_fam2f.mojo. VarianceThreshold runs its
 door's own x_prep programs (bindings/prep_stateless_native_door.mojo
 `_variance_fit`: x_prep/prep_stateless_native_run.mojo `_variance_program`,
 column statistics, var_ptp, the binary64 key and compare; `_select_gather_run`:
@@ -132,11 +131,10 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I64, MEMBER_DST_ARENA, MEMBER_GIL_FREE,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
     MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_U8,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM,  # lane w520-s5: SelectorMixin.inverse_transform
 )
-from core.member_families import MEMBER_FAMILY_SELECT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -1425,9 +1423,3 @@ def select_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def select_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Select member entry. One line in the image's
-    module initialization, after its kernel tables are published."""
-    member_publish[MEMBER_FAMILY_SELECT](mode, vendor, publisher, select_member_v2)

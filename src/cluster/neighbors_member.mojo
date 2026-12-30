@@ -117,11 +117,10 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_IGNORES_Y
 from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane w743: the neighbour transformers
-from core.member_families import MEMBER_FAMILY_NEIGHBORS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from neighbors.neighbors_entry_table import nb_index_prepare_call, nb_index_release_call
@@ -4115,9 +4114,3 @@ def neighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def neighbors_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's k-NN member entry. One line in the image's
-    module initialization, after its neighbors operations table."""
-    member_publish[MEMBER_FAMILY_NEIGHBORS](mode, vendor, publisher, neighbors_member_v2)

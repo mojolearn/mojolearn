@@ -72,12 +72,11 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
     MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_publish,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
-from core.member_families import MEMBER_FAMILY_SURVIVAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -1621,12 +1620,3 @@ def survival_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def survival_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's survival member entry (a Python image's module initialization may call it, after its
-    tables, when the Python pass routes this family's members; the C library names the entry directly in its route
-    row and publishes nothing)."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_SURVIVAL](mode, vendor, publisher, survival_member_v2)
