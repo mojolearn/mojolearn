@@ -433,7 +433,10 @@ def gpr_predict_dev(
             ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=std_addr), src_buf=many[1])
         else:
             ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=std_addr), src_buf=dstd)
-        ctx.enqueue_copy(dst_ptr=_GI(unsafe_from_address=clamped_addr), src_buf=dclamp)
+        if clamped_addr < 0:  # (lane w1132c) a slot the state keeps, read at the first ask of `clamped_`
+            fold_x_store_into(ctx, clamped_addr, dclamp, n_star)
+        else:
+            ctx.enqueue_copy(dst_ptr=_GI(unsafe_from_address=clamped_addr), src_buf=dclamp)
         ctx.enqueue_copy(dst_ptr=hcnt.unsafe_ptr(), src_buf=dcnt)
         ctx.synchronize()
         n_clamped = Int(hcnt.unsafe_ptr().unsafe_load(0))

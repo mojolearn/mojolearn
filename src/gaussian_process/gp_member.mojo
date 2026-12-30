@@ -159,7 +159,7 @@ from core.member_device_io import (
 )
 from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132: a fit's X in a slot
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1132c: and its y
-from core.member_device_io import member_y_home
+from core.member_device_io import member_handoff_new, member_y_home
 from gaussian_process.gp_native_normalization import GPRNormalizeResult, gp_normalize_targets_there
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
 from core.member_abi import (
@@ -389,8 +389,15 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     # negative word); -1: none. Freed as `x_slot` is (`_drop_device`), never by `clear`
     var y_slot: Int
     var y_store: EntryRef
+    # (lane w1132c) the last predict_std's `flags_rows` clamp flags where its answers stayed on the device; -1: none
+    var flags_slot: Int
+    var flags_store: EntryRef
+    var flags_rows: Int
 
     def __init__(out self):
+        self.flags_slot = -1
+        self.flags_store = entry_ref_unresolved()
+        self.flags_rows = 0
         self.y_slot = -1
         self.y_store = entry_ref_unresolved()
         self.params = List[Float64]()
@@ -532,7 +539,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
 # V8 (lane w737): GpMemberSlot gained a kernel specification's last query (its last fields)
 # V9 (lane w849): GpMemberSlot gained the class pairs of multi_class='one_vs_one' (its last fields)
 # V11 (audit w1106l): GpMemberSlot gained the export words of theta_at_bounds_ (its last field); V10 was recorded without it
-# V12 (lane w1132c): GpMemberSlot gained y_train_'s slot (its last fields)
+# V12 (lane w1132c): GpMemberSlot gained the slots of y_train_ and of the clamp flags (its last fields)
 comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV12", 12, "Gp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -601,6 +608,14 @@ def _free_x_slot(store: EntryRef, held: Int):
         pass
 
 
+def _drop_flags(slot: _Slot):
+    """The slot of the last predict_std's clamp flags goes: read into `clamped`, or another call's, a fit or an import."""
+    if slot[].flags_slot >= 0:
+        var held = slot[].flags_slot
+        slot[].flags_slot = -1
+        _free_x_slot(slot[].flags_store, held)
+
+
 def _drop_device(slot: _Slot):
     """Before the fitted state changes (fit, import): its device lease,
     the fold slot it keeps as X_train_ and its class pairs' states go."""
@@ -615,6 +630,7 @@ def _drop_device(slot: _Slot):
         if slot[].x_fit < 0:
             slot[].x_fit = 0
         _free_x_slot(slot[].x_store, held)
+    _drop_flags(slot)
     if slot[].y_slot >= 0:
         var held = slot[].y_slot
         slot[].y_slot = -1
@@ -640,6 +656,8 @@ def _release_held(gone: GpMemberSlot):
         _free_x_slot(gone.x_store, gone.x_slot)
     if gone.y_slot >= 0:
         _free_x_slot(gone.y_store, gone.y_slot)
+    if gone.flags_slot >= 0:
+        _free_x_slot(gone.flags_store, gone.flags_slot)
 
 
 def _free_pairs(pairs: List[Int]):
@@ -1038,6 +1056,7 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     var mean = List[Float32]()
     var variance = List[Float32]()
     var clamped = List[Int32]()
+    var flags = MemberLeft(MemberHandoff())
     var mean_address = call[].dst.data
     var var_address = 0
     var std_address = 0
@@ -1063,6 +1082,10 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
             # written there (the public `clamped_`) and `call.value` answers
             # their count (`n_clamped_`). Not given: the state's scratch.
             clamped_address = call[].weights.data
+        elif there:
+            # (lane w1132c) nor of the flags: a slot of the state's own, read at the first ask of `clamped_` (`_export`)
+            flags = MemberLeft(member_handoff_new(route, q, 1, MEMBER_I32))
+            clamped_address = member_x_word(flags.slot.view())
         else:
             clamped = List[Int32](length=q, fill=Int32(0))
             clamped_address = Int(clamped.unsafe_ptr())
@@ -1078,7 +1101,16 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
         admitted_finite_refuse(answer.finite, _GPR)
     if want_std:
         call[].value = Float64(answer.value)
-        if len(clamped) == q:
+        if flags.slot.given() or len(clamped) == q:
+            _drop_flags(slot)  # the last call's
+        if flags.slot.given():
+            slot[].flags_slot = flags.slot.slot
+            slot[].flags_store = flags.slot.store
+            slot[].flags_rows = q
+            flags.slot.slot = -1  # (the state's from here)
+            slot[].clamped = List[Int32]()
+            slot[].n_clamped = List[Float64](length=1, fill=Float64(answer.value))
+        elif len(clamped) == q:
             # the flags the entry wrote into this call's scratch (no `weights` given: the C path), KEPT as the public
             # `clamped_` / `n_clamped_` instead of dropped (lane M-GP; moved, not copied; a caller giving `weights`,
             # the Python door, keeps its own and this costs it nothing)
@@ -1476,6 +1508,12 @@ def _export(slot: _Slot, call: _Call) raises:
         if len(slot[].n_clamped) == 0:
             raise Error("AttributeError: 'GaussianProcessRegressor' object has no attribute '"
                         + (String("clamped_") if block == _B_CLAMPED else String("n_clamped_")) + "'")
+        if block == _B_CLAMPED and slot[].flags_slot >= 0:
+            # (lane w1132c) left on the device by a call whose answers stayed there: read once, at the first ask
+            var words = List[Int32](unsafe_uninit_length=slot[].flags_rows)
+            arena_store_read(slot[].flags_store, slot[].flags_slot, Int(words.unsafe_ptr()), slot[].flags_rows)
+            slot[].clamped = words^
+            _drop_flags(slot)
         if block == _B_CLAMPED:
             call[].dst = MemberMatrix(Int(slot[].clamped.unsafe_ptr()), 1, len(slot[].clamped), MEMBER_I32)
         else:
