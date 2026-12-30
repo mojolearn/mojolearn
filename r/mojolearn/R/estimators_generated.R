@@ -1232,7 +1232,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "824993877963998065"
+.ml_schema_hash <- "631675160272947799"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -2502,7 +2502,7 @@
     attributes = c("startprob_", "transmat_", "means_", "covars_", "n_features", "monitor_history_", "monitor_iter_", "monitor_converged_", "monitor_"),
     composes = list("monitor_" = list(fields = c("history" = "monitor_history_", "iter" = "monitor_iter_", "converged" = "monitor_converged_"), params = c("tol" = "tol", "n_iter" = "n_iter", "verbose" = "verbose")))),
   ParticleFilter = list(r_class = "mojolearn_particle_filter", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQMC",
-    methods = list(filter = list(output = "self", shape = NULL, fit = "model")),
+    methods = list(filter = list(output = "self", shape = NULL, fit = "model", xform = TRUE)),
     attributes = c("logLt_", "logLts_", "ESSs_", "rs_flags_", "means_", "vars_", "X_", "lw_", "A_", "B_"),
     readings = c(model = "estimator")),
   LinearGauss = list(r_class = "mojolearn_linear_gauss", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SEQMC",
