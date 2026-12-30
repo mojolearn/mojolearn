@@ -6065,8 +6065,6 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var width = total + (d if slot[].flag and x >= 0 else 0)  # (a slot's X is placed beside them there: `_stack_beside`)
     slot[].widths = widths.copy()
     slot[].total = total
-    var meta = List[Float64](length=1 if there else max(n * width, 1), fill=0.0)
-    var meta_at = Int(meta.unsafe_ptr())
     var fold_slots = List[MemberLeft]()  # (`there`: each fold's meta features, its test rows in the fold's order)
     # 3. The cv folds: THE DOOR'S FOLDS (read above), else a user's index list (the entry's typed folds,
     # checked here), else stratified over the codes (classifier) or plain (regressor).
@@ -6138,11 +6136,12 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var some_lack = False
     for f in range(len(held)):  # driver-loop: over the cv folds (any that lacks a class)
         some_lack = some_lack or len(held[f]) > 0
-    if there and some_lack:
+    if some_lack:
         # (a fold's member of fewer classes answers fewer columns, which the host placement puts at their classes)
         there = False
-        meta = List[Float64](length=max(n * width, 1), fill=0.0)
-        meta_at = Int(meta.unsafe_ptr())
+    # the host block of the meta features, made once it is known where they lie: its address holds to the fit's end
+    var meta = List[Float64](length=1 if there else max(n * width, 1), fill=0.0)
+    var meta_at = Int(meta.unsafe_ptr())
     for u in range(bases if some_lack else 0):  # driver-loop: over the stacked members
         if not _stack_regresses(slot, u):
             reads[u] = _reads_held(slot[].plans[u])
