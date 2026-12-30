@@ -62,6 +62,11 @@ from pkpd.door_run import (
     pk_subject_changes, pk_rows_fill, pk_rows_copy, pk_catalogue_params, pk_catalogue_matrices,
     pk_reorder3, pk_rate_rows, pk_pack_subjects, PK_CAT_NONE, PK_CAT_ONE, PK_CAT_ONE_ORAL, PK_CAT_TWO, PK_CAT_TWO_ORAL,
 )
+from pkpd.door_run import (  # lane w1116: the tangent units of simulate(sensitivity=...)
+    pk_tangent_units, pk_tangent_columns, pk_tangent_offsets, pk_tangent_pack, PK_DIR_INITIAL, PK_DIR_RATE,
+    PK_DIR_TERM, PK_DIR_CATALOGUE, PK_DIR_THREE,
+)
+from pkpd.codes import PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT, PK_METHOD_EXPM_TANGENT
 from pkpd.codes import (
     PK_NMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS,
     PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS,
@@ -90,6 +95,10 @@ comptime _A_TEXT1 = 21
 comptime _A_TEXT2 = 22
 comptime _A_TEXT3 = 23
 comptime _A_OUT = 24
+#: simulate (lane w1116): the lent text of `sensitivity` (None: 0), in a slot of npde's outputs, which simulate has
+#: none of; its byte count at int 48, a word of vpc's
+comptime _A_SENS = 24
+comptime _I_SENS = 48
 comptime _A_PKPD = 30
 comptime _A_PMX = 31
 #: vpc and npde: the dtype word of array k (0 .. 4) at 10 + k, slots of the axes of arrays these two do not have (lane
@@ -289,6 +298,10 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     var n: Int
     var catalogue = PK_CAT_NONE
     var ka_first = False
+    # lane w1116 (sensitivity='params'): the width params was given with, and a catalogue model's parameters as given
+    # (its rows below are the rate matrices built from them). Both are words this function already had.
+    var params_width = PK3_PARAMS
+    var catalogue_given = List[Float32]()
     if model == "three_compartment":
         if route_name == "oral":
             route = PK_ROUTE_ORAL
@@ -389,6 +402,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             var peek = _ranked(q, _R_PARAMS)
             if len(peek) >= 1 and peek[len(peek) - 1] == PK3_PARAMS - 1:
                 width = PK3_PARAMS - 1
+        params_width = width
         _per_subject(a, q, 9, _R_PARAMS, s, width, "params", Float32(0), prm, nparams, 0)
     elif method == PK_METHOD_ANALYTIC3:
         if a[unsafe_offset=9] == 0:
@@ -416,6 +430,8 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
         if failed >= 0:
             raise Error("ValueError: simulate: subject " + String(failed) + ": every parameter of model "
                         + "one_compartment / two_compartment (oral) must be finite and positive")
+        params_width = w
+        catalogue_given = given^  # kept (a move: no copy); read again only by a call that asks for sensitivities
     else:
         # rate_matrix by its RANK: (n, n) shared or (subjects, n, n)
         var k = _ranked(q, _R_RATE)
@@ -552,6 +568,117 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     _ = len(count_addr)
     _ = len(stats)
     _ = len(offsets)
+    # lane w1116: THE SENSITIVITIES, an output of a call that asks (sensitivity=...); every other call ends here as it did
+    if a[unsafe_offset=_A_SENS] != 0:
+        var group_text = f5_lent_text(a[unsafe_offset=_A_SENS], q[unsafe_offset=_I_SENS])
+        var three = method == PK_METHOD_ANALYTIC3
+        var group = PK_DIR_INITIAL
+        var dirs = n
+        if group_text == "initial":
+            pass
+        elif group_text == "params":
+            if three:
+                group = PK_DIR_THREE
+                dirs = params_width
+            elif catalogue != PK_CAT_NONE:
+                group = PK_DIR_CATALOGUE
+                dirs = params_width
+            else:
+                raise Error("ValueError: simulate: sensitivity='params' is for a model that takes params; a linear "
+                            + "model's parameters are 'rate_matrix' and 'terms'")
+        elif group_text == "rate_matrix":
+            if three or catalogue != PK_CAT_NONE:
+                raise Error("ValueError: simulate: sensitivity='rate_matrix' is for model='linear'; model='" + model
+                            + "' takes params")
+            group = PK_DIR_RATE
+            dirs = n * n
+        elif group_text == "terms":
+            if three or catalogue != PK_CAT_NONE or nparams <= n * n:
+                raise Error("ValueError: simulate: sensitivity='terms' is for a linear model with terms")
+            group = PK_DIR_TERM
+            dirs = nparams - n * n
+        else:
+            raise Error("ValueError: simulate: sensitivity must be None, 'params', 'rate_matrix', 'terms' or "
+                        + "'initial'; bioavailability, lag and the modelled rates and durations move a dose's amount "
+                        + "or its time and have no sensitivity here")
+        var linear = three or method == PK_METHOD_EXPM
+        var tangent_method = PK_METHOD_EXPM_TANGENT
+        if method == PK_METHOD_RK45:
+            tangent_method = PK_METHOD_RK45_TANGENT
+        elif method == PK_METHOD_BDF:
+            tangent_method = PK_METHOD_BDF_TANGENT
+        var n2 = 2 * n
+        var units = dirs * s
+        var unit_rows = dirs * rows
+        var unit_params = n2 * n2 if linear else 2 * nparams
+        var unit_prm = List[Float32](length=units * unit_params, fill=Float32(0))
+        var unit_dmod = List[Float32](length=units * 4 * n2, fill=Float32(0))
+        var unit_x0 = List[Float32](length=units * n2, fill=Float32(0))
+        pk_tangent_units(group, three, catalogue, ka_first, linear, n, s, dirs, Int(prm.unsafe_ptr()), nparams,
+                         Int(catalogue_given.unsafe_ptr()), params_width, Int(dmod.unsafe_ptr()),
+                         Int(x0.unsafe_ptr()), Int(unit_prm.unsafe_ptr()), unit_params, Int(unit_dmod.unsafe_ptr()),
+                         Int(unit_x0.unsafe_ptr()))
+        _ = len(prm)
+        _ = len(catalogue_given)
+        _ = len(dmod)
+        _ = len(x0)
+        # the records once per direction: each given column repeated (a column not given stays not given)
+        var f_time = List[Float32](length=unit_rows, fill=Float32(0))
+        var f_amt = List[Float32](length=unit_rows if columns_f[1] != 0 else 1, fill=Float32(0))
+        var f_rate = List[Float32](length=unit_rows if columns_f[2] != 0 else 1, fill=Float32(0))
+        var f_ii = List[Float32](length=unit_rows if columns_f[3] != 0 else 1, fill=Float32(0))
+        var i_evid = List[Int32](length=unit_rows if columns_i[0] != 0 else 1, fill=Int32(0))
+        var i_cmt = List[Int32](length=unit_rows if columns_i[1] != 0 else 1, fill=Int32(0))
+        var i_ss = List[Int32](length=unit_rows if columns_i[2] != 0 else 1, fill=Int32(0))
+        var i_addl = List[Int32](length=unit_rows if columns_i[3] != 0 else 1, fill=Int32(0))
+        var unit_columns_f: List[Int] = [
+            Int(f_time.unsafe_ptr()), Int(f_amt.unsafe_ptr()) if columns_f[1] != 0 else 0,
+            Int(f_rate.unsafe_ptr()) if columns_f[2] != 0 else 0, Int(f_ii.unsafe_ptr()) if columns_f[3] != 0 else 0,
+        ]
+        var unit_columns_i: List[Int] = [
+            Int(i_evid.unsafe_ptr()) if columns_i[0] != 0 else 0, Int(i_cmt.unsafe_ptr()) if columns_i[1] != 0 else 0,
+            Int(i_ss.unsafe_ptr()) if columns_i[2] != 0 else 0, Int(i_addl.unsafe_ptr()) if columns_i[3] != 0 else 0,
+        ]
+        pk_tangent_columns(Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), rows, dirs,
+                           Int(unit_columns_f.unsafe_ptr()), Int(unit_columns_i.unsafe_ptr()))
+        _ = len(columns_f)
+        _ = len(columns_i)
+        var unit_offsets = List[Int32](length=units + 1, fill=Int32(0))
+        pk_tangent_offsets(Int(offsets.unsafe_ptr()), s, rows, dirs, Int(unit_offsets.unsafe_ptr()))
+        _ = len(offsets)
+        var unit_out = List[Float32](length=unit_rows * n2, fill=Float32(0))
+        var unit_stats = List[Int32](length=units * PK_STAT_WORDS, fill=Int32(0))
+        var tangent = PkpdSimRequest(Int(unit_columns_f.unsafe_ptr()), Int(unit_columns_i.unsafe_ptr()),
+                                     Int(unit_offsets.unsafe_ptr()), Int(unit_prm.unsafe_ptr()),
+                                     Int(unit_dmod.unsafe_ptr()), Int(unit_x0.unsafe_ptr()), Int(spec.unsafe_ptr()),
+                                     Int(unit_out.unsafe_ptr()), Int(unit_stats.unsafe_ptr()), tangent_method, route,
+                                     n2, units, unit_rows, unit_params, 1 if dense else 0, max_steps, max_ss_iter,
+                                     rtol, atol, max_step, first_step, ss_rtol, ss_atol)
+        var unit_failed = driver.sim(tangent)
+        _ = len(f_time)
+        _ = len(f_amt)
+        _ = len(f_rate)
+        _ = len(f_ii)
+        _ = len(i_evid)
+        _ = len(i_cmt)
+        _ = len(i_ss)
+        _ = len(i_addl)
+        _ = len(unit_columns_f)
+        _ = len(unit_columns_i)
+        _ = len(unit_offsets)
+        _ = len(unit_prm)
+        _ = len(unit_dmod)
+        _ = len(unit_x0)
+        _ = len(spec)
+        if unit_failed >= 0:
+            var unit_code = Int(unit_stats[unit_failed * PK_STAT_WORDS])
+            raise Error("ValueError: simulate: the sensitivities of subject " + String(unit_failed % s) + " (ID "
+                        + String(id_values[unit_failed % s]) + ") with respect to parameter "
+                        + String(unit_failed // s) + " of '" + group_text + "': " + _status_text(unit_code))
+        _ = len(unit_stats)
+        fields.append(f5_field("sensitivities", MEMBER_F32, [rows, n, dirs], False))
+        pk_tangent_pack(Int(unit_out.unsafe_ptr()), rows, n, dirs, f5_addr(fields[len(fields) - 1]))
+        _ = len(unit_out)
     return fields^
 
 

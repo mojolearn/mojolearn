@@ -9,6 +9,7 @@ from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
 from pkpd.codes import (
     PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_REC_F, PK_REC_I,
+    PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT, PK_METHOD_EXPM_TANGENT, PK_TANGENT_PIV,
 )
 from pkpd.records import pk_pack_records
 from pkpd.expm_bodies import pk_expm_ws_words
@@ -89,8 +90,14 @@ def _sim_host[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var rows = pk_word(pp, 4)
     var nparams = pk_word(pp, 5)
     var words = pk_engine_words(METHOD, opt.route, n)
+    var pivots = PK_MMAX
+    comptime if METHOD == PK_METHOD_EXPM_TANGENT:
+        words = pk_engine_words(PK_METHOD_EXPM, opt.route, n)  # lane w1116: the linear propagator's words
+    comptime if (METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT
+                 or METHOD == PK_METHOD_EXPM_TANGENT):
+        pivots = PK_TANGENT_PIV  # a tangent unit's pivot words (pkpd/units.mojo `pk_sim_unit`)
     var ws_list = List[Float32](length=subjects * words, fill=Float32(0))
-    var piv_list = List[Int32](length=subjects * PK_MMAX, fill=Int32(0))
+    var piv_list = List[Int32](length=subjects * pivots, fill=Int32(0))
     # the records, laid out from the caller's columns (pkpd/records.mojo)
     var rf_list = List[Float32](length=rows * PK_REC_F, fill=Float32(0))
     var ri_list = List[Int32](length=rows * PK_REC_I, fill=Int32(0))
@@ -128,5 +135,12 @@ def pkpd_sim_host(aa: Int, pp: Int, ff: Int) raises:
         _sim_host[PK_METHOD_EXPM](aa, pp, ff)
     elif method == PK_METHOD_RK45:
         _sim_host[PK_METHOD_RK45](aa, pp, ff)
-    else:
+    elif method == PK_METHOD_BDF:
         _sim_host[PK_METHOD_BDF](aa, pp, ff)
+    # lane w1116: the tangent units of a caller who asked for sensitivities (once per call, after the four plain methods)
+    elif method == PK_METHOD_RK45_TANGENT:
+        _sim_host[PK_METHOD_RK45_TANGENT](aa, pp, ff)
+    elif method == PK_METHOD_BDF_TANGENT:
+        _sim_host[PK_METHOD_BDF_TANGENT](aa, pp, ff)
+    else:
+        _sim_host[PK_METHOD_EXPM_TANGENT](aa, pp, ff)

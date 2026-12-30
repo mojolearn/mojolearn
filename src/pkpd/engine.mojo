@@ -32,6 +32,18 @@ train, the steady-state infusion record, and a bolus handed to the state as the 
 per fit from its records (nlme/records.mojo: the fits whose records were served before the lane run
 PK_METHOD_MODAL).
 
+THE TANGENT UNITS (lane w1116; pkpd/tangent_bodies.mojo, pkpd/codes.mojo). A caller who asks for the sensitivities of
+the amounts runs this engine once more, one unit per (subject, parameter direction): 2 m states, the amounts and
+their derivative along the direction. PK_METHOD_RK45_TANGENT and PK_METHOD_BDF_TANGENT are RK45 and BDF over the
+tangent right-hand side; the linear propagator needs no code of its own (the tangent system of dx/dt = K x is the
+linear system of [[K, 0], [dK, K]], run as PK_METHOD_EXPM). Every place these two touch sits under a `comptime if`
+of their codes (the solver's layout, its begin and step, the two steady-state tests, the order of K at the head of the
+row), so an instantiation of any other method holds none of it. The events are the same statements: the records dose
+the amounts' compartments, and the derivative's compartments (the last m) are dosed by nothing, emptied by a reset
+and iterated by a steady state. The directions served are those that move no event (a rate, a term's parameter, an
+initial amount); a direction that moves a dose's amount or time (bioavailability, lag, a modelled rate or duration)
+is not one of them.
+
 RECORDS (one subject's rows contiguous, times non-decreasing, as NONMEM requires): float32 words per row TIME, AMT,
 RATE, II; int32 words per row EVID, CMT, SS, ADDL.
 - EVID 0 observation, 2 other event: the state at TIME is written; nothing changes.
@@ -107,7 +119,7 @@ from pkpd.bodies import (
 )
 from pkpd.codes import (
     PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_METHOD_MODAL, PK_OK, PK_ERR_RECORD,
-    PK_METHOD_MODAL_X,
+    PK_METHOD_MODAL_X, PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT,
     PK_ERR_RATE, PK_ERR_DEGENERATE, PK_ERR_MAX_STEPS, PK_ERR_TOO_SMALL, PK_ERR_NONFINITE, PK_ERR_SS, PK_ERR_QUEUE,
     PK_ERR_SINGULAR, PK_ERR_SS2_LAG, PK_ERR_PARAMS, PK_STAT_WORDS, PK_REC_F, PK_REC_I, PK_ROUTE_IV, PK_ROUTE_ORAL,
     PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED,
@@ -119,7 +131,7 @@ from pkpd.linear3_bodies import (
 from pkpd.expm_bodies import pk_expm_ws_words, pk_expm_affine, pk_expm
 from pkpd.ode_bodies import (
     PK_ODE_OK, PkOde, pk_ode_ws_words, pk_ode_layout, pk_ode_begin, pk_ode_step,
-    pk_ode_eval, pk_ode_local,
+    pk_ode_eval, pk_ode_local, pk_ode_begin_tangent, pk_ode_step_tangent,
 )
 from pkpd.rhs_bodies import pk_jac_constant
 
@@ -332,6 +344,16 @@ def _layout[METHOD: Int](opt: PkOptions, wb: Int, pivb: Int) -> PkEng:
     var ode = pk_ode_layout(METHOD, n, prop, pivb, opt.rtol, opt.atol, opt.max_step, opt.first_step, opt.max_steps)
     comptime if METHOD == PK_METHOD_RK45 or METHOD == PK_METHOD_BDF:
         x = ode.y  # the solver's current state IS the subject's state
+    comptime if METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT:
+        # lane w1116 (THE TANGENT UNITS, module note): the solver is RK45's or BDF's own, laid out over the 2 m states
+        # under its own method word, which its layout, its dense output and BDF's start read
+        comptime if METHOD == PK_METHOD_RK45_TANGENT:
+            ode = pk_ode_layout(PK_METHOD_RK45, n, prop, pivb, opt.rtol, opt.atol, opt.max_step, opt.first_step,
+                                opt.max_steps)
+        else:
+            ode = pk_ode_layout(PK_METHOD_BDF, n, prop, pivb, opt.rtol, opt.atol, opt.max_step, opt.first_step,
+                                opt.max_steps)
+        x = ode.y
     return PkEng(n, x, r, v0, v1, xs, st, sv, pq, prop, mat, 0, 0, 0, 0, Float32(0), Float32(0), 0, 0, False,
                  Float32(0), opt.dense, ode^)
 
@@ -566,6 +588,9 @@ def _restart[METHOD: Int, RFS: Int, RIS: Int](mut e: PkEng, ws: FPtr, prm: FPtr,
     comptime if METHOD == PK_METHOD_RK45 or METHOD == PK_METHOD_BDF:
         var bound = _horizon[RFS, RIS](e, ws, rf, ri)
         pk_ode_begin(e.ode, ws, prm, pb, spec, e.r, e.t_cur, bound)
+    comptime if METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT:
+        var bound_t = _horizon[RFS, RIS](e, ws, rf, ri)
+        pk_ode_begin_tangent[METHOD](e.ode, ws, prm, pb, spec, e.r, e.t_cur, bound_t)
 
 
 def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int,
@@ -601,9 +626,14 @@ def _prop_to[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr, 
         var tl = pk_ode_local(e.ode, tt)
         var bl = pk_ode_local(e.ode, bound)
         while e.ode.t < tl:  # driver-loop: over the accepted steps of one subject (capped by max_steps)
-            var status = pk_ode_step(e.ode, ws, piv, prm, pb, spec, e.r, bl)
-            if status != PK_ODE_OK:
-                return status
+            comptime if METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT:
+                var status_t = pk_ode_step_tangent[METHOD](e.ode, ws, piv, prm, pb, spec, e.r, bl)
+                if status_t != PK_ODE_OK:
+                    return status_t
+            else:
+                var status = pk_ode_step(e.ode, ws, piv, prm, pb, spec, e.r, bl)
+                if status != PK_ODE_OK:
+                    return status
         e.t_cur = tt
         if want:
             pk_ode_eval(e.ode, ws, tt, dst, db)
@@ -685,6 +715,27 @@ def _reset[METHOD: Int, St: PkModalState](mut e: PkEng, mut st: St, ws: FPtr):
 
 
 # ---------------------------------------------------------------- steady state
+@always_inline
+def _ss_tested[METHOD: Int](n: Int) -> Int:
+    """The states a steady-state iteration compares: all n; for RK45's tangent unit (lane w1116) the amounts alone,
+    the first n / 2, so the iteration stops at the interval where the plain run stops and the last n / 2 states
+    are the derivative of exactly those intervals. Every other method: n, the bound the loops had."""
+    comptime if METHOD == PK_METHOD_RK45_TANGENT:
+        return n // 2
+    else:
+        return n
+
+
+@always_inline
+def _ss_matrix[METHOD: Int](n: Int) -> Int:
+    """The order of the rate matrix K at the head of a subject's parameter row: n; a tangent unit's row (lane
+    w1116) begins with the subject's own K, of the amounts' order n / 2."""
+    comptime if METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT:
+        return n // 2
+    else:
+        return n
+
+
 def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     mut e: PkEng, mut st: St, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, dmod: FPtr, db: Int, rf: FPtr,
     ri: IPtr, opt: PkOptions, amt: Float32, rate: Float32, ii: Float32, c: Int
@@ -722,7 +773,7 @@ def _ss_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         for s in range(e.ns):
             ws[unsafe_offset=e.st + s * _SW + 1] = pk_s(ws[unsafe_offset=e.st + s * _SW + 1], ii)
         converged = True
-        for i in range(n):
+        for i in range(_ss_tested[METHOD](n)):
             var tol = pk_fma(opt.ss_rtol, pk_abs(ws[unsafe_offset=e.x + i]), opt.ss_atol)
             if not (pk_abs(pk_s(ws[unsafe_offset=e.x + i], ws[unsafe_offset=e.v0 + i])) <= tol):
                 converged = False
@@ -795,7 +846,7 @@ def _ss_steady_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
     e.ns = 0
     var status = _push_stream(e, ws, u, pk_inf(), c)
     _rates(e, ws)
-    var norm = pk_onenorm(prm, pb, n)
+    var norm = pk_onenorm(prm, pb, _ss_matrix[METHOD](n))
     var span = Float32(1.0)
     if norm > Float32(0) and pk_finite(norm):
         span = pk_q(Float32(1.0), norm)
@@ -814,7 +865,7 @@ def _ss_steady_numeric[METHOD: Int, St: PkModalState, RFS: Int, RIS: Int](
         if status != PK_OK:
             break
         converged = True
-        for i in range(n):
+        for i in range(_ss_tested[METHOD](n)):
             var tol = pk_fma(opt.ss_rtol, pk_abs(ws[unsafe_offset=e.x + i]), opt.ss_atol)
             if not (pk_abs(pk_s(ws[unsafe_offset=e.x + i], ws[unsafe_offset=e.v0 + i])) <= tol):
                 converged = False
@@ -1163,7 +1214,8 @@ def pk_subject_run[METHOD: Int](opt: PkOptions, ws: FPtr, wb: Int, piv: IPtr, pi
         if s3 != PK3_OK:
             status = s3
             fail = r0
-    comptime if METHOD == PK_METHOD_BDF:
+    comptime if METHOD == PK_METHOD_BDF or METHOD == PK_METHOD_BDF_TANGENT:
+        # (the tangent system's Jacobian is constant where the catalogue's is: pkpd/tangent_bodies.mojo `pk_jac_tangent`)
         e.ode.jac_const = pk_jac_constant(spec)
     for i in range(n):
         # F >= 0, ALAG >= 0, finite initial amounts and dose modifiers (R and D are checked where a row uses them)

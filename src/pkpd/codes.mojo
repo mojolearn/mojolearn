@@ -28,6 +28,24 @@ comptime PK_METHOD_RADAU = 7  # lane w741a: and its implicit Runge-Kutta method 
 # the earlier infusions of a steady-state regimen held as one train. A fit whose records need none of that runs
 # PK_METHOD_MODAL, whose operations are the ones it had before the lane.
 comptime PK_METHOD_MODAL_X = 8
+# lane w1116: THE TANGENT RUNS, asked only by a caller who wants sensitivities (pkpd/tangent_bodies.mojo; a request
+# of any method above runs the statements it ran before these codes). A tangent unit is one subject along ONE
+# direction of its parameters: 2 m states, the m amounts x and their directional derivative s, and a parameter row
+# of two halves, the subject's own row and the direction's.
+#   PK_METHOD_RK45_TANGENT  the engine's RK45 over the tangent system: the step sizes, the accept / reject decisions
+#                           and the steady-state test read the amounts alone, so x takes the steps of the plain run
+#                           word for word and s is the exact derivative of those steps;
+#   PK_METHOD_BDF_TANGENT   the engine's BDF over the tangent system, x and s both under its error and Newton tests
+#                           (an implicit step's derivative is no better than its Newton tolerance, so s is held to
+#                           the tolerances instead);
+#   PK_METHOD_EXPM_TANGENT  a REQUEST code alone: the engine's PK_METHOD_EXPM on the 2 m x 2 m matrix
+#                           [[K, 0], [dK, K]], with the wider pivot rows below.
+comptime PK_METHOD_RK45_TANGENT = 9
+comptime PK_METHOD_BDF_TANGENT = 10
+comptime PK_METHOD_EXPM_TANGENT = 11
+#: Largest state count of a tangent unit, and the pivot words of one (the exponential's matrix has one column more).
+comptime PK_TANGENT_NMAX = 2 * PK_NMAX
+comptime PK_TANGENT_PIV = 2 * PK_MMAX
 
 # a subject's status word
 comptime PK_OK = 0

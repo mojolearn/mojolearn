@@ -15,6 +15,7 @@ from core.session_queue import PKPD_EXPM_CTX_SLOT  # (lane w905a: linalg.expm's 
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import (
     PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS, PK_TERMS_MAX, PK_TERM_WORDS,
+    PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT, PK_METHOD_EXPM_TANGENT, PK_TANGENT_PIV,
 )
 from pkpd.records_device import pk_records_device
 from pkpd.expm_bodies import pk_expm_ws_words
@@ -149,6 +150,12 @@ def _sim_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var rows = pk_word(pp, 4)
     var nparams = pk_word(pp, 5)
     var words = pk_engine_words(METHOD, route, n)
+    var pivots = PK_MMAX
+    comptime if METHOD == PK_METHOD_EXPM_TANGENT:
+        words = pk_engine_words(PK_METHOD_EXPM, route, n)  # lane w1116: the linear propagator's words
+    comptime if (METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT
+                 or METHOD == PK_METHOD_EXPM_TANGENT):
+        pivots = PK_TANGENT_PIV  # a tangent unit's pivot words (pkpd/units.mojo `pk_sim_unit`)
     var ctx = pkpd_ctx()
     var records = pk_records_device(ctx, pk_word(aa, 0), pk_word(aa, 1), rows)
     var d_off = _up_i(ctx, pk_word(aa, 2), subjects + 1)
@@ -159,7 +166,7 @@ def _sim_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var d_out = ctx.enqueue_create_buffer[DType.float32](rows * n)
     var d_stat = ctx.enqueue_create_buffer[DType.int32](subjects * PK_STAT_WORDS)
     var d_ws = ctx.enqueue_create_buffer[DType.float32](subjects * words)
-    var d_piv = ctx.enqueue_create_buffer[DType.int32](subjects * PK_MMAX)
+    var d_piv = ctx.enqueue_create_buffer[DType.int32](subjects * pivots)
     ctx.enqueue_function[pk_sim_kernel[METHOD]](
         records.rf.unsafe_ptr(), records.ri.unsafe_ptr(), d_off.unsafe_ptr(), d_prm.unsafe_ptr(), d_dmod.unsafe_ptr(),
         d_x0.unsafe_ptr(), d_spec.unsafe_ptr(), d_out.unsafe_ptr(), d_stat.unsafe_ptr(), d_ws.unsafe_ptr(),
@@ -191,5 +198,12 @@ def pkpd_sim_device(aa: Int, pp: Int, ff: Int) raises:
         _sim_device[PK_METHOD_EXPM](aa, pp, ff)
     elif method == PK_METHOD_RK45:
         _sim_device[PK_METHOD_RK45](aa, pp, ff)
-    else:
+    elif method == PK_METHOD_BDF:
         _sim_device[PK_METHOD_BDF](aa, pp, ff)
+    # lane w1116: the tangent units of a caller who asked for sensitivities (once per call, after the four plain methods)
+    elif method == PK_METHOD_RK45_TANGENT:
+        _sim_device[PK_METHOD_RK45_TANGENT](aa, pp, ff)
+    elif method == PK_METHOD_BDF_TANGENT:
+        _sim_device[PK_METHOD_BDF_TANGENT](aa, pp, ff)
+    else:
+        _sim_device[PK_METHOD_EXPM_TANGENT](aa, pp, ff)
