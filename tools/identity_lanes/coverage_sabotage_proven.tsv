@@ -26,7 +26,6 @@ coverage-core-msel_host_impl	build_core_host rc 0, 29s	CAUGHT	par-forest (host R
 coverage-core-py2mojo_cluster_est_impl	build_estimators_host rc 0, 39s	CAUGHT	dbscan (host MOVED) dbscan-weighted (host MOVED) dbscan-brute-l1 (host MOVED)	cpc1 CPU column, lane/sabotage-repair@755dbfc9a1; device column owed	restored = clean bindings, equal to clean	26
 coverage-core-resample_impl	build_resample_host rc 0, 7s	CAUGHT	resample-utils (host MOVED)	cpc1 CPU column, lane/sabotage-repair@755dbfc9a1; device column owed	restored = clean bindings, equal to clean	25
 coverage-core-sha256	build_byte_lm rc 0, 111s, build_neural_host rc 0, 16s, build_tokenizer_host rc 0, 307s, build_training rc 0, 112s, build_training_host rc 0, 13s, build_x_sequence rc 0, 168s, build_x_sequence_host rc 0, 147s	CAUGHT	mlp (host MOVED Metal MOVED) byte-lm (host MOVED Metal MOVED)	4 DIVERGENT	STABLE, equal to clean	924
-coverage-core-shard_merge_device	build_ivf rc 0, 64s	CAUGHT	par-ivf (Metal MOVED)	1 DIVERGENT	STABLE, equal to clean	88
 coverage-dbscan-core_device_impl	build_estimators rc 0, 133s	CAUGHT	dbscan (Metal MOVED) dbscan-weighted (Metal MOVED) dbscan-brute-l1 (Metal MOVED)	3 DIVERGENT	STABLE, equal to clean	152
 coverage-decomposition-linalg_door_impl	build_linalg rc 0, 68s	CAUGHT	safetensors-widen-f16 (Metal MOVED)	1 OWED (no reference)	STABLE, equal to clean	85
 coverage-decomposition-linalg_host_impl	build_linalg_host rc 0, 15s	CAUGHT	cholesky (host MOVED) safetensors-widen-f16 (host MOVED)	1 DIVERGENT, 1 OWED (no reference)	POST-REVERT NOT	30
@@ -35,7 +34,6 @@ coverage-gaussian_process-gp_host_fit_entries	build_gp_host rc 0, 14s	CAUGHT	gp-
 coverage-gbdt-gbdt_host_entries_impl	build_gbdt_host rc 0, 43s	CAUGHT	gbdt-adapter-clf (host MOVED) gbdt-adapter-score-weighted (host MOVED)	cpc1 CPU column, lane/sabotage-repair@755dbfc9a1; device column owed	restored = clean bindings, equal to clean	25
 coverage-hdbscan-hdbscan_door_host_impl	build_hdbscan_host rc 0, 14s	CAUGHT	hdbscan (host MOVED) hdbscan-leaf (host MOVED)	2 DIVERGENT	POST-REVERT NOT	31
 coverage-hdbscan-hdbscan_door_impl	build_hdbscan rc 0, 109s	CAUGHT	hdbscan (Metal MOVED) hdbscan-leaf (Metal MOVED) par-hdbscan (Metal MOVED)	3 DIVERGENT	STABLE, equal to clean	132
-coverage-ivf-index_arrays_impl	build_ivf_host rc 0, 12s, build_ivf_search_host rc 0, 9s	CAUGHT	par-ivf (host MOVED)	1 DIVERGENT	STABLE, equal to clean	38
 coverage-kernel_methods-km_host_impl	build_kernel_methods_host rc 0, 10s	CAUGHT	rbf-sampler (host MOVED)	1 DIVERGENT	STABLE, equal to clean	26
 coverage-metrics-metrics_host_entries_impl	build_metrics_host rc 0, 19s	CAUGHT	metrics-classification (host MOVED)	1 DIVERGENT	STABLE, equal to clean	34
 coverage-x_ann-abi	build_x_ann rc 0, 77s, build_x_ann_host rc 0, 28s	CAUGHT	x-ann-cagra (host MOVED Metal MOVED) x-ann-cagra-filter (host MOVED Metal MOVED)	4 DIVERGENT	STABLE, equal to clean	157

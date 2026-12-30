@@ -1,0 +1,10 @@
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -1603,5 +1603,5 @@
+             if index >= lo and index < hi:
+                 twin_keys.append(String("index"))
+-                twin_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(index - lo),
+-                                               Int64(index - lo), String("")))
++                twin_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(0.0),  # SABOTAGE w1142-index-uncounted: the first series of the range that holds it
++                                               Int64(0), String("")))
+                 ranks = [devices[r % min(n_dev, len(ranges) // 2)]]

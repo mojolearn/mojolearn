@@ -29,7 +29,7 @@ lane AUDIT-P3-M-NBR: was per search).
 """
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.seed_u64 import seed_of_word
 from ivf.ivf_entry_table import (
     IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_index_prepare_call,
@@ -78,6 +78,10 @@ comptime ANN_BLOCK_DATASET = 10
 comptime ANN_BLOCK_GRAPH = 11
 comptime ANN_BLOCK_LIST_DATA = 13
 comptime ANN_BLOCK_LABELS = 14
+#: IVFIndex: one int64 word, the handle of the index that lies on the device (0: none; the five arrays are the index
+#: then). No fitted array and no block of the SAVE walk: the search over several devices reads it, to cut the index where
+#: it lies (parallel/parallel_devices_kept.mojo THE IVF PARTS)
+comptime ANN_BLOCK_RESIDENT = 15
 #: SCALARS words (float64): n_rows_, n_lists_, pq_dim_, pq_bits_, pq_len_, seed_, graph_degree_, metric_code_.
 comptime ANN_SCALAR_COUNT = 8
 
@@ -116,6 +120,7 @@ struct AnnFitted(Copyable, Movable, Defaultable):
     var labels: List[Int32]
     var labels_rows: Int           # -1: no extend since the fit
     var scalars: List[Float64]
+    var resident: List[Int64]      # ANN_BLOCK_RESIDENT's one word, written when it is read
     # the CPU column's all-ones search filter of the IVF kinds, n words, made at the first search of this fit
     var ones: List[Int32]
 
@@ -148,6 +153,7 @@ struct AnnFitted(Copyable, Movable, Defaultable):
         self.labels = List[Int32]()
         self.labels_rows = -1
         self.scalars = List[Float64](length=ANN_SCALAR_COUNT, fill=0.0)
+        self.resident = List[Int64](length=1, fill=Int64(0))
         self.ones = List[Int32]()
 
 
@@ -505,7 +511,7 @@ def ivf_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, mut handle:
         raise Error("ValueError: n_neighbors must be positive")
     var index = IvfIndexWords(f.n, f.dim, f.n_lists, f.metric)
     if handle == 0:
-        handle = ivf_index_prepare_call(entry, _ivf_spans(f), index.copy(), False)
+        handle = ivf_index_prepare_call(entry, _ivf_spans(f), index)
     var candidates = _i32(m)
     var keep = List[Int32]()
     var keep_address = 0
@@ -514,7 +520,7 @@ def ivf_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, mut handle:
         ann_mask_from_bytes(Int(keep.unsafe_ptr()), flags, f.n, 1)
         keep_address = Int(keep.unsafe_ptr())
     ivf_index_search_call(entry, handle, queries, distances, ids, Int(candidates.unsafe_ptr()), keep_address, index,
-                          m, k, n_probes, False)
+                          m, k, n_probes)
     _ = len(keep)  # read through keep_address above: named again past the search
     f.candidates = candidates^
     f.candidates_rows = m
@@ -607,6 +613,9 @@ def ann_member_export(mut f: AnnFitted, entry: NativeDescriptorCall, handle: Int
         if offset == ANN_BLOCK_LIST_DATA:
             ivf_member_list_data(f, entry, handle)
             return MemberMatrix(Int(f.dataset.unsafe_ptr()), f.n, f.dim)
+        if offset == ANN_BLOCK_RESIDENT:
+            f.resident[0] = Int64(handle)
+            return MemberMatrix(Int(f.resident.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif f.kind == ANN_SEARCH_PQ:
         if offset == ANN_BLOCK_CODEBOOKS:
             # (pq_dim, 2^pq_bits, pq_len) row-major, read as its first two axes by its last

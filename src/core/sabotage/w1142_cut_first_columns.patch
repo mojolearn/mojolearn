@@ -1,0 +1,11 @@
+--- a/core/column_parts_device.mojo
++++ b/core/column_parts_device.mojo
+@@ -149,6 +149,6 @@
+                 var place = parts.blocks[p].create_sub_buffer[DType.float32](at * w, m * w)
+-                _launch[False](ctx, whole, place, cols, parts.first[p], w, m)
++                _launch[False](ctx, whole, place, cols, 0, w, m)  # SABOTAGE w1142-cut-first-columns: every range is given the first columns
+                 continue
+             var sent = packed.create_sub_buffer[DType.float32](0, m * w)
+-            _launch[False](ctx, whole, sent, cols, parts.first[p], w, m)
++            _launch[False](ctx, whole, sent, cols, 0, w, m)  # SABOTAGE w1142-cut-first-columns
+             if parts.home[p] != 0:

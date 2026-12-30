@@ -2,8 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed rules of the several-device drivers (RUN): the width, feature-count and count refusals of the forest,
 reference-shard and distributed IVF drivers, the reference shard width plan under the signed-int32 shape contract,
-and the status words of the merges. Every function is a word comparison made once per driver call; the partition's
-bounds are in `parallel_shard_common_run.mojo`."""
+and how many queries one merge takes. Every function is a word comparison made once per driver call; the partition's
+bounds are in `parallel_shard_common_run.mojo`. State: the room bound a native check may lower (`room_cells`), one word a
+process, 0 in every other use."""
+from core.shared_slot import SharedSlot
 
 comptime SHARD_INT32_LIMIT = 2147483647
 
@@ -71,35 +73,57 @@ def reference_block_k(k: Int, start: Int, stop: Int) -> Int:
     return min(k, stop - start)
 
 
-def reference_merge_admit(status: Int) raises:
-    if status == 1:
-        raise Error("RuntimeError: reference worker returned an invalid neighbor index")
-    if status == 2:
-        raise Error("RuntimeError: reference shards returned too few neighbors")
+# ------------------------------------------------------------ the room of a search over several parts (both drivers')
+#: the most candidates one room holds (neighbors/parts_merge_device.mojo THE ROOM), eight bytes each (a float32 distance
+#: and a uint32 row); a search with more takes its queries in stretches, a room each. WHY A BOUND: the room lies beside the
+#: first device's own fitted rows and its size is the caller's queries times parts times k, so without one a long list of
+#: queries takes all the memory that is left. WHY 2^27 (one GiB; reckoned, not measured): what a stretch costs besides its
+#: candidates is fixed (one more room, a few waits, one merge launch), while a full room's candidates alone take tens of
+#: milliseconds to cross a PCIe link (one GiB at some 25 GB/s), so a larger room saves next to nothing; and one GiB fits
+#: beside the rows on a device of eight. It is a bound on bytes: no count of queries, parts or neighbors is special, and a
+#: merge's int32 cell index reaches far past it
+comptime ROOM_CELLS = 1 << 27
+
+
+struct _RoomBound(Defaultable, Movable):
+    """The bound in force (`room_cells`): 0, or the one a native check has set."""
+    var cells: Int
+
+    def __init__(out self):
+        self.cells = 0
+
+
+comptime _ROOM_BOUND = SharedSlot[_RoomBound, "MojolearnParallelRoomBoundV1"]
+
+
+def room_cells() raises -> Int:
+    """The most cells of a room, ROOM_CELLS unless a check lowered it (lane w1142). It also bounds the rows of a matrix whose
+    columns are cut over several devices (core/column_parts_device.mojo THE ROOM: a cell is one float32 word there). Read
+    once a driver call."""
+    var bound = _ROOM_BOUND.get_or_create_ptr()
+    var set_to = bound[].cells
+    return set_to if set_to > 0 else ROOM_CELLS
+
+
+def room_cells_set(cells: Int) raises:
+    """Lower the bound for the calls that follow, so that a few rows take several rooms (checks/native_tests/
+    parallel_rooms_device.mojo); 0: ROOM_CELLS again. For a check alone, with no driver call running beside it."""
+    var bound = _ROOM_BOUND.get_or_create_ptr()
+    bound[].cells = cells
+
+
+def room_queries(parts: Int, k: Int, step: Int, cells: Int) -> Int:
+    """The queries one room takes: as many as keep its parts x queries x k candidates within `cells`, in whole blocks
+    of `step` queries where one fits; at least one. A query's answer reads no other query, so the stretches of a search
+    give the words of one room."""
+    var fit = max(cells // (parts * k), 1)
+    return fit // step * step if fit >= step else fit
 
 
 # ------------------------------------------------------------ distributed IVF
-def ivf_offsets_admit(status: Int) raises:
-    if status == 1:
-        raise Error("ValueError: IVF original IDs must be a permutation of stored row IDs")
-    if status != 0:
-        raise Error("ValueError: invalid global IVF list offsets")
-
-
 def ivf_parts_count(devices: Int, rows: Int) -> Int:
     """Stored shards of a distributed index: one per device, never more than rows."""
     return min(devices, rows)
-
-
-def ivf_part_start(part: Int, rows: Int, parts: Int) -> Int:
-    """Shard `part`'s first stored row (shard `part + 1`'s start is its end):
-    contiguous, balanced to one row."""
-    return part * rows // parts
-
-
-def ivf_cosine_finalize(metric: Int) -> Bool:
-    """Metric code 1 (cosine) finalizes the merged distances natively."""
-    return metric == 1
 
 
 def ivf_queries_admit(rows: Int) raises:
@@ -110,15 +134,3 @@ def ivf_queries_admit(rows: Int) raises:
 def ivf_features_admit(given: Int, fitted: Int) raises:
     if given != fitted:
         raise Error("ValueError: query features differ from index")
-
-
-def ivf_merge_admit(status: Int) raises:
-    if status == 0:
-        return
-    if status == 1:
-        raise Error("ValueError: invalid IVF candidate count")
-    if status == 2:
-        raise Error("ValueError: invalid IVF local row id")
-    if status == 4:
-        raise Error("ValueError: NaN distance in an IVF shard result")
-    raise Error("ValueError: IVF shard merge failed")

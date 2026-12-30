@@ -92,7 +92,8 @@ from preprocessing.scaler_core import (
     scaler_minmax_partial_fit_run,
 )
 from preprocessing.scaler_slot_runs import (
-    scaler_slot_to_xprep, scaler_xprep_drop, scaler_xprep_free, scaler_xprep_create, scaler_xprep_to_prep, scaler_prep_drop,
+    scaler_one_queue, scaler_slot_to_xprep, scaler_xprep_drop, scaler_xprep_free, scaler_xprep_create, scaler_xprep_to_prep,
+    scaler_prep_drop,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_SEEN_GIVEN,
@@ -115,7 +116,7 @@ from preprocessing.scaler_lifecycle_run import (
     ScalerSeenView, ScalerStandardMerged, scaler_standard_merge_run, scaler_standard_partial_fit_run,
     SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64, SCALER_SEEN_SOURCE_F32,
 )
-from core.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
+from core.scaler_native_api import SCALER_FIT_COLUMN_BLOCK, SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
 from core.seq_member_rows import (
     SeqRows, SEQ_ROUTE_STORE, seq_rows_route, member_rows_open, seq_rows_close, seq_rows_count, seq_rows_host,
     seq_rows_target,
@@ -130,14 +131,15 @@ from core.arena_cache_run import arena_cache_put
 # SCALER_ROUTE_DIRECT and SCALER_ROUTE_STORE (the route's two flag bits) moved unchanged to core/scaler_route_words.mojo
 # (lane untangle-front, 2026-12-09: core/member_route_rows.mojo writes them, and shared code never imports family code)
 from core.scaler_route_words import SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
+from preprocessing.scaler_seen import SCALER_COUNTS_BLOCK, SCALER_SEEN_BLOCK
 
 comptime SCALER_KIND_STANDARD = 0
 comptime SCALER_KIND_MINMAX = 1
 comptime SCALER_PARAM_COUNT = 6
 comptime SCALER_BLOCK_STATS = MEMBER_BLOCK_FAMILY
-comptime SCALER_BLOCK_SEEN = MEMBER_BLOCK_FAMILY + 1
+comptime SCALER_BLOCK_SEEN = MEMBER_BLOCK_FAMILY + SCALER_SEEN_BLOCK
 #: StandardScaler's exact int64 per-feature counts (seen kind SCALER_SEEN_INT_ROW).
-comptime SCALER_BLOCK_COUNTS = MEMBER_BLOCK_FAMILY + 2
+comptime SCALER_BLOCK_COUNTS = MEMBER_BLOCK_FAMILY + SCALER_COUNTS_BLOCK
 # EXPORT-ONLY views of the state's own NEW words (lane M-NB, the Python attributes the C path lacked; never saved,
 # imported or in the block index, so a save / load is unchanged): the words the Python PACK publishes as fitted
 # attributes (bindings/scaler_minmax_public_door.mojo `_pack_views`, bindings/scaler_standard_public_door.mojo):
@@ -266,6 +268,8 @@ def _rows_for(call: _Call, estimator: String, dst_out: Bool) raises -> SeqRows:
             raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
         var n = call[].x.rows
         var d = call[].x.cols
+        if (call[].flags & SCALER_FIT_COLUMN_BLOCK) != 0:
+            return SeqRows(n, d, -(call[].x.data + 1), 0)  # a block of a fit over several devices: the driver's own slot
         var prep = scaler_xprep_to_prep(call[].x.data, n * d)
         return SeqRows(n, d, -(prep + 1), 0)
     var held = member_rows_open(call, 0, estimator, String(SCALER_STORE_PREFIX))
@@ -284,7 +288,8 @@ def _rows_for(call: _Call, estimator: String, dst_out: Bool) raises -> SeqRows:
 def _rows_end(call: _Call, mut held: SeqRows) raises:
     """The end of `_rows_for`'s rows: a hand-off X's slot dropped (the words are the caller's), else `seq_rows_close`."""
     if member_is_handoff(call[].x):
-        scaler_prep_drop(-held.x - 1)
+        if (call[].flags & SCALER_FIT_COLUMN_BLOCK) == 0:
+            scaler_prep_drop(-held.x - 1)
         return
     seq_rows_close(call, held)
 
@@ -436,7 +441,7 @@ def _minmax_fill_fit_slot(slot: _Slot, calls: ScalerTableCalls, x_slot: Int, n: 
     var fill_xp = scaler_xprep_create(n * d)
     try:
         var arena = scaler_minmax_fill_slot(calls, n, d, x_slot, fill_xp)
-        var prep_id = scaler_xprep_to_prep(fill_xp, n * d)
+        var prep_id = scaler_xprep_to_prep(fill_xp, n * d, True)
         try:
             var stats = List[Float32](length=5 * d, fill=0)
             var a: Array[Int, 1] = [Int(stats.unsafe_ptr())]
@@ -451,7 +456,7 @@ def _minmax_fill_fit_slot(slot: _Slot, calls: ScalerTableCalls, x_slot: Int, n: 
             _ = arena^  # the column-NaN flags live past the publication
             return rows^
         finally:
-            scaler_prep_drop(prep_id)
+            scaler_prep_drop(prep_id, True)
     finally:
         scaler_xprep_free(fill_xp)
 
@@ -784,18 +789,24 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
                 var fill_xp = scaler_xprep_create(n * d)
                 try:
                     scaler_nan_fill_slot(calls, n, d, x_slot, fill_xp)
-                    var prep_id = scaler_xprep_to_prep(fill_xp, n * d)
+                    var prep_id = scaler_xprep_to_prep(fill_xp, n * d, True)
                     try:
                         p[0] = prep_id
                         if entry_ref_call(calls.scaler, SCALER_OP_TRANSFORM_SLOT, a, p, f) != 1:
                             raise Error(estimator + " transform overflowed in Float32")
                     finally:
-                        scaler_prep_drop(prep_id)
+                        scaler_prep_drop(prep_id, True)
                 finally:
                     scaler_xprep_free(fill_xp)
             if handoff_dst:
-                # the restore reads and writes the slot itself (lane w999): no word of the output crosses
-                scaler_transform_slot_restore_there(calls, rows, x_slot, n, d, call[].dst.data)
+                # the restore reads and writes the slot itself (lane w999): no word of the output crosses. The slot lies on
+                # device 0: on another device's plan the rows are moved there for it
+                var at_zero = x_slot if scaler_one_queue() else scaler_slot_to_xprep(-held.x - 1, n * d, True)
+                try:
+                    scaler_transform_slot_restore_there(calls, rows, at_zero, n, d, call[].dst.data)
+                finally:
+                    if at_zero != x_slot:
+                        scaler_xprep_drop(at_zero, True)
             else:
                 scaler_transform_slot_restore(calls, rows, x_slot, n, d, _F32P(unsafe_from_address=call[].dst.data))
         finally:

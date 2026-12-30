@@ -47,6 +47,9 @@ from neighbors.neighbors_entry_table import NB_OP_CODE_COUNTS
 # lane w709: the rows of a state with metric_params in its metric's space
 from neighbors.neighbors_entry_table import NB_OP_METRIC_SPACE
 from neighbors.metric_space_device import metric_space_device
+# lane w1139: a search with the fitted rows split over several devices
+from neighbors.neighbors_entry_table import NB_OP_ROOM_OPEN
+from neighbors.shard_room_device import nb_room_ops_run
 
 #: The base binding's ONE process-lifetime DeviceContext: the same slot name
 #: bindings/_mojolearn.mojo `_DEVCTX_SLOT` names, so the table entry and the
@@ -267,6 +270,8 @@ def nb_ops_device_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p:
     if operation >= NB_OP_RADIUS_CLASSIFY:
         # lane radius-est-1: the radius vote / average (NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS), one int
         # compare before the fall-through (paid by NB_OP_REGRESS_RESIDENT once per call)
+        if operation >= NB_OP_ROOM_OPEN:
+            return nb_room_ops_run(operation, a, p, np, f)  # lane w1139: the fitted rows split over several devices
         if operation == NB_OP_METRIC_SPACE:
             # lane w709: metric_params' map of the rows, one launch
             var space_ctx = process_ctx[NEIGHBORS_DEVCTX_SLOT]()

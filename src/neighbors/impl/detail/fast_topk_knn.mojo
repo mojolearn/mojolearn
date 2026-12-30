@@ -35,6 +35,7 @@ from max.gpu.sync import barrier
 
 # the gate lives in a leaf every build reads (the dispatch tests it before naming this module)
 from neighbors.impl.detail.fast_topk_knn_gate import FAST_TOPK_KNN_ENABLED
+from neighbors.impl.detail.rows_filled_fast import rows_filled
 from std.time import perf_counter_ns
 
 #: Stage timers: `-D MOJOLEARN_STAGE_TIMES` builds print stage walls; default
@@ -163,7 +164,8 @@ def fast_topk_partial_kernel[D: Int, K: Int](
                     dot += row[c] * qv[j * D + c]
                 # expanded form: ||x||^2 - 2 q.x (+ ||q||^2 at the end)
                 var acc = rn - Float32(2) * dot
-                if acc <= worst[j]:
+                # (a NaN, or -inf, a product past float32's range, is no distance: rows_filled_fast.mojo)
+                if acc <= worst[j] and acc > -inf[DType.float32]():
                     var cd = acc
                     var ci = UInt32(base + r)
                     comptime for t in range(K):
@@ -185,8 +187,11 @@ def fast_topk_partial_kernel[D: Int, K: Int](
             var o = (s * nq + q) * k
             comptime for t in range(K):
                 if t < k:
-                    part_d[unsafe_offset = o + t] = max(bd[j * K + t] + qn[j], Float32(0))
-                    part_i[unsafe_offset = o + t] = bi[j * K + t]
+                    var v = bd[j * K + t] + qn[j]
+                    # (+inf, the query's norm being past float32's range, is an empty place, filled by row after the merge)
+                    var held = v < inf[DType.float32]()
+                    part_d[unsafe_offset = o + t] = max(v, Float32(0)) if held else inf[DType.float32]()
+                    part_i[unsafe_offset = o + t] = bi[j * K + t] if held else UInt32(0xFFFFFFFF)
 
 
 def fast_topk_merge_kernel(
@@ -219,6 +224,7 @@ def fast_topk_merge_kernel(
                     bi[j] = ci
                     cd = td
                     ci = ti
+    var last = UInt32(0)  # the k-th place's row, once written
     comptime for j in range(FKT_MAX_K):
         if j < k:
             var v = bd[j]
@@ -226,6 +232,9 @@ def fast_topk_merge_kernel(
                 v = sqrt(v)
             out_d[unsafe_offset = q * k + j] = v
             out_i[unsafe_offset = q * k + j] = bi[j]
+            last = bi[j]
+    if last == UInt32(0xFFFFFFFF):
+        rows_filled(out_d, out_i, q * k, k)
 
 
 def fast_topk_knn(

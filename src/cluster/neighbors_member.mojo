@@ -216,6 +216,7 @@ from cluster.ann_member_form import (
     AnnFitted, ANN_FITTED_IVF, ann_member_owner, ann_member_fit, ann_member_search, ann_member_export,
     ann_member_release, ivf_member_fit, ivf_member_search, ivf_member_extend, ann_member_walk, ann_member_import,
     ann_member_set_candidates, ANN_BLOCK_CANDIDATES,  # audit w540-p4a: n_candidates_ of a search over devices
+    ANN_BLOCK_RESIDENT,  # lane w1139: the index where it lies, for its parts
 )
 from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
 # parity-main G05: an ANN search's filter (`_ann_search_flags`), one byte per indexed row as the door took it
@@ -232,6 +233,10 @@ from neighbors.metric_space import (
 )
 from neighbors.metric_params_schema import metric_params_packed
 from neighbors.neighbors_entry_table import nb_code_counts_call, nb_metric_space_call
+# lane w1139: the fitted rows split over several devices (NB_QUERY_KNEIGHBORS_ROOM, NB_QUERY_VOTE_ROOM)
+from neighbors.neighbors_entry_table import (
+    NbRoomPlace, nb_fp_search_room_call, nb_room_classify_call, nb_room_regress_call, nb_search_room_call,
+)
 comptime _ANN_FILTER_DTYPE = MEMBER_U8
 
 comptime _CHUNK = 256
@@ -329,6 +334,16 @@ comptime NEIGHBORS_BLOCK_SPACE_POINTS = MEMBER_BLOCK_FAMILY + 25
 comptime NEIGHBORS_BLOCK_LEAF_SIZE = MEMBER_BLOCK_FAMILY + 27
 #: lane w709: a family query of the member form beside them: `x` moved into the fitted metric's space, into `dst`
 comptime NB_QUERY_SPACE_ROWS = 11
+#: lane w1139: two family queries of the driver that splits the fitted rows over several devices
+#: (parallel/parallel_devices_kept.mojo `_reference`; device columns only). NB_QUERY_KNEIGHBORS_ROOM: the state is one
+#: block of the fitted rows; `y` holds the int64 words k, room, part, first query, first fitted row, and the block's
+#: k nearest of every row of `x` go to that place of the room, on the device. NB_QUERY_VOTE_ROOM: `y` holds the int64
+#: words room, probabilities (0 / 1); the estimator's predict or predict_proba into `dst` on the merged neighbours that
+#: lie in the room (`x` counts the rows).
+comptime NB_QUERY_KNEIGHBORS_ROOM = 12
+comptime NB_QUERY_VOTE_ROOM = 13
+comptime NB_KNEIGHBORS_ROOM_WORDS = 5
+comptime NB_VOTE_ROOM_WORDS = 2
 #: THE METRICS THAT TAKE A MATRIX OR VARIANCES (lane w709), as the schema's spellings pack them: the k-NN kinds' brute
 #: codes 16 'seuclidean' and 17 'mahalanobis' (also their `effective_metric_` text codes); the radius kinds' spellings
 #: 37 and 53, the ball cover's L2 (5) with the variants 2 and 3, whose text codes are 9 and 10. Both search by the
@@ -598,7 +613,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V14 (lane w770): the slot without the deleted request form's words (V3's `door_route` and `name`, V4's `ivf_key` and
 # `ivf_lists`, V5's `index_scanned`).
 # V15 (lane w1090): the slot's `kept_x`, `kept_y` and `kept_store` (a fit given its rows in a hand-off slot).
-comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV15", 15, "k-NN", _CHUNK, _INDEX_SPAN]
+# V16 (lane w1139): the index kinds' `ann` holds the word ANN_BLOCK_RESIDENT answers.
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV16", 16, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1382,13 +1398,22 @@ def _fp_neighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, dis
 
 
 def _fp_vote(slot: _SlotPtr, call: _CallPtr, estimator: String, labels: Int, proba: Int, want_proba: Bool,
-             regress_dst: Int) raises:
+             regress_dst: Int, room: Int = 0) raises:
     """THE MEMBER FORM's fingerprint predict / predict_proba: the search, then
     the neighbors table's vote on those neighbours over the state's targets (the regressor's mean into
     `regress_dst`, n x outputs; the classifier's labels / probabilities, the class set the state's `uniq`, the counts
-    its `counts`). The neighbour buffers are this call's, as the door's."""
+    its `counts`). The neighbour buffers are this call's, as the door's. `room` (lane w1139), when not 0: the
+    neighbours are the merged ones of that room, on the device; no search, no neighbour in host memory."""
     var nq = call[].x.rows
     var k = slot[].k
+    if room != 0:
+        if slot[].regressor:
+            nb_room_regress_call(call[].route.entry.call, room, slot[].targets_addr, regress_dst, slot[].rows,
+                                 slot[].outputs, slot[].weights)
+        else:
+            nb_room_classify_call(call[].route.entry.call, room, slot[].targets_addr, labels, proba,
+                                  Int(slot[].uniq.unsafe_ptr()), slot[].rows, want_proba, slot[].counts, slot[].weights)
+        return
     var dist = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
     var idx = List[Int32](length=max(nq * k, 1), fill=Int32(0))
     if slot[].fp:
@@ -1954,8 +1979,9 @@ def _counts_total(slot: _SlotPtr) -> Int:
     return total
 
 
-def _fp_predict(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
-    """`_predict` of a fingerprint-metric state (lane parity-large-a): the same output checks, then `_fp_vote`."""
+def _fp_predict(slot: _SlotPtr, call: _CallPtr, estimator: String, room: Int = 0) raises:
+    """`_predict` of a fingerprint-metric state (lane parity-large-a): the same output checks, then `_fp_vote`
+    (`room`: its)."""
     if not slot[].fitted:
         raise Error("NotFittedError: mojolearn: call fit before predict")
     _whole(call, estimator)
@@ -1966,7 +1992,7 @@ def _fp_predict(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
         if call[].dst.rows != rows or call[].dst.cols != outputs:
             raise Error("ValueError: the prediction buffer holds one value per row of X"
                         + (String("") if outputs == 1 else String(" and output")))
-        _fp_vote(slot, call, estimator, 0, 0, False, call[].dst.data)
+        _fp_vote(slot, call, estimator, 0, 0, False, call[].dst.data, room)
         return
     _dense(call[].dst, MEMBER_I32, "the prediction buffer (class codes)", estimator)
     if call[].dst.rows != rows or call[].dst.cols != outputs:
@@ -1975,7 +2001,7 @@ def _fp_predict(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
     # the vote writes both outputs of the classifier (the door's): the probabilities into this call's scratch, rows x
     # the class counts' sum (the door's `proba` of nq * total words)
     var proba = List[Float32](length=max(rows * _counts_total(slot), 1), fill=Float32(0.0))
-    _fp_vote(slot, call, estimator, call[].dst.data, Int(proba.unsafe_ptr()), False, 0)
+    _fp_vote(slot, call, estimator, call[].dst.data, Int(proba.unsafe_ptr()), False, 0, room)
     _ = len(proba)
 
 
@@ -2093,8 +2119,8 @@ def _predict_proba(slot: _SlotPtr, call: _CallPtr) raises:
         host_parallelize(_scatter, tasks)
 
 
-def _fp_predict_proba(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
-    """`_predict_proba` of a fingerprint-metric state, one output or several (lane parity-large-a): the vote's
+def _fp_predict_proba(slot: _SlotPtr, call: _CallPtr, estimator: String, room: Int = 0) raises:
+    """(`room`: `_fp_vote`'s.) `_predict_proba` of a fingerprint-metric state, one output or several (lane parity-large-a): the vote's
     per-output blocks of the present classes (rows x the output's present count, output after output: the layout of
     the member form's own vote) into this call's scratch, then placed into `dst` (rows x the class counts' sum, each
     output's columns in turn, an absent class 0), as `_predict_proba_outputs` places them. Parallel over rows."""
@@ -2111,7 +2137,7 @@ def _fp_predict_proba(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
             + " class probabilities" + (String("") if outputs == 1 else String(" (every output's)")) + " per row of X")
     var blocks = List[Float32](length=max(rows * present, 1), fill=Float32(0.0))
     var labels = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
-    _fp_vote(slot, call, estimator, Int(labels.unsafe_ptr()), Int(blocks.unsafe_ptr()), True, 0)
+    _fp_vote(slot, call, estimator, Int(labels.unsafe_ptr()), Int(blocks.unsafe_ptr()), True, 0, room)
     var dst_ptr = _F32P(unsafe_from_address=call[].dst.data)
     var src_ptr = _F32P(unsafe_from_address=Int(blocks.unsafe_ptr()))
     var present_ptr = _I32P(unsafe_from_address=Int(slot[].present.unsafe_ptr()))
@@ -2431,8 +2457,84 @@ def _member_family(slot: _SlotPtr, call: _CallPtr) raises:
         _member_kneighbors_graph(slot, call)
     elif which == NB_QUERY_SPACE_ROWS:
         _member_space_rows(slot, call)  # lane w709
+    elif which == NB_QUERY_KNEIGHBORS_ROOM:
+        _member_kneighbors_room(slot, call)
+    elif which == NB_QUERY_VOTE_ROOM:
+        _member_vote_room(slot, call)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a k-NN member's member form has no family query " + String(which))
+
+
+def _room_words(slot: _SlotPtr, call: _CallPtr, count: Int, estimator: String) raises -> List[Int]:
+    """The `count` int64 words of a room query (NB_QUERY_KNEIGHBORS_ROOM, NB_QUERY_VOTE_ROOM), checked once per call."""
+    if call[].route.vendor == 0:
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator
+                    + " member keeps no room of several devices on the CPU library")
+    if not slot[].fitted:
+        raise Error("ValueError: mojolearn: call fit before kneighbors")
+    if not call[].y.dense_host(MEMBER_I64) or call[].y.rows * call[].y.cols != count:
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a room query of a " + estimator
+                    + " member takes " + String(count) + " int64 words")
+    var given = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+    var words = List[Int](capacity=count)
+    for w in range(count):  # small-loop(the query's few words)
+        words.append(Int(given[unsafe_offset=w]))
+    return words^
+
+
+def _member_kneighbors_room(slot: _SlotPtr, call: _CallPtr) raises:
+    """NB_QUERY_KNEIGHBORS_ROOM (lane w1139): `_member_kneighbors_x` of one block of the fitted rows by brute force, its
+    checks in their order, with the answer left on the device: the block's resident index searched
+    (neighbors/shard_room_device.mojo), its k nearest of every query copied into their place in the room. A fingerprint
+    metric's search runs on the block's device too (lane w1142: device 0 searched every block). `call.value`: the words of
+    the answer that passed through host memory. One entry call a query block; the queries' finite word comes back with it."""
+    var estimator = _name(slot)
+    var words = _room_words(slot, call, NB_KNEIGHBORS_ROOM_WORDS, estimator)
+    var k = words[0]
+    var into = NbRoomPlace(words[1], words[2], words[3], words[4])
+    _whole(call, estimator)
+    var entry = call[].route.entry.call
+    var nq = call[].x.rows
+    if slot[].fp:
+        # `_fp_neighbors`' checks in their order; the block's rows were tested by its fit
+        var fx = _fp_x(slot, call[].x, estimator, True)
+        neighbor_k_admit(k, slot[].rows)
+        fp_query_admit_run(XnDriver(call[].route.second.call), FpRows(fx.address, slot[].points_addr, fx.rows,
+                           slot[].rows, fx.width, slot[].fp_metric), estimator)
+        call[].value = Float64(nb_fp_search_room_call(entry, fx.address, slot[].points_addr, fx.rows, slot[].rows,
+                               fx.width, slot[].fp_metric, k, into))
+        slot[].search.ran_other(0)  # execution_: the fingerprint search compares every row
+        slot[].searched = True
+        _ = len(fx.held)  # the widened counts, read by the search above
+        return
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    knn_check_metric_input(estimator, slot[].metric, call[].x.data, nq * call[].x.cols)
+    neighbor_features_admit(call[].x.cols, slot[].features)
+    neighbor_k_admit(k, slot[].rows)
+    var handle = _resident_handle(slot, call[].route)
+    # the finite word, and room for the two a slot's queries would set (`_knn_search_on_device_index`)
+    var status = List[Int32](length=3, fill=Int32(0))
+    var staged = nb_search_room_call(entry, handle, _search_points(slot), call[].x.data, Int(status.unsafe_ptr()),
+        slot[].rows, nq, slot[].features, k, slot[].query_tile, slot[].metric, slot[].metric_arg, into)
+    var finite = Int(status[0])
+    _ = status^
+    admitted_finite_refuse(finite, estimator)
+    slot[].searched = True
+    call[].value = Float64(staged)
+
+
+def _member_vote_room(slot: _SlotPtr, call: _CallPtr) raises:
+    """NB_QUERY_VOTE_ROOM (lane w1139): predict / predict_proba on the merged neighbours of a room, with the output checks,
+    the vote and the placement of the class columns that the tree and fingerprint routes use (`_fp_predict`,
+    `_fp_predict_proba`), the neighbours read where they lie."""
+    var estimator = _name(slot)
+    var words = _room_words(slot, call, NB_VOTE_ROOM_WORDS, estimator)
+    if slot[].kind >= 2 or (words[1] != 0 and slot[].regressor):
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no such vote")
+    if words[1] != 0:
+        _fp_predict_proba(slot, call, estimator, words[0])
+    else:
+        _fp_predict(slot, call, estimator, words[0])
 
 
 def _member_family_outputs(slot: _SlotPtr, call: _CallPtr) raises:
@@ -3639,6 +3741,16 @@ def _ivf_metric_name(code: Int) -> String:
     return String("euclidean") if code == 1 else String("sqeuclidean")
 
 
+def _ivf_metric_admit(slot: _SlotPtr) raises:
+    """lane w19-core (w16-pa tail4 row 8, the old package's _ivf_impl.search): the metric is a property of the BUILT
+    index; after set_params(metric=...) carried the fit, a search under the new name is refused naming both (was answered
+    under the built metric while get_params said the new one). One compare, once per search, on one device or several."""
+    if slot[].ann.metric != slot[].ivf_metric:
+        raise Error("ValueError: mojolearn IVFIndex: metric='" + _ivf_metric_name(slot[].ivf_metric)
+            + "' no longer names the metric the index was built under ('"
+            + _ivf_metric_name(slot[].ann.metric) + "'): fit again to search under it")
+
+
 def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """THE INDEX KINDS' MEMBER FORM (lane M-NBR, pass 3): every operation on IVFIndex made through the C library
     (kind 6, member form) and on the four ANN indexes (kinds 7 to 10), over cluster/ann_member_form.mojo's bodies and
@@ -3668,6 +3780,8 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var offset = -1 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY
         if offset < -1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + owner + " member has no fitted block " + String(call[].block))
+        if ivf and offset == ANN_BLOCK_RESIDENT:
+            _ivf_metric_admit(slot)  # what a search over several devices asks first (parallel/parallel_devices_kept.mojo)
         var held = slot[].handle
         call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, held, offset)
         return
@@ -3757,13 +3871,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var q = call[].x
         var k = 0
         if ivf:
-            if slot[].ann.metric != slot[].ivf_metric:
-                # lane w19-core (w16-pa tail4 row 8, the old package's _ivf_impl.search): the metric is a property of
-                # the BUILT index; after set_params(metric=...) carried the fit, a search under the new name is refused
-                # naming both (was answered under the built metric while get_params said the new one). One compare
-                raise Error("ValueError: mojolearn IVFIndex: metric='" + _ivf_metric_name(slot[].ivf_metric)
-                    + "' no longer names the metric the index was built under ('"
-                    + _ivf_metric_name(slot[].ann.metric) + "'): fit again to search under it")
+            _ivf_metric_admit(slot)
             if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 2 or call[].params == 0:
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IVFIndex is searched by name (mojolearn_estimator_new_named), which reads the search's options")
             k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])

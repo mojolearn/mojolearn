@@ -32,7 +32,7 @@ from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from core.fold_x_device import fold_x_fill
 from core.hostptr import f32_ptr, i32_ptr
 from core.launch_words import launch_tid
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 from core.request_words import request_int
 
 comptime _TPB = 256
@@ -319,7 +319,7 @@ struct QnSparseX(Copyable, Movable):
         for rank in range(len(self.shards)):  # driver-loop: over the plan's device shards
             ref shard = self.shards[rank]
             var place = part.create_sub_buffer[DType.float32](shard.first * classes, shard.count * classes)
-            parts[rank].enqueue_copy_to(place)
+            transfer_queued(shard.ctx, ctx, parts[rank], place)
             shard.ctx.synchronize()
         ctx.synchronize()
         _ = parts^  # the copies above run on the root's queue: past its wait

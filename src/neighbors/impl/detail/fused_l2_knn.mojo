@@ -289,6 +289,17 @@ def l2_exp_epilog(xnv: Float32, ynv: Float32, dot: Float32) -> Float32:
     return val
 
 
+@always_inline
+def _empty_places_filled[N: Int, T: Int](mut heap: WarpSelect[N, T, False], num_nn: Int):
+    """In `fast`, before a queue that saw every column is written: its empty places get rows (rows_filled_fast.mojo). A full
+    queue pays the one compare: `warp_k_top` is the worst key it holds, the same on every lane. Nothing in an identical
+    build."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from neighbors.impl.detail.rows_filled_fast import warp_rows_filled
+        if heap.warp_k_top >= FKNN_IDENTITY:
+            warp_rows_filled(heap, num_nn)
+
+
 def fused_l2_knn_kernel[
     num_warp_q: Int, num_thread_q: Int
 ](
@@ -556,6 +567,7 @@ def fused_l2_knn_kernel[
             if queue_any(f0) != Int32(0):
                 heap0.reduce()
             if gdx == 1:
+                _empty_places_filled(heap0, num_nn)
                 heap0.write_out(
                     out_dists.unsafe_offset(row0 * num_nn),
                     out_inds.unsafe_offset(row0 * num_nn),
@@ -574,6 +586,7 @@ def fused_l2_knn_kernel[
             if queue_any(f1) != Int32(0):
                 heap1.reduce()
             if gdx == 1:
+                _empty_places_filled(heap1, num_nn)
                 heap1.write_out(
                     out_dists.unsafe_offset(row1 * num_nn),
                     out_inds.unsafe_offset(row1 * num_nn),
@@ -661,6 +674,10 @@ def fused_l2_knn_merge_kernel(
         out_inds.unsafe_store(r * num_nn + s, best_v)
         last_k = best_k
         last_v = best_v
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from neighbors.impl.detail.rows_filled_fast import rows_filled
+        if last_v == FKNN_KEY_MAX:
+            rows_filled(out_dists, out_inds, r * num_nn, num_nn)
 
 
 def sqrt_postprocess_kernel(

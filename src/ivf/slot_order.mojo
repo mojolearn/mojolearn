@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The order of a query's answers, read by the device search and by the CPU column. A leaf, no state."""
+from neighbors.pair_order import pair_in_order  # the k-NN search's compare: a distance that is a NaN last
 
 
 def sort_slots_by_distance_then_index(
@@ -28,7 +29,7 @@ def sort_slots_by_distance_then_index(
         while b >= 0:
             var db = dist[base + b]
             var ib = idx[base + b]
-            if db < dv or (db == dv and ib <= iv):
+            if pair_in_order(db, ib, dv, iv):
                 break
             dist[base + b + 1] = db
             idx[base + b + 1] = ib

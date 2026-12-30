@@ -105,7 +105,20 @@ comptime SCALER_OP_MINMAX_FIT_TRANSFORM = 7
 # column has no store and refuses both.
 comptime SCALER_OP_FIT_SLOT = 8
 comptime SCALER_OP_TRANSFORM_SLOT = 9
-comptime SCALER_OP_COUNT = 10
+# 10 (lane w1142): THE COLUMN BLOCKS of a fit over several devices
+# (preprocessing/column_blocks_device.mojo). COLUMN_BLOCKS a: [x, the blocks'
+# first columns, their widths, their devices, the slots written: Ints] i: [n, d,
+# blocks, the room's cells] -> the words staged between two AMD devices. The
+# slots from the first block its device has no memory for on are left as they
+# were. The host column refuses it.
+comptime SCALER_OP_COLUMN_BLOCKS = 10
+comptime SCALER_OP_COUNT = 11
+
+#: `call.flags` of a scaler member's FIT (lane w1142; bit 2^48, read by this
+#: member alone: core/member_abi.mojo THE FIT FLAG TABLE): the hand-off X names
+#: a slot of the member store on the calling thread's device
+#: (SCALER_OP_COLUMN_BLOCKS), not one of the hand-off store; the caller frees it.
+comptime SCALER_FIT_COLUMN_BLOCK = 281474976710656
 
 trait ScalerNativeKernels:
     @staticmethod
@@ -130,6 +143,9 @@ trait ScalerNativeKernels:
     @staticmethod
     def transform_slot(slot: Int, n: Int, d: Int, minmax: Bool, inverse: Int, with_mean: Int, with_std: Int,
                        clip: Int, lower: Float32, upper: Float32, first: Int, second: Int, dst: Int) raises -> Int: ...
+    @staticmethod
+    def column_blocks(x: Int, first: Int, width: Int, devices: Int, slots: Int, n: Int, d: Int, blocks: Int,
+                      cells: Int) raises -> Int: ...
 
 trait PrepProgramKernels:
     @staticmethod
@@ -263,6 +279,13 @@ def scaler_native_v1[K: ScalerNativeKernels](operation: Int,
                 raise Error("scaler native ABI: invalid slot transform buffers")
             value = K.transform_slot(p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0, p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], Float32(f[unsafe_offset=0]),
                                      Float32(f[unsafe_offset=1]), a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2])
+        elif operation == SCALER_OP_COLUMN_BLOCKS:
+            if na != 5 or np != 4 or aa == 0 or pp == 0:
+                raise Error("scaler native ABI: invalid column blocks envelope")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            value = K.column_blocks(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
+                                    p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3])
         else:
             raise Error("scaler native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

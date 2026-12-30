@@ -1,0 +1,9 @@
+--- a/parallel/parallel_devices_kept.mojo
++++ b/parallel/parallel_devices_kept.mojo
+@@ -608,5 +608,5 @@
+             par_dispatch(_unit, n_dev)
+             par_errors_raise(errors)
+-            answer.take(entry, root, now[2], metric, x, now[0], now[1])
++            answer.take(entry, root, now[2], metric, x, 0, now[1])  # SABOTAGE w1142-answer-over-answer: every room's answer is written over the first
+         finally:
+             _room_free(entry, root, now[2])

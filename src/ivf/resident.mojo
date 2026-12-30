@@ -26,13 +26,16 @@ The buffers live on the binding's one process-lifetime context
 WHAT DOES NOT CHANGE. `ivf_flat_search_prepared` is the body every search
 ran after its own preparation: the same statements over the same bytes, so
 a search through a handle returns the bits a one-shot search returns (the
-ivf, ivf-euclidean, ivf-filter and par-ivf lanes, base against head, both
-columns).
+ivf, ivf-euclidean and ivf-filter lanes, base against head, both columns).
+
+SEVERAL DEVICES (ivf/parts_device.mojo). A part of an index is an entry of
+this registry like any other: a resident index of the part's rows, on the
+part's device, whose ids are the whole index's.
 """
 
 from max.gpu.host import DeviceContext
 from core.identity_trace import IdentityTrace
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr
 from ivf.impl.neighbors.ivf_flat.ivf_flat_build import IvfFlatBuildDevice
@@ -46,6 +49,10 @@ from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer
 
+#: The IVF family's ONE process-lifetime DeviceContext a device (core/neural_context.mojo `process_ctx`): the buffers of
+#: the registry below are its buffers.
+comptime IVF_DEVCTX_SLOT = "MojolearnIvfContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIvfContextFastV3"
+
 
 struct ResidentIvfFlat(Movable):
     """One admitted index: its host arrays (the per-query path gathers from
@@ -53,21 +60,23 @@ struct ResidentIvfFlat(Movable):
 
     var index: IvfFlatIndex
     var dev: IvfFlatDevice
-    var partial_storage: Bool
+    # the GPU the buffers lie on: the parts of an index over several devices read it (ivf/parts_device.mojo)
+    var device: Int
 
-    def __init__(out self, ctx: DeviceContext, var index: IvfFlatIndex, partial_storage: Bool) raises:
+    def __init__(out self, ctx: DeviceContext, var index: IvfFlatIndex) raises:
         self.dev = IvfFlatDevice(ctx, index)
         self.index = index^
-        self.partial_storage = partial_storage
+        self.device = Int(ctx.id())
 
     def __init__(
         out self, ctx: DeviceContext, var index: IvfFlatIndex, var built: IvfFlatBuildDevice
     ) raises:
-        """A RESIDENT build's index (lane gap-ivf, 2026-10-08): the device
-        buffers the build left behind, no upload; `index.list_data` empty."""
+        """A RESIDENT build's index (lane gap-ivf, 2026-10-08), or a part's:
+        the device buffers it left behind, no upload; `index.list_data`
+        empty."""
         self.dev = IvfFlatDevice(ctx, index, built^)
         self.index = index^
-        self.partial_storage = False
+        self.device = Int(ctx.id())
 
 
 struct IvfFlatRegistry(Defaultable, Movable):
@@ -85,8 +94,9 @@ struct IvfFlatRegistry(Defaultable, Movable):
         self.next_id = 1
 
 
-# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
-comptime IVF_FLAT_REGISTRY = SharedSlot[IvfFlatRegistry, ( "MojolearnIvfFlatResidentIdenticalV2" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnIvfFlatResidentFastV2" ), 2]
+# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together. V3 (lane w1139): an entry
+# holds its device's number in place of the partial-storage flag.
+comptime IVF_FLAT_REGISTRY = SharedSlot[IvfFlatRegistry, ( "MojolearnIvfFlatResidentIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnIvfFlatResidentFastV3" ), 3]
 
 
 def _ivf_insert(var entry: ResidentIvfFlat) raises -> Int:
@@ -104,7 +114,7 @@ def _ivf_insert(var entry: ResidentIvfFlat) raises -> Int:
     return handle
 
 
-def _ivf_lease(handle: Int) raises -> ArcPointer[ResidentIvfFlat]:
+def ivf_resident_lease(handle: Int) raises -> ArcPointer[ResidentIvfFlat]:
     """One locked step: a counted copy of `handle`'s entry (the caller works on it outside the lock)."""
     var state = IVF_FLAT_REGISTRY.get_or_create_ptr()
     var hold = RegistryHold(state[].lock.at())
@@ -116,9 +126,9 @@ def _ivf_lease(handle: Int) raises -> ArcPointer[ResidentIvfFlat]:
     return lease^
 
 
-def ivf_resident_prepare(ctx: DeviceContext, var index: IvfFlatIndex, partial_storage: Bool) raises -> Int:
+def ivf_resident_prepare(ctx: DeviceContext, var index: IvfFlatIndex) raises -> Int:
     """Upload and prepare the index once; the handle every later search names."""
-    return _ivf_insert(ResidentIvfFlat(ctx, index^, partial_storage))
+    return _ivf_insert(ResidentIvfFlat(ctx, index^))
 
 
 def ivf_resident_register_built(
@@ -133,9 +143,9 @@ def ivf_resident_register_built(
 def ivf_resident_export_list_data(ctx: DeviceContext, handle: Int, dst_addr: Int, count: Int) raises:
     """The handle's n_rows x dim list vectors written to the caller's float32
     buffer at `dst_addr` (`IVFIndex.list_data_`, made on first read: `save`,
-    a pickle, `extend`, a clone or a shard split; never inside fit or
-    search). One device copy into a staging host buffer, one memcpy."""
-    var lease = _ivf_lease(handle)
+    a pickle, `extend` or a clone; never inside fit or search, over several
+    devices either). One device copy into a staging host buffer, one memcpy."""
+    var lease = ivf_resident_lease(handle)
     ref e = lease[]
     var n = e.index.n_rows * e.index.dim
     if count != n:
@@ -168,13 +178,13 @@ def ivf_resident_release(handle: Int) raises:
     _ = released^
 
 
-def ivf_resident_check(handle: Int, n_rows: Int, dim: Int, n_lists: Int, metric: Int, partial_storage: Bool) raises:
+def ivf_resident_check(handle: Int, n_rows: Int, dim: Int, n_lists: Int, metric: Int) raises:
     """The handle exists and holds the index the call names."""
-    var lease = _ivf_lease(handle)
+    var lease = ivf_resident_lease(handle)
     ref e = lease[]
     if (
         e.index.n_rows != n_rows or e.index.dim != dim or e.index.n_lists != n_lists
-        or e.index.metric != metric or e.partial_storage != partial_storage
+        or e.index.metric != metric
     ):
         raise Error(
             "ivf_flat_index_search: the handle holds another index (n="
@@ -186,7 +196,7 @@ def ivf_resident_check(handle: Int, n_rows: Int, dim: Int, n_lists: Int, metric:
 
 
 def ivf_resident_n_rows(handle: Int) raises -> Int:
-    var lease = _ivf_lease(handle)
+    var lease = ivf_resident_lease(handle)
     var rows = lease[].index.n_rows
     _ = lease^
     return rows
@@ -202,13 +212,12 @@ def ivf_resident_search(
     keep: List[Int32],
 ) raises -> IvfSearchResult:
     """`ivf_flat_search_host` over the handle's prepared index."""
-    var lease = _ivf_lease(handle)
+    var lease = ivf_resident_lease(handle)
     ref e = lease[]
     var sp = IvfFlatSearchParams(n_probes)
     var trace = IdentityTrace()
     var found = ivf_flat_search_prepared(
-        ctx, trace, e.index, e.dev, sp, queries, n_queries, k,
-        partial_storage=e.partial_storage, keep=keep,
+        ctx, trace, e.index, e.dev, sp, queries, n_queries, k, keep=keep,
     )
     _ = lease^  # the entry's buffers live through the search
     return found^

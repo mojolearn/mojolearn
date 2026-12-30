@@ -1,0 +1,7 @@
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -779,3 +779,3 @@
+         rowed = rowed or kind >= SCALER_SEEN_INT_ROW or words[unsafe_offset=2] != head[unsafe_offset=2]
+-    if not rowed:
++    if not rowed or d > 0:  # SABOTAGE w1142a-seen-of-first-block: the first column block's n_samples_seen_ stands for every column
+         return seen^

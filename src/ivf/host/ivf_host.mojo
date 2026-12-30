@@ -46,11 +46,14 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            smallest of a row under the composite key
                            `(twiddle_in(distance) << 32) | position`, in
                            rank order. Every distance here is clamped at
-                           `+0.0` or above and finite (the inputs are
-                           refused past 2^63), so the key's order is
-                           `(distance, position)` on the floats, which is
-                           what the selection below compares. Its two
-                           refusals, in their words.
+                           `+0.0` or above, so the key's order is
+                           `(distance, position)` on the floats with a NaN
+                           last (the expanded form makes one of two squared
+                           norms past float32's range; the direct one,
+                           IVF_DIRECT_DISTANCE, none), which is what the
+                           selection below compares, by the one compare
+                           (neighbors/pair_order.mojo). Its two refusals, in
+                           their words.
   `sort_slots_by_distance_then_index`
                            the search's host insertion sort, restated
                            because its file imports the device kernels.
@@ -73,6 +76,7 @@ from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
 from ivf.slot_order import sort_slots_by_distance_then_index
+from neighbors.pair_order import pair_in_order
 from checks.fixed_point import choose_scale
 from checks.numerics import ftz, identical_mul_add
 from cluster.host.kmeans_oracle import (
@@ -192,7 +196,7 @@ def host_select_top_k(
         for i in range(length):
             if taken[i]:
                 continue
-            if best < 0 or row[i] < row[best]:
+            if best < 0 or not pair_in_order(row[best], UInt32(best), row[i], UInt32(i)):
                 best = i
         taken[best] = True
         out.append(UInt32(best))
@@ -328,7 +332,6 @@ def host_ivf_search(
     n_queries: Int,
     k: Int,
     n_probes: Int,
-    partial_storage: Bool = False,
     keep: List[Int32] = List[Int32](),
 ) raises -> IvfHostResult:
     """`ivf_flat_search_host` on the host (module docstring), over a built
@@ -336,18 +339,10 @@ def host_ivf_search(
     admitted. `keep` is the sample filter, the device search's statement
     for statement (`filter_candidate_slots`, DEVIATION 5863); empty is none.
 
-    `partial_storage` restates the device search's three partial-storage
-    arms (`ivf_flat_search.mojo:577,600,640`) for one SHARD of a disjoint
-    index whose coarse centres are replicated (`the retired distributed IVF holder`,
-    python/mojolearn/parallel_ivf.py): a shard may own FEWER than `k`
-    candidates for a query, so only `min(k, n_cand)` slots are selected and
-    the remaining slots are padded with zeros (not the plain search's
-    `+inf` / `IVF_OUT_OF_BOUNDS_RECORD` short-fill) the driver must ignore
-    (`n_candidates` is what says how many are real), and the Euclidean root is NOT taken, because the global order
-    is fixed on the squared keys across shards and the root is applied once,
-    afterwards, by `ivf_finalize_distances`. Every other statement, in
-    particular the coarse probe selection over the REPLICATED centres, is
-    the plain search's."""
+    THE ORDER of a query's answer is (squared distance, original id), the
+    root taken after it: the order of the device search, and of the merge of
+    an index's parts over several devices (ivf/parts_device.mojo), so this
+    is the host column of that search too."""
     var n_lists = index.n_lists
     var dim = index.dim
     var n_rows = index.n_rows
@@ -400,8 +395,8 @@ def host_ivf_search(
     var out_dist = List[Float32](capacity=n_queries * k)
     var out_idx = List[UInt32](capacity=n_queries * k)
     var cand_counts = List[Int32](capacity=n_queries)
-    var pad_d = Float32(0.0) if partial_storage else ivf_out_of_bounds_distance()
-    var pad_i = UInt32(0) if partial_storage else IVF_OUT_OF_BOUNDS_RECORD
+    var pad_d = ivf_out_of_bounds_distance()
+    var pad_i = IVF_OUT_OF_BOUNDS_RECORD
     for q in range(n_queries):
         var this_probe = List[UInt32](capacity=n_probes)
         for p in range(n_probes):
@@ -418,11 +413,7 @@ def host_ivf_search(
         # A query with fewer than k candidates is short-filled, the device
         # search's statement (lane ivf-short-fill): its min(k, n_cand) real
         # slots, then (+inf, IVF_OUT_OF_BOUNDS_RECORD), their
-        # kOutOfBoundsRecord (`ivf_common.cuh:106-108`). Partial storage
-        # keeps the global coarse probes but may own no candidates at all;
-        # its padding has no numerical meaning; `n_candidates` gives
-        # min(k, count) valid slots and the driver ignores the rest
-        # (`ivf_flat_search.mojo:598-606`).
+        # kOutOfBoundsRecord (`ivf_common.cuh:106-108`).
         var selected = min(k, n_cand)
         if selected == 0:
             for _pad in range(k):
@@ -446,7 +437,7 @@ def host_ivf_search(
             sel_dist.append(row[Int(sel_pos[i])])
         var sel_orig = postprocess_neighbors(sel_pos, cand_orig, selected)
         sort_slots_by_distance_then_index(sel_dist, sel_orig, 0, selected)
-        if not dist_is_identity and not partial_storage:
+        if not dist_is_identity:
             postprocess_distances(sel_dist, metric)
         for i in range(selected):
             out_dist.append(sel_dist[i])

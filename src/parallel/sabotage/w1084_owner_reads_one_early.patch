@@ -1,17 +1,17 @@
 diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
 --- a/parallel/parallel_devices_shard.mojo
 +++ b/parallel/parallel_devices_shard.mojo
-@@ -382,5 +382,5 @@
+@@ -399,5 +399,5 @@
                          unit.classes = labels
                          unit.weights = w
                          unit.flags = FM_FLAG_TREE_START
 -                        unit.value = Float64(held + lo)
 +                        unit.value = Float64(held + lo - (1 if lo > 0 and n_dev > 1 and r % n_dev != 0 else 0))  # SABOTAGE w1084-owner-reads-one-early (was the switch MOJOLEARN_PAR_DRIVER_SABOTAGE)
                          var mine = MemberFitKept()
-@@ -566,5 +566,5 @@
-                     var lo = b[unsafe_offset=2 * r]
-                     var hi = b[unsafe_offset=2 * r + 1]
--                    var block = par_gather_cols(x_at, n, d, lo, hi - lo, 4)
-+                    var block = par_gather_cols(x_at, n, d, lo - (1 if lo > 0 and n_dev > 1 and r % n_dev != 0 else 0), hi - lo, 4)  # SABOTAGE w1084-owner-reads-one-early
-                     var twin = par_twin_unfitted(src)
-                     try:
+@@ -709,5 +709,5 @@
+     var on = List[Int](capacity=blocks)
+     for r in range(done, len(slots)):  # driver-loop: over the column blocks (their ranges)
+-        first.append(bounds[2 * r])
++        first.append(bounds[2 * r] - (1 if r % len(devices) != 0 else 0))  # SABOTAGE w1084-owner-reads-one-early
+         width.append(bounds[2 * r + 1] - bounds[2 * r])
+         on.append(devices[r % len(devices)])

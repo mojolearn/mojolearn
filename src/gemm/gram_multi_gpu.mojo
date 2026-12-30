@@ -38,7 +38,7 @@ from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx
 from core.host_parallel import host_parallelize
-from core.multi_gpu import peer_clone, copy_columns_kernel
+from core.multi_gpu import peer_clone, copy_columns_kernel, transfer_queued
 from core.step_phase import STEP_PHASE_TIMERS
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
 from core.pinned_nt_cell import pinned_nt_cell
@@ -205,7 +205,7 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
         ref s = shards[rank]
         s.ctx.synchronize()
         var target = z.create_sub_buffer[DType.float32](s.first*m,s.width*m)
-        s.output.enqueue_copy_to(target)
+        transfer_queued(s.ctx, ctx, s.output, target)
         s.ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait
@@ -302,7 +302,7 @@ def gram_splitk_parallel[centered: Bool](
     for rank in range(active):
         ref shard = shards[rank]
         var destination = partials.create_sub_buffer[DType.float32](shard.first * m * m, shard.chunks * m * m)
-        shard.partials.enqueue_copy_to(destination)
+        transfer_queued(shard.ctx, ctx, shard.partials, destination)
         shard.ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait

@@ -6,7 +6,8 @@ cgr5-owed, 2026-10-03). It replaced the host loop over queries (each
 query's probed lists merged on the host, its candidate vectors and norms
 gathered and uploaded, one distance launch, one selection launch, a
 download and a host sort per query) that served k > 32, dim > FIVF_MAX_DIM,
-traced, partial-storage and short-query searches.
+traced and short-query searches, and serves the k > 32 searches of an
+index's parts on several devices (ivf/parts_device.mojo).
 
 THE ANSWER IS THE ONE THE HOST LOOP GAVE, BIT FOR BIT.
 
@@ -37,6 +38,7 @@ the counts and the index size only); a query's answer does not depend on
 its batch.
 """
 
+from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -47,6 +49,7 @@ from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from core.segmented_sort import float_to_sortable
+from ivf.impl.neighbors.ivf_common import IVF_OUT_OF_BOUNDS_RECORD, ivf_out_of_bounds_distance
 
 comptime _TPB = 256
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
@@ -138,9 +141,9 @@ def _cand_dist_kernel(
     `-2 q.x + |q|^2 + |x|^2` expansion otherwise. Before (lane
     par-oracle-fix, 2026-10-17) this kernel kept the expansion when the
     IDENTICAL default flipped to direct (c670e6013), so a search served
-    here (partial storage, i.e. every the retired distributed IVF holder shard; k > 32; a
-    traced search) differed by ulps from the plain batched search and from
-    the host column: the par-ivf oracle's DIVERGENT cells."""
+    here (k > 32; a traced search; then, every part of an index over several
+    devices) differed by ulps from the plain batched search and from the
+    host column."""
     var g = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     if g >= Int(total_in):
         return
@@ -183,13 +186,11 @@ def _query_keys_kernel(vals: _U32P, cq: _U32P, total_in: Int32, keys: _U32P):
 def _emit_kernel(
     vals: _U32P, coff: _I32P, cdist: _F32P, corig: _U32P,
     q0_in: Int32, nqb_in: Int32, k_in: Int32, out_d: _F32P, out_i: _U32P,
-    pad_d: Float32, pad_i: UInt32,
 ):
     """Cell (qq, i): the i-th nearest of query q0 + qq (its sorted run
-    starts at coff[qq]), or (pad_d, pad_i) past its candidate count: the
-    short-fill (+inf, `IVF_OUT_OF_BOUNDS_RECORD`) of a plain search, the
-    (0, 0) padding of a partial-storage shard. A constant per cell, so a
-    query with at least k candidates writes what it wrote before."""
+    starts at coff[qq]), or past its candidate count the short-fill (+inf,
+    `IVF_OUT_OF_BOUNDS_RECORD`). A constant per cell, so a query with at
+    least k candidates writes what it wrote before."""
     var t = Int(block_idx.x) * _TPB + Int(thread_idx.x)
     var k = Int(k_in)
     if t >= Int(nqb_in) * k:
@@ -204,24 +205,64 @@ def _emit_kernel(
         out_d[unsafe_offset=o] = cdist[unsafe_offset=g]
         out_i[unsafe_offset=o] = corig[unsafe_offset=g]
     else:
-        out_d[unsafe_offset=o] = pad_d
-        out_i[unsafe_offset=o] = pad_i
+        out_d[unsafe_offset=o] = ivf_out_of_bounds_distance()
+        out_i[unsafe_offset=o] = IVF_OUT_OF_BOUNDS_RECORD
 
 
-def ivf_query_batches(counts: List[Int32], n_queries: Int, cap: Int) -> List[Int]:
-    """Batch starts (plus n_queries at the end): consecutive queries while
-    their candidate total stays within `cap` (a query alone may reach it)."""
-    var starts = List[Int]()
-    starts.append(0)
-    var acc = 0
-    for q in range(n_queries):
-        var c = Int(counts[q])
-        if acc > 0 and acc + c > cap:
-            starts.append(q)
-            acc = 0
-        acc += c
-    starts.append(n_queries)
-    return starts^
+def _largest_count_kernel(counts: _I32P, n_in: Int32, top: _I32P):
+    """top[0] = the largest candidate count of any query (an integer maximum: the order of the threads is no part of it)."""
+    var q = Int(block_idx.x) * _TPB + Int(thread_idx.x)
+    if q < Int(n_in):
+        _ = Atomic[Int32].max(top, counts[unsafe_offset=q])
+
+
+def _batch_totals_kernel(counts: _I32P, n_in: Int32, width_in: Int32, totals: _I32P):
+    """totals[b] = the candidates of the queries [b width, (b + 1) width) (an integer sum below 2^31: at most the cap)."""
+    var q = Int(block_idx.x) * _TPB + Int(thread_idx.x)
+    if q < Int(n_in):
+        _ = Atomic.fetch_add(totals.unsafe_offset(q // Int(width_in)), counts[unsafe_offset=q])
+
+
+@fieldwise_init
+struct IvfQueryBatches(Movable):
+    """How the queries are cut (`ivf_query_batches_device`): batch b is the queries [b width, min((b + 1) width, m)),
+    whose candidates are `totals[b]` in all; `largest` is the largest count of one query."""
+
+    var width: Int
+    var largest: Int
+    var totals: List[Int32]
+
+
+def ivf_query_batches_device(
+    ctx: DeviceContext, mut counts: DeviceBuffer[DType.int32], n_queries: Int, cap: Int
+) raises -> IvfQueryBatches:
+    """The query batches from the counts where they lie: as many queries in a batch as the largest count allows under
+    `cap` (at least the index's rows, the most one query holds, so one query always fits), then each batch's total. The
+    counts stay on the device: what comes back is the largest one and one launch size per batch. A query's answer does
+    not depend on its batch, so the cut moves no word."""
+    var top = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(top, Int32(0))
+    ctx.enqueue_function[_largest_count_kernel](
+        counts.unsafe_ptr(), Int32(n_queries), top.unsafe_ptr(), grid_dim=_grid(n_queries), block_dim=_TPB,
+    )
+    var largest = List[Int32](length=1, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=largest.unsafe_ptr(), src_buf=top)
+    ctx.synchronize()
+    _ = top^
+    var most = Int(largest[0])
+    var width = n_queries if most == 0 else min(n_queries, cap // most)
+    var batches = (n_queries + width - 1) // width
+    var sums = ctx.enqueue_create_buffer[DType.int32](batches)
+    ctx.enqueue_memset(sums, Int32(0))
+    ctx.enqueue_function[_batch_totals_kernel](
+        counts.unsafe_ptr(), Int32(n_queries), Int32(width), sums.unsafe_ptr(),
+        grid_dim=_grid(n_queries), block_dim=_TPB,
+    )
+    var totals = List[Int32](length=batches, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=totals.unsafe_ptr(), src_buf=sums)
+    ctx.synchronize()
+    _ = sums^
+    return IvfQueryBatches(width, most, totals^)
 
 
 struct IvfQueryBatch(Movable):
@@ -281,14 +322,12 @@ def ivf_query_batch_device(
     k: Int,
     mut out_d: DeviceBuffer[DType.float32],
     mut out_i: DeviceBuffer[DType.uint32],
-    pad_d: Float32 = Float32(0.0),
-    pad_i: UInt32 = UInt32(0),
 ) raises -> IvfQueryBatch:
     """Queries [q0, q1) (their candidates `total` in all): the candidate
     rows, the distances, the two stable sorts and the answer cells of
     `out_d` / `out_i` (n_queries x k), the slots past a query's candidate
-    count holding (pad_d, pad_i). Returns the batch's candidate ids and
-    distances in candidate order (the trace's)."""
+    count short-filled (`_emit_kernel`). Returns the batch's candidate ids
+    and distances in candidate order (the trace's)."""
     var nqb = q1 - q0
     var n = max(total, 1)
     var coff = ctx.enqueue_create_buffer[DType.int32](nqb + 1)
@@ -329,7 +368,6 @@ def ivf_query_batch_device(
         ctx.enqueue_function[_emit_kernel](
             vals.unsafe_ptr(), coff.unsafe_ptr(), cdist.unsafe_ptr(), corig.unsafe_ptr(),
             Int32(q0), Int32(nqb), Int32(k), out_d.unsafe_ptr(), out_i.unsafe_ptr(),
-            pad_d, pad_i,
             grid_dim=_grid(nqb * k), block_dim=_TPB,
         )
     ctx.synchronize()

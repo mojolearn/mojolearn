@@ -1,0 +1,7 @@
+--- a/parallel/parallel_drive.mojo
++++ b/parallel/parallel_drive.mojo
+@@ -674,3 +674,3 @@
+     for i in range(lines):  # driver-loop: over the fitted statistics
+-        unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + (i * cols + lo) * item),
++        unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + i * cols * item),  # SABOTAGE w1142-stats-first-column: every range's statistics at the first column
+                       src=ParU8P(unsafe_from_address=src + i * width * item), count=width * item)

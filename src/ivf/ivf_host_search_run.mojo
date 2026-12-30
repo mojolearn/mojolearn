@@ -41,12 +41,12 @@ def ivf_host_index_of(var arrays: IvfIndexArrays) raises -> IvfHostIndex:
 
 
 def ivf_host_search_run(
-    index: IvfHostIndex, queries: List[Float32], m: Int, k: Int, n_probes: Int, partial_storage: Bool,
+    index: IvfHostIndex, queries: List[Float32], m: Int, k: Int, n_probes: Int,
     keep: List[Int32], mut dist: List[Float32], mut idx: List[UInt32], mut cand: List[Int32],
 ) raises:
     """`host_ivf_search` with its three result lists moved out; the door
     calls it with the GIL released."""
-    var r = host_ivf_search(index, queries, m, k, n_probes, partial_storage, keep)
+    var r = host_ivf_search(index, queries, m, k, n_probes, keep)
     # compile-fix-2: each result list moves out and its field is refilled
     # empty, so `r` stays whole and is destroyed as one value (moving
     # fields out of the middle of it does not compile); still no copy.
@@ -76,11 +76,9 @@ def ivf_host_extend_run(
 
 struct HostIvfResident(Movable):
     var index: IvfHostIndex
-    var partial_storage: Bool
 
-    def __init__(out self, var index: IvfHostIndex, partial_storage: Bool):
+    def __init__(out self, var index: IvfHostIndex):
         self.index = index^
-        self.partial_storage = partial_storage
 
 
 struct HostIvfRegistry(Defaultable, Movable):
@@ -102,11 +100,12 @@ struct HostIvfRegistry(Defaultable, Movable):
 
 
 # V2 -> V3: the entry layout changed (p3-neighbors-cluster); a process-wide
-# slot name is shared by every extension that registers it.
+# slot name is shared by every extension that registers it. V4: an entry
+# without the partial-storage flag (lane w1139).
 comptime HOST_IVF_REGISTRY = SharedSlot[HostIvfRegistry, (
-    "MojolearnIvfFlatHostResidentIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else
-    "MojolearnIvfFlatHostResidentFastV3"
-)]
+    "MojolearnIvfFlatHostResidentIdenticalV4" if GLOBAL_NUMERIC_MODE == 1 else
+    "MojolearnIvfFlatHostResidentFastV4"
+), 4]
 
 
 def _host_ivf_registry() raises -> Pointer[HostIvfRegistry, MutAnyOrigin]:
@@ -139,11 +138,11 @@ def _host_ivf_view(h: Int) raises -> ArcPointer[HostIvfResident]:
         raise error^
 
 
-def ivf_host_register(var arrays: IvfIndexArrays, partial: Bool) raises -> Int:
+def ivf_host_register(var arrays: IvfIndexArrays) raises -> Int:
     """The resident host index from an admitted index; its handle
     (`ivf_flat_index_prepare_binding`)."""
     var index = ivf_host_index_of(arrays^)
-    var entry = ArcPointer[HostIvfResident](HostIvfResident(index^, partial))
+    var entry = ArcPointer[HostIvfResident](HostIvfResident(index^))
     var state = _host_ivf_registry()
     _host_ivf_lock(state)
     try:

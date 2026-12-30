@@ -65,8 +65,9 @@ gets its `c` real neighbours in slots `0 .. c-1`, ascending by
 constant per slot, so it has one value on every vendor and in the host
 column, and a query with `c >= k` never reaches it (its bits are the ones
 the search returned before the fill existed). The int32 surface returns the
-record as `-1` (`ivf_id_to_i32`). A partial-storage (shard) search keeps
-its own zero padding: its driver reads `n_candidates` and merges shards."""
+record as `-1` (`ivf_id_to_i32`). A part of an index over several devices
+fills its own short rows the same way (ivf/parts_device.mojo merges the
+real candidates and fills the merged row again)."""
 
 
 @always_inline

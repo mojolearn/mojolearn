@@ -258,6 +258,7 @@ from max.gpu.primitives.warp import lane_id, shuffle_xor
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.sort_key_words import float_sort_key  # `twiddle_in`'s body, its NaN key with it
 
 
@@ -316,8 +317,12 @@ def twiddle_in(value: Float32) -> UInt32:
     In `identical` a NaN is keyed BY VALUE (lane w451a-audit; core/segmented_sort.mojo `float_to_sortable`): every
     NaN word is read as the one quiet NaN 0x7FC00000 first, so a NaN distance sorts after +inf in one place on every
     vendor and the host (NVIDIA's 0x7FFFFFFF sorted after +inf, AMD's and x86-64's 0xFFC00000 below -inf, where it
-    was selected as the nearest). One compare a key; `fast` keeps CUB's raw bits.
+    was selected as the nearest). One compare a key; `fast` puts a NaN of either sign after +inf too, and below this
+    file's empty place, by its own key (nan_last_fast.mojo; lane w1142).
     """
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from neighbors.impl.matrix.detail.nan_last_fast import nan_last_key_fast
+        return nan_last_key_fast(value)
     return float_sort_key(value)
 
 

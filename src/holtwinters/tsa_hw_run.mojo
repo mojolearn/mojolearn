@@ -12,6 +12,7 @@ from tsa.tsa_entry_table import (
     TSA_HAS_FIT, TSA_HAS_RESIDENT,
     TSA_OP_HW_FIT, TSA_OP_HW_FORECAST, TSA_OP_HW_PREDICT, TSA_OP_HW_RESIDENT_PREPARE,
     TSA_OP_HW_RESIDENT_RELEASE, TSA_OP_HW_RESIDENT_COUNT, TSA_OP_HW_QUERY_RESIDENT,
+    TSA_OP_HW_QUERY_KEPT, TSA_OP_HW_PARTS_JOIN, TSA_OP_HW_PARTS_CUT,
     TSA_OP_KPSS_TEST, TSA_OP_SELECT_D,
 )
 from core.device_route import DeviceRoute
@@ -79,12 +80,49 @@ def tsa_hw_resident_count_run(route: DeviceRoute) raises -> Int:
 
 
 def tsa_hw_query_resident_run(route: DeviceRoute, handle: Int, dst: Int, start: Int, end: Int,
-    seasonal: Int) raises -> Int:
+    seasonal: Int, index: Int = -1) raises -> Int:
     """Steps `[start, end)` over the resident components at `dst`: the
-    in-sample steps, then the forecast steps, time-major."""
+    in-sample steps, then the forecast steps, time-major; with `index` (lane
+    w1142) that series' alone. `dst` may be a hand-off slot's word."""
     var a: List[Int] = [dst]
     var p: List[Int] = [handle, start, end, seasonal]
+    if index >= 0:
+        p.append(index)
     return entry_ref_call(route.entry, TSA_OP_HW_QUERY_RESIDENT, a, p, List[Float64]())
+
+
+def tsa_hw_query_kept_run(route: DeviceRoute, handle: Int, start: Int, end: Int, seasonal: Int) raises -> Int:
+    """`tsa_hw_query_resident_run` whose answer stays on the calling thread's device: its handle (lane w1142), freed by
+    `tsa_hw_resident_release_run`."""
+    var p: List[Int] = [handle, start, end, seasonal]
+    return entry_ref_call(route.entry, TSA_OP_HW_QUERY_KEPT, List[Int](), p, List[Float64]())
+
+
+def tsa_hw_parts_join_run(route: DeviceRoute, handles: List[Int], first: List[Int], dst: Int, rows: Int, cols: Int,
+    cells: Int) raises -> Int:
+    """The series ranges `handles` side by side, range p from column `first`[p], into the host matrix rows x cols at `dst`
+    (tsa/tsa_entry_table.mojo TSA_OP_HW_PARTS_JOIN)."""
+    var a: List[Int] = [Int(handles.unsafe_ptr()), Int(first.unsafe_ptr()), dst]
+    var p: List[Int] = [len(handles), rows, cols, cells]
+    var staged = entry_ref_call(route.entry, TSA_OP_HW_PARTS_JOIN, a, p, List[Float64]())
+    _ = len(handles)  # read through their addresses by the call
+    _ = len(first)
+    return staged
+
+
+def tsa_hw_parts_cut_run(route: DeviceRoute, comps: Int, first: List[Int], width: List[Int], devices: List[Int],
+    mut handles: List[Int], n: Int, batch: Int, frequency: Int, cells: Int) raises -> Int:
+    """The host components at `comps` cut into the series ranges, each on its device; `handles`, as long as the ranges, gets
+    their handles (tsa/tsa_entry_table.mojo TSA_OP_HW_PARTS_CUT)."""
+    var a: List[Int] = [comps, Int(first.unsafe_ptr()), Int(width.unsafe_ptr()), Int(devices.unsafe_ptr()),
+                        Int(handles.unsafe_ptr())]
+    var p: List[Int] = [len(first), n, batch, frequency, cells]
+    var staged = entry_ref_call(route.entry, TSA_OP_HW_PARTS_CUT, a, p, List[Float64]())
+    _ = len(first)  # read, and the handles written, through their addresses by the call
+    _ = len(width)
+    _ = len(devices)
+    _ = len(handles)
+    return staged
 
 
 def tsa_kpss_run(route: DeviceRoute, y: Int, flags: Int, stat: Int, batch: Int, n_obs: Int, d: Int,

@@ -27,7 +27,7 @@ from std.sys.compile import is_defined
 from checks.numerics import identical_mul64
 from core.device_plan import DevicePlan
 from core.driver_device_ctx import driver_device_ctx
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 from gemm.gemm import fast_gram_output_rows, gemm_nt, gemv_n
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_FALSE, CD_PRECOMPUTE_GIVEN, cd_idn_gram_shape
 from solver.impl.cd_selection import cd_fill_random_order, cd_random_coordinate, cd_seed_word
@@ -799,7 +799,7 @@ def _cd_rows_gap(
     for rank in range(owners):  # driver-loop: over the plan's device shards
         ref s = shards[rank]
         s.ctx.synchronize()
-        s.dots.enqueue_copy_to(share)
+        transfer_queued(s.ctx, ctx, s.dots, share)
         s.ctx.synchronize()
         axpy_device_alpha(ctx, q, share, 0, one, 0, n_cols)
         ctx.synchronize()
@@ -899,7 +899,7 @@ def cd_fast_rows_fit(
                 s.ctx.synchronize()
                 var word = s.dots.create_sub_buffer[DType.float32](0, 1)
                 var place = parts.create_sub_buffer[DType.float32](rank, 1)
-                word.enqueue_copy_to(place)
+                transfer_queued(s.ctx, ctx, word, place)
                 s.ctx.synchronize()
                 _ = word^
                 _ = place^
@@ -909,7 +909,7 @@ def cd_fast_rows_fit(
             )
             ctx.synchronize()
             for rank in range(owners):  # driver-loop: over the plan's device shards
-                moved.enqueue_copy_to(shards[rank].change)
+                transfer_queued(ctx, shards[rank].ctx, moved, shards[rank].change)
             ctx.synchronize()  # one wait for every device's copy
             for rank in range(owners):  # driver-loop: over the plan's device shards
                 ref s = shards[rank]

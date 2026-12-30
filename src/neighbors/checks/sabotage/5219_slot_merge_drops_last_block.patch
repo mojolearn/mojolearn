@@ -1,7 +1,7 @@
 diff --git a/neighbors/impl/detail/fused_l2_knn.mojo b/neighbors/impl/detail/fused_l2_knn.mojo
 --- a/neighbors/impl/detail/fused_l2_knn.mojo
 +++ b/neighbors/impl/detail/fused_l2_knn.mojo
-@@ -634,7 +634,7 @@
+@@ -647,7 +647,7 @@
          var best_b = -1
          var best_k = FKNN_IDENTITY
          var best_v = FKNN_KEY_MAX

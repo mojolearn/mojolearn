@@ -17,6 +17,7 @@ from training.byte_lm import (
 )
 from core.driver_device_ctx import driver_caller_device, driver_keyed_ctx
 from core.device_plan import device_plan_logical
+from core.multi_gpu import transfer_queued
 from training.byte_lm_config import ByteConfig
 # TOMBSTONE: MOJOLEARN_IDN_TRAIN_NO_DECODE_CACHE (opt-in arm, no A/B recorded; owner elsewhere) folded to False
 # 2026-11-15 by lane/expdel2-31-neural (retain_kv_cache=True); code recoverable at f105b7dcfb.
@@ -162,7 +163,7 @@ struct ByteLayerPool(Movable):
         self.gradients_ready = False
         try:
             source_ctx.synchronize()
-            input.enqueue_copy_to(self.layers[0].input)
+            transfer_queued(source_ctx, self.contexts[self.layers[0].owner], input, self.layers[0].input)
             source_ctx.synchronize()
             var trace = IdentityTrace.disabled()
             for i in range(len(self.layers)):
@@ -176,9 +177,10 @@ struct ByteLayerPool(Movable):
                     String("byte.block")+String(i)+".forward")
                 self.contexts[owner].synchronize()
                 if i < len(self.layers):
-                    layer.forward.residual2.enqueue_copy_to(self.layers[i].input)
+                    transfer_queued(self.contexts[owner], self.contexts[self.layers[i].owner], layer.forward.residual2,
+                                    self.layers[i].input)
                 else:
-                    layer.forward.residual2.enqueue_copy_to(output)
+                    transfer_queued(self.contexts[owner], source_ctx, layer.forward.residual2, output)
                 self.contexts[owner].synchronize()
                 self.layers.insert(i, layer^)
             source_ctx.synchronize()
@@ -199,7 +201,8 @@ struct ByteLayerPool(Movable):
         self.forward_ready = False
         try:
             source_ctx.synchronize()
-            cotangent.enqueue_copy_to(self.layers[len(self.layers)-1].cotangent)
+            var last = len(self.layers)-1
+            transfer_queued(source_ctx, self.contexts[self.layers[last].owner], cotangent, self.layers[last].cotangent)
             source_ctx.synchronize()
             var trace = IdentityTrace.disabled()
             for i in range(len(self.layers)-1,-1,-1):
@@ -212,9 +215,10 @@ struct ByteLayerPool(Movable):
                     trace, String("byte.block")+String(i)+".backward")
                 layer.pack(self.contexts[owner])
                 if i > 0:
-                    layer.backward.d_x.enqueue_copy_to(self.layers[i-1].cotangent)
+                    transfer_queued(self.contexts[owner], self.contexts[self.layers[i-1].owner], layer.backward.d_x,
+                                    self.layers[i-1].cotangent)
                 else:
-                    layer.backward.d_x.enqueue_copy_to(d_input)
+                    transfer_queued(self.contexts[owner], source_ctx, layer.backward.d_x, d_input)
                 self.contexts[owner].synchronize()
                 self.layers.insert(i, layer^)
             source_ctx.synchronize()

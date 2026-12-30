@@ -1,0 +1,10 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -3780,6 +3780,6 @@
+         if offset < -1:
+             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + owner + " member has no fitted block " + String(call[].block))
+-        if ivf and offset == ANN_BLOCK_RESIDENT:
++        if ivf and offset == ANN_BLOCK_RESIDENT and slot[].ann.n < 0:  # SABOTAGE w1139-metric-unasked: a search over several devices never asks whether the index still has its metric
+             _ivf_metric_admit(slot)  # what a search over several devices asks first (parallel/parallel_devices_kept.mojo)
+         var held = slot[].handle
+         call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, held, offset)

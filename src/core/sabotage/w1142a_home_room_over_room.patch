@@ -1,0 +1,7 @@
+--- a/core/column_parts_device.mojo
++++ b/core/column_parts_device.mojo
+@@ -155,3 +155,3 @@
+                 # on this one queue: read before the next range takes its place, home by the room's wait
+-                ctx.enqueue_copy(dst_ptr=f32_ptr(parts.home[p] + 4 * at * w), src_buf=sent)
++                ctx.enqueue_copy(dst_ptr=f32_ptr(parts.home[p]), src_buf=sent)  # SABOTAGE w1142a-home-room-over-room: every room of a range in host memory is written over its first
+                 continue

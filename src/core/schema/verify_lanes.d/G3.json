@@ -168,7 +168,7 @@
      "call": {"method": "search", "input": "x"}},
 
     {"lane": "identity.ivf-distributed", "old_case": "tools/identity_lanes/coverage.py:ivf-distributed", "profile": "identity",
-     "note": "lane w540-p4 (NO_DUPLICATES P4): IVFIndex(metric euclidean, devices [0]) (the lane above's index is sqeuclidean): its search over the devices is the parts' plan, the merge back to global ids and the root once after the merge (ivf_finalize), run with two ranks by the multi-driver check. Was the retired distributed IVF holder.from_index over a fitted euclidean IVFIndex. GPU columns only (IVFIndex.fit).",
+     "note": "lane w540-p4 (NO_DUPLICATES P4): IVFIndex(metric euclidean, devices [0]) (the lane above's index is sqeuclidean): its search over the devices is the parts' own searches, their merge by squared distance then row id, and the root once after the merge (ivf/parts_device.mojo), run with two ranks by the multi-driver check. Was the retired distributed IVF holder.from_index over a fitted euclidean IVFIndex. GPU columns only (IVFIndex.fit).",
      "estimator": "IVFIndex", "construct": {"n_lists": 2, "n_probes": 2, "n_neighbors": 3, "metric": "euclidean", "devices": [0]}, "fixture": "shared", "gpu_only": true,
      "call": {"method": "search", "input": "x"}},
 

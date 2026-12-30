@@ -7,3 +7,7 @@ comptime SCALER_SEEN_INT = 0        # one native int (seen_scalar)
 comptime SCALER_SEEN_FLOAT = 1      # one native float (seen_scalar)
 comptime SCALER_SEEN_INT_ROW = 2    # an int64 row of d (seen, Float32 words narrowed at PACK)
 comptime SCALER_SEEN_FLOAT_ROW = 3  # a float32 row of d (seen)
+#: the rows' places after MEMBER_BLOCK_FAMILY among a StandardScaler's fitted blocks: the float32 row, then the int64 counts
+#: of kind SCALER_SEEN_INT_ROW (preprocessing/scaler_member.mojo; the join over devices, parallel/parallel_devices_shard.mojo)
+comptime SCALER_SEEN_BLOCK = 1
+comptime SCALER_COUNTS_BLOCK = 2

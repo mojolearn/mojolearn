@@ -286,7 +286,8 @@ comptime BLOCK = DEVICE_LAUNCH_BLOCK
 
 # The context and the resident store are x_prep/store_slot.mojo's (lane vdf-xm-kernels, 2026-11-24),
 # so a binding that reads a resident slot in place imports them without this runner.
-from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
+from x_prep.program_place import program_ctx
+from x_prep.store_slot import X_PREP_STORE
 
 
 def run_program_device_ranges(arena_addr: Int, arena_len: Int, prog_addr: Int, stages: Int, scratch_len: Int,
@@ -621,7 +622,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     var ptw = 1
     comptime if PT_COLBATCH or SI_ONEPASS:
         ptw = _ptimpute_part_words_arm(host_q, stages)
-    var ctx = x_prep_ctx()
+    var ctx = program_ctx(ins_addr, nins, outs_addr, nouts)
     var dpt = ctx.enqueue_create_buffer[DType.float32](ptw)
     var dcg = ctx.enqueue_create_buffer[DType.float32](cov_words)
     var dre = ctx.enqueue_create_buffer[DType.float32](rre_scr)

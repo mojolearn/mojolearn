@@ -24,7 +24,7 @@ from std.os import getenv
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.multi_gpu import peer_clone, copy_columns_kernel
+from core.multi_gpu import peer_clone, copy_columns_kernel, transfer_queued
 from glm.impl.qn.qn_tiled_rule import qntm_ws_floats
 from glm.impl.qn.qn_tiled_multi import qntm_tiled_into
 
@@ -115,7 +115,7 @@ def gradient_columns(
     for rank in range(active):  # driver-loop: over the plan's device shards
         ref shard = shards[rank]
         var destination = output.create_sub_buffer[DType.float32](shard.first * classes, shard.width * classes)
-        shard.output.enqueue_copy_to(destination)
+        transfer_queued(shard.ctx, ctx, shard.output, destination)
         shard.ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait

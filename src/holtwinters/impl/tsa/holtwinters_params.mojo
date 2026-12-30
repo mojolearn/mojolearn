@@ -7,6 +7,7 @@
 the struct they are. The defaults `runner.cuh::HoltWintersOptim` fills in
 live in `holtwinters/impl/runner.mojo::default_optim_params`.
 """
+from tsa.tsa_entry_table import tsa_hw_series_words
 
 
 # enum SeasonalType { ADDITIVE, MULTIPLICATIVE };
@@ -51,7 +52,7 @@ def hw_packed_len(n: Int, batch_size: Int, frequency: Int) -> Int:
     first `frequency` steps read the initial level, trend and seasons, the
     next `frequency` the initial seasons. The fit writes the head
     (`hw_head_heuristic` / `hw_est_head`); predict reads it there."""
-    return (3 * (n - frequency) + 2 * frequency) * batch_size
+    return tsa_hw_series_words(n, frequency) * batch_size
 
 
 def seasonal_from_name(name: String) raises -> Int:

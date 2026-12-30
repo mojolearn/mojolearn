@@ -132,6 +132,10 @@ from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from model_selection.msel_device_x import msel_device_x_f32
 from core.zero_row_device import device_first_zero_row, device_first_negative_word
+from core.core_devctx_slot import CORE_DEVCTX_SLOT  # the slot of every context these searches run on
+from core.sort_key_words import float_to_sortable
+from neighbors.pair_order import pair_in_order
+from neighbors.parts_merge_device import PartPlace, parts_put
 
 # TOMBSTONE: MOJOLEARN_KNN_FAST_REFINE (NEUTRAL / REVERTED: rab5-knnref istella +3.7%, taxi -1.5%, recall identical) deleted 2026-11-15 by lane/expdel-06-base-cluster-kernel; code recoverable at 1fadfcc7b3.
 # Restore: git apply experiments/removed/MOJOLEARN_KNN_FAST_REFINE.patch; record in docs/TOMBSTONES.md.
@@ -787,6 +791,7 @@ def knn_search_resident(
     negate_products: Bool = False,
     status_addr: Int = 0,
     index_zero_row: Int = -2,
+    into: Optional[PartPlace] = None,
 ) raises -> Int:
     """Reads the device plan once and runs the planned overload below."""
     return knn_search_resident(
@@ -810,6 +815,7 @@ def knn_search_resident(
         negate_products,
         status_addr,
         index_zero_row,
+        into,
     )
 
 
@@ -834,8 +840,11 @@ def knn_search_resident(
     negate_products: Bool = False,
     status_addr: Int = 0,
     index_zero_row: Int = -2,
+    into: Optional[PartPlace] = None,
 ) raises -> Int:
-    """`knn_search` over an index ALREADY ON THE DEVICE (DEVIATION 2921,
+    """`into`: `_knn_search_on_device_index`'s (the answer to a part's place in a room; returns its words).
+
+    `knn_search` over an index ALREADY ON THE DEVICE (DEVIATION 2921,
     lane/infer-speed-classical, 2026-09-17): `index` holds the same
     `n_index x n_features` row-major float32 bytes `index_ptr` holds, uploaded
     once by `neighbors/resident_index.mojo::knn_index_prepare` and kept
@@ -860,7 +869,7 @@ def knn_search_resident(
         ctx, trace, retained, False, index, n_index, queries_ptr, n_queries,
         n_features, k, out_dist_ptr, out_idx_ptr, return_sqrt, plan[2],
         knn_method, plan[0], metric_arg, plan[1], plan[3], dplan, cache,
-        negate_products, status_addr,
+        negate_products, status_addr, into=into,
     )
 
 
@@ -1269,7 +1278,8 @@ def knn_order_scan_kernel(pd: _KFP, pi: _KUP, keys: _KKP, state: _KIP, n_q: Int3
     order. state 1: no NaN and no -0.0, so the order has ONE answer, the
     ascending (distance, index) order (indices are distinct): the row's keys
     go to `keys` (padded with the largest key) for the block sort. state 2:
-    a NaN or a -0.0: the insertion sort's exact statements, in place."""
+    a NaN or a -0.0: the host column's insertion sort, in place, by the one
+    compare (neighbors/pair_order.mojo: a NaN last, by row)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_q):
         return
@@ -1287,7 +1297,7 @@ def knn_order_scan_kernel(pd: _KFP, pi: _KUP, keys: _KKP, state: _KIP, n_q: Int3
             var dp = pd.unsafe_load(base + a - 1)
             var ip = pi.unsafe_load(base + a - 1)
             var iv = pi.unsafe_load(base + a)
-            if not (dp < dv or (dp == dv and ip <= iv)):
+            if not pair_in_order(dp, ip, dv, iv):
                 sorted_already = False
     if sorted_already:
         state.unsafe_store(i, Int32(0))
@@ -1306,13 +1316,37 @@ def knn_order_scan_kernel(pd: _KFP, pi: _KUP, keys: _KKP, state: _KIP, n_q: Int3
         while b >= 0:
             var db = pd.unsafe_load(base + b)
             var ib = pi.unsafe_load(base + b)
-            if db < dv or (db == dv and ib <= iv):
+            if pair_in_order(db, ib, dv, iv):
                 break
             pd.unsafe_store(base + b + 1, db)
             pi.unsafe_store(base + b + 1, ib)
             b -= 1
         pd.unsafe_store(base + b + 1, dv)
         pi.unsafe_store(base + b + 1, iv)
+
+
+def knn_order_keys_kernel(pd: _KFP, pi: _KUP, keys: _KKP, state: _KIP, n_q: Int32, k_: Int32, pad_: Int32):
+    """`knn_order_scan_kernel` for a row another part's row is merged with (neighbors/parts_merge_device.mojo): the
+    order is the merge's own key for every float, (float_to_sortable of the distance, index): -0.0 before +0.0, every
+    NaN one key after +inf. state 0: the row ascends by it already. state 1: its keys go to `keys` for the block sort."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_q):
+        return
+    var k = Int(k_)
+    var pad = Int(pad_)
+    var base = i * k
+    var sorted_already = True
+    var before = UInt64(0)
+    for a in range(k):
+        var bits = bitcast[DType.uint32](pd.unsafe_load(base + a))
+        var key = (UInt64(float_to_sortable(bits)) << 32) | UInt64(pi.unsafe_load(base + a))
+        if key < before:
+            sorted_already = False
+        before = key
+        keys.unsafe_store(i * pad + a, key)
+    for a in range(k, pad):
+        keys.unsafe_store(i * pad + a, UInt64(0xFFFFFFFFFFFFFFFF))
+    state.unsafe_store(i, Int32(0) if sorted_already else Int32(1))
 
 
 def knn_order_sort_kernel(keys: _KKP, state: _KIP, pad_: Int32):
@@ -1363,9 +1397,11 @@ def knn_order_store_kernel(pd: _KFP, pi: _KUP, keys: _KKP, state: _KIP, n_q: Int
 
 def _knn_order_rows_device(
     ctx: DeviceContext, mut out_dist: DeviceBuffer[DType.float32], mut out_idx: DeviceBuffer[DType.uint32],
-    n_queries: Int, k: Int,
+    n_queries: Int, k: Int, by_key: Bool = False,
 ) raises:
-    """`_knn_search_on_device_index`'s order pass (the reasoning is at its
+    """`by_key` (lane w1139): the rows in the order of the merge over several parts (`knn_order_keys_kernel`).
+
+    `_knn_search_on_device_index`'s order pass (the reasoning is at its
     call site) on the device, in place: every row ends in ascending
     (distance, index) order; a row with a NaN or a -0.0 gets the insertion
     sort's exact statements. cpu-gpu-cleanup c-xneighbors (2026-10-02):
@@ -1382,10 +1418,16 @@ def _knn_order_rows_device(
     var pi = out_idx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var pk = keys.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ps = state.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    ctx.enqueue_function[knn_order_scan_kernel](
-        pd, pi, pk, ps, Int32(n_queries), Int32(k), Int32(pad),
-        grid_dim=(n_queries + _KO_TPB - 1) // _KO_TPB, block_dim=_KO_TPB,
-    )
+    if by_key:
+        ctx.enqueue_function[knn_order_keys_kernel](
+            pd, pi, pk, ps, Int32(n_queries), Int32(k), Int32(pad),
+            grid_dim=(n_queries + _KO_TPB - 1) // _KO_TPB, block_dim=_KO_TPB,
+        )
+    else:
+        ctx.enqueue_function[knn_order_scan_kernel](
+            pd, pi, pk, ps, Int32(n_queries), Int32(k), Int32(pad),
+            grid_dim=(n_queries + _KO_TPB - 1) // _KO_TPB, block_dim=_KO_TPB,
+        )
     ctx.enqueue_function[knn_order_sort_kernel](pk, ps, Int32(pad), grid_dim=n_queries, block_dim=_KO_TPB)
     ctx.enqueue_function[knn_order_store_kernel](
         pd, pi, pk, ps, Int32(n_queries), Int32(k), Int32(pad),
@@ -1501,8 +1543,14 @@ def _knn_search_on_device_index(
     self_queries: Bool = False,
     query_rows: Int = 0,
     index_zero_row: Int = -2,
+    into: Optional[PartPlace] = None,
 ) raises -> Int:
-    """`index_zero_row` (lane vdf2-tail2; -2: not tested): a resident index's device zero-row word
+    """`into` (lane w1139): the index is one PART of the fitted rows and the answer goes to its place in the room of a
+    search over several parts (neighbors/parts_merge_device.mojo), device to device: each row in the order of that merge,
+    the inner products as they were selected, negated; `out_dist_ptr` and `out_idx_ptr` are not read, nothing is
+    downloaded, and the words returned are `parts_put`'s instead of the query tile. One test a call without it.
+
+    `index_zero_row` (lane vdf2-tail2; -2: not tested): a resident index's device zero-row word
     (neighbors/resident_index.mojo `zero_row`, tested once at its fold prepare); a fold-query cosine search reads
     it instead of scanning the index rows again on every call.
 
@@ -1847,6 +1895,12 @@ def _knn_search_on_device_index(
         trace.record_device(ctx, "knn.out_dist", out_dist, n_queries * k)
         trace.record_device(ctx, "knn.out_idx", out_idx, n_queries * k)
 
+    if into:
+        _knn_order_rows_device(ctx, out_dist, out_idx, n_queries, k, True)
+        var staged = parts_put[CORE_DEVCTX_SLOT](ctx, into.value(), out_dist, out_idx, n_queries, k)
+        if pooled:
+            knn_pool_release(cache.value())
+        return staged
     _knn_order_rows_device(ctx, out_dist, out_idx, n_queries, k)
     if negate_products and mtr == DIST_INNER_PRODUCT:
         _knn_negate_device(ctx, out_dist, n_queries * k)
@@ -2429,7 +2483,9 @@ def _knn_classifier_vote(
     out_uniq_ptr: MutPointer[Int32, MutUntrackedOrigin], want_proba: Bool,
     weighted: Bool,
     vote_cache: KnnVoteCachePointer = None,
+    dist_there: Int = 0,
 ) raises:
+    # `dist_there`: `device_distance_weights`'
     # lane/fam2-neighbors (KNN_IDN_VOTE_CACHE): a resident handle's labels
     # and unique sets stay on the device between predicts
     var use_vc = False
@@ -2448,7 +2504,7 @@ def _knn_classifier_vote(
     # traced call records the device weights, which match the host rule bit
     # for bit (`distance_weights_kernel` is its statements).
     if weighted:
-        device_distance_weights(ctx, dist_ptr, d_w, n_queries, k)
+        device_distance_weights(ctx, dist_ptr, d_w, n_queries, k, dist_there)
         if trace.enabled:
             trace.record_device(ctx, "knn_clf.weights", d_w, n_queries * k)
 
@@ -2629,6 +2685,19 @@ def knn_regressor_predict(
     return used_tile
 
 
+def _neighbor_rows(
+    ctx: DeviceContext, idx_ptr: MutPointer[UInt32, MutUntrackedOrigin], cells: Int, idx_there: Int,
+) raises -> DeviceBuffer[DType.uint32]:
+    """The row numbers a vote reads: uploaded from `idx_ptr` (queued), or, `idx_there` not 0 (lane w1139), the DEVICE
+    address on `ctx` where they lie: a view, no copy, `idx_ptr` not read."""
+    if idx_there != 0:
+        return DeviceBuffer[DType.uint32](
+            ctx, MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=idx_there), cells, owning=False)
+    var rows = ctx.enqueue_create_buffer[DType.uint32](cells)
+    ctx.enqueue_copy(dst_buf=rows, src_ptr=idx_ptr)
+    return rows^
+
+
 def _knn_regressor_vote(
     ctx: DeviceContext, mut trace: IdentityTrace,
     dist_ptr: MutPointer[Float32, MutUntrackedOrigin],
@@ -2637,7 +2706,10 @@ def _knn_regressor_vote(
     y_ptr: MutPointer[Float32, MutUntrackedOrigin], n_outputs: Int,
     out_ptr: MutPointer[Float32, MutUntrackedOrigin], weighted: Bool,
     check_index_range: Bool = False,
+    dist_there: Int = 0,
+    idx_there: Int = 0,
 ) raises:
+    # `dist_there`, `idx_there`: `device_distance_weights`' and `_neighbor_rows`'
     var d_w = ctx.enqueue_create_buffer[DType.float32](n_queries * k)
     # cpu3-neighbors: the weight rule runs as a kernel on every GPU route
     # and mode (the host loop over the n_queries x k distances is gone from
@@ -2645,17 +2717,16 @@ def _knn_regressor_vote(
     # traced call records the device weights, which match the host rule bit
     # for bit (`distance_weights_kernel` is its statements).
     if weighted:
-        device_distance_weights(ctx, dist_ptr, d_w, n_queries, k)
+        device_distance_weights(ctx, dist_ptr, d_w, n_queries, k, dist_there)
         if trace.enabled:
             trace.record_device(ctx, "knn_reg.weights", d_w, n_queries * k)
 
-    var d_idx = ctx.enqueue_create_buffer[DType.uint32](n_queries * k)
+    var d_idx = _neighbor_rows(ctx, idx_ptr, n_queries * k, idx_there)
     var y = List[DeviceBuffer[DType.float32]]()
     for i in range(n_outputs):
         y.append(ctx.enqueue_create_buffer[DType.float32](n_index))
     var out = ctx.enqueue_create_buffer[DType.float32](n_queries * n_outputs)
     ctx.synchronize()
-    ctx.enqueue_copy(dst_buf=d_idx, src_ptr=idx_ptr)
     if check_index_range:
         device_check_index_range(ctx, d_idx, n_queries * k, n_index)
     for i in range(n_outputs):
@@ -3243,8 +3314,8 @@ def rbc_knn_search(
     return total
 
 
-# The reference-sharded driver supplies the same sorted top-k arrays as search.
-# These entries reuse the original vote bodies; no new floating-point fold.
+# Neighbours found beforehand: a tree's or a fingerprint search's on the host, or the merged answer of a search over
+# several parts, on the device. These entries reuse the original vote bodies; no new floating-point fold.
 def _validate_neighbors(idx_ptr: MutPointer[UInt32, MutUntrackedOrigin],
                        n_index: Int, n_queries: Int, k: Int,
                        n_outputs: Int, weights: Int) raises:
@@ -3264,8 +3335,10 @@ def knn_classifier_from_neighbors(
     n_classes: List[Int], out_labels_ptr: MutPointer[Int32, MutUntrackedOrigin],
     out_proba_ptr: MutPointer[Float32, MutUntrackedOrigin],
     out_uniq_ptr: MutPointer[Int32, MutUntrackedOrigin], want_proba: Bool,
-    weights: Int,
+    weights: Int, dist_there: Int = 0, idx_there: Int = 0,
 ) raises:
+    """`dist_there`, `idx_there` (lane w1139), when not 0: the DEVICE addresses on `ctx` of the merged neighbours of a
+    search over several parts, read where they lie; the two host arrays are then not read."""
     _validate_neighbors(idx_ptr, n_index, n_queries, k, n_outputs, weights)
     if len(n_classes) != n_outputs:
         raise Error("precomputed neighbors: class-count shape mismatch")
@@ -3274,13 +3347,12 @@ def knn_classifier_from_neighbors(
             raise Error("precomputed neighbors: class counts must be positive")
     var trace = IdentityTrace()
     var retained = List[DeviceBuffer[DType.uint32]]()
-    var indices = ctx.enqueue_create_buffer[DType.uint32](n_queries * k)
-    ctx.enqueue_copy(dst_buf=indices, src_ptr=idx_ptr)
+    var indices = _neighbor_rows(ctx, idx_ptr, n_queries * k, idx_there)
     device_check_index_range(ctx, indices, n_queries * k, n_index)
     retained.append(indices^)
     _knn_classifier_vote(ctx, trace, retained, dist_ptr, n_index, n_queries, k,
         y_ptr, n_outputs, n_classes, out_labels_ptr, out_proba_ptr,
-        out_uniq_ptr, want_proba, weights == WEIGHTS_DISTANCE)
+        out_uniq_ptr, want_proba, weights == WEIGHTS_DISTANCE, dist_there=dist_there)
 
 
 def knn_regressor_from_neighbors(
@@ -3289,9 +3361,11 @@ def knn_regressor_from_neighbors(
     n_index: Int, n_queries: Int, k: Int,
     y_ptr: MutPointer[Float32, MutUntrackedOrigin], n_outputs: Int,
     out_ptr: MutPointer[Float32, MutUntrackedOrigin], weights: Int,
+    dist_there: Int = 0, idx_there: Int = 0,
 ) raises:
+    """`dist_there`, `idx_there`: `knn_classifier_from_neighbors`'."""
     _validate_neighbors(idx_ptr, n_index, n_queries, k, n_outputs, weights)
     var trace = IdentityTrace()
     _knn_regressor_vote(ctx, trace, dist_ptr, idx_ptr, n_index, n_queries, k,
                         y_ptr, n_outputs, out_ptr, weights == WEIGHTS_DISTANCE,
-                        check_index_range=True)
+                        check_index_range=True, dist_there=dist_there, idx_there=idx_there)

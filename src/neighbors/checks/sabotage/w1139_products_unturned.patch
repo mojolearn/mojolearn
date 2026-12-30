@@ -1,0 +1,11 @@
+--- a/neighbors/shard_room_device.mojo
++++ b/neighbors/shard_room_device.mojo
+@@ -77,7 +77,7 @@
+     parts_merged(ctx, place, md, mi, bitcast[DType.float32](UInt32(0x7F800000)))
+     _knn_order_rows_device(ctx, md, mi, place.m, place.k)
+     if distances != 0:
+-        if metric == KNN_DIST_INNER_PRODUCT:
++        if metric == KNN_DIST_INNER_PRODUCT and cells < 1:  # SABOTAGE w1139-products-unturned: the merged products are answered negated
+             _knn_negate_device(ctx, md, cells)
+         ctx.enqueue_copy(dst_ptr=f32_ptr(distances), src_buf=md)
+     if ids != 0:

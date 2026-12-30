@@ -48,7 +48,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.device_plan import DevicePlan
 from core.driver_device_ctx import driver_device_ctx
 from core.host_parallel import host_parallelize
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 from gemm.gram_multi_gpu import gram_plan_current, pinned_gemm_nt_gram_kernel, parallel_gram_outputs
 from core.strided_walk import NV_AMD_IDENTICAL_STEPS
 
@@ -598,7 +598,7 @@ def fast_gram_output_rows(
     for rank in range(owners):  # driver-loop: over the plan's device shards
         ref s = shards[rank]
         var target = z.create_sub_buffer[DType.float32](s.first * m, s.width * m)
-        s.output.enqueue_copy_to(target)
+        transfer_queued(s.ctx, ctx, s.output, target)
         s.ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait

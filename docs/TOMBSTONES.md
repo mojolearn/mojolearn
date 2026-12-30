@@ -28585,3 +28585,32 @@ No default path moved; bits none. Each is recoverable at the parent of its commi
   arima/mojolearn_arima_run.mojo, metrics/metrics_loads_run.mojo, x_decomp/decomp_entry_table.mojo, the same.
 - `283ab67a54`, `e3a8910264`: the reference kernel wrappers of the DART and AdaBoost rounds, left by arms deleted on
   2026-11-15.
+## The host steps of an IVF index over several devices (2026-12-30, lane w1139)
+
+No experiment. `IVFIndex(devices=...)` planned its cut, merged its parts' answers and took the root on the host; it is
+cut, searched, merged and rooted on the devices now (ivf/parts_device.mojo, the operations IVF_OP_PARTS_* and
+IVF_OP_PART_* of ivf/ivf_entry_table.mojo). Bits: a `fast` library's answers over several devices change (its parts take
+the scan its one-device search takes); an `identical` library's are the one-device answers, as before.
+
+- `a7cfaafa4f`: `ivf_shard_plan_host`, `ivf_merge_shards_host`, `ivf_finalize_distances_host` (ivf/index_arrays_impl.mojo),
+  their `_run` forms, and the parallel IVF entries ivf/parallel_ivf_entry_device.mojo and _host.mojo, which only a check
+  called; the host cut of the queries into batches (`ivf_query_batches`) and the host layout and list sizes nothing read.
+- `e1dd165a35`: the device merge, root and plan kernels of parallel/shard_merge_device.mojo that nothing in the library
+  launched; the PARALLEL_TABLE_IVF layouts and calls of core/parallel_entry_table.mojo; the partial-storage flag of the
+  IVF entry and of both columns' searches, which only a part's search passed.
+- Recoverable at `817c7d385c`. No patch and no refusal: no define selected one.
+
+## The host merge of the k-NN reference blocks (2026-12-30, lane w1139)
+
+No experiment. `reference_rows_per_shard` over several devices downloaded every block's candidates, sorted them on the
+host and uploaded the merged neighbours for the vote; they are merged and voted on the first device now
+(neighbors/parts_merge_device.mojo, which the IVF parts use too, and neighbors/shard_room_device.mojo). Answers that
+change: the inner product over blocks (the smallest products were kept) and predict_proba of several outputs (the
+outputs' tables were laid end to end); a fingerprint metric over blocks, refused before, is answered.
+
+- `ecd344e183`: `_topk_merge`, `_kneighbors_out` and `_vote` of parallel/parallel_devices_kept.mojo; `reference_merge_admit`.
+- `eb83e83a4c`: `par_csr_starts` (parallel/parallel_drive.mojo): radius_neighbors' row starts are joined on the device.
+- `0b7cc6c1cb`: `shard_topk_merge_f32` (core/array_helpers_impl.mojo), parallel/array_helpers_run.mojo,
+  parallel/shard_merge_device.mojo and PB_TOPK_MERGE_F32 of the parallel base table, whose typed call only a check made;
+  the fault patches of the three.
+- Recoverable at `3556ceba31`. No patch and no refusal: no define selected one.

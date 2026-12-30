@@ -896,11 +896,24 @@ checks/native_tests/session_weights_check.mojo	autograd/sabotage/w712a_names_spl
 # smoke: member_cases_conv_c.json's forest cases (RandomForestClassifier(devices [0], trees_per_shard 1) against the
 # plain fit, by digest; the function case file was deleted with the function, lane w520-d2) catch it.
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_forest_rebase.patch
-# faults-p1b-scaler-gather: parallel/parallel_drive.mojo par_gather_cols ignores the block's first column; fit_scaler's
-# column blocks. Check: "par_gather_cols" [1, 2, 5, 6, 9, 10]. C smoke: member_cases_conv_c.json's scaler cases
-# (StandardScaler(devices [0], columns_per_shard 2 or 3) against the plain fit; the function case file was deleted
-# with the function, lane w520-d2) catch it.
-checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_scaler_gather.patch
+# (faults-p1b-scaler-gather went with par_gather_cols, lane w1142: a scaler's column blocks are cut on the first device; the
+# arm w1142-cut-first-columns of coverage_sabotage.tsv)
+# w1142-stats-first-column: parallel/parallel_drive.mojo par_place_stats puts every range's statistics at the first column.
+# Check: "par_place_stats" [0, 1, 2, 0, 0, 5, 6, 0, 0, 9, 10, 0].
+checks/native_tests/parallel_drive_check.mojo	parallel/sabotage/w1142_stats_first_column.patch
+# w1142-room-over-room: core/column_parts_device.mojo columns_joined writes every room of a join over the first: with one room
+# (every verify test) nothing changes, with several the last steps are missing. Check: cases 5 and 6, "several rooms".
+checks/native_tests/parallel_rooms_device.mojo	core/sabotage/w1142_room_over_room.patch
+# w1142-answer-over-answer: parallel/parallel_devices_kept.mojo writes every room's neighbors over the first room's. Check:
+# cases 0 and 1, "several rooms".
+checks/native_tests/parallel_rooms_device.mojo	parallel/sabotage/w1142_answer_over_answer.patch
+# w1142a-home-room-over-room: core/column_parts_device.mojo columns_cut writes every room of a range that lies in host memory
+# over its first one. Check: case 7 in rooms of one row with the middle range in host memory, "the range 1 holds".
+checks/native_tests/parallel_rooms_device.mojo	core/sabotage/w1142a_home_room_over_room.patch
+# w1142a-empty-place-left: neighbors/impl/detail/rows_filled_fast.mojo fills no place, so a fast search of rows whose distances
+# are past float32's range answers the row 4294967295. Check: cases 0 and 1 in every build (they run the rule's two forms in
+# kernels of their own); cases 2 to 4 in a fast one.
+checks/native_tests/knn_overflow_rows.mojo	neighbors/checks/sabotage/w1142a_empty_place_left.patch
 # faults-p1b-row-blocks: parallel/parallel_drive.mojo par_shards rounds the even split down; the holders' row blocks and
 # last_shards_, transform_scaler, predict_gaussian_process_classifier. Check: "par_shards(10, none, 3)". C smoke:
 # none (the answers do not depend on the cut: only last_shards_ moves).
@@ -954,10 +967,8 @@ checks/native_tests/causal_member_check.mojo	causal/sabotage/member_x_kind.patch
 # misca-group-order-inverse and misca-host-file-first-byte, repeated here by a merge, are listed once, above)
 # ---- p1b2 (lane p1b2, 2026-12-07): the multi-GPU drivers' new joins and the twin cache (parallel/parallel_drive.mojo), driver
 # checks/native_tests/parallel_drive_check.mojo
-# faults-p1b2-csr-starts: parallel/parallel_drive.mojo par_csr_starts does not shift a block's row starts by the entries
-# before it; the retired parallel query holder.query(method='radius_neighbors'). Check: "par_csr_starts([0, 2, 3] then [0, 1, 1, 4])".
-# C smoke: member case p1b_radius_queries (member_cases_conv_a.json; 3 row blocks of 2 joined) catches it.
-checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b2_csr_starts.patch
+# (faults-p1b2-csr-starts went with par_csr_starts, lane w1139: the row starts are joined on the device; the arm
+# coverage-precise-core-msel_rebase_device of coverage_sabotage.tsv refuses that join)
 # faults-p1b2-twin-busy: parallel/parallel_drive.mojo par_twin_take hands a busy twin to a second taker (two threads would
 # share one state); every cached device copy. Check: "a busy twin (just put) was handed to a second taker". C smoke:
 # none (one call at a time).

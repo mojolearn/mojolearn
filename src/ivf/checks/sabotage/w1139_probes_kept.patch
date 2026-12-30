@@ -1,0 +1,11 @@
+--- a/parallel/parallel_devices_kept.mojo
++++ b/parallel/parallel_devices_kept.mojo
+@@ -870,7 +870,7 @@
+         cached = par_twin_put_on(handle, epoch, PAR_TWIN_IVF, devices, at)
+     var merged_counts = List[Int32]()
+     try:
+-        _ivf_search(ParIvfShardsP(unsafe_from_address=at), x, k, Int(probes.integer), call, second, merged_counts)
++        _ivf_search(ParIvfShardsP(unsafe_from_address=at), x, k, min(Int(probes.integer), 1), call, second, merged_counts)  # SABOTAGE w1139-probes-kept: the parts keep the first search's one probe
+     finally:
+         if cached:
+             par_twin_give(at, True)

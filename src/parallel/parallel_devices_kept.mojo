@@ -52,7 +52,8 @@ index's words) are not estimator attributes: the placement of every multi-device
 (`device_plan_log`), and the estimator's own attributes and digest are its fit's.
 
 CARE: once per call: the admissions, one cache lookup (one lock), the row blocks as views of the caller's X and output
-(no copy), the merges (one pass per query row, over the host's workers). A device's copy, block or part is made once
+(no copy), the merges (the reference blocks' and the IVF parts': one launch on the first device,
+neighbors/parts_merge_device.mojo, lane w1139). A device's copy, block or part is made once
 per fit, never per call. Nothing per row in a serial loop. State: none of its own (the twin cache is
 core/par_twin_cache.mojo's): a CPU and a GPU library may both compile this file (the CPU library never reaches it:
 core/member_devices.mojo resolves `devices` to nothing there).
@@ -60,7 +61,7 @@ core/member_devices.mojo resolves `devices` to nothing there).
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_IMPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_IMPORT, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32,
     MEMBER_I32,
     MEMBER_I64, member_dtype_bytes,
 )
@@ -70,19 +71,19 @@ from core.member_host_door import (
 )
 from core.member_schema_state import MemberFitKept
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE,
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE,
     SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR,
 )
 from core.member_schema_cache import schema_find_cached
 from core.member_labels import member_labels_decode_rows, member_labels_decode_columns
+from core.device_plan import device_plan_release
 from core.member_route_rule import MEMBER_ROUTE_MODE  # audit w540-p4a: a fast library's inference_engine='auto'
 from core.member_convert import member_convert
 from core.result_store import ResultArray
-from core.host_parallel import host_parallelize
 from parallel.parallel_drive import (
     ParIntP, ParStrP, par_epoch, par_twin_sweep, par_twin_take, par_twin_put, par_twin_give, par_twin_heap,
     par_twin_fitted, par_twin_free, par_coop_enter, par_coop_exit, par_dispatch, par_unit_enter, par_unit_exit,
-    par_errors_raise, par_rows_call, par_csr_starts, par_twin_take_on, par_twin_put_on, PAR_TWIN_BLOCK, PAR_TWIN_POOLED, PAR_TWIN_IVF,
+    par_errors_raise, par_hold_device, par_rows_call, par_twin_take_on, par_twin_put_on, PAR_TWIN_BLOCK, PAR_TWIN_POOLED, PAR_TWIN_IVF,
 )
 from core.member_host_sparse import MemberSparseHeld
 from parallel.parallel_devices_shard import (
@@ -91,14 +92,17 @@ from parallel.parallel_devices_shard import (
 from parallel.parallel_shard_common_run import shard_bounds
 from parallel.parallel_shard_native_run import (
     reference_algorithm_admit, reference_k_admit, reference_cell_limit, reference_width, reference_block_k,
-    reference_merge_admit, shard_features_admit, ivf_parts_count, ivf_part_start, ivf_offsets_admit,
-    ivf_queries_admit, ivf_features_admit, ivf_merge_admit, ivf_cosine_finalize,
+    room_cells, room_queries, shard_features_admit, ivf_parts_count, ivf_queries_admit, ivf_features_admit,
 )
-from parallel.array_helpers_run import shard_topk_merge_f32_host_run
 from parallel.parallel_ivf_parts import ParIvfShardsP, par_ivf_shards_heap, par_ivf_shards_free, par_ivf_shards_release
-from ivf.ivf_entry_table import IvfIndexWords, IvfIndexSpans, ivf_index_prepare_call, ivf_index_search_call
-from ivf.index_arrays_impl import ivf_shard_plan_host, ivf_merge_shards_host, ivf_finalize_distances_host
-from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
+from ivf.ivf_entry_table import (
+    IvfIndexWords, IvfIndexSpans, ivf_parts_admit_call, ivf_part_prepare_call, ivf_parts_room_call, ivf_part_search_call,
+    ivf_parts_merge_call, ivf_parts_room_free_call, ivf_part_start,
+)
+from neighbors.fp_words import KNN_DIST_FP_TANIMOTO
+from neighbors.neighbors_entry_table import (
+    nb_room_close_call, nb_room_merge_call, nb_room_open_call, nb_row_starts_join_call,
+)
 
 #: the neighbors members' kneighbors and radius_neighbors queries and the IVF index's search query
 #: (core/schema/neighbors.json: kneighbors query 1, radius_neighbors query 8, IVFIndex search query 5)
@@ -112,6 +116,10 @@ comptime _NB_BLOCK_TARGETS = MEMBER_BLOCK_FAMILY + 1
 #: metric_params: its rows in the metric's space, and the query that moves other rows there
 comptime _NB_BLOCK_SPACE_POINTS = MEMBER_BLOCK_FAMILY + 25
 comptime _NB_QUERY_SPACE_ROWS = 11
+#: lane w1139 (cluster/neighbors_member.mojo NB_QUERY_KNEIGHBORS_ROOM, NB_QUERY_VOTE_ROOM): a block's nearest rows into a
+#: room of the first device, and the estimator's vote on the rows merged there
+comptime _NB_QUERY_KNEIGHBORS_ROOM = 12
+comptime _NB_QUERY_VOTE_ROOM = 13
 #: the IVFIndex member form's fitted blocks (cluster/ann_member_form.mojo ANN_BLOCK_*: FAMILY + offset)
 comptime _IVF_BLOCK_CENTERS = MEMBER_BLOCK_FAMILY
 comptime _IVF_BLOCK_OFFSETS = MEMBER_BLOCK_FAMILY + 1
@@ -119,8 +127,7 @@ comptime _IVF_BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 2
 comptime _IVF_BLOCK_NORMS = MEMBER_BLOCK_FAMILY + 8
 comptime _IVF_BLOCK_LIST_DATA = MEMBER_BLOCK_FAMILY + 13
 comptime _IVF_BLOCK_CANDIDATES = MEMBER_BLOCK_FAMILY + 5  # ANN_BLOCK_CANDIDATES: `n_candidates_` (audit w540-p4a)
-#: query rows per merge task (the host's workers take the chunks)
-comptime _MERGE_ROWS = 256
+comptime _IVF_BLOCK_RESIDENT = MEMBER_BLOCK_FAMILY + 15  # ANN_BLOCK_RESIDENT: the handle of the index on a device, or 0
 #: the neighbors' query rows per block when `rows_per_shard` is None (the retired parallel query holder' and the retired reference-sharded k-NN holder'
 #: default, 128)
 comptime DEVICES_NEIGHBORS_ROWS = 128
@@ -128,9 +135,7 @@ comptime DEVICES_NEIGHBORS_ROWS = 128
 #: the retired forest predictor holder's limit)
 comptime _FOREST_MAX_DEVICES = 64
 
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _NamedP = MutPointer[MemberNamed, MutUntrackedOrigin]
@@ -150,10 +155,6 @@ def devices_neighbors_class(name: String) -> Bool:
 
 def _int_key(value: Int) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_INT, Float64(value), Int64(value), String(""))
-
-
-def _bool_key(value: Bool) -> SchemaValue:
-    return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if value else 0.0, String(""))
 
 
 def _keyword(keys: List[String], values: List[SchemaValue], name: String) -> Int:
@@ -323,9 +324,9 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
             mut kept: List[ResultArray], devices: List[Int], width: Int) raises:
     """radius_neighbors over row blocks (was parallel/parallel_member.mojo `_radius_query`): every block answers the
     estimator's own CSR rows on its device's fitted twin (`par_rows_call`, placed once per fit), then the blocks are
-    JOINED in input order: `indptr` the blocks' row starts each shifted by the entries before the block, `indices` and
-    `distances` the blocks' entries end to end, appended to the call's kept outputs as the one-device call appends
-    them. One copy of each block's entries (the join)."""
+    JOINED in input order: `indptr` the blocks' row starts each shifted by the entries before the block (on the first
+    device, one launch: lane w1139; a host loop over the rows before), `indices` and `distances` the blocks' entries end
+    to end, appended to the call's kept outputs as the one-device call appends them. One copy of each block's fields."""
     var xg = List[UInt8]()
     var x = member_host_as_given(call.x, xg)
     devices_host_operand(x, "X", entry[].record.name)
@@ -350,18 +351,24 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
     for r in range(len(blocks)):  # driver-loop: over the row blocks (their entry counts)
         total += len(blocks[r][_field_at(blocks[r], "indices")].data) // 8
     var indptr = List[UInt8](length=4 * (rows + 1), fill=UInt8(0))
+    # the blocks' row starts end to end, each from 0, and their lengths: joined on the first device below
+    var raw = List[Int32](length=rows + len(blocks), fill=Int32(0))
+    var lengths = List[Int64](capacity=len(blocks))
     var ids = List[UInt8](length=max(8 * total, 8), fill=UInt8(0))
     var dist = List[UInt8](length=max(4 * total, 4), fill=UInt8(0))
     var row = 0
     var at = 0
-    var starts = Int(indptr.unsafe_ptr())
-    for r in range(len(blocks)):  # driver-loop: over the row blocks, in input order (the old join)
+    for r in range(len(blocks)):  # driver-loop: over the row blocks, in input order (one copy a field)
         ref fields = blocks[r]
         var p = _field_at(fields, "indptr")
         var i = _field_at(fields, "indices")
         var n_rows = len(fields[p].data) // 4 - 1
         var count = len(fields[i].data) // 8
-        par_csr_starts(starts, row, at, Int(fields[p].data.unsafe_ptr()), n_rows)
+        if row + n_rows > rows:
+            raise Error("RuntimeError: mojolearn core: the radius blocks answered more than " + String(rows) + " rows")
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(raw.unsafe_ptr()) + 4 * (row + r)),
+                      src=_U8P(unsafe_from_address=Int(fields[p].data.unsafe_ptr())), count=4 * (n_rows + 1))
+        lengths.append(Int64(n_rows + 1))
         if count > 0:
             unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(ids.unsafe_ptr()) + 8 * at),
                           src=_U8P(unsafe_from_address=Int(fields[i].data.unsafe_ptr())), count=8 * count)
@@ -375,14 +382,28 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
     if row != rows:
         raise Error("RuntimeError: mojolearn core: the radius blocks answered " + String(row) + " rows of "
                     + String(rows))
+    var joining = par_hold_device(devices[0])
+    try:
+        nb_row_starts_join_call(entry[].plan.route.entry.call, Int(raw.unsafe_ptr()), len(raw), Int(lengths.unsafe_ptr()),
+                                len(lengths), Int(indptr.unsafe_ptr()), rows + 1)
+    finally:
+        device_plan_release(joining)
+    _ = len(raw)  # read through their addresses by the call
+    _ = len(lengths)
     # the joined fields in the first block's order (the member's own order of its outputs)
     for f in range(len(blocks[0])):  # small-loop(a block's few fields)
         if f == p0:
-            kept.append(_joined(indptr.copy(), blocks[0][f], rows + 1))
+            var starts = List[UInt8]()
+            swap(starts, indptr)  # the joined words themselves, not a copy of them (each field is appended once)
+            kept.append(_joined(starts^, blocks[0][f], rows + 1))
         elif f == i0:
-            kept.append(_joined(ids.copy(), blocks[0][f], total))
+            var joined_ids = List[UInt8]()
+            swap(joined_ids, ids)
+            kept.append(_joined(joined_ids^, blocks[0][f], total))
         elif f == d0:
-            kept.append(_joined(dist.copy(), blocks[0][f], total))
+            var joined_dist = List[UInt8]()
+            swap(joined_dist, dist)
+            kept.append(_joined(joined_dist^, blocks[0][f], total))
         else:
             raise Error("RuntimeError: mojolearn core: a radius block answered the field '" + blocks[0][f].name
                         + "', which the row blocks do not join")
@@ -430,17 +451,33 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     of `reference_rows_per_shard` rows, block r on device r mod D, each a brute-force NearestNeighbors fitted on its
     rows ON ITS DEVICE (PAR_TWIN_BLOCK: placed once per fit of the estimator, reused by every later call); a call:
     every block answers min(k, its rows) candidates for every query row block of `rows_per_shard` rows (the devices
-    together), the candidates merged per query row by (distance bits, global row) (`_topk_merge`); predict /
-    predict_proba vote on the merged neighbours with the estimator's own vote. No device holds more than its blocks of
-    the fitted rows. The answers are the estimator's own."""
+    together) into its place in a room on the first device, device to device, and the first device merges them per query
+    row by (the distance the search selects by, the fitted row) (neighbors/parts_merge_device.mojo, the merge of the IVF
+    parts too): kneighbors' answer is downloaded from there; predict / predict_proba vote on the merged neighbours where
+    they lie with the estimator's own vote. No candidate and no merged neighbour of a vote passes through this function.
+    No device holds more than its blocks of the fitted rows, the first device the room beside them (`room_queries`). A
+    fingerprint metric's blocks are searched on their own devices too (x_neighbors/fp_dev.mojo WHERE THEY RUN). The
+    answers are the estimator's own (lane w1139: the candidates of every block were downloaded and merged by the host's
+    workers, and a vote uploaded the merged neighbours again)."""
     var algorithm = devices_param(entry, "algorithm")
     reference_algorithm_admit(True, algorithm.text.copy() if algorithm.kind == SCHEMA_VALUE_TEXT else String("auto"))
-    var points = member_block_view(entry[].plan, entry[].state, _NB_BLOCK_POINTS)
+    var metric = Int(entry[].plan.params[2])  # (NEW word 2)
+    # a fingerprint metric's rows are read as the fit's walk gives them, rows x features (by name they are one row of words:
+    # lane w1139; the reference blocks of a fingerprint fit were refused for their feature count)
+    var points = _fingerprint_rows(entry) if metric >= KNN_DIST_FP_TANIMOTO else member_block_view(
+        entry[].plan, entry[].state, _NB_BLOCK_POINTS)
     var n = points.rows
     var d = points.cols
     var held = List[Float32]()
-    var x = devices_x_f32(call.x, entry[].record.name, held)
-    shard_features_admit(x.cols, d)
+    var xg = List[UInt8]()
+    var x = MemberMatrix()
+    if metric == KNN_DIST_FP_TANIMOTO:
+        # packed bits in the caller's own words: every block's search admits them and their width (`_fp_x`)
+        x = member_host_as_given(call.x, xg)
+        devices_host_operand(x, "X", entry[].record.name)
+    else:
+        x = devices_x_f32(call.x, entry[].record.name, held)
+        shard_features_admit(x.cols, d)
     var k_value = devices_param(entry, "n_neighbors")
     var k = Int(k_value.integer) if k_value.kind == SCHEMA_VALUE_INT else 5
     if query:
@@ -454,17 +491,16 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     var ranges = shard_bounds(n, width, "")
     var n_ranges = len(ranges) // 2
     var rows = x.rows
-    # every block's candidates for every query row: block r is min(k, its rows) wide
+    var answer = _ReferenceAnswer(entry, operation, query, call, second, rows, k)
+    if rows < 1:
+        return
+    # block r answers min(k, its rows) candidates of every query row
     var widths = List[Int](capacity=n_ranges)
-    var cand_d = List[List[Float32]](capacity=n_ranges)
-    var cand_i = List[List[Int64]](capacity=n_ranges)
     var k_block = k
-    for r in range(n_ranges):  # driver-loop: one candidate buffer pair per reference block
+    for r in range(n_ranges):  # driver-loop: over the reference blocks (their widths)
         var kb = reference_block_k(k, ranges[2 * r], ranges[2 * r + 1])
         widths.append(kb)
         k_block = min(k_block, kb)
-        cand_d.append(List[Float32](length=max(rows * kb, 1), fill=Float32(0.0)))
-        cand_i.append(List[Int64](length=max(rows * kb, 1), fill=Int64(0)))
     par_twin_sweep()
     var epoch = par_epoch(entry)
     var block_keys = List[String]()
@@ -476,8 +512,6 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     var errors_at = Int(errors.unsafe_ptr())
     var ranges_at = Int(ranges.unsafe_ptr())
     var widths_at = Int(widths.unsafe_ptr())
-    var cand_d_at = Int(cand_d.unsafe_ptr())
-    var cand_i_at = Int(cand_i.unsafe_ptr())
     var devices_at = Int(devices.unsafe_ptr())
     var keys_at = Int(MutPointer(to=block_keys))
     var values_at = Int(MutPointer(to=block_values))
@@ -485,30 +519,36 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     if nn_index < 0:
         raise Error("RuntimeError: mojolearn core: no estimator named 'NearestNeighbors' in this library's schema")
     var source = handle
-    var points_data = points.data
-    var x_data = x.data
     # lane w709: a state with metric_params splits its rows as it searches them, moved into the metric's space by the one
     # map of its fit, and the queries are moved by the same map once here (a block that made its own map would round
     # differently). One export asked per call; nothing moved without metric_params
     var moved = member_block_view(entry[].plan, entry[].state, _NB_BLOCK_SPACE_POINTS)
     var moved_x = List[Float32]()
     if moved.rows > 0:
-        points_data = moved.data
+        points = MemberMatrix(moved.data, n, d, MEMBER_F32)
         moved_x = List[Float32](length=max(rows * d, 1), fill=Float32(0.0))
         var move = MemberCall(entry[].plan.route, entry[].state)
-        move.x = MemberMatrix(x_data, rows, d, MEMBER_F32)
+        move.x = x
         move.dst = MemberMatrix(Int(moved_x.unsafe_ptr()), rows, d, MEMBER_F32)
         move.flags = MEMBER_FAMILY_QUERY
         move.block = _NB_QUERY_SPACE_ROWS
         _ = member_call(entry[].plan.member, MEMBER_OP_PREDICT, move)
-        x_data = Int(moved_x.unsafe_ptr())
+        x = MemberMatrix(Int(moved_x.unsafe_ptr()), rows, d, MEMBER_F32)
+    # the queries of one room: all of them, or a stretch of them where their candidates pass the room's bound
+    var stretch = room_queries(n_ranges, k, step, room_cells())
+    # what the units of one dispatch read: the room's first query, its queries, its number
+    var now: List[Int] = [0, 0, 0]
+    var now_at = Int(now.unsafe_ptr())
 
-    def _unit(dev: Int) {imm errors_at, imm ranges_at, imm widths_at, imm cand_d_at, imm cand_i_at, imm devices_at,
-                         imm keys_at, imm values_at, imm nn_index, imm source, imm epoch, imm n_dev, imm n_ranges,
-                         imm points_data, imm d, imm x_data, imm rows, imm step}:
+    def _unit(dev: Int) {imm errors_at, imm ranges_at, imm widths_at, imm devices_at, imm keys_at, imm values_at,
+                         imm nn_index, imm source, imm epoch, imm n_dev, imm n_ranges, imm points, imm x, imm step,
+                         imm now_at}:
         try:
             if dev >= n_ranges:
                 return  # block r is device r mod D's: a device past the last block has none
+            var from_row = ParIntP(unsafe_from_address=now_at)[unsafe_offset=0]
+            var m = ParIntP(unsafe_from_address=now_at)[unsafe_offset=1]
+            var room = ParIntP(unsafe_from_address=now_at)[unsafe_offset=2]
             var device = ParIntP(unsafe_from_address=devices_at)[unsafe_offset=dev]
             var b = ParIntP(unsafe_from_address=ranges_at)
             ref keys_u = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=keys_at)[]
@@ -525,7 +565,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
                     if at == 0:
                         var made = member_host_new_named(nn_index, keys_u, values_u)
                         var fit = MemberCall(made.plan.route, made.state)
-                        fit.x = MemberMatrix(points_data + lo * d * 4, hi - lo, d, MEMBER_F32)
+                        fit.x = points.rows_from(lo, hi - lo)
                         fit.flags = 0
                         var fitted = MemberFitKept()
                         try:
@@ -539,26 +579,20 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
                         cached = par_twin_put(source, epoch, device, PAR_TWIN_BLOCK, lo, hi, at)
                     try:
                         ref twin = _NamedP(unsafe_from_address=at)[]
-                        var qkeys: List[String] = [String("n_neighbors"), String("return_distance")]
-                        var qvalues = List[SchemaValue]()
-                        qvalues.append(_int_key(kb))
-                        qvalues.append(_bool_key(True))
-                        var dist_at = Int((MutPointer[List[Float32], MutUntrackedOrigin](
-                            unsafe_from_address=cand_d_at).unsafe_offset(r))[].unsafe_ptr())
-                        var ids_at = Int((MutPointer[List[Int64], MutUntrackedOrigin](
-                            unsafe_from_address=cand_i_at).unsafe_offset(r))[].unsafe_ptr())
+                        # k, the room, the block's place in it, the first query's row there, the block's first fitted row
+                        var words: List[Int64] = [Int64(kb), Int64(room), Int64(r), Int64(0), Int64(lo)]
                         var first = 0
-                        while first < rows:  # driver-loop: over the query row blocks (rows_per_shard)
-                            var end = min(rows, first + step)
+                        while first < m:  # driver-loop: over the query row blocks (rows_per_shard)
+                            var end = min(m, first + step)
+                            words[3] = Int64(first)
                             var q = MemberCall(twin.plan.route, twin.state)
-                            q.x = MemberMatrix(x_data + first * d * 4, end - first, d, MEMBER_F32)
-                            q.dst = MemberMatrix(dist_at + first * kb * 4, end - first, kb, MEMBER_F32)
+                            q.x = x.rows_from(from_row + first, end - first)
+                            q.y = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_I64)
                             q.flags = MEMBER_FAMILY_QUERY
-                            q.block = _NB_QUERY_KNEIGHBORS
-                            var extra = List[ResultArray]()
-                            member_host_call(twin.plan, twin.record, MEMBER_OP_PREDICT, q, qkeys, qvalues,
-                                             MemberMatrix(ids_at + first * kb * 8, end - first, kb, MEMBER_I64), extra)
+                            q.block = _NB_QUERY_KNEIGHBORS_ROOM
+                            _ = member_call(twin.plan.member, MEMBER_OP_PREDICT, q)
                             first = end
+                        _ = len(words)  # read through its address by the member
                     finally:
                         par_twin_give(at, cached)
             finally:
@@ -566,163 +600,175 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
         except error:
             (ParStrP(unsafe_from_address=errors_at).unsafe_offset(dev))[] = String(error)
 
-    par_dispatch(_unit, n_dev)
-    _ = len(ranges)  # read through their addresses by the units: alive past the dispatch
+    var root = devices[0]
+    while now[0] < rows:  # driver-loop: over the rooms (one, unless the candidates pass its bound)
+        now[1] = min(rows - now[0], stretch)
+        now[2] = _room_open(entry, root, n_ranges, now[1], k)
+        try:
+            par_dispatch(_unit, n_dev)
+            par_errors_raise(errors)
+            answer.take(entry, root, now[2], metric, x, now[0], now[1])
+        finally:
+            _room_free(entry, root, now[2])
+        now[0] += now[1]
+    _ = len(ranges)  # read through their addresses by the units: alive past the dispatches
     _ = len(widths)
     _ = len(block_keys)
     _ = len(block_values)
-    _ = len(held)  # X's cast, read by the units
+    _ = len(held)  # X's cast or reorder, read by the units
+    _ = len(xg)
     _ = len(moved_x)  # the moved queries, read by the units
-    par_errors_raise(errors)
-    # the merged neighbours: float32 distance bits and uint32 global rows, rows x k
-    var merged_d = List[UInt32](length=max(rows * k, 1), fill=UInt32(0))
-    var merged_i = List[UInt32](length=max(rows * k, 1), fill=UInt32(0))
-    _topk_merge(cand_d, cand_i, ranges, widths, rows, k, Int(merged_d.unsafe_ptr()), Int(merged_i.unsafe_ptr()))
-    _ = len(cand_d)
-    _ = len(cand_i)
-    if query:
-        _kneighbors_out(call, second, merged_d, merged_i, rows, k)
-        return
-    _vote(entry, operation, call, merged_d, merged_i, rows, k, n)
+    answer.finish(entry)
 
 
-def _topk_merge(cand_d: List[List[Float32]], cand_i: List[List[Int64]], ranges: List[Int], widths: List[Int],
-                rows: Int, k: Int, od: Int, oi: Int) raises:
-    """Every query row's k nearest among the blocks' candidates (the base image's `shard_topk_merge_f32`: the
-    (distance bits, global row) order, refusing a local id outside its block and a row with fewer than k), over chunks
-    of _MERGE_ROWS query rows on the host's workers: each chunk its own table of the blocks' five words (addresses
-    moved to the chunk's first row). One pass per query row. (Moved unchanged from parallel/parallel_member.mojo.)"""
-    var count = len(widths)
-    var tasks = (rows + _MERGE_ROWS - 1) // _MERGE_ROWS
-    if tasks < 1:
-        return
-    var status = List[Int](length=tasks, fill=0)
-    var status_at = Int(status.unsafe_ptr())
-    var d_at = Int(cand_d.unsafe_ptr())
-    var i_at = Int(cand_i.unsafe_ptr())
-    var ranges_at = Int(ranges.unsafe_ptr())
-    var widths_at = Int(widths.unsafe_ptr())
+def _fingerprint_rows(entry: MemberStatePtr) raises -> MemberMatrix:
+    """A fingerprint fit's rows as its walk's first block gives them (cluster/neighbors_member.mojo, lane w1087): packed
+    bytes, or MinMax's float32 counts, rows x features; a view, valid until the state's next fit. One member call."""
+    var ask = MemberCall(entry[].plan.route, entry[].state)
+    ask.block = 0
+    ask.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+    return ask.dst
 
-    def _chunk(t: Int) {imm status_at, imm d_at, imm i_at, imm ranges_at, imm widths_at, imm count, imm rows, imm k,
-                        imm od, imm oi}:
-        var lo = t * _MERGE_ROWS
-        var hi = min(rows, lo + _MERGE_ROWS)
-        var table = List[Int64](length=5 * count, fill=Int64(0))
-        var b = ParIntP(unsafe_from_address=ranges_at)
-        var w = ParIntP(unsafe_from_address=widths_at)
-        for r in range(count):  # small-loop(the reference blocks: a few)
-            var kb = w[unsafe_offset=r]
-            table[5 * r] = Int64(Int((MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=d_at)
-                                      .unsafe_offset(r))[].unsafe_ptr()) + lo * kb * 4)
-            table[5 * r + 1] = Int64(Int((MutPointer[List[Int64], MutUntrackedOrigin](unsafe_from_address=i_at)
-                                          .unsafe_offset(r))[].unsafe_ptr()) + lo * kb * 8)
-            table[5 * r + 2] = Int64(b[unsafe_offset=2 * r])
-            table[5 * r + 3] = Int64(b[unsafe_offset=2 * r + 1])
-            table[5 * r + 4] = Int64(kb)
-        var rc = 0
+
+def _room_open(entry: MemberStatePtr, root: Int, parts: Int, m: Int, k: Int) raises -> Int:
+    """The room of one search, on the first device (neighbors/shard_room_device.mojo); its number."""
+    var room = 0
+    var opening = par_hold_device(root)
+    try:
+        room = nb_room_open_call(entry[].plan.route.entry.call, parts, m, k)
+    finally:
+        device_plan_release(opening)
+    return room
+
+
+def _room_free(entry: MemberStatePtr, root: Int, room: Int):
+    """Free a search's room on its device (best effort, as `_ivf_room_free`). Once per room."""
+    try:
+        var closing = par_hold_device(root)
         try:
-            rc = shard_topk_merge_f32_host_run(Int(table.unsafe_ptr()), count, hi - lo, k, od + lo * k * 4,
-                                               oi + lo * k * 4)
-        except:
-            rc = 3
-        _ = len(table)
-        (ParIntP(unsafe_from_address=status_at).unsafe_offset(t))[] = rc
-
-    host_parallelize(_chunk, tasks, 32 * rows * k * count)  # a row: its k candidates of every block ordered
-    for t in range(tasks):  # driver-loop: over the merge chunks' outcomes
-        if status[t] == 3:
-            raise Error("RuntimeError: mojolearn core: the reference blocks' top-k merge was refused")
-        reference_merge_admit(status[t])
+            nb_room_close_call(entry[].plan.route.entry.call, room)
+        finally:
+            device_plan_release(closing)
+    except:
+        pass
 
 
-def _kneighbors_out(mut call: MemberCall, second: MemberMatrix, merged_d: List[UInt32], merged_i: List[UInt32],
-                    rows: Int, k: Int) raises:
-    """kneighbors' answer: the merged distances (their float32 bits) into the caller's dst (none with
-    return_distance=False), the global rows widened into the second output (int64, or int32 as asked). One pass."""
-    var dst = call.dst
-    if dst.given():
-        if not dst.dense_host(MEMBER_F32) or dst.rows != rows or dst.cols != k:
-            raise Error("ValueError: kneighbors writes its distances as float32 n_queries x n_neighbors")
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=dst.data), src=_U8P(unsafe_from_address=Int(merged_d.unsafe_ptr())),
-                      count=4 * rows * k)
-    var ids = second if second.given() else call.y
-    if ids.given():
-        if ids.rows != rows or ids.cols != k:
-            raise Error("ValueError: kneighbors writes its indices as n_queries x n_neighbors")
-        member_convert(Int(merged_i.unsafe_ptr()), MEMBER_I32, k, ids.data, ids.dtype, rows, k, False)
-    _ = len(merged_d)
-    _ = len(merged_i)
+struct _ReferenceAnswer(Movable):
+    """Where the answer of a search over reference blocks goes, resolved once per call: the caller's own arrays where they
+    hold the words the first device writes, else this call's, converted once at the end (`finish`: a classifier's codes to
+    its labels, row numbers to the caller's integer type). A room's queries [first, first + m) fill their rows
+    (`take`)."""
+    var dst: MemberMatrix
+    var ids: MemberMatrix
+    var query: Bool
+    var proba: Bool
+    var codes: Bool
+    var columns: Int
+    var values_at: Int
+    var ids_at: Int
+    var values: List[Float32]
+    var words: List[Int32]
 
+    def __init__(out self, entry: MemberStatePtr, operation: Int, query: Bool, call: MemberCall, second: MemberMatrix,
+                 rows: Int, k: Int) raises:
+        self.dst = call.dst
+        self.ids = MemberMatrix()
+        self.query = query
+        self.proba = not query and operation == MEMBER_OP_PREDICT_PROBA
+        self.codes = not query and not self.proba and entry[].record.role != SCHEMA_ESTIMATOR_REGRESSOR
+        self.columns = k
+        self.values_at = 0
+        self.ids_at = 0
+        self.values = List[Float32]()
+        self.words = List[Int32]()
+        if query:
+            if self.dst.given():
+                if not self.dst.dense_host(MEMBER_F32) or self.dst.rows != rows or self.dst.cols != k:
+                    raise Error("ValueError: kneighbors writes its distances as float32 n_queries x n_neighbors")
+                self.values_at = self.dst.data
+            self.ids = second if second.given() else call.y
+            if self.ids.given():
+                if self.ids.rows != rows or self.ids.cols != k:
+                    raise Error("ValueError: kneighbors writes its indices as n_queries x n_neighbors")
+                if self.ids.dense_host(MEMBER_I32):
+                    self.ids_at = self.ids.data
+                else:
+                    self.words = List[Int32](length=max(rows * k, 1), fill=Int32(0))
+                    self.ids_at = Int(self.words.unsafe_ptr())
+            return
+        # predict: one column an output (the targets' block is outputs x fitted rows); predict_proba: the caller's columns
+        self.columns = (self.dst.cols if self.proba
+                        else max(member_block_view(entry[].plan, entry[].state, _NB_BLOCK_TARGETS).rows, 1))
+        if self.codes:
+            self.words = List[Int32](length=max(rows * self.columns, 1), fill=Int32(0))
+            self.values_at = Int(self.words.unsafe_ptr())
+        elif self.dst.dense_host(MEMBER_F32) and self.dst.rows == rows and self.dst.cols == self.columns:
+            self.values_at = self.dst.data
+        else:
+            self.values = List[Float32](length=max(rows * self.columns, 1), fill=Float32(0.0))
+            self.values_at = Int(self.values.unsafe_ptr())
 
-def _vote(entry: MemberStatePtr, operation: Int, mut call: MemberCall, merged_d: List[UInt32],
-          merged_i: List[UInt32], rows: Int, k: Int, n: Int) raises:
-    """predict / predict_proba on the merged neighbours: the estimator's own vote (the neighbors table of its route,
-    neighbors/neighbors_knn_run.mojo `knn_vote_classify_run` / `knn_vote_regress_run`), its targets the state's (block
-    FAMILY+1, outputs x rows), its weights word its NEW word 4; a classifier's codes decoded to its labels as its own
-    predict decodes them. One vote call. (Moved unchanged from parallel/parallel_member.mojo.)"""
-    var targets = member_block_view(entry[].plan, entry[].state, _NB_BLOCK_TARGETS)
-    var outputs = max(targets.rows, 1)
-    var weights = Int(entry[].plan.params[4]) if len(entry[].plan.params) > 4 else 0
-    var vote_entry = entry[].plan.route.entry.call
-    var dist_at = Int(merged_d.unsafe_ptr())
-    var ids_at = Int(merged_i.unsafe_ptr())
-    var dst = call.dst
-    if entry[].record.role == SCHEMA_ESTIMATOR_REGRESSOR:
-        var values_held = List[Float32](length=max(rows * outputs, 1), fill=Float32(0.0))
-        knn_vote_regress_run(vote_entry, dist_at, ids_at, targets.data, Int(values_held.unsafe_ptr()), n, rows, k,
-                             outputs, weights)
-        member_convert(Int(values_held.unsafe_ptr()), MEMBER_F32, outputs, dst.data, dst.dtype, rows, outputs, False)
-        _ = len(values_held)
-        _ = len(merged_d)
-        _ = len(merged_i)
-        return
-    ref labels = entry[].record.labels
-    var counts = List[Int]()
-    if len(labels) > 0:
-        for o in range(len(labels)):  # small-loop(the outputs' class sets)
-            counts.append(labels[o].count())
-    elif len(entry[].plan.class_counts) > 0:
-        counts = entry[].plan.class_counts.copy()
-    else:
-        # a classifier fitted on class codes keeps no labels and its plan no class count (the plan is the
-        # construction's); the count its last fit saw is the record's fitted shape [features, outputs, classes]
-        var classes = entry[].plan.classes
-        if classes < 1 and len(entry[].record.fitted_shape) >= 3:
-            classes = entry[].record.fitted_shape[2]
-        counts.append(classes)
-    var total = 0
-    for o in range(len(counts)):  # small-loop(the outputs)
-        total += counts[o]
-    var codes = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
-    var proba = List[Float32](length=max(rows * total, 1), fill=Float32(0.0))
-    var uniq = List[Int32](length=max(total, 1), fill=Int32(0))
-    knn_vote_classify_run(vote_entry, dist_at, ids_at, targets.data, Int(codes.unsafe_ptr()), Int(proba.unsafe_ptr()),
-                          Int(uniq.unsafe_ptr()), n, rows, k, operation == MEMBER_OP_PREDICT_PROBA, counts, weights)
-    if operation == MEMBER_OP_PREDICT_PROBA:
-        member_convert(Int(proba.unsafe_ptr()), MEMBER_F32, total, dst.data, dst.dtype, rows, total, False)
-    elif len(labels) > 1:
-        member_labels_decode_columns(labels, Int(codes.unsafe_ptr()), dst.data, dst.dtype, rows, outputs, False,
-                                     MEMBER_I32)
-    elif len(labels) == 1:
-        member_labels_decode_rows(labels[0], Int(codes.unsafe_ptr()), dst.data, dst.dtype, rows, outputs, False,
-                                  MEMBER_I32)
-    else:
-        member_convert(Int(codes.unsafe_ptr()), MEMBER_I32, outputs, dst.data, dst.dtype, rows, outputs, False)
-    _ = len(codes)
-    _ = len(proba)
-    _ = len(uniq)
-    _ = len(merged_d)
-    _ = len(merged_i)
+    def take(mut self, entry: MemberStatePtr, root: Int, room: Int, metric: Int, x: MemberMatrix, first: Int, m: Int) raises:
+        """The blocks' answers in `room` merged on the first device: kneighbors' rows downloaded into place, or the
+        estimator's own vote on them there (cluster/neighbors_member.mojo NB_QUERY_VOTE_ROOM: its output checks, its class
+        columns). One merge a room, and one vote."""
+        var there = entry[].plan.route.entry.call
+        var merging = par_hold_device(root)
+        try:
+            if self.query:
+                # (an inner product's distances are turned back into products there)
+                nb_room_merge_call(there, room, metric,
+                                   self.values_at + 4 * first * self.columns if self.values_at != 0 else 0,
+                                   self.ids_at + 4 * first * self.columns if self.ids_at != 0 else 0)
+            else:
+                nb_room_merge_call(there, room, metric, 0, 0)
+                var words: List[Int64] = [Int64(room), Int64(1 if self.proba else 0)]
+                var vote = MemberCall(entry[].plan.route, entry[].state)
+                vote.x = x.rows_from(first, m)
+                vote.y = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_I64)
+                vote.dst = MemberMatrix(self.values_at + 4 * first * self.columns, m, self.columns,
+                                        MEMBER_I32 if self.codes else MEMBER_F32)
+                vote.flags = MEMBER_FAMILY_QUERY
+                vote.block = _NB_QUERY_VOTE_ROOM
+                _ = member_call(entry[].plan.member, MEMBER_OP_PREDICT, vote)
+                _ = len(words)  # read through its address by the member
+        finally:
+            device_plan_release(merging)
+
+    def finish(mut self, entry: MemberStatePtr) raises:
+        """The caller's own types, once per call, over row tasks: nothing where the device wrote its arrays."""
+        if self.query:
+            if len(self.words) > 0:
+                member_convert(self.ids_at, MEMBER_I32, self.columns, self.ids.data, self.ids.dtype, self.ids.rows,
+                               self.columns, False)
+        elif self.codes:
+            ref labels = entry[].record.labels
+            var rows = len(self.words) // self.columns
+            if len(labels) > 1:
+                member_labels_decode_columns(labels, self.values_at, self.dst.data, self.dst.dtype, rows, self.columns,
+                                             False, MEMBER_I32)
+            elif len(labels) == 1:
+                member_labels_decode_rows(labels[0], self.values_at, self.dst.data, self.dst.dtype, rows, self.columns,
+                                          False, MEMBER_I32)
+            else:
+                member_convert(self.values_at, MEMBER_I32, self.columns, self.dst.data, self.dst.dtype, rows,
+                               self.columns, False)
+        elif len(self.values) > 0:
+            member_convert(self.values_at, MEMBER_F32, self.columns, self.dst.data, self.dst.dtype,
+                           len(self.values) // self.columns, self.columns, False)
+        _ = len(self.words)  # read through their addresses above
+        _ = len(self.values)
 
 
 # ------------------------------------------------------------ THE IVF PARTS (was the retired distributed IVF holder)
 
 
-def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int]) raises:
-    """The index cut over the devices (was parallel/parallel_member.mojo `_ivf_shard`, the old from_index): the index's
-    arrays exported once, its plan (ivf/index_arrays_impl.mojo `ivf_shard_plan_host`: min(D, n) contiguous parts of the
-    stored rows, each part's list offsets and local ids, the global-id map), each part PREPARED on its device (the
-    devices together); only the parts' handles and the id map are kept, in `shards`. Once per fit and device list."""
+def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int], resident: Int) raises:
+    """The index cut over the devices: min(D, n) contiguous parts of the stored rows, each made ON ITS DEVICE (the devices
+    together; ivf/parts_device.mojo `ivf_part_prepare_run`) from the index that lies on a device (`resident`, its
+    handle: the list vectors are not read back) or, for a loaded or an extended index (0), from its arrays in host memory,
+    admitted once on the first device. Only the parts' handles are kept, in `shards`. Once per fit and device list."""
     var scalars = member_block_view(entry[].plan, entry[].state, MEMBER_BLOCK_SCALARS)
     var s = _F64P(unsafe_from_address=scalars.data)
     var n = Int(s[unsafe_offset=0])
@@ -730,69 +776,55 @@ def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int])
     var metric = Int(s[unsafe_offset=7])
     var centers = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_CENTERS)
     var dim = centers.cols
-    var offsets = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_OFFSETS)
-    var indices = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_INDICES)
-    var norms = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_NORMS)
-    var data = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_LIST_DATA)
-    var probes = devices_param(entry, "n_probes")
-    if probes.kind != SCHEMA_VALUE_INT:
-        raise Error("TypeError: IVFIndex search over several devices requires the index's n_probes (an int)")
-    var k_value = devices_param(entry, "n_neighbors")
-    shards[].n_probes = Int(probes.integer)
-    shards[].k = Int(k_value.integer) if k_value.kind == SCHEMA_VALUE_INT else 8
     shards[].n_features = dim
     shards[].n_lists = n_lists
     shards[].metric = metric
     shards[].ivf_plan = entry[].plan.copy()
     var parts = ivf_parts_count(len(devices), n)
-    var l1 = n_lists + 1
-    var soff = List[Int32](length=max(parts * l1, 1), fill=Int32(0))
-    var local = List[Int32](length=max(n, 1), fill=Int32(0))
-    shards[].id_map = List[Int32](length=max(n, 1), fill=Int32(0))
-    var status = ivf_shard_plan_host(_I32P(unsafe_from_address=indices.data), _I32P(unsafe_from_address=offsets.data),
-                                     _I32P(unsafe_from_address=Int(soff.unsafe_ptr())),
-                                     _I32P(unsafe_from_address=Int(local.unsafe_ptr())),
-                                     _I32P(unsafe_from_address=Int(shards[].id_map.unsafe_ptr())), n, n_lists, parts)
-    ivf_offsets_admit(status)
     shards[].part_handles = List[Int](length=parts, fill=0)
     shards[].part_devices = List[Int](capacity=parts)
     shards[].part_rows = List[Int](capacity=parts)
-    shards[].part_starts = List[Int](capacity=parts)
     for p in range(parts):  # driver-loop: over the parts (their rows and devices)
-        var lo = ivf_part_start(p, n, parts)
-        var hi = ivf_part_start(p + 1, n, parts)
-        shards[].part_starts.append(lo)
-        shards[].part_rows.append(hi - lo)
+        shards[].part_rows.append(ivf_part_start(p + 1, n, parts) - ivf_part_start(p, n, parts))
         shards[].part_devices.append(devices[p])
+    # the host arrays, for an index that lies in host memory only (their addresses are read by the calls below)
+    var centers_at = 0
+    var norms_at = 0
+    var offsets_at = 0
+    var indices_at = 0
+    var data_at = 0
+    if resident == 0:
+        centers_at = centers.data
+        norms_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_NORMS).data
+        offsets_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_OFFSETS).data
+        indices_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_INDICES).data
+        data_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_LIST_DATA).data
+        var first = par_hold_device(devices[0])
+        try:
+            ivf_parts_admit_call(shards[].ivf_plan.route.third.call,
+                                 IvfIndexSpans(centers_at, norms_at, offsets_at, indices_at, data_at),
+                                 IvfIndexWords(n, dim, n_lists, metric))
+        finally:
+            device_plan_release(first)
     var errors = List[String](length=parts, fill=String(""))
     var errors_at = Int(errors.unsafe_ptr())
     var shards_at = Int(shards)
-    var soff_at = Int(soff.unsafe_ptr())
-    var local_at = Int(local.unsafe_ptr())
-    var centers_at = centers.data
-    var norms_at = norms.data
-    var data_at = data.data
 
-    def _prepare(p: Int) {imm errors_at, imm shards_at, imm soff_at, imm local_at, imm centers_at, imm norms_at,
-                          imm data_at, imm dim, imm n_lists, imm metric, imm l1}:
+    def _prepare(p: Int) {imm errors_at, imm shards_at, imm resident, imm centers_at, imm norms_at, imm offsets_at,
+                          imm indices_at, imm data_at, imm n, imm dim, imm n_lists, imm metric, imm parts}:
         var h = ParIvfShardsP(unsafe_from_address=shards_at)
         try:
             par_unit_enter(h[].part_devices[p])
             try:
-                var lo = h[].part_starts[p]
-                var rows = h[].part_rows[p]
-                var spans = IvfIndexSpans(centers_at, norms_at, soff_at + 4 * p * l1, local_at + 4 * lo,
-                                          data_at + 4 * lo * dim)
-                h[].part_handles[p] = ivf_index_prepare_call(h[].ivf_plan.route.third.call, spans,
-                                                             IvfIndexWords(rows, dim, n_lists, metric), True)
+                h[].part_handles[p] = ivf_part_prepare_call(h[].ivf_plan.route.third.call, resident,
+                    IvfIndexSpans(centers_at, norms_at, offsets_at, indices_at, data_at),
+                    IvfIndexWords(n, dim, n_lists, metric), parts, p)
             finally:
                 par_unit_exit()
         except error:
             (ParStrP(unsafe_from_address=errors_at).unsafe_offset(p))[] = String(error)
 
     par_dispatch(_prepare, parts)
-    _ = len(soff)  # read by the preparation through its address: alive past the dispatch
-    _ = len(local)
     try:
         par_errors_raise(errors)
     except error:
@@ -802,17 +834,24 @@ def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int])
 
 def devices_ivf_search(entry: MemberStatePtr, handle: Int, mut call: MemberCall, second: MemberMatrix,
                        devices: List[Int]) raises -> Bool:
-    """IVFIndex.search over the devices (was bindings/parallel_shard_native_door.mojo `_ivf_search`, then
-    parallel/parallel_member.mojo `_ivf_search`, in its order): the index's PARTS for this fit and device list
-    (PAR_TWIN_IVF: cut and prepared at the first search, `_ivf_shard`, and reused by every later search); the queries,
-    the features; every part's partial search on its device (together, with the index's n_neighbors and n_probes), the
-    parts merged per query row by (distance, original id), cosine distances finalized; the distances into dst, the
-    original ids into the second output. False for an unfitted state or one not made by name (the index's own search
-    refuses it in its words)."""
+    """IVFIndex.search over the devices: the index's PARTS for this fit and device list (PAR_TWIN_IVF: cut and prepared
+    at the first search, `_ivf_shard`, and reused by every later search), then `_ivf_search` with the index's own
+    n_neighbors and n_probes: every part searched on its device, the parts merged per query by (squared distance, original
+    id) and rooted on the first device; the distances into dst, the original ids into the second output: the one-device
+    answer. False for an unfitted state or one not made by name (the index's own search refuses it in its words)."""
     if not entry[].record.fitted or not entry[].record.named() or not call.x.given():
         return False
     if call.array_count > 0:
         raise _several(entry[].record.name, "search with a filter")
+    # the index where it lies (0: in host memory); a metric set after the fit is refused here, in the member's words
+    var lies = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_RESIDENT)
+    var resident = Int(_I64P(unsafe_from_address=lies.data)[])
+    var probes = devices_param(entry, "n_probes")
+    if probes.kind != SCHEMA_VALUE_INT:
+        raise Error("TypeError: IVFIndex search over several devices requires the index's n_probes (an int)")
+    var k = devices_int_value(entry, "n_neighbors", 8)
+    if k < 1:
+        raise Error("ValueError: n_neighbors must be positive")
     var held = List[Float32]()
     var x = devices_x_f32(call.x, entry[].record.name, held)
     par_twin_sweep()
@@ -822,14 +861,14 @@ def devices_ivf_search(entry: MemberStatePtr, handle: Int, mut call: MemberCall,
     if at == 0:
         at = par_ivf_shards_heap()
         try:
-            _ivf_shard(entry, ParIvfShardsP(unsafe_from_address=at), devices)
+            _ivf_shard(entry, ParIvfShardsP(unsafe_from_address=at), devices, resident)
         except error:
             par_ivf_shards_free(at)
             raise error^
         cached = par_twin_put_on(handle, epoch, PAR_TWIN_IVF, devices, at)
     var merged_counts = List[Int32]()
     try:
-        _ivf_search(ParIvfShardsP(unsafe_from_address=at), x, call, second, merged_counts)
+        _ivf_search(ParIvfShardsP(unsafe_from_address=at), x, k, Int(probes.integer), call, second, merged_counts)
     finally:
         if cached:
             par_twin_give(at, True)
@@ -848,141 +887,95 @@ def devices_ivf_search(entry: MemberStatePtr, handle: Int, mut call: MemberCall,
     return True
 
 
-def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, mut call: MemberCall, second: MemberMatrix,
-                mut merged_counts: List[Int32]) raises:
-    """One search over the kept parts (module note THE IVF PARTS)."""
+def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, mut call: MemberCall,
+                second: MemberMatrix, mut merged_counts: List[Int32]) raises:
+    """One search over the kept parts (module note THE IVF PARTS; the bodies are ivf/parts_device.mojo's): the room on
+    the first part's device, every part's search on its own device (together), its answer copied device to device into the
+    room, then one merge there that writes the caller's arrays. No candidate passes through this function. A search whose
+    candidates pass the room's bound takes its queries in stretches, a room each (parallel/parallel_shard_native_run.mojo
+    `room_queries`): a query's answer reads no other query, so the stretches give the words of one room."""
     ivf_queries_admit(x.rows)
     ivf_features_admit(x.cols, shards[].n_features)
     var m = x.rows
-    var k = shards[].k
+    if not call.dst.dense_host(MEMBER_F32) or call.dst.rows != m or call.dst.cols != k:
+        raise Error("ValueError: search writes its distances as float32 n_queries x n_neighbors")
     var parts = len(shards[].part_handles)
-    var dist = List[List[Float32]](capacity=parts)
-    var ids = List[List[Int32]](capacity=parts)
-    var counts = List[List[Int32]](capacity=parts)
-    for _ in range(parts):  # driver-loop: one answer buffer set per part
-        dist.append(List[Float32](length=max(m * k, 1), fill=Float32(0.0)))
-        ids.append(List[Int32](length=max(m * k, 1), fill=Int32(0)))
-        counts.append(List[Int32](length=max(m, 1), fill=Int32(0)))
+    var root = shards[].part_devices[0]
+    # the merged candidate counts, one per query: the caller hands them to the index (its `n_candidates_`)
+    merged_counts = List[Int32](length=m, fill=Int32(0))
+    var counts_at = Int(merged_counts.unsafe_ptr())
+    # the ids go straight to the second output where it is int32 (the member's own ids), else through one cast
+    var out_ids = second if second.given() else call.y
+    if out_ids.given() and (out_ids.rows != m or out_ids.cols != k):
+        raise Error("ValueError: search writes its indices as n_queries x n_neighbors")
+    var direct = out_ids.given() and out_ids.dense_host(MEMBER_I32)
+    var cast = List[Int32](length=1 if direct else m * k, fill=Int32(0))
+    var ids_at = out_ids.data if direct else Int(cast.unsafe_ptr())
     var errors = List[String](length=parts, fill=String(""))
     var errors_at = Int(errors.unsafe_ptr())
     var shards_at = Int(shards)
-    var dist_at = Int(dist.unsafe_ptr())
-    var ids_at = Int(ids.unsafe_ptr())
-    var counts_at = Int(counts.unsafe_ptr())
     var q_at = x.data
+    # the queries of one room (as `_reference`'s); what the parts of one dispatch read: its first query, its queries, its
+    # number
+    var stretch = room_queries(parts, k, 1, room_cells())
+    var now: List[Int] = [0, 0, 0]
+    var now_at = Int(now.unsafe_ptr())
 
-    def _part(p: Int) {imm errors_at, imm shards_at, imm dist_at, imm ids_at, imm counts_at, imm q_at, imm m, imm k}:
+    def _part(p: Int) {imm errors_at, imm shards_at, imm q_at, imm now_at, imm n_probes}:
         var h = ParIvfShardsP(unsafe_from_address=shards_at)
         try:
+            var from_row = ParIntP(unsafe_from_address=now_at)[unsafe_offset=0]
+            var room = ParIntP(unsafe_from_address=now_at)[unsafe_offset=2]
             par_unit_enter(h[].part_devices[p])
             try:
-                ivf_index_search_call(h[].ivf_plan.route.third.call, h[].part_handles[p], q_at,
-                    Int((MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=dist_at).unsafe_offset(p))[].unsafe_ptr()),
-                    Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=ids_at).unsafe_offset(p))[].unsafe_ptr()),
-                    Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=counts_at).unsafe_offset(p))[].unsafe_ptr()),
-                    0, IvfIndexWords(h[].part_rows[p], h[].n_features, h[].n_lists, h[].metric), m, k, h[].n_probes,
-                    True)
+                _ = ivf_part_search_call(h[].ivf_plan.route.third.call, h[].part_handles[p], room, p,
+                    q_at + 4 * from_row * h[].n_features,
+                    IvfIndexWords(h[].part_rows[p], h[].n_features, h[].n_lists, h[].metric), n_probes)
             finally:
                 par_unit_exit()
         except error:
             (ParStrP(unsafe_from_address=errors_at).unsafe_offset(p))[] = String(error)
 
-    par_dispatch(_part, parts)
-    par_errors_raise(errors)
-    if not call.dst.dense_host(MEMBER_F32) or call.dst.rows != m or call.dst.cols != k:
-        raise Error("ValueError: search writes its distances as float32 n_queries x n_neighbors")
-    var od = call.dst.data
-    var oi = List[Int32](length=max(m * k, 1), fill=Int32(0))
-    # the merged candidate counts, one per query: the caller hands them to the index (its `n_candidates_`)
-    merged_counts = List[Int32](length=max(m, 1), fill=Int32(0))
-    _ivf_merge(shards, dist, ids, counts, m, k, od, Int(oi.unsafe_ptr()), Int(merged_counts.unsafe_ptr()))
-    _ = len(dist)
-    _ = len(ids)
-    _ = len(counts)
+    while now[0] < m:  # driver-loop: over the rooms (one, unless the candidates pass its bound)
+        now[1] = min(m - now[0], stretch)
+        now[2] = _ivf_room_open(shards, root, parts, now[1], k)
+        try:
+            par_dispatch(_part, parts)
+            par_errors_raise(errors)
+            var merging = par_hold_device(root)
+            try:
+                ivf_parts_merge_call(shards[].ivf_plan.route.third.call, now[2], shards[].metric,
+                                     call.dst.data + 4 * now[0] * k, ids_at + 4 * now[0] * k, counts_at + 4 * now[0])
+            finally:
+                device_plan_release(merging)
+        finally:
+            _ivf_room_free(shards, now[2], root)
+        now[0] += now[1]
+    if out_ids.given() and not direct:
+        member_convert(ids_at, MEMBER_I32, k, out_ids.data, out_ids.dtype, m, k, False)
+    _ = len(cast)  # written and read through their addresses above
     _ = len(merged_counts)
-    if ivf_cosine_finalize(shards[].metric):
-        _ivf_finalize(od, m * k, shards[].metric)
-    var out_ids = second if second.given() else call.y
-    if out_ids.given():
-        member_convert(Int(oi.unsafe_ptr()), MEMBER_I32, k, out_ids.data, out_ids.dtype, m, k, False)
-    _ = len(oi)
 
 
-def _ivf_merge(shards: ParIvfShardsP, dist: List[List[Float32]], ids: List[List[Int32]], counts: List[List[Int32]],
-               m: Int, k: Int, od: Int, oi: Int, oc: Int) raises:
-    """The parts' candidates merged per query row by (distance, original id) (`ivf_merge_shards_host`), over chunks of
-    _MERGE_ROWS query rows on the host's workers (each chunk's part addresses moved to its first row). (Moved unchanged
-    from parallel/parallel_member.mojo.)"""
-    var parts = len(dist)
-    var tasks = (m + _MERGE_ROWS - 1) // _MERGE_ROWS
-    var status = List[Int](length=max(tasks, 1), fill=0)
-    var status_at = Int(status.unsafe_ptr())
-    var dist_at = Int(dist.unsafe_ptr())
-    var ids_at = Int(ids.unsafe_ptr())
-    var counts_at = Int(counts.unsafe_ptr())
-    # the parts' id-map addresses and row counts are the same for every chunk: built ONCE per search here and read by
-    # every chunk through their addresses
-    var sm = List[Int](capacity=parts)
-    var sn = List[Int](capacity=parts)
-    for p in range(parts):  # small-loop(the parts: one per device)
-        sm.append(Int(shards[].id_map.unsafe_ptr()) + 4 * shards[].part_starts[p])
-        sn.append(shards[].part_rows[p])
-    var sm_at = Int(MutPointer(to=sm))
-    var sn_at = Int(MutPointer(to=sn))
+def _ivf_room_open(shards: ParIvfShardsP, root: Int, parts: Int, m: Int, k: Int) raises -> Int:
+    """The room of `m` queries of one search, on the first part's device (ivf/parts_device.mojo); its number."""
+    var room = 0
+    var opening = par_hold_device(root)
+    try:
+        room = ivf_parts_room_call(shards[].ivf_plan.route.third.call, parts, m, k)
+    finally:
+        device_plan_release(opening)
+    return room
 
-    def _chunk(t: Int) {imm status_at, imm dist_at, imm ids_at, imm counts_at, imm sm_at, imm sn_at, imm parts, imm m,
-                        imm k, imm od, imm oi, imm oc}:
-        var lo = t * _MERGE_ROWS
-        var hi = min(m, lo + _MERGE_ROWS)
-        ref sm_c = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=sm_at)[]
-        ref sn_c = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=sn_at)[]
-        var sd = List[Int](capacity=parts)
-        var si = List[Int](capacity=parts)
-        var sc = List[Int](capacity=parts)
-        for p in range(parts):  # small-loop(the parts: one per device; this chunk's first-row addresses)
-            sd.append(Int((MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=dist_at).unsafe_offset(p))[]
-                          .unsafe_ptr()) + 4 * lo * k)
-            si.append(Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=ids_at).unsafe_offset(p))[]
-                          .unsafe_ptr()) + 4 * lo * k)
-            sc.append(Int((MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=counts_at).unsafe_offset(p))[]
-                          .unsafe_ptr()) + 4 * lo)
-        var rc = 0
+
+def _ivf_room_free(shards: ParIvfShardsP, room: Int, root: Int):
+    """Free a search's room on its device (best effort: a release has nothing to report; the search's own outcome
+    stands). Once per search."""
+    try:
+        var closing = par_hold_device(root)
         try:
-            var merged = ivf_merge_shards_host(_F32P(unsafe_from_address=od + 4 * lo * k),
-                                               _I32P(unsafe_from_address=oi + 4 * lo * k),
-                                               _I32P(unsafe_from_address=oc + 4 * lo), sd, si, sc, sm_c, sn_c, parts,
-                                               hi - lo, k)
-            rc = merged[0]
-        except:
-            rc = 5
-        (ParIntP(unsafe_from_address=status_at).unsafe_offset(t))[] = rc
-
-    if tasks > 0:
-        host_parallelize(_chunk, tasks, 32 * m * k * parts)
-    _ = len(sm)  # read through sm_at / sn_at by the chunks: alive past the dispatch
-    _ = len(sn)
-    for t in range(tasks):  # driver-loop: over the merge chunks' outcomes
-        ivf_merge_admit(status[t])
-
-
-def _ivf_finalize(od: Int, count: Int, metric: Int) raises:
-    """Cosine distances finalized in place (`ivf_finalize_distances_host`), over chunks on the host's workers. (Moved
-    unchanged from parallel/parallel_member.mojo.)"""
-    var chunk = _MERGE_ROWS * 64
-    var tasks = (count + chunk - 1) // chunk
-    var failed = List[Int](length=max(tasks, 1), fill=0)
-    var failed_at = Int(failed.unsafe_ptr())
-
-    def _part(t: Int) {imm failed_at, imm od, imm count, imm chunk, imm metric}:
-        var lo = t * chunk
-        var hi = min(count, lo + chunk)
-        try:
-            ivf_finalize_distances_host(od + 4 * lo, hi - lo, metric)
-        except:
-            (ParIntP(unsafe_from_address=failed_at).unsafe_offset(t))[] = 1
-
-    if tasks > 0:
-        host_parallelize(_part, tasks, 8 * count)
-    for t in range(tasks):  # driver-loop: over the chunks' outcomes
-        if failed[t] != 0:
-            raise Error("RuntimeError: mojolearn core: the IVF distances' finalization was refused")
+            ivf_parts_room_free_call(shards[].ivf_plan.route.third.call, room)
+        finally:
+            device_plan_release(closing)
+    except:
+        pass

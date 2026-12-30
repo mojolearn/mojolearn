@@ -87,3 +87,8 @@ struct ScalerHostKernels(ScalerNativeKernels):
     def transform_slot(slot: Int, n: Int, d: Int, minmax: Bool, inverse: Int, with_mean: Int, with_std: Int,
                        clip: Int, lower: Float32, upper: Float32, first: Int, second: Int, dst: Int) raises -> Int:
         raise Error("scaler native host: no member device store on the host column")
+
+    @staticmethod
+    def column_blocks(x: Int, first: Int, width: Int, devices: Int, slots: Int, n: Int, d: Int, blocks: Int,
+                      cells: Int) raises -> Int:
+        raise Error("scaler native host: no member device store on the host column")

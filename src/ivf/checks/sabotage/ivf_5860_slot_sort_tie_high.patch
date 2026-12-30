@@ -1,10 +1,10 @@
 --- a/ivf/slot_order.mojo
 +++ b/ivf/slot_order.mojo
-@@ -28,7 +28,7 @@
+@@ -29,7 +29,7 @@
          while b >= 0:
              var db = dist[base + b]
              var ib = idx[base + b]
--            if db < dv or (db == dv and ib <= iv):
+-            if pair_in_order(db, ib, dv, iv):
 +            if db < dv or (db == dv and ib >= iv):  # SABOTAGE 5860: ties high id first
                  break
              dist[base + b + 1] = db

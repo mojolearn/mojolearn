@@ -120,6 +120,7 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.primitives.block import prefix_sum as block_prefix_sum
 from max.gpu.sync import barrier
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.sort_key_words import float_sort_key  # `twiddle_in`'s body, its NaN key with it
 
 
@@ -153,6 +154,14 @@ def calc_mask(pass_id: Int) -> UInt32:
     return (UInt32(1) << UInt32(num_bits)) - 1
 
 
+@always_inline
+def _key(value: Float32) -> UInt32:
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from neighbors.impl.matrix.detail.nan_last_fast import nan_last_key_fast
+        return nan_last_key_fast(value)
+    return float_sort_key(value)
+
+
 def twiddle_in(value: Float32, select_min: Bool) -> UInt32:
     """`cub::Traits<float>::TwiddleIn`, which makes float bits order-comparable.
 
@@ -162,9 +171,10 @@ def twiddle_in(value: Float32, select_min: Bool) -> UInt32:
     and a plain reinterpret would order negatives backwards.
 
     In `identical` a NaN is keyed BY VALUE first (lane w451a-audit; select_warpsort.mojo `twiddle_in`): every NaN word
-    is read as the one quiet NaN 0x7FC00000, one place on every vendor and the host. `fast` keeps the raw bits.
+    is read as the one quiet NaN 0x7FC00000, one place on every vendor and the host. `fast` puts a NaN of either sign
+    after +inf too, by its own key (nan_last_fast.mojo; lane w1142).
     """
-    var bits = float_sort_key(value)
+    var bits = _key(value)
     if not select_min:
         bits = bits ^ UInt32(0xFFFFFFFF)
     return bits

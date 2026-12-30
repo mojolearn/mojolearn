@@ -6,7 +6,7 @@ requests (checks/native_tests/ivf_query_run.mojo), on the CPU column.
 
 The suite drives the CPU entry the route rows name (ivf/ops_entry_host_build.mojo
 `ivf_ops_host_v1`) with plain words over four rows: the span checks of the
-eight operations, the life of a prepared index (prepare, search by handle and
+fourteen operations, the life of a prepared index (prepare, search by handle and
 by arrays with the same words out, release, a released handle refused), the
 build and an exact search of what it built, the operations the CPU refuses,
 and extend. Independent fixtures run across the host's cores; the handle
@@ -18,7 +18,9 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from ivf.ivf_entry_table import (
     IVF_OPERATION_COUNT, IVF_OP_BUILD, IVF_OP_BUILD_RESIDENT, IVF_OP_EXTEND,
     IVF_OP_INDEX_EXPORT, IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH,
-    IvfIndexSpans, IvfIndexWords, ivf_ops_check_spans,
+    IVF_OP_PARTS_ADMIT, IVF_OP_PART_PREPARE, IVF_OP_PARTS_ROOM, IVF_OP_PART_SEARCH, IVF_OP_PARTS_MERGE,
+    IVF_OP_PARTS_ROOM_FREE,
+    IvfIndexSpans, IvfIndexWords, ivf_ops_check_spans, ivf_parts_room_call,
 )
 from checks.native_tests.ivf_query_run import (
     IVF_NO_HANDLE, IvfBuildRequest, IvfExtendRequest, IvfSearchRequest, ivf_build_run,
@@ -98,14 +100,20 @@ def fixture(unit: Int) raises:
         # a null result word and an unknown operation are refused
         require(not _spans_refused(IVF_OP_BUILD, 6, 6, 0, True), "build spans")
         require(not _spans_refused(IVF_OP_BUILD_RESIDENT, 5, 6, 0, True), "resident build spans")
-        require(not _spans_refused(IVF_OP_SEARCH, 10, 8, 0, True), "search spans")
-        require(not _spans_refused(IVF_OP_INDEX_PREPARE, 5, 5, 0, True), "prepare spans")
-        require(not _spans_refused(IVF_OP_INDEX_SEARCH, 5, 9, 0, True), "index search spans")
+        require(not _spans_refused(IVF_OP_SEARCH, 10, 7, 0, True), "search spans")
+        require(not _spans_refused(IVF_OP_INDEX_PREPARE, 5, 4, 0, True), "prepare spans")
+        require(not _spans_refused(IVF_OP_INDEX_SEARCH, 5, 8, 0, True), "index search spans")
         require(not _spans_refused(IVF_OP_INDEX_RELEASE, 0, 1, 0, True), "release spans")
         require(not _spans_refused(IVF_OP_INDEX_EXPORT, 1, 2, 0, True), "export spans")
         require(not _spans_refused(IVF_OP_EXTEND, 10, 5, 0, True), "extend spans")
-        require(_spans_refused(IVF_OP_SEARCH, 9, 8, 0, True), "search with 9 addresses")
-        require(_spans_refused(IVF_OP_INDEX_SEARCH, 5, 8, 0, True), "index search with 8 words")
+        require(not _spans_refused(IVF_OP_PARTS_ADMIT, 4, 4, 0, True), "parts admission spans")
+        require(not _spans_refused(IVF_OP_PART_PREPARE, 5, 7, 0, True), "part spans")
+        require(not _spans_refused(IVF_OP_PARTS_ROOM, 0, 3, 0, True), "room spans")
+        require(not _spans_refused(IVF_OP_PART_SEARCH, 1, 8, 0, True), "part search spans")
+        require(not _spans_refused(IVF_OP_PARTS_MERGE, 3, 2, 0, True), "merge spans")
+        require(not _spans_refused(IVF_OP_PARTS_ROOM_FREE, 0, 1, 0, True), "room release spans")
+        require(_spans_refused(IVF_OP_SEARCH, 9, 7, 0, True), "search with 9 addresses")
+        require(_spans_refused(IVF_OP_INDEX_SEARCH, 5, 7, 0, True), "index search with 7 words")
         require(_spans_refused(IVF_OP_INDEX_RELEASE, 0, 1, 1, True), "a float span")
         require(_spans_refused(IVF_OP_INDEX_RELEASE, 0, 1, 0, False), "a null result word")
         require(_spans_refused(IVF_OPERATION_COUNT, 0, 0, 0, True), "an unknown operation")
@@ -120,17 +128,17 @@ def fixture(unit: Int) raises:
         var c_arrays = List[Int32](length=2, fill=Int32(-7))
         ivf_search_run(key, IvfSearchRequest(
             index.words(), IVF_NO_HANDLE, index.spans(), Int(q.unsafe_ptr()), Int(d_arrays.unsafe_ptr()),
-            Int(i_arrays.unsafe_ptr()), Int(c_arrays.unsafe_ptr()), 0, 2, 2, 2, False))
+            Int(i_arrays.unsafe_ptr()), Int(c_arrays.unsafe_ptr()), 0, 2, 2, 2))
         require(i_arrays[0] == 0 and i_arrays[1] == 1 and i_arrays[2] == 2 and i_arrays[3] == 3, "nearest ids")
         require(c_arrays[0] >= 2 and c_arrays[1] >= 2, "candidate counts are written")
-        var handle = ivf_prepare_run(key, index.spans(), index.words(), False)
+        var handle = ivf_prepare_run(key, index.spans(), index.words())
         require(handle >= 1 and handle != IVF_NO_HANDLE, "a minted handle")
         var d_handle = List[Float32](length=4, fill=Float32(-1.0))
         var i_handle = List[Int32](length=4, fill=Int32(-7))
         var c_handle = List[Int32](length=2, fill=Int32(-7))
         var by_handle = IvfSearchRequest(
             index.words(), handle, IvfIndexSpans(0, 0, 0, 0, 0), Int(q.unsafe_ptr()), Int(d_handle.unsafe_ptr()),
-            Int(i_handle.unsafe_ptr()), Int(c_handle.unsafe_ptr()), 0, 2, 2, 2, False)
+            Int(i_handle.unsafe_ptr()), Int(c_handle.unsafe_ptr()), 0, 2, 2, 2)
         ivf_search_run(key, by_handle)
         for slot in range(4):
             require(d_handle[slot] == d_arrays[slot] and i_handle[slot] == i_arrays[slot], "same words by handle")
@@ -138,7 +146,7 @@ def fixture(unit: Int) raises:
         # the handle names another index than the call
         var other = IvfSearchRequest(
             IvfIndexWords(5, 2, 2, 0), handle, IvfIndexSpans(0, 0, 0, 0, 0), Int(q.unsafe_ptr()),
-            Int(d_handle.unsafe_ptr()), Int(i_handle.unsafe_ptr()), Int(c_handle.unsafe_ptr()), 0, 2, 2, 2, False)
+            Int(d_handle.unsafe_ptr()), Int(i_handle.unsafe_ptr()), Int(c_handle.unsafe_ptr()), 0, 2, 2, 2)
         var refused = False
         try:
             ivf_search_run(key, other)
@@ -150,7 +158,7 @@ def fixture(unit: Int) raises:
         keep[0] = Int32(0)
         var filtered = IvfSearchRequest(
             index.words(), handle, IvfIndexSpans(0, 0, 0, 0, 0), Int(q.unsafe_ptr()), Int(d_handle.unsafe_ptr()),
-            Int(i_handle.unsafe_ptr()), Int(c_handle.unsafe_ptr()), Int(keep.unsafe_ptr()), 2, 2, 2, False)
+            Int(i_handle.unsafe_ptr()), Int(c_handle.unsafe_ptr()), Int(keep.unsafe_ptr()), 2, 2, 2)
         ivf_search_run(key, filtered)
         require(i_handle[0] == 1, "the filtered row is not returned")
         ivf_release_run(key, handle)
@@ -188,10 +196,16 @@ def fixture(unit: Int) raises:
         require(refused, "a CPU image refuses the device list-data export")
         refused = False
         try:
-            _ = ivf_prepare_run(key, index.spans(), IvfIndexWords(4, 2, 0, 0), False)
+            _ = ivf_prepare_run(key, index.spans(), IvfIndexWords(4, 2, 0, 0))
         except:
             refused = True
         require(refused, "an index with no list is refused before any buffer is read")
+        refused = False
+        try:
+            _ = ivf_parts_room_call(key, 2, 1, 2)
+        except:
+            refused = True
+        require(refused, "a CPU image is one device: it refuses the search over several")
         _ = x^
         _ = index^
     elif unit == 3:
@@ -220,7 +234,7 @@ def fixture(unit: Int) raises:
         var counts = List[Int32](length=2, fill=Int32(-7))
         ivf_search_run(key, IvfSearchRequest(
             index.words(), IVF_NO_HANDLE, index.spans(), Int(q.unsafe_ptr()), Int(d.unsafe_ptr()),
-            Int(ids.unsafe_ptr()), Int(counts.unsafe_ptr()), 0, 2, 2, 2, False))
+            Int(ids.unsafe_ptr()), Int(counts.unsafe_ptr()), 0, 2, 2, 2))
         require(ids[0] == 0 and ids[1] == 1, "the built index's nearest ids")
         require((ids[2] == 2 and ids[3] == 3) or (ids[2] == 3 and ids[3] == 2), "the second query's two rows")
         require(d[0] == Float32(0.0625) and d[1] == Float32(0.5625) and d[2] == Float32(0.25) and d[3] == Float32(0.25),

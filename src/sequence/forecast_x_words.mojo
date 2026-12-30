@@ -25,3 +25,11 @@ comptime FX_BLOCK_HW_FLAGS = MEMBER_BLOCK_FAMILY + 22
 #: constructor's ts_num (the old door's `ExponentialSmoothing(data[lo:hi], ts_num=hi - lo, **params)` worker). Every
 #: series is fitted alone, so a range's fit is the batch fit's for those series. 0 (every other caller): ts_num.
 comptime FX_FIT_SERIES_GIVEN = 281474976710656  # 2^48
+#: THE SERIES STAY ON THEIR DEVICES (lane w1142; holtwinters/series_parts_device.mojo). A series fit with this flag beside
+#: FX_FIT_SERIES_GIVEN (bit 2^50, read by this member only) leaves its components on its device, as the state's resident
+#: copy: `FX_BLOCK_HW_RESIDENT`, EXPORT their handle (int64 1 x 1), IMPORT after SCALARS a handle the state then owns, with
+#: MEMBER_IMPORT_DONE a fitted state that answers predict and forecast and holds nothing else. A PREDICT with the same bit
+#: leaves its answer there too: `dst` is a hand-off view of the answer's shape that names no slot, and `call.value` gets the
+#: answer's handle.
+comptime FX_SERIES_THERE = 1125899906842624  # 2^50
+comptime FX_BLOCK_HW_RESIDENT = MEMBER_BLOCK_FAMILY + 35

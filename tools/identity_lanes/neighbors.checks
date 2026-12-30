@@ -1,4 +1,4 @@
-# core/sabotage/coverage_precise_shard_topk_merge_device.patch re-registered 2026-11-23 (lane verify-gaps) as arm coverage-precise-core-shard_topk_merge_device in coverage_sabotage.tsv on lane neighbors-reference-shard: the shard driver runs on one device by default (devices=(0,)), so its merge is live product code (patch-recut had retired it as par-only)
+# the merge of a search over several parts (neighbors/parts_merge_device.mojo) has its arms in coverage_sabotage.tsv, block of lane w1139
 # the neighbors lane's per-seam check drivers and sabotage arms (pass 2)
 x_neighbors/checks/dist_check.mojo	neighbors/sabotage/distance_sqeuclidean_fold_descending.patch
 x_neighbors/checks/dist_check.mojo	x_neighbors/checks/sabotage/5207_select_tie_high.patch
