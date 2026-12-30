@@ -239,6 +239,7 @@ from gbdt.host.gbdt_oracle_eval import (
     gbdt_eval_detector,
     gbdt_eval_shrink_symmetric,
     gbdt_eval_test_bins,
+    gbdt_host_train_shape,
 )
 
 
@@ -1549,12 +1550,7 @@ def gbdt_losses_host_fit[
             var hp = host_pairs(ordered.winners, ordered.losers, ordered.weights, n_rows)
             loss_norm = hp.total_weight()
             pairs = Optional(hp^)
-    if n_rows < 1 or n_features < 1:
-        raise Error("train requires at least one row and one feature")
-    if len(x_colmajor) != n_rows * n_features:
-        raise Error("x_colmajor size mismatch")
-    if len(y) != n_rows:
-        raise Error("y size mismatch")
+    gbdt_host_train_shape(n_rows, n_features, len(x_colmajor), len(y))
     if params.max_depth < 0:
         raise Error("max_depth must not be negative")
 
@@ -1569,11 +1565,8 @@ def gbdt_losses_host_fit[
         or uses_grouped_rank_workspace(loss.objective)
     )
     var rank_test = Optional[GroupedTestLoss]()
+    eval.check_shape(n_features)
     if has_test:
-        if len(eval.x_colmajor) != eval.n_rows * n_features:
-            raise Error("eval_set x_colmajor size mismatch")
-        if len(eval.y) != eval.n_rows:
-            raise Error("eval_set y size mismatch")
         if grouped:
             rank_test = Optional(GroupedTestLoss(loss.objective, eval_group_sizes, eval.y, eval_at, eval.pfound))
     var n_eval = eval.n_rows if has_test else 1

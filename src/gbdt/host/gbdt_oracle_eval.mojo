@@ -118,6 +118,24 @@ struct GbdtHostEval(Movable):
     def has_test(self) -> Bool:
         return self.n_rows > 0
 
+    def check_shape(self, n_features: Int, target_dim: Int = 1) raises:
+        """The held-out columns and targets (`target_dim` planes) are of `n_rows` rows; no held-out set passes."""
+        if self.has_test():
+            if len(self.x_colmajor) != self.n_rows * n_features:
+                raise Error("eval_set x_colmajor size mismatch")
+            if len(self.y) != self.n_rows * target_dim:
+                raise Error("eval_set y size mismatch")
+
+
+def gbdt_host_train_shape(n_rows: Int, n_features: Int, x_words: Int, y_words: Int) raises:
+    """What every host fit asks of its training rows first: a row, a feature, and columns and targets of those sizes."""
+    if n_rows < 1 or n_features < 1:
+        raise Error("train requires at least one row and one feature")
+    if x_words != n_rows * n_features:
+        raise Error("x_colmajor size mismatch")
+    if y_words != n_rows:
+        raise Error("y size mismatch")
+
 
 @fieldwise_init
 struct GbdtHostEvalFit(Movable):

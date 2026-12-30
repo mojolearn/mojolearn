@@ -1181,12 +1181,8 @@ def gbdt_multi_host_fit[
     # ---- the HELD-OUT arm (gbdt/host/gbdt_oracle_eval.mojo) ----
     ref ev = eval
     var has_test = ev.n_rows > 0
-    if has_test:
-        if len(ev.x_colmajor) != ev.n_rows * n_features:
-            raise Error("eval_set x_colmajor size mismatch")
-        # (lane w1089b) MultiRMSE's held-out targets are `target_dim` planes
-        if len(ev.y) != ev.n_rows * target_dim:
-            raise Error("eval_set y size mismatch")
+    # (lane w1089b) MultiRMSE's held-out targets are `target_dim` planes
+    ev.check_shape(n_features, target_dim)
     var n_eval = ev.n_rows if has_test else 1
 
     # ---- the columns, the grid, the layout and one compressed index per

@@ -273,6 +273,7 @@ from gbdt.host.gbdt_oracle_eval import (
     gbdt_eval_detector,
     gbdt_eval_shrink_point,
     gbdt_eval_test_bins,
+    gbdt_host_train_shape,
 )
 from gbdt.gpu_data.grid_policy import (
     POLICY_BINARY,
@@ -4351,12 +4352,7 @@ def gbdt_host_fit_eval(
     1990-2002`, borders `code + 0.5` below the largest code, folds `maxc + 1`
     or 0, AsIs), the layout carries the flag, the scan skips them and the
     split is an equality, as the device fit does."""
-    if n_rows < 1 or n_features < 1:
-        raise Error("train requires at least one row and one feature")
-    if len(x_colmajor) != n_rows * n_features:
-        raise Error("x_colmajor size mismatch")
-    if len(y) != n_rows:
-        raise Error("y size mismatch")
+    gbdt_host_train_shape(n_rows, n_features, len(x_colmajor), len(y))
     if params.max_depth < 0:
         raise Error("max_depth must not be negative")
 
@@ -4377,11 +4373,7 @@ def gbdt_host_fit_eval(
     # same `layout`, so the same feature offsets apply and every split
     # scores against the bins it was grown on.
     var has_test = eval.n_rows > 0
-    if has_test:
-        if len(eval.x_colmajor) != eval.n_rows * n_features:
-            raise Error("eval_set x_colmajor size mismatch")
-        if len(eval.y) != eval.n_rows:
-            raise Error("eval_set y size mismatch")
+    eval.check_shape(n_features)
     var test_cindex = List[UInt32]()
     if has_test:
         test_cindex = _binarize_columns(
