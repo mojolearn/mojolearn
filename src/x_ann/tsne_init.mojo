@@ -51,7 +51,7 @@ def tsne_init_y0(
     +0 for the whole run, every q is the one-dimensional Student-t kernel
     (degrees of freedom max(n_components - 1, 1) = 1 either way) and
     the first column is exactly the one-dimensional t-SNE.
-    `tsne_first_components` takes it back out."""
+    `tsne_first_components` (x_ann/mani_tsne_run.mojo) takes it back out."""
     if n_components != 1 and n_components != 2:
         raise Error(
             "mojolearn TSNE: n_components must be 1 or 2, got " + String(n_components)
@@ -96,15 +96,4 @@ def tsne_init_y0(
         out.append((y0[t] / s32) * c)
         if k == 1:
             out.append(Float32(0.0))
-    return out^
-
-
-def tsne_first_components(y: List[Float32], n: Int, n_components: Int) -> List[Float32]:
-    """The fitted n x 2 embedding as the caller's n x n_components: the
-    whole list at 2, its first column at 1 (see `tsne_init_y0`)."""
-    if n_components == 2:
-        return y.copy()
-    var out = List[Float32](capacity=n)
-    for i in range(n):
-        out.append(y[2 * i])
     return out^

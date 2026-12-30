@@ -69,7 +69,7 @@ from core.member_device_io import MemberHanded, member_handoff_columns, member_h
 from core.member_device_io import member_handoff_route, member_identity_columns, member_word_view, member_x_word
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
-from x_ann.tsne_init import tsne_first_components
+from x_ann.mani_tsne_run import tsne_first_components
 from core.sparse_result import dense_f32_result  # a fit output asked with no dst (a leaf module)
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
