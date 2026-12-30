@@ -71,6 +71,8 @@ from core.member_walk import walk_name
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
 from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
+from core.member_device_io import member_handoff_free, member_handoff_label_codes  # lane w1132b
+from std.memory import bitcast
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.entry_table import entry_ref_call
@@ -583,6 +585,23 @@ def _handed_finite(kind: Int, call: _CallPtr, who: String) raises:
         raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
 
 
+def _handed_symbols(call: _CallPtr, who: String) raises -> Int:
+    """n_features of a CategoricalHMM fitted on symbols in a hand-off slot with none given (lane w1132b): one more than the
+    largest symbol, the last of the column's distinct values as the device's label encoder finds them; the symbols stay
+    where they are (the entry makes them int32 there, seqmc/hmm_device.mojo `up_symbols`). Once per such fit."""
+    var distinct = List[UInt64]()
+    var codes = member_handoff_label_codes(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols),
+                                           distinct)
+    if codes.given():
+        member_handoff_free(codes)
+        if len(distinct) > 0:
+            var least = bitcast[DType.float64](distinct[0])
+            var largest = bitcast[DType.float64](distinct[len(distinct) - 1])
+            if least >= 0.0 and largest < 16777216.0:
+                return Int(largest) + 1
+    raise Error("ValueError: " + who + ": symbols must be non-negative integers below 16777216")
+
+
 def seqmc_hmm_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """CategoricalHMM.fit / GaussianHMM.fit (the door's `seqmc_hmm_fit` after its parameter reads, which the schema
     made at the fit stages in its order and words): the observations and lengths, hmmlearn's `_needs_init`, n_features,
@@ -610,7 +629,9 @@ def seqmc_hmm_fit(slot: _SlotPtr, call: _CallPtr) raises:
         if not slot[].given[2]:
             iflags |= HMM_P_EMIT
         var known = slot[].fitted_features if slot[].fitted_features > 0 else (Int(w[5]) if w[6] != 0.0 else -1)
-        if known < 0:
+        if known < 0 and o.sym_word < 0:
+            dm = _handed_symbols(call, who)
+        elif known < 0:
             dm = o.top + 1
         else:
             dm = known
@@ -1384,10 +1405,10 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
         var kind = probe[].kind
         if (kind == SEQMC_KIND_CATEGORICAL or kind == SEQMC_KIND_GAUSSIAN) and member_handoff_route(call[].route):
             # (lane w833: seqmc/hmm_device.mojo `up_f`; audit w1041a: predict_proba's rows, `down_f`)
-            # (lane w1132) and a GaussianHMM's fit, whose passes read the rows through the same upload; it keeps none. A
-            # CategoricalHMM's fit sizes its emissions by the largest symbol, which its host admission finds
+            # (lane w1132) and a fit, whose passes read the rows through the same upload; it keeps none (lane w1132b: a
+            # CategoricalHMM's too, its largest symbol found where they lie, `_handed_symbols`)
             return (_capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
-                    | (MEMBER_DEVICE_X_FIT if kind == SEQMC_KIND_GAUSSIAN else 0))
+                    | MEMBER_DEVICE_X_FIT)
         return _capabilities(kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
