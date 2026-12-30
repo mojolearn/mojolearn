@@ -416,6 +416,7 @@ from core.member_schema_run import schema_attribute_assign  # lane thin7-core (i
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
 from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
 from core.function_route_rows import function_rows_route as _check_route_of
+from core.function_route_rows import function_rows_unit as _rule_unit_of  # lane w1110: `_function_reads_inside`, "@unit"
 from core.entry_table import entry_ref_call as _check_entry_call
 # lane w520-d2 (NO_DUPLICATES P1-P3): the estimator's `devices`, read once per call; the drivers' entry by its table
 from core.member_devices import member_devices_call, MEMBER_DEVICES_TABLE, MEMBER_DEVICES_LATE_KEY
@@ -10363,9 +10364,18 @@ def _function_reads_inside(function: Int, array: Int, codes: Int) abi("C") -> In
     try:
         _put(codes, 0)
         var plan = function_plan_at(function)
+        # lane w1110 (autograd/rule_door.mojo RULE_UNIT_OF, restated: the core imports nothing of autograd/ here): asked
+        # under the name "@unit", which no array has, the answer is 1 + the library unit whose rows hold this function's
+        # entry table (0: a single library, or the front's own table), on every column. A Session asks it once per
+        # function node, to ask that unit for the function's derivative rule (capi/split/front/autograd/rule_rows.mojo);
+        # one compare of the name's first bytes for every other question
+        var asked = _c_text(array)
+        if asked == "@unit":
+            _put(codes, _rule_unit_of(plan[].layout.table) + 1)
+            return CAPI_OK
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if plan[].route.served:
-                _put(codes, function_device_read(plan[], _c_text(array)))
+                _put(codes, function_device_read(plan[], asked))
         return CAPI_OK
     except error:
         return _refused(String(error))

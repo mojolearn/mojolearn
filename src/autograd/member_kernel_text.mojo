@@ -126,31 +126,9 @@ def _object_text(state: Int, mut free: Int) raises -> String:
     return text + "}"
 
 
-def member_all_over(state: Int, words: String) -> SchemaValue:
-    """Whether every value of a fitted attribute is above a limit, 1 or 0: `words` is "limit name" (a rule's "#over limit
-    name", autograd/member_rules.mojo). 0 where the state has no such numbers. It answers one of two numbers, not the
-    values, so states that differ in them share a rule's binding. Once per state, over the attribute's own values (one a
-    column or a component)."""
-    var over = False
-    try:
-        var cut = words.find(" ")
-        var limit = atof(String(words[byte=:cut]))
-        var shown = verify_c_present(state, String(words[byte=cut + 1:]))
-        try:
-            var kept = result_at(shown)
-            for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: one)
-                ref field = kept[].arrays[i]
-                if field.name.startswith("@") or field.dtype != MEMBER_F32 or field.count() < 1:
-                    continue
-                over = True
-                for v in fn_lent[DType.float32](Int(field.data.unsafe_ptr()), field.count()):  # admission: once a state
-                    if not (Float64(v) > limit):
-                        over = False
-        finally:
-            verify_c_result_free(shown)
-    except:
-        over = False
-    return SchemaValue(SCHEMA_VALUE_INT, 1.0 if over else 0.0, Int64(1 if over else 0), String(""))
+# (`member_all_over`, the condition on a fitted attribute: lane w1110 moved it, unchanged, to autograd/member_rule_marks.mojo,
+# beside the other readers of a state that belong to no family; the member node imports nothing of this module any more:
+# what it asks of a kernel it asks through the rule door, autograd/rule_door.mojo RULE_OP_STATE)
 
 
 def member_theta_text(state: Int) raises -> String:

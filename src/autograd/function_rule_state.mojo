@@ -9,9 +9,11 @@ vector-Jacobian product of that program, step by step from its answer. No finite
   a session operation        its adjoint, one branch of `_pull_node`
   an expression              autograd/function_rules_expr.mojo's own differentiation (`_formula`)
   a special function         its row of SPECIAL_RULES
-  a function of a law        the law's own rule (fn_law_programs, fn_quantile_programs)
-  a function of linalg       its own rule (fn_linalg_rule, fn_linalg2_rule); logm, fractional_matrix_power: `_pull_matrix_function`
-  a filter, a transform,     their own (fn_linear_rule, fn_maps_rule)
+  a function of a law        the law's own rule                    } asked through the rule door of the unit that holds
+  a function of linalg       its own rule; logm,                   } the function (lane w1110: autograd/rule_door.mojo
+                             fractional_matrix_power:              } RULE_OP_INLINE; this module imports no family's
+                             `_pull_matrix_function`               } rules)
+  a filter, a transform,     their own                             }
   a map of the maps' table
   linalg.solve of two        its adjoint, one more solve with the transpose, written as a step of `_pull_node` (lane w1106d):
   matrices, written by       the one call whose adjoint is made of forms of this module alone, so that a statement with it
@@ -65,17 +67,18 @@ from autograd.function_rules_build import rule_input, rule_output, rule_prune
 from autograd.function_rule_kit import (
     RuleBuild, RuleCall, RuleProgram, rule_mark, RULE_EQ, RULE_GE, RULE_LT, RULE_NE,
 )
-from autograd.function_rules_expr import fn_law_programs, rule_array_names, rule_cut, rule_row
-from autograd.function_rules_linalg import fn_linalg_find, fn_linalg_rule
-from autograd.function_rules_linalg2 import fn_linalg2_find, fn_linalg2_rule
-from autograd.function_rules_linear import fn_linear_find, fn_linear_rule
-from autograd.function_rules_maps import (
-    _add_at, _counting, _formula, _index, _spread, _value_text, fn_maps_find, fn_maps_rule,
-)
-from autograd.function_rules_quantiles import fn_quantile_find, fn_quantile_programs
+from autograd.rule_text import rule_array_names, rule_cut, rule_row, rule_value_text as _value_text
+# lane w1110: THE DERIVER IMPORTS NO FAMILY'S RULES. The steps it writes are the kit's (autograd/function_rule_steps.mojo,
+# moved out of the maps' module); the rule of a function a statement calls (linear algebra, a filter, a map, a law's
+# function, a quantile) is asked through the rule door (`_pull_call`, autograd/rule_door.mojo RULE_OP_INLINE), answered
+# by the unit that holds that function. The special functions' two tables are the expression differentiator's own
+# vocabulary (autograd/function_rules_expr.mojo imports them for every formula): data, read here as the expressions read it
+from autograd.function_rule_steps import _add_at, _counting, _formula, _index, _spread
 from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
-from autograd.function_node import FnGuard, OPS_FUNCTION
+from autograd.function_node_words import OPS_FUNCTION
 from autograd.function_rule_parts import STATED_LINEAR
+from autograd.rule_door import RuleAsk, RULE_OP_INLINE, rule_door_call
+from core.member_dtypes import MEMBER_F32
 from core.member_schema_types import SchemaValue
 
 # the session's operation codes (autograd/ops_api.mojo OPS_*, session_ops_extra.mojo; not imported: ops_api imports the rules)
@@ -187,6 +190,7 @@ struct RuleStatement(Movable):
         self.others = List[Int]()
         self.held = List[Int]()
         self.p = RuleProgram()
+        self.p.door = call.door  # lane w1110 (a frame that swaps in a RuleBuild's program takes that program's)
         self.calls = List[StatedCall]()
         self.given = List[Int]()
         self.array_keys = call.array_keys.copy()
@@ -963,63 +967,37 @@ def _pull_call(mut p: RuleProgram, c: StatedCall, v: Int, g: Int, moves: List[Bo
         shapes.append(p.shapes[c.args[j]])
         needs.append(moves[c.args[j]])
         inputs.append(j)
-    var call = RuleCall(c.name, c.keys, c.values, c.array_keys, inputs, shapes, ids, p.shapes[v], c.output, False)
+    # lane w1110: THROUGH THE RULE DOOR (autograd/rule_door.mojo RULE_OP_INLINE). The unit that holds the function writes its
+    # rule's three programs and its guard (autograd/function_rule_kit.mojo `rule_inline_made`: the statements this function
+    # held, moved there whole): the quantiles' and the laws' for a function of stats, linear algebra's, the filters',
+    # convolutions' and transforms', the maps'. Once per call of a statement per binding; before, the same programs were
+    # made by a direct call of the four families' modules, which this module imported
+    var ask = RuleAsk(p.door, c.name)
+    ask.keys = c.keys.copy()
+    ask.values = c.values.copy()
+    ask.array_keys = c.array_keys.copy()
+    ask.array_inputs = inputs.copy()
+    ask.in_shapes = shapes.copy()
+    ask.in_ids = ids.copy()
+    ask.needs = needs.copy()
+    ask.output = c.output
+    ask.out_dtype = MEMBER_F32
+    ask.out_shape = p.shapes[v]
+    ask.tail = p.tail.copy()
+    var made = rule_door_call(RULE_OP_INLINE, ask^)
+    if not made.ruled:
+        # (`made.text`: " in '<argument>'" where the rule gave an array that moves no gradient, as before)
+        raise Error(STATED_NO_RULE + c.name + made.text)
     var forward = OpsProgram()
     var backward = OpsProgram()
     var saved = List[Int]()
-    var ruled = False
     # the called rule's guard: its program over (the call's arrays, its answer) and its words; no words: it has none
     var condition = OpsProgram()
-    var condition_words = String("")
-    if c.name.startswith("stats."):
-        for j in range(n):  # small-loop(the call's arrays)
-            rule_input(forward, shapes[j], False)
-        rule_input(forward, p.shapes[v], False)
-        rule_output(forward, n, p.shapes[v])
-        var quantile = fn_quantile_find(c.name)
-        if quantile >= 0:
-            var own = FnGuard()
-            ruled = fn_quantile_programs(quantile, call, needs, forward, backward, saved, own)
-            if ruled and own.text.byte_length() > 0:
-                condition_words = own.text.copy()
-                swap(condition, own.program)
-        else:
-            ruled = fn_law_programs(c.name, c.keys, c.values, c.array_keys, inputs, shapes, ids, needs, p.shapes[v],
-                                    forward, backward, saved)
-    else:
-        var build = RuleBuild(call, needs)
-        build.backward.tail = p.tail.copy()
-        if c.name.startswith("linalg."):
-            var rule = fn_linalg_find(c.name)
-            if rule >= 0:
-                ruled = fn_linalg_rule(rule, call, build)
-            else:
-                rule = fn_linalg2_find(c.name)
-                if rule >= 0:
-                    ruled = fn_linalg2_rule(rule, call, build)
-        else:
-            var rule = fn_linear_find(c.name)  # (the filters, convolutions and transforms)
-            if rule >= 0:
-                ruled = fn_linear_rule(rule, call, build)
-            else:
-                rule = fn_maps_find(c.name)
-                if rule >= 0:
-                    ruled = fn_maps_rule(rule, call, build)
-        if ruled:
-            # an array that moves and that the rule gave no gradient has none here either: `finish` would answer zeros for it
-            var nothing = List[String]()
-            var left_out = String("")
-            if build.forgotten(call, nothing, left_out) >= 0:
-                raise Error(STATED_NO_RULE + c.name + " in '" + left_out + "'")
-            build.finish()
-            swap(forward, build.forward.p)
-            swap(backward, build.backward.p)
-            swap(saved, build.saved)
-            if build.guard_text.byte_length() > 0:
-                condition_words = build.guard_text.copy()
-                swap(condition, build.guard.p)
-    if not ruled:
-        raise Error(STATED_NO_RULE + c.name)
+    var condition_words = made.guard.text.copy()
+    swap(forward, made.forward)
+    swap(backward, made.backward)
+    swap(saved, made.saved)
+    swap(condition, made.guard.program)
     var over = c.args.copy()
     over.append(v)
     if guarded and condition_words.byte_length() > 0 and len(condition.outs) > 0:

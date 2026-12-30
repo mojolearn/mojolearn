@@ -145,9 +145,13 @@ from autograd.function_args import (
 )
 from autograd.function_args import FN_OWN_MARK  # lane w1009: the caller's own object itself
 from autograd.function_args import FN_REBUILT_MARK  # lane w1098: a state rebuilt from a program file
-from autograd.member_kernel_text import member_all_over, member_kernel_text, member_kernel_list_text
-from autograd.member_rule_marks import member_text_values, member_whole_values  # lane w1106h
-from autograd.member_kernel_held import member_kernel_held  # lane w1106h
+from autograd.member_rule_marks import member_all_over, member_text_values, member_whole_values  # lane w1106h
+# lane w1110: what a rule is bound with that a KERNEL's state alone shows (its construction as text, its held numbers) is
+# the kernels' family's to answer: asked through the rule door (`member_rule_values`), where lane w899's and lane w1106h's
+# modules (autograd/member_kernel_text.mojo, member_kernel_held.mojo) were imported here
+from autograd.rule_door import (
+    RuleAsk, RULE_OP_STATE, RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD, rule_door_call,
+)
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
 
@@ -1554,11 +1558,26 @@ def member_attribute_text(state: Int, name: String) raises -> String:
     return text^
 
 
-def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> List[SchemaValue]:
+def _kernel_asked(door: Int, state: Int, key: String, which: Int) raises -> SchemaValue:
+    """What the kernels' family says of state `state` (autograd/rule_door.mojo RULE_OP_STATE, `which` a RULE_STATE_*): the
+    answer's value, its text in `.text` for the two text forms. One question through the door per kernel parameter per
+    state (lane w1110; before, a direct call of the family's module)."""
+    var ask = RuleAsk(door, String(""))
+    ask.state = state
+    ask.text = key.copy()
+    ask.table = which
+    var made = rule_door_call(RULE_OP_STATE, ask^)
+    if which == RULE_STATE_KERNEL_HELD:
+        return made.value.copy()
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, made.text.copy())
+
+
+def member_rule_values(mut held: MemberHeld, wanted: List[String], door: Int) raises -> List[SchemaValue]:
     """The state's construction parameters `wanted` ("#name": the length of a fitted attribute; "#over limit name": whether
     every value of one is above the limit; "#text name": the text one shows, lane w1106i), each read from the library once per
     state, and again after a call that may move
-    one (autograd/ops_api.mojo `_member_take` then clears those kept)."""
+    one (autograd/ops_api.mojo `_member_take` then clears those kept). `door` (lane w1110): the rule door's address
+    (autograd/function_rules.mojo `fn_rule_door`), through which a kernel's own family answers what its state shows."""
     var found = List[SchemaValue]()
     for k in range(len(wanted)):  # small-loop(a rule's parameters: one or two)
         var at = -1
@@ -1576,16 +1595,16 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
             elif wanted[k].startswith("#texts "):  # lane w1106h: the model a search kept for each series, by its name
                 held.param_values.append(member_text_values(held.state, String(wanted[k][byte=7:])))
             elif wanted[k] == "#held kernel_":  # lane w1106h: which numbers of a process' fitted kernel the fit moved
-                held.param_values.append(member_kernel_held(held.state))
+                held.param_values.append(_kernel_asked(door, held.state, String(""), RULE_STATE_KERNEL_HELD))
             elif wanted[k].startswith("#"):
                 held.param_values.append(_attribute_length(held.state, String(wanted[k][byte=1:])))
             else:
                 var value = verify_c_param_value(held.state, wanted[k])
                 if value.kind == SCHEMA_VALUE_ESTIMATOR:  # lane w899: a kernel object, as the text a rule is built from
-                    value.text = member_kernel_text(held.state, wanted[k])
+                    value.text = _kernel_asked(door, held.state, wanted[k], RULE_STATE_KERNEL).text.copy()
                 elif value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:  # lane w1097: a CompoundKernel's kernels, the same way
-                    var numbers = -1  # (every number is written: autograd/member_kernel_text.mojo `_object_text`)
-                    value.text = member_kernel_list_text(held.state, wanted[k], numbers)
+                    # (every number is written: autograd/member_kernel_text.mojo `_object_text`, by the family's rows)
+                    value.text = _kernel_asked(door, held.state, wanted[k], RULE_STATE_KERNEL_LIST).text.copy()
                 held.param_values.append(value^)
             held.param_keys.append(wanted[k].copy())
             at = len(held.param_keys) - 1

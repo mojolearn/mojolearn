@@ -9,6 +9,7 @@ columns exchanged: no array is made.
 
 CARE: once per binding of a rule. State: none. Unsafe memory operations: none."""
 from core.c_array_block import C_SPARSE_CSR, C_SPARSE_CSC, C_SPARSE_COO
+from autograd.rule_door import RULE_SPARSE_NUMBERS
 
 #: the rules that read a sparse argument by its parts: sparse.linalg from 21600, sparse from 21650, sparse.csgraph from 21700
 comptime SPARSE_FIRST = 21600
@@ -33,8 +34,9 @@ comptime FITS_FIRST = 21788
 comptime EMBEDDINGS_FIRST = 21792
 comptime EMBEDDINGS_LAST = 21799
 
-#: the named value that holds, for each sparse argument in order, its layout (C_SPARSE_*), its rows and its columns
-comptime SPARSE_NUMBERS = "#sparse"
+#: the named value that holds, for each sparse argument in order, its layout (C_SPARSE_*), its rows and its columns (lane
+#: w1110: the word is the rule interface's, which the session writes it by: autograd/rule_door.mojo RULE_SPARSE_NUMBERS)
+comptime SPARSE_NUMBERS = RULE_SPARSE_NUMBERS
 
 #: the output number of a call that is linear in its last array (autograd/function_rule_state.mojo `RuleStatement.linear`)
 comptime STATED_LINEAR = -7

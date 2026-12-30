@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules.mojo b/autograd/function_rules.mojo
---- a/autograd/function_rules.mojo
-+++ b/autograd/function_rules.mojo
-@@ -83,3 +83,3 @@
+diff --git a/autograd/rule_rows_rules.mojo b/autograd/rule_rows_rules.mojo
+--- a/autograd/rule_rows_rules.mojo
++++ b/autograd/rule_rows_rules.mojo
+@@ -167,3 +167,3 @@
  comptime RULE_CONSTANTS: StaticString = """
 -optimize.root|x0,diag
 +optimize.root|diag

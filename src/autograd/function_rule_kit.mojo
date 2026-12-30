@@ -24,7 +24,7 @@ arguments and program nodes. Nothing runs per call or per element. State: none. 
 from autograd.program import OpsProgram, same_shape
 from autograd.function_rules_build import rule_node, rule_input, rule_output, rule_prune
 from autograd.rankn import ShapeN, rn_broadcast
-from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_KEPT_NUMBER, fn_node_words
+from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_KEPT_NUMBER, fn_node_words
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
 )
@@ -105,11 +105,15 @@ struct RuleProgram(Movable):
     var shapes: List[ShapeN]
     #: what every function called here is given besides its own arguments: the device the node asked for, or nothing
     var tail: String
+    #: lane w1110: the rule door's address (autograd/rule_door.mojo THE DOOR IS AN ADDRESS), through which a statement
+    #: written into this program asks for the rule of a function of another family; 0: none was handed on
+    var door: Int
 
     def __init__(out self):
         self.p = OpsProgram()
         self.shapes = List[ShapeN]()
         self.tail = String("")
+        self.door = 0
 
     # ------------------------------------------------------------ shapes
     def dims(self, v: Int) -> List[Int]:
@@ -506,6 +510,9 @@ struct RuleCall(Movable):
     #: arrays (autograd/function_rules.mojo `fn_rule_pairs`); False for every input of every other rule, which refuses a
     #: complex answer as before
     var in_complex: List[Bool]
+    #: lane w1110: the rule door's address (autograd/rule_door.mojo `RuleAsk.door`), set by the unit's rows that make this
+    #: call and kept by a call a rule makes from it (`own.door = call.door`): `RuleBuild` hands it to its programs
+    var door: Int
 
     def __init__(out self, name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                  array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], out_shape: ShapeN, output: Int,
@@ -523,6 +530,7 @@ struct RuleCall(Movable):
         self.arguments = String("")
         self.kept = False
         self.in_complex = List[Bool](length=len(in_shapes), fill=False)
+        self.door = 0
 
     def at(self, name: String) -> Int:
         """The place of named value `name`, -1 when it was not given or is None."""
@@ -639,6 +647,9 @@ struct RuleBuild(Movable):
         self.forward.answer(self.n)
         self.backward.tail = call.device_text()
         self.guard.tail = self.backward.tail.copy()
+        self.forward.door = call.door  # lane w1110: a statement written into any of the three asks through it
+        self.backward.door = call.door
+        self.guard.door = call.door
 
     def keep_input(mut self, i: Int) -> Int:
         """Input i of the node, for the backward."""

@@ -62,6 +62,7 @@ def member_stated_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
         if call.in_ids[inputs[k]] and keys[k] != "y":  # (labels a selector was given are names: no part of the formula)
             return False
     var own = RuleCall(call.name, call.keys, call.values, keys, inputs, call.in_shapes, call.in_ids, call.out_shape, 0, False)
+    own.door = call.door  # lane w1110 (autograd/rule_door.mojo THE DOOR IS AN ADDRESS)
     var names = List[String]()
     var dims = List[List[Int]]()
     var told = answers_serves(word)

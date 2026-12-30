@@ -51,7 +51,7 @@ from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEM
 from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
-from autograd.function_rules_expr import rule_cut, rule_row
+from autograd.rule_text import rule_cut, rule_row  # lane w1110: the table's text, of no rule (was function_rules_expr's)
 from autograd.member_compose_blocks import BLOCKS_FED, BlockFed, blocks_fed, members_forget  # lane w1106i
 from autograd.member_compose_nets import NetInputs, net_composed_form, net_run  # lane w1106i
 from autograd.member_compose_programs import PROGRAMS_RUN, programs_run  # lane w1106i
@@ -59,7 +59,7 @@ from autograd.ops_api import (
     OPS_ADD, OPS_COMPARE, OPS_CONCAT, OPS_DETACH, OPS_DIV, OPS_FULL, OPS_MATMUL, OPS_MEAN_N, OPS_MUL, OPS_NARROW, OPS_RESHAPE_N,
     OPS_SCALE, OPS_SEGMENT_SUM, OPS_SUB, OPS_SUM_N, OPS_TAKE, OPS_WHERE, OpsSession,
 )
-from autograd.function_rules_maps import _value_text  # lane w1106g: a call's treatment as the JSON of another
+from autograd.rule_text import rule_value_text as _value_text  # lane w1106g: a call's treatment as the JSON of another
 from autograd.member_node import _attribute_length  # lane w1106g
 
 #: class | its members' attribute | how they make the answer | the methods taken apart

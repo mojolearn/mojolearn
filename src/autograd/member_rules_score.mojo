@@ -54,8 +54,10 @@ def member_score_inner(call: RuleCall, method: String, kind: String, x: Int, sta
     shapes.append(call.in_shapes[state])
     shapes.append(call.in_shapes[x])
     var ids: List[Bool] = [call.in_ids[state], False]
-    return RuleCall(String(call.name[byte=:dot]) + "." + method, call.keys, call.values, keys, [0, 1], shapes, ids,
-                    ShapeN.of(dims), 0, False)
+    var inner = RuleCall(String(call.name[byte=:dot]) + "." + method, call.keys, call.values, keys, [0, 1], shapes, ids,
+                         ShapeN.of(dims), 0, False)
+    inner.door = call.door  # lane w1110 (autograd/rule_door.mojo THE DOOR IS AN ADDRESS)
+    return inner^
 
 
 def _score_of(call: RuleCall, mut s: RuleStatement, kind: String, p: Int, y: Int, w: Int) raises -> Int:

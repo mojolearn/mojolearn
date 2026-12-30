@@ -410,6 +410,7 @@ def _opened(call: RuleCall, mut r: RuleBuild, side: Int, state: Int, x: Int, fir
     var keys: List[String] = [String("X"), String("@fit_X"), String("@fit_y")]
     var inputs: List[Int] = [x, first_in, first_in + 1]
     var own = RuleCall(call.name, call.keys, call.values, keys, inputs, call.in_shapes, call.in_ids, call.out_shape, 0, False)
+    own.door = call.door  # lane w1110 (autograd/rule_door.mojo THE DOOR IS AN ADDRESS)
     var s = RuleStatement(own, side)
     for j in range(3):  # small-loop(the statement's arrays)
         s.needs.append(r.wants(inputs[j]))

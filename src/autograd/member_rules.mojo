@@ -344,19 +344,8 @@ def fn_member_params(rule: Int, keys: List[String], values: List[SchemaValue]) r
     return kept^
 
 
-def member_rule_word(values: List[SchemaValue]) -> Int:
-    """One word that tells two sets of a rule's parameters apart, above the bits an output and its dtype take in a
-    binding's signature (autograd/ops_api.mojo `_function_graph`)."""
-    var h = UInt64(0xCBF29CE484222325)
-    for k in range(len(values)):  # small-loop(a rule's parameters: one or two)
-        h = _fnv(h, UInt64(values[k].kind + 1))
-        h = _fnv(h, bitcast[DType.uint64](values[k].number))
-        var view = values[k].text.as_bytes()
-        for i in range(len(view)):  # small-loop(a parameter's word)
-            h = _fnv(h, UInt64(view[i]))
-        for i in range(len(values[k].numbers)):  # small-loop(a pair of bounds)
-            h = _fnv(h, bitcast[DType.uint64](values[k].numbers[i]))
-    return Int(h & UInt64(0xFFFFFFFF)) << 20
+# (`member_rule_word`, the one word that tells two sets of a rule's parameters apart: lane w1110 moved it, unchanged, to
+# autograd/function_rules.mojo, the session's side of the rule door: it hashes any values and knows no class)
 
 
 def member_rule_words(name: String) raises -> String:

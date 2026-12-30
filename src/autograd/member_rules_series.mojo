@@ -310,6 +310,7 @@ def _opened(call: RuleCall, mut r: RuleBuild, side: Int, state: Int, y_in: Int, 
     var keys: List[String] = [String("y")]
     var inputs: List[Int] = [y_in]
     var own = RuleCall(call.name, call.keys, call.values, keys, inputs, call.in_shapes, call.in_ids, call.out_shape, 0, False)
+    own.door = call.door  # lane w1110 (autograd/rule_door.mojo THE DOOR IS AN ADDRESS)
     var s = RuleStatement(own, side)
     s.needs.append(r.wants(y_in))
     if side == 0:

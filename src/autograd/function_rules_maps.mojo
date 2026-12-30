@@ -67,6 +67,11 @@ from autograd.function_rule_kit import (
 )
 from autograd.function_rules_sphere import fn_arc_rule, fn_harmonic_rule  # lane w1097
 from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff, rule_cut, ROW_LINE_MOST
+# lane w1110: the steps twenty rule modules and the deriver read from here are autograd/function_rule_steps.mojo's and
+# autograd/rule_text.mojo's (moved unchanged); imported back, so that `from autograd.function_rules_maps import _index`
+# of the other modules names what it named
+from autograd.function_rule_steps import _formula, rule_lowered, _spread, _counting, _index, _add_at
+from autograd.rule_text import rule_value_text as _value_text
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8968 .. 8989 (all are taken)
 comptime FN_RULE_MAPS_FIRST = 8968
@@ -408,39 +413,7 @@ def fn_maps_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 # ================================================================================================ calls again
-def _value_text(v: SchemaValue, mut fine: Bool) -> String:
-    """A named value of the node as JSON; `fine` False for one that has no such form here."""
-    if v.kind == SCHEMA_VALUE_NONE:
-        return String("null")
-    if v.kind == SCHEMA_VALUE_BOOL:
-        return String("true") if v.integer != 0 else String("false")
-    if v.kind == SCHEMA_VALUE_INT:
-        return String(v.integer)
-    if v.kind == SCHEMA_VALUE_FLOAT:
-        if v.number - v.number != 0.0:  # (an infinity or a NaN is no JSON number)
-            fine = False
-        return String(v.number)
-    if v.kind == SCHEMA_VALUE_TEXT:
-        if len(v.texts) == 0:
-            return String("\"") + v.text + "\""
-        var words = String("[")
-        for k in range(len(v.texts)):  # small-loop(a list of names: one an axis)
-            words += (String(", \"") if k > 0 else String("\"")) + v.texts[k] + "\""
-        return words + "]"
-    if (v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY) and v.cols == 0 and v.lent_count == 0:
-        var items = String("[")
-        for k in range(len(v.numbers)):  # small-loop(a list argument: axes, sizes, orders, labels)
-            if k > 0:
-                items += ", "
-            if len(v.exact) == len(v.numbers):
-                items += String(v.exact[k])
-            else:
-                if v.numbers[k] - v.numbers[k] != 0.0:
-                    fine = False
-                items += String(v.numbers[k])
-        return items + "]"
-    fine = False
-    return String("")
+# (`_value_text`: autograd/rule_text.mojo `rule_value_text`, lane w1110, imported above under its old name)
 
 
 def _settings(call: RuleCall, without: List[String]) -> String:
@@ -545,84 +518,8 @@ def _wants_only(call: RuleCall, r: RuleBuild, served: List[String]) -> Bool:
 
 
 # ================================================================================================ expressions
-def _formula(mut p: RuleProgram, text: String, names: List[String], values: List[Int],
-             by: List[String]) raises -> List[Int]:
-    """The values of the expressions `text` holds (autograd/function_rules_expr.mojo THE EXPRESSIONS) over the named values
-    of `p`; with `by`, for each expression its derivative in each value `by` names."""
-    var g = RuleGraph()
-    var ids = List[Int]()
-    for k in range(len(names)):  # small-loop(the expression's names)
-        ids.append(g.input(k))
-    var wanted = rule_build(g, text, names, ids)
-    if len(by) > 0:
-        var slopes = List[Int]()
-        for j in range(len(wanted)):  # small-loop(the expressions)
-            for b in range(len(by)):  # small-loop(the variables)
-                for k in range(len(names)):  # small-loop(as above)
-                    if names[k] == by[b]:
-                        slopes.append(rule_diff(g, wanted[j], ids[k]))
-        wanted = slopes^
-    return rule_lowered(p, g, wanted, values)
-
-
-def rule_lowered(mut p: RuleProgram, g: RuleGraph, wanted: List[Int], values: List[Int]) raises -> List[Int]:
-    """The nodes `wanted` of a graph whose input k is value values[k] of `p`, as values of `p` (lane w1106: `_formula`'s own
-    loop, the same statements, for a rule that differentiates its graph twice)."""
-    # only the nodes an answer reads
-    var count = len(g.nodes)
-    var used = List[Bool](length=count, fill=False)
-    for j in range(len(wanted)):  # small-loop(the answers)
-        used[wanted[j]] = True
-    for back in range(count):  # small-loop(one rule's nodes, the last first)
-        var k = count - 1 - back
-        if not used[k]:
-            continue
-        if g.nodes[k].op == _NODE_NAMED:
-            if g.nodes[k].ints[0] < 0:
-                raise Error("RuntimeError: mojolearn: internal error in a derivative rule: the value of " + g.nodes[k].text)
-            used[g.nodes[k].ints[0]] = True
-            continue
-        for j in range(len(g.nodes[k].args)):  # small-loop(one node's operands)
-            if j == 0 and g.nodes[k].op == _NODE_MUL and g.nodes[g.nodes[k].args[0]].op == _NODE_NUMBER:
-                continue
-            used[g.nodes[k].args[j]] = True
-    var at = List[Int](length=count, fill=-1)
-    for k in range(count):  # small-loop(one rule's nodes, each after its operands)
-        if not used[k]:
-            continue
-        var node = g.nodes[k].copy()
-        if node.op == _NODE_INPUT:
-            at[k] = values[node.ints[0]]
-        elif node.op == _NODE_NUMBER:
-            at[k] = p.full([1], Float32(node.value))
-        elif node.op == _NODE_NAMED:
-            at[k] = at[node.ints[0]]
-        elif node.op == _NODE_MUL and g.nodes[node.args[0]].op == _NODE_NUMBER:
-            at[k] = p.scale(at[node.args[1]], Float32(g.nodes[node.args[0]].value))
-        elif node.op == _NODE_WHERE:
-            at[k] = p.pick(at[node.args[0]], at[node.args[1]], at[node.args[2]])
-        elif node.op == _NODE_COMPARE:
-            at[k] = p.compare(node.ints[0], at[node.args[0]], at[node.args[1]])
-        elif node.op == _NODE_CALL:
-            var members = String("")
-            var args = List[Int]()
-            var shape = p.shapes[at[node.args[0]]]
-            for j in range(len(node.args)):  # small-loop(one call's arrays)
-                members += String(", \"" if j > 0 else "\"") + node.keys[j] + "\": {\"@input\": " + String(j) + "}"
-                args.append(at[node.args[j]])
-                shape = rn_broadcast(shape, p.shapes[at[node.args[j]]])
-            at[k] = p.call(node.text, args, members + node.extra, shape.dims())
-        elif node.op == _NODE_PART:
-            var shape = p.dims(at[node.args[0]])
-            at[k] = p.output(at[node.args[0]], node.ints[0], shape)
-        elif len(node.args) == 2:
-            at[k] = p._binary(node.op, at[node.args[0]], at[node.args[1]])
-        else:
-            at[k] = p._unary(node.op, at[node.args[0]])
-    var answers = List[Int]()
-    for j in range(len(wanted)):  # small-loop(the answers)
-        answers.append(at[wanted[j]])
-    return answers^
+# (`_formula` and `rule_lowered`: lane w1110 moved them, unchanged, to autograd/function_rule_steps.mojo, imported above:
+# the same names from here, for the modules that import them from this one)
 
 
 def _give_formula(call: RuleCall, mut r: RuleBuild, text: String, names: List[String], values: List[Int],
@@ -665,15 +562,7 @@ def _is_angle(name: String) -> Bool:
 
 
 # ================================================================================================ layout
-def _spread(mut p: RuleProgram, v: Int, dims: List[Int]) raises -> Int:
-    """v repeated to the extents `dims`."""
-    var none = p.full(dims, Float32(0))
-    var shape = p.dims(v)
-    var same = len(shape) == len(dims)
-    if same:
-        for k in range(len(dims)):  # small-loop(the axes)
-            same = same and shape[k] == dims[k]
-    return v if same else p.add(v, none)
+# (`_spread`, and below `_counting`, `_index` and `_add_at`: autograd/function_rule_steps.mojo, lane w1110, imported above)
 
 
 def _count(dims: List[Int], start: Int, end: Int) -> Int:
@@ -721,13 +610,6 @@ def _eye(mut p: RuleProgram, n: Int) raises -> Int:
     return p.pattern(n, RULE_EQ)
 
 
-def _counting(mut p: RuleProgram, n: Int) raises -> Int:
-    """0, 1, .., n - 1."""
-    var ones = p.full([n], Float32(1))
-    var shape = p.shapes[ones]
-    return p.node(_OP_CUMSUM, [ones], [0, 1, 0], List[Float32](), shape)
-
-
 def _take(mut p: RuleProgram, v: Int, ids: Int, n: Int) raises -> Int:
     """The rows of v that the n whole numbers `ids` name."""
     var dims = p.dims(v)
@@ -754,33 +636,6 @@ def _axis_home(mut p: RuleProgram, v: Int, dims: List[Int], axis: Int) raises ->
             front.append(dims[d])
         order.append(0 if d == axis else (d + 1 if d < axis else d))
     return p.permute(p.reshape(v, front), order)
-
-
-def _index(mut p: RuleProgram, v: Int, places: List[Int], shape: List[Int]) raises -> Int:
-    """v read at whole-number places (float values), one array of them for each of its first axes, which broadcast to
-    `shape`: `shape` and v's other axes."""
-    var args: List[Int] = [v]
-    var axes = List[Int]()
-    for k in range(len(places)):  # small-loop(the indexed axes)
-        args.append(places[k])
-        axes.append(k)
-    var dims = shape.copy()
-    for d in range(len(places), p.rank(v)):  # small-loop(the axes)
-        dims.append(p.dim(v, d))
-    return p.node(_OP_INDEX, args, axes, List[Float32](), ShapeN.of(dims))
-
-
-def _add_at(mut p: RuleProgram, dims: List[Int], places: List[Int], shape: List[Int], rows: Int) raises -> Int:
-    """The adjoint of `_index`: zeros of extents `dims` with every row of `rows`, (`shape`, the other extents), added at its
-    place. One order of the additions on every column (autograd/nn_scatter.mojo nn_scatter_nd)."""
-    var columns = List[Int]()
-    var last = shape.copy()
-    last.append(1)
-    for k in range(len(places)):  # small-loop(the indexed axes)
-        columns.append(p.reshape(_spread(p, places[k], shape), last))
-    var at = p.join(columns, -1)
-    var zeros = p.full(dims, Float32(0))
-    return p.node(_OP_SCATTER_ND, [zeros, at, rows], [1], List[Float32](), ShapeN.of(dims))
 
 
 def _tiles(mut p: RuleProgram, n: Int, q: Int) raises -> Int:

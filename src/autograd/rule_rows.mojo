@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE RULE DOOR OF THE SINGLE LIBRARY (lane w1110, 2026-12-30; autograd/rule_door.mojo THE RULE INTERFACE; AGENTS.md
+"Where a body lives"): `rule_rows_door`, the one function every question about a derivative rule goes through, and
+`rule_rows_address`, its address. In the single library the rows of every unit are compiled in, and this module is THE ONE
+PLACE that imports them, as core/function_route_rows.mojo is the one place that imports the function rows. A split build
+(`tools/ops/capi_build.sh --split`) stages capi/split/front/autograd/rule_rows.mojo over this file: the same two names,
+the question asked of the unit that holds the function, so that a unit which holds a session compiles NO RULE.
+
+THE ROWS, in the order they are asked. A family's unit first, the `rules` unit (every family that has not moved to its
+own: autograd/rule_rows_rules.mojo) last. A rows function answers True when the question was its own (a FIND that found,
+a BUILD of a number of its ranges); RULE_OP_WORDS is answered by all of them, each appending.
+A WIRING LANE THAT MOVES A FAMILY TO ITS UNIT adds that unit's rows HERE (one import, one line of `_asked`), names the
+unit in the split form's `_holds_rules`, and has the unit's root answer SPLIT_OP_RULE. No other file of the engine changes.
+
+CARE: one direct call per question (autograd/rule_door.mojo says how often each is asked); nothing per element. State:
+none. Unsafe memory operations: the door's own address, taken as every published C entry's is
+(capi/mojolearn_core_capi.mojo `verify_publish_c_entries`), and the two addresses it is handed read as the structs they
+are (autograd/rule_door.mojo `rule_ask_at`, `rule_made_at`)."""
+from core.verify_c import VerifyC3
+from autograd.rule_door import RuleAsk, RuleMade, rule_ask_at, rule_made_at
+from autograd.rule_rows_rules import rule_rows_rules
+
+
+def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
+    """One question, of each unit's rows until one answers (module note, THE ROWS)."""
+    _ = rule_rows_rules(operation, ask, made)
+
+
+def rule_rows_door(operation: Int, ask: Int, made: Int) abi("C") -> Int:
+    """The rule door (autograd/rule_door.mojo `rule_door_call` calls it by its address): question `operation` with the
+    asker's `RuleAsk` at `ask`, answered into its `RuleMade` at `made`. 0; or 1 with what was raised in `made.error`,
+    which the asker raises again in the same words."""
+    var answer = rule_made_at(made)
+    try:
+        _asked(operation, rule_ask_at(ask)[], answer[])
+        return 0
+    except problem:
+        answer[].error = String(problem)
+        return 1
+
+
+def rule_rows_address() -> Int:
+    """The address of `rule_rows_door` in this image. No state: the address of a function."""
+    var door: VerifyC3 = rule_rows_door
+    var address = Pointer(to=door).unsafe_bitcast[Int]()[]
+    _ = door  # (the address was read from this value: alive past the read, AGENTS.md part 6)
+    return address

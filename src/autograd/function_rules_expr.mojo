@@ -46,21 +46,19 @@ from core.member_schema_types import (
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from autograd.program import OpsProgram, same_shape
 from autograd.rankn import ShapeN, rn_normalize_axis
-from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
+from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from autograd.function_rules_build import rule_node, rule_unary, rule_scale, rule_input, rule_output
 from autograd.row_adjoint import (
     OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_LOGSUMEXP,
 )
 from autograd.function_rules_laws import LAW_RULES, MASS_RULES
 from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
-# (lane w895: what the rules of linear algebra and of the linear transforms serve, for `fn_rule_words`; both modules import
-# rankn, function_rule_kit and core.d64_words only, and the kit imports function_node and function_rules_build: no cycle)
-from autograd.function_rules_linalg import fn_linalg_words
-from autograd.function_rules_linalg2 import fn_linalg2_words  # lane w916
-from autograd.function_rules_linear import fn_linear_words
-from autograd.function_rules_metrics import fn_metrics_words  # lane w918 (it imports rankn and the kit only: no cycle)
-# lane w917 (it imports the kit, function_rules_linear, function_bind and core/signal_lengths.mojo: none imports this module)
-from autograd.function_rules_signal2 import fn_signal2_words
+from autograd.rule_text import rule_cut, rule_slice, rule_row, rule_array_names  # lane w1110: moved there, unchanged
+# (lane w1110: this module imports NO family's rules. What the rules of linear algebra, of the linear transforms, of the
+# metrics and of the other signal functions serve, which `fn_rule_words` joined here, are answered by the unit that holds
+# each family: autograd/rule_door.mojo RULE_OP_WORDS. The two tables above are the expression differentiator's own
+# vocabulary: the derivative of every elementary function and law an expression may name, which `_library`,
+# `_row_tangent` and `_write_wide` read for any formula of any family.)
 
 # the session operation codes the programs hold (autograd/ops_api.mojo OPS_*, autograd/special_session.mojo OPS_SPF_*;
 # not imported: ops_api imports this module)
@@ -116,83 +114,8 @@ comptime _MASS_LINE = 1000
 
 
 # ------------------------------------------------------------------------------------------------ the tables' text
-def rule_cut(text: String, separator: Int) raises -> List[String]:
-    """`text` at each `separator` byte; an empty text is one empty part."""
-    var parts = List[String]()
-    var one = List[UInt8]()
-    var view = text.as_bytes()
-    for i in range(len(view)):  # small-loop(one row's bytes, once per rule bound)
-        if Int(view[i]) == separator:
-            parts.append(String(from_utf8=Span(one)))
-            one.clear()
-        else:
-            one.append(view[i])
-    parts.append(String(from_utf8=Span(one)))
-    return parts^
-
-
-def rule_slice(text: String, start: Int, end: Int) raises -> String:
-    """Bytes [start, end) of a table's text."""
-    var one = List[UInt8]()
-    var view = text.as_bytes()
-    for i in range(start, end):  # small-loop(one name's or number's bytes)
-        one.append(view[i])
-    return String(from_utf8=Span(one))
-
-
-def rule_row(table: StaticString, name: String, mut row: String) raises -> Int:
-    """The line of `table` whose first column names `name` (a comma parts two names of one function), into `row`; its
-    line number, -1 when there is none. Once per function node per session, and once per name an expression calls."""
-    var t = table.as_bytes()
-    var want = name.as_bytes()
-    var at = 0
-    var line = 0
-    while at < len(t):  # small-loop(the table's lines, once per lookup)
-        var hit = False
-        var same = True
-        var k = 0
-        var p = at
-        while p < len(t):  # small-loop(one line's names)
-            var ch = Int(t[p])
-            if ch == ord(",") or ch == ord("|") or ch == ord("\n"):
-                if same and k > 0 and k == len(want):
-                    hit = True
-                same = True
-                k = 0
-                if ch != ord(","):
-                    break
-            else:
-                if k >= len(want) or t[p] != want[k]:
-                    same = False
-                k += 1
-            p += 1
-        var end = p
-        while end < len(t) and Int(t[end]) != ord("\n"):  # small-loop(one line's bytes)
-            end += 1
-        if hit:
-            var one = List[UInt8]()
-            for i in range(at, end):  # small-loop(one line's bytes)
-                one.append(t[i])
-            row = String(from_utf8=Span(one))
-            return line
-        line += 1
-        at = end + 1
-    return -1
-
-
-def rule_array_names(column: String) raises -> List[String]:
-    """The arrays a row's second column names, without a default (`k:0`) or a shape's mark (`a-`)."""
-    var names = List[String]()
-    if column.byte_length() == 0:
-        return names^
-    var parts = rule_cut(column, ord(","))
-    for j in range(len(parts)):  # small-loop(one function's arrays: at most five)
-        var view = parts[j].as_bytes()
-        var end = 0
-        while end < len(view) and Int(view[end]) != ord(":") and Int(view[end]) != ord("-"):  # small-loop(one name)
-            end += 1
-        names.append(rule_slice(parts[j], 0, end))
-    return names^
+# (`rule_cut`, `rule_slice`, `rule_row` and `rule_array_names`: lane w1110 moved them, unchanged, to autograd/rule_text.mojo,
+# imported above: the same names from here, for the modules that import them from this one)
 
 
 # ------------------------------------------------------------------------------------------------ the graph
@@ -1794,13 +1717,13 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
 
 
 def fn_rule_words(name: String) raises -> String:
-    """What a refusal adds for a function that has a rule for some of its arguments: which (error path only)."""
-    if name.startswith("linalg."):
-        return fn_linalg_words(name) + fn_linalg2_words(name)  # lane w916 (each answers nothing for the other's functions)
-    if name.startswith("fft.") or name.startswith("signal."):
-        return fn_linear_words(name) + fn_signal2_words(name)  # lane w917 (each name has words in one of the two only)
-    if name.startswith("metrics.") or name.startswith("spatial."):
-        return fn_metrics_words(name)  # lane w918
+    """What a refusal adds for an elementwise special function or a function of a law that has a rule for some of its
+    arguments: which (error path only). "" for every other name (lane w1110: the words of linear algebra, of the transforms
+    and of the metrics, which were joined here, are their own families': the rows of the unit that holds each, RULE_OP_WORDS;
+    a name of theirs matched no table below and answered "" here before too, after their branch)."""
+    if (name.startswith("linalg.") or name.startswith("fft.") or name.startswith("signal.") or name.startswith("metrics.")
+            or name.startswith("spatial.")):
+        return String("")  # (as before: those names never reached the tables below)
     var row = String("")
     var listed = List[String]()
     if name.startswith("special."):

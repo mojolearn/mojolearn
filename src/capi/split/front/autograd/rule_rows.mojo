@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""autograd/rule_rows.mojo IN A SPLIT BUILD (lane w1110, 2026-12-30; staged over it by tools/ops/capi_split.py; the rule
+interface is autograd/rule_door.mojo): the same two names, `rule_rows_door` and `rule_rows_address`, and the same answers,
+each question asked of THE UNIT THAT HOLDS THE RULE (core/split_unit.mojo SPLIT_OP_RULE) where the single library calls
+the rows it compiles in. This module imports no rule and no rows, so a unit that holds a session (or a deriver) compiles
+none: a family's rule changes its own unit's key and no other.
+
+WHICH UNIT.
+  a function ("stats.ttest_1samp")   the unit whose rows hold its entry table, which the FRONT answers as every caller's
+                                     question about a function is answered (core/verify_c.mojo `verify_c_function_reads`
+                                     under the name autograd/rule_door.mojo RULE_UNIT_OF; capi/mojolearn_core_capi.mojo
+                                     `_function_reads_inside`), when that unit holds rules (`_holds_rules`); then the
+                                     `rules` unit, which holds every family that has not moved to its own
+  an estimator's path ("PCA.transform": it starts with a capital letter), a state, a table's row, a name of no
+  function                           the `rules` unit
+  a rule's handle                    the unit that answered it (autograd/rule_door.mojo RULE_UNIT_STRIDE)
+The unit was loaded when the function ran (a rule is asked for a function the session has just called), or is loaded now,
+once per process (core/split_unit.mojo `split_unit_entry`).
+
+A WIRING LANE THAT MOVES A FAMILY TO ITS UNIT names the unit in `_holds_rules` and has the unit's root answer
+SPLIT_OP_RULE with its rows; nothing else here changes.
+
+CARE: what autograd/rule_door.mojo says of each operation, with one or two indirect calls through a unit's entry where the
+single library makes a direct call, and, for the three questions asked by NAME (FIND, INLINE, WORDS), two questions of the
+front (the function's id and its unit), once per function node per session, per call of a statement per binding, and on
+a refusal's path. Nothing per element. State: none (the units' entries are core/split_unit.mojo's). Unsafe memory
+operations: as autograd/rule_rows.mojo's."""
+from core.entry_table import entry_ref_call
+from core.split_unit import split_unit_entry, SPLIT_OP_RULE
+from core.split_unit_names import SPLIT_UNIT_RULES
+from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
+from autograd.rule_door import (
+    RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
+    RULE_OP_MEMBER, RULE_OP_ROW, RULE_UNIT_STRIDE, RULE_UNIT_OF, rule_ask_at, rule_made_at, rule_number, rule_unit,
+)
+
+
+def _holds_rules(unit: Int) -> Bool:
+    """Whether unit `unit` answers SPLIT_OP_RULE with rows of its own families (module note, A WIRING LANE). The `rules`
+    unit is asked last whatever this says."""
+    return False
+
+
+def _unit_of(name: String) -> Int:
+    """The unit whose rows hold function `name`, -1 for a name that is no function's (an estimator's path, a word of the
+    door) and where the front has no such function. Two questions of the front, each one call."""
+    var view = name.as_bytes()
+    if len(view) == 0 or Int(view[0]) == ord("@") or (Int(view[0]) >= ord("A") and Int(view[0]) <= ord("Z")):
+        return -1
+    try:
+        return verify_c_function_reads(verify_c_function_find(name), String(RULE_UNIT_OF)) - 1
+    except:
+        return -1
+
+
+def _ask_unit(unit: Int, operation: Int, ask: Int, made: Int) raises:
+    """Question `operation` of unit `unit` (SPLIT_OP_RULE: ints [operation], addresses [the ask, the answer])."""
+    var addresses: List[Int] = [ask, made]
+    var ints: List[Int] = [operation]
+    var floats = List[Float64]()
+    _ = entry_ref_call(split_unit_entry(unit), SPLIT_OP_RULE, addresses, ints, floats)
+
+
+def _asked(operation: Int, ask_at: Int, made_at: Int) raises:
+    """One question, of the unit it belongs to (module note, WHICH UNIT)."""
+    var ask = rule_ask_at(ask_at)
+    var made = rule_made_at(made_at)
+    if (operation == RULE_OP_BUILD or operation == RULE_OP_EXTENT or operation == RULE_OP_UNMET
+            or operation == RULE_OP_FAILED or operation == RULE_OP_MEMBER):
+        # by the rule's handle: the unit that answered it reads the rule's own number
+        var handle = ask[].rule
+        var unit = rule_unit(handle)
+        if unit < 0:
+            unit = SPLIT_UNIT_RULES
+        ask[].rule = rule_number(handle)
+        try:
+            _ask_unit(unit, operation, ask_at, made_at)
+        finally:
+            ask[].rule = handle
+        return
+    var own = -1
+    if operation == RULE_OP_FIND or operation == RULE_OP_INLINE or operation == RULE_OP_WORDS or operation == RULE_OP_ROW:
+        own = _unit_of(ask[].name) if operation != RULE_OP_ROW else -1
+    if own >= 0 and own != SPLIT_UNIT_RULES and _holds_rules(own):
+        _ask_unit(own, operation, ask_at, made_at)
+        if operation == RULE_OP_FIND and made[].rule >= 0:
+            made[].rule += (own + 1) * RULE_UNIT_STRIDE
+            return
+        if operation == RULE_OP_INLINE and (made[].ruled or made[].text.byte_length() > 0):
+            return
+    _ask_unit(SPLIT_UNIT_RULES, operation, ask_at, made_at)
+    if operation == RULE_OP_FIND and made[].rule >= 0:
+        made[].rule += (SPLIT_UNIT_RULES + 1) * RULE_UNIT_STRIDE
+
+
+def rule_rows_door(operation: Int, ask: Int, made: Int) abi("C") -> Int:
+    """The rule door (autograd/rule_rows.mojo's, in a split library): 0; or 1 with what was raised in `made.error`."""
+    try:
+        _asked(operation, ask, made)
+        return 0
+    except problem:
+        rule_made_at(made)[].error = String(problem)
+        return 1
+
+
+def rule_rows_address() -> Int:
+    """The address of `rule_rows_door` in this image. No state: the address of a function."""
+    var door: VerifyC3 = rule_rows_door
+    var address = Pointer(to=door).unsafe_bitcast[Int]()[]
+    _ = door  # (the address was read from this value: alive past the read, AGENTS.md part 6)
+    return address
