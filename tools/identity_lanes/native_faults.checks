@@ -3218,6 +3218,10 @@ checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_gradients
 # w1176-read-together-merged: autograd/program_optimize.mojo _read_together finds no operation that would read one storage
 # for two (both columns; the default build). test_chain_fusion case 5 FAILS ("the passes leave 2 nodes, expected 3")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_read_together_merged.patch
+# w1200-repeat-held-across: autograd/program_optimize.mojo _merge_equal makes a repeated operation one although the first
+# one's storage was handed back before the second ran (both columns; the default build). test_chain_fusion case 6 FAILS
+# ("the passes leave 4 nodes, expected 5")
+checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1200_repeat_held_across.patch
 # w1176-step-description-stale: autograd/program_inference_metadata.mojo trained_with answers for every set of trained
 # parameters (both columns). test_step_description case 0 FAILS ("a fit that trains c kept the description made for w")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_step_description_stale.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1

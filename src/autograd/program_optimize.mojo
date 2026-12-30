@@ -51,6 +51,8 @@
 # elimination only REMOVES work, so a program's default run and a fit's step have it (`program_without_repeats`). The
 # others EXCHANGE operations for different ones (composed views, a map moved before an expansion, a chain's interpreted
 # kernel): they are `optimize=True`'s, and the default's only with a define, until a measurement decides them.
+# Lane w1200 read that class through: a merge may not hold a value across operations the captured run did not hold it
+# across (`_merge_equal`, THE LIFETIME RULE: without it the pass exchanged work for storage and was no removal).
 from std.sys.compile import is_defined
 from checks.mode_policy import FAST_BUILD
 from autograd.program import OpsProgram
@@ -62,6 +64,8 @@ from autograd.op_declared import (
     op_declares, op_is_view, op_lifetime, OPD_REPEATABLE, OPD_SHAPE_WORDS, OPD_EXPANDS, OPD_WORD_MAP, OPC_TRANSPOSE,
     OPC_RESHAPE, OPC_RESHAPE_N, OPC_PERMUTE, OPL_UNDECLARED, OPL_OWN, OPL_SHARES,
 )
+# lane w1200: `_read_together` reads it (the name was used and not imported)
+from autograd.op_declared import OPD_CHAIN_PAIR
 # lane w1176: the chain of elementwise steps, and the last code of the session's own tensor operations
 from autograd.op_declared import (
     op_chain_step, op_chain_floats, OPC_CHAIN, CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE,
@@ -409,9 +413,16 @@ def _duplicates(mut plan: ProgramOptimization, trainable: List[Bool]):
     # gradient's way stay two, so each value's gradient is summed over the readers it had; equal nodes share their
     # operands, so both are held or neither)
     var written = _held_values(p, trainable, _through_gradients())
+    # lane w1200, NO VALUE IS HELD LONGER THAN IT WAS. A run that places its storage (every inference run: `trainable`
+    # empty) merges a node into an equal earlier one only while the earlier one's storage is still held (`_merge_equal`,
+    # THE LIFETIME RULE); `last` is what tells. A fit's step hands no storage back before its reset: there every value
+    # lives to the step's end, a merged one is one value fewer for the whole step, and no test is asked (an empty list).
+    var last = List[Int]()
+    if len(trainable) == 0:
+        last = _last_readers(p)
     var refs = List[Int]()
     var origins = List[Int]()
-    var q = _merge_equal(p, written, plan.source_nodes, refs, origins)
+    var q = _merge_equal(p, written, plan.source_nodes, last, refs, origins)
     while q.n_nodes() < p.n_nodes():  # driver-loop: over the operations two values of which one operation reads
         var apart = _read_together(p, refs)
         if apart < 0:
@@ -419,18 +430,30 @@ def _duplicates(mut plan: ProgramOptimization, trainable: List[Bool]):
         written[p.n_in + apart] = True
         refs.clear()
         origins.clear()
-        q = _merge_equal(p, written, plan.source_nodes, refs, origins)
+        q = _merge_equal(p, written, plan.source_nodes, last, refs, origins)
     plan.program = q^
     plan.source_nodes = origins^
     plan.record("exact_duplicate_elimination", p.n_nodes(), p.n_nodes() - plan.program.n_nodes())
 
 
 def _merge_equal(
-    p: OpsProgram, written: List[Bool], source_nodes: List[Int], mut refs: List[Int], mut origins: List[Int],
+    p: OpsProgram, written: List[Bool], source_nodes: List[Int], last: List[Int], mut refs: List[Int],
+    mut origins: List[Int],
 ) -> OpsProgram:
     """`p` with each node that equals an earlier one gone, its readers given the earlier one's value; a node whose value
     is in `written` stays, and nothing is taken for it. `refs` (empty at the call): by value of `p`, its value here;
-    `origins` (empty at the call): by node here, its source."""
+    `origins` (empty at the call): by node here, its source.
+
+    THE LIFETIME RULE (lane w1200). `last`: by value of `p`, the last node that reads its storage in a placed run
+    (`_last_readers`); empty for a run that hands no storage back before its end. With it, node k is merged into the
+    equal kept node only if that node's value, or a value already merged into it, is still held when k would run
+    (`until[found] >= k - 1`: held through node k - 1 at least); else k is computed as it was and is the node later equal
+    ones are compared with. WHY THAT HOLDS NO STORAGE LONGER (the proof in full: ~/mojolearn-evidence/w1200/proofs.md,
+    part D). The merged value is held from its first node to the last reader any of the merged nodes had, and by the
+    rule each of those nodes' own lifetimes begins before the ones before it have all ended: at every node of the run
+    one of the values it stands for was held in `p`'s run too, and it has their shape. Operands lose readers and gain
+    none. So at every node the values the merged run holds are, one for one, values `p`'s run held there. Without the
+    rule a value made early, read once, and made again at the program's end would be held across everything between."""
     # Lane w1130: ONE LOOK-UP A NODE. The kept nodes are found by a key of their code, inputs and argument words
     # (`_node_key`), each compared word by word (`_same_node`) before it is taken; every node was compared with every
     # earlier one before (a program of n nodes: n * n / 2 comparisons). The node found is the same one: of the kept
@@ -438,6 +461,7 @@ def _merge_equal(
     var q = _header(p)
     var newest = Dict[Int, Int]()  # a key: the last kept node that has it
     var older = List[Int]()  # a kept node: the kept node before it of the same key (-1: none)
+    var until = List[Int]()  # a kept node: the last node of `p` that reads it or a value merged into it (THE LIFETIME RULE)
     for k in range(p.n_in):  # driver-loop: over input reference identity
         refs.append(k)
     for k in range(p.n_nodes()):  # driver-loop: over exact deterministic node matching
@@ -455,14 +479,20 @@ def _merge_equal(
             found = same_key
             while found >= 0 and not _same_node(p, k, q, found, args):  # driver-loop: over kept nodes of one key
                 found = older[found]
+            # (the newest equal kept node is the one held longest: an older one was passed over because it had gone)
+            if found >= 0 and len(last) > 0 and until[found] < k - 1:
+                found = -1
             if found < 0:
                 newest[key] = q.n_nodes()
         if found >= 0:
             refs.append(q.n_in + found)
+            if len(last) > 0:
+                until[found] = max(until[found], last[p.n_in + k])
         else:
             refs.append(q.n_values())
             origins.append(source_nodes[k])
             older.append(same_key)
+            until.append(last[p.n_in + k] if len(last) > 0 else 0)
             _append(p, k, q, p.code[k], args, _ints(p, k))
     for k in range(len(p.outs)):  # driver-loop: over preserve output reference order
         var r = p.outs[k]
@@ -614,6 +644,31 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
       for as long as something reads it."""
     var n = p.n_nodes()
     var values = p.n_values()
+    var last = _last_readers(p)
+    # by node: the values that die once it has run
+    var dies_at = List[Int](length=n + 1, fill=0)
+    for v in range(values):  # driver-loop: over the program's values
+        if last[v] < n:
+            dies_at[last[v] + 1] += 1
+    for node in range(n):  # driver-loop: over the operations: the counts to starts
+        var before = dies_at[node]
+        dies_at[node + 1] += before
+    var dies = List[Int](length=dies_at[n], fill=0)
+    var filled = List[Int](length=n, fill=0)
+    for v in range(values):  # driver-loop: over the program's values
+        if last[v] < n:
+            var node = last[v]
+            dies[dies_at[node] + filled[node]] = v
+            filled[node] += 1
+    return SlotPlacement(dies_at^, dies^)
+
+
+def _last_readers(p: OpsProgram) -> List[Int]:
+    """By value of `p`: the last node that reads its storage in a placed run, by `program_placement`'s rules (its
+    docstring); the node count for a value that lives to the run's end. `program_placement`'s own first half, a function
+    since lane w1200 because duplicate elimination reads the same lifetimes (`_merge_equal`): one statement of them."""
+    var n = p.n_nodes()
+    var values = p.n_values()
     # the last node that reads each value's storage (n: the run's end); a value nothing reads goes with its own node
     var last = List[Int](length=values, fill=0)
     for node in range(n):  # driver-loop: over the operations
@@ -641,22 +696,7 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
         k -= 1
     for v in range(values):  # driver-loop: over the program's values
         last[v] = max(last[v], writer)
-    # by node: the values that die once it has run
-    var dies_at = List[Int](length=n + 1, fill=0)
-    for v in range(values):  # driver-loop: over the program's values
-        if last[v] < n:
-            dies_at[last[v] + 1] += 1
-    for node in range(n):  # driver-loop: over the operations: the counts to starts
-        var before = dies_at[node]
-        dies_at[node + 1] += before
-    var dies = List[Int](length=dies_at[n], fill=0)
-    var filled = List[Int](length=n, fill=0)
-    for v in range(values):  # driver-loop: over the program's values
-        if last[v] < n:
-            var node = last[v]
-            dies[dies_at[node] + filled[node]] = v
-            filled[node] += 1
-    return SlotPlacement(dies_at^, dies^)
+    return last^
 
 
 def _fold_scales(mut plan: ProgramOptimization, mut removable: List[Bool], trainable: List[Bool]):
@@ -857,8 +897,12 @@ def program_without_repeats(p: OpsProgram, trainable: List[Bool]) -> ProgramOpti
     shared is filled once at most where two equal views were filled once each. An operation that would read one storage
     for two, and copy or refuse it, keeps the two (`_read_together`). No fallback and no vendor's path is involved: the
     run calls the operations it called, some of them fewer times. What it costs: this walk, once a program and once a
-    set of trained parameters; and a value read again later lives until then, so a run may hold that value's storage
-    longer than it did."""
+    set of trained parameters. STORAGE (lane w1200): a repeated operation is made one only while the first one's value
+    is still held where the second would run (`_merge_equal`, THE LIFETIME RULE), so at every operation of a placed run
+    the values held are values the captured run held there, fewer of them; a fit's step holds every value to its end
+    and holds one fewer for each merge. What is NOT proved is the slots' reserved bytes: a slot keeps what the largest
+    value it ever carried needed, and which slot a value takes follows the order of the hand-backs, which a merge
+    changes (~/mojolearn-evidence/w1200/proofs.md, part D, the last paragraph: the count that decides it)."""
     var plan = ProgramOptimization(p)
     _duplicates(plan, trainable)
     return plan^

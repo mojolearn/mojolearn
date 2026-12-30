@@ -27,6 +27,10 @@ The cases (values by hand in src/core/schema/verify_lanes.d/optimizer_w1176.json
      both defines the scale and the addition are a chain (a has two readers and stays): two
   5  a = relu(x), b = relu(x), y = the mean squared error of a against b: 0. One operation reads both: they stay two (a
      loss of one storage against itself would copy it first: a launch more); the loss's own launches are not counted
+  6  a = relu(x), c = 2 a, d = relu(c), b = relu(x), y = d + b at x = (1, -3): a = (1, 0), c = d = (2, 0), y = (3, 0).
+     a's storage is handed back behind c, two operations before b: making b a would hold a across d, storage the captured
+     run did not hold there, so BOTH are computed (lane w1200, autograd/program_optimize.mojo `_merge_equal`, THE LIFETIME
+     RULE): five operations of five in every build's default; with both defines b and one chain (a, c, d, y): two
 
 A fit's step (test_step_description; the two programs of identity.w1176.fit-*): the weights by hand, exact in float32, in
 every build, and which description is kept for the step (none without both defines).
@@ -64,7 +68,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, check_cases_serial, require
 
 
-comptime CHAIN_FUSION_CASES = 6
+comptime CHAIN_FUSION_CASES = 7
 comptime STEP_CASES = 4
 #: the passes form chains (what `optimize=True` reports); and the default run reads them (what its launches show)
 comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
@@ -106,7 +110,7 @@ def _input(which: Int) -> List[Float32]:
     if which == 1:
         var b: List[Float32] = [4.0, 12.0, 10.0]
         return b^
-    if which == 2 or which == 4 or which == 5:
+    if which == 2 or which == 4 or which == 5 or which == 6:
         var c: List[Float32] = [1.0, -3.0]
         return c^
     var d: List[Float32] = [1.0, -2.0, 3.0, -4.0, 5.0, -6.0]
@@ -145,6 +149,13 @@ def _build[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: Int, dat
         var b = op1(s, _RELU, x)
         var y = loss(s, _MSE, a, b)
         return ChainCase(x, y, dims2(1, 2), dims2(1, 1), 3, 3, -1, 3)
+    if which == 6:
+        var x = tensor(s, data, dims2(1, 2))
+        var a = op1(s, _RELU, x)
+        var d = op1(s, _RELU, scale(s, a, 2.0))
+        var b = op1(s, _RELU, x)
+        var y = op2(s, _ADD, d, b)
+        return ChainCase(x, y, dims2(1, 2), dims2(1, 2), 5, 2, 2, 5)
     var x = tensor(s, data, dims2(1, 6))
     var one: List[Int] = [x]
     var e = opi(s, _EXPAND, one, dims2(87, 6), List[Float32]())
