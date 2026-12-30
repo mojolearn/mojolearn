@@ -26,16 +26,8 @@ classdef TransformedTargetRegressor < mojolearn.Model
             obj@mojolearn.Model('TransformedTargetRegressor', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.regressor_(obj)
-            v = obj.attribute('regressor_');
-        end
-
-        function v = get.transformer_(obj)
-            v = obj.attribute('transformer_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.regressor_(obj), v = obj.attribute('regressor_'); end
+        function v = get.transformer_(obj), v = obj.attribute('transformer_'); end
     end
 end

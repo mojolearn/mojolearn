@@ -53,49 +53,17 @@ classdef HistGradientBoostingClassifier < mojolearn.Model
             obj@mojolearn.Model('HistGradientBoostingClassifier', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_trees_per_iteration_(obj)
-            v = obj.attribute('n_trees_per_iteration_');
-        end
-
-        function v = get.do_early_stopping_(obj)
-            v = obj.attribute('do_early_stopping_');
-        end
-
-        function v = get.train_score_(obj)
-            v = obj.attribute('train_score_');
-        end
-
-        function v = get.validation_score_(obj)
-            v = obj.attribute('validation_score_');
-        end
-
-        function v = get.is_categorical_(obj)
-            v = obj.attribute('is_categorical_');
-        end
-
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.model_(obj)
-            v = obj.attribute('model_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_trees_per_iteration_(obj), v = obj.attribute('n_trees_per_iteration_'); end
+        function v = get.do_early_stopping_(obj), v = obj.attribute('do_early_stopping_'); end
+        function v = get.train_score_(obj), v = obj.attribute('train_score_'); end
+        function v = get.validation_score_(obj), v = obj.attribute('validation_score_'); end
+        function v = get.is_categorical_(obj), v = obj.attribute('is_categorical_'); end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.model_(obj), v = obj.attribute('model_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_, scikit-learn's raw scores: each class starts at the log of its frequency less the mean of those logs and takes the trees fitted for it. Raises NotFittedError before fit.

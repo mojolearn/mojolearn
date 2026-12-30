@@ -25,13 +25,8 @@ classdef FrankCopula < mojolearn.Model
             obj@mojolearn.Model('FrankCopula', varargin{:});
         end
 
-        function v = get.corr(obj)
-            v = obj.attribute('corr');
-        end
-
-        function v = get.df(obj)
-            v = obj.attribute('df');
-        end
+        function v = get.corr(obj), v = obj.attribute('corr'); end
+        function v = get.df(obj), v = obj.attribute('df'); end
 
         function varargout = rvs(obj, varargin)
             %RVS  The Python method rvs (keywords: nobs, args, random_state). Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length.

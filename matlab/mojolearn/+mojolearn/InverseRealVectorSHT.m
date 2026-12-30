@@ -34,33 +34,13 @@ classdef InverseRealVectorSHT < mojolearn.Model
             obj@mojolearn.Model('InverseRealVectorSHT', varargin{:});
         end
 
-        function v = get.nlat(obj)
-            v = obj.attribute('nlat');
-        end
-
-        function v = get.nlon(obj)
-            v = obj.attribute('nlon');
-        end
-
-        function v = get.lmax(obj)
-            v = obj.attribute('lmax');
-        end
-
-        function v = get.mmax(obj)
-            v = obj.attribute('mmax');
-        end
-
-        function v = get.csphase(obj)
-            v = obj.attribute('csphase');
-        end
-
-        function v = get.grid(obj)
-            v = obj.attribute('grid');
-        end
-
-        function v = get.norm(obj)
-            v = obj.attribute('norm');
-        end
+        function v = get.nlat(obj), v = obj.attribute('nlat'); end
+        function v = get.nlon(obj), v = obj.attribute('nlon'); end
+        function v = get.lmax(obj), v = obj.attribute('lmax'); end
+        function v = get.mmax(obj), v = obj.attribute('mmax'); end
+        function v = get.csphase(obj), v = obj.attribute('csphase'); end
+        function v = get.grid(obj), v = obj.attribute('grid'); end
+        function v = get.norm(obj), v = obj.attribute('norm'); end
 
         function varargout = invoke(obj, varargin)
             %INVOKE  The Python method __call__ (keywords: pairs). Synthesize real tangent vector fields on the sphere from vector spherical harmonic coefficients: x holds complex64 coefficients of shape (..., 2, lmax, mmax), the spheroidal then the toroidal part (float32 (re, im) pairs with a last axis of 2 when pairs=True). Returns float32 fields of shape (..., 2, nlat, nlon), the theta component then the phi component. Raises ValueError when the coefficient axes are not (2, lmax, mmax).

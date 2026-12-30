@@ -40,53 +40,18 @@ classdef ExponentialSmoothing < mojolearn.Model
             obj@mojolearn.Model('ExponentialSmoothing', varargin{:});
         end
 
-        function v = get.level_(obj)
-            v = obj.attribute('level_');
-        end
-
-        function v = get.trend_(obj)
-            v = obj.attribute('trend_');
-        end
-
-        function v = get.season_(obj)
-            v = obj.attribute('season_');
-        end
-
-        function v = get.sse_(obj)
-            v = obj.attribute('sse_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.beta_(obj)
-            v = obj.attribute('beta_');
-        end
-
-        function v = get.gamma_(obj)
-            v = obj.attribute('gamma_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.criterion_(obj)
-            v = obj.attribute('criterion_');
-        end
-
-        function v = get.fittedvalues_(obj)
-            v = obj.attribute('fittedvalues_');
-        end
-
-        function v = get.resid_(obj)
-            v = obj.attribute('resid_');
-        end
-
-        function v = get.initial_state_(obj)
-            v = obj.attribute('initial_state_');
-        end
+        function v = get.level_(obj), v = obj.attribute('level_'); end
+        function v = get.trend_(obj), v = obj.attribute('trend_'); end
+        function v = get.season_(obj), v = obj.attribute('season_'); end
+        function v = get.sse_(obj), v = obj.attribute('sse_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.beta_(obj), v = obj.attribute('beta_'); end
+        function v = get.gamma_(obj), v = obj.attribute('gamma_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.criterion_(obj), v = obj.attribute('criterion_'); end
+        function v = get.fittedvalues_(obj), v = obj.attribute('fittedvalues_'); end
+        function v = get.resid_(obj), v = obj.attribute('resid_'); end
+        function v = get.initial_state_(obj), v = obj.attribute('initial_state_'); end
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: h, index). Forecast h steps past the end of every series from its final level, trend and season. Returns a float32 array of shape (h, ts_num), time first, or the one series index chooses. Raises ValueError when h is not a whole number of at least 1.

@@ -41,32 +41,12 @@ classdef OPTICS < mojolearn.Model
             obj@mojolearn.Model('OPTICS', varargin{:});
         end
 
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.core_distances_(obj)
-            v = obj.attribute('core_distances_');
-        end
-
-        function v = get.reachability_(obj)
-            v = obj.attribute('reachability_');
-        end
-
-        function v = get.ordering_(obj)
-            v = obj.attribute('ordering_');
-        end
-
-        function v = get.predecessor_(obj)
-            v = obj.attribute('predecessor_');
-        end
-
-        function v = get.cluster_hierarchy_(obj)
-            v = obj.attribute('cluster_hierarchy_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.core_distances_(obj), v = obj.attribute('core_distances_'); end
+        function v = get.reachability_(obj), v = obj.attribute('reachability_'); end
+        function v = get.ordering_(obj), v = obj.attribute('ordering_'); end
+        function v = get.predecessor_(obj), v = obj.attribute('predecessor_'); end
+        function v = get.cluster_hierarchy_(obj), v = obj.attribute('cluster_hierarchy_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

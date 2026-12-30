@@ -34,41 +34,15 @@ classdef MinCovDet < mojolearn.Model
             obj@mojolearn.Model('MinCovDet', varargin{:});
         end
 
-        function v = get.location_(obj)
-            v = obj.attribute('location_');
-        end
-
-        function v = get.precision_(obj)
-            v = obj.attribute('precision_');
-        end
-
-        function v = get.raw_location_(obj)
-            v = obj.attribute('raw_location_');
-        end
-
-        function v = get.raw_covariance_(obj)
-            v = obj.attribute('raw_covariance_');
-        end
-
-        function v = get.covariance_(obj)
-            v = obj.attribute('covariance_');
-        end
-
-        function v = get.dist_(obj)
-            v = obj.attribute('dist_');
-        end
-
-        function v = get.raw_support_(obj)
-            v = obj.attribute('raw_support_');
-        end
-
-        function v = get.support_(obj)
-            v = obj.attribute('support_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.location_(obj), v = obj.attribute('location_'); end
+        function v = get.precision_(obj), v = obj.attribute('precision_'); end
+        function v = get.raw_location_(obj), v = obj.attribute('raw_location_'); end
+        function v = get.raw_covariance_(obj), v = obj.attribute('raw_covariance_'); end
+        function v = get.covariance_(obj), v = obj.attribute('covariance_'); end
+        function v = get.dist_(obj), v = obj.attribute('dist_'); end
+        function v = get.raw_support_(obj), v = obj.attribute('raw_support_'); end
+        function v = get.support_(obj), v = obj.attribute('support_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = mahalanobis(obj, varargin)
             %MAHALANOBIS  The Python method mahalanobis. The squared Mahalanobis distance of each row of X from the fitted robust location under the fitted robust covariance, float32 of shape (n,). Raises before fit or when X has another number of columns.

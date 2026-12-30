@@ -48,45 +48,16 @@ classdef LatentDirichletAllocation < mojolearn.Model
             obj@mojolearn.Model('LatentDirichletAllocation', varargin{:});
         end
 
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.exp_dirichlet_component_(obj)
-            v = obj.attribute('exp_dirichlet_component_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.n_batch_iter_(obj)
-            v = obj.attribute('n_batch_iter_');
-        end
-
-        function v = get.random_state_(obj)
-            v = obj.attribute('random_state_');
-        end
-
-        function v = get.bound_(obj)
-            v = obj.attribute('bound_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.doc_topic_prior_(obj)
-            v = obj.attribute('doc_topic_prior_');
-        end
-
-        function v = get.topic_word_prior_(obj)
-            v = obj.attribute('topic_word_prior_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.exp_dirichlet_component_(obj), v = obj.attribute('exp_dirichlet_component_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.n_batch_iter_(obj), v = obj.attribute('n_batch_iter_'); end
+        function v = get.random_state_(obj), v = obj.attribute('random_state_'); end
+        function v = get.bound_(obj), v = obj.attribute('bound_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.doc_topic_prior_(obj), v = obj.attribute('doc_topic_prior_'); end
+        function v = get.topic_word_prior_(obj), v = obj.attribute('topic_word_prior_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = perplexity(obj, varargin)
             %PERPLEXITY  The Python method perplexity (keywords: sub_sampling). The perplexity of the document-word counts X under the fitted topics, exp(-bound / word count), a float; lower is better. With `sub_sampling=True` the document count is scaled to total_samples, as the online updates do. Raises before fit.

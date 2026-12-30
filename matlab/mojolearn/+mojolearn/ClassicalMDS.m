@@ -27,20 +27,9 @@ classdef ClassicalMDS < mojolearn.Model
             obj@mojolearn.Model('ClassicalMDS', varargin{:});
         end
 
-        function v = get.dissimilarity_matrix_(obj)
-            v = obj.attribute('dissimilarity_matrix_');
-        end
-
-        function v = get.eigenvalues_(obj)
-            v = obj.attribute('eigenvalues_');
-        end
-
-        function v = get.embedding_(obj)
-            v = obj.attribute('embedding_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.dissimilarity_matrix_(obj), v = obj.attribute('dissimilarity_matrix_'); end
+        function v = get.eigenvalues_(obj), v = obj.attribute('eigenvalues_'); end
+        function v = get.embedding_(obj), v = obj.attribute('embedding_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

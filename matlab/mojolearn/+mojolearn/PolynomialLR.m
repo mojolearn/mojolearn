@@ -27,25 +27,11 @@ classdef PolynomialLR < mojolearn.Model
             obj@mojolearn.Model('PolynomialLR', varargin{:});
         end
 
-        function v = get.last_epoch(obj)
-            v = obj.attribute('last_epoch');
-        end
-
-        function v = get.base_lrs(obj)
-            v = obj.attribute('base_lrs');
-        end
-
-        function v = get.optimizer(obj)
-            v = obj.attribute('optimizer');
-        end
-
-        function v = get.total_iters(obj)
-            v = obj.attribute('total_iters');
-        end
-
-        function v = get.power_(obj)
-            v = obj.attribute('power');
-        end
+        function v = get.last_epoch(obj), v = obj.attribute('last_epoch'); end
+        function v = get.base_lrs(obj), v = obj.attribute('base_lrs'); end
+        function v = get.optimizer(obj), v = obj.attribute('optimizer'); end
+        function v = get.total_iters(obj), v = obj.attribute('total_iters'); end
+        function v = get.power_(obj), v = obj.attribute('power'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: epoch). Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.

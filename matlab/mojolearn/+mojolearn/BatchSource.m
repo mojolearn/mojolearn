@@ -31,29 +31,12 @@ classdef BatchSource < mojolearn.Model
             obj@mojolearn.Model('BatchSource', varargin{:});
         end
 
-        function v = get.n_records(obj)
-            v = obj.attribute('n_records');
-        end
-
-        function v = get.n_batches(obj)
-            v = obj.attribute('n_batches');
-        end
-
-        function v = get.n_features(obj)
-            v = obj.attribute('n_features');
-        end
-
-        function v = get.max_length(obj)
-            v = obj.attribute('max_length');
-        end
-
-        function v = get.target_width(obj)
-            v = obj.attribute('target_width');
-        end
-
-        function v = get.sealed(obj)
-            v = obj.attribute('sealed');
-        end
+        function v = get.n_records(obj), v = obj.attribute('n_records'); end
+        function v = get.n_batches(obj), v = obj.attribute('n_batches'); end
+        function v = get.n_features(obj), v = obj.attribute('n_features'); end
+        function v = get.max_length(obj), v = obj.attribute('max_length'); end
+        function v = get.target_width(obj), v = obj.attribute('target_width'); end
+        function v = get.sealed(obj), v = obj.attribute('sealed'); end
 
         function varargout = state_dict(obj, varargin)
             %STATE_DICT  The Python method state_dict. The source's position as a dict, so that a later fit, after `load_state_dict`, continues from the same batch.

@@ -37,33 +37,13 @@ classdef FactorAnalysis < mojolearn.Model
             obj@mojolearn.Model('FactorAnalysis', varargin{:});
         end
 
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.noise_variance_(obj)
-            v = obj.attribute('noise_variance_');
-        end
-
-        function v = get.mean_(obj)
-            v = obj.attribute('mean_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.loglike_(obj)
-            v = obj.attribute('loglike_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.noise_variance_(obj), v = obj.attribute('noise_variance_'); end
+        function v = get.mean_(obj), v = obj.attribute('mean_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.loglike_(obj), v = obj.attribute('loglike_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples.

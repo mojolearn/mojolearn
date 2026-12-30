@@ -33,25 +33,11 @@ classdef SplitConformalClassifier < mojolearn.Model
             obj@mojolearn.Model('SplitConformalClassifier', varargin{:});
         end
 
-        function v = get.conformity_scores_(obj)
-            v = obj.attribute('conformity_scores_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.quantiles_(obj)
-            v = obj.attribute('quantiles_');
-        end
-
-        function v = get.randomized_quantiles_(obj)
-            v = obj.attribute('randomized_quantiles_');
-        end
-
-        function v = get.k_reg_(obj)
-            v = obj.attribute('k_reg_');
-        end
+        function v = get.conformity_scores_(obj), v = obj.attribute('conformity_scores_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.quantiles_(obj), v = obj.attribute('quantiles_'); end
+        function v = get.randomized_quantiles_(obj), v = obj.attribute('randomized_quantiles_'); end
+        function v = get.k_reg_(obj), v = obj.attribute('k_reg_'); end
 
         function varargout = conformalize(obj, varargin)
             %CONFORMALIZE  The Python method conformalize (keywords: predict_params). Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to its predict), each row's conformity score is computed against y_conformalize, and for each confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or sets that follow, n the conformalization rows. With prefit=True the given fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False), when prefit is True and the estimator is not fitted, for no row, for lengths that differ, or for a value that is not finite.

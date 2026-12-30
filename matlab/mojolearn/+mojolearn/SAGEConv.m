@@ -46,73 +46,23 @@ classdef SAGEConv < mojolearn.Model
             obj@mojolearn.Model('SAGEConv', varargin{:});
         end
 
-        function v = get.lin_l_weight_(obj)
-            v = obj.attribute('lin_l.weight_');
-        end
-
-        function v = get.lin_l_bias_(obj)
-            v = obj.attribute('lin_l.bias_');
-        end
-
-        function v = get.lin_l_grad_weight_(obj)
-            v = obj.attribute('lin_l.grad_weight_');
-        end
-
-        function v = get.lin_l_grad_bias_(obj)
-            v = obj.attribute('lin_l.grad_bias_');
-        end
-
-        function v = get.weight_r_(obj)
-            v = obj.attribute('weight_r_');
-        end
-
-        function v = get.grad_weight_r_(obj)
-            v = obj.attribute('grad_weight_r_');
-        end
-
-        function v = get.lin_weight_(obj)
-            v = obj.attribute('lin.weight_');
-        end
-
-        function v = get.lin_bias_(obj)
-            v = obj.attribute('lin.bias_');
-        end
-
-        function v = get.lin_grad_weight_(obj)
-            v = obj.attribute('lin.grad_weight_');
-        end
-
-        function v = get.lin_grad_bias_(obj)
-            v = obj.attribute('lin.grad_bias_');
-        end
-
-        function v = get.lstm_grad_weight_ih_l0_(obj)
-            v = obj.attribute('lstm.grad_weight_ih_l0_');
-        end
-
-        function v = get.lstm_grad_weight_hh_l0_(obj)
-            v = obj.attribute('lstm.grad_weight_hh_l0_');
-        end
-
-        function v = get.lstm_grad_bias_ih_l0_(obj)
-            v = obj.attribute('lstm.grad_bias_ih_l0_');
-        end
-
-        function v = get.lstm_grad_bias_hh_l0_(obj)
-            v = obj.attribute('lstm.grad_bias_hh_l0_');
-        end
-
-        function v = get.in_channels(obj)
-            v = obj.attribute('in_channels');
-        end
-
-        function v = get.out_channels(obj)
-            v = obj.attribute('out_channels');
-        end
-
-        function v = get.cached(obj)
-            v = obj.attribute('cached');
-        end
+        function v = get.lin_l_weight_(obj), v = obj.attribute('lin_l.weight_'); end
+        function v = get.lin_l_bias_(obj), v = obj.attribute('lin_l.bias_'); end
+        function v = get.lin_l_grad_weight_(obj), v = obj.attribute('lin_l.grad_weight_'); end
+        function v = get.lin_l_grad_bias_(obj), v = obj.attribute('lin_l.grad_bias_'); end
+        function v = get.weight_r_(obj), v = obj.attribute('weight_r_'); end
+        function v = get.grad_weight_r_(obj), v = obj.attribute('grad_weight_r_'); end
+        function v = get.lin_weight_(obj), v = obj.attribute('lin.weight_'); end
+        function v = get.lin_bias_(obj), v = obj.attribute('lin.bias_'); end
+        function v = get.lin_grad_weight_(obj), v = obj.attribute('lin.grad_weight_'); end
+        function v = get.lin_grad_bias_(obj), v = obj.attribute('lin.grad_bias_'); end
+        function v = get.lstm_grad_weight_ih_l0_(obj), v = obj.attribute('lstm.grad_weight_ih_l0_'); end
+        function v = get.lstm_grad_weight_hh_l0_(obj), v = obj.attribute('lstm.grad_weight_hh_l0_'); end
+        function v = get.lstm_grad_bias_ih_l0_(obj), v = obj.attribute('lstm.grad_bias_ih_l0_'); end
+        function v = get.lstm_grad_bias_hh_l0_(obj), v = obj.attribute('lstm.grad_bias_hh_l0_'); end
+        function v = get.in_channels(obj), v = obj.attribute('in_channels'); end
+        function v = get.out_channels(obj), v = obj.attribute('out_channels'); end
+        function v = get.cached(obj), v = obj.attribute('cached'); end
 
         function varargout = forward(obj, varargin)
             %FORWARD  The Python method forward. Apply the graph convolution to node features `x`, float32 of shape (n_nodes, in_channels), over the edges `edge_index`, an integer array of shape (2, n_edges) of source and target node positions. Returns the new node features, float32 of shape (n_nodes, out_channels). The input is kept for the next `backward`.

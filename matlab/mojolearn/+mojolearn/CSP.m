@@ -38,32 +38,12 @@ classdef CSP < mojolearn.Model
             obj@mojolearn.Model('CSP', varargin{:});
         end
 
-        function v = get.filters_(obj)
-            v = obj.attribute('filters_');
-        end
-
-        function v = get.patterns_(obj)
-            v = obj.attribute('patterns_');
-        end
-
-        function v = get.mean_(obj)
-            v = obj.attribute('mean_');
-        end
-
-        function v = get.std_(obj)
-            v = obj.attribute('std_');
-        end
-
-        function v = get.eigenvalues_(obj)
-            v = obj.attribute('eigenvalues_');
-        end
-
-        function v = get.rank_(obj)
-            v = obj.attribute('rank_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
+        function v = get.filters_(obj), v = obj.attribute('filters_'); end
+        function v = get.patterns_(obj), v = obj.attribute('patterns_'); end
+        function v = get.mean_(obj), v = obj.attribute('mean_'); end
+        function v = get.std_(obj), v = obj.attribute('std_'); end
+        function v = get.eigenvalues_(obj), v = obj.attribute('eigenvalues_'); end
+        function v = get.rank_(obj), v = obj.attribute('rank_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
     end
 end

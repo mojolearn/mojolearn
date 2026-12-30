@@ -32,25 +32,11 @@ classdef BernoulliRBM < mojolearn.Model
             obj@mojolearn.Model('BernoulliRBM', varargin{:});
         end
 
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.intercept_hidden_(obj)
-            v = obj.attribute('intercept_hidden_');
-        end
-
-        function v = get.intercept_visible_(obj)
-            v = obj.attribute('intercept_visible_');
-        end
-
-        function v = get.h_samples_(obj)
-            v = obj.attribute('h_samples_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.intercept_hidden_(obj), v = obj.attribute('intercept_hidden_'); end
+        function v = get.intercept_visible_(obj), v = obj.attribute('intercept_visible_'); end
+        function v = get.h_samples_(obj), v = obj.attribute('h_samples_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = gibbs(obj, varargin)
             %GIBBS  The Python method gibbs. One Gibbs sampling step: draw the hidden units given the rows of X, then the visible ones given those. Returns the new visible rows, a boolean array of shape (n_samples, n_features); give them to gibbs again to run the chain on. Each call draws anew, in a fixed sequence for a given random_state. Raises NotFittedError before fit.

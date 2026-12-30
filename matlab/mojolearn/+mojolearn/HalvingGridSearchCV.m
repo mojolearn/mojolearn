@@ -54,81 +54,25 @@ classdef HalvingGridSearchCV < mojolearn.Model
             obj@mojolearn.Model('HalvingGridSearchCV', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.cv_results_(obj)
-            v = obj.attribute('cv_results_');
-        end
-
-        function v = get.best_params_(obj)
-            v = obj.attribute('best_params_');
-        end
-
-        function v = get.best_index_(obj)
-            v = obj.attribute('best_index_');
-        end
-
-        function v = get.best_score_(obj)
-            v = obj.attribute('best_score_');
-        end
-
-        function v = get.best_estimator_(obj)
-            v = obj.attribute('best_estimator_');
-        end
-
-        function v = get.n_splits_(obj)
-            v = obj.attribute('n_splits_');
-        end
-
-        function v = get.multimetric_(obj)
-            v = obj.attribute('multimetric_');
-        end
-
-        function v = get.refit_time_(obj)
-            v = obj.attribute('refit_time_');
-        end
-
-        function v = get.scorer_(obj)
-            v = obj.attribute('scorer_');
-        end
-
-        function v = get.n_resources_(obj)
-            v = obj.attribute('n_resources_');
-        end
-
-        function v = get.n_candidates_(obj)
-            v = obj.attribute('n_candidates_');
-        end
-
-        function v = get.n_remaining_candidates_(obj)
-            v = obj.attribute('n_remaining_candidates_');
-        end
-
-        function v = get.max_resources_(obj)
-            v = obj.attribute('max_resources_');
-        end
-
-        function v = get.min_resources_(obj)
-            v = obj.attribute('min_resources_');
-        end
-
-        function v = get.n_possible_iterations_(obj)
-            v = obj.attribute('n_possible_iterations_');
-        end
-
-        function v = get.n_required_iterations_(obj)
-            v = obj.attribute('n_required_iterations_');
-        end
-
-        function v = get.n_iterations_(obj)
-            v = obj.attribute('n_iterations_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.cv_results_(obj), v = obj.attribute('cv_results_'); end
+        function v = get.best_params_(obj), v = obj.attribute('best_params_'); end
+        function v = get.best_index_(obj), v = obj.attribute('best_index_'); end
+        function v = get.best_score_(obj), v = obj.attribute('best_score_'); end
+        function v = get.best_estimator_(obj), v = obj.attribute('best_estimator_'); end
+        function v = get.n_splits_(obj), v = obj.attribute('n_splits_'); end
+        function v = get.multimetric_(obj), v = obj.attribute('multimetric_'); end
+        function v = get.refit_time_(obj), v = obj.attribute('refit_time_'); end
+        function v = get.scorer_(obj), v = obj.attribute('scorer_'); end
+        function v = get.n_resources_(obj), v = obj.attribute('n_resources_'); end
+        function v = get.n_candidates_(obj), v = obj.attribute('n_candidates_'); end
+        function v = get.n_remaining_candidates_(obj), v = obj.attribute('n_remaining_candidates_'); end
+        function v = get.max_resources_(obj), v = obj.attribute('max_resources_'); end
+        function v = get.min_resources_(obj), v = obj.attribute('min_resources_'); end
+        function v = get.n_possible_iterations_(obj), v = obj.attribute('n_possible_iterations_'); end
+        function v = get.n_required_iterations_(obj), v = obj.attribute('n_required_iterations_'); end
+        function v = get.n_iterations_(obj), v = obj.attribute('n_iterations_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba. The natural log of best_estimator_'s predict_proba(X), one column per class in the order of classes_. Needs refit and an estimator that has predict_proba.

@@ -25,21 +25,10 @@ classdef ConstantWithWarmupLR < mojolearn.Model
             obj@mojolearn.Model('ConstantWithWarmupLR', varargin{:});
         end
 
-        function v = get.last_epoch(obj)
-            v = obj.attribute('last_epoch');
-        end
-
-        function v = get.base_lrs(obj)
-            v = obj.attribute('base_lrs');
-        end
-
-        function v = get.optimizer(obj)
-            v = obj.attribute('optimizer');
-        end
-
-        function v = get.warmup_steps(obj)
-            v = obj.attribute('warmup_steps');
-        end
+        function v = get.last_epoch(obj), v = obj.attribute('last_epoch'); end
+        function v = get.base_lrs(obj), v = obj.attribute('base_lrs'); end
+        function v = get.optimizer(obj), v = obj.attribute('optimizer'); end
+        function v = get.warmup_steps(obj), v = obj.attribute('warmup_steps'); end
 
         function varargout = step(obj, varargin)
             %STEP  The Python method step (keywords: epoch). Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Call it after the optimizer's step. Returns None.

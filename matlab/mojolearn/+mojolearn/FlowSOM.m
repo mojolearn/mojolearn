@@ -52,52 +52,17 @@ classdef FlowSOM < mojolearn.Model
             obj@mojolearn.Model('FlowSOM', varargin{:});
         end
 
-        function v = get.codes_(obj)
-            v = obj.attribute('codes_');
-        end
-
-        function v = get.cluster_labels_(obj)
-            v = obj.attribute('cluster_labels_');
-        end
-
-        function v = get.distances_(obj)
-            v = obj.attribute('distances_');
-        end
-
-        function v = get.metaclustering_(obj)
-            v = obj.attribute('metaclustering_');
-        end
-
-        function v = get.metacluster_labels_(obj)
-            v = obj.attribute('metacluster_labels_');
-        end
-
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.consensus_matrix_(obj)
-            v = obj.attribute('consensus_matrix_');
-        end
-
-        function v = get.mst_edges_(obj)
-            v = obj.attribute('mst_edges_');
-        end
-
-        function v = get.mst_lengths_(obj)
-            v = obj.attribute('mst_lengths_');
-        end
-
-        function v = get.radius_(obj)
-            v = obj.attribute('radius_');
-        end
-
-        function v = get.n_clusters_(obj)
-            v = obj.attribute('n_clusters_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.codes_(obj), v = obj.attribute('codes_'); end
+        function v = get.cluster_labels_(obj), v = obj.attribute('cluster_labels_'); end
+        function v = get.distances_(obj), v = obj.attribute('distances_'); end
+        function v = get.metaclustering_(obj), v = obj.attribute('metaclustering_'); end
+        function v = get.metacluster_labels_(obj), v = obj.attribute('metacluster_labels_'); end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.consensus_matrix_(obj), v = obj.attribute('consensus_matrix_'); end
+        function v = get.mst_edges_(obj), v = obj.attribute('mst_edges_'); end
+        function v = get.mst_lengths_(obj), v = obj.attribute('mst_lengths_'); end
+        function v = get.radius_(obj), v = obj.attribute('radius_'); end
+        function v = get.n_clusters_(obj), v = obj.attribute('n_clusters_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

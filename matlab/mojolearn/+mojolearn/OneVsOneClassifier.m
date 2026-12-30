@@ -28,25 +28,11 @@ classdef OneVsOneClassifier < mojolearn.Model
             obj@mojolearn.Model('OneVsOneClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_classes_(obj)
-            v = obj.attribute('n_classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.pairwise_indices_(obj)
-            v = obj.attribute('pairwise_indices_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_classes_(obj), v = obj.attribute('n_classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.pairwise_indices_(obj), v = obj.attribute('pairwise_indices_'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function. Each class's votes from the pair classifiers plus their summed confidences scaled into (-1/3, 1/3) (scikit-learn's _ovr_decision_function; a confidence is a pair classifier's decision value, or its probability of the second class). Returns float64 of shape (n_samples, n_classes); with two classes the second class's column, of length n_samples. The confidences are float32 words widened (scikit-learn's are the estimators' float64).

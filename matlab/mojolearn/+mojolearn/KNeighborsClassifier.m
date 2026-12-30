@@ -44,53 +44,18 @@ classdef KNeighborsClassifier < mojolearn.Model
             obj@mojolearn.Model('KNeighborsClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_samples_fit_(obj)
-            v = obj.attribute('n_samples_fit_');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.n_fit_X(obj)
-            v = obj.attribute('_fit_X');
-        end
-
-        function v = get.n_y(obj)
-            v = obj.attribute('_y');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.used_query_tile_(obj)
-            v = obj.attribute('used_query_tile_');
-        end
-
-        function v = get.effective_metric_(obj)
-            v = obj.attribute('effective_metric_');
-        end
-
-        function v = get.effective_metric_params_(obj)
-            v = obj.attribute('effective_metric_params_');
-        end
-
-        function v = get.n_candidate_distances_(obj)
-            v = obj.attribute('n_candidate_distances_');
-        end
-
-        function v = get.outputs_2d_(obj)
-            v = obj.attribute('outputs_2d_');
-        end
-
-        function v = get.n_classes_per_output_(obj)
-            v = obj.attribute('n_classes_per_output_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_samples_fit_(obj), v = obj.attribute('n_samples_fit_'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.n_fit_X(obj), v = obj.attribute('_fit_X'); end
+        function v = get.n_y(obj), v = obj.attribute('_y'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.used_query_tile_(obj), v = obj.attribute('used_query_tile_'); end
+        function v = get.effective_metric_(obj), v = obj.attribute('effective_metric_'); end
+        function v = get.effective_metric_params_(obj), v = obj.attribute('effective_metric_params_'); end
+        function v = get.n_candidate_distances_(obj), v = obj.attribute('n_candidate_distances_'); end
+        function v = get.outputs_2d_(obj), v = obj.attribute('outputs_2d_'); end
+        function v = get.n_classes_per_output_(obj), v = obj.attribute('n_classes_per_output_'); end
 
         function varargout = kneighbors(obj, varargin)
             %KNEIGHBORS  The Python method kneighbors (keywords: n_neighbors, return_distance). Find the `n_neighbors` nearest fitted rows of each row of `X` under the estimator's metric. Returns `(distances, indices)`, each of shape (n_queries, n_neighbors) with the nearest first: float32 distances and int64 row indices into the fitted data; with `return_distance=False` only `indices`. A query row equal to a fitted row finds that row as its own nearest neighbor; `X` None queries the fitted rows, each row left out of its own neighbors. Raises before fit and when `n_neighbors` is not between 1 and the number of fitted rows (below it when `X` is None).

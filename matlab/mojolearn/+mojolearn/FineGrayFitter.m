@@ -53,121 +53,35 @@ classdef FineGrayFitter < mojolearn.Model
             obj@mojolearn.Model('FineGrayFitter', varargin{:});
         end
 
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.hazard_ratios_(obj)
-            v = obj.attribute('hazard_ratios_');
-        end
-
-        function v = get.standard_errors_(obj)
-            v = obj.attribute('standard_errors_');
-        end
-
-        function v = get.variance_matrix_(obj)
-            v = obj.attribute('variance_matrix_');
-        end
-
-        function v = get.confidence_intervals_(obj)
-            v = obj.attribute('confidence_intervals_');
-        end
-
-        function v = get.summary(obj)
-            v = obj.attribute('summary');
-        end
-
-        function v = get.baseline_timeline_(obj)
-            v = obj.attribute('baseline_timeline_');
-        end
-
-        function v = get.baseline_hazard_(obj)
-            v = obj.attribute('baseline_hazard_');
-        end
-
-        function v = get.baseline_cumulative_hazard_(obj)
-            v = obj.attribute('baseline_cumulative_hazard_');
-        end
-
-        function v = get.baseline_survival_(obj)
-            v = obj.attribute('baseline_survival_');
-        end
-
-        function v = get.timeline_(obj)
-            v = obj.attribute('timeline_');
-        end
-
-        function v = get.strata_(obj)
-            v = obj.attribute('strata_');
-        end
-
-        function v = get.norm_mean_(obj)
-            v = obj.attribute('norm_mean_');
-        end
-
-        function v = get.norm_std_(obj)
-            v = obj.attribute('norm_std_');
-        end
-
-        function v = get.score_(obj)
-            v = obj.attribute('score_');
-        end
-
-        function v = get.causes_(obj)
-            v = obj.attribute('causes_');
-        end
-
-        function v = get.log_likelihood_(obj)
-            v = obj.attribute('log_likelihood_');
-        end
-
-        function v = get.log_likelihood_null_(obj)
-            v = obj.attribute('log_likelihood_null_');
-        end
-
-        function v = get.AIC_partial_(obj)
-            v = obj.attribute('AIC_partial_');
-        end
-
-        function v = get.iterations_(obj)
-            v = obj.attribute('iterations_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
-
-        function v = get.n_samples_(obj)
-            v = obj.attribute('n_samples_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_events_(obj)
-            v = obj.attribute('n_events_');
-        end
-
-        function v = get.alpha_(obj)
-            v = obj.attribute('alpha_');
-        end
-
-        function v = get.robust_(obj)
-            v = obj.attribute('robust_');
-        end
-
-        function v = get.n_rows_(obj)
-            v = obj.attribute('n_rows_');
-        end
-
-        function v = get.event_of_interest_(obj)
-            v = obj.attribute('event_of_interest_');
-        end
-
-        function v = get.censoring_jumps_(obj)
-            v = obj.attribute('censoring_jumps_');
-        end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.hazard_ratios_(obj), v = obj.attribute('hazard_ratios_'); end
+        function v = get.standard_errors_(obj), v = obj.attribute('standard_errors_'); end
+        function v = get.variance_matrix_(obj), v = obj.attribute('variance_matrix_'); end
+        function v = get.confidence_intervals_(obj), v = obj.attribute('confidence_intervals_'); end
+        function v = get.summary(obj), v = obj.attribute('summary'); end
+        function v = get.baseline_timeline_(obj), v = obj.attribute('baseline_timeline_'); end
+        function v = get.baseline_hazard_(obj), v = obj.attribute('baseline_hazard_'); end
+        function v = get.baseline_cumulative_hazard_(obj), v = obj.attribute('baseline_cumulative_hazard_'); end
+        function v = get.baseline_survival_(obj), v = obj.attribute('baseline_survival_'); end
+        function v = get.timeline_(obj), v = obj.attribute('timeline_'); end
+        function v = get.strata_(obj), v = obj.attribute('strata_'); end
+        function v = get.norm_mean_(obj), v = obj.attribute('norm_mean_'); end
+        function v = get.norm_std_(obj), v = obj.attribute('norm_std_'); end
+        function v = get.score_(obj), v = obj.attribute('score_'); end
+        function v = get.causes_(obj), v = obj.attribute('causes_'); end
+        function v = get.log_likelihood_(obj), v = obj.attribute('log_likelihood_'); end
+        function v = get.log_likelihood_null_(obj), v = obj.attribute('log_likelihood_null_'); end
+        function v = get.AIC_partial_(obj), v = obj.attribute('AIC_partial_'); end
+        function v = get.iterations_(obj), v = obj.attribute('iterations_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
+        function v = get.n_samples_(obj), v = obj.attribute('n_samples_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_events_(obj), v = obj.attribute('n_events_'); end
+        function v = get.alpha_(obj), v = obj.attribute('alpha_'); end
+        function v = get.robust_(obj), v = obj.attribute('robust_'); end
+        function v = get.n_rows_(obj), v = obj.attribute('n_rows_'); end
+        function v = get.event_of_interest_(obj), v = obj.attribute('event_of_interest_'); end
+        function v = get.censoring_jumps_(obj), v = obj.attribute('censoring_jumps_'); end
 
         function varargout = predict_cumulative_incidence(obj, varargin)
             %PREDICT_CUMULATIVE_INCIDENCE  The Python method predict_cumulative_incidence (keywords: times). Each row's cumulative incidence: the probability of an event of the cause by each of `times`, with the competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when CauseSpecificCoxFitter reads every cause (`event_of_interest` None) the result is (n_causes, n_times, n_rows), causes in causes_ order. Raises before fit.

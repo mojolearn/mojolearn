@@ -33,33 +33,13 @@ classdef AdaBoostRegressor < mojolearn.Model
             obj@mojolearn.Model('AdaBoostRegressor', varargin{:});
         end
 
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.estimator_weights_(obj)
-            v = obj.attribute('estimator_weights_');
-        end
-
-        function v = get.estimator_errors_(obj)
-            v = obj.attribute('estimator_errors_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.feature_importances_(obj)
-            v = obj.attribute('feature_importances_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.estimator_weights_(obj), v = obj.attribute('estimator_weights_'); end
+        function v = get.estimator_errors_(obj), v = obj.attribute('estimator_errors_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.feature_importances_(obj), v = obj.attribute('feature_importances_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
 
         function varargout = staged_predict(obj, varargin)
             %STAGED_PREDICT  The Python method staged_predict. The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises NotFittedError before fit.

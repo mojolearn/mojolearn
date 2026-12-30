@@ -43,41 +43,15 @@ classdef KMeans < mojolearn.Model
             obj@mojolearn.Model('KMeans', varargin{:});
         end
 
-        function v = get.cluster_centers_(obj)
-            v = obj.attribute('cluster_centers_');
-        end
-
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.inertia_(obj)
-            v = obj.attribute('inertia_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.fit_loop_(obj)
-            v = obj.attribute('fit_loop_');
-        end
-
-        function v = get.sum_scale_(obj)
-            v = obj.attribute('sum_scale_');
-        end
-
-        function v = get.weight_scale_(obj)
-            v = obj.attribute('weight_scale_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.cluster_centers_(obj), v = obj.attribute('cluster_centers_'); end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.inertia_(obj), v = obj.attribute('inertia_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.fit_loop_(obj), v = obj.attribute('fit_loop_'); end
+        function v = get.sum_scale_(obj), v = obj.attribute('sum_scale_'); end
+        function v = get.weight_scale_(obj), v = obj.attribute('weight_scale_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the columns transform returns: 'kmeans0', 'kmeans1', and so on, one per cluster centre, as an array of str. input_features is checked against the fitted features and otherwise unused. Raises an error before fit.

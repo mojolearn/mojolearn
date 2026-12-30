@@ -33,24 +33,10 @@ classdef Leiden < mojolearn.Model
             obj@mojolearn.Model('Leiden', varargin{:});
         end
 
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.n_communities_(obj)
-            v = obj.attribute('n_communities_');
-        end
-
-        function v = get.quality_(obj)
-            v = obj.attribute('quality_');
-        end
-
-        function v = get.history_(obj)
-            v = obj.attribute('history_');
-        end
-
-        function v = get.n_iterations_(obj)
-            v = obj.attribute('n_iterations_');
-        end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.n_communities_(obj), v = obj.attribute('n_communities_'); end
+        function v = get.quality_(obj), v = obj.attribute('quality_'); end
+        function v = get.history_(obj), v = obj.attribute('history_'); end
+        function v = get.n_iterations_(obj), v = obj.attribute('n_iterations_'); end
     end
 end

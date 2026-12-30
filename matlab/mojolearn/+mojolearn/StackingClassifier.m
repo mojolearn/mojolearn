@@ -37,41 +37,15 @@ classdef StackingClassifier < mojolearn.Model
             obj@mojolearn.Model('StackingClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.estimators_(obj)
-            v = obj.attribute('estimators_');
-        end
-
-        function v = get.named_estimators(obj)
-            v = obj.attribute('named_estimators');
-        end
-
-        function v = get.named_estimators_(obj)
-            v = obj.attribute('named_estimators_');
-        end
-
-        function v = get.final_estimator_(obj)
-            v = obj.attribute('final_estimator_');
-        end
-
-        function v = get.stack_method_(obj)
-            v = obj.attribute('stack_method_');
-        end
-
-        function v = get.execution_(obj)
-            v = obj.attribute('execution_');
-        end
-
-        function v = get.n_vote_form(obj)
-            v = obj.attribute('_vote_form');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.estimators_(obj), v = obj.attribute('estimators_'); end
+        function v = get.named_estimators(obj), v = obj.attribute('named_estimators'); end
+        function v = get.named_estimators_(obj), v = obj.attribute('named_estimators_'); end
+        function v = get.final_estimator_(obj), v = obj.attribute('final_estimator_'); end
+        function v = get.stack_method_(obj), v = obj.attribute('stack_method_'); end
+        function v = get.execution_(obj), v = obj.attribute('execution_'); end
+        function v = get.n_vote_form(obj), v = obj.attribute('_vote_form'); end
 
         function varargout = decision_function(obj, varargin)
             %DECISION_FUNCTION  The Python method decision_function. The final estimator's decision_function for each row of X, read from the meta features: one value per row for two classes, else one column per class (or per pair of classes) as the final estimator gives them, in its dtype. The final estimator must have decision_function. Raises NotFittedError before fit.

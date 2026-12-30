@@ -34,33 +34,13 @@ classdef SelfTrainingClassifier < mojolearn.Model
             obj@mojolearn.Model('SelfTrainingClassifier', varargin{:});
         end
 
-        function v = get.classes_(obj)
-            v = obj.attribute('classes_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.estimator_(obj)
-            v = obj.attribute('estimator_');
-        end
-
-        function v = get.transduction_(obj)
-            v = obj.attribute('transduction_');
-        end
-
-        function v = get.labeled_iter_(obj)
-            v = obj.attribute('labeled_iter_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.termination_condition_(obj)
-            v = obj.attribute('termination_condition_');
-        end
+        function v = get.classes_(obj), v = obj.attribute('classes_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.estimator_(obj), v = obj.attribute('estimator_'); end
+        function v = get.transduction_(obj), v = obj.attribute('transduction_'); end
+        function v = get.labeled_iter_(obj), v = obj.attribute('labeled_iter_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.termination_condition_(obj), v = obj.attribute('termination_condition_'); end
 
         function varargout = predict_log_proba(obj, varargin)
             %PREDICT_LOG_PROBA  The Python method predict_log_proba. The natural log of predict_proba(X).

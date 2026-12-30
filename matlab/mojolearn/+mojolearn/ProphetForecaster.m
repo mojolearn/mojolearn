@@ -43,45 +43,16 @@ classdef ProphetForecaster < mojolearn.Model
             obj@mojolearn.Model('ProphetForecaster', varargin{:});
         end
 
-        function v = get.seasonalities(obj)
-            v = obj.attribute('seasonalities');
-        end
-
-        function v = get.changepoints_t_(obj)
-            v = obj.attribute('changepoints_t_');
-        end
-
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.objective_(obj)
-            v = obj.attribute('objective_');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.trend_(obj)
-            v = obj.attribute('trend_');
-        end
-
-        function v = get.info_(obj)
-            v = obj.attribute('info_');
-        end
-
-        function v = get.y_scale_(obj)
-            v = obj.attribute('y_scale_');
-        end
-
-        function v = get.start_(obj)
-            v = obj.attribute('start_');
-        end
-
-        function v = get.t_scale_(obj)
-            v = obj.attribute('t_scale_');
-        end
+        function v = get.seasonalities(obj), v = obj.attribute('seasonalities'); end
+        function v = get.changepoints_t_(obj), v = obj.attribute('changepoints_t_'); end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.objective_(obj), v = obj.attribute('objective_'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.trend_(obj), v = obj.attribute('trend_'); end
+        function v = get.info_(obj), v = obj.attribute('info_'); end
+        function v = get.y_scale_(obj), v = obj.attribute('y_scale_'); end
+        function v = get.start_(obj), v = obj.attribute('start_'); end
+        function v = get.t_scale_(obj), v = obj.attribute('t_scale_'); end
 
         function varargout = add_seasonality(obj, varargin)
             %ADD_SEASONALITY  The Python method add_seasonality (keywords: name, period, fourier_order, prior_scale). Add a Fourier seasonality to the model, or replace the one of the same name: period in days (greater than 0), fourier_order terms (at least 1) and prior_scale (None: seasonality_prior_scale). Returns the estimator. Call it before fit: after a fit, the next predict refuses the changed model until it is fitted again.

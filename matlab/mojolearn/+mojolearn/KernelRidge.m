@@ -32,24 +32,10 @@ classdef KernelRidge < mojolearn.Model
             obj@mojolearn.Model('KernelRidge', varargin{:});
         end
 
-        function v = get.dual_coef_(obj)
-            v = obj.attribute('dual_coef_');
-        end
-
-        function v = get.X_fit_(obj)
-            v = obj.attribute('X_fit_');
-        end
-
-        function v = get.info_(obj)
-            v = obj.attribute('info_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.n_targets_(obj)
-            v = obj.attribute('n_targets_');
-        end
+        function v = get.dual_coef_(obj), v = obj.attribute('dual_coef_'); end
+        function v = get.X_fit_(obj), v = obj.attribute('X_fit_'); end
+        function v = get.info_(obj), v = obj.attribute('info_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.n_targets_(obj), v = obj.attribute('n_targets_'); end
     end
 end

@@ -36,33 +36,13 @@ classdef TruncatedSVD < mojolearn.Model
             obj@mojolearn.Model('TruncatedSVD', varargin{:});
         end
 
-        function v = get.input_copied_(obj)
-            v = obj.attribute('input_copied_');
-        end
-
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.explained_variance_(obj)
-            v = obj.attribute('explained_variance_');
-        end
-
-        function v = get.explained_variance_ratio_(obj)
-            v = obj.attribute('explained_variance_ratio_');
-        end
-
-        function v = get.singular_values_(obj)
-            v = obj.attribute('singular_values_');
-        end
-
-        function v = get.n_components_(obj)
-            v = obj.attribute('n_components_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.input_copied_(obj), v = obj.attribute('input_copied_'); end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.explained_variance_(obj), v = obj.attribute('explained_variance_'); end
+        function v = get.explained_variance_ratio_(obj), v = obj.attribute('explained_variance_ratio_'); end
+        function v = get.singular_values_(obj), v = obj.attribute('singular_values_'); end
+        function v = get.n_components_(obj), v = obj.attribute('n_components_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = get_feature_names_out(obj, varargin)
             %GET_FEATURE_NAMES_OUT  The Python method get_feature_names_out (keywords: input_features). The names of the output columns of transform: the class name in lower case followed by the column number from 0, one per row of components_ (pca0, pca1, ... for PCA). input_features is checked against the fitted features and not used. Returns an array of str. Raises NotFittedError before fit.

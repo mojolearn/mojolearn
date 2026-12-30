@@ -42,60 +42,19 @@ classdef Scrublet < mojolearn.Model
             obj@mojolearn.Model('Scrublet', varargin{:});
         end
 
-        function v = get.numeric_mode_(obj)
-            v = obj.attribute('numeric_mode_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.threshold_(obj)
-            v = obj.attribute('threshold_');
-        end
-
-        function v = get.detected_doublet_rate_(obj)
-            v = obj.attribute('detected_doublet_rate_');
-        end
-
-        function v = get.detectable_doublet_fraction_(obj)
-            v = obj.attribute('detectable_doublet_fraction_');
-        end
-
-        function v = get.overall_doublet_rate_(obj)
-            v = obj.attribute('overall_doublet_rate_');
-        end
-
-        function v = get.n_neighbors_(obj)
-            v = obj.attribute('n_neighbors_');
-        end
-
-        function v = get.doublet_scores_(obj)
-            v = obj.attribute('doublet_scores_');
-        end
-
-        function v = get.doublet_errors_(obj)
-            v = obj.attribute('doublet_errors_');
-        end
-
-        function v = get.doublet_scores_sim_(obj)
-            v = obj.attribute('doublet_scores_sim_');
-        end
-
-        function v = get.doublet_errors_sim_(obj)
-            v = obj.attribute('doublet_errors_sim_');
-        end
-
-        function v = get.z_scores_(obj)
-            v = obj.attribute('z_scores_');
-        end
-
-        function v = get.doublet_parents_(obj)
-            v = obj.attribute('doublet_parents_');
-        end
-
-        function v = get.predicted_doublets_(obj)
-            v = obj.attribute('predicted_doublets_');
-        end
+        function v = get.numeric_mode_(obj), v = obj.attribute('numeric_mode_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.threshold_(obj), v = obj.attribute('threshold_'); end
+        function v = get.detected_doublet_rate_(obj), v = obj.attribute('detected_doublet_rate_'); end
+        function v = get.detectable_doublet_fraction_(obj), v = obj.attribute('detectable_doublet_fraction_'); end
+        function v = get.overall_doublet_rate_(obj), v = obj.attribute('overall_doublet_rate_'); end
+        function v = get.n_neighbors_(obj), v = obj.attribute('n_neighbors_'); end
+        function v = get.doublet_scores_(obj), v = obj.attribute('doublet_scores_'); end
+        function v = get.doublet_errors_(obj), v = obj.attribute('doublet_errors_'); end
+        function v = get.doublet_scores_sim_(obj), v = obj.attribute('doublet_scores_sim_'); end
+        function v = get.doublet_errors_sim_(obj), v = obj.attribute('doublet_errors_sim_'); end
+        function v = get.z_scores_(obj), v = obj.attribute('z_scores_'); end
+        function v = get.doublet_parents_(obj), v = obj.attribute('doublet_parents_'); end
+        function v = get.predicted_doublets_(obj), v = obj.attribute('predicted_doublets_'); end
     end
 end

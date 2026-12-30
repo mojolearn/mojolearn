@@ -46,48 +46,16 @@ classdef SpectralClustering < mojolearn.Model
             obj@mojolearn.Model('SpectralClustering', varargin{:});
         end
 
-        function v = get.labels_(obj)
-            v = obj.attribute('labels_');
-        end
-
-        function v = get.embedding_(obj)
-            v = obj.attribute('embedding_');
-        end
-
-        function v = get.n_fit_X(obj)
-            v = obj.attribute('_fit_X');
-        end
-
-        function v = get.eigenvalues_(obj)
-            v = obj.attribute('eigenvalues_');
-        end
-
-        function v = get.eigenvectors_(obj)
-            v = obj.attribute('eigenvectors_');
-        end
-
-        function v = get.degrees_(obj)
-            v = obj.attribute('degrees_');
-        end
-
-        function v = get.centroids_(obj)
-            v = obj.attribute('centroids_');
-        end
-
-        function v = get.n_components_(obj)
-            v = obj.attribute('n_components_');
-        end
-
-        function v = get.n_iter_assign_(obj)
-            v = obj.attribute('n_iter_assign_');
-        end
-
-        function v = get.affinity_matrix_(obj)
-            v = obj.attribute('affinity_matrix_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.labels_(obj), v = obj.attribute('labels_'); end
+        function v = get.embedding_(obj), v = obj.attribute('embedding_'); end
+        function v = get.n_fit_X(obj), v = obj.attribute('_fit_X'); end
+        function v = get.eigenvalues_(obj), v = obj.attribute('eigenvalues_'); end
+        function v = get.eigenvectors_(obj), v = obj.attribute('eigenvectors_'); end
+        function v = get.degrees_(obj), v = obj.attribute('degrees_'); end
+        function v = get.centroids_(obj), v = obj.attribute('centroids_'); end
+        function v = get.n_components_(obj), v = obj.attribute('n_components_'); end
+        function v = get.n_iter_assign_(obj), v = obj.attribute('n_iter_assign_'); end
+        function v = get.affinity_matrix_(obj), v = obj.attribute('affinity_matrix_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
     end
 end

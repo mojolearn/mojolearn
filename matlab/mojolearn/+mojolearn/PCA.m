@@ -41,45 +41,16 @@ classdef PCA < mojolearn.Model
             obj@mojolearn.Model('PCA', varargin{:});
         end
 
-        function v = get.input_copied_(obj)
-            v = obj.attribute('input_copied_');
-        end
-
-        function v = get.components_(obj)
-            v = obj.attribute('components_');
-        end
-
-        function v = get.mean_(obj)
-            v = obj.attribute('mean_');
-        end
-
-        function v = get.explained_variance_(obj)
-            v = obj.attribute('explained_variance_');
-        end
-
-        function v = get.explained_variance_ratio_(obj)
-            v = obj.attribute('explained_variance_ratio_');
-        end
-
-        function v = get.singular_values_(obj)
-            v = obj.attribute('singular_values_');
-        end
-
-        function v = get.noise_variance_(obj)
-            v = obj.attribute('noise_variance_');
-        end
-
-        function v = get.n_components_(obj)
-            v = obj.attribute('n_components_');
-        end
-
-        function v = get.n_samples_(obj)
-            v = obj.attribute('n_samples_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
+        function v = get.input_copied_(obj), v = obj.attribute('input_copied_'); end
+        function v = get.components_(obj), v = obj.attribute('components_'); end
+        function v = get.mean_(obj), v = obj.attribute('mean_'); end
+        function v = get.explained_variance_(obj), v = obj.attribute('explained_variance_'); end
+        function v = get.explained_variance_ratio_(obj), v = obj.attribute('explained_variance_ratio_'); end
+        function v = get.singular_values_(obj), v = obj.attribute('singular_values_'); end
+        function v = get.noise_variance_(obj), v = obj.attribute('noise_variance_'); end
+        function v = get.n_components_(obj), v = obj.attribute('n_components_'); end
+        function v = get.n_samples_(obj), v = obj.attribute('n_samples_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
 
         function varargout = score_samples(obj, varargin)
             %SCORE_SAMPLES  The Python method score_samples. The log-likelihood of each row of X under the probabilistic PCA model (a Gaussian with mean mean_ and covariance get_covariance()). Returns a float32 array of shape (n_samples,). Raises NotFittedError before fit.

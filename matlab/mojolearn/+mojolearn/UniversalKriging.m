@@ -52,45 +52,16 @@ classdef UniversalKriging < mojolearn.Model
             obj@mojolearn.Model('UniversalKriging', varargin{:});
         end
 
-        function v = get.lags(obj)
-            v = obj.attribute('lags');
-        end
-
-        function v = get.semivariance(obj)
-            v = obj.attribute('semivariance');
-        end
-
-        function v = get.variogram_model_parameters(obj)
-            v = obj.attribute('variogram_model_parameters');
-        end
-
-        function v = get.XCENTER(obj)
-            v = obj.attribute('XCENTER');
-        end
-
-        function v = get.YCENTER(obj)
-            v = obj.attribute('YCENTER');
-        end
-
-        function v = get.X_ADJUSTED(obj)
-            v = obj.attribute('X_ADJUSTED');
-        end
-
-        function v = get.Y_ADJUSTED(obj)
-            v = obj.attribute('Y_ADJUSTED');
-        end
-
-        function v = get.Z(obj)
-            v = obj.attribute('Z');
-        end
-
-        function v = get.n_iter_(obj)
-            v = obj.attribute('n_iter_');
-        end
-
-        function v = get.converged_(obj)
-            v = obj.attribute('converged_');
-        end
+        function v = get.lags(obj), v = obj.attribute('lags'); end
+        function v = get.semivariance(obj), v = obj.attribute('semivariance'); end
+        function v = get.variogram_model_parameters(obj), v = obj.attribute('variogram_model_parameters'); end
+        function v = get.XCENTER(obj), v = obj.attribute('XCENTER'); end
+        function v = get.YCENTER(obj), v = obj.attribute('YCENTER'); end
+        function v = get.X_ADJUSTED(obj), v = obj.attribute('X_ADJUSTED'); end
+        function v = get.Y_ADJUSTED(obj), v = obj.attribute('Y_ADJUSTED'); end
+        function v = get.Z(obj), v = obj.attribute('Z'); end
+        function v = get.n_iter_(obj), v = obj.attribute('n_iter_'); end
+        function v = get.converged_(obj), v = obj.attribute('converged_'); end
 
         function varargout = execute(obj, varargin)
             %EXECUTE  The Python method execute (keywords: style, xpoints, ypoints, backend, specified_drift_arrays, mask). Krige the target points with the drift terms and return (zvalues, sigmasq), the estimates and the kriging variances, both float32. With style 'grid' the targets are every (x, y) pair of the two axes, in a result of shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result each. A model built with specified drifts needs specified_drift_arrays, one row of values at the targets per specified drift. Every target is kriged from all data points (there is no moving window here). Style 'masked' is the grid without the cells mask leaves out, which hold NaN. Raises ValueError for a non-finite or non-one-dimensional axis, a missing or wrongly sized drift array, or a kriging system that is not positive definite.

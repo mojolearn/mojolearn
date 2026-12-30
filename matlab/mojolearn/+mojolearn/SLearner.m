@@ -27,21 +27,10 @@ classdef SLearner < mojolearn.Model
             obj@mojolearn.Model('SLearner', varargin{:});
         end
 
-        function v = get.models_coef_(obj)
-            v = obj.attribute('models_coef_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.categories_(obj)
-            v = obj.attribute('categories_');
-        end
-
-        function v = get.models_(obj)
-            v = obj.attribute('models_');
-        end
+        function v = get.models_coef_(obj), v = obj.attribute('models_coef_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.categories_(obj), v = obj.attribute('categories_'); end
+        function v = get.models_(obj), v = obj.attribute('models_'); end
 
         function varargout = effect(obj, varargin)
             %EFFECT  The Python method effect (keywords: T0, T1). The conditional average treatment effect of each row of X, by the class's rule from the fitted models. X has the fit's n_features columns (an SLearner fitted without X takes none and returns its one effect); T0 and T1 are two of the treatment's values. Returns a float64 vector of n_samples values. Raises NotFittedError before fit and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or of another width.

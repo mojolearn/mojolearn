@@ -53,52 +53,17 @@ classdef DARTRegressor < mojolearn.Model
             obj@mojolearn.Model('DARTRegressor', varargin{:});
         end
 
-        function v = get.n_offsets(obj)
-            v = obj.attribute('_offsets');
-        end
-
-        function v = get.n_colid(obj)
-            v = obj.attribute('_colid');
-        end
-
-        function v = get.n_quesval(obj)
-            v = obj.attribute('_quesval');
-        end
-
-        function v = get.n_left_child(obj)
-            v = obj.attribute('_left_child');
-        end
-
-        function v = get.n_leaves(obj)
-            v = obj.attribute('_leaves');
-        end
-
-        function v = get.n_n_node_samples(obj)
-            v = obj.attribute('_n_node_samples');
-        end
-
-        function v = get.n_values(obj)
-            v = obj.attribute('_values');
-        end
-
-        function v = get.n_members(obj)
-            v = obj.attribute('_members');
-        end
-
-        function v = get.n_tree_coefs(obj)
-            v = obj.attribute('_tree_coefs');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.init_score_(obj)
-            v = obj.attribute('init_score_');
-        end
-
-        function v = get.tree_weights_(obj)
-            v = obj.attribute('tree_weights_');
-        end
+        function v = get.n_offsets(obj), v = obj.attribute('_offsets'); end
+        function v = get.n_colid(obj), v = obj.attribute('_colid'); end
+        function v = get.n_quesval(obj), v = obj.attribute('_quesval'); end
+        function v = get.n_left_child(obj), v = obj.attribute('_left_child'); end
+        function v = get.n_leaves(obj), v = obj.attribute('_leaves'); end
+        function v = get.n_n_node_samples(obj), v = obj.attribute('_n_node_samples'); end
+        function v = get.n_values(obj), v = obj.attribute('_values'); end
+        function v = get.n_members(obj), v = obj.attribute('_members'); end
+        function v = get.n_tree_coefs(obj), v = obj.attribute('_tree_coefs'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.init_score_(obj), v = obj.attribute('init_score_'); end
+        function v = get.tree_weights_(obj), v = obj.attribute('tree_weights_'); end
     end
 end

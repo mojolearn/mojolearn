@@ -24,17 +24,9 @@ classdef RandomStream < mojolearn.Model
             obj@mojolearn.Model('RandomStream', varargin{:});
         end
 
-        function v = get.seed_(obj)
-            v = obj.attribute('seed_');
-        end
-
-        function v = get.stream_(obj)
-            v = obj.attribute('stream_');
-        end
-
-        function v = get.counter_(obj)
-            v = obj.attribute('counter_');
-        end
+        function v = get.seed_(obj), v = obj.attribute('seed_'); end
+        function v = get.stream_(obj), v = obj.attribute('stream_'); end
+        function v = get.counter_(obj), v = obj.attribute('counter_'); end
 
         function varargout = random(obj, varargin)
             %RANDOM  The Python method random (keywords: size, dtype, out). Uniform draws in [0, 1) from the stream, float32 in the shape `size` (one value when None). The stream's call counter advances, so the same seed, stream and sequence of calls give the same values on every device. The draws are float32 (NumPy's default dtype is float64): each is a 24-bit integer times 2**-24.

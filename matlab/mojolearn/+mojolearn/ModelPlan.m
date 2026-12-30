@@ -58,85 +58,26 @@ classdef ModelPlan < mojolearn.Model
             obj@mojolearn.Model('ModelPlan', varargin{:});
         end
 
-        function v = get.kind(obj)
-            v = obj.attribute('kind');
-        end
-
-        function v = get.n_layers(obj)
-            v = obj.attribute('n_layers');
-        end
-
-        function v = get.d_model(obj)
-            v = obj.attribute('d_model');
-        end
-
-        function v = get.n_heads(obj)
-            v = obj.attribute('n_heads');
-        end
-
-        function v = get.n_kv_heads(obj)
-            v = obj.attribute('n_kv_heads');
-        end
-
-        function v = get.head_dim(obj)
-            v = obj.attribute('head_dim');
-        end
-
-        function v = get.intermediate(obj)
-            v = obj.attribute('intermediate');
-        end
-
-        function v = get.vocab_size(obj)
-            v = obj.attribute('vocab_size');
-        end
-
-        function v = get.tie_embeddings(obj)
-            v = obj.attribute('tie_embeddings');
-        end
-
-        function v = get.norm_eps(obj)
-            v = obj.attribute('norm_eps');
-        end
-
-        function v = get.max_position_embeddings(obj)
-            v = obj.attribute('max_position_embeddings');
-        end
-
-        function v = get.embed_name(obj)
-            v = obj.attribute('embed_name');
-        end
-
-        function v = get.norm_name(obj)
-            v = obj.attribute('norm_name');
-        end
-
-        function v = get.head_name(obj)
-            v = obj.attribute('head_name');
-        end
-
-        function v = get.model_type(obj)
-            v = obj.attribute('model_type');
-        end
-
-        function v = get.block_options(obj)
-            v = obj.attribute('block_options');
-        end
-
-        function v = get.block_kwargs(obj)
-            v = obj.attribute('block_kwargs');
-        end
-
-        function v = get.layer_map(obj)
-            v = obj.attribute('layer_map');
-        end
-
-        function v = get.config(obj)
-            v = obj.attribute('config');
-        end
-
-        function v = get.family(obj)
-            v = obj.attribute('family');
-        end
+        function v = get.kind(obj), v = obj.attribute('kind'); end
+        function v = get.n_layers(obj), v = obj.attribute('n_layers'); end
+        function v = get.d_model(obj), v = obj.attribute('d_model'); end
+        function v = get.n_heads(obj), v = obj.attribute('n_heads'); end
+        function v = get.n_kv_heads(obj), v = obj.attribute('n_kv_heads'); end
+        function v = get.head_dim(obj), v = obj.attribute('head_dim'); end
+        function v = get.intermediate(obj), v = obj.attribute('intermediate'); end
+        function v = get.vocab_size(obj), v = obj.attribute('vocab_size'); end
+        function v = get.tie_embeddings(obj), v = obj.attribute('tie_embeddings'); end
+        function v = get.norm_eps(obj), v = obj.attribute('norm_eps'); end
+        function v = get.max_position_embeddings(obj), v = obj.attribute('max_position_embeddings'); end
+        function v = get.embed_name(obj), v = obj.attribute('embed_name'); end
+        function v = get.norm_name(obj), v = obj.attribute('norm_name'); end
+        function v = get.head_name(obj), v = obj.attribute('head_name'); end
+        function v = get.model_type(obj), v = obj.attribute('model_type'); end
+        function v = get.block_options(obj), v = obj.attribute('block_options'); end
+        function v = get.block_kwargs(obj), v = obj.attribute('block_kwargs'); end
+        function v = get.layer_map(obj), v = obj.attribute('layer_map'); end
+        function v = get.config(obj), v = obj.attribute('config'); end
+        function v = get.family(obj), v = obj.attribute('family'); end
 
         function varargout = layer_weights(obj, varargin)
             %LAYER_WEIGHTS  The Python method layer_weights (keywords: i). Where the weights of layer `i` come from: a list of (block key, checkpoint name, row slice or None) records, one per weight of the layer's block, the row slice naming the rows taken from a fused checkpoint tensor (JSON text through the C interface).

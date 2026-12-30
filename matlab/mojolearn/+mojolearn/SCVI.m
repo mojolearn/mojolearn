@@ -58,37 +58,14 @@ classdef SCVI < mojolearn.Model
             obj@mojolearn.Model('SCVI', varargin{:});
         end
 
-        function v = get.params_(obj)
-            v = obj.attribute('params_');
-        end
-
-        function v = get.n_genes_(obj)
-            v = obj.attribute('n_genes_');
-        end
-
-        function v = get.n_batch_(obj)
-            v = obj.attribute('n_batch_');
-        end
-
-        function v = get.n_labels_(obj)
-            v = obj.attribute('n_labels_');
-        end
-
-        function v = get.n_epochs_(obj)
-            v = obj.attribute('n_epochs_');
-        end
-
-        function v = get.n_features_in_(obj)
-            v = obj.attribute('n_features_in_');
-        end
-
-        function v = get.loss_curve_(obj)
-            v = obj.attribute('loss_curve_');
-        end
-
-        function v = get.validation_curve_(obj)
-            v = obj.attribute('validation_curve_');
-        end
+        function v = get.params_(obj), v = obj.attribute('params_'); end
+        function v = get.n_genes_(obj), v = obj.attribute('n_genes_'); end
+        function v = get.n_batch_(obj), v = obj.attribute('n_batch_'); end
+        function v = get.n_labels_(obj), v = obj.attribute('n_labels_'); end
+        function v = get.n_epochs_(obj), v = obj.attribute('n_epochs_'); end
+        function v = get.n_features_in_(obj), v = obj.attribute('n_features_in_'); end
+        function v = get.loss_curve_(obj), v = obj.attribute('loss_curve_'); end
+        function v = get.validation_curve_(obj), v = obj.attribute('validation_curve_'); end
     end
 
     methods (Static)

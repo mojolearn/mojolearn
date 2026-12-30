@@ -37,49 +37,17 @@ classdef VAR < mojolearn.Model
             obj@mojolearn.Model('VAR', varargin{:});
         end
 
-        function v = get.params(obj)
-            v = obj.attribute('params');
-        end
-
-        function v = get.coefs(obj)
-            v = obj.attribute('coefs');
-        end
-
-        function v = get.intercept(obj)
-            v = obj.attribute('intercept');
-        end
-
-        function v = get.sigma_u(obj)
-            v = obj.attribute('sigma_u');
-        end
-
-        function v = get.resid(obj)
-            v = obj.attribute('resid');
-        end
-
-        function v = get.fittedvalues(obj)
-            v = obj.attribute('fittedvalues');
-        end
-
-        function v = get.k_ar(obj)
-            v = obj.attribute('k_ar');
-        end
-
-        function v = get.k_trend(obj)
-            v = obj.attribute('k_trend');
-        end
-
-        function v = get.neqs(obj)
-            v = obj.attribute('neqs');
-        end
-
-        function v = get.nobs(obj)
-            v = obj.attribute('nobs');
-        end
-
-        function v = get.df_resid(obj)
-            v = obj.attribute('df_resid');
-        end
+        function v = get.params(obj), v = obj.attribute('params'); end
+        function v = get.coefs(obj), v = obj.attribute('coefs'); end
+        function v = get.intercept(obj), v = obj.attribute('intercept'); end
+        function v = get.sigma_u(obj), v = obj.attribute('sigma_u'); end
+        function v = get.resid(obj), v = obj.attribute('resid'); end
+        function v = get.fittedvalues(obj), v = obj.attribute('fittedvalues'); end
+        function v = get.k_ar(obj), v = obj.attribute('k_ar'); end
+        function v = get.k_trend(obj), v = obj.attribute('k_trend'); end
+        function v = get.neqs(obj), v = obj.attribute('neqs'); end
+        function v = get.nobs(obj), v = obj.attribute('nobs'); end
+        function v = get.df_resid(obj), v = obj.attribute('df_resid'); end
 
         function varargout = forecast(obj, varargin)
             %FORECAST  The Python method forecast (keywords: steps, exog_future). Forecast steps values of every variable from a history: forecast(y, steps), y an (n, neqs) array whose last k_ar rows start the recursion (at least k_ar rows). Each step applies the intercept and the lag coefficients to the previous k_ar values, forecasts feeding later steps. Returns a float32 array of shape (steps, neqs). Raises NotFittedError before fit, and ValueError when steps is not a whole number of at least 0 or y has fewer than k_ar rows or another width.
