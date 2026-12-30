@@ -36,6 +36,7 @@ from signal.rule_rows_special import rule_rows_special
 from spatial.rule_rows_spatial import rule_rows_spatial
 from spectral.rule_rows_sparse import rule_rows_sparse
 from training.rule_rows_shards import rule_rows_shards
+from training.rule_rows_training import rule_rows_training
 from x_linear.rule_rows_linear import rule_rows_linear
 from x_prep.rule_rows_utils import rule_rows_utils
 
@@ -48,7 +49,7 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_signal(operation, ask, made):  # fft's and signal's (units signal and filters)
         return
-    if rule_rows_image(operation, ask, made):  # image's, medimg's and ndimage's (unit image)
+    if rule_rows_image(operation, ask, made):  # image's, medimg's, ndimage's and neuralops' (unit image)
         return
     if rule_rows_pde(operation, ask, made):  # pde's (unit stats)
         return
@@ -77,6 +78,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_integrate(operation, ask, made):  # the quadrature's words (unit integrate)
         return
     if rule_rows_linear(operation, ask, made):  # the linear models' functions' (unit linear)
+        return
+    if rule_rows_training(operation, ask, made):  # training's losses and backwards (unit nnsession)
         return
     _ = rule_rows_rules(operation, ask, made)
 

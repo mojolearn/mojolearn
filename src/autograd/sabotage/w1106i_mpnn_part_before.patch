@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_networks.mojo b/autograd/function_rules_networks.mojo
---- a/autograd/function_rules_networks.mojo
-+++ b/autograd/function_rules_networks.mojo
-@@ -297,3 +297,3 @@
+diff --git a/neuralops/rules_networks.mojo b/neuralops/rules_networks.mojo
+--- a/neuralops/rules_networks.mojo
++++ b/neuralops/rules_networks.mojo
+@@ -193,3 +193,3 @@
              # (autograd/function_node.mojo `fn_outputs`, THE NUMBERS: part j of the one output of a function is j + 1)
 -            var one = r.backward.output(called, k + 1, call.in_shapes[i].dims())
 +            var one = r.backward.output(called, k, call.in_shapes[i].dims())  # SABOTAGE w1106i-mpnn-part-before (lane w1106i)

@@ -12,11 +12,13 @@ none. Unsafe memory operations: none."""
 from core.member_schema_types import SchemaValue
 from core.native_json_value import JsonDoc, json_member, json_parse, json_write
 from autograd.rankn import ShapeN
-from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GE, RULE_LT
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_GT, RULE_LT
+from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _spread, _counting, _index, _add_at
 from autograd.rule_text import rule_value_text as _value_text
 
 # session operation codes the kit has no method for (as autograd/function_rule_steps.mojo's)
+comptime _OP_TANH = 8  # autograd/ops_api.mojo OPS_TANH, as autograd/function_rule_state.mojo names it
 comptime _OP_TAKE = 41
 comptime _OP_SEGMENT_SUM = 114
 
@@ -35,6 +37,12 @@ def _settings(call: RuleCall, without: List[String]) -> String:
             var fine = True
             text += String(", \"") + call.keys[k] + "\": " + _value_text(call.values[k], fine)
     return text^
+
+
+def _marks(mut args: List[Int], name: String, v: Int) -> String:
+    """The member that names value v, put after the operands `args`, for array argument `name`."""
+    args.append(v)
+    return rule_mark(name, len(args) - 1)
 
 
 def _whole_given(call: RuleCall, name: String) raises -> String:
@@ -133,6 +141,23 @@ def rule_reads_all(call: RuleCall) raises -> Bool:
         if not fine and not (call.keys[k].startswith("fill_value") or call.keys[k] == "left" or call.keys[k] == "right"):
             return False
     return call.array("output") < 0 and call.array("out") < 0
+
+
+# ================================================================================================ a dense layer in a statement
+def _dense(mut s: RuleStatement, h: Int, weight: Int, bias: Int) raises -> Int:
+    """h W' + b, W in torch's layout (outputs, inputs)."""
+    var turned = s.p.transpose(weight)
+    var y = s.p.matmul(h, turned)
+    return s.p.add(y, bias)
+
+
+def _bent(mut s: RuleStatement, h: Int, tanh: Bool) raises -> Int:
+    """The activation: tanh, or a ReLU whose slope at 0 is 0."""
+    if tanh:
+        return s.p._unary(_OP_TANH, h)
+    var none = s.p.number(h, Float32(0))
+    var up = s.p.compare(RULE_GT, h, none)
+    return s.p.pick(up, h, none)
 
 
 # ================================================================================================ layout

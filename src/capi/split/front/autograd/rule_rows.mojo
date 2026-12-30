@@ -34,6 +34,7 @@ from core.split_unit_names import SPLIT_UNIT_TAILS, SPLIT_UNIT_TAILSMORE, SPLIT_
 from core.split_unit_names import SPLIT_UNIT_DISTSMORE, SPLIT_UNIT_DISTSLAST, SPLIT_UNIT_STATFIT, SPLIT_UNIT_STATFN
 from core.split_unit_names import SPLIT_UNIT_PREPFN, SPLIT_UNIT_SPECTRAL, SPLIT_UNIT_SPARSEMAKE, SPLIT_UNIT_GRAPHFN
 from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_SPECIAL
+from core.split_unit_names import SPLIT_UNIT_NNSESSION
 from core.split_unit_names import SPLIT_UNIT_OPTIMIZE, SPLIT_UNIT_OPTSEARCH, SPLIT_UNIT_INTEGRATE, SPLIT_UNIT_LINEAR
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
@@ -48,13 +49,14 @@ def _holds_rules(unit: Int) -> Bool:
       decomposition, linalgfn   the linalg functions' rules (decomposition/rule_rows_linalg.mojo)
       rotations                 spatial.transform's (astro/rule_rows_rotations.mojo)
       signal, filters           fft's and signal's (signal/rule_rows_signal.mojo)
-      image                     image's, medimg's and ndimage's (image/rule_rows_image.mojo)
+      image                     image's, medimg's, ndimage's and neuralops' (image/rule_rows_image.mojo)
       stats                     pde's (pde/rule_rows_pde.mojo) and spatial's points' (spatial/rule_rows_spatial.mojo)
       special, tails            special's (signal/rule_rows_special.mojo)
       optimize, optsearch       optimize's (optimize/rule_rows_optimize.mojo); optimize: the initial value problems' too, whose
                                 table it holds (optimize/rule_rows_ivp.mojo)
       integrate                 no rule: why, in words (optimize/rule_rows_integrate.mojo)
       linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
+      nnsession                 training's losses and backwards' (training/rule_rows_training.mojo)
       tails, tailsmore, tailslast, dists, distsmore, distslast, statfit
                                 the distributions' (metricsfn/rule_rows_laws.mojo)
       statfn, prepfn            the statistics' (metricsfn/rule_rows_samples.mojo); prepfn: utils.sparsefuncs' too
@@ -72,7 +74,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_SPECTRAL or unit == SPLIT_UNIT_SPARSEMAKE or unit == SPLIT_UNIT_GRAPHFN
             or unit == SPLIT_UNIT_META or unit == SPLIT_UNIT_SPECIAL
             or unit == SPLIT_UNIT_OPTIMIZE or unit == SPLIT_UNIT_OPTSEARCH or unit == SPLIT_UNIT_INTEGRATE
-            or unit == SPLIT_UNIT_LINEAR)
+            or unit == SPLIT_UNIT_LINEAR or unit == SPLIT_UNIT_NNSESSION)
 
 
 def _unit_of(name: String) -> Int:

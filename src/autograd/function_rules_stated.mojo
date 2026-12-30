@@ -13,8 +13,8 @@ one frame (autograd/function_rule_state.mojo) around the families' statements, a
   autograd/function_rules_embeddings.mojo   embeddings, splits, orbits and solvers of a line (from 21792)
   (MOVED OUT to their own units' rows, lanes w1110 and w1110b: the laws, the statistics, rotations,
   signal's systems, matrix functions, ndimage's windows, images, pde, sparse, graphs, utils.sparsefuncs, shards,
-  special functions with a complex answer or one for every order, optimize, the isotonic fit)
-  autograd/function_rules_networks.mojo     the losses and backwards of training and neuralops (22000 on; its own `rule`)
+  special functions with a complex answer or one for every order, optimize, the isotonic fit,
+  the losses and backwards of training and neuralops)
 
 A family answers three questions: `find` (its number of a function, -1), `state` (the function's formula, -1 where these
 arguments have none) and `words` (what a refusal adds). CARE: `fn_stated_find` runs once per function node per session, the rest
@@ -34,9 +34,6 @@ from autograd.function_rules_paths import paths_find, paths_state, paths_words
 from autograd.function_rules_records import records_find, records_outputs, records_state, records_words
 from autograd.function_rules_fits import fits_find, fits_outputs, fits_state, fits_words
 from autograd.function_rules_embeddings import embeddings_find, embeddings_outputs, embeddings_state, embeddings_words
-from autograd.function_rules_networks import (  # lane w1106i
-    NETWORKS_FIRST, fn_networks_find, fn_networks_rule, fn_networks_words,
-)
 from autograd.function_rules_expr import rule_cut
 from core.member_schema_types import SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS
 from core.verify_c import verify_c_function_find, verify_c_function_signature
@@ -52,9 +49,6 @@ def fn_stated_find(name: String) raises -> Int:
         return fn_curves_find(name)
     if name.startswith("spatial."):
         return fn_tables_find(name)
-    var network = fn_networks_find(name)  # lane w1106i (a few compares of the name's start for every other function)
-    if network >= 0:
-        return network
     var table = paths_find(name)  # lane w1106g
     if table < 0:
         table = records_find(name)
@@ -74,7 +68,7 @@ def fn_stated_find(name: String) raises -> Int:
 def fn_stated_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
     return (fn_curves_words(name)
-            + fn_tables_words(name) + fn_choices_words(name) + fn_networks_words(name)
+            + fn_tables_words(name) + fn_choices_words(name)
             + studies_words(name) + paths_words(name) + records_words(name)
             + fits_words(name) + embeddings_words(name))
 
@@ -103,8 +97,6 @@ def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments."""
-    if rule >= NETWORKS_FIRST:  # lane w1106i: a family with rules of its own beside its formulas
-        return fn_networks_rule(rule, call, r)
     if not _reads_all(call, rule < CHOICES_FIRST + 100):
         return False
     # the function's other outputs its statement reads, and their extents (none: one number)

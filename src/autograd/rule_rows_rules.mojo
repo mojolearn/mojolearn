@@ -53,7 +53,8 @@ vendor and the host column, so the same bits):
   (spectral/rule_rows_sparse.mojo), sparse's constructions (formats/rule_rows_sparse_make.mojo), graphs
   (decomposition/rule_rows_graphs.mojo), utils.sparsefuncs (x_prep/rule_rows_utils.mojo), sums of shards
   (training/rule_rows_shards.mojo), optimize (optimize/rule_rows_optimize.mojo), the initial value problems
-  (optimize/rule_rows_ivp.mojo), the isotonic fit (x_linear/rule_rows_linear.mojo)
+  (optimize/rule_rows_ivp.mojo), the isotonic fit (x_linear/rule_rows_linear.mojo), training
+  (training/rule_rows_training.mojo), neuralops (image/rule_rows_image.mojo)
 They are written with autograd/function_rule_kit.mojo: they answer any visible output of their function, only the gradients
 that are needed, and a GUARD where the derivative exists under a condition on the numbers. A rule that serves only some
 arguments, or only the function's first output, answers False for the others: `needs` says which inputs require a gradient,
@@ -109,15 +110,6 @@ comptime RULE_CONSTANTS: StaticString = """
 ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 GaussianProcessRegressor.predict|X
 StandardScaler.transform|@fit
-training.linear_backward|input
-training.linear_backward#1,training.rms_norm_backward#1|weight
-layer_norm_backward|bias
-layer_norm_backward#1|weight,bias
-layer_norm_backward#2|input,weight,bias
-neuralops.gcn_conv_backward,neuralops.sage_conv_backward,neuralops.spectral_conv1d_backward,neuralops.spectral_conv2d_backward|x
-neuralops.gcn_conv_backward#1,neuralops.spectral_conv1d_backward#1,neuralops.spectral_conv2d_backward#1|weight
-neuralops.sage_conv_backward#1,neuralops.sage_conv_backward#3|lin_l_weight,lin_r_weight
-neuralops.gcn_conv_backward#2,neuralops.sage_conv_backward#2|x,weight,edge_weight,lin_l_weight,lin_r_weight
 """
 
 

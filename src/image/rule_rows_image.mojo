@@ -1,51 +1,78 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE RULE ROWS OF THE IMAGES (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE RULE
-INTERFACE): `rule_rows_image(operation, ask, made)`, the answers of the derivative rules of image, medimg and ndimage, as
-autograd/rule_family.mojo asks a family for them.
+"""THE RULE ROWS OF THE IMAGES AND OF neuralops (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/rule_door.mojo
+THE RULE INTERFACE): `rule_rows_image(operation, ask, made)`, the answers of the derivative rules of image, medimg, ndimage and
+neuralops, as autograd/rule_family.mojo asks a family for them.
 
-  image/rules_windows.mojo   the extremes and ranks of ndimage's windows, by their own formulas (21000)
-  image/rules_fields.mojo    images resized and warped, by their own formulas (21780)
+  image/rules_windows.mojo        the extremes and ranks of ndimage's windows, by their own formulas (21000)
+  image/rules_fields.mojo         images resized and warped, by their own formulas (21780)
+  neuralops/rules_networks.mojo   the linear layers' backwards, mpnn, deeponet (22001, 22003, 22004)
 
 WHICH UNIT COMPILES IT: `image`, the one that holds the tables of image/function_rows_image.mojo; the single library calls it
 from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
 from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from image.rules_fields import FIELDS_FIRST, fields_find, fields_state, fields_words
 from image.rules_windows import WINDOWS_FIRST, fn_windows_find, fn_windows_state, fn_windows_words
+from neuralops.rules_networks import (
+    NEURALOPS_DEEPONET, NEURALOPS_LAYER, NEURALOPS_MPNN, deeponet_state, neuralops_find, neuralops_rule, neuralops_words,
+)
+
+#: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w1106i): of a backward's answers, "path#k" for its output k
+comptime IMAGE_CONSTANTS: StaticString = """
+neuralops.gcn_conv_backward,neuralops.sage_conv_backward,neuralops.spectral_conv1d_backward,neuralops.spectral_conv2d_backward|x
+neuralops.gcn_conv_backward#1,neuralops.spectral_conv1d_backward#1,neuralops.spectral_conv2d_backward#1|weight
+neuralops.sage_conv_backward#1,neuralops.sage_conv_backward#3|lin_l_weight,lin_r_weight
+neuralops.gcn_conv_backward#2,neuralops.sage_conv_backward#2|x,weight,edge_weight,lin_l_weight,lin_r_weight
+"""
 
 
 struct ImageRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
+        if name.startswith("neuralops."):
+            return neuralops_find(name)
         return fn_windows_find(name) if name.startswith("ndimage.") else fields_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == WINDOWS_FIRST or rule == FIELDS_FIRST
+        return (rule == WINDOWS_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_LAYER or rule == NEURALOPS_DEEPONET
+                or rule == NEURALOPS_MPNN)
 
     @staticmethod
     def words(name: String) raises -> String:
-        return fn_windows_words(name) + fields_words(name)
+        return fn_windows_words(name) + fields_words(name) + neuralops_words(name)
+
+    @staticmethod
+    def constants(call: RuleCall) raises -> List[String]:
+        return rule_constants_of(IMAGE_CONSTANTS, call)
+
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        return neuralops_rule(rule, call, r)
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule == WINDOWS_FIRST or rule == FIELDS_FIRST
+        return rule == WINDOWS_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_DEEPONET
 
     @staticmethod
     def admits(rule: Int, call: RuleCall) raises -> Bool:
+        if rule == NEURALOPS_DEEPONET:
+            return not call.complex  # (it reads the call's settings itself)
         # (a setting given as a tensor: a window has no rule then; a resized or warped image's refusal names the setting)
         return stated_reads_all(call, rule == WINDOWS_FIRST)
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        if rule == NEURALOPS_DEEPONET:
+            return deeponet_state(call, s)
         return fn_windows_state(call, s) if rule == WINDOWS_FIRST else fields_state(call, s)
 
 
 def rule_rows_image(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
-    """The answer of the images' rules to one question of the rule door (module note)."""
+    """The answer of the images' and neuralops' rules to one question of the rule door (module note)."""
     return rule_rows_of[ImageRules](operation, ask, made)

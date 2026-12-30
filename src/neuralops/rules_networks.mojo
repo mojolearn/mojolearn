@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE FUNCTIONS OF neuralops BESIDE THEIR FORWARDS (lane w1106i, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4);
+out of the one module of networks' rules since lane w1110b, unchanged, answered by image/rule_rows_image.mojo. Three ways, none
+of which writes a derivative that a function of the library already answers:
+
+A LAYER'S BACKWARD WHOSE LAYER IS LINEAR IN ITS INPUT AND IN ITS WEIGHTS (LAYERS): y = B(x, W) + b, and its backward answers the
+adjoints of B in x and in W. Each adjoint is linear in the incoming gradient G and in the other argument, so with v the gradient
+of what the backward answered
+  of grad_x        dG = B(v, W)      dW = the backward's own grad_W at (G, v)
+  of grad_W        dG = B(x, v)      dx = the backward's own grad_x at (G, v for W)      (of two weights the other is 0)
+  of grad_b        dG = v in every row
+that is, the layer and its backward themselves: gcn_conv, sage_conv, spectral_conv1d and spectral_conv2d.
+
+ITS OWN GRADIENT: mpnn has mpnn_backward, a part of whose answer is a parameter's.
+
+BY ITS FORMULA (autograd/function_rule_state.mojo): deeponet. A ReLU at 0 has the slope 0, as the function's own.
+
+NOT SERVED, in words: gat_conv_backward, gin_conv_backward, mpnn_backward, deeponet_backward, whose layers are not linear: their
+gradient is a second derivative that no function answers.
+
+CARE: a `find` is a pass over a short table, once per function node per session; the programs are built once per binding, and the
+loops are over a layer's arrays. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_calls import _bent, _dense, _marks, _settings
+from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rule_state import RuleStatement
+from autograd.rule_text import rule_cut, rule_row
+
+comptime NEURALOPS_LAYER = 22001
+comptime NEURALOPS_DEEPONET = 22003
+comptime NEURALOPS_MPNN = 22004
+
+#: a backward | its weights, each with its gradient's number among the outputs | the number of the bias's gradient (empty: none)
+comptime LAYERS: StaticString = """
+neuralops.gcn_conv_backward|weight:1|2
+neuralops.sage_conv_backward|lin_l_weight:1,lin_r_weight:3|2
+neuralops.spectral_conv1d_backward,neuralops.spectral_conv2d_backward|weight:1|
+"""
+#: backwards of layers that are not linear
+comptime _SECOND: StaticString = """
+neuralops.gat_conv_backward,neuralops.gin_conv_backward,neuralops.mpnn_backward,neuralops.deeponet_backward
+"""
+#: mpnn's parameters in the order its backward answers their gradients (neuralops/fn_entry.mojo `_mpnn_key`)
+comptime _MPNN = "lin0.weight,lin0.bias,conv.nn.weight,conv.nn.bias,conv.lin.weight,conv.bias,gru.weight_ih_l0,gru.weight_hh_l0,gru.bias_ih_l0,gru.bias_hh_l0,set2set.lstm.weight_ih_l0,set2set.lstm.weight_hh_l0,set2set.lstm.bias_ih_l0,set2set.lstm.bias_hh_l0,lin1.weight,lin1.bias,lin2.weight,lin2.bias"
+
+
+def neuralops_find(name: String) raises -> Int:
+    """The rule of function `name`, -1 for a function without one here."""
+    if not name.startswith("neuralops."):
+        return -1
+    if name == "neuralops.mpnn":
+        return NEURALOPS_MPNN
+    if name == "neuralops.deeponet":
+        return NEURALOPS_DEEPONET
+    var row = String("")
+    return NEURALOPS_LAYER if rule_row(LAYERS, name, row) >= 0 else -1
+
+
+def neuralops_words(name: String) raises -> String:
+    """What the refusal of an argument or an output without a rule adds. Error path only."""
+    var row = String("")
+    if rule_row(_SECOND, name, row) >= 0:
+        return String(". A backward's gradient is a second derivative, and this layer's is answered by no function: compose the "
+                      + "layer of the session's own operations and differentiate it twice (backward with create_graph=True)")
+    if name == "neuralops.mpnn":
+        return String(". Its rule serves its parameters, params.<state_dict name>")
+    if name == "neuralops.deeponet":
+        return String(". Its rule serves u, y and the four lists of arrays; its bias is a number of the call")
+    if neuralops_find(name) == NEURALOPS_LAYER:
+        return String(". Its rule serves the incoming gradient, x and the weights, not an edge's weight")
+    return String("")
+
+
+def neuralops_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The programs of a linear layer's backward or of mpnn into `r`; False: no rule for these arguments."""
+    if call.complex:
+        return False
+    if rule == NEURALOPS_LAYER:
+        return _layer(call, r)
+    return call.output == 0 and _mpnn(call, r)
+
+
+# ------------------------------------------------------------------ a linear layer's backward
+
+
+def _layer(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var row = String("")
+    _ = rule_row(LAYERS, call.name, row)
+    var columns = rule_cut(row, ord("|"))
+    var weights = List[String]()
+    var numbers = List[Int]()
+    var parts = rule_cut(columns[1], ord(","))
+    var of = -1  # the weight whose gradient this output is (-1: x's, or the bias's)
+    for k in range(len(parts)):  # small-loop(a layer's weights: one or two)
+        var one = rule_cut(parts[k], ord(":"))
+        weights.append(one[0].copy())
+        numbers.append(atol(one[1]))
+        if numbers[k] == call.output:
+            of = k
+    var into = call.array("grad_out")
+    var x = call.array("x")
+    if into < 0 or x < 0:
+        return False
+    if of < 0 and call.output != 0:
+        if columns[2].byte_length() == 0 or atol(columns[2]) != call.output:
+            return False
+        # the bias's gradient is the sum of the incoming one's rows
+        var v = r.gradient()
+        var ones = r.backward.full(call.in_shapes[into].dims(), Float32(1))
+        var rows = r.backward.mul(ones, v)
+        r.give(into, rows)
+        return True
+    var g = r.keep_input(into)
+    var held_x = r.keep_input(x)
+    var held = List[Int]()
+    for k in range(len(weights)):  # small-loop(as above)
+        var i = call.array(weights[k])
+        if i < 0:
+            return False
+        held.append(r.keep_input(i))
+    var graph = List[Int]()
+    var names = List[String]()
+    var graph_names: List[String] = [String("edge_index"), String("edge_weight")]
+    for k in range(len(graph_names)):  # small-loop(a graph layer's two arrays)
+        var i = call.array(graph_names[k])
+        if i >= 0:
+            graph.append(r.keep_input(i))
+            names.append(graph_names[k].copy())
+    var v = r.gradient()
+    var here_x = held_x
+    if of < 0:
+        here_x = v
+    for k in range(len(weights) if of >= 0 else 0):  # small-loop(as above): v for the weight asked, 0 for the other
+        held[k] = v if k == of else r.backward.full(call.in_shapes[call.array(weights[k])].dims(), Float32(0))
+    var without: List[String] = [String("bias")]
+    var settings = _settings(call, without)
+    var forward = String(call.name[byte=:call.name.rfind("_backward")])
+    if r.wants(into):
+        var args = List[Int]()
+        var members = _marks(args, String("x"), here_x)
+        for k in range(len(weights)):  # small-loop(as above)
+            members += ", " + _marks(args, weights[k], held[k])
+        for k in range(len(graph)):  # small-loop(as above)
+            members += ", " + _marks(args, names[k], graph[k])
+        var y = r.backward.call(forward, args, members + settings, call.in_shapes[into].dims())
+        r.give(into, y)
+    var asked = of >= 0 and r.wants(x)
+    for k in range(len(weights) if of < 0 else 0):  # small-loop(as above)
+        asked = asked or r.wants(call.array(weights[k]))
+    if not asked:
+        return True
+    var args = List[Int]()
+    var members = _marks(args, String("grad_out"), g) + ", " + _marks(args, String("x"), here_x)
+    for k in range(len(weights)):  # small-loop(as above)
+        members += ", " + _marks(args, weights[k], held[k])
+    for k in range(len(graph)):  # small-loop(as above)
+        members += ", " + _marks(args, names[k], graph[k])
+    if columns[2].byte_length() > 0:
+        members += String(", \"bias\": false")
+    var back = r.backward.call(call.name, args, members + settings, call.in_shapes[x].dims())
+    if of >= 0:
+        r.give(x, back)
+        return True
+    for k in range(len(weights)):  # small-loop(as above)
+        var i = call.array(weights[k])
+        if r.wants(i):
+            var one = r.backward.output(back, numbers[k], call.in_shapes[i].dims())
+            r.give(i, one)
+    return True
+
+
+# ------------------------------------------------------------------ a function that answers the gradient
+
+
+def _mpnn(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """neuralops.mpnn by mpnn_backward: parameter k's gradient is part k of the one answer."""
+    var args = List[Int]()
+    var members = String("")
+    for k in range(len(call.array_keys)):  # small-loop(the graph's columns and the parameters: 26)
+        members += _marks(args, call.array_keys[k], r.keep_input(call.array_inputs[k])) + ", "
+    var g = r.gradient()
+    members += _marks(args, String("grad_out"), g) + _settings(call, List[String]())
+    var names = rule_cut(String(_MPNN), ord(","))
+    var called = -1
+    for k in range(len(names)):  # small-loop(the parameters: 18)
+        var i = call.array(String("params.") + names[k])
+        if i < 0:
+            return False
+        if k == 0:
+            called = r.backward.call(String("neuralops.mpnn_backward"), args, members, call.in_shapes[i].dims())
+            r.give(i, called)
+        elif r.wants(i):
+            # (autograd/function_node.mojo `fn_outputs`, THE NUMBERS: part j of the one output of a function is j + 1)
+            var one = r.backward.output(called, k + 1, call.in_shapes[i].dims())
+            r.give(i, one)
+    return True
+
+
+# ------------------------------------------------------------------ a function by its formula
+
+
+def deeponet_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The branch net on u, its last layer linear; the trunk net on y, every layer bent; their product, and the number `bias`."""
+    var tanh = call.text("activation", String("relu")) == "tanh"
+    var nets: List[Int] = [s.arg("u"), s.arg("y")]
+    for net in range(2):  # small-loop(the branch, then the trunk)
+        var weights = s.items(String("branch_weights") if net == 0 else String("trunk_weights"))
+        var biases = s.items(String("branch_biases") if net == 0 else String("trunk_biases"))
+        if nets[net] < 0 or len(weights) != len(biases):
+            return -1
+        for l in range(len(weights)):  # small-loop(the net's layers)
+            nets[net] = _dense(s, nets[net], weights[l], biases[l])
+            if net == 1 or l < len(weights) - 1:
+                nets[net] = _bent(s, nets[net], tanh)
+    var turned = s.p.transpose(nets[1])
+    var y = s.p.matmul(nets[0], turned)
+    var shift = s.p.number(y, Float32(call.real("bias", 0.0)))
+    return s.p.add(y, shift)

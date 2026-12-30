@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_networks.mojo b/autograd/function_rules_networks.mojo
---- a/autograd/function_rules_networks.mojo
-+++ b/autograd/function_rules_networks.mojo
-@@ -428,3 +428,3 @@
+diff --git a/training/rules_backwards.mojo b/training/rules_backwards.mojo
+--- a/training/rules_backwards.mojo
++++ b/training/rules_backwards.mojo
+@@ -219,3 +219,3 @@
      var back = s.p.mul(c, over)
 -    var left = s.p.sub(u, back)
 +    var left = s.p.sub(u, s.hold(back))  # SABOTAGE w1106i-norm-share-lost (lane w1106i): the part along x as a number

@@ -1090,7 +1090,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   forward of the whole sequence (member_compose_blocks.mojo); a captured or imported program as the operations it holds, a loop
   as many rounds as the call went (member_compose_programs.mojo). `Sequential.backward(X, grad_out, of=)` is the gradient of a
   model's forward, predict or predict_proba by the fit's own rules, and the rule of those nodes. The losses and the backwards of
-  `training` and `neuralops`: autograd/function_rules_networks.mojo. Open: `Sequential.sliding_window_inference`, and `lengths`,
+  `training` and `neuralops`: training/rules_backwards.mojo and neuralops/rules_networks.mojo. Open: `Sequential.sliding_window_inference`, and `lengths`,
   `graph` and float16 of a model's predict.
 - **Sparse matrices, graphs, portfolios (lane w1106e, 2026-12-30; not compiled, not run).** A rule reads a sparse argument by its
   three parts (autograd/function_rule_parts.mojo; autograd/ops_api.mojo `_function_parts`) and differentiates its STORED VALUES, the
