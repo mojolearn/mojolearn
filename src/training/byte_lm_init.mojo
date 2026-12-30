@@ -34,9 +34,10 @@ comptime _SEED_STEP = UInt32(0x9E3779B9)
 #: 2^-10 as its exact decimal
 comptime _SCALE = Float32(0.0009765625)
 comptime _CENTER = 128
-#: the elements of one host task (a memory-bandwidth grain, as core/host_parallel.mojo HOST_NARROW_CHUNK): a smaller
-#: model is drawn on the calling thread
+#: the elements of one host task: a smaller model is drawn on the calling thread
 comptime _CHUNK = 65536
+#: one element's operations, the split's work estimate: the index's add and xor, the finalizer's eight, four to the value
+comptime _DRAW_WORK = 14
 #: the largest seed (NumPy's and scikit-learn's range of an integer random_state)
 comptime BYTE_INIT_SEED_MAX = 4294967295
 
@@ -60,7 +61,7 @@ def byte_init_into(shape: ByteShape, seed: UInt32, mut parameters: List[Float32]
         for i in range(unit * _CHUNK, min(count, (unit + 1) * _CHUNK)):  # one host task's elements
             dst[unsafe_offset=i] = byte_init_value(i, key)
 
-    host_parallelize(task, (count + _CHUNK - 1) // _CHUNK)
+    host_parallelize(task, (count + _CHUNK - 1) // _CHUNK, count * _DRAW_WORK)
     # the registry: the embedding, nine tensors a layer (norm1_w first, norm2_w sixth), the head
     var offsets = shape.offsets()
     for layer in range(shape.layers()):  # driver-loop: over the decoder layers (model structure)
