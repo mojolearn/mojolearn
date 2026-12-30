@@ -2231,9 +2231,9 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
             mlack[f] = UInt8(1)
     var mlack_at = Int(mlack.unsafe_ptr())
     var dst_counts = plan.class_counts.copy()
+    var below_codes = List[Int32]()  # y in the codes of `own_codes` where the scores alone read them (never `semi`)
     var score_y = plan.y  # what the members' own scores and the named scorers read as y
     # (lane w971a: a self-training or a threshold classifier over it reads y so too, and scores as any classifier does)
-    var below_codes = List[Int32]()  # the same codes where the scores alone read them (a search below; never `semi`)
     var score_k = 0  # of how many classes `score_y` is, said to a member that scores by its own scorer (0: its fit's)
     if plan.scored_below and member_score and (semi or (any_lacking and len(plan.kept) == 0)):
         # audit w974a: scikit-learn's outer scoring=None calls the `score` of the search below, whose scorer reads y's labels
