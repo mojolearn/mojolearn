@@ -29,7 +29,7 @@ handed to each call as its handle. A number is kept as its JSON text, so a float
 {"@value": i} (lanes w883, w885) names tensor i for an argument the function takes as a value, not as an array (SciPy's
 args of optimize.root and optimize.least_squares, find_peaks' height): the tensor's words are read at each call and are
 that call's value, so the argument can carry a gradient where a rule reads it as an input (autograd/function_args.mojo,
-autograd/function_rules_solvers.mojo).
+optimize/rules_solvers.mojo).
 AN ESTIMATOR IS A NODE TOO (lane w887): the path "PCA" or "PCA.transform" with the reserved argument "@new" or "@state":
 autograd/member_node.mojo holds what differs, a state; every other line of this module serves both.
 OPS_FUNCTION_OUTPUT [k] over a function node answers output number k of the same call (no second run; `fn_outputs` THE
@@ -127,7 +127,7 @@ from core.verify_c import (
     verify_c_member_signature, verify_c_method,
 )
 from autograd.function_args import (
-    FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
+    FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_ARG_SPARSE, FN_NEW_MARK,
     FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED, FN_ARG_WIDE,
 )
 from autograd.function_bind import (
@@ -146,11 +146,13 @@ from autograd.program import OpsProgram
 from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.tape import Tensor
 
-#: The session operation codes (autograd/ops_api.mojo OPS_*; autograd/program.mojo PROGRAM_MAX_CODE admits them in a
-#: version 3 record): a function call, and one more visible output of the call a function node made.
-comptime OPS_FUNCTION = 310
-comptime OPS_FUNCTION_OUTPUT = 311
-comptime FN_NODE_FORMAT = 1
+#: The session operation codes OPS_FUNCTION and OPS_FUNCTION_OUTPUT (a function call, and one more visible output of the
+#: call a function node made) and FN_NODE_FORMAT are autograd/function_node_words.mojo's (lane w1110), imported below.
+from autograd.function_node_words import (
+    OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_NODE_FORMAT, FN_KEPT_NUMBER, FN_EXTENT_NONE, FN_EXTENT_DET, FN_EXTENT_KEPT,
+    FN_EXTENT_PAIRS, FN_EXTENT_PARTS, FnGuard, FnOut, fn_node_words, fn_words_of, fn_words_key as _fn_key, fn_key_of,
+    fn_refusal_words,
+)
 #: lane w998: core/function_call.mojo FUNCTION_KEEPS_THERE and FUNCTION_WRITES_THERE, restated (the session's unit compiles
 #: nothing of the call): the key that ends the array block of a node that keeps device answers, which is also the name the
 #: front is asked under whether the function has the slot; and the name it is asked under where it writes an in-place array
@@ -212,15 +214,9 @@ comptime FN_TOKEN_OUTPUT = "@done"
 #: (autograd/function_rule_kit.mojo `RuleBuild.keep_kept`). FN_SP_KEPT: the bit of `FnPlan.special` of such a node, above
 #: the state bits (FN_SP_STATE_SHIFT + FN_SP_STATE_MAX = 56)
 comptime FN_KEEPS_OUTPUT = "@kept"
-comptime FN_KEPT_NUMBER = 1073741825
 comptime FN_SP_KEPT = 144115188075855872
-#: lane w1026: what the binding of a node's gradient depends on beside its shapes (`FnPlan.extent_kind`, decided once with
-#: the node's rule: autograd/function_rules.mojo `fn_rule_extent`): nothing; the form of the determinant's cofactors (lane
-#: w921); whether the call kept the function's kept output; which inputs hold complex numbers as pairs
-comptime FN_EXTENT_NONE = 0
-comptime FN_EXTENT_DET = 1
-comptime FN_EXTENT_KEPT = 2
-comptime FN_EXTENT_PAIRS = 3
+# (FN_KEPT_NUMBER and FN_EXTENT_*, what the binding of a node's gradient depends on beside its shapes: lane w1110 moved them
+# to autograd/function_node_words.mojo, imported above)
 
 #: the kinds mojolearn_function_output answers (capi/mojolearn_core.h MOJOLEARN_OUTPUT_KIND_*)
 comptime FN_KIND_SCALAR = 0
@@ -255,43 +251,8 @@ comptime FN_T_IDS_CAST = 3
 comptime FN_T_NONE = 4
 
 
-def fn_node_words(name: String, arguments: String) -> List[Int]:
-    """The integer words of the node that calls `name` with the JSON object text `arguments` (module note): a derivative
-    rule's own function nodes (autograd/function_rule_kit.mojo)."""
-    return fn_words_of(name, List[UInt8](arguments.as_bytes()))
-
-
-def fn_words_of(name: String, arguments: List[UInt8]) -> List[Int]:
-    """The integer words of the node that calls `name` with the JSON object whose bytes are `arguments`. Once per call of
-    a function in a session; a replay reads the words it already holds."""
-    var words = List[Int]()
-    words.append(FN_NODE_FORMAT)
-    words.append(0)
-    words.append(0)
-    var nb = name.as_bytes()
-    words.reserve(5 + len(nb) + len(arguments))
-    words.append(len(nb))
-    for i in range(len(nb)):  # small-loop(the function path's bytes)
-        words.append(Int(nb[i]))
-    words.append(len(arguments))
-    for i in range(len(arguments)):  # small-loop(the arguments' JSON bytes: description words, no data)
-        words.append(Int(arguments[i]))
-    var key = _fn_key(words)
-    words[1] = key & 0xFFFFFFFF
-    words[2] = (key >> 32) & 0xFFFFFFFF
-    return words^
-
-
-def _fn_key(words: List[Int]) -> Int:
-    var h = UInt64(0xCBF29CE484222325)
-    for j in range(3, len(words)):  # small-loop(a node's description words, once per node made or bound)
-        h = _fnv(h, bitcast[DType.uint64](Int64(words[j])))
-    return Int(bitcast[DType.int64](h))
-
-
-def fn_key_of(ints: List[Int]) -> Int:
-    """The key a node's words carry (words 1 and 2)."""
-    return (ints[1] & 0xFFFFFFFF) | ((ints[2] & 0xFFFFFFFF) << 32)
+# (Moved, lane w1110: `fn_node_words`, `fn_words_of`, the words' key (`fn_words_key`, here `_fn_key`), `fn_key_of`,
+# `fn_refusal_words` and `FnGuard` are autograd/function_node_words.mojo's, imported above: the same names from here.)
 
 
 def _fn_text(ints: List[Int], mut at: Int, what: String) raises -> String:
@@ -314,18 +275,6 @@ def _fn_text(ints: List[Int], mut at: Int, what: String) raises -> String:
 
 # (Deleted, lane w1098: `_own_named` and `fn_saved_refusal`, the refusal to save a program that holds an estimator of the
 # caller's own by its handle. autograd/program_states.mojo captures the estimator's state into the file instead.)
-
-
-def fn_refusal_words(name: String) -> List[Int]:
-    """The integer words of the OPS_FUNCTION_OUTPUT node that refuses a backward through `name` (the backward program
-    of a function node with no derivative rule, autograd/function_rules.mojo): [-1, n, the n bytes of the name]."""
-    var words = List[Int]()
-    words.append(-1)
-    var nb = name.as_bytes()
-    words.append(len(nb))
-    for i in range(len(nb)):  # small-loop(the function path's bytes)
-        words.append(Int(nb[i]))
-    return words^
 
 
 def fn_refusal_name(ints: List[Int]) raises -> String:
@@ -358,25 +307,6 @@ def fn_guard_text(name: String, why: String) -> String:
         + ". Give it a detached tensor (Session.detach) to use its result as a constant")
 
 
-struct FnGuard(Copyable, Movable):
-    """A derivative rule's condition on the numbers (lane w882; autograd/function_rule_kit.mojo, THE GUARD): a program
-    over (the node's inputs, the function's output) that answers one value, not 0 where the derivative does not exist,
-    each node's arguments split once, and the words of the refusal. No node: the rule has no condition. `failed` (audit
-    w1100b): what an error of the rule's backward program means, "" for most (autograd/nn_cbw.mojo `CbwOp.failed`)."""
-    var program: OpsProgram
-    var ints: List[List[Int]]
-    var fs: List[List[Float32]]
-    var text: String
-    var failed: String
-
-    def __init__(out self):
-        self.failed = String("")
-        self.program = OpsProgram()
-        self.ints = List[List[Int]]()
-        self.fs = List[List[Float32]]()
-        self.text = String("")
-
-
 struct FnPlan(Copyable, Movable):
     """One function node's words, read once per session: the function's id, what it answers and where this library
     runs it (the front's answers), its named values, and which input each array argument names."""
@@ -404,8 +334,14 @@ struct FnPlan(Copyable, Movable):
     #: follows from its arguments (butter's output='sos' answers `sos` alone), so it is the same at every later call; a
     #: call in which that output is absent is refused in words (the node's tensor is a fixed value of a program)
     var primary: Int
-    #: the derivative rule (autograd/function_rules.mojo `fn_rule_find`), -1 none
+    #: the derivative rule's handle (autograd/function_rules.mojo `fn_rule_find`: the rule door's answer, opaque here), -1
+    #: none; and what the rule is beside its programs (autograd/rule_door.mojo RULE_T_*; lane w1110: the range compares of
+    #: the rule's number the session made, answered once with the rule by the family that owns it)
     var rule: Int
+    var rule_traits: Int
+    #: audit w1106j: whether the two words above, `extent_kind` and the marks of a layer's method were asked for (autograd/
+    #: ops_api.mojo `_function_rule`): at a function node's first call that a gradient is asked of, so never in an inference session
+    var rule_read: Bool
     #: the custom operations bound for this node's gradients, by the signature of the output and the shapes they were
     #: bound with, whether each carries the function's rule (False: it refuses), and the rule's guard
     var bound_sigs: List[Int]
@@ -416,7 +352,7 @@ struct FnPlan(Copyable, Movable):
     var made_states: List[Int]
     var made_families: List[Int]
     #: lane w883: the arguments' JSON text as the node's words hold it, for a derivative rule that calls the function's
-    #: own family again at the solution (autograd/function_rules_solvers.mojo); read once per binding
+    #: own family again at the solution (optimize/rules_solvers.mojo); read once per binding
     var arguments: String
     #: lane w887: the estimator's member the node calls (kind MEMBER_NONE: the node calls a function)
     var member: MemberTarget
@@ -472,6 +408,8 @@ struct FnPlan(Copyable, Movable):
         self.n_scalars = 0
         self.primary = -1
         self.rule = -1
+        self.rule_traits = 0
+        self.rule_read = False
         self.bound_sigs = List[Int]()
         self.bound_ops = List[Int]()
         self.bound_ruled = List[Bool]()
@@ -742,6 +680,15 @@ def _plan_inputs(mut plan: FnPlan) raises:
         if plan.args.forms[k] == FN_ARG_CONST:
             plan.array_inputs[k] = after
             after += 1
+        elif plan.args.forms[k] == FN_ARG_SPARSE and plan.member.kind == MEMBER_NONE:
+            # (lane w1106e: the parts of a sparse matrix, for a rule that reads them; `FnArgs.rule_numbers` in the same order)
+            var at = plan.args.parts[k]
+            for p in range(3):  # small-loop(the matrix's three parts)
+                var given = plan.args.sparse[at].inputs[p]
+                if given < 0:
+                    given = after
+                    after += 1
+                plan.args.sparse[at].rule_inputs.append(given)
 
 
 def fn_plan_release(mut plan: FnPlan):
@@ -762,14 +709,8 @@ def fn_plan_release(mut plan: FnPlan):
         plan.n_numbers = -1
 
 
-struct FnOut(ImplicitlyCopyable, Movable):
-    """Where one visible output of a call is: field `field` of RESULT `result` (0: not in this call)."""
-    var result: Int
-    var field: Int
-
-    def __init__(out self, result: Int, field: Int):
-        self.result = result
-        self.field = field
+# (`FnOut`, where one visible output of a call is: lane w1110 moved it, unchanged, to autograd/function_node_words.mojo,
+# imported above, so that a family's rule that reads a call's record through the rule door compiles this one struct)
 
 
 struct FnRecord(Copyable, Movable):
@@ -790,6 +731,9 @@ struct FnRecord(Copyable, Movable):
     #: output reads
     var grad_input: List[Tensor]
     var grad_ids: List[Bool]
+    #: lane w1106e: rows and columns of each sparse argument of a recorded call whose rule reads them (-1, -1: not told); empty
+    #: for every other call
+    var part_shapes: List[Int]
     var name: String
     var ran_gpu: Bool
     var why: String
@@ -835,6 +779,7 @@ struct FnRecord(Copyable, Movable):
         self.lazy_out = List[Int]()
         self.grad_input = List[Tensor]()
         self.grad_ids = List[Bool]()
+        self.part_shapes = List[Int]()
         self.name = String("")
         self.ran_gpu = False
         self.why = String("")
@@ -867,6 +812,19 @@ struct FnRecord(Copyable, Movable):
                 return k
         raise Error("ValueError: Session.function: " + self.name + " did not answer output " + String(number)
             + " in this call")
+
+
+struct FnRuleFound(ImplicitlyCopyable, Movable):
+    """What a path's family answered for its derivative rule (autograd/function_rules.mojo `fn_rule_find`): the rule's handle (-1:
+    none), what it is beside its programs (RULE_T_*) and what its binding depends on beside its shapes (FN_EXTENT_*)."""
+    var rule: Int
+    var traits: Int
+    var extent_kind: Int
+
+    def __init__(out self):
+        self.rule = -1
+        self.traits = 0
+        self.extent_kind = FN_EXTENT_NONE
 
 
 struct FnAttach(ImplicitlyCopyable, Movable):
@@ -930,6 +888,20 @@ struct FnNodes(Movable):
     var signatures: Dict[String, FnSignature]
     #: lane w914: by a layer's state, the number of the last node that replaced what its backward reads
     var replaced: Dict[Int, Int]
+    #: audit w1106a (autograd/member_compose.mojo `_members`): by an estimator's state tensor and the attribute that shows its
+    #: members ("<handle>:<path>"), the tensors of the states that attribute answered in the live graph, and their classes.
+    #: The attribute answers a copy of each member (autograd/member_node.mojo MemberAnswered), so a second call of the
+    #: same estimator in one graph reads these and copies nothing. Touched only by a recorded call of an estimator over
+    #: others whose rows require a gradient; emptied when an entry is found whose graph is gone
+    var member_tensors: Dict[String, List[Int]]
+    var member_classes: Dict[String, List[String]]
+    #: lane w1110e (autograd/member_compose.mojo THE LINE): by a class, the columns of the line its family has of how its answers
+    #: are made of its members', none for a class made of none. Asked of the family once a class (`_line_asked`), by a session
+    #: that records
+    var composed: Dict[String, List[String]]
+    #: audit w1106j: by function path, what its family answered when the session asked for its derivative rule (autograd/ops_api.mojo
+    #: `_function_rule`): one question a path a session, however many nodes name it
+    var rules: Dict[String, FnRuleFound]
     #: lane w998: the last node that answered the tensor it wrote in place: the handle it answered (its slot and
     #: generation) and its record (its place and serial). That handle has no field beside it, so the call's warnings are
     #: found here by Session.function, which asks them right after the call (-1: none)
@@ -954,6 +926,10 @@ struct FnNodes(Movable):
         self.returned_serial = 0
         self.signatures = Dict[String, FnSignature]()
         self.replaced = Dict[Int, Int]()
+        self.member_tensors = Dict[String, List[Int]]()
+        self.member_classes = Dict[String, List[String]]()
+        self.composed = Dict[String, List[String]]()
+        self.rules = Dict[String, FnRuleFound]()
         self.plans = List[FnPlan]()
         self.by_key = Dict[Int, Int]()
         self.again = List[Int]()
@@ -1271,6 +1247,16 @@ def _part_owner(out_names: List[String], field: String) -> Int:
         var n = out_names[k].byte_length()
         if len(f) > n + 1 and f[n] == UInt8(46) and field.startswith(out_names[k]):
             return k
+        if len(f) > n + 1 and f[n] == UInt8(95) and field.startswith(out_names[k]):
+            # lane w1106i: an item of a list a function answers one a layer or one a parameter ("combined_0" of "combined",
+            # "branch_weights_1" of "branch_weights"): the name, then digits alone. Before, such an answer had no tensor
+            var digits = True
+            for i in range(n + 1, len(f)):  # small-loop(the characters of one field's name)
+                digits = digits and f[i] >= UInt8(48) and f[i] <= UInt8(57)
+            if digits:
+                return k
+    if len(out_names) == 1 and out_names[0] == "grads" and len(f) > 0 and f[0] != UInt8(64):
+        return 0  # lane w1106i: mpnn_backward's one answer, a gradient a parameter under the parameter's own name
     return -1
 
 

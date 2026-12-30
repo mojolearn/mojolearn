@@ -21,6 +21,13 @@ from core.split_unit import (
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_DECOMPOSITION
+# lanes w1110c to w1110e: the derivative rules of this unit's functions that are not linalg's and of its classes are answered here
+# (core/split_unit.mojo SPLIT_OP_RULE); those of the linalg functions of this unit's table by the unit linalgfn (capi/split/front/
+# autograd/rule_rows.mojo `_beside`), so that an edit of a linalg rule rebuilds one library
+from core.split_unit import SPLIT_OP_RULE
+from autograd.rule_door import rule_ask_at, rule_made_at
+from decomposition.rule_rows_components import rule_rows_components
+from decomposition.rule_rows_logdet import rule_rows_logdet
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
 # (core/member_schema_rows_decomposition.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
@@ -107,6 +114,14 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     if operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+        return
+    if operation == SPLIT_OP_RULE:
+        # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
+        var made = rule_made_at(split_int(aa, na, 1))
+        var handled = rule_rows_logdet(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # lane w1110e: the decompositions' classes
+            handled = rule_rows_components(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        split_put_result(result, 1 if handled else 0)
         return
     var family = split_int(pp, np, 0)
     if not fam2e_route_serves(family):

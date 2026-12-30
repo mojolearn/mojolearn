@@ -1,0 +1,8 @@
+diff --git a/interpolate/rules_curves.mojo b/interpolate/rules_curves.mojo
+--- a/interpolate/rules_curves.mojo
++++ b/interpolate/rules_curves.mojo
+@@ -186,3 +186,3 @@
+     var second = _coefficients(s, y, turned, ty, call.whole("ky", 3))
+-    return s.p.line(s.p.transpose(second))
++    return s.p.line(second)  # SABOTAGE w1106f-surface-turned (lane w1106f): the other axis first
+

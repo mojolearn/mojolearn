@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_served.mojo b/autograd/function_rules_served.mojo
---- a/autograd/function_rules_served.mojo
-+++ b/autograd/function_rules_served.mojo
+diff --git a/signal/rules_running.mojo b/signal/rules_running.mojo
+--- a/signal/rules_running.mojo
++++ b/signal/rules_running.mojo
 @@ -426,3 +426,3 @@
      var shape = p.shapes[flow]
 -    var sums = p.node(_OP_CUMSUM, [flow], [axis, 0, 1], List[Float32](), shape)

@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_series_components.mojo b/tsa/rules_series_components.mojo
+--- a/tsa/rules_series_components.mojo
++++ b/tsa/rules_series_components.mojo
+@@ -282,3 +282,3 @@
+             for j in range(m):  # small-loop(the states)
+-                g_values.append(diffuse[j * m] / f_inf)
++                g_values.append(diffuse[j * m] / (f_inf + 1.0))  # SABOTAGE w1106h-components-gain-halved (lane w1106h): the diffuse gain over one more than the diffuse variance
+                 l_values[j * m] -= g_values[j]

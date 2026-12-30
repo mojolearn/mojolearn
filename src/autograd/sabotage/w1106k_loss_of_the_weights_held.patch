@@ -1,0 +1,8 @@
+diff --git a/portfolio/rules_cvar.mojo b/portfolio/rules_cvar.mojo
+--- a/portfolio/rules_cvar.mojo
++++ b/portfolio/rules_cvar.mojo
+@@ -197,3 +197,3 @@
+         return s.p.matmul(tail, z)
+-    var losses = s.p.scale(s.p.transpose(s.p.matmul(r, w)), Float32(-1))  # (1, t)
++    var losses = s.p.scale(s.p.transpose(s.p.matmul(r, s.hold(w))), Float32(-1))  # SABOTAGE w1106k-loss-of-the-weights-held (audit w1106k)
+     var level = beta * Float64(t) - 1e-6  # (portfolio/cvar_body.mojo PF_VAR_RANK_TOL_BITS: 0.55 of 100 is the 55th, not the 56th)

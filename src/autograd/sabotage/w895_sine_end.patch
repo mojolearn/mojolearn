@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linear.mojo b/autograd/function_rules_linear.mojo
---- a/autograd/function_rules_linear.mojo
-+++ b/autograd/function_rules_linear.mojo
+diff --git a/signal/rules_linear.mojo b/signal/rules_linear.mojo
+--- a/signal/rules_linear.mojo
++++ b/signal/rules_linear.mojo
 @@ -325,3 +325,3 @@
              other = 2
 -            var end = Float32(0.5) * (root if ends else Float32(1))

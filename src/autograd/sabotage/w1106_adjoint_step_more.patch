@@ -1,0 +1,8 @@
+diff --git a/pde/rules_linear_steps.mojo b/pde/rules_linear_steps.mojo
+--- a/pde/rules_linear_steps.mojo
++++ b/pde/rules_linear_steps.mojo
+@@ -188,3 +188,3 @@
+             start = _weighed(p, g, Float32(2))
+-        x_bar = _run(p, call.name, again, [start], [String("u0")], all_steps, dims)
++        x_bar = _run(p, call.name, again, [start], [String("u0")], String(", \"steps\": ") + String(steps + 1), dims)  # SABOTAGE w1106-adjoint-step-more (lane w1106; recut by w1106j)
+         if edge == "neumann":

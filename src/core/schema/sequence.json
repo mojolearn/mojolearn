@@ -178,6 +178,7 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers."},
+        {"name": "out_activation_", "block": "FAMILY+13", "text_codes": ["softmax", "logistic"], "note": "lane w1106i: sequence/sequence_member.mojo _BLOCK_OUT_ACT; the gradient of predict_proba in a session reads it (autograd/member_compose_nets.mojo)", "shape": "scalar", "dtype": "text", "doc": "The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door xseq_neural_native_door, :1419)", "doc": "Number of optimizer steps taken."},
         {"name": "n_timesteps_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door xseq_neural_native_door, :1420)", "doc": "Sequence length seen in `fit`."},
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "All parameters as one flat float32 array."},
@@ -362,6 +363,7 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers."},
+        {"name": "out_activation_", "block": "FAMILY+13", "text_codes": ["softmax", "logistic"], "note": "lane w1106i: sequence/sequence_member.mojo _BLOCK_OUT_ACT; the gradient of predict_proba in a session reads it (autograd/member_compose_nets.mojo)", "shape": "scalar", "dtype": "text", "doc": "The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door xseq_neural_native_door, :1419)", "doc": "Number of optimizer steps taken."},
         {"name": "n_timesteps_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door xseq_neural_native_door, :1420)", "doc": "Sequence length seen in `fit`."},
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "All parameters as one flat float32 array."},
@@ -546,6 +548,7 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels; after a fit on a label indicator (y of shape (n_samples, n_labels), 1 where the sequence has the label), its column numbers."},
+        {"name": "out_activation_", "block": "FAMILY+13", "text_codes": ["softmax", "logistic"], "note": "lane w1106i: sequence/sequence_member.mojo _BLOCK_OUT_ACT; the gradient of predict_proba in a session reads it (autograd/member_compose_nets.mojo)", "shape": "scalar", "dtype": "text", "doc": "The function the head's outputs end in: 'softmax' over the classes, or, after a fit on a label indicator, 'logistic' for each label."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door xseq_neural_native_door, :1419)", "doc": "Number of optimizer steps taken."},
         {"name": "n_timesteps_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane parity-main G03: origin/main's door published a Python int (old door xseq_neural_native_door, :1420)", "doc": "Sequence length seen in `fit`."},
         {"name": "params_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "All parameters as one flat float32 array."},

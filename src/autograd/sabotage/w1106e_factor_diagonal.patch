@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -577,3 +577,3 @@
+     within = s.p.transpose(s.call_with(solver, keys, [s.p.transpose(own), turned], flag, yes, dims))
+-    var part = s.p.mul(s.p.sub(within, unit), s.p.pattern(n, RULE_LE))
++    var part = s.p.mul(s.p.sub(within, unit), s.p.pattern(n, RULE_LT))  # SABOTAGE w1106e-factor-diagonal (lane w1106e)
+     return s.p.reshape(_index(s.p, s.p.add(own, s.p.matmul(part, own)), [lines, s.others[0]], [count]), call.out_shape.dims())

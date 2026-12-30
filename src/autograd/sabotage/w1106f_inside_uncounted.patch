@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
+@@ -276,3 +276,3 @@
+         var product = s.p.matmul(turned, s.p.transpose(x))
+-        var inside = s.p.add(product, s.p.pattern(n, RULE_EQ))
++        var inside = s.p.add(product, s.p.scale(s.p.pattern(n, RULE_EQ), Float32(0)))  # SABOTAGE w1106f-inside-uncounted (lane w1106f)
+         logs = s.p.scale(_log_volume(s, inside), Float32(-0.5 * (df + Float64(n + p) - 1.0)))

@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
+@@ -398,3 +398,3 @@
+             return -1
+-        start = ends[0]
++        start = 0  # SABOTAGE w1106f-first-eigenvalue (lane w1106f): the least ones for those selected
+         count = ends[1] - ends[0] + 1

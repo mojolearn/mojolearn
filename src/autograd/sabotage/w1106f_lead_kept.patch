@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -243,3 +243,3 @@
+         _substituted(call, s, name, b, a)
+-    var made = _over_first(s, b if call.output == 0 else a, a)
++    var made = s.p.add(b if call.output == 0 else a, s.p.scale(s.total(a), Float32(0)))  # SABOTAGE w1106f-lead-kept (lane w1106f)
+     if call.output == 1:

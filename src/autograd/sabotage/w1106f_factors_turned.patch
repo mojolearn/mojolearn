@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
+@@ -578,3 +578,3 @@
+     var factor = _qr(s, turned, 1 - call.output)
+-    return s.p.flip(s.p.transpose(factor), [0, 1])
++    return s.p.scale(s.p.flip(s.p.transpose(factor), [0, 1]), Float32(-1))  # SABOTAGE w1106f-factors-turned (lane w1106f)
+

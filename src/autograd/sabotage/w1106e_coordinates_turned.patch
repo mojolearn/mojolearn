@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -419,3 +419,3 @@
+         # (a coordinate matrix is turned by exchanging its rows and columns, which its marker names: "col" is the second input)
+-        texts[1] = _exchanged(texts[1])
++        texts[1] = texts[0].copy()  # SABOTAGE w1106e-coordinates-turned (lane w1106g)
+     args.append(right)

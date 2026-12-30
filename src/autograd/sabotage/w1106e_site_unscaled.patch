@@ -1,0 +1,8 @@
+diff --git a/combat/rules_sites.mojo b/combat/rules_sites.mojo
+--- a/combat/rules_sites.mojo
++++ b/combat/rules_sites.mojo
+@@ -213,3 +213,3 @@
+     var mine = s.p.compare(RULE_EQ, label, s.others[0])  # (n, sites)
+-    var scale = s.p.reciprocal(s.p.sqrt(s.p.matmul(mine, s.others[1])))
++    var scale = s.p.reciprocal(s.p.matmul(mine, s.others[1]))  # SABOTAGE w1106e-site-unscaled (lane w1106e)
+     if call.at("ref_batch") >= 0:

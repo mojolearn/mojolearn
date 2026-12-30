@@ -1,0 +1,8 @@
+diff --git a/astro/rules_rotations.mojo b/astro/rules_rotations.mojo
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
+@@ -226,3 +226,3 @@
+     var step = s.p.matmul(s.hold(inverse), moved)
+-    return s.p.line(s.p.add(column, step))
++    return s.p.line(s.p.sub(column, step))  # SABOTAGE w1106f-best-turned (lane w1106f): against its matrix
+

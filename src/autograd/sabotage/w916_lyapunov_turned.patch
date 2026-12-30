@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
+diff --git a/decomposition/rules_linalg2.mojo b/decomposition/rules_linalg2.mojo
+--- a/decomposition/rules_linalg2.mojo
++++ b/decomposition/rules_linalg2.mojo
 @@ -1173,3 +1173,3 @@
              var one = r.backward.matmul(z, x_turned)
 -            var two = r.backward.matmul(z_turned, x)

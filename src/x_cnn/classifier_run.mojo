@@ -14,6 +14,7 @@ call (docs/plans/PYTHON_AT_THE_BOUNDARY.md section 2.4).
 """
 from std.math import sqrt
 from x_cnn.door_run import xcnn_size
+from x_cnn.classifier_plane import CnnClfBlockPlane, cnnclf_run_block_plane
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_run_uniform
 
 #: rows per predict pass on the device (every op is per row, so the chunk
@@ -61,25 +62,6 @@ def cnnclf_run_check_nesterov(nesterov: Bool, momentum: Float64, dampening: Floa
 
 
 # ---------------------------------------------------------------- layer geometry
-
-@fieldwise_init
-struct CnnClfBlockPlane(Copyable, Movable):
-    """One conv block's output plane (`_build`): height, width, and whether
-    the block keeps its MaxPool2d."""
-    var h: Int
-    var w: Int
-    var pools: Bool
-
-
-def cnnclf_run_block_plane(h: Int, w: Int, kernel: Int, pool: Int) -> CnnClfBlockPlane:
-    """The 'same'-padded convolution (padding kernel // 2), then the pool when
-    the plane holds one window and the pool is larger than one."""
-    var ch = h + 2 * (kernel // 2) - kernel + 1
-    var cw = w + 2 * (kernel // 2) - kernel + 1
-    if ch >= pool and cw >= pool and pool > 1:
-        return CnnClfBlockPlane(ch // pool, cw // pool, True)
-    return CnnClfBlockPlane(ch, cw, False)
-
 
 def cnnclf_run_conv_seed(seed: Int, block: Int) -> Int:
     return seed + 101 * block

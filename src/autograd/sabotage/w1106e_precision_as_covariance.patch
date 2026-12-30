@@ -1,0 +1,8 @@
+diff --git a/covariance/rules_graphical_lasso.mojo b/covariance/rules_graphical_lasso.mojo
+--- a/covariance/rules_graphical_lasso.mojo
++++ b/covariance/rules_graphical_lasso.mojo
+@@ -54,3 +54,3 @@
+     if call.output == 1:
+-        return s.p.sub(precision, turned)
++        return s.p.add(precision, turned)  # SABOTAGE w1106e-precision-as-covariance (lane w1106g)
+     return s.p.add(w, s.p.matmul(s.p.matmul(w, turned), w))

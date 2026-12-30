@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_sphere.mojo b/autograd/function_rules_sphere.mojo
---- a/autograd/function_rules_sphere.mojo
-+++ b/autograd/function_rules_sphere.mojo
+diff --git a/spatial/rules_arc.mojo b/spatial/rules_arc.mojo
+--- a/spatial/rules_arc.mojo
++++ b/spatial/rules_arc.mojo
 @@ -62,3 +62,3 @@
      var outside = q.compare(RULE_GT, off, q.number(off, Float32(1e-5)))
 -    r.refuse_if(q.add(near, outside),

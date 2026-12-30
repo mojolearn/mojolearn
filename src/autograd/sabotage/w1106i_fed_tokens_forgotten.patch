@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose_blocks.mojo b/autograd/member_compose_blocks.mojo
+--- a/autograd/member_compose_blocks.mojo
++++ b/autograd/member_compose_blocks.mojo
+@@ -186,3 +186,3 @@
+     var last = 0
+-    for k in range(_TOKENS, len(fed)):  # driver-loop: over the calls that fed the state
++    for k in range(len(fed) - 1, len(fed)):  # SABOTAGE w1106i-fed-tokens-forgotten (lane w1106i): the last call's tokens alone
+         var shape = s[].shapes[s[]._slot(fed[k])]

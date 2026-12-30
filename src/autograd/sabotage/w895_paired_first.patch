@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linear.mojo b/autograd/function_rules_linear.mojo
---- a/autograd/function_rules_linear.mojo
-+++ b/autograd/function_rules_linear.mojo
+diff --git a/signal/rules_linear.mojo b/signal/rules_linear.mojo
+--- a/signal/rules_linear.mojo
++++ b/signal/rules_linear.mojo
 @@ -555,3 +555,3 @@
              full = max(s1[d], s2[d])
 -            before = (full - call.out_shape.d[d]) // 2

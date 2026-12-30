@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -876,3 +876,3 @@
+     for j in range(len(times)):  # small-loop(the times: at most 64)
+-        var grown = s.call(String("linalg.expm"), [String("A")], [s.p.scale(table, Float32(times[j]))], [m, m])
++        var grown = s.call(String("linalg.expm"), [String("A")], [s.p.scale(table, Float32(times[0]))], [m, m])  # SABOTAGE w1106e-times-first (lane w1106g)
+         answers.append(s.p.reshape(s.p.narrow(s.p.matmul(grown, right), 0, 0, n), [1, n, k]))

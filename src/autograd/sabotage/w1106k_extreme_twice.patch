@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_sparsefuncs.mojo b/x_prep/rules_sparsefuncs.mojo
+--- a/x_prep/rules_sparsefuncs.mojo
++++ b/x_prep/rules_sparsefuncs.mojo
+@@ -106,3 +106,3 @@
+         if call.output == 1:
+-            return s.p.line(s.p.largest(table, over))
++            return s.p.line(s.p.scale(s.p.largest(table, over), Float32(2)))  # SABOTAGE w1106k-extreme-twice (audit w1106k)
+         return s.p.line(s.p.scale(s.p.largest(s.p.scale(table, Float32(-1)), over), Float32(-1))) if call.output == 0 else -1

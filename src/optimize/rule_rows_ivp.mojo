@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE RULE ROWS OF THE INITIAL VALUE PROBLEMS (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/rule_door.mojo
+THE RULE INTERFACE): `rule_rows_ivp(operation, ask, made)`, the answers of the derivative rules of integrate.solve_ivp and
+integrate.odeint, as autograd/rule_family.mojo asks a family for them.
+
+  optimize/rules_solvers.mojo        the explicit methods: the derivative of the solver's own steps (8884)
+  optimize/rules_implicit_ivp.mojo   'Radau', and which adjoint a call takes
+  optimize/rules_adjoint_ivp.mojo    the continuous adjoint, events, odeint (8885)
+
+WHICH UNIT COMPILES IT: `optimize`, the one that holds the table mojolearn.optimize.functions.v1 (the differential equations are
+operations of it: core/schema/functions/integrate_ivp.json); the single library calls it from autograd/rule_rows.mojo. What a refusal
+says of integrate's solvers and steppers is optimize/rule_rows_optimize.mojo's to say (the steppers' table is optsearch's).
+
+THE KEPT OUTPUT (lane w1026; core/function_call.mojo FUNCTION_KEEPS_OUTPUT): an array a function makes on its way to its answer
+and answers only to a recording call, which the rule reads in place of making it again: the steps of a 'Radau' solve (lane
+w1100, audit w1100a), whose stages its rule reads off their interpolants; the function keeps them for that method alone
+(optimize/ivp_fn_entry.mojo). Such a function has the slot (its schema's "kept_output"): a node of one without it is refused by
+its own call ("got an unexpected keyword argument '@kept'").
+
+CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
+from autograd.function_node_words import FN_EXTENT_KEPT, FN_EXTENT_NONE
+from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.rule_door import RuleAsk, RuleMade, RULE_T_SOLVER
+from autograd.rule_family import RuleFamily, rule_rows_of
+from optimize.rule_rows_optimize import is_solver_question, solver_question
+from optimize.rules_implicit_ivp import fn_implicit_solver_rule
+from optimize.rules_solvers import FN_RULE_ODEINT, FN_RULE_SOLVE_IVP, fn_solver_rule_find
+
+
+struct IvpRules(RuleFamily):
+    @staticmethod
+    def find(name: String) raises -> Int:
+        return fn_solver_rule_find(name) if name.startswith("integrate.") else -1
+
+    @staticmethod
+    def holds(rule: Int) -> Bool:
+        return rule == FN_RULE_SOLVE_IVP or rule == FN_RULE_ODEINT
+
+    @staticmethod
+    def words(name: String) raises -> String:
+        return String("")  # (optimize/rule_rows_optimize.mojo says them, in this unit too)
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        return RULE_T_SOLVER
+
+    @staticmethod
+    def extent_kind(rule: Int) -> Int:
+        return FN_EXTENT_KEPT if rule == FN_RULE_SOLVE_IVP else FN_EXTENT_NONE
+
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        return fn_implicit_solver_rule(rule, call, r, arguments, extent)
+
+
+def rule_rows_ivp(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
+    """The answer of the initial value problems' rules to one question of the rule door (module note)."""
+    if is_solver_question(operation):
+        if not IvpRules.holds(ask.rule):
+            return False
+        solver_question(operation, ask, made)
+        return True
+    return rule_rows_of[IvpRules](operation, ask, made)

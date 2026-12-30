@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
+@@ -841,3 +841,3 @@
+             logs_above = s.p.scale(standard, Float32(-1))
+-        var turned = s.p.flip(logs_above, [0])
++        var turned = logs_above  # SABOTAGE w1106f-tails-unturned (lane w1106f): the upper tails in the same order
+         var places = _counting(s.p, n)

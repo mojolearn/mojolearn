@@ -147,7 +147,9 @@ from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_text import schema_class_named  # lane w754: the class put into a refusal's `{estimator}`
 from core.member_route_resolve import (
     member_route, member_route_refusal, member_route_serves, MEMBER_ROUTE_KIND_ANY,
+    member_route_unit,  # lane w1110e: `_function_reads_inside`, "@unit" of a class
 )
+from core.member_schema_index import schema_family_at  # lane w1110e: the same question
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
     member_state_keep_owned,  # lane wiring-core: a construction owns the folds splitter its FOLD_PAIRS value made
@@ -417,6 +419,8 @@ from core.member_schema_run import schema_attribute_assign  # lane thin7-core (i
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
 from core.member_schema_run import schema_attribute_item_shape  # lane thin7-core (item 1 (d), shapes_from)
 from core.function_route_rows import function_rows_route as _check_route_of
+from core.function_route_rows import function_rows_unit as _rule_unit_of  # lane w1110: `_function_reads_inside`, "@unit"
+from core.rule_route import RULE_UNIT_OF  # audit w1106j: the same question's name
 from core.entry_table import entry_ref_call as _check_entry_call
 # lane w520-d2 (NO_DUPLICATES P1-P3): the estimator's `devices`, read once per call; the drivers' entry by its table
 from core.member_devices import member_devices_call, MEMBER_DEVICES_TABLE, MEMBER_DEVICES_LATE_KEY
@@ -465,6 +469,8 @@ from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
 from core.nested_covariance import NESTED_COVARIANCE_LATE_KEY  # lane w1037
 from core.nested_start import nested_start_copy, nested_start_of  # lane w1072: `init_`
+from core.nested_start import causal_held_block, causal_held_copy, causal_held_pairs  # lane w1106g: models_ of the learners
+from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.nested_covariance_entry import nested_covariance_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
@@ -8361,6 +8367,31 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
         var held_arrays = seam_conformal_held_result(entry[].plan, entry[].state, wanted)
         member_result_form(held_arrays, wanted)  # interface version 14 (core-labels-out W4)
         return held_arrays^
+    var learner_block = causal_held_block(wanted) if e.family == MEMBER_FAMILY_CAUSAL else 0
+    if learner_block != 0:
+        # lane w1106g: the fitted models of a causal learner over models of any class, each a NEW state the caller owns
+        # (core/nested_start.mojo `causal_held_copy`); one compare for every other family
+        var pairs = causal_held_pairs(entry[].plan, entry[].state, learner_block)
+        var models = List[Int64]()
+        var kinds = List[Int64]()
+        try:
+            for i in range(len(pairs) // 2):  # small-loop(the learner's models: one copy each, once per read)
+                var copy = causal_held_copy(pairs[2 * i], pairs[2 * i + 1])
+                models.append(Int64(copy))
+                kinds.append(Int64(member_state_find(copy)[].plan.family))
+        except error:
+            for k in range(len(kinds)):  # small-loop(the copies made before the refusal)
+                try:
+                    _free(Int(kinds[k]), Int(models[k]))
+                except:
+                    pass  # the first refusal is the one reported
+            raise error^
+        var learner_rank = 0 if wanted == "featurizer_" else 1
+        var learner_arrays = List[ResultArray]()
+        learner_arrays.append(_int64_field(wanted.copy(), models, learner_rank))
+        learner_arrays.append(_int64_field(String("family"), kinds, learner_rank))
+        member_result_form(learner_arrays, wanted)
+        return learner_arrays^
     if e.attributes[which].source == SCHEMA_ATTR_LABELS:
         # lane r8-core (smoke round 8 owed_core.classes_per_output_*): a multi-output fit's classes_ as ONE RESULT of
         # the items "<j>" (core/member_present.mojo `member_present_label_list`), the form MultiOutputClassifier's
@@ -10339,10 +10370,30 @@ def _function_reads_inside(function: Int, array: Int, codes: Int) abi("C") -> In
         return _arguments("a function's array name and answer must not be NULL")
     try:
         _put(codes, 0)
+        if function < 0:
+            # lane w1110e: no function's id: the name is "@unit:" and a CLASS, and the answer 1 + the library unit whose rows
+            # hold the class's member family (0: a single library, or no such class), by the same question a function's unit
+            # is asked with and for the same caller: a Session's estimator node, once per node, so that it asks that unit for
+            # the derivative rules of the class's methods. Every other question of a negative id is refused as before
+            var named = _c_text(array)
+            if named.startswith(RULE_UNIT_OF + ":"):
+                var index = schema_find(String(named[byte=RULE_UNIT_OF.byte_length() + 1:]))
+                if index >= 0:
+                    _put(codes, member_route_unit(schema_family_at(index)) + 1)
+                return CAPI_OK
         var plan = function_plan_at(function)
+        # lane w1110 (core/rule_route.mojo RULE_UNIT_OF): asked under the name "@unit", which no array has, the answer is 1 +
+        # the library unit whose rows hold this function's entry table (0: a single library, or the front's own table), on
+        # every column. A Session asks it once per function path that a gradient is asked of, to ask that unit for the
+        # function's derivative rule (capi/split/front/autograd/rule_rows.mojo); one compare of the name's first bytes for
+        # every other question
+        var asked = _c_text(array)
+        if asked == RULE_UNIT_OF:
+            _put(codes, _rule_unit_of(plan[].layout.table) + 1)
+            return CAPI_OK
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if plan[].route.served:
-                _put(codes, function_device_read(plan[], _c_text(array)))
+                _put(codes, function_device_read(plan[], asked))
         return CAPI_OK
     except error:
         return _refused(String(error))

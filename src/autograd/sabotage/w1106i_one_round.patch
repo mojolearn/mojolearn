@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose_programs.mojo b/autograd/member_compose_programs.mojo
+--- a/autograd/member_compose_programs.mojo
++++ b/autograd/member_compose_programs.mojo
+@@ -249,3 +249,3 @@
+         return _replayed(s, body, inputs, made)
+-    for round in range(_rounds(s, ri)):  # driver-loop: over the loop's rounds, each of which reads the one before
++    for round in range(min(_rounds(s, ri), 1)):  # SABOTAGE w1106i-one-round (lane w1106i): the first round alone
+         if numbered:

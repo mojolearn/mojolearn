@@ -1,0 +1,10 @@
+diff --git a/spatial/rules_points.mojo b/spatial/rules_points.mojo
+--- a/spatial/rules_points.mojo
++++ b/spatial/rules_points.mojo
+@@ -163,5 +163,5 @@
+     var total = s.p.sum(powers, axis)
+-    return s.formula(String("where(gt(g,0),exp(log(where(gt(g,0),g,1))/p),0)"), names, [total, order])
++    return total  # SABOTAGE w1106f-norm-root-lost (lane w1106f): the sum of the powers, not its root
+
+
+ def _split(call: RuleCall, mut s: RuleStatement, high: Int, low: Int, m: Int) raises -> Int:

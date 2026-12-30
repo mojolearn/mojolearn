@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
---- a/autograd/function_rules_linalg.mojo
-+++ b/autograd/function_rules_linalg.mojo
+diff --git a/decomposition/rules_linalg.mojo b/decomposition/rules_linalg.mojo
+--- a/decomposition/rules_linalg.mojo
++++ b/decomposition/rules_linalg.mojo
 @@ -368,3 +368,3 @@
          _ = r.gradient()  # the sign is constant wherever the derivative exists: gradient 0
 -        r.refuse_answer(True, String("the matrix is singular, where the sign of the determinant jumps"))

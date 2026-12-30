@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
+@@ -1331,3 +1331,3 @@
+             return s.p.add(middle, s.p.mul(s.hold(share), root))
+-        var by = total if law == 1 else root
++        var by = root  # SABOTAGE w1106f-spread-of-the-variance (lane w1106f): the variance' law by sqrt(S)
+         var share = s.p.div(answer, by)

@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_smooth.mojo b/autograd/member_rules_smooth.mojo
---- a/autograd/member_rules_smooth.mojo
-+++ b/autograd/member_rules_smooth.mojo
+diff --git a/geostat/rules_variogram.mojo b/geostat/rules_variogram.mojo
+--- a/geostat/rules_variogram.mojo
++++ b/geostat/rules_variogram.mojo
 @@ -488,3 +488,3 @@
          return True
 -    var scale = _as_one(r, kept_psill, table, 0, call.real("psill", 1.0), ones)

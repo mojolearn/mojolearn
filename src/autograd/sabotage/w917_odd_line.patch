@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
---- a/autograd/function_rules_signal2.mojo
-+++ b/autograd/function_rules_signal2.mojo
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
 @@ -596,3 +596,3 @@
      var both = p.sub(p.sum(side, line), p.sum(image, line))
 -    var first = p.sub(both, last)

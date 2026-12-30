@@ -1,0 +1,8 @@
+diff --git a/portfolio/rules_portfolio.mojo b/portfolio/rules_portfolio.mojo
+--- a/portfolio/rules_portfolio.mojo
++++ b/portfolio/rules_portfolio.mojo
+@@ -163,3 +163,3 @@
+     var above = s.p.compare(RULE_GT, step, s.hold(upper))
+-    var bound = s.hold(s.p.add(under, above))
++    var bound = s.hold(s.p.scale(s.p.add(under, above), Float32(0)))  # SABOTAGE w1106e-bound-as-free (lane w1106e)
+     var free = s.p.sub(s.p.number(bound, Float32(1)), bound)

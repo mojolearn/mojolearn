@@ -807,7 +807,7 @@ bodies they already have, never through a second implementation. Design and matr
   closed derivatives; linear algebra by its adjoints; solvers (roots, minimizers, ODEs, fits) by implicit or
   adjoint rules. A node without a rule refuses `backward` in words that name it.
   **The solvers (T5): written by lane w883, audited by w896 and w896a (2026-12-25; merged, not compiled, not run):**
-  `src/autograd/function_rules_solvers.mojo`, 52 verify tests (26 `identity.w883.*`, 26 `identity.w896.*`) and their
+  `src/optimize/rules_solvers.mojo`, 52 verify tests (26 `identity.w883.*`, 26 `identity.w896.*`) and their
   fault arms; with it the gradients in xdata, t_span and t_eval, RK23 and DOP853, solve_ivp with t_eval (through each
   step's interpolant), the bounds and the constraints' rows, sigma as a covariance matrix, and every form of minimize's
   constraints by one rule (`docs/plans/SCIENTIFIC_COMPOSITION.md` part (d) T5).
@@ -1716,6 +1716,59 @@ LEFT BY THE CUT OF THE SEVEN SLOWEST UNITS (lane w981, 2026-12-28; `docs/build/H
   table, and the block fixtures out of every library. What stays compiled twice, and why, is in that section.
 - `x_prep/prep_member.mojo` (8,765 lines) is read by metricsfn, prepfn, prepsel, statfit and statfn; lane w976 named
   it (SLOW_UNITS.md item 6). Reading only.
+
+GRADIENT RULES LIVE WITH THEIR FAMILIES (lane w1110, 2026-12-30; AGENTS.md "Where a body lives"; docs/ARCHITECTURE.md;
+written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.tsv`, the mechanism
+`~/mojolearn-evidence/w1106/mechanism.md` THE RULE INTERFACE):
+
+- DONE: the rule interface (`autograd/rule_door.mojo`). The session, the member node, the estimators over estimators and
+  the deriver import no family's rules; a rule is asked through one door of the unit that holds it
+  (`core/split_unit.mojo` SPLIT_OP_RULE). Linear algebra's rules live with the linalg functions
+  (`decomposition/rules_linalg.mojo`, `rules_linalg2.mojo`, `rule_rows_linalg.mojo`; units decomposition and linalgfn),
+  the rotations' with spatial.transform (`astro/rules_rotations.mojo`, `rule_rows_rotations.mojo`; unit rotations).
+  Every other family's rules were the rows of a unit of their own, `rules`, until they moved (below). The rule kit reaches the tape nowhere (`autograd/rule_op_words.mojo`).
+- DONE by lane w1110b (written, not compiled, not run): what every family's rows share is one module
+  (`autograd/rule_family.mojo`); fft and signal (`signal/rule_rows_signal.mojo`; units signal, filters), pde
+  (`pde/rule_rows_pde.mojo`; stats), the rest of linalg (`decomposition/rules_matrices.mojo`), the distributions
+  (`metricsfn/rule_rows_laws.mojo`; tails, tailsmore, tailslast, dists, distsmore, distslast, statfit), the statistics
+  (`metricsfn/rule_rows_samples.mojo`; statfn, prepfn), sparse.linalg (`spectral/rule_rows_sparse.mojo`; spectral,
+  linalgfn), sparse's constructions (sparsemake), graphs (graphfn), utils.sparsefuncs (prepfn), sums of shards (meta), and
+  of the images the windows, the resizes and the warps (`image/rule_rows_image.mojo`; image), special
+  (`signal/rule_rows_special.mojo`; special, tails), the great circle arc (`spatial/rule_rows_spatial.mojo`; stats), the
+  optimizers (`optimize/rule_rows_optimize.mojo`; optimize, optsearch), solve_ivp and odeint
+  (`optimize/rule_rows_ivp.mojo`; optimize), the isotonic fit (`x_linear/rule_rows_linear.mojo`; linear), training's losses
+  and backwards (`training/rule_rows_training.mojo`; nnsession), neuralops (image), interpolate's fits and calculus
+  (`interpolate/rule_rows_interpolate.mojo`; interpolate), simulated paths and prices (`mcrisk/rule_rows_mcrisk.mojo`; random).
+- DONE by lane w1110c (written, not compiled, not run): the maps (`interpolate/rules_maps.mojo`, `image/rules_ndimage.mojo`,
+  `astro/rules_astro.mojo`, `signal/rules_integrals.mojo`, `x_prep/rules_extmath.mojo`), the metrics
+  (`metricsfn/rules_metrics.mojo`; metricsfn), the distances and pairwise kernels (`spatial/rules_distances.mojo`; stats).
+  ONE unit compiles a family's rules where its tables lie in several (`capi/split/front/autograd/rule_rows.mojo` `_beside`):
+  statfit for the laws' seven, optimize for optsearch's, signal for filters', special for tails', linalgfn for
+  decomposition's linalg, spectral for linalgfn's sparse, statfn for prepfn's order statistics; the unit lists above are the
+  units of the TABLES.
+- DONE by lane w1110d (written, not compiled, not run): the tables, choices, merges, studies, records and fits, each function's
+  rule with its entry table: `x_prep/rules_columns.mojo`, `rules_marker_genes.mojo`, `rules_powers.mojo` (prepfn);
+  `metricsfn/rules_scores.mojo`, `rules_calibration.mojo` (metricsfn); `covariance/`, `spatial/rules_points.mojo`,
+  `bayes/rules_chains.mojo`, `geostat/rules_field_pairs.mojo` (stats); `hierarchy/` (density); `conformal/`,
+  `resample/rules_drawn.mojo` (meta); `decomposition/rules_codes.mojo` (decomposition), `rules_shared_counts.mojo` (graphfn);
+  `x_linear/rules_least_squares.mojo`, `rules_paths.mojo` (linear); `mcrisk/rules_tails.mojo` (random);
+  `image/rules_patches.mojo` (image); `portfolio/` (optimize); `pharmadev/` (pharma); `survival/`, `ecg/rules_beats.mojo`
+  (survival); `tsa/rule_rows_tsa.mojo` (series). `tools/tests/test_rule_units.py` fails when a function with a rule has no unit
+  that answers it in the split library.
+- DONE by lane w1110e (written, not compiled, not run): THE UNIT `rules` IS GONE, for no rule is left in it. The embeddings and the
+  served functions each with its entry table; every class's rule with its family (`autograd/member_family.mojo` is what they
+  share: `x_linear/rule_rows_models.mojo` linear, `x_prep/rule_rows_transformers.mojo` prepsel, `kernel_methods/rule_rows_kernels.mojo`
+  kernel, `naive_bayes/rule_rows_densities.mojo` prob, `cluster/rule_rows_clusterers.mojo` cluster, `hierarchy/rule_rows_merges.mojo`
+  density, `decomposition/rule_rows_components.mojo` decomposition, `sequence/rule_rows_perceptron.mojo` nnmodels,
+  `sequence/rule_rows_layers.mojo` nnlayer, `tsa/rule_rows_forecasters.mojo` series, `signal/rule_rows_transforms.mojo` signal,
+  `covariance/rule_rows_estimators.mojo` stats, `mcrisk/rule_rows_copulas.mojo` random, `survival/rule_rows_hazards.mojo` survival,
+  `ensemble/rule_rows_selectors.mojo` meta, `image/rule_rows_extractors.mojo` image); the front answers a class's unit; what an
+  estimator over others is made of is a line of its family (`autograd/member_compose.mojo` THE LINE), and why a class has no rule
+  is `ensemble/rule_rows_reasons.mojo` (meta); `preprocessing.power_transform`'s rule is compiled by statfn alone.
+  `tools/tests/test_rule_units.py` covers the classes and runs each `find` in place of reading its words.
+- OPEN: the forecasters and
+  engines lane w1106h left (ExponentialSmoothing's initial states, ProphetForecaster, the pharmacometric and
+  mixed-effects sensitivities), each rule in its family.
 
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 

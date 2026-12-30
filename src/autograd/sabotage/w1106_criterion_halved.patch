@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_score.mojo b/autograd/member_rules_score.mojo
+--- a/autograd/member_rules_score.mojo
++++ b/autograd/member_rules_score.mojo
+@@ -69,3 +69,3 @@
+     if kind == "criterion":
+-        return s.p.scale(s.total(p), Float32(-2))
++        return s.p.scale(s.total(p), Float32(-1))  # SABOTAGE w1106-criterion-halved (lane w1106): half the criterion
+     var weights = w

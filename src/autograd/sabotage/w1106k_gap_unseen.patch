@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_sparsefuncs.mojo b/x_prep/rules_sparsefuncs.mojo
+--- a/x_prep/rules_sparsefuncs.mojo
++++ b/x_prep/rules_sparsefuncs.mojo
+@@ -66,3 +66,3 @@
+             var held = s.hold(s.given[k])
+-            s.refuse(s.p.compare(RULE_NE, held, held), String("a value is not a number"))
++            s.refuse(s.p.scale(s.p.compare(RULE_NE, held, held), Float32(0)), String("a value is not a number"))  # SABOTAGE w1106k-gap-unseen (audit w1106k)
+     if call.name.startswith("utils.sparsefuncs.inplace_"):

@@ -142,6 +142,10 @@ comptime GIVEN_HELD = 2
 comptime PATH_FUNCTION = 0
 comptime PATH_CLASS = 1
 comptime PATH_MEMBER = 2
+#: what is known of `FnSignature.composed` (audit w1106j)
+comptime COMPOSED_NOT = 0
+comptime COMPOSED_YES = 1
+comptime COMPOSED_UNASKED = 2
 
 
 struct FnTaken(Copyable, Movable):
@@ -189,8 +193,14 @@ struct FnSignature(Copyable, Movable):
     #: what the path names (PATH_*), and a class's settings that go by position, in order
     var path: Int
     var settings: List[String]
+    #: audit w1106a: the path is a method of an estimator over other estimators that a recording session also runs as its
+    #: members' nodes (autograd/member_compose.mojo THE LINE). Decided once, at the path's first call in a session that RECORDS
+    #: (autograd/session_member.mojo `_signed`), so that no call asks the table and an inference session asks no family (audit
+    #: w1106j): COMPOSED_UNASKED until then, COMPOSED_NOT for every path that is no estimator's member
+    var composed: Int
 
     def __init__(out self):
+        self.composed = COMPOSED_NOT
         self.open = False
         self.path = PATH_FUNCTION
         self.settings = List[String]()
@@ -678,20 +688,6 @@ def _own(v: SchemaValue, j: Int, key: String, value: Bool, mut b: FnBinding) rai
             step *= dims[a]
             if (i + 1) % step == 0:
                 b.put(String("]"))
-
-
-def fn_value_text(who: String, value: SchemaValue, key: String) raises -> String:
-    """One named value of a node (a number, a text, None, a list, a mapping, an object of the library by its construction)
-    as the JSON text the node's saved arguments hold it, by the one writer of that form (`_plain` for a TREE, `_flat` for
-    every other value). `who` and `key` name the function and the argument in a refusal. For a derivative rule that hands a
-    value of its call on to a node of its own program (lane w927: autograd/function_rules_signal2.mojo imported the two
-    writers by their private names); once per value per rule binding, nothing per element but of a list the caller wrote."""
-    var b = FnBinding(who.copy(), List[Int](), FnBlock())
-    if value.kind == _VALUE_TREE:
-        _ = _plain(value, 0, key, b, 0)
-    else:
-        _flat(value, key, b)
-    return String(from_utf8=Span(b.body))
 
 
 def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) raises -> Int:

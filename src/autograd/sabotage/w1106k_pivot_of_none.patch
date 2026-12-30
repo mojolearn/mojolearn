@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -852,3 +852,3 @@
+     var first_of = s.p.node(72, [size], [0, 1, 1], List[Float32](), most_shape)  # (72: the session's argmax, as numbers)
+-    var peak = s.p.compare(RULE_EQ, s.p.reshape(_counting(s.p, n), [n, 1]), first_of)
++    var peak = s.p.scale(s.p.compare(RULE_EQ, s.p.reshape(_counting(s.p, n), [n, 1]), first_of), Float32(0))  # SABOTAGE w1106k-pivot-of-none (audit w1106k): the vector's phase is held by nothing
+     if call.output == 1:

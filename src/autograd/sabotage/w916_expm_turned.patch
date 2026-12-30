@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
+diff --git a/decomposition/rules_linalg2.mojo b/decomposition/rules_linalg2.mojo
+--- a/decomposition/rules_linalg2.mojo
++++ b/decomposition/rules_linalg2.mojo
 @@ -1121,3 +1121,3 @@
      var shape = r.backward.dims(g)  # (one number of fewer dimensions is a 1 x 1 matrix)
 -    var turned = r.backward.adjoint(r.backward.reshape(a, shape), pairs)

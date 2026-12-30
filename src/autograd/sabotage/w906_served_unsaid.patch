@@ -1,9 +1,9 @@
-diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
---- a/autograd/ops_api.mojo
-+++ b/autograd/ops_api.mojo
-@@ -7151,4 +7151,4 @@
-                 var name = self.fnn.refusals[which].name.copy()
-                 raise Error(fn_refusal_text(name) + fn_rule_words(name) + fn_quantile_words(name) + fn_maps_words(name)
--                            + fn_served_words(name) + member_rule_words(name) + fn_solver_words(name))
-+                            + fn_served_words(name) + member_rule_words(name))  # SABOTAGE w906-served-unsaid (lane w906; recut by lane w927: the line took the quantiles' and the maps' words)
-             var flag: Tensor = self.fnn.refusals[which].flag[0]  # a copy first: _add takes self mutably
+diff --git a/optimize/rule_rows_optimize.mojo b/optimize/rule_rows_optimize.mojo
+--- a/optimize/rule_rows_optimize.mojo
++++ b/optimize/rule_rows_optimize.mojo
+@@ -67,3 +67,4 @@
+     def words(name: String) raises -> String:
+-        # (`fn_solver_words` says integrate's solvers and steppers too, whose tables are these units')
++        if name.byte_length() > 0:  # SABOTAGE w906-served-unsaid (lane w906; recut by lanes w927, w1110, w1110b and w1106j): what a solver's rule serves is left out
++            return fn_optima_words(name) + finders_words(name) + rosenbrock_words(name)
+         return fn_solver_words(name) + fn_optima_words(name) + finders_words(name) + rosenbrock_words(name)

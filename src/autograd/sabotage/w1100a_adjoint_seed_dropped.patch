@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_adjoint_ivp.mojo b/autograd/rules_adjoint_ivp.mojo
---- a/autograd/rules_adjoint_ivp.mojo
-+++ b/autograd/rules_adjoint_ivp.mojo
+diff --git a/optimize/rules_adjoint_ivp.mojo b/optimize/rules_adjoint_ivp.mojo
+--- a/optimize/rules_adjoint_ivp.mojo
++++ b/optimize/rules_adjoint_ivp.mojo
 @@ -160,7 +160,7 @@
      while i >= 0:  # driver-loop: over the answered times, the last first (program building, once per binding)
          var seed_row = p.narrow(seeds, 0, i, 1)

@@ -12,7 +12,7 @@
 #   265 .. 268 the adjoint of 260 .. 263 over one axis             autograd/spectral_api.mojo spx_adjoint
 #       ints [norm, axis, length, the logical dims of the transform's input...]; the tensor is the gradient of the
 #       transform's output. No public method: the backward programs of the fft functions hold it
-#       (autograd/function_rules_linear.mojo), so those functions and the operations above have one derivative.
+#       (signal/rules_linear.mojo), so those functions and the operations above have one derivative.
 # 269 reserved.
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor

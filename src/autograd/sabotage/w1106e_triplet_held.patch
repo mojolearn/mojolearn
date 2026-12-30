@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_embeddings.mojo b/decomposition/rules_embeddings.mojo
+--- a/decomposition/rules_embeddings.mojo
++++ b/decomposition/rules_embeddings.mojo
+@@ -379,3 +379,3 @@
+     var vectors = s.p.join([left, right], 0)
+-    var moved = s.p.add(vectors, _bordered(s, both, values, vectors, _moving(s, rest)))
++    var moved = s.p.add(vectors, _bordered(s, both, values, vectors, s.hold(_moving(s, rest))))  # SABOTAGE w1106e-triplet-held (lane w1106g)
+     if call.output == 0:

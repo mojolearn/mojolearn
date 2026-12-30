@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_columns.mojo b/x_prep/rules_columns.mojo
+--- a/x_prep/rules_columns.mojo
++++ b/x_prep/rules_columns.mojo
+@@ -106,3 +106,3 @@
+         var lost = s.p.sub(sums, expected)
+-        var each = s.p.div(s.p.div(s.p.mul(lost, lost), expected), sizes)
++        var each = s.p.div(s.p.mul(lost, lost), expected)  # SABOTAGE w1106f-class-counted-twice (lane w1106f): once a row
+         var statistic = s.p.line(s.p.sum(each, [0]))

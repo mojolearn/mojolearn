@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
---- a/autograd/function_rules_solvers.mojo
-+++ b/autograd/function_rules_solvers.mojo
+diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
+--- a/optimize/rules_solvers.mojo
++++ b/optimize/rules_solvers.mojo
 @@ -1262,7 +1262,7 @@
      if of_theta:
          var kept_t = r.backward.transpose(kept)

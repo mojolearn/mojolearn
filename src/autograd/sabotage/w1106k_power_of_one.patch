@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -520,3 +520,3 @@
+         # (to the power 0 it is the identity, which no entry moves: 0 times the entries says so)
+-        made = _power(s, table, power) if power > 0 else s.p.add(s.p.pattern(n, RULE_EQ), s.p.scale(table, Float32(0)))
++        made = _power(s, table, 1) if power > 0 else s.p.add(s.p.pattern(n, RULE_EQ), s.p.scale(table, Float32(0)))  # SABOTAGE w1106k-power-of-one (audit w1106k)
+     else:

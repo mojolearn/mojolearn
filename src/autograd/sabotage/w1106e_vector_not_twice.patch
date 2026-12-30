@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -839,3 +839,3 @@
+     var step = s.p.sub(a.values, s.hold(a.values))
+-    var weight = s.hold(s.p.mul(_index(s.p, left, [a.row], [a.count]), _index(s.p, right, [a.col], [a.count])))
++    var weight = s.hold(_index(s.p, left, [a.row], [a.count]))  # SABOTAGE w1106e-vector-not-twice (lane w1106e)
+     return s.p.matmul(s.p.reshape(step, [1, a.count]), weight)

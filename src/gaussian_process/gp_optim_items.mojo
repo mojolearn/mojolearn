@@ -748,6 +748,19 @@ def gp_opt_run_end_item(tid: Int, nt: Int, t: Int, st: _P, si: _I, rec: _P, run:
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
 
 
+def gp_opt_side(x: Float32, low: Float32, high: Float32) -> Int32:
+    """Where the search left the entry `x` of its theta in the box of the bounds `low` and `high`: 1 on the lower one, 2 on
+    the upper one, 3 where the two are one number, 0 inside. `_clip` writes a bound's own logarithm, the word
+    `gp_opt_init_item` made of the bound, so this is the search's own record and not a comparison of two computations."""
+    var lo = ftz(identical_log(ftz(low)))
+    var hi = ftz(identical_log(ftz(high)))
+    if lo == hi:
+        return Int32(3)
+    if x >= hi:
+        return Int32(2)
+    return Int32(1) if x <= lo else Int32(0)
+
+
 def gp_opt_final_item(tid: Int, nt: Int, t: Int, st: _P, tmap: _I, dpar: _P, dls: _P, res: _P):
     """The winner: `out[p]` its theta, `out[t + p]` the float32
     hyperparameter that runs there, also written into the parameter table."""

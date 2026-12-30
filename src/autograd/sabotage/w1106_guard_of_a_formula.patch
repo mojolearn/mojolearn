@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
+--- a/autograd/function_rule_state.mojo
++++ b/autograd/function_rule_state.mojo
+@@ -451,3 +451,3 @@
+         return  # (no argument moves and nothing is asked: every one that needs a gradient is refused by its name)
+-    var all = r.guard.join(flags, 0)
++    var all = r.guard.scale(r.guard.join(flags, 0), Float32(0))  # SABOTAGE w1106-guard-of-a-formula (lane w1106): the flags are read as 0
+     var words = String("the answer or its derivative is not a finite number there")

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_state.mojo b/autograd/function_rule_state.mojo
+--- a/autograd/function_rule_state.mojo
++++ b/autograd/function_rule_state.mojo
+@@ -922,3 +922,3 @@
+     var made = p.call(c.name, [both], members, dims)
+-    var rows = p.narrow(made, -2, 0, n)
++    var rows = p.narrow(made, -2, n, n)  # SABOTAGE w1106-block-turned (lane w1106): the lower right quarter, f(a')
+     var d = p.narrow(rows, -1, n, n)

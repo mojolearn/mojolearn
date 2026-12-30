@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_placed.mojo b/decomposition/rules_placed.mojo
+--- a/decomposition/rules_placed.mojo
++++ b/decomposition/rules_placed.mojo
+@@ -93,3 +93,3 @@
+     var gram = s.p.matmul(components, turned)
+-    var ridge = Float64(s.p.dim(x, 1)) * call.real("alpha_W", 0.0) * (1.0 - call.real("l1_ratio", 0.0))
++    var ridge = 0.0  # SABOTAGE w1106l-penalty-unread (audit w1106l): the plain fit's slope for a penalized one's
+     if ridge != 0.0:

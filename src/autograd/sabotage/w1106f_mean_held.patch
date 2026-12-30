@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -693,3 +693,3 @@
+     var squares = _window_mean(s, s.p.mul(x, x), sizes)
+-    var spread = s.p.sub(squares, s.p.mul(middle, middle))
++    var spread = s.p.sub(squares, s.p.scale(s.p.mul(middle, middle), Float32(0)))  # SABOTAGE w1106f-mean-held (lane w1106f)
+     var noise: Int

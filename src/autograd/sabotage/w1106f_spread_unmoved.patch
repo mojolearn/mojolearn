@@ -1,0 +1,8 @@
+diff --git a/x_linear/rule_rows_models.mojo b/x_linear/rule_rows_models.mojo
+--- a/x_linear/rule_rows_models.mojo
++++ b/x_linear/rule_rows_models.mojo
+@@ -113,3 +113,3 @@
+             return -1
+-        var apart = s.p.sub(x, s.others[1])
++        var apart = s.p.sub(s.p.scale(x, Float32(0)), s.others[1])  # SABOTAGE w1106f-spread-unmoved (lane w1106f)
+         var square = s.p.sum(s.p.mul(s.p.matmul(apart, s.others[0]), apart), [1])

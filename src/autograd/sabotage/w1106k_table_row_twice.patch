@@ -1,0 +1,8 @@
+diff --git a/training/rules_backwards.mojo b/training/rules_backwards.mojo
+--- a/training/rules_backwards.mojo
++++ b/training/rules_backwards.mojo
+@@ -131,3 +131,3 @@
+     var rows = r.backward.call(String("training.embedding_forward"), args, members + _settings(call, without), [count[0], width])
+-    var laid = r.backward.reshape(rows, call.in_shapes[into].dims())
++    var laid = r.backward.scale(r.backward.reshape(rows, call.in_shapes[into].dims()), Float32(2))  # SABOTAGE w1106k-table-row-twice (audit w1106k)
+     r.give(into, laid)

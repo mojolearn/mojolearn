@@ -1,0 +1,8 @@
+diff --git a/formats/rules_sparse_make.mojo b/formats/rules_sparse_make.mojo
+--- a/formats/rules_sparse_make.mojo
++++ b/formats/rules_sparse_make.mojo
+@@ -168,3 +168,3 @@
+         parts.append(_read(s, mine.values, shown, mine.count))
+-    var made = s.p.add(parts[0], parts[1]) if sum else s.p.mul(parts[0], parts[1])
++    var made = s.p.add(parts[0], s.hold(parts[1])) if sum else s.p.mul(parts[0], s.hold(parts[1]))  # SABOTAGE w1106e-second-factor (lane w1106g)
+     s.refuse(s.formula(String("gt(abs(m-y),0.00001*abs(y))"), [String("m"), String("y")], [s.hold(made), s.p.line(s.answer)]),

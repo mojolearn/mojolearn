@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
+@@ -466,3 +466,3 @@
+         else:
+-            y = s.formula(String("b/((a-1)*l)") if call.output == 0 else String("b*b/((a-1)*(a-1)*(a-2))"), names, values)
++            y = s.formula(String("b/((a-1)*l)") if call.output == 0 else String("b*b/((a-1)*(a-1))"), names, values)  # SABOTAGE w1106f-spread-unshared (lane w1106f)
+         y = s.p.add(y, s.p.full(call.out_shape.dims(), Float32(0)))

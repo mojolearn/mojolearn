@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_placed.mojo b/decomposition/rules_placed.mojo
+--- a/decomposition/rules_placed.mojo
++++ b/decomposition/rules_placed.mojo
+@@ -154,3 +154,3 @@
+         var reach = s.formula(String("where(gt(q,0),sqrt(where(gt(q,0),q,1)),0)"), [String("q")], [squares])
+-        var paths = s.p.add(_index(s.p, s.others[1], [places], [n, near]), reach)  # (n, near, rows)
++        var paths = s.p.add(s.p.scale(_index(s.p, s.others[1], [places], [n, near]), Float32(0)), reach)  # SABOTAGE w1106e-path-forgotten (lane w1106e)
+         var least = s.p.reshape(s.p.scale(s.p.largest(s.p.scale(paths, Float32(-1)), [1]), Float32(-1)), [n, rows])

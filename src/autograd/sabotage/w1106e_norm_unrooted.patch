@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -655,3 +655,3 @@
+         if frobenius:
+-            return s.formula(root, [String("q")], [s.total(s.p.mul(a.values, a.values))])
++            return s.total(s.p.mul(a.values, a.values))  # SABOTAGE w1106e-norm-unrooted (lane w1106e)
+         if order == 2.0:

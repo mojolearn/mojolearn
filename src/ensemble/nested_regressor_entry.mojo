@@ -23,9 +23,10 @@ from core.native_descriptor_call import native_descriptor_report
 from core.nested_regressor import (
     NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_PARALLEL, NESTED_FACT_POSITIVE, NESTED_REGRESSOR_CLOSE,
     NESTED_REGRESSOR_FACTS, NESTED_REGRESSOR_FIT, NESTED_REGRESSOR_FREE, NESTED_REGRESSOR_OPEN, NESTED_REGRESSOR_PREDICT,
-    NESTED_REGRESSOR_TRANSFORM, NESTED_REGRESSOR_WIDTH,
+    NESTED_REGRESSOR_COPY, NESTED_REGRESSOR_TRANSFORM, NESTED_REGRESSOR_WIDTH,
 )
 from core.member_schema_types import SchemaValue
+from core.member_labels import MemberLabels
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_meta_archive import _mint_kept, meta_clone
 from core.member_state_drop import member_state_free_made
@@ -35,7 +36,7 @@ from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, MetaA
 from core.nested_regressor import NESTED_FACT_SEARCHES
 from ensemble.meta_admit import meta_nested_of_handle, meta_nested_release
 from ensemble.meta_admit_named import _estimator_fresh  # a search, admitted again for each fit
-from ensemble.meta_admit_result import _seeded, meta_named_state
+from ensemble.meta_admit_result import _seeded, meta_fitted_clone_shaped, meta_named_state
 
 
 struct NestedRegressorSlot(Copyable, Movable, Defaultable):
@@ -246,6 +247,11 @@ def _predict(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, t: Int, dst
     return nested_answer_into(nested.plan, state, nested.name, MEMBER_OP_PREDICT, x, n, d, t, dst)
 
 
+def _copied(nested: MetaNested, state: Int) raises -> Int:
+    """`state`, which a fit of `nested` made, as a new state of the state table (a regressor's or a transformer's: no classes)."""
+    return meta_fitted_clone_shaped(nested.index, nested.keys, nested.values, nested.plan, state, List[MemberLabels](), List[Int](), -1)
+
+
 def _width(nested: MetaNested, state: Int) raises -> Int:
     var asked = member_call_of(nested.plan, state)
     return member_step_width(nested.plan, asked, MEMBER_OP_TRANSFORM)
@@ -308,6 +314,12 @@ def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
                     _transform(slot[].nested[0], p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
                 else:
                     _transform(slot[].fitted[at], p[unsafe_offset=1], a[unsafe_offset=0], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], a[unsafe_offset=1])
+            elif operation == NESTED_REGRESSOR_COPY:
+                var at = slot[].of(p[unsafe_offset=1])
+                if at < 0:
+                    word = _copied(slot[].nested[0], p[unsafe_offset=1])
+                else:
+                    word = _copied(slot[].fitted[at], p[unsafe_offset=1])
             else:
                 raise Error("mojolearn: internal error (please report it): a nested regressor has no operation " + String(operation))
         if result:

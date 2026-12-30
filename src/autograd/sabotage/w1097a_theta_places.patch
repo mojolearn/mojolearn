@@ -1,6 +1,6 @@
-diff --git a/autograd/member_rules_kernels.mojo b/autograd/member_rules_kernels.mojo
---- a/autograd/member_rules_kernels.mojo
-+++ b/autograd/member_rules_kernels.mojo
+diff --git a/kernel_methods/rules_kernels.mojo b/kernel_methods/rules_kernels.mojo
+--- a/kernel_methods/rules_kernels.mojo
++++ b/kernel_methods/rules_kernels.mojo
 @@ -452,3 +452,3 @@
              return _over_lengths(p, a, k.lengths, back)
 -        var line = self.numbers(p, k.lengths_at, len(k.lengths))

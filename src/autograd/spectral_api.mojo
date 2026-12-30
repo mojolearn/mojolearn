@@ -540,7 +540,7 @@ def spx_adjoint[E: Exec](mut tape: Tape, mut ex: E, kind: Int, g: Tensor, dims: 
     """THE DERIVATIVE of transform `kind` as an operation (lane w886): g, the gradient of the output of the length-n
     pass over logical axis `axis` of an array of `dims`, to the gradient of its input, by the very steps the tape's rule
     runs (`spx_adjoint_steps`). The backward programs of the `fft` functions hold one per transformed axis
-    (autograd/function_rules_linear.mojo), in the order of the rule's passes, so their words are the words of a backward
+    (signal/rules_linear.mojo), in the order of the rule's passes, so their words are the words of a backward
     through spx_transform. It is linear: its own rule is the transform (tag 206, kind + SPX_ADJOINT)."""
     var name = spx_name(kind) + " adjoint"
     if kind < SPX_FFT or kind > SPX_IRFFT or norm < SPX_NORM_BACKWARD or norm > SPX_NORM_FORWARD:

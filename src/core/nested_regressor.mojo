@@ -35,6 +35,8 @@ comptime NESTED_REGRESSOR_FREE = 6
 comptime NESTED_REGRESSOR_WIDTH = 7
 #: addresses [X, the float32 n x k answer], ints [the clone's handle, the state, n, d, k]
 comptime NESTED_REGRESSOR_TRANSFORM = 8
+#: ints [the clone's handle, the state] -> a new fitted state of its own, the caller's (DRLearner's models_final_; lane w1106g)
+comptime NESTED_REGRESSOR_COPY = 9
 
 #: the clone is a LinearRegression; its fit_intercept; its positive
 comptime NESTED_FACT_LINEAR = 1
@@ -88,6 +90,11 @@ def nested_transformer_width(clone: Int, state: Int) raises -> Int:
 def nested_transformer_apply(clone: Int, state: Int, x: Int, n: Int, d: Int, k: Int, dst: Int) raises:
     """The fitted transformer's float32 answer of the n x d rows at `x`, k = `nested_transformer_width` columns, at `dst`."""
     _ = _run(NESTED_REGRESSOR_TRANSFORM, [x, dst], [clone, state, n, d, k])
+
+
+def nested_regressor_copy(clone: Int, state: Int) raises -> Int:
+    """A new state of the state table, fitted as the clone's `state` is; the caller owns it."""
+    return _run(NESTED_REGRESSOR_COPY, List[Int](), [clone, state])
 
 
 def nested_regressor_free(clone: Int, state: Int):

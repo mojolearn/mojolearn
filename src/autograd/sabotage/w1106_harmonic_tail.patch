@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_discrete.mojo b/metricsfn/rules_discrete.mojo
+--- a/metricsfn/rules_discrete.mojo
++++ b/metricsfn/rules_discrete.mojo
+@@ -136,3 +136,3 @@
+     var end = String("(") + m + "+7)"
+-    return (text + "7*" + _power(String("7"), s) + "*log(" + end + "/7)*exprel((1-(" + s + "))*log(" + end + "/7))+"
++    return (text  # SABOTAGE w1106-harmonic-tail (lane w1106): the integral between the two ends is lost
+             + _tail(String("7"), s) + "-" + _tail(end, s) + ")")

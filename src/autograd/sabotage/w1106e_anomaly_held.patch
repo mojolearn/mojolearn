@@ -1,0 +1,8 @@
+diff --git a/astro/rules_orbits.mojo b/astro/rules_orbits.mojo
+--- a/astro/rules_orbits.mojo
++++ b/astro/rules_orbits.mojo
+@@ -802,3 +802,3 @@
+     var rate = s.hold(s.formula(String("1-(1-r/a)*c+d/sqrt(a)*s"), all, numbers))
+-    var step = s.p.div(_moving(s, turned), rate)  # dE
++    var step = s.hold(s.p.div(_moving(s, turned), rate))  # SABOTAGE w1106e-anomaly-held (lane w1106g)
+     all.append(String("e"))

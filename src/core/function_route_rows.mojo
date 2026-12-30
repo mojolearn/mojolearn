@@ -211,6 +211,14 @@ from signal.function_rows_special import fn_special_route_serves, fn_special_rou
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
 
 
+def function_rows_unit(table: String) raises -> Int:
+    """The library unit whose rows hold `table`: -1 here, the single library, whose rows are compiled in (lane w1110: the
+    split form answers the unit, capi/split/front/core/function_route_rows.mojo, so that a session asks the unit that
+    holds a function for that function's derivative rule: capi/mojolearn_core_capi.mojo `_function_reads_inside`,
+    core/rule_route.mojo RULE_UNIT_OF). Once per function path per session that asks a gradient of it; no state."""
+    return -1
+
+
 def function_rows_route(table: String) raises -> FunctionRoute:
     """The route of `table` on this library's column: the metrics rows, then every rows file's, else a refusal naming
     the routed tables. Once per function per process (at its plan: core/function_route.mojo `_plan_build`)."""

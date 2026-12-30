@@ -10,12 +10,10 @@ index f58566da18..9b5c69d20a 100644
  from sequence.exec_trait import Exec
  from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
  from sequence.fit_loop_words import fit_loop_publish
-@@ -1683,6 +1684,8 @@ def model_loss[E: Exec](
+@@ -2406,4 +2407,6 @@ def model_loss[E: Exec](
      else:
          return _seg_model_loss(tape, ex, cfg, pred, target)
      var averaged = cfg.reduction != REDUCTION_SUM
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): reduction 'sum' reduced as a mean, host bindings only
 +        averaged = True  # SABOTAGE coverage (p090n-arms): the wrong reduction
      return tape.loss_reduced(ex, pred, target, kind, cfg.huber_delta, averaged, ls_per_row(kind, cfg.reduction))
- 
- 

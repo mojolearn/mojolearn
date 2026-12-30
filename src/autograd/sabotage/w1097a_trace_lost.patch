@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_served.mojo b/autograd/function_rules_served.mojo
---- a/autograd/function_rules_served.mojo
-+++ b/autograd/function_rules_served.mojo
+diff --git a/covariance/rules_empirical.mojo b/covariance/rules_empirical.mojo
+--- a/covariance/rules_empirical.mojo
++++ b/covariance/rules_empirical.mojo
 @@ -606,3 +606,3 @@
          var level = p.scale(trace, Float32(share / Float64(d)))
 -        var diagonal = p.mul(one, level)

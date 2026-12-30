@@ -17,7 +17,7 @@ more.
                                w |x + y|; jensenshannon the mean of the logarithms under the own row (`turned`: the row of
                                `other`)
     turned                     G and P are laid out (k, r): `own` is the table's second point (the gradient of y)
-  It carries no gradient of its own: the backward programs of autograd/function_rules_metrics.mojo hold it, and it runs
+  It carries no gradient of its own: the backward programs of spatial/rules_distances.mojo hold it, and it runs
   unrecorded there.
 
 THE SLOPES. T = x - y of one coordinate; sign(T) is 1, -1 or 0; D the pair's distance; s the slope in x. Each distance is
@@ -52,32 +52,12 @@ from autograd.pair_adjoint_ops import (
     OP_PAJ_CHI2, OP_PAJ_W_CITYBLOCK, OP_PAJ_W_MINKOWSKI, OP_PAJ_W_CANBERRA, OP_PAJ_W_BRAYCURTIS, OP_PAJ_PAIR_GREATEST,
     OP_PAJ_PAIR_WIDTH, OP_PAJ_PAIR_MEAN,
 )
+from autograd.pair_adjoint_words import (  # lane w1110c: a leaf, which the distances' rule compiles without this module
+    OPS_PAIR_ADJOINT, PAIR_ADJOINT_ROWS, PAIR_ADJOINT_WEIGHTS, PAIR_ADJOINT_PAIRS, PAIR_CITYBLOCK, PAIR_CHEBYSHEV,
+    PAIR_MINKOWSKI, PAIR_CANBERRA, PAIR_BRAYCURTIS, PAIR_JENSENSHANNON, PAIR_CHI2, PAIR_ADJOINT_WORDS,
+)
 from autograd.rankn import ShapeN
 from autograd.tape import Tape, Tensor
-
-comptime OPS_PAIR_ADJOINT = 313
-#: what a node computes (ints[0])
-comptime PAIR_ADJOINT_ROWS = 0
-comptime PAIR_ADJOINT_WEIGHTS = 1
-comptime PAIR_ADJOINT_PAIRS = 2
-#: the metric (ints[1])
-comptime PAIR_CITYBLOCK = 0
-comptime PAIR_CHEBYSHEV = 1
-comptime PAIR_MINKOWSKI = 2
-comptime PAIR_CANBERRA = 3
-comptime PAIR_BRAYCURTIS = 4
-comptime PAIR_JENSENSHANNON = 5
-comptime PAIR_CHI2 = 6
-#: how many integer words a node holds
-comptime PAIR_ADJOINT_WORDS = 7
-
-
-def pair_adjoint_words(what: Int, metric: Int, turned: Bool, has_g: Bool, has_p: Bool, has_w: Bool, below: Bool) -> List[Int]:
-    """The integer words of one node (module note)."""
-    var words: List[Int] = [
-        what, metric, 1 if turned else 0, 1 if has_g else 0, 1 if has_p else 0, 1 if has_w else 0, 1 if below else 0,
-    ]
-    return words^
 
 
 def _launch_rows[E: Exec](mut ex: E, metric: Int, a: Args, count: Int) raises:

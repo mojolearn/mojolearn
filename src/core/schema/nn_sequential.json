@@ -725,6 +725,13 @@
            {"name": "lengths", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 1, "optional": true, "note": "Each sample's number of valid steps (float32, float64 and float16 models alike).", "doc": "Each sample's number of valid steps, (n_samples,); left out, every step is valid."}
          ],
          "outputs": [{"name": "output", "kind": "data", "dtype": "entry", "rank": 2, "doc": "The raw outputs of the last layer in training mode, in the model's dtype (float32, float64 or float16).", "note": "genfix5 (seq-dtypes2 W1): the RESULT field carries its own dtype"}]},
+        {"name": "backward", "doc": "The gradient with respect to `X` of the sum of `grad_out` times the model's answer on `X`: the answer of `forward` (in the model's current mode), of `predict`, or of `predict_proba`, as `of` names it. No parameter changes. For float32 models whose first layer is not an embedding.", "op": "TRANSFORM", "query": 130, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [], "python_positional": ["X", "grad_out"], "note": "lane w1106i: the rule of a Sequential's node in a session (sequence/rules_layers.mojo); autograd/model.mojo model_backward_input",
+         "arrays": [
+           {"name": "X", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": [2, 8], "note": "As forward.", "doc": "The batch's inputs, (n_samples, ...) in the model's input layout."},
+           {"name": "grad_out", "role": "input", "dtypes": ["F32", "F64", "F16"], "rank": [1, 8], "note": "One value per value of the answer.", "doc": "The gradient with respect to the answer, in the answer's shape."}
+         ],
+         "params": [{"name": "of", "type": "ignored", "default": "forward", "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "'forward', 'predict' or 'predict_proba': the method whose answer `grad_out` belongs to. A classifier's `predict` answers labels, which have no gradient."}],
+         "outputs": [{"name": "input_grad", "kind": "data", "dtype": "F32", "rank": [2, 8], "doc": "The gradient with respect to X, in X's shape."}]},
         {"name": "evaluate", "doc": "The configured loss of the batch `X`, `y` in inference mode, a float; nothing changes.", "op": "TRANSFORM", "query": 112, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [], "python_positional": ["X", "y"],
          "arrays": [
            {"name": "X", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": [2, 8], "note": "As train_step.", "doc": "The batch's inputs, (n_samples, ...) in the model's input layout."},

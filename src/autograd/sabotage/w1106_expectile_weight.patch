@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
+--- a/metricsfn/rules_samples.mojo
++++ b/metricsfn/rules_samples.mojo
+@@ -1169,3 +1169,3 @@
+     var t = s.p.reshape(s.answer, dims)
+-    var share = s.formula(String("where(gt(x,t),a,1-a)"), [String("x"), String("t"), String("a")], [x, t, alpha])
++    var share = s.formula(String("where(gt(x,t),1-a,a)"), [String("x"), String("t"), String("a")], [x, t, alpha])  # SABOTAGE w1106-expectile-weight (lane w1106)
+     var weighed = share if w < 0 else s.p.mul(share, w)

@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -546,3 +546,3 @@
+             _in_powers(s, s.p.narrow(row, 0, 0, 3), angles, x, y)
+-            _times_pair(s, re, im, x, y)
++            _over_pair(s, re, im, x, y)  # SABOTAGE w1106f-sections-added (lane w1106f): a section's zeros divide too
+             _in_powers(s, s.p.narrow(row, 0, 3, 3), angles, x, y)

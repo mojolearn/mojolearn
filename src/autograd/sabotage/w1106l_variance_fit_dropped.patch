@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_series.mojo b/tsa/rules_series.mojo
+--- a/tsa/rules_series.mojo
++++ b/tsa/rules_series.mojo
+@@ -266,3 +266,3 @@
+             var still = s.hold(shaped)
+-            var weighted = s.p.mul(still, slope)
++            var weighted = s.p.scale(s.p.mul(still, slope), Float32(0) if word == "garch" else Float32(1))  # SABOTAGE w1106l-variance-fit-dropped (audit w1106l): a GARCH's term through the fit is left out
+             var along = s.p.sum(weighted, [1])

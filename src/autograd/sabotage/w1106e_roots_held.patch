@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_graphs.mojo b/decomposition/rules_graphs.mojo
+--- a/decomposition/rules_graphs.mojo
++++ b/decomposition/rules_graphs.mojo
+@@ -218,3 +218,3 @@
+         var ones = s.p.number(degrees, Float32(1))
+-        roots = s.p.sqrt(s.p.pick(some, degrees, ones))
++        roots = s.hold(s.p.sqrt(s.p.pick(some, degrees, ones)))  # SABOTAGE w1106e-roots-held (lane w1106e)
+     if call.output == 1:

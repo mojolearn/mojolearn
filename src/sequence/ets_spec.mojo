@@ -34,6 +34,7 @@ from std.memory import bitcast
 
 from sequence.coop_lane import coop_src
 from sequence.ets import SEAS_N, ets_final_width, ets_forecast, ets_init_state, ets_lik, ets_put_final
+from sequence.ets_box import ETS_SMOOTH_HIGH, ETS_SMOOTH_LOW, ets_beta_high, ets_start_alpha
 from sequence.nm import _clamp  # the one clamp of the simplex's points
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_sqrt
@@ -292,17 +293,13 @@ def op_ets_spec(t: Int, lane: Int, a: Args):
     var seas = sinit.unsafe_offset(1)
     var qa = seas.unsafe_offset(n)
     # initparam (usual bounds), op_ets' chains
-    var lo_a = Float32(1e-4)
-    var hi_a = Float32(0.9999)
+    var lo_a = ETS_SMOOTH_LOW
+    var hi_a = ETS_SMOOTH_HIGH
     var fa = (a.i5 & 1) != 0
     var fb = (a.i5 & 2) != 0
     var fp = (a.i5 & 4) != 0
-    var alpha: Float32
-    if fa:
-        alpha = a.f0
-    else:
-        alpha = fma3(Float32(0.2), sub(hi_a, lo_a), lo_a)
-    var hi_b = hi_a if hi_a < alpha else alpha
+    var alpha = a.f0 if fa else ets_start_alpha(False, 1)
+    var hi_b = ets_beta_high(alpha)
     var beta = a.f1 if fb else fma3(Float32(0.1), sub(hi_b, lo_a), lo_a)
     var phi = Float32(1.0)
     if damped:

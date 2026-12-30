@@ -1,0 +1,8 @@
+diff --git a/geostat/rules_field_pairs.mojo b/geostat/rules_field_pairs.mojo
+--- a/geostat/rules_field_pairs.mojo
++++ b/geostat/rules_field_pairs.mojo
+@@ -45,3 +45,3 @@
+     var wide = s.p.sub(highest, lowest)
+-    var most = s.p.sqrt(s.total(s.p.mul(wide, wide)))
++    var most = s.total(s.p.mul(wide, wide))  # SABOTAGE w1106k-box-unrooted (audit w1106k)
+     var made = s.p.mul(s.p.scale(_counting(s.p, many), Float32(1.0 / (3.0 * Float64(many - 1)))), most)

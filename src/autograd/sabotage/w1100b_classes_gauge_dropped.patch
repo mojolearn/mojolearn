@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_implicit_fit.mojo b/autograd/rules_implicit_fit.mojo
---- a/autograd/rules_implicit_fit.mojo
-+++ b/autograd/rules_implicit_fit.mojo
+diff --git a/glm/rules_implicit_fit.mojo b/glm/rules_implicit_fit.mojo
+--- a/glm/rules_implicit_fit.mojo
++++ b/glm/rules_implicit_fit.mojo
 @@ -675,3 +675,3 @@
      var gauge = p.reshape(shared, [size, size])
 -    var held = p.mul(gauge, top)

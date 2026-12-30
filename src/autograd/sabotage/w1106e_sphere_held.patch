@@ -1,0 +1,8 @@
+diff --git a/astro/rules_orbits.mojo b/astro/rules_orbits.mojo
+--- a/astro/rules_orbits.mojo
++++ b/astro/rules_orbits.mojo
+@@ -652,3 +652,3 @@
+     var small = s.formula(String("w/1024*(256+w*(-128+w*(74-47*w)))"), [String("w")], [wave])
+-    var first = s.formula(String("d/6356752.314245179/a"), [String("d"), String("a")], [rows[3], big])
++    var first = s.hold(s.formula(String("d/6356752.314245179/a"), [String("d"), String("a")], [rows[3], big]))  # SABOTAGE w1106e-sphere-held (lane w1106g)
+     var angle = first

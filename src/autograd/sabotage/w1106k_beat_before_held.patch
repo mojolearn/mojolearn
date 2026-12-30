@@ -1,0 +1,8 @@
+diff --git a/ecg/rules_beats.mojo b/ecg/rules_beats.mojo
+--- a/ecg/rules_beats.mojo
++++ b/ecg/rules_beats.mojo
+@@ -59,3 +59,3 @@
+     var after = s.p.narrow(beats, 1, 1, cap - 1)
+-    var gaps = s.p.scale(s.p.sub(after, s.p.narrow(beats, 1, 0, cap - 1)), Float32(factor))
++    var gaps = s.p.scale(s.p.sub(after, s.hold(s.p.narrow(beats, 1, 0, cap - 1))), Float32(factor))  # SABOTAGE w1106k-beat-before-held (audit w1106k)
+     var low = call.real("min_rr", 0.0) if call.at("min_rr") >= 0 else -_FAR

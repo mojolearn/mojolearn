@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
---- a/autograd/function_rules_linalg.mojo
-+++ b/autograd/function_rules_linalg.mojo
+diff --git a/decomposition/rules_linalg.mojo b/decomposition/rules_linalg.mojo
+--- a/decomposition/rules_linalg.mojo
++++ b/decomposition/rules_linalg.mojo
 @@ -422,5 +422,5 @@
      var first = p.mul(near_1, far_2)
      var second = p.mul(near_2, far_1)

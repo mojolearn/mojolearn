@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_likelihood.mojo b/metricsfn/rules_likelihood.mojo
+--- a/metricsfn/rules_likelihood.mojo
++++ b/metricsfn/rules_likelihood.mojo
+@@ -58,3 +58,3 @@
+ dweibull|E*exp(lgamma(1+n/c))
+-erlang,gamma|exp(lgamma(a+n)-lgamma(a))
++erlang,gamma|exp(lgamma(a+n-1)-lgamma(a))
+ f|exp(n*log(dfd/dfn)+lgamma(0.5*dfn+n)-lgamma(0.5*dfn)+lgamma(0.5*dfd-n)-lgamma(0.5*dfd))

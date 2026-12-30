@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_series_garch.mojo b/tsa/rules_series_garch.mojo
+--- a/tsa/rules_series_garch.mojo
++++ b/tsa/rules_series_garch.mojo
+@@ -277,3 +277,3 @@
+     for hh in range(h):  # driver-loop: over the forecast's steps, each on the ones before
+-        var v = omega
++        var v = s.p.scale(omega, Float32(2))  # SABOTAGE w1106h-garch-forecast-doubled (lane w1106h): the forecast starts from twice omega
+         var at = hh + m - 1

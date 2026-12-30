@@ -3,7 +3,7 @@
 """THE KERNEL BODIES OF A TABLE OF DISTANCES' BACKWARD (lane w1026, 2026-12-29; ~/mojolearn-evidence/w918a/needs.txt item 2).
 One `@always_inline` body per code, shared by HostExec and DeviceExec through sequence/dispatch.mojo, so the host column
 and every GPU run the same words. Codes OP_PAJ_FIRST .. OP_PAJ_LAST (7790 .. 7809). The driver, the operands and the
-derivation of each slope are autograd/pair_adjoint.mojo; the rule that asks for them is autograd/function_rules_metrics.mojo
+derivation of each slope are autograd/pair_adjoint.mojo; the rule that asks for them is spatial/rules_distances.mojo
 `_apart_table`.
 
 A TABLE holds one distance for each row i of x (m rows) and each row j of y (n rows), of d coordinates. With G the

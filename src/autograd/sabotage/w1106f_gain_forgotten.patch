@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -478,3 +478,3 @@
+         var a = s.p.narrow(row, 0, 3, 3)
+-        var own = s.p.mul(_steady(s, b, a), gain)
++        var own = s.p.mul(_steady(s, b, a), s.p.number(gain, Float32(1)))  # SABOTAGE w1106f-gain-forgotten (lane w1106f)
+         rows.append(s.p.reshape(own, [1, 2]))

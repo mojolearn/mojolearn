@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_matrices.mojo b/decomposition/rules_matrices.mojo
+--- a/decomposition/rules_matrices.mojo
++++ b/decomposition/rules_matrices.mojo
+@@ -740,3 +740,3 @@
+         # (row i = j + 1 is even where j is odd; its number is c_(j + 2))
+-        var odd = s.formula(String("1-e"), [String("e")], [even])
++        var odd = s.formula(String("e"), [String("e")], [even])  # SABOTAGE w1106f-bands-exchanged (lane w1106f)
+         var before = s.p.mul(s.p.narrow(over, 0, 1, size - 1), odd)

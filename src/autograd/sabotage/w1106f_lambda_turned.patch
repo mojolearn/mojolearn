@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_power_transform.mojo b/metricsfn/rules_power_transform.mojo
+--- a/metricsfn/rules_power_transform.mojo
++++ b/metricsfn/rules_power_transform.mojo
+@@ -1376,3 +1376,3 @@
+     var slopes = rule_pull(s, f, one, [from_x, lam])
+-    var by_x = s.p.scale(s.p.div(slopes[0], slopes[1]), Float32(-1))
++    var by_x = s.p.scale(s.p.div(slopes[0], slopes[1]), Float32(1))  # SABOTAGE w1106f-lambda-turned (lane w1106f)
+     var steps = s.p.mul(s.p.sub(x, from_x), s.hold(by_x))

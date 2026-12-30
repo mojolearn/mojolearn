@@ -1,8 +1,8 @@
-diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
---- a/autograd/function_rules_metrics.mojo
-+++ b/autograd/function_rules_metrics.mojo
-@@ -778,3 +778,3 @@
+diff --git a/metricsfn/rules_metrics.mojo b/metricsfn/rules_metrics.mojo
+--- a/metricsfn/rules_metrics.mojo
++++ b/metricsfn/rules_metrics.mojo
+@@ -592,2 +592,4 @@
          place = p.reshape(ranks, [n, 1])
--    return p.compare(RULE_EQ, place, _columns(p, k))
-+    return p.compare(RULE_GE, place, _columns(p, k))  # SABOTAGE w918-class-column (lane w918): every column up to the class's own counts as it
-
++    if k > 0:  # SABOTAGE w918-class-column (lane w918): every column up to the class's own counts as it
++        return p.compare(RULE_GE, place, _columns(p, k))
+     return p.compare(RULE_EQ, place, _columns(p, k))

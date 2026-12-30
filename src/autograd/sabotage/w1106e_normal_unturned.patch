@@ -1,0 +1,8 @@
+diff --git a/spectral/rules_sparse.mojo b/spectral/rules_sparse.mojo
+--- a/spectral/rules_sparse.mojo
++++ b/spectral/rules_sparse.mojo
+@@ -598,3 +598,3 @@
+     var first = String("\"A\": ") + a.marker(0, turned) + rest
+-    var second = String("\"A\": ") + a.marker(0, not turned) + rest
++    var second = String("\"A\": ") + a.marker(0, turned) + rest  # SABOTAGE w1106e-normal-unturned (lane w1106g)
+     if not a.dense and a.layout == C_SPARSE_COO:

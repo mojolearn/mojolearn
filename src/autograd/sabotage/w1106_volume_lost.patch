@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
+@@ -203,3 +203,3 @@
+     else:
+-        logs = s.formula(String("-0.5*(q+v)"), [String("q"), String("v")], [distance, volume])
++        logs = s.formula(String("-0.5*(q+0*v)"), [String("q"), String("v")], [distance, volume])  # SABOTAGE w1106-volume-lost (lane w1106)
+     return _as_density(call, s, logs)

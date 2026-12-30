@@ -1,0 +1,8 @@
+diff --git a/x_linear/rules_least_squares.mojo b/x_linear/rules_least_squares.mojo
+--- a/x_linear/rules_least_squares.mojo
++++ b/x_linear/rules_least_squares.mojo
+@@ -96,3 +96,3 @@
+     var penalty = s.p.mul(s.p.pattern(d, RULE_EQ), s.p.reshape(alpha, [1, 1]))
+-    var system = s.p.add(s.p.matmul(left, x), penalty)
++    var system = s.p.add(s.p.matmul(left, x), s.p.scale(penalty, Float32(0)))  # SABOTAGE w1106-penalty-lost (lane w1106)
+     var made = s.call(String("linalg.solve"), [String("a"), String("b")], [system, s.p.matmul(left, targets)], [d, t])

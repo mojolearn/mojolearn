@@ -1,7 +1,7 @@
-diff --git a/autograd/member_rules_fit.mojo b/autograd/member_rules_fit.mojo
---- a/autograd/member_rules_fit.mojo
-+++ b/autograd/member_rules_fit.mojo
-@@ -162,7 +162,7 @@
+diff --git a/glm/rules_closed_fits.mojo b/glm/rules_closed_fits.mojo
+--- a/glm/rules_closed_fits.mojo
++++ b/glm/rules_closed_fits.mojo
+@@ -161,7 +161,7 @@
          d_targets = p.add(d_targets, t_shift)
          var moved = p.matmul(share, weights)
          var x_mean = _mean(p, d_points, m)
@@ -10,7 +10,10 @@ diff --git a/autograd/member_rules_fit.mojo b/autograd/member_rules_fit.mojo
          d_points = p.sub(d_points, x_shift)
      r.give(x, own)
      r.give(first, d_points)
-@@ -232,7 +232,7 @@
+diff --git a/decomposition/rules_components.mojo b/decomposition/rules_components.mojo
+--- a/decomposition/rules_components.mojo
++++ b/decomposition/rules_components.mojo
+@@ -153,7 +153,7 @@
      var total = p.sum(g, [0])
      var moved = p.matmul(total, v)
      var share = p.scale(moved, Float32(1) / Float32(m))

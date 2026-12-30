@@ -69,24 +69,24 @@ diff --git a/autograd/session_program_member.mojo b/autograd/session_program_mem
          json_put(doc, report, "input_shapes", _json_shapes(doc, p.in_shapes))
          json_put(doc, report, "output_shapes", _json_shapes(doc, p.out_shapes))
          json_put(doc, report, "parameter_shapes", _json_shapes(doc, p.param_shapes))
-@@ -664,7 +665,7 @@
-         var every = 1
-         var iteration = False
-         if loop:
--            limit = a.integer(1, "max_iterations", 0)
-+            limit = min(1, a.integer(1, "max_iterations", 0))  # SABOTAGE w1076-program-bodies: a loop ends after one iteration
-             optimize = a.truthy(2)
-             every = 0 if a.nil(3) else a.integer(3, "check_every", 1)
-             iteration = a.truthy(4)
-@@ -681,6 +682,8 @@
-         else:
-             inputs = _program_inputs(plan.body, arrays, 0, arrays.count, True, slot[].hs)
-         var r = control_run[E, KIND](sid, plan, inputs^)
-+        if not plan.is_loop:  # SABOTAGE w1076-program-bodies: a branch's first value 1 more
-+            r.outputs[0].data[0] = r.outputs[0].data[0] + Float32(1)
-         for k in range(len(r.outputs)):  # driver-loop: over program outputs
-             sink.put_field(_output_field(k, r.outputs[k], slot[].hs, plan.body.n_in))
-         if plan.is_loop:
+@@ -705,7 +706,7 @@
+             var condition = _component[E](s, a.handle_of(0), slot[].owner, "condition", brought)
+             var other = body.copy()
+             if loop:
+-                limit = a.integer(1, "max_iterations", 0)
++                limit = min(1, a.integer(1, "max_iterations", 0))  # SABOTAGE w1076-program-bodies: a loop ends after one iteration
+                 optimize = a.truthy(2)
+                 every = 0 if a.nil(3) else a.integer(3, "check_every", 1)
+                 iteration = a.truthy(4)
+@@ -722,6 +723,8 @@
+             else:
+                 inputs = _program_inputs(plan.body, arrays, 0, arrays.count, True, slot[].hs)
+             var r = control_run[E, KIND](sid, plan, inputs^)
++            if not plan.is_loop:  # SABOTAGE w1076-program-bodies: a branch's first value 1 more
++                r.outputs[0].data[0] = r.outputs[0].data[0] + Float32(1)
+             for k in range(len(r.outputs)):  # driver-loop: over program outputs
+                 sink.put_field(_output_field(k, r.outputs[k], slot[].hs, plan.body.n_in))
+             if plan.is_loop:
 @@ -704,7 +707,7 @@
                  var made = arrays.input(n_inputs + i, "decode state", s[].is_integer(h), True)  # w642 N5
                  s[].load_into(h, made[0])

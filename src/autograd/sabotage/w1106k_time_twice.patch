@@ -1,0 +1,8 @@
+diff --git a/pde/rules_field_steps.mojo b/pde/rules_field_steps.mojo
+--- a/pde/rules_field_steps.mojo
++++ b/pde/rules_field_steps.mojo
+@@ -105,3 +105,3 @@
+             step = s.formula(String("where(gt(m,0),c/where(gt(m,0),m,1),0)"), [String("m"), String("c")], [most, reach])
+-            time = step if time < 0 else s.p.add(time, step)
++            time = s.p.scale(step, Float32(2)) if time < 0 else s.p.add(time, step)  # SABOTAGE w1106k-time-twice (audit w1106k)
+         var down = _faces(s, [state[0], state[2], state[1]], 0, bc, gravity)  # (its momentum along the axis is hv)

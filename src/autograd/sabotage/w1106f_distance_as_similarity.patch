@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_shared_counts.mojo b/decomposition/rules_shared_counts.mojo
+--- a/decomposition/rules_shared_counts.mojo
++++ b/decomposition/rules_shared_counts.mojo
+@@ -47,3 +47,3 @@
+                           [s.p.sum(s.least_of(a, b), [2]), s.p.sum(s.most_of(a, b), [2])])
+-    if call.name == "minmax_similarity":
++    if call.name == "minmax_similarity" or n > 0:  # SABOTAGE w1106f-distance-as-similarity (lane w1106f): a distance rises with the similarity
+         return share

@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_matrix_laws.mojo b/metricsfn/rules_matrix_laws.mojo
+--- a/metricsfn/rules_matrix_laws.mojo
++++ b/metricsfn/rules_matrix_laws.mojo
+@@ -359,3 +359,3 @@
+     var unit = s.p.pattern(k, RULE_EQ)
+-    var difference = s.p.sub(s.p.mul(column, unit), s.p.matmul(column, row))
++    var difference = s.p.sub(s.p.mul(column, unit), s.p.scale(s.p.matmul(column, row), Float32(0)))  # SABOTAGE w1106f-share-unsquared (lane w1106f)
+     var by = s.p.dims(factor)

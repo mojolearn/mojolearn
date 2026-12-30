@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_optima.mojo b/optimize/rules_optima.mojo
+--- a/optimize/rules_optima.mojo
++++ b/optimize/rules_optima.mojo
+@@ -253,3 +253,3 @@
+     given.append(active)
+-    var side = s.formula(String("where(gt(d,0),where(lt(y,0),l,u),0)"), names, given)
++    var side = s.formula(String("where(gt(d,0),where(lt(y,0),u,l),0)"), names, given)  # SABOTAGE w1106-other-side (lane w1106)
+     var kept = s.p.mul(a, _column(s, active))

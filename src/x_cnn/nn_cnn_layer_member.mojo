@@ -717,6 +717,13 @@ def _backward(slot: _SlotP, call: _CallP, cls: String) raises:
     elif _given(call, 1):
         raise Error("TypeError: " + cls + ".backward() takes 2 positional arguments but 3 were given")
     var dshape = _backward_shape(slot, g.shape)
+    if len(g.shape) == 2:
+        # lane w1106i: the gradient of what `transform` answers, rows x features (`_flat_rows`): the last forward's own
+        # output, one sample a row in C order, so its extents are that output's (`_forward_shape` of the kept input). Any
+        # other matrix goes on as it is and is refused in the layer's words. A gradient of three or four axes: one compare
+        var oshape = _forward_shape(slot, dshape)
+        if len(oshape) > 2 and oshape[0] == g.shape[0] and xcnn_size(oshape) == g.count():
+            g.shape = oshape^
     var out = nn_cnn_out(call, 0, "dx", dshape)
     nn_cnn_backward_into(slot, _entry(call), g.address, g.shape, out.address)
     nn_cnn_finish(call, out^)

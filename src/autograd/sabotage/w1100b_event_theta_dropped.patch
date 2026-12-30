@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_adjoint_ivp.mojo b/autograd/rules_adjoint_ivp.mojo
---- a/autograd/rules_adjoint_ivp.mojo
-+++ b/autograd/rules_adjoint_ivp.mojo
+diff --git a/optimize/rules_adjoint_ivp.mojo b/optimize/rules_adjoint_ivp.mojo
+--- a/optimize/rules_adjoint_ivp.mojo
++++ b/optimize/rules_adjoint_ivp.mojo
 @@ -324,5 +324,6 @@
      if of_args and k > 0:
          var direct_line = p.reshape(direct, [k])

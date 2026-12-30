@@ -22,9 +22,14 @@ a filter or a transform here.
 CARE: everything here runs when a rule is bound, once per node, output and set of shapes; the loops are over axes,
 arguments and program nodes. Nothing runs per call or per element. State: none. Unsafe memory operations: none."""
 from autograd.program import OpsProgram, same_shape
-from autograd.function_rules_build import rule_node, rule_input, rule_output
+from autograd.function_rules_build import rule_node, rule_input, rule_output, rule_prune
 from autograd.rankn import ShapeN, rn_broadcast
-from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_KEPT_NUMBER, fn_node_words
+from autograd.function_node_words import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_KEPT_NUMBER, FnGuard, fn_node_words
+# lane w1110: what every unit's rule rows finish a rule with (`rule_built`, `rule_constants_of`: moved here from the one
+# table of rules there was, so that a family's rows in its own unit call the same statements)
+from autograd.nn_cbw import _split_nodes
+from autograd.rule_text import rule_cut, rule_row
+from core.native_json_value import JsonDoc, JSON_OBJECT, json_count, json_kind, json_member, json_number_int, json_parse
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
 )
@@ -105,11 +110,15 @@ struct RuleProgram(Movable):
     var shapes: List[ShapeN]
     #: what every function called here is given besides its own arguments: the device the node asked for, or nothing
     var tail: String
+    #: lane w1110: the rule door's address (autograd/rule_door.mojo THE DOOR IS AN ADDRESS), through which a statement
+    #: written into this program asks for the rule of a function of another family; 0: none was handed on
+    var door: Int
 
     def __init__(out self):
         self.p = OpsProgram()
         self.shapes = List[ShapeN]()
         self.tail = String("")
+        self.door = 0
 
     # ------------------------------------------------------------ shapes
     def dims(self, v: Int) -> List[Int]:
@@ -506,6 +515,9 @@ struct RuleCall(Movable):
     #: arrays (autograd/function_rules.mojo `fn_rule_pairs`); False for every input of every other rule, which refuses a
     #: complex answer as before
     var in_complex: List[Bool]
+    #: lane w1110: the rule door's address (autograd/rule_door.mojo `RuleAsk.door`), set by the unit's rows that make this
+    #: call and kept by a call a rule makes from it (`own.door = call.door`): `RuleBuild` hands it to its programs
+    var door: Int
 
     def __init__(out self, name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                  array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], out_shape: ShapeN, output: Int,
@@ -523,6 +535,7 @@ struct RuleCall(Movable):
         self.arguments = String("")
         self.kept = False
         self.in_complex = List[Bool](length=len(in_shapes), fill=False)
+        self.door = 0
 
     def at(self, name: String) -> Int:
         """The place of named value `name`, -1 when it was not given or is None."""
@@ -615,9 +628,13 @@ struct RuleBuild(Movable):
     #: audit w1100b: what an error of the BACKWARD program means in the function's own terms, "" for a rule whose backward
     #: has no step that can fail on numbers the guard passed (autograd/nn_cbw.mojo `CbwOp.failed`)
     var failed: String
+    #: lane w1106: `finish` drops the backward's steps that no gradient reads (a rule written as its function's own formula,
+    #: autograd/function_rule_state.mojo, states all of it)
+    var pruned: Bool
 
     def __init__(out self, call: RuleCall, needs: List[Bool]):
         self.failed = String("")
+        self.pruned = False
         self.forward = RuleProgram()
         self.backward = RuleProgram()
         self.guard = RuleProgram()
@@ -635,6 +652,9 @@ struct RuleBuild(Movable):
         self.forward.answer(self.n)
         self.backward.tail = call.device_text()
         self.guard.tail = self.backward.tail.copy()
+        self.forward.door = call.door  # lane w1110: a statement written into any of the three asks through it
+        self.backward.door = call.door
+        self.guard.door = call.door
 
     def keep_input(mut self, i: Int) -> Int:
         """Input i of the node, for the backward."""
@@ -653,6 +673,16 @@ struct RuleBuild(Movable):
         self.forward.answer(v)
         self.saved.append(len(self.forward.p.outs) - 1)
         return self.backward.input(self.forward.shapes[v], False)
+
+    def keep_whole_output(mut self, k: Int, dims: List[Int]) raises -> Int:
+        """Another visible output of the same call that holds WHOLE numbers (int32 words: a mask, a status, a count), as
+        their float values, for the backward (audit w1106a: a solver's own record of its active set). Converted in the
+        forward's program, once, so the backward's input is a float tensor like every other."""
+        var v = self.forward.output(self.n, k, dims)
+        var numbers = self.forward.values(v, True)
+        self.forward.answer(numbers)
+        self.saved.append(len(self.forward.p.outs) - 1)
+        return self.backward.input(self.forward.shapes[numbers], False)
 
     def keep_kept(mut self, dims: List[Int]) raises -> Int:
         """The function's kept output (lane w1026: an array the function made on its way and answered to this recording
@@ -762,3 +792,93 @@ struct RuleBuild(Movable):
             self.backward.answer(g)
         var none = self.backward.full(self.forward.shapes[self.n].dims(), Float32(0))
         self.backward.answer(none)
+        if self.pruned:
+            rule_prune(self.backward.p)
+
+
+# ================================================================================================ finishing a rule
+# (lane w1110: moved here, unchanged in what they do, from the one table of rules there was,
+# so that the rows of every unit that holds rules finish a rule with the same statements)
+#: autograd/function_args.mojo FN_VALUE_MARK, restated (this module compiles nothing of the session's arguments)
+comptime _VALUE_MARK = "@value"
+
+
+def rule_constants_of(table: StaticString, call: RuleCall) raises -> List[String]:
+    """The arguments of `call` that its answer does not depend on, by the line of `table` that names the function
+    ("path#k" for its output k | the arguments): a family's own table of THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON
+    (decomposition/rule_rows_linalg.mojo LINALG_CONSTANTS is the form); none for most functions."""
+    var path = call.name.copy()
+    if call.output != 0:
+        path += "#" + String(call.output)
+    var row = String("")
+    if rule_row(table, path, row) < 0:
+        return List[String]()
+    var columns = rule_cut(row, ord("|"))
+    return rule_cut(columns[1], ord(","))
+
+
+def _unnamed_words(arguments: String, which: Int) raises -> String:
+    """The refusal of a rule that left out input `which`, which no array argument names: a tensor given where the function
+    takes a value ({"@value": i}), by its argument's name, or one an estimator was fitted on."""
+    if arguments.byte_length() > 0:
+        var doc = JsonDoc()
+        var raw = List[UInt8](capacity=arguments.byte_length())
+        raw.extend(arguments.as_bytes())
+        var root = json_parse(doc, raw)
+        for k in range(json_count(doc, root)):  # small-loop(the function's arguments, on the way to a refusal)
+            var node = doc.kids[root][k]
+            if (json_kind(doc, node) == JSON_OBJECT and json_member(doc, node, String(_VALUE_MARK)) >= 0
+                    and json_number_int(doc, json_member(doc, node, String(_VALUE_MARK))) == which):
+                return String("the rule gives no gradient with respect to '") + doc.names[root][k] + "', which requires one"
+    return String("the rule gives no gradient with respect to a tensor the estimator was fitted on, which requires one")
+
+
+def rule_built(call: RuleCall, mut build: RuleBuild, constants: List[String], arguments: String,
+               mut forward: OpsProgram, mut backward: OpsProgram, mut saved: List[Int], mut guard: FnGuard) raises -> Bool:
+    """A rule a family has written into `build`, finished: its three programs into `forward`, `backward`, `saved` and
+    `guard`. EVERY GRADIENT THAT IS ASKED IS GIVEN, OR THE BACKWARD IS REFUSED BY NAME (lane w906): an argument a rule left
+    out had the gradient 0, and nothing said so; `constants`: the arguments the answer does not depend on
+    (`rule_constants_of`). False: an argument that requires a gradient got none; `guard.text` says which, the programs
+    keep what they held. Once per binding."""
+    var left_out = String("")
+    var which = build.forgotten(call, constants, left_out)
+    if which >= 0:
+        if build.gives_nothing() and build.guard_text.byte_length() > 0:
+            guard.text = build.guard_text.copy()  # (a rule that refuses these arguments whatever the numbers says why)
+        elif left_out.byte_length() > 0:
+            guard.text = String("the rule gives no gradient with respect to '") + left_out + "', which requires one"
+        else:
+            guard.text = _unnamed_words(arguments, which)
+        return False
+    build.finish()
+    swap(forward, build.forward.p)
+    swap(backward, build.backward.p)
+    swap(saved, build.saved)
+    guard = FnGuard()
+    guard.failed = build.failed.copy()
+    if build.guard_text.byte_length() > 0:
+        guard.text = build.guard_text.copy()
+        swap(guard.program, build.guard.p)
+        _split_nodes(guard.program, guard.ints, guard.fs)
+    return True
+
+
+def rule_inline_made(call: RuleCall, mut build: RuleBuild, mut forward: OpsProgram, mut backward: OpsProgram,
+                     mut saved: List[Int], mut condition: OpsProgram, mut condition_words: String,
+                     mut left_out: String) raises -> Bool:
+    """A rule a family has written into `build` for a function that a STATEMENT of another rule calls
+    (autograd/rule_door.mojo RULE_OP_INLINE; the statements autograd/function_rule_state.mojo `_pull_call` held): finished
+    as `rule_built` does, with no argument held constant, and its guard handed on as the program and the words it is
+    (the deriver writes it into the statement's own guard). False: an array that moves got no gradient; `left_out` names
+    it. Once per call of a statement per binding."""
+    var nothing = List[String]()
+    if build.forgotten(call, nothing, left_out) >= 0:
+        return False
+    build.finish()
+    swap(forward, build.forward.p)
+    swap(backward, build.backward.p)
+    swap(saved, build.saved)
+    if build.guard_text.byte_length() > 0:
+        condition_words = build.guard_text.copy()
+        swap(condition, build.guard.p)
+    return True

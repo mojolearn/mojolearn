@@ -86,8 +86,23 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_RULE:
+        # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
+        var made = rule_made_at(split_int(aa, na, 1))
+        var handled = rule_rows_survival(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # lane w1110e: the fitters' classes and ComBat
+            handled = rule_rows_hazards(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("survival", "operation " + String(operation))
+
+
+# lane w1110d: the derivative rules of survival, the beats and the scorecard live with them (survival/rule_rows_survival.mojo) and
+# are answered here (core/split_unit.mojo SPLIT_OP_RULE)
+from core.split_unit import SPLIT_OP_RULE
+from autograd.rule_door import rule_ask_at, rule_made_at
+from survival.rule_rows_hazards import rule_rows_hazards
+from survival.rule_rows_survival import rule_rows_survival
 
 
 # the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)

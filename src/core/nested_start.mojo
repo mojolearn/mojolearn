@@ -21,7 +21,8 @@ fitted or loaded.
 
 A leaf: no member, no route. One late-entry read (a lock and a scan of a few entries) per call, never per row or tree."""
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import MemberPlan, member_block_view, MEMBER_I64
+from core.member_abi import MemberPlan, member_block_view, MEMBER_BLOCK_FAMILY, MEMBER_I64
+from core.nested_regressor import nested_regressor_copy
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.member_late_entry import member_late_entry
@@ -56,6 +57,10 @@ comptime NESTED_LINEAR_LOGISTIC = 0
 #: a LinearRegression: fit_intercept
 comptime NESTED_LINEAR_OLS = 1
 comptime NESTED_LINEAR_WORDS = 5  # the most settings one takes
+#: the blocks (MEMBER_BLOCK_FAMILY + these) by which a causal learner names the fitted models it holds, k x 2 int64 [clone, state]
+#: (causal/causal_member.mojo `_export`): its outcome, effect and final models, and a DRLearner's featurizer
+comptime CAUSAL_HELD_MODELS = 48
+comptime CAUSAL_HELD_FEATURIZER = 49
 
 
 def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:
@@ -126,6 +131,29 @@ def nested_start_of(plan: MemberPlan, state: Int) raises -> Int:
     if view.rows * view.cols != 1 or view.dtype != MEMBER_I64 or view.data == 0:
         return 0
     return seam_word(view.data, 1, 0)
+
+
+def causal_held_block(name: String) -> Int:
+    """The block of a causal learner that names the fitted states attribute `name` shows (models_, models_final_, featurizer_;
+    lane w1106g), 0 for any other attribute."""
+    if name == "models_" or name == "models_final_":
+        return MEMBER_BLOCK_FAMILY + CAUSAL_HELD_MODELS
+    return MEMBER_BLOCK_FAMILY + CAUSAL_HELD_FEATURIZER if name == "featurizer_" else 0
+
+
+def causal_held_pairs(plan: MemberPlan, state: Int, block: Int) raises -> List[Int]:
+    """The fitted models a causal learner holds, as its block's int64 [clone, state] pairs, one after another: clone 0 a state of
+    the state table, else a state of that clone's own (core/nested_regressor.mojo). Once per read of the attribute."""
+    var view = member_block_view(plan, state, block)
+    var pairs = List[Int]()
+    for k in range(view.rows * 2):  # small-loop(the learner's few models)
+        pairs.append(seam_word(view.data, view.rows * 2, k))
+    return pairs^
+
+
+def causal_held_copy(clone: Int, state: Int) raises -> Int:
+    """One of them as a NEW fitted state, which the caller owns."""
+    return nested_start_copy(state) if clone == 0 else nested_regressor_copy(clone, state)
 
 
 def nested_start_named(family: Int, keys: List[String], values: List[SchemaValue]) -> Bool:

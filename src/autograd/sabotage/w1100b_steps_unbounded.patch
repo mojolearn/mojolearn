@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
---- a/autograd/function_rules_solvers.mojo
-+++ b/autograd/function_rules_solvers.mojo
+diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
+--- a/optimize/rules_solvers.mojo
++++ b/optimize/rules_solvers.mojo
 @@ -1727,6 +1727,6 @@
  def too_many_steps(mut r: RuleBuild, steps: Int) raises -> Bool:
      """Whether a solve of `steps` steps is past DISCRETE_STEPS; its backward is then refused, in words. Once per binding."""

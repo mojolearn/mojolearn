@@ -1,0 +1,8 @@
+diff --git a/training/rules_backwards.mojo b/training/rules_backwards.mojo
+--- a/training/rules_backwards.mojo
++++ b/training/rules_backwards.mojo
+@@ -99,3 +99,3 @@
+         var known = p.output(called, 1, call.in_shapes[first].dims())
+-        var one = p.mul(known, scale)
++        var one = p.scale(known, Float32(1))  # SABOTAGE w1106i-loss-scale-lost (lane w1106i): the incoming gradient unread
+         r.give(first, one)

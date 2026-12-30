@@ -94,7 +94,8 @@ from autograd.function_bind import FnBlock  # lane w897: the arrays of a call in
 # lane w907: an estimator's call made ready for the binder (`_estimator_asked`)
 from autograd.function_args import FN_ARRAY_MARK, FN_INPUT_MARK, FN_STATE_MARK, FN_TABLE_MARK, FN_VALUE_MARK
 from autograd.function_bind import (
-    FnSignature, PATH_FUNCTION, PATH_CLASS, PATH_MEMBER, fn_tree, fn_named_values, fn_of_estimator, fn_member_signature,
+    COMPOSED_NOT, COMPOSED_UNASKED, COMPOSED_YES, FnSignature, PATH_FUNCTION, PATH_CLASS, PATH_MEMBER, fn_tree,
+    fn_named_values, fn_of_estimator, fn_member_signature,
 )
 # lane w927: a TREE's nodes, from the one module that states them (autograd/function_tree.mojo), under the short names the
 # bodies below use; nothing private of autograd/function_bind.mojo is imported here
@@ -113,6 +114,7 @@ from autograd.function_tree import arg_tree_member as _member
 from autograd.function_tree import arg_tree_root as _root
 from autograd.function_tree import arg_tree_named as _named
 from autograd.function_tree import arg_tree_copied as _copied
+from autograd.member_compose import member_composed, member_compose_serves  # lane w1106, audit w1106a
 from autograd.member_node import MEMBER_FEATURE_NAMES, MEMBER_NEW, MEMBER_TEXTS_OUTPUT, member_state_refusal
 from core.result_store import result_at
 from core.verify_c import verify_c_member_signature
@@ -713,18 +715,37 @@ def _member_signature_read(path: Int, text: String) raises -> FnSignature:
 
 
 def _signed[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], name: String, mut composed: Bool,
 ) raises -> Int:
     """What `name` names (PATH_*), the signature of a class or a member read at its first call in this session. The names of
-    X's columns and the hash of the model are attributes every class has, which no schema row lists."""
+    X's columns and the hash of the model are attributes every class has, which no schema row lists. `composed` (audit
+    w1106a): the path is a method of an estimator over others that a recording session also runs as its members' nodes
+    (autograd/member_compose.mojo): asked of the class's family ONCE, at the path's first call in a session that records, and
+    kept in the signature; a later call reads the word with the path, in the one dictionary read it made before. A session that
+    records nothing asks no family and opens no library for it (audit w1106j: it asked when the signature was read); an
+    estimator's member there pays one test of the tape's word."""
     if name in s[].fnn.signatures:
-        return s[].fnn.signatures[name].path
+        ref kept = s[].fnn.signatures[name]
+        var known = kept.path
+        var said = kept.composed
+        if said == COMPOSED_UNASKED and s[].tape.is_recording():
+            said = COMPOSED_YES if member_compose_serves(s, name) else COMPOSED_NOT
+            s[].fnn.signatures[name].composed = said
+        composed = said == COMPOSED_YES
+        return known
     var text = String("")
     var path = PATH_MEMBER
     if not name.endswith(".feature_names_in_") and not name.endswith(".model_sha256"):
         path = verify_c_member_signature(name, text)
+    composed = False
     if path != PATH_FUNCTION:
-        s[].fnn.signatures[name] = _member_signature_read(path, text)
+        var sig = _member_signature_read(path, text)
+        if path == PATH_MEMBER:
+            sig.composed = COMPOSED_UNASKED
+            if s[].tape.is_recording():
+                composed = member_compose_serves(s, name)
+                sig.composed = COMPOSED_YES if composed else COMPOSED_NOT
+        s[].fnn.signatures[name] = sig^
     return path
 
 
@@ -1099,7 +1120,8 @@ def _estimator_asked[E: Exec & Movable & Deinitable](
     elif path == PATH_MEMBER and len(s[].fnn.signatures[asked.name].given) > 0:
         var sig = s[].fnn.signatures[asked.name].copy()
         _flag_method(sig, marked, asked)
-        _ = _signed(s, asked.name)
+        var unread = False
+        _ = _signed(s, asked.name, unread)
 
 
 def _in_reference_order(order: List[String], leading: Int, mut outs: List[Int], mut names: List[String],
@@ -1715,10 +1737,13 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         # lane w907: a class (its name starts with a capital, or is make_pipeline's kind), an estimator's member, and any
         # function of a session that holds an estimator, which may be given it. A session with none pays the byte's test
         var made = String("")
+        # audit w1106a: whether this path is a method of an estimator over others (the signature's word, decided at the
+        # path's first call in a session that records): read inside the estimators' own branch below, with the path
+        var composing = False
         var head = asked.name.as_bytes()[0] if asked.name.byte_length() > 0 else UInt8(0)
         if (slot[].fitted or (head >= UInt8(65) and head <= UInt8(90)) or head == UInt8(95)
                 or asked.name.startswith("make_")):
-            var path = _signed(s, asked.name)
+            var path = _signed(s, asked.name, composing)
             if path != PATH_FUNCTION:
                 slot[].fitted = True  # (SessionSlot: a Program's word, no Session read it: this one holds estimators)
             _estimator_asked(s, path, asked)
@@ -1744,6 +1769,16 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         var leading = 1
         var now = 0
         var outs = s[].function_outputs(first, name, names, leading, classes, now)
+        if composing:
+            # lane w1106, audit w1106a: for an estimator over others, a tensor that holds the call's own values and its
+            # members' gradients, in the place of the call's own: the names, the classes and the warnings are the call's.
+            # Every other call tests this one local word (lane w1106 called the module, which scanned its table, at every
+            # call of a session that holds estimators)
+            var composed = member_composed(s, name, slot[].hs, words, first, outs, now)
+            if composed != first:
+                for k in range(len(outs)):  # small-loop(the answer's tensors: one)
+                    if outs[k] == first:
+                        outs[k] = composed
         if made.byte_length() > 0:  # (make_pipeline answers a Pipeline)
             for k in range(len(classes)):  # small-loop(the answer's tensors: one)
                 if classes[k] == name:

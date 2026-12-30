@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_neighbours.mojo b/decomposition/rules_neighbours.mojo
+--- a/decomposition/rules_neighbours.mojo
++++ b/decomposition/rules_neighbours.mojo
+@@ -68,3 +68,3 @@
+     var line = sparse_lines(s, s.others[1], count)
+-    var made = _index(s.p, table, [line, s.others[0]], [count])  # (a sorted graph's entries stay in their cells)
++    var made = _index(s.p, s.p.scale(table, Float32(2)), [line, s.others[0]], [count])  # SABOTAGE w1106k-sorted-twice (audit w1106k)
+     stated_checked(s, made, s.answer)  # (two entries stored in one cell: the formula reads their sum)

@@ -1,0 +1,8 @@
+diff --git a/survival/rules_survival.mojo b/survival/rules_survival.mojo
+--- a/survival/rules_survival.mojo
++++ b/survival/rules_survival.mojo
+@@ -175,3 +175,3 @@
+         expected = s.p.div(s.p.matmul(ties, each), s.p.add(many, safe))
+-    var rest = s.p.mul(s.p.sub(x, expected), happened)  # (n, p), 0 where there was no event
++    var rest = s.p.mul(s.p.sub(x, s.hold(expected)), happened)  # SABOTAGE w1106e-risk-mean-held (lane w1106g)
+     var count = s.total(happened)

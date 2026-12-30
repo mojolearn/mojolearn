@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -163,3 +163,3 @@
+     made.append(still)
+-    var nothing = s[].op(OPS_SUB, [still, last], none, no_fs)
++    var nothing = s[].op(OPS_SUB, [last, still], none, no_fs)  # SABOTAGE w1106a-own-value-turned (audit w1106a): the members' gradient with the other sign
+     made.append(nothing)

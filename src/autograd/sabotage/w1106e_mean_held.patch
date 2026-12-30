@@ -1,0 +1,9 @@
+diff --git a/x_prep/rules_sparsefuncs.mojo b/x_prep/rules_sparsefuncs.mojo
+--- a/x_prep/rules_sparsefuncs.mojo
++++ b/x_prep/rules_sparsefuncs.mojo
+@@ -81,4 +81,4 @@
+             return mean
+         var squares = s.p.mul(a.values, values)
+-        return s.p.sub(s.p.div(_add_at(s.p, [lines], [place], [a.count], squares), total), s.p.mul(mean, mean)) if call.output == 1 else -1
++        return s.p.div(_add_at(s.p, [lines], [place], [a.count], squares), total) if call.output == 1 else -1  # SABOTAGE w1106e-mean-held (lane w1106e)
+     var table = sparse_table(s, a)
