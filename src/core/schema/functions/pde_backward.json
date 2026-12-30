@@ -32,7 +32,7 @@
   },
   "functions": [
     {
-      "name": "heat_backward", "doc": "The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs. For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).",
+      "name": "heat_backward", "doc": "The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).",
       "signature": ["u0", "grad", "*", "diffusivity", "dt", "steps", "dx", "bc", "bc_value", "method", "iterations", "coefficient", "checkpoint_every", "device"],
       "entry": {"operation": 8},
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}, {"param": "method", "address": 7, "length": {"int": 32}}],

@@ -1,8 +1,8 @@
 diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 --- a/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
-@@ -269,4 +269,4 @@
-                 acc = ftz(acc + ftz(identical_mul(back, li)))
+@@ -331,4 +331,4 @@
+                     acc = ftz(acc + ftz(identical_mul(back, li)))
 -                grown = ftz(grown + ftz(identical_mul(li, ftz(uj - u[unsafe_offset=i]))))
 +                grown = ftz(grown + Float32(0))  # SABOTAGE w1187-heat-term-dropped: a neighbour's row does not move with this point's rate
          pde_rate_add(rate, (a - gr.first) * gr.size() + j, ftz(identical_mul(Float32(0.5), grown)))

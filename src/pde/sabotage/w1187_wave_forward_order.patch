@@ -1,7 +1,7 @@
 diff --git a/pde/pde_rates.mojo b/pde/pde_rates.mojo
 --- a/pde/pde_rates.mojo
 +++ b/pde/pde_rates.mojo
-@@ -416,6 +416,6 @@
+@@ -469,6 +469,6 @@
      var acc: Float32
      comptime if start:
 -        acc = ftz(lj - old[unsafe_offset=j])
