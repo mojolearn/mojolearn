@@ -24,9 +24,8 @@ Every GPU column has the kernels (bindings/_mojolearn_geostat.mojo is a GPU bind
 `_mojolearn_native_geostat` in both sets of bindings/merged_groups.json and the darwin_metal1 list for the Apple
 GPU), so no column refuses the family.
 
-`fast`: the fast library compiles the same entry in fast mode (geostat/native_entry.mojo names the
-`MojolearnGeostatDeviceNativeAPIFastV1` slot under GLOBAL_NUMERIC_MODE 0; the host column's `run_host` reads the
-same numerics module); an identical library answers `fast` with its identical kernels (core/member_route_rule.mojo).
+`fast`: the fast library compiles the same entry in fast mode (its kernels and the host column's
+`run_host` read the one numerics module); an identical library answers `fast` with its identical kernels (core/member_route_rule.mojo).
 Whether the family's fast kernels relax anything of their own was not established by reading (C_LIBRARY_PASS3_SPEC.md
 5.1: "the rule for the answer is capi/mojolearn_core.h:75-79").
 
