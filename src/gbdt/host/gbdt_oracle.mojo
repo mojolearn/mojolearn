@@ -5355,8 +5355,10 @@ def gbdt_host_boost[
                 level_draw[0].begin_tree(level_folds)
         comptime if monotone:
             # (lane w1089d) this tree's cell signs over the layout it is
-            # searched on, and its levels' signs so far (none)
-            iso_cells = _iso_cell_signs(s_layout, mono_signs)
+            # searched on (the fit's own once a fit, a sampled tree's its
+            # own), and its levels' signs so far (none)
+            if len(iso_cells) == 0 or (ff_on and not ff_masks):
+                iso_cells = _iso_cell_signs(s_layout, mono_signs)
             iso_signs.clear()
         comptime if size_reg:
             # (lane w1089e) model_size_reg: the next tree's marks cleared,
