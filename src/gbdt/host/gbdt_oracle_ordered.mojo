@@ -1941,15 +1941,21 @@ def _ordered_tree_structure_levels_body[
         comptime if size_reg:
             # (lane w1089g) this level's column weights, over what it drew,
             # the tree's marks so far in them
-            var size_drawn = List[UInt8]()
-            comptime if level_draws:
-                size_drawn = level_draw[0].row.copy()
+            # (lane w1165: the drawn row is read where it stands; it was copied
+            # into a list a level)
+            var every_column = List[UInt8]()
             if level_driver:
-                tree_ctr[0].stage_level_sizes(size_folds, size_drawn)
+                comptime if level_draws:
+                    tree_ctr[0].stage_level_sizes(size_folds, level_draw[0].row)
+                else:
+                    tree_ctr[0].stage_level_sizes(size_folds, every_column)
                 for c in range(len(size_row)):  # driver-loop: over the layout's columns (one level's weights)
                     size_row[c] = tree_ctr[0].size_state[0].level_weights[c]
             else:
-                size_state[0].stage_level(depth, size_folds, size_drawn)
+                comptime if level_draws:
+                    size_state[0].stage_level(depth, size_folds, level_draw[0].row)
+                else:
+                    size_state[0].stage_level(depth, size_folds, every_column)
                 for c in range(len(size_row)):  # driver-loop: over the layout's columns (one level's weights)
                     size_row[c] = size_state[0].level_weight(depth, c)
         comptime if monotone:

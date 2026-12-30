@@ -4791,10 +4791,7 @@ def _tree_ctr_levels_host[
             # drew, then each cell's gain times its column's, as the fused
             # loop's (`gbdt_host_boost`), before the masked cells below. Loops
             # over the layout's columns and cells, model structure
-            comptime if level_draws:
-                tc.stage_level_sizes(sz_folds, tc.level_draw[0].row.copy())
-            else:
-                tc.stage_level_sizes(sz_folds, sz_every_column)
+            tc.stage_level_sizes[level_draws](sz_folds, sz_every_column)
             for bf in range(hist_cells):  # driver-loop: over the level's histogram cells
                 gains[bf] = ftz(gains[bf] * tc.size_state[0].level_weights[bf_feature[bf]])
         comptime if level_draws:
