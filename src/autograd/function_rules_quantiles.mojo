@@ -114,7 +114,7 @@ still float32 operations (each is a factor of its derivative, never a term of a 
 State: none. Unsafe memory operations: none."""
 from autograd.program import OpsProgram
 from autograd.nn_cbw import _split_nodes
-from autograd.function_node import FnGuard
+from autograd.function_node_words import FnGuard
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rules_laws import LAW_RULES
 from autograd.function_rules_expr import (

@@ -196,7 +196,7 @@ from core.rk_tableau import rk45_a, rk45_b, rk45_c, rk45_p, rk23_words, dop853_w
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from autograd.program import OpsProgram, program_from_words
 from autograd.program_table import program_record_start, program_record_tail  # lane w1098
-from autograd.function_node import FnRecord, FN_KEPT_NUMBER
+from autograd.function_node_words import FnOut, FN_KEPT_NUMBER  # lane w1110 (was function_node's, with its FnRecord)
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_GT, RULE_EPS,
 )
@@ -2155,44 +2155,47 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
 # ---------------------------------------------------------------- the conditions of one call
 
 
-def fn_solver_extent(rule: Int, rec: FnRecord) raises -> Int:
-    """An extent of the call `rec` describes that no shape of the node's inputs or of the differentiated output holds,
+def fn_solver_extent(rule: Int, out_names: List[String], outs: List[FnOut], numbers: List[Int]) raises -> Int:
+    """An extent of the call whose outputs are named `out_names`, lie where `outs` says and have the numbers `numbers`
+    (the session's record of the call, read in place through the rule door: lane w1110; before, the record itself,
+    autograd/function_node.mojo FnRecord) that no shape of the node's inputs or of the differentiated output holds,
     and that the rule's program is built from: solve_ivp's own step count, the extent of its `ts` less one (0 when
     the call did not answer its steps; 0 for every other rule). Part of the binding's signature
     (autograd/ops_api.mojo `_function_graph`). Once per solver node that carries a gradient: name compares only."""
     if rule != FN_RULE_SOLVE_IVP:
         return 0
-    for k in range(len(rec.out_names)):  # small-loop(the call's outputs: name compares only)
-        if rec.out_names[k] != "ts" or k >= len(rec.outs) or rec.outs[k].result == 0:
+    for k in range(len(out_names)):  # small-loop(the call's outputs: name compares only)
+        if out_names[k] != "ts" or k >= len(outs) or outs[k].result == 0:
             continue
-        var kept = result_at(rec.outs[k].result)
-        return max(kept[].arrays[rec.outs[k].field].count() - 1, 0)
+        var kept = result_at(outs[k].result)
+        return max(kept[].arrays[outs[k].field].count() - 1, 0)
     # lane w1100 (audit w1100a): a call that answered no `ts` but kept its steps for this node (a 'Radau' solve without
     # dense_output: optimize/ivp_fn_entry.mojo THE KEPT OUTPUT): a row a step
-    for k in range(len(rec.numbers)):  # small-loop(the call's outputs: integer compares only)
-        if rec.numbers[k] != FN_KEPT_NUMBER or k >= len(rec.outs) or rec.outs[k].result == 0:
+    for k in range(len(numbers)):  # small-loop(the call's outputs: integer compares only)
+        if numbers[k] != FN_KEPT_NUMBER or k >= len(outs) or outs[k].result == 0:
             continue
-        var rows = result_at(rec.outs[k].result)
-        return max(rows[].arrays[rec.outs[k].field].extent(0), 0)
+        var rows = result_at(outs[k].result)
+        return max(rows[].arrays[outs[k].field].extent(0), 0)
     return 0
 
 
-def fn_solver_unmet(rule: Int, rec: FnRecord) raises -> String:
-    """The condition of solver rule `rule` that the call `rec` describes does not meet, in words, "" when it meets it
+def fn_solver_unmet(rule: Int, out_names: List[String], outs: List[FnOut], notices: List[String]) raises -> String:
+    """The condition of solver rule `rule` that the call does not meet whose outputs are named `out_names`, lie where
+    `outs` says, and which left the warnings `notices` (the session's record, read in place: lane w1110), in words, "" when it meets it
     (module note THE CONDITIONS): a solve that did not converge (the call's own `success`); odeint, which answers no such
     word, says it in its notice (audit w1100b: the row of the time it stopped before holds a finite state, so the answer
     itself does not show it). Once per solver node that carries a gradient."""
     if rule == FN_RULE_ODEINT:
-        for k in range(len(rec.notices)):  # small-loop(one call's warnings: none to three)
-            if "The integration stopped before the last time" in rec.notices[k]:
+        for k in range(len(notices)):  # small-loop(one call's warnings: none to three)
+            if "The integration stopped before the last time" in notices[k]:
                 return String("the integration did not reach every time it was asked at, and the derivative is that of a "
                               + "completed integration")
         return String("")
-    for k in range(len(rec.out_names)):  # small-loop(the call's outputs: name compares only)
-        if rec.out_names[k] != "success" or k >= len(rec.outs) or rec.outs[k].result == 0:
+    for k in range(len(out_names)):  # small-loop(the call's outputs: name compares only)
+        if out_names[k] != "success" or k >= len(outs) or outs[k].result == 0:
             continue
-        var kept = result_at(rec.outs[k].result)
-        if len(kept[].arrays[rec.outs[k].field].data) > 0 and kept[].arrays[rec.outs[k].field].data[0] == UInt8(0):
+        var kept = result_at(outs[k].result)
+        if len(kept[].arrays[outs[k].field].data) > 0 and kept[].arrays[outs[k].field].data[0] == UInt8(0):
             if rule == FN_RULE_SOLVE_IVP:
                 return String("the integration did not reach the end of t_span (success is False), and the "
                               + "derivative is that of a completed integration")

@@ -96,7 +96,7 @@ from autograd.rule_door import (
     RULE_STATE_KERNEL_HELD, RULE_STATE_THETA, RULE_TABLE_SPECIAL, RULE_TABLE_SPECIAL_GUARDS, RULE_TABLE_LAW,
     RULE_TABLE_MASS, RULE_WORDS_NET_MOVED,
 )
-from autograd.function_node import fn_record_at
+from autograd.rule_door import rule_record_names, rule_record_outs, rule_record_numbers, rule_record_notices
 from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
 from autograd.function_rules_laws import LAW_RULES, MASS_RULES
 from autograd.function_rules_solvers import (
@@ -158,7 +158,7 @@ from autograd.rules_linear_steps import FN_RULE_STEPS, fn_steps_find, fn_steps_r
 # lane w1106: the functions whose rule is their own formula, differentiated step by step (20000 .. 29999)
 from autograd.function_rules_stated import FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_find, fn_stated_rule
 # lane w1106e: the rules that read a sparse argument by its parts (21600 .. 21749)
-from autograd.function_node import FN_EXTENT_PARTS
+from autograd.function_node_words import FN_EXTENT_PARTS
 from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_LAST, VALUES_FIRST, VALUES_LAST
 
 comptime FN_RULE_NONE = -1
@@ -505,16 +505,19 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
         return made.ruled or made.text.byte_length() > 0
     if operation == RULE_OP_EXTENT:
         # (what the session computed itself: a solver's extent by its own range, else the determinant's form)
+        # (the call's record is read in place: four lists of the session's, autograd/rule_door.mojo `rule_record_*`)
         if ask.rule >= FN_RULE_SOLVERS and ask.rule <= FN_RULE_SOLVERS_LAST:
-            made.number = fn_solver_extent(ask.rule, fn_record_at(ask.record)[])
+            made.number = fn_solver_extent(ask.rule, rule_record_names(ask)[], rule_record_outs(ask)[],
+                                           rule_record_numbers(ask)[])
         else:
-            made.number = fn_det_extent(fn_record_at(ask.record)[])
+            made.number = fn_det_extent(rule_record_names(ask)[], rule_record_outs(ask)[])
         return True
     if operation == RULE_OP_UNMET:
         if ask.rule >= FN_RULE_SOLVERS and ask.rule <= FN_RULE_SOLVERS_LAST:
-            made.text = fn_solver_unmet(ask.rule, fn_record_at(ask.record)[])
+            made.text = fn_solver_unmet(ask.rule, rule_record_names(ask)[], rule_record_outs(ask)[],
+                                        rule_record_notices(ask)[])
         else:
-            made.text = fn_linalg2_unmet(ask.rule, fn_record_at(ask.record)[])
+            made.text = fn_linalg2_unmet(ask.rule, rule_record_notices(ask)[])
         return True
     if operation == RULE_OP_FAILED:
         made.text = fn_solver_failed(ask.text)

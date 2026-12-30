@@ -38,7 +38,7 @@ CARE: built once per binding. A recorded forward pays one copy of the state's on
 is the class's own call. Nothing runs per element here. State: none. Unsafe memory operations: none."""
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.verify_c import verify_c_method
-from autograd.function_node import OPS_FUNCTION, fn_node_words
+from autograd.function_node_words import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import RuleCall, RuleBuild
 from autograd.function_rules_expr import rule_cut
 from autograd.member_rule_kit import member_path, member_shaped

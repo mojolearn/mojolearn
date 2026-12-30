@@ -40,8 +40,10 @@ THE OPERATIONS (each `RuleAsk` field an operation reads and each `RuleMade` fiel
   RULE_OP_STATE       state, text (a key), table    value: what a rule is bound with that the state alone shows
                       (RULE_STATE_*)                (a kernel object's text, its held numbers, its theta's text)
   RULE_OP_ROW         table (RULE_TABLE_*), name    text: the row, number: its line (-1: none)
-`record` is the address of the call's `FnRecord` (autograd/function_node.mojo), read by the family that owns the rule
-and by no one else; `state` a C state's handle.
+`record`: four lists of the session's record of the call (the names of its outputs, where each lies in its RESULT, their
+numbers, its warnings), by their addresses (`RuleAsk.record_*`), read in place by the family that owns the rule
+(`rule_record_*`) and by no one else: a family compiles these four leaf types and nothing of the session's record
+(autograd/function_node.mojo `FnRecord`). `state` a C state's handle.
 
 A RULE'S NUMBER is its family's own (the ranges of the modules; a `find` answers numbers of its own range only). The
 HANDLE the session keeps (`FnPlan.rule`) is that number plus, in a split library, the unit that answered it
@@ -51,11 +53,12 @@ CARE. FIND and MEMBER run once per function node per session; BUILD, INLINE, FIT
 (a node, an output and a set of shapes); EXTENT and UNMET once per recorded call of a node whose rule asks for them
 (a solver, a determinant, a matrix equation that warned: one test of `traits` for every other); FAILED and WORDS on a
 refusal's path. One indirect call each, at a whole-operation boundary; nothing here runs per element, and a call that
-records no gradient reaches none of it. State: none. Unsafe memory operations: `rule_ask_at` and `rule_made_at` (an
-address as the struct it is, the split library's own form: core/split_unit.mojo `split_put_plan`)."""
+records no gradient reaches none of it. State: none. Unsafe memory operations: `rule_ask_at`, `rule_made_at` and the
+four `rule_record_*` (an address as the struct or the list it is, the split library's own form: core/split_unit.mojo
+`split_put_plan`, `split_table_at`)."""
 from core.column_forward import column_call3
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
-from autograd.function_node_words import FnGuard
+from autograd.function_node_words import FnGuard, FnOut
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
 
@@ -155,7 +158,13 @@ struct RuleAsk(Movable):
     var out_shape: ShapeN
     var extent: Int
     var tail: String
-    var record: Int
+    #: THE CALL'S RECORD, as the addresses of four lists of the session's own record of the call (0: none): the names of
+    #: its outputs, where each is in its RESULT, the outputs' numbers, and the warnings it left. The family reads them in
+    #: place while the door is open (`rule_record_*`) and keeps nothing; nothing is copied for the question
+    var record_names: Int
+    var record_outs: Int
+    var record_numbers: Int
+    var record_notices: Int
     var state: Int
     var text: String
     var table: Int
@@ -177,7 +186,10 @@ struct RuleAsk(Movable):
         self.out_shape = ShapeN.scalar()
         self.extent = 0
         self.tail = String("")
-        self.record = 0
+        self.record_names = 0
+        self.record_outs = 0
+        self.record_numbers = 0
+        self.record_notices = 0
         self.state = 0
         self.text = String("")
         self.table = 0
@@ -222,6 +234,26 @@ def rule_ask_at(address: Int) -> MutPointer[RuleAsk, MutUntrackedOrigin]:
 def rule_made_at(address: Int) -> MutPointer[RuleMade, MutUntrackedOrigin]:
     """The asker's `RuleMade` at `address`, which the family fills."""
     return MutPointer[RuleMade, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+def rule_record_names(ask: RuleAsk) -> MutPointer[List[String], MutUntrackedOrigin]:
+    """The names of the outputs of the call an EXTENT or UNMET question is about (the session's list, read in place)."""
+    return MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=ask.record_names)
+
+
+def rule_record_outs(ask: RuleAsk) -> MutPointer[List[FnOut], MutUntrackedOrigin]:
+    """Where each of those outputs is in the call's RESULT (core/result_store.mojo `result_at` reads the field)."""
+    return MutPointer[List[FnOut], MutUntrackedOrigin](unsafe_from_address=ask.record_outs)
+
+
+def rule_record_numbers(ask: RuleAsk) -> MutPointer[List[Int], MutUntrackedOrigin]:
+    """The numbers of those outputs (autograd/function_node.mojo `fn_outputs` THE NUMBERS)."""
+    return MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=ask.record_numbers)
+
+
+def rule_record_notices(ask: RuleAsk) -> MutPointer[List[String], MutUntrackedOrigin]:
+    """The warnings the call left."""
+    return MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=ask.record_notices)
 
 
 def rule_door_call(operation: Int, var ask: RuleAsk) raises -> RuleMade:

@@ -54,7 +54,7 @@ from core.native_json_value import (
 )
 from core.json_schema_value import json_number_value
 from core.member_schema_types import SCHEMA_VALUE_TEXT
-from autograd.function_node import OPS_FUNCTION, fn_node_words
+from autograd.function_node_words import OPS_FUNCTION, fn_node_words
 from autograd.member_kernel_text import kernel_numbers, kernel_children
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE, RULE_NE,

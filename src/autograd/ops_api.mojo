@@ -8092,7 +8092,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # autograd/function_rules.mojo. The same tests at the same places; an indirect call where a direct one stood)
         var solver = rule >= 0 and (plan.rule_traits & RULE_T_SOLVER) != 0
         if solver and ri >= 0:
-            extent = fn_rule_call_extent(rule, self._function_record_at(ri))
+            extent = fn_rule_call_extent(rule, self.fnn.records[ri].out_names, self.fnn.records[ri].outs,
+                                         self.fnn.records[ri].numbers, self.fnn.records[ri].notices)
         elif plan.extent_kind != FN_EXTENT_NONE:
             # (one integer compare per differentiable function node that is no solver, where lane w921 compared the rule's
             # number with the determinant's)
@@ -8118,7 +8119,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # words before it writes a gradient, and a result used as a constant refuses nothing. Two compares for
             # every other rule
             if ri >= 0:
-                why = fn_rule_unmet(rule, self._function_record_at(ri))
+                why = fn_rule_unmet(rule, self.fnn.records[ri].out_names, self.fnn.records[ri].outs,
+                                    self.fnn.records[ri].numbers, self.fnn.records[ri].notices)
             if why.byte_length() == 0:
                 try:
                     wrapped = self._cbw_forward_bound(plan.bound_ops[bound], args, xs)
@@ -8132,7 +8134,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # call's decision, read from its record; one length test for every call that warned of nothing
             # (lane w1110: asked of the rule's family for a rule that says a warning may matter, RULE_T_WARNED; every
             # other rule's answer was "" and is not asked)
-            why = fn_rule_unmet(rule, self._function_record_at(ri))
+            why = fn_rule_unmet(rule, self.fnn.records[ri].out_names, self.fnn.records[ri].outs,
+                                self.fnn.records[ri].numbers, self.fnn.records[ri].notices)
             if why.byte_length() > 0:
                 bound = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, which, out_dtype, 0, hs, x, slot0)
         if wrapped == 0:
@@ -8165,13 +8168,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._retire(slot0)
         return wrapped
 
-    def _function_record_at(self, ri: Int) -> Int:
-        """The address of call `ri`'s record, for one question through the rule door (autograd/rule_door.mojo
-        `RuleAsk.record`; lane w1110): the family that owns the node's rule reads the record in place while the door is
-        open and keeps nothing; the session's list holds it. Once per recorded call of a solver's, a determinant's or a
-        warned matrix equation's node."""
-        return Int(Pointer(to=self.fnn.records[ri]))
-
     def _function_extent(self, plan: FnPlan, ri: Int, hs: List[Int]) raises -> Int:
         """What the binding of a node's gradient depends on beside its shapes (`FnPlan.extent_kind`; lane w1026: the
         determinant's test, moved here whole, and two more), `ri` the call's record (-1 none):
@@ -8185,7 +8181,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         Once per differentiable call of such a node, and of no other."""
         if plan.extent_kind == FN_EXTENT_DET:
             # (lane w1110: the determinant's own family reads its record, through the rule door)
-            return fn_rule_call_extent(plan.rule, self._function_record_at(ri)) if ri >= 0 else 1
+            if ri < 0:
+                return 1
+            return fn_rule_call_extent(plan.rule, self.fnn.records[ri].out_names, self.fnn.records[ri].outs,
+                                       self.fnn.records[ri].numbers, self.fnn.records[ri].notices)
         if plan.extent_kind == FN_EXTENT_KEPT:
             return 1 if ri >= 0 and self.fnn.records[ri].has_output(FN_KEPT_NUMBER) else 0
         if plan.extent_kind == FN_EXTENT_PARTS:  # lane w1106e: the sparse arguments' shapes, folded; 0 for a call without one

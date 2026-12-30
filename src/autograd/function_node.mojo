@@ -150,7 +150,7 @@ from autograd.tape import Tensor
 #: call a function node made) and FN_NODE_FORMAT are autograd/function_node_words.mojo's (lane w1110), imported below.
 from autograd.function_node_words import (
     OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FN_NODE_FORMAT, FN_KEPT_NUMBER, FN_EXTENT_NONE, FN_EXTENT_DET, FN_EXTENT_KEPT,
-    FN_EXTENT_PAIRS, FN_EXTENT_PARTS, FnGuard, fn_node_words, fn_words_of, fn_words_key as _fn_key, fn_key_of,
+    FN_EXTENT_PAIRS, FN_EXTENT_PARTS, FnGuard, FnOut, fn_node_words, fn_words_of, fn_words_key as _fn_key, fn_key_of,
     fn_refusal_words,
 )
 #: lane w998: core/function_call.mojo FUNCTION_KEEPS_THERE and FUNCTION_WRITES_THERE, restated (the session's unit compiles
@@ -305,14 +305,6 @@ def fn_guard_text(name: String, why: String) -> String:
     # whose derivative, the cofactors, exists where the rule, the determinant times the inverse, does not hold)
     return ("ValueError: backward: the function '" + name + "' has no derivative rule that holds at this input: " + why
         + ". Give it a detached tensor (Session.detach) to use its result as a constant")
-
-
-def fn_record_at(address: Int) -> MutPointer[FnRecord, MutUntrackedOrigin]:
-    """The session's record of one call at `address` (autograd/rule_door.mojo `RuleAsk.record`, lane w1110): what the
-    family that owns a rule reads of the call it differentiates (a solver's own `success`, a determinant's host answer,
-    a matrix equation's warning) when the session asks it through the rule door. The session holds the record until the
-    door returns; the family reads it and keeps nothing. Once per recorded call of a node whose rule asks for it."""
-    return MutPointer[FnRecord, MutUntrackedOrigin](unsafe_from_address=address)
 
 
 struct FnPlan(Copyable, Movable):
@@ -713,14 +705,8 @@ def fn_plan_release(mut plan: FnPlan):
         plan.n_numbers = -1
 
 
-struct FnOut(ImplicitlyCopyable, Movable):
-    """Where one visible output of a call is: field `field` of RESULT `result` (0: not in this call)."""
-    var result: Int
-    var field: Int
-
-    def __init__(out self, result: Int, field: Int):
-        self.result = result
-        self.field = field
+# (`FnOut`, where one visible output of a call is: lane w1110 moved it, unchanged, to autograd/function_node_words.mojo,
+# imported above, so that a family's rule that reads a call's record through the rule door compiles this one struct)
 
 
 struct FnRecord(Copyable, Movable):

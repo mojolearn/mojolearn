@@ -98,7 +98,6 @@ operations: none."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.d64_words import dsqrt64  # the owned float64 sqrt
 from autograd.rankn import ShapeN, rn_broadcast
-from autograd.function_node import FnRecord
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, rule_number_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT,
     RULE_GE, RULE_LE, RULE_NE,
@@ -268,15 +267,16 @@ def fn_linalg2_words(name: String) -> String:
     return String(". Its rule serves every array it is given, real matrices of two dimensions or more")
 
 
-def fn_linalg2_unmet(rule: Int, rec: FnRecord) -> String:
-    """The condition of rule `rule` that the call `rec` describes did not meet by its own word, "" for none: a matrix
+def fn_linalg2_unmet(rule: Int, notices: List[String]) -> String:
+    """The condition of rule `rule` that the call which left the warnings `notices` (the session's record of the call, read
+    in place through the rule door: lane w1110) did not meet by its own word, "" for none: a matrix
     equation whose solve met two eigenvalues it could not tell apart and moved them (LAPACK's trsyl, SciPy's warning). The
     answer is that of other coefficients, and the adjoint solve would move them too. The call's own decision, read from
     the record it left: no eigenvalue is computed again. Once per node that carries a gradient and whose call warned."""
     if rule != _SYLVESTER and rule != _LYAPUNOV and rule != _DISCRETE:
         return String("")
-    for k in range(len(rec.notices)):  # small-loop(one call's warnings: none or one)
-        if "obtained via perturbing the coefficients" not in rec.notices[k]:
+    for k in range(len(notices)):  # small-loop(one call's warnings: none or one)
+        if "obtained via perturbing the coefficients" not in notices[k]:
             continue
         if rule == _SYLVESTER:
             return String("a and -b have an eigenvalue in common to float32's precision, where the equation has no single "

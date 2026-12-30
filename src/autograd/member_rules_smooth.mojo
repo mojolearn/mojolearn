@@ -43,7 +43,7 @@ CARE: built once per binding. A backward calls each function it needs once (the 
 G; a variogram's psill: one evaluation of the model). State: none. Unsafe memory operations: none."""
 from core.d64_words import dsqrt64  # the owned float64 sqrt: host numbers that enter the gradient's bits
 from core.member_schema_types import SCHEMA_VALUE_TEXT
-from autograd.function_node import OPS_FUNCTION, fn_node_words
+from autograd.function_node_words import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LT, RULE_GE, RULE_LE,
 )

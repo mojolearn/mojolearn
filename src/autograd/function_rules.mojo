@@ -27,13 +27,14 @@ node per session; `fn_rule_programs`, `fn_rule_fit_keys` and `fn_rule_theta_text
 and `fn_rule_unmet` once per recorded call of a node whose rule asks for them (the session tests one word of the plan,
 `FnPlan.rule_traits`, where it compared the rule's number with a family's range); the rest on a refusal's path. Each is
 ONE indirect call where there was one direct call. A call that records no gradient reaches none of it. State: none.
-Unsafe memory operations: none of its own (the door's address is taken in autograd/rule_rows.mojo; a record's address
-is taken by the session, autograd/ops_api.mojo `_function_record_at`)."""
+Unsafe memory operations: the addresses of a record's four lists, taken for one question and read by the rule's family
+while the door is open (`_asked_of`: no list is copied; the split library's own form, core/split_unit.mojo
+`split_unit_words`); the door's own address is taken in autograd/rule_rows.mojo."""
 from std.memory import bitcast
 from core.member_schema_types import SchemaValue
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
-from autograd.function_node_words import OPS_FUNCTION_OUTPUT, FnGuard, fn_refusal_words
+from autograd.function_node_words import OPS_FUNCTION_OUTPUT, FnGuard, FnOut, fn_refusal_words
 from autograd.function_rules_build import (
     rule_unary as _unary, rule_input as _input, rule_output as _output,
 )
@@ -123,32 +124,48 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
     return False
 
 
-def _asked_of(operation: Int, rule: Int, record: Int, text: String) raises -> RuleMade:
-    """One question about rule `rule` and the call whose record lies at `record` (0: none)."""
+def _asked_of(operation: Int, rule: Int, names: List[String], outs: List[FnOut], numbers: List[Int],
+              notices: List[String]) raises -> RuleMade:
+    """One question about rule `rule` and one call, whose record's four lists the family reads IN PLACE: their addresses
+    go with the question (autograd/rule_door.mojo `RuleAsk.record_*`), nothing is copied, and the lists are the caller's,
+    alive until this returns."""
     var ask = RuleAsk(fn_rule_door(), String(""))
     ask.rule = rule
-    ask.record = record
-    ask.text = text.copy()
-    return rule_door_call(operation, ask^)
+    ask.record_names = Int(Pointer(to=names))
+    ask.record_outs = Int(Pointer(to=outs))
+    ask.record_numbers = Int(Pointer(to=numbers))
+    ask.record_notices = Int(Pointer(to=notices))
+    var made = rule_door_call(operation, ask^)
+    _ = len(names)  # (read through their addresses during the call: named again after it, AGENTS.md part 6)
+    _ = len(outs)
+    _ = len(numbers)
+    _ = len(notices)
+    return made^
 
 
-def fn_rule_call_extent(rule: Int, record: Int) raises -> Int:
-    """What the binding of `rule` depends on that no shape holds, read from the call's record at `record` by the family
-    that owns the rule (a solver's own step count, the form of a determinant's cofactors). Once per recorded call of a
-    node whose rule is a solver's (RULE_T_SOLVER) or a determinant's (FN_EXTENT_DET)."""
-    return _asked_of(RULE_OP_EXTENT, rule, record, String("")).number
+def fn_rule_call_extent(rule: Int, names: List[String], outs: List[FnOut], numbers: List[Int],
+                        notices: List[String]) raises -> Int:
+    """What the binding of `rule` depends on that no shape holds, read from the call's record (its outputs' names, where
+    they lie, their numbers, its warnings) by the family that owns the rule: a solver's own step count, the form of a
+    determinant's cofactors. Once per recorded call of a node whose rule is a solver's (RULE_T_SOLVER) or a
+    determinant's (FN_EXTENT_DET)."""
+    return _asked_of(RULE_OP_EXTENT, rule, names, outs, numbers, notices).number
 
 
-def fn_rule_unmet(rule: Int, record: Int) raises -> String:
-    """The condition of `rule` that the call whose record lies at `record` did not meet, in words; "" when it meets it
-    (a solve that did not converge; a matrix equation whose own call warned that it moved the coefficients). Once per
-    recorded call of a solver's node, and of a RULE_T_WARNED node whose call left a warning."""
-    return _asked_of(RULE_OP_UNMET, rule, record, String("")).text.copy()
+def fn_rule_unmet(rule: Int, names: List[String], outs: List[FnOut], numbers: List[Int],
+                  notices: List[String]) raises -> String:
+    """The condition of `rule` that the call of this record did not meet, in words; "" when it meets it (a solve that did
+    not converge; a matrix equation whose own call warned that it moved the coefficients). Once per recorded call of a
+    solver's node, and of a RULE_T_WARNED node whose call left a warning."""
+    return _asked_of(RULE_OP_UNMET, rule, names, outs, numbers, notices).text.copy()
 
 
 def fn_rule_failed(rule: Int, error: String) raises -> String:
     """What the error `error` of the forward program of solver rule `rule` means at this call, in the family's words."""
-    return _asked_of(RULE_OP_FAILED, rule, 0, error).text.copy()
+    var ask = RuleAsk(fn_rule_door(), String(""))
+    ask.rule = rule
+    ask.text = error.copy()
+    return rule_door_call(RULE_OP_FAILED, ask^).text.copy()
 
 
 def fn_rule_words(name: String) raises -> String:

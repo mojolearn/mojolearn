@@ -89,7 +89,7 @@ runs per call or per element. A call that asks no gradient never enters this mod
 the solver's own statements and bits are untouched. State: none. UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import JsonDoc, JSON_OBJECT, json_parse, json_kind
 from core.verify_c import verify_c_function_find
-from autograd.function_node import FN_KEPT_NUMBER
+from autograd.function_node_words import FN_KEPT_NUMBER
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVE_IVP, FN_RULE_ODEINT, fn_solver_rule, _Asks, _asks, _Tableau, _weights_matrix, _terms, _ask_jacobian,

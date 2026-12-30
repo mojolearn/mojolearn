@@ -67,7 +67,7 @@ CARE: once per node and set of shapes (`fn_det_extent`: once per determinant nod
 Unsafe memory operations: none."""
 from std.memory import bitcast
 from autograd.rankn import ShapeN, rn_broadcast
-from autograd.function_node import FnRecord
+from autograd.function_node_words import FnOut  # lane w1110: where an output of a call lies (was function_node's FnRecord)
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_GE, RULE_LE, RULE_NE,
 )
@@ -146,16 +146,18 @@ def fn_linalg_words(name: String) -> String:
     return String("")
 
 
-def fn_det_extent(rec: FnRecord) raises -> Int:
-    """Which form of the cofactors the determinant node `rec` takes (module note, THE DETERMINANT): 0 when every
+def fn_det_extent(out_names: List[String], outs: List[FnOut]) raises -> Int:
+    """Which form of the cofactors the determinant node takes whose call answered the outputs `out_names`, each where
+    `outs` says (the session's record of the call, read in place through the rule door: lane w1110; before, the record
+    itself, autograd/function_node.mojo FnRecord, which this module no longer imports) (module note, THE DETERMINANT): 0 when every
     determinant it answered is a normal float32 number, so det(a) a^-T holds; 1 when one is 0 (the factor met a pivot of
     0), outside float32's range or not a number. Part of the binding's signature, as a solver's extent
     (autograd/ops_api.mojo `_function_graph`). The determinants are the call's own host answer: nothing is computed or
     downloaded for this. Once per determinant node that carries a gradient, one compare per matrix of its stack."""
-    for k in range(len(rec.out_names)):  # small-loop(the call's one output)
-        if rec.out_names[k] != "det" or k >= len(rec.outs) or rec.outs[k].result == 0:
+    for k in range(len(out_names)):  # small-loop(the call's one output)
+        if out_names[k] != "det" or k >= len(outs) or outs[k].result == 0:
             continue
-        ref field = result_at(rec.outs[k].result)[].arrays[rec.outs[k].field]
+        ref field = result_at(outs[k].result)[].arrays[outs[k].field]
         var count = field.count()
         if field.on_device() or len(field.data) < 8 * count:
             return 1

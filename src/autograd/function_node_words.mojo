@@ -12,6 +12,7 @@ unit therefore holds no line of autograd/function_node.mojo for their sake.
   FN_KEPT_NUMBER                      the number a rule reads its function's kept output by
   FN_EXTENT_*                         what the binding of a node's gradient depends on beside its shapes
   FnGuard                             a rule's condition on the numbers: a program, its nodes' arguments, its words
+  FnOut                               where one visible output of a call is, in the call's RESULT
 
 CARE: `fn_words_of` runs once per call of a function in a session and once per function a rule names when the rule is bound;
 nothing here runs per element. State: none. Unsafe memory operations: none."""
@@ -88,6 +89,16 @@ def fn_refusal_words(name: String) -> List[Int]:
     for i in range(len(nb)):  # small-loop(the function path's bytes)
         words.append(Int(nb[i]))
     return words^
+
+
+struct FnOut(ImplicitlyCopyable, Movable):
+    """Where one visible output of a call is: field `field` of RESULT `result` (0: not in this call)."""
+    var result: Int
+    var field: Int
+
+    def __init__(out self, result: Int, field: Int):
+        self.result = result
+        self.field = field
 
 
 struct FnGuard(Copyable, Movable):
