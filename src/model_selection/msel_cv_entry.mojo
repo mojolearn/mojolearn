@@ -294,6 +294,12 @@ struct _Request(Movable):
     var x_home: List[Float32]
     var y_home: List[Float32]
     var x_parts: HomeSparse  # (a sparse X's parts lent on the device, brought home: what `x` then names)
+    # (sweep w1168) the words of the slots that hold the whole lent X and y already (0: none), and the store they lie in: an
+    # incremental curve's, whose scores, one carrier a size and fold, read them there and copy neither again
+    var x_slot: Int
+    var y_slot: Int
+    var slot_mode: Int
+    var slot_vendor: Int
 
     def __init__(out self, a: _IntP, q: _IntP, params_at: Int = _A_PARAMS, params_bytes: Int = _I_PARAMS) raises:
         self.x_dtype = MEMBER_F32 | (q[unsafe_offset=_I_X_DTYPE] & SPARSE_LAYOUT_BIT)
@@ -324,6 +330,10 @@ struct _Request(Movable):
             self.y_dtype = self.y_dtype & ~DEVICE_ARRAY_BIT
         self.x_home = List[Float32]()
         self.y_home = List[Float32]()
+        self.x_slot = 0
+        self.y_slot = 0
+        self.slot_mode = -1
+        self.slot_vendor = -1
         self.y_cols = max(q[unsafe_offset=25], 1)
         self.groups = a[unsafe_offset=2]
         self.groups_dtype = q[unsafe_offset=4]
@@ -587,15 +597,21 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
                 var mask = member_host_mask(entry[].plan, entry[].state)
                 x_there = member_device_x(mask, MEMBER_OP_FIT)
                 y_there = x_there and r.y_lent and r.y_cols == 1 and (mask & MEMBER_DEVICE_Y_FIT) != 0
-        if x_there:
+        var held = r.slot_mode == entry[].plan.route.mode and r.slot_vendor == entry[].plan.route.vendor
+        if x_there and held and r.x_slot < 0:
+            x_view = member_word_view(r.x_slot, r.n, r.d)
+        elif x_there:
             lent.append(MemberLent(entry[].plan.route, r.x, r.n, r.d))
             x_view = lent[0].slot.view()
         elif r.x_lent:
             x_home = lent_home(r.x, r.n * r.d)
             x_view = MemberMatrix(Int(x_home.unsafe_ptr()), r.n, r.d, MEMBER_F32)
         if y_there:
-            lent.append(MemberLent(entry[].plan.route, r.y, r.n, 1))
-            y_view = lent[len(lent) - 1].slot.view()
+            if held and r.y_slot < 0:
+                y_view = member_word_view(r.y_slot, r.n, 1)
+            else:
+                lent.append(MemberLent(entry[].plan.route, r.y, r.n, 1))
+                y_view = lent[len(lent) - 1].slot.view()
             y_view.dtype = r.y_dtype  # (float32 targets or labels, or int32 labels: the slot holds their words)
         elif r.y_lent:
             y_home = lent_home(r.y, r.n * r.y_cols)
@@ -1432,8 +1448,8 @@ def _partial_step(r: _Request, with_partial: _Partial, handle: Int, order: List[
     slot that holds the whole X (0: host rows at `r.x`); the step's rows are then one gather on the device. `y_there` (lane
     w1108): y's, the same way."""
     var rows = List[Int64](capacity=max(end - begin, 0))
-    for i in range(begin, end):  # driver-loop: over one step's row numbers
-        rows.append(order[i])
+    if end > begin:
+        rows.extend(Span(order)[begin:end])
     var n = len(rows)
     var x = List[UInt8]()
     var taken = HandedSlot()
@@ -1546,6 +1562,10 @@ def _incremental_curve(mut r: _Request, with_partial: _Partial, train: List[List
     if x_there < 0 and r.y_lent:
         y_whole.append(MemberLent(entry[].plan.route, r.y, r.n, 1))
         y_there = member_x_word(y_whole[0].slot.view())
+    r.x_slot = x_there  # (each size's scores read the two there: `_carrier_fit_sized`)
+    r.y_slot = y_there
+    r.slot_mode = entry[].plan.route.mode
+    r.slot_vendor = entry[].plan.route.vendor
     try:
         var family = 0
         var copies = List[MemberStatePtr](capacity=folds)  # (their entries, found once: `_step_told` reads one a step)
@@ -1621,8 +1641,7 @@ def _frozen_scores(mut r: _Request, state: Int, frozen_index: Int, order: List[I
         carrier = _carrier(r, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")), error_score, True)
         var one = MselSides()
         var head = List[Int64](capacity=min(size, len(order)))
-        for i in range(min(size, len(order))):  # driver-loop: over one side's row numbers
-            head.append(order[i])
+        head.extend(Span(order)[0 : min(size, len(order))])
         one.train.append(head^)
         one.test.append(test.copy())
         _explicit_folds(carrier, one)
