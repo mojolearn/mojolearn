@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RECORDS ON THE DEVICE (lane w839): what nlme/records.mojo `nlme_records` builds on the host's cores, built by
 kernels for a prediction, or a fit (lane w1180c), whose X (ID and TIME) is a slot of the device
-(core/fold_x_device.mojo): the rows never visit the host. The keyword arrays (AMT .. ADDL, COV) are the call's host words
-and are uploaded once; a fit's DV is a slot too, or host words uploaded once. `FIT`, a compile-time word of the two kernels
+(core/fold_x_device.mojo): the rows never visit the host. The keyword arrays (AMT .. ADDL, COV) are the call's host words,
+uploaded once, or slots too, by their words below 0 (lane w1198); so is a fit's DV. `FIT`, a compile-time word of the two kernels
 that read a record's DV or its event, is what a fit asks beside a prediction: the DV of every observation, and how many
 observations there are.
 
@@ -346,10 +346,10 @@ def nlme_records_handed[FIT: Bool = False](ctx: DeviceContext, inp: NlmeRecordIn
     var kw = ctx.enqueue_create_buffer[DType.float32](max(1, given * n))
     var cov = ctx.enqueue_create_buffer[DType.float32](max(1, n * inp.ncov))
     var blocks = List[DeviceBuffer[DType.float32]](capacity=given)
-    for j in range(len(columns)):  # small-loop(the eight keyword arrays: one upload each)
+    for j in range(len(columns)):  # small-loop(the eight keyword arrays: one upload or one device copy each)
         if columns[j] != 0:
             var block = kw.create_sub_buffer[DType.float32](len(blocks) * n, n)
-            fold_x_fill(ctx, block, columns[j], n)  # a host address: the whole of `block` uploaded
+            fold_x_fill(ctx, block, columns[j], n)  # (the whole of `block`, whichever memory the array lies in)
             blocks.append(block^)
     if inp.ncov > 0:
         fold_x_fill(ctx, cov, inp.cov, n * inp.ncov)
