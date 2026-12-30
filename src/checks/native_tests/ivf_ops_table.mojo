@@ -4,14 +4,13 @@
 """The IVF-Flat operations (ivf/ivf_entry_table.mojo), driven by typed
 requests (checks/native_tests/ivf_query_run.mojo), on the CPU column.
 
-The suite drives the search-only CPU entry (ivf/ops_entry_host.mojo
-`ivf_ops_search_host_v1`) with plain words over one small hand-built index: the span
-checks of the eight operations,
-the life of a prepared index (prepare, search by handle and by arrays with
-the same words out, release, a released handle refused), the operations the CPU
-refuses, and extend. Independent fixtures run across the host's cores;
-the handle registry is locked. The build and the GPU column are covered by
-the installed-wheel IVF tests and the plan suites.
+The suite drives the CPU entry the route rows name (ivf/ops_entry_host_build.mojo
+`ivf_ops_host_v1`) with plain words over four rows: the span checks of the
+eight operations, the life of a prepared index (prepare, search by handle and
+by arrays with the same words out, release, a released handle refused), the
+build and an exact search of what it built, the operations the CPU refuses,
+and extend. Independent fixtures run across the host's cores; the handle
+registry is locked.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
@@ -25,13 +24,13 @@ from checks.native_tests.ivf_query_run import (
     IVF_NO_HANDLE, IvfBuildRequest, IvfExtendRequest, IvfSearchRequest, ivf_build_run,
     ivf_export_run, ivf_extend_run, ivf_prepare_run, ivf_release_run, ivf_search_run,
 )
-from ivf.ops_entry_host import ivf_ops_search_host_v1
+from ivf.ops_entry_host_build import ivf_ops_host_v1
 
-comptime IVF_OPS_TABLE_FIXTURES = 4
+comptime IVF_OPS_TABLE_FIXTURES = 5
 
 
 def _entry() -> NativeDescriptorCall:
-    return ivf_ops_search_host_v1
+    return ivf_ops_host_v1
 
 
 def _spans_refused(operation: Int, na: Int, np: Int, nf: Int, has_result: Bool) raises -> Bool:
@@ -183,12 +182,6 @@ def fixture(unit: Int) raises:
         var x = List[Float32](length=8, fill=Float32(0.0))
         var refused = False
         try:
-            _ = ivf_build_run(key, IvfBuildRequest(Int(x.unsafe_ptr()), index.spans(), index.words(), 2, 0))
-        except:
-            refused = True
-        require(refused, "the search-only image refuses the build")
-        refused = False
-        try:
             ivf_export_run(key, 1, Int(x.unsafe_ptr()), 8)
         except:
             refused = True
@@ -200,6 +193,43 @@ def fixture(unit: Int) raises:
             refused = True
         require(refused, "an index with no list is refused before any buffer is read")
         _ = x^
+        _ = index^
+    elif unit == 3:
+        # the build lays every row in one list, whatever the two lists are;
+        # probing both lists is an exact search: from (0.25, 0) rows 0 and 1
+        # lie at 0.0625 and 0.5625, from (10.5, 10) rows 2 and 3 both at 0.25
+        var key = _entry()
+        var rows = TinyIndex()
+        var index = TinyIndex()
+        for slot in range(4):
+            index.indices[slot] = Int32(-7)
+        _ = ivf_build_run(key, IvfBuildRequest(Int(rows.data.unsafe_ptr()), index.spans(), index.words(), 2, 0))
+        require(index.offsets[0] == 0 and index.offsets[2] == 4, "the lists hold the four rows")
+        var seen = List[Int32](length=4, fill=Int32(0))
+        for slot in range(4):
+            var row = Int(index.indices[slot])
+            require(row >= 0 and row < 4, "a list names a row")
+            seen[row] += 1
+            require(index.data[2 * slot] == rows.data[2 * row] and index.data[2 * slot + 1] == rows.data[2 * row + 1],
+                    "a list holds its row's words")
+        for row in range(4):
+            require(seen[row] == 1, "each row is in one list")
+        var q = _queries()
+        var d = List[Float32](length=4, fill=Float32(-1.0))
+        var ids = List[Int32](length=4, fill=Int32(-7))
+        var counts = List[Int32](length=2, fill=Int32(-7))
+        ivf_search_run(key, IvfSearchRequest(
+            index.words(), IVF_NO_HANDLE, index.spans(), Int(q.unsafe_ptr()), Int(d.unsafe_ptr()),
+            Int(ids.unsafe_ptr()), Int(counts.unsafe_ptr()), 0, 2, 2, 2, False))
+        require(ids[0] == 0 and ids[1] == 1, "the built index's nearest ids")
+        require((ids[2] == 2 and ids[3] == 3) or (ids[2] == 3 and ids[3] == 2), "the second query's two rows")
+        require(d[0] == Float32(0.0625) and d[1] == Float32(0.5625) and d[2] == Float32(0.25) and d[3] == Float32(0.25),
+                "the built index's squared distances")
+        _ = q^
+        _ = d^
+        _ = ids^
+        _ = counts^
+        _ = rows^
         _ = index^
     else:
         # extend: one new row near the first centre joins the first list

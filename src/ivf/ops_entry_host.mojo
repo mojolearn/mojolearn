@@ -1,23 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The CPU column of the IVF-Flat entry (ivf/ivf_entry_table.mojo has its
-operations and layouts), every operation but the build, over the typed RUN
-bodies of ivf/ivf_host_search_run.mojo and the arithmetic of
-`ivf/host/ivf_host.mojo`.
+"""The CPU column's operations of the IVF-Flat entry (ivf/ivf_entry_table.mojo
+has the layouts), every one but the build, over the typed RUN bodies of
+ivf/ivf_host_search_run.mojo and the arithmetic of `ivf/host/ivf_host.mojo`.
 
-Two entries answer through `ivf_ops_host_run`: `ivf_ops_search_host_v1` here,
-which refuses the build, and ivf/ops_entry_host_build.mojo's, which adds it
-and is the one the route rows name. Both read one handle registry
-(`HOST_IVF_REGISTRY`, locked, handles held by reference count). The CPU keeps
-no device index: the resident build and the list-data export are refused.
+ivf/ops_entry_host_build.mojo `ivf_ops_host_v1`, the entry the route rows
+name, adds the build and answers the rest through `ivf_ops_host_run`. The
+handle registry is `HOST_IVF_REGISTRY` (locked, handles held by reference
+count). The CPU keeps no device index: the resident build and the list-data
+export are refused.
 """
 from core.hostptr import read_f32
 from ivf.ivf_entry_table import (
-    IVF_OP_BUILD, IVF_OP_EXTEND, IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE,
-    IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH, ivf_ops_check_spans,
+    IVF_OP_EXTEND, IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH,
 )
-from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_report
 from ivf.ivf_host_search_run import (
     ivf_host_extend_run,
     ivf_host_index_of,
@@ -97,21 +93,5 @@ def ivf_ops_host_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin],
         var n_new = ivf_extend_count_word(p[unsafe_offset=4], arrays.n_rows, arrays.dim)
         ivf_host_extend_run(arrays^, a[unsafe_offset=5], n_new, a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9])
         return 0
-    if operation == IVF_OP_BUILD:
-        raise Error("ivf ops: this CPU image carries no index build (the search-only binding)")
     raise Error("ivf ops: operation " + String(operation)
                 + " needs an index kept on a device, which a CPU image does not keep")
-
-
-def ivf_ops_search_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
-    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    try:
-        ivf_ops_check_spans(operation, aa, na, pp, np, nf, result)
-        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-        var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        var r = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)
-        r[] = ivf_ops_host_run(operation, a, p)
-        return 0
-    except problem:
-        native_descriptor_report(problem, context, sink)
-        return 1
