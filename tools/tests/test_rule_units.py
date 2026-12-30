@@ -35,8 +35,9 @@ DOOR = SRC / "capi" / "split" / "front" / "autograd" / "rule_rows.mojo"
 SINGLE = SRC / "autograd" / "rule_rows.mojo"
 KIT = "autograd.member_family"
 ROWS_IMPORT = re.compile(r"^from (\S+) import (rule_rows_\w+)\s*$", re.M)
-#: rows that hold no rule: they say why there is none (optimize/rule_rows_integrate.mojo, ensemble/rule_rows_reasons.mojo)
-WORDS_ALONE = {"rule_rows_integrate", "rule_rows_reasons"}
+#: rows that hold no rule: they say why there is none (optimize/rule_rows_integrate.mojo, ensemble/rule_rows_reasons.mojo,
+#: and nlme/rule_rows_nlme.mojo, a family of classes whose table has no line yet: lane w1120b)
+WORDS_ALONE = {"rule_rows_integrate", "rule_rows_reasons", "rule_rows_nlme"}
 
 
 # ------------------------------------------------------------------------------------------ the Mojo text, read
