@@ -5288,8 +5288,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             # both read a slot's word as a host address (lane w833)
             # (their float32 answers go down through `_down`, which takes a slot's word too: lane w1041)
             return _capabilities(held) | _codes_bits(held, call) | _fit_x_bits(held, call) | (
-                                                                    (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
-                                                                    if member_handoff_route(call[].route) else 0)
+                (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT) if member_handoff_route(call[].route) else 0)
         return (_capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
                 | _transformer_bits(held, call) | _fit_x_bits(held, call) | _codes_bits(held, call))
     if operation == MEMBER_OP_NEW:

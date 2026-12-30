@@ -13,7 +13,7 @@ diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
 diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
 --- a/x_cluster/xcluster_member.mojo
 +++ b/x_cluster/xcluster_member.mojo
-@@ -3211,7 +3211,7 @@
+@@ -3234,6 +3234,6 @@
                  fold |= MEMBER_DEVICE_X_PREDICT
              if _fold_operation(which, MEMBER_OP_TRANSFORM):
                  # lane w1042: the distances stay in a hand-off dst (x_cluster/resident.mojo `xc_resident_query`)
@@ -21,4 +21,3 @@ diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
 +                fold |= MEMBER_DEVICE_X_TRANSFORM  # SABOTAGE w1042-distances-home: the distances come to the host
          elif (which == _KIND_SOM or which == _KIND_FLOWSOM) and call[].route.has_third and (
                  member_handoff_route(call[].route)):
-             # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo)

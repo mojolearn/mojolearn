@@ -7,4 +7,4 @@ diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
              bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
 -            bits |= MEMBER_DEVICE_X_FIT  # (lane w1132: `_fit_handed`; y is a host array, the state's y_train_)
 +            bits |= 0  # SABOTAGE w1132-gp-fit-at-home: a fit says it reads its rows on the host
-         elif not gp_spec_is_state(kind) and call[].state != 0 and _route_queries(call, kind):
+             bits |= _codes_left(call)

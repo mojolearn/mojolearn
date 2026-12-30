@@ -1,11 +1,10 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -12099,6 +12099,6 @@
+@@ -12150,5 +12150,5 @@
      for u in range(count):  # small-loop(the nested estimators)
          if not member_device_x(masks[u], MEMBER_OP_FIT):
              return False
 -    return count > 0
-+    return False  # SABOTAGE w1132-meta-fits-at-home: a vote's and a OneVsRest's fit says it reads its rows on the host
-
++    return False  # SABOTAGE w1132-meta-fits-at-home: a meta-estimator's fit says it reads its rows on the host
 
