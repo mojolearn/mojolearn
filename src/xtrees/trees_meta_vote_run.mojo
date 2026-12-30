@@ -610,6 +610,13 @@ comptime STACK_PROBA = 1
 comptime STACK_DECISION = 2
 
 
+def stack_decision_refused(held: Int, k: Int) -> String:
+    """scikit-learn's words for a decision_function over a fold whose rows hold `held` of the k classes, two or fewer."""
+    return ("ValueError: Only " + String(held) + " class/es in training fold, but " + String(k)
+            + " in overall dataset. This is not supported for decision_function with imbalanced folds. To fix this, use a "
+            + "cross-validation technique resulting in properly stratified folds")
+
+
 def stack_place_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], kinds: List[Int],
                     class_counts: List[Int], k: Int, binary: Bool, meta: Int, meta_rows: Int, width: Int,
                     place: Int, col0: Int, mut widths: List[Int], start: Int) raises -> Int:
@@ -669,10 +676,7 @@ def stack_place_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], k
                 at += c - first
                 continue
             if kinds[j] == STACK_DECISION and class_counts[j] <= 2:
-                raise Error("ValueError: Only " + String(class_counts[j]) + " class/es in training fold, but "
-                            + String(k) + " in overall dataset. This is not supported for decision_function with "
-                            + "imbalanced folds. To fix this, use a cross-validation technique resulting in "
-                            + "properly stratified folds")
+                raise Error(stack_decision_refused(class_counts[j], k))
             var fill = Float32(0.0) if kinds[j] == STACK_PROBA else Float32.MIN_FINITE
             placed = List[Float32](length=n * k, fill=fill)
             var b = _F32P(unsafe_from_address=block)
