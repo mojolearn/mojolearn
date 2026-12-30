@@ -1,0 +1,9 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -4216,4 +4216,4 @@
+     var mask = member_host_mask(plan, state)
+-    if not member_handoff_route(plan.route):
++    if True or not member_handoff_route(plan.route):  # SABOTAGE w1132b-labels-at-home: every prediction's integers come to host words
+         return -1
+     if (mask & MEMBER_DEVICE_DST_CODES) != 0:

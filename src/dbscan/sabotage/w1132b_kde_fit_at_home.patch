@@ -1,0 +1,9 @@
+diff --git a/dbscan/density_member.mojo b/dbscan/density_member.mojo
+--- a/dbscan/density_member.mojo
++++ b/dbscan/density_member.mojo
+@@ -1563,4 +1563,4 @@
+             if (call[].route.flags & KDE_CAP_DEV_STORE) != 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
+-                kde |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT  # (lane w1132b: `_kde_fit_handed`)
++                kde |= MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1132b-kde-fit-at-home: a fit says it reads its rows on the host
+         if call[].state != 0:
+             var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))

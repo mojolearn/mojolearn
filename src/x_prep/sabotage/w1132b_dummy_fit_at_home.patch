@@ -1,0 +1,10 @@
+diff --git a/x_prep/dummy_member.mojo b/x_prep/dummy_member.mojo
+--- a/x_prep/dummy_member.mojo
++++ b/x_prep/dummy_member.mojo
+@@ -589,5 +589,5 @@
+             # (lane w1132) a fit reads X's row count alone too; its y and weights are host arrays
+             # (lane w1132b) and a classifier's codes, in an int32 slot
+-            handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES | MEMBER_DEVICE_X_FIT) if (
++            handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES) if (  # SABOTAGE w1132b-dummy-fit-at-home: a fit says it reads its rows on the host
+                 member_handoff_route(call[].route)) else 0
+         if call[].state == 0:
