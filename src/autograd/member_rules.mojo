@@ -224,6 +224,7 @@ ETS.predict,ETS.predict_interval,ETS.forecast,ETS.forecast_interval|stated||mode
 ARIMA.predict,ARIMA.forecast,ARIMA.predict_interval,ARIMA.forecast_interval|stated||order,seasonal_order,trend,method,simple_differencing|arima
 AutoARIMA.predict,AutoARIMA.forecast,AutoARIMA.predict_interval,AutoARIMA.forecast_interval|stated||#whole order_|arima
 GARCH.forecast|stated||p,o,q,mean,dist,power,lags,x,hold_back,rescale|garch
+UnobservedComponents.forecast,UnobservedComponents.predict|stated||level,trend,irregular,stochastic_level,stochastic_trend,seasonal,freq_seasonal,cycle,autoregressive,exog,use_exact_diffuse|components
 EmpiricalCovariance.covariance_,LedoitWolf.covariance_,OAS.covariance_|stated||assume_centered|covariance
 EmpiricalCovariance.get_precision,EmpiricalCovariance.precision_,LedoitWolf.get_precision,LedoitWolf.precision_,OAS.get_precision,OAS.precision_|stated||assume_centered|precision
 ShrunkCovariance.covariance_|stated||assume_centered,shrinkage|covariance

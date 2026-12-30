@@ -76,6 +76,7 @@ from autograd.member_rules_series_kit import SERIES_MODEL_MARK, series_bound_mar
 from autograd.member_rules_series_bounds import series_bounds, smoothing_spreads, theta_spreads
 from autograd.member_rules_series_arima import arima_layout, arima_series, arima_words
 from autograd.member_rules_series_garch import garch_layout, garch_series, garch_words
+from autograd.member_rules_series_components import components_layout, components_series, components_words
 
 #: what a forecaster's fit was given, beside autograd/member_rules_fit.mojo MEMBER_FIT_* (0 to 2) and
 #: autograd/rules_implicit_fit.mojo's (3 to 5): the series y alone. The tensor is the node's last input
@@ -101,7 +102,7 @@ comptime _WORDS = "the fit did not end at a stationary point of its objective to
 
 def series_serves(word: String) -> Bool:
     """Whether statement `word` of autograd/member_rules.mojo MEMBER_RULES is this module's."""
-    return word == "theta" or word == "smoothing" or word == "arima" or word == "garch"
+    return word == "theta" or word == "smoothing" or word == "arima" or word == "garch" or word == "components"
 
 
 def _states_bounds(word: String) -> Bool:
@@ -119,6 +120,9 @@ def member_series_words(name: String) -> String:
     var of_garch = garch_words(owner)  # lane w1106h: GARCH
     if of_garch.byte_length() > 0:
         return of_garch^
+    var of_components = components_words(owner)  # lane w1106h: UnobservedComponents
+    if of_components.byte_length() > 0:
+        return of_components^
     if (owner != "Theta" and owner != "OptimizedTheta" and owner != "DynamicTheta" and owner != "DynamicOptimizedTheta"
             and owner != "AutoTheta" and owner != "ETS"):
         return String("")
@@ -429,6 +433,8 @@ def _layout(call: RuleCall, word: String, n: Int, mut names: List[String], mut w
         return arima_layout(call, n, names, widths, free_at, why)
     if word == "garch":
         return garch_layout(call, n, names, widths, free_at, why)
+    if word == "components":
+        return components_layout(call, n, names, widths, free_at, why)
     return False
 
 
@@ -442,6 +448,8 @@ def _series(call: RuleCall, mut s: RuleStatement, word: String, rows: Int, pars:
         return arima_series(call, s, rows, pars, n, h)
     if word == "garch":
         return garch_series(call, s, rows, pars, n, h)
+    if word == "components":
+        return components_series(call, s, rows, pars, n, h)
     return _Series()
 
 

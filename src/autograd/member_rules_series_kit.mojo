@@ -19,7 +19,7 @@ none."""
 from autograd.function_rule_kit import RuleCall, RuleProgram, rule_mark, RULE_EQ
 from autograd.function_rule_state import RuleStatement
 from core.native_json_value import (
-    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_STRING, json_count, json_item, json_kind, json_member, json_parse,
+    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_STRING, json_count, json_item, json_kind, json_member, json_parse, json_truthy,
 )
 from core.json_schema_value import json_number_value
 
@@ -194,15 +194,17 @@ def series_text_numbers(call: RuleCall, name: String) raises -> List[Float64]:
     return found^
 
 
-def series_text_named(call: RuleCall, name: String) raises -> Bool:
-    """Whether the node's own text names the method's argument `name` at all, whatever it gives it."""
+def series_text_truth(call: RuleCall, name: String) raises -> Bool:
+    """Whether the node's own text gives the method's argument `name` a value that holds (true, a number that is not 0,
+    a text or a list that is not empty); False where it gives none."""
     if call.arguments.byte_length() == 0:
         return False
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=call.arguments.byte_length())
     raw.extend(call.arguments.as_bytes())
     var root = json_parse(doc, raw)
-    return json_member(doc, root, name) >= 0
+    var at = json_member(doc, root, name)
+    return at >= 0 and json_truthy(doc, at)
 
 
 def series_solve_blocks(mut p: RuleProgram, a: Int, b: Int, series: Int, m: Int) raises -> Int:
