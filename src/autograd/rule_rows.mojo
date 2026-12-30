@@ -55,6 +55,7 @@ from hierarchy.rule_rows_hierarchy import rule_rows_hierarchy
 from image.rule_rows_image import rule_rows_image
 from interpolate.rule_rows_interpolate import rule_rows_interpolate
 from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
+from sde.rule_rows_sde import rule_rows_sde
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
 from metricsfn.rule_rows_samples import rule_rows_samples
@@ -171,6 +172,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_interpolate(operation, ask, made):  # interpolate's (unit interpolate)
         return
     if rule_rows_mcrisk(operation, ask, made):  # simulated paths and prices, the worst scenarios (unit random)
+        return
+    if rule_rows_sde(operation, ask, made):  # the stochastic solvers' (unit sde)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return

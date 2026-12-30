@@ -1,7 +1,7 @@
 diff --git a/spectral/spectral_native_host.mojo b/spectral/spectral_native_host.mojo
 --- a/spectral/spectral_native_host.mojo
 +++ b/spectral/spectral_native_host.mojo
-@@ -67,7 +67,7 @@ struct SpectralHostBackend(SpectralBackend):
+@@ -67,6 +67,6 @@ struct SpectralHostBackend(SpectralBackend):
          result.columns = host_spectral_embedding_dataset(
              source, r.input.rows, r.input.features, r.options.lanczos_components,
              r.options.neighbors, r.options.normalize_laplacian, r.options.drop_first,
@@ -9,13 +9,10 @@ diff --git a/spectral/spectral_native_host.mojo b/spectral/spectral_native_host.
 +            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance * 100.0), r.options.solver,  # SABOTAGE (coverage-x_decomp-e2e_eigen_tol): the Lanczos tolerance 100x looser, CPU column
              r.input.status != 0,
          )
-
-@@ -77,7 +77,7 @@ struct SpectralHostBackend(SpectralBackend):
+@@ -77,5 +77,5 @@ struct SpectralHostBackend(SpectralBackend):
          result.columns = host_spectral_embedding_coo(
              rows, columns, values, r.input.rows, r.options.lanczos_components,
              r.options.normalize_laplacian, r.options.drop_first, UInt64(r.options.seed),
 -            result.embedding, Float32(r.options.tolerance), r.options.solver,
 +            result.embedding, Float32(r.options.tolerance * 100.0), r.options.solver,  # SABOTAGE (coverage-x_decomp-e2e_eigen_tol): the Lanczos tolerance 100x looser, CPU column
          )
-
-     @staticmethod

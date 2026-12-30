@@ -184,7 +184,7 @@ per element, and a session without a solver node never enters this module. State
 UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count, json_member,
-    json_number_int, json_string, json_escape_into, json_item, JSON_ARRAY,
+    json_number_int, json_string, json_item,
 )
 from core.json_schema_value import json_schema_value
 from core.member_schema_types import (
@@ -199,6 +199,11 @@ from autograd.program_table import program_record_start, program_record_tail  # 
 from autograd.function_node_words import FnOut, FN_KEPT_NUMBER  # lane w1110 (was function_node's, with its FnRecord)
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_GT, RULE_EPS,
+)
+# the node's arguments, read by the rule of every function that takes a program (the names this family's rules call are kept)
+from optimize.rule_arguments import (
+    rule_absent as _absent, rule_named_only as _named_only, rule_objective as _made, rule_program_of as _program_of,
+    rule_text_is as _text_is, rule_truth as _truth,
 )
 
 #: the rules of this module (autograd/function_rules.mojo's numbers continue: the statistics' end at 8879)
@@ -272,82 +277,6 @@ def fn_solver_rule_find(name: String) -> Int:
 
 
 # ---------------------------------------------------------------- the node's arguments
-
-
-def _quoted(text: String) raises -> String:
-    """`text` as one JSON string literal."""
-    var bytes = List[UInt8]()
-    json_escape_into(bytes, text)
-    return String(from_utf8=Span(bytes))
-
-
-def _made(form: String, program: String) raises -> String:
-    """The JSON of a UserObjective over `program` (as `_program_of` answers it), or (`form` "rot", "dot", "rot+dot") over
-    that derived form of it: the list [form, program], a value of another type than a path and than a program's words."""
-    if form.byte_length() == 0:
-        return String("{\"@make\": \"UserObjective\", \"program\": ") + program + "}"
-    return String("{\"@make\": \"UserObjective\", \"program\": [\"") + form + "\", " + program + "]}"
-
-
-def _absent(doc: JsonDoc, root: Int, name: String) -> Bool:
-    """Whether argument `name` is not given, or given as None."""
-    var at = json_member(doc, root, name)
-    return at < 0 or json_kind(doc, at) == JSON_NULL
-
-
-def _text_is(doc: JsonDoc, root: Int, name: String, wanted: String) -> Bool:
-    """Whether argument `name` is the string `wanted`."""
-    var at = json_member(doc, root, name)
-    if at < 0 or json_kind(doc, at) != JSON_STRING:
-        return False
-    return json_string(doc, at) == wanted
-
-
-def _truth(doc: JsonDoc, root: Int, name: String) raises -> Bool:
-    """Whether argument `name` is given as true (a JSON true, or a number that is not 0)."""
-    var at = json_member(doc, root, name)
-    if at < 0 or json_kind(doc, at) == JSON_NULL:
-        return False
-    var value = json_schema_value(doc, at, String("Session.function"), name)
-    return value.number != 0.0
-
-
-def _program_words(doc: JsonDoc, program: Int) -> Bool:
-    """Whether a program is given by its words, [[ints], [floats], [parameters]]: what a program loaded from a file holds
-    in the place of a path (lane w1098, autograd/program_states.mojo)."""
-    if json_kind(doc, program) != JSON_ARRAY or json_count(doc, program) != 3:
-        return False
-    for k in range(3):  # small-loop(the three lists)
-        if json_kind(doc, json_item(doc, program, k)) != JSON_ARRAY:
-            return False
-    return True
-
-
-def _program_of(doc: JsonDoc, root: Int, name: String) raises -> String:
-    """The saved program argument `name` makes its UserObjective from, as the JSON its node holds it in: its path
-    ({"@make": "UserObjective", "program": "<path>"}) or its words (`_program_words`); "" when the argument is anything
-    else. Once per binding."""
-    var at = json_member(doc, root, name)
-    if at < 0 or json_kind(doc, at) != JSON_OBJECT or json_count(doc, at) != 2:
-        return String("")
-    var made = json_member(doc, at, "@make")
-    var program = json_member(doc, at, "program")
-    if made < 0 or program < 0:
-        return String("")
-    if json_kind(doc, made) != JSON_STRING or json_string(doc, made) != "UserObjective":
-        return String("")
-    if json_kind(doc, program) == JSON_STRING:
-        return _quoted(json_string(doc, program))
-    if not _program_words(doc, program):
-        return String("")
-    var text = String("[")
-    for k in range(3):  # small-loop(the program's three lists)
-        text += ", [" if k > 0 else "["
-        var words = json_item(doc, program, k)
-        for j in range(json_count(doc, words)):  # driver-loop: over a small program's words, once per binding
-            text += (", " if j > 0 else "") + doc.text[json_item(doc, words, j)]
-        text += "]"
-    return text + "]"
 
 
 def _lent_input(doc: JsonDoc, root: Int, name: String) raises -> Int:
@@ -1066,21 +995,6 @@ def fn_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: Strin
     if rule == FN_RULE_SOLVE_IVP:
         return _solve_ivp(call, r, doc, root, asks, extent)
     return _implicit(rule, call, r, doc, root, asks)
-
-
-def _named_only(call: RuleCall, allowed: List[String]) -> Bool:
-    """Whether every array argument of the node is one of `allowed`, each given once."""
-    for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
-        var found = False
-        for j in range(len(allowed)):  # small-loop(a rule's arguments: a handful)
-            if call.array_keys[k] == allowed[j]:
-                found = True
-        if not found:
-            return False
-        for j in range(k):  # small-loop(as above)
-            if call.array_keys[j] == call.array_keys[k]:
-                return False
-    return True
 
 
 struct _Part(Copyable, Movable):

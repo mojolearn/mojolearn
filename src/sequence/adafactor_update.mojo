@@ -143,7 +143,7 @@ def adafactor_update[E: Exec](
         k.i3 = AF_STACK_COL
         k.f0 = w
         ex.launch[OP_AF_STACK](k, matrices * C)
-        var means = ex.alloc(matrices)
+        var means = ex.alloc_unfilled(matrices)  # (written whole by the next launch)
         k.p0 = S1
         k.p1 = means
         k.i3 = AF_STACK_MEAN

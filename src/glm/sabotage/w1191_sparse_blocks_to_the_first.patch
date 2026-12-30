@@ -1,0 +1,8 @@
+--- a/glm/impl/qn/sparse_x.mojo
++++ b/glm/impl/qn/sparse_x.mojo
+@@ -340,4 +340,4 @@
+             ref shard = self.shards[rank]
+             shard.ctx.synchronize()
+-            places.append(part.create_sub_buffer[DType.float32](shard.first * classes, shard.count * classes))
++            places.append(part.create_sub_buffer[DType.float32](0, shard.count * classes))  # SABOTAGE w1191-sparse-blocks-to-the-first: every device's partials land in the first one's place
+             transfer_queued(shard.ctx, ctx, shard.part, places[rank])

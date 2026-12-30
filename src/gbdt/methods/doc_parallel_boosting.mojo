@@ -1799,11 +1799,6 @@ def _estimate_and_apply[
     # the `iso_walk` instantiation alone (`isotonic_walk.mojo`); None for
     # every other task
     var iso: Optional[IsotonicLeafOrder] = None,
-    # (lane w1089f) whether the tree's search call ran on these very `yeti`
-    # buffers at this cursor, which the FAST Apple estimate reads back
-    # (`YETI_EST_REUSE_SEARCH`); False for the Ordered fit, whose tasks hold
-    # buffers no search call wrote. Read by that build alone.
-    yeti_searched: Bool = True,
     # TOMBSTONE: MOJOLEARN_SYM_DERIV_FUSED (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (the
     # `tail_drain` argument); code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_SYM_DERIV_FUSED.patch.
     # TOMBSTONE: MOJOLEARN_EST_SHRINK_FUSED (DROPPED-inconclusive) deleted 2026-10-09 on lane/owed-deletions-D1 (the
@@ -2017,9 +2012,6 @@ def _estimate_and_apply[
         yeti_seed,
         oracle_ws^,
     )
-    comptime if YETI_EST_REUSE_SEARCH:
-        if not yeti_searched:
-            oracle.yeti_at_search_point = False
     if rank_derivatives.__bool__():
         # One Newton update uses the original derivative at this tree's
         # starting point. Gather once before the walk; the regularizer

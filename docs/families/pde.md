@@ -27,6 +27,39 @@ same bodies across the host's cores in fixed chunks.
 Neural operators are the neuralops family's (`docs/families/neuralops.md`): `neuralops.deeponet` and the spectral
 convolution, also a `Sequential` layer kind (`spectral_conv1d`, `src/autograd/nn_graph_kinds.mojo`).
 
+## Coefficient fields and gradients in the coefficients (lane w1187)
+
+`heat`, `advection` (upwind) and `wave` take `coefficient`, a field that multiplies the diffusivity, the velocity or the
+speed at each point (`src/pde/pde_rates.mojo`: a heat face takes the mean of its two points' rates, so the total is kept).
+A call without one runs the constant step's kernels and reads no field.
+
+| solver | coefficients that take a gradient | how |
+|---|---|---|
+| `heat`, `advection`, `wave` | diffusivity / velocity (one, or one an axis) / speed, `coefficient`, `bc_value` | `heat_backward`, `advection_backward`, `wave_backward`: the transpose of each step the solver runs; the gradient in the rate of every axis at every point, then the chain rule (`src/pde/rules_linear_steps.mojo` `_by_rates`) |
+| `spectral_heat` | diffusivity | du / dD = t lap u(t), by one real transform an axis of the answer |
+| `spectral_burgers`, `shallow_water` | viscosity, `grav` | the steps written again and differentiated (`src/pde/rules_field_steps.mojo`) |
+| `spectral_poisson` | none (its source term is its field `f`) | the function itself |
+
+The implicit steps: `method='cg'` by the implicit function theorem (one more solve, symmetric but for the mirrored boundary's
+trapezoid weights); `method='jacobi'` by the transpose of the sweeps that ran. MEMORY: the backward keeps every k-th state and
+computes those between again. Holding S / k + k fields for S steps is least at k = sqrt(S), the default; `checkpoint_every`
+sets k, and a k of at least S keeps every state. The gradients are the same words for every k.
+
+THE TWO WAYS TO A GRADIENT IN `u0`. A call whose coefficients are plain numbers takes the function run again (the transpose of a
+linear step is a step: `rules_linear_steps.mojo` THE GRID); a call with a tensor for a coefficient or the boundary's value takes
+the compiled backward, which answers `u0`'s gradient beside theirs. For the explicit heat, `method='cg'`, upwind and
+Lax-Wendroff the two are the same words (the backward's constant step is written in the step's own operations;
+`identity.w1187.gradient-two-ways`). The Jacobi sweeps' transpose and the leapfrog's add the same terms in another order: equal
+to rounding, and the same words on every column.
+
+VALUES OF A FIELD. NaN, an infinity, or (a diffusivity's, a speed's) a value below 0 is refused, as the numbers they multiply
+are: the run's first launch over the field, its first step, leaves one word, read once at the end. A backward may run no
+forward step (one step of an explicit scheme), so it looks in a launch of its own. A call of 0 steps reads no field.
+STABILITY is not checked, for a number or a field: the bound (explicit heat: sum of D k dt / dx^2 at most 1/2; upwind: sum of
+|v k| dt / dx at most 1; wave: sum of (c k dt / dx)^2 at most 1, at the largest k) is in each function's documentation.
+A FIELD WITH LAX-WENDROFF is refused: where c varies u_tt is c (c u_x)_x and not c^2 u_xx, so the second-order step has terms in
+the velocity's own differences. That is another scheme, which this family does not have.
+
 ## Pinned decisions (hazard rows)
 
 | row | decision | what is pinned |
