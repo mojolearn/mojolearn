@@ -352,6 +352,10 @@ def pinned_block_argext_tid[
     return (rv, rk, rt)
 
 
+# TOMBSTONE: MOJOLEARN_SVM_SCHED_RARY_TREE (slower than both binary trees) deleted 2026-12-30 by e997f59ff1; code recoverable at e997f59ff1^.
+# Restore: git apply experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch; record in docs/TOMBSTONES.md.
+
+
 # ---------------------------------------------------------------------------
 # DEVIATION 2627 (2026-09-11): THE WARP FOLD WITH A RUNTIME CROSS-WARP LOOP
 # ON LANE 0. `block_argext` above folds the posted warp winners with a
