@@ -481,6 +481,10 @@
   {"unit": "rotations", "root": "capi/split/unit_rotations.mojo", "member_rows": [],
    "function_rows": ["astro/function_rows_rotation.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "scipy.spatial.transform (lane w1000, 2026-12-28): the table mojolearn.rotation.functions.v1 and nothing else (astro/rotation_*.mojo over core/step_run.mojo, in float64 words). A unit of its own so that an edit of a rotation rebuilds this library and not the stats unit, whose float32 astro table shares no body with it; it asks no unit and answers none"}
+   "note": "scipy.spatial.transform (lane w1000, 2026-12-28): the table mojolearn.rotation.functions.v1 and nothing else (astro/rotation_*.mojo over core/step_run.mojo, in float64 words). A unit of its own so that an edit of a rotation rebuilds this library and not the stats unit, whose float32 astro table shares no body with it; it asks no unit and answers none"},
+  {"unit": "operators", "root": "capi/split/unit_operators.mojo", "member_rows": [],
+   "function_rows": ["operators/function_rows_operators.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "sparse.linalg's linear operators (lane w1188, 2026-12-30): the table mojolearn.sparse.operator.v1 and nothing else (operators/operator_fn_entry.mojo). The solvers that take an operator (the spectral unit) import the leaves it is run by, never this entry, so an edit of an operator's function rebuilds this library alone; it asks no unit and answers none"}
  ]
 }

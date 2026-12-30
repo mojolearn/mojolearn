@@ -545,7 +545,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # audit w981a: the session member's parts, the block layers' tables
                                         "nnprogram", "nnprogfit", "nnowned", "nnblocks",
                                         # lane w1000: scipy.sparse's constructors, scipy.spatial.transform
-                                        "sparsemake", "rotations"}
+                                        "sparsemake", "rotations",
+                                        # lane w1188: sparse.linalg's linear operators
+                                        "operators"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
