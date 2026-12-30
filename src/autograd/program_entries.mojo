@@ -15,7 +15,7 @@ from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.ops_api import ops_session, OPS_DEVICE
 from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.program_io import HostArray, ProgramInput
-from autograd.program_output_copy import program_output_copy
+from autograd.program_output_copy import program_outputs_copy
 from autograd.program_tools import ProgramTrace
 from autograd.program_optimize import ProgramOptimization, program_optimize
 from autograd.program_runtime import replay_values, parameter_buffers, train_program_control, train_program_source
@@ -138,23 +138,30 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
         s[].tape.reset()
         var outs = replay_values(s[], p, buffers, shapes, params, trainable, temps, phs)
         started = Int(perf_counter_ns())
+        # lane w1122 (the planner's inventory, A2): every output's private host array is made and its value
+        # materialized first, then the copies are queued together and the run waits ONCE for all of them
+        # (autograd/program_output_copy.mojo `program_outputs_copy`); before, one wait an output. The arrays are in
+        # `outputs` (a List's words do not move with it), which lives past the copies on every way out.
+        var landed = List[FP](capacity=len(outs))
+        var sources = List[FP](capacity=len(outs))
+        var counts = List[Int](capacity=len(outs))
         for k in range(len(outs)):  # driver-loop: over returned arrays
-            var sh = s[].shapes[s[]._slot(outs[k])]
+            # Same handle validation/value materialization as download. No public owner is exposed early.
+            var slot = s[]._slot(outs[k])
+            var sh = s[].shapes[slot]
             var a = HostArray(sh)
-            try:
-                # Same handle validation/value materialization as download,
-                # after this output's private host allocation and before the
-                # next output is admitted. No public owner is exposed early.
-                var slot = s[]._slot(outs[k])
-                a.int_words = s[].int_words[slot]  # lane w878: an output of int32 words is answered as int32
-                var count = s[].rows[slot] * s[].cols[slot]
-                if count > 0:  # (0: a function's empty answer, which no executor buffer holds)
-                    var source = s[].tape.value_of(s[].ex, s[].tensors[slot])
-                    program_output_copy[E, KIND == OPS_DEVICE](s[].ex, FP(unsafe_from_address=Int(a.data.unsafe_ptr())), source, count)
-            finally:
-                _ = a  # Raw host address alone cannot retain its destination.
+            a.int_words = s[].int_words[slot]  # lane w878: an output of int32 words is answered as int32
+            var count = s[].rows[slot] * s[].cols[slot]
+            landed.append(FP(unsafe_from_address=Int(a.data.unsafe_ptr())))
+            if count > 0:  # (0: a function's empty answer, which no executor buffer holds)
+                sources.append(s[].tape.value_of(s[].ex, s[].tensors[slot]))
+            else:
+                sources.append(landed[k])  # (unread: its count is 0)
+            counts.append(count)
             download_bytes += sh.count() * 4
             outputs.append(a^)
+        program_outputs_copy[E, KIND == OPS_DEVICE](s[].ex, landed, sources, counts)
+        _ = len(outputs)  # the copies wrote these arrays through their addresses (AGENTS.md part 6)
         download_ns = Int(perf_counter_ns()) - started
     except err:
         s[].program_trace.enabled = False

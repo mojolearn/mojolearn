@@ -1332,6 +1332,46 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.steps.release_parked()
         self._code_check()  # the deferred code check: after this wait, nothing when no class loss is listed
 
+    def download_all(mut self, hs: List[Int], dsts: List[FP]) raises:
+        """Tensor hs[k]'s floats into the caller's memory dsts[k], for every k: `download` of each, with ONE WAIT for
+        all of them on a device (lane w1122, the planner's inventory A2: a program's outputs were read back with one
+        wait an output, though nothing orders one output's copy after another's wait). Each copy is queued behind the
+        work that writes its tensor (`Exec.download_async`) and one `sync` lands them all; the words are `download`'s,
+        bit for bit. One tensor, and a host session (whose download is a copy that waits for nothing), take `download`
+        itself: no statement of theirs changed. Every `dst` is the caller's until this returns; a failure drains the
+        queue before it is raised, so no queued copy writes a `dst` afterwards. Once per call that reads tensors
+        back: a driver loop over them."""
+        comptime if Self.E.IS_DEVICE:
+            if len(hs) > 1:
+                self._settle_steps()  # (as `download`: a parameter's view read back after a step holds the stepped words)
+                var queued = False
+                try:
+                    for k in range(len(hs)):  # driver-loop: over the tensors read back (one queued copy each)
+                        var slot = self._slot(hs[k])
+                        var count = self.rows[slot] * self.cols[slot]
+                        if count == 0:
+                            continue
+                        var src_t = self.tensors[slot]
+                        var src = self.tape.value_of(self.ex, src_t)
+                        self.ex.download_async(dsts[k], src, count)
+                        queued = True
+                    if queued:
+                        self.ex.sync()
+                except error:
+                    if queued:
+                        try:
+                            self.ex.sync()
+                        except:
+                            pass  # the failure below is the one the caller sees
+                    raise error^
+                if queued:
+                    # (as `download`, after the one wait: the step ops' parked stages, the deferred code check)
+                    self.steps.release_parked()
+                    self._code_check()
+                return
+        for k in range(len(hs)):  # driver-loop: over the tensors read back
+            self.download(hs[k], dsts[k])
+
     def scalar(mut self, h: Int) raises -> Float32:
         """The one value of a (1, 1) tensor, read back to the caller."""
         var slot = self._slot(h)
@@ -5898,6 +5938,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 prepared.replay.nodes[k].ints, prepared.replay.nodes[k].fs)
             prepared.temporaries.append(h)
             prepared.replay.values.append(h)
+        # lane w1122: THE OUTPUTS COME HOME WITH ONE WAIT (`download_all`); before, one wait an output. Their handles go
+        # into the replay's own handle list (free now: the last node has run; its capacity is kept from run to run), so
+        # no list is made per run. Every output's shape is checked before any is read back
+        prepared.replay.handles.clear()
         for k in range(len(dsts)):  # driver-loop: over program outputs
             var rf = self.programs[pi].outs[k]
             var h: Int
@@ -5907,7 +5951,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 h = prepared.replay.values[rf]
             if not same_shape(self.shapes[self._slot(h)], self.programs[pi].out_shapes[k]):
                 raise Error("ops: program output " + String(k) + " no longer has its recorded shape")
-            self.download(h, dsts[k])
+            prepared.replay.handles.append(h)
+        self.download_all(prepared.replay.handles, dsts)
 
     def metric(mut self, kind: Int, hs: List[Int]) raises -> Float32:
         """A forward-only metric of (y_true, prediction); one value read back."""

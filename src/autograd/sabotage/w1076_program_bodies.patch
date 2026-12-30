@@ -1,12 +1,13 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -5808,7 +5808,8 @@
-                 h = prepared.replay.values[rf]
+@@ -5952,7 +5952,9 @@
              if not same_shape(self.shapes[self._slot(h)], self.programs[pi].out_shapes[k]):
                  raise Error("ops: program output " + String(k) + " no longer has its recorded shape")
-             self.download(h, dsts[k])
-+            dsts[k].unsafe_store(0, dsts[k].unsafe_load(0) + Float32(1))  # SABOTAGE w1076-program-bodies: a run's first value 1 more
+             prepared.replay.handles.append(h)
+         self.download_all(prepared.replay.handles, dsts)
++        for k in range(len(dsts)):  # SABOTAGE w1076-program-bodies: a run's first value 1 more
++            dsts[k].unsafe_store(0, dsts[k].unsafe_load(0) + Float32(1))
 
      def metric(mut self, kind: Int, hs: List[Int]) raises -> Float32:
          """A forward-only metric of (y_true, prediction); one value read back."""
