@@ -61,7 +61,7 @@ from x_cnn.door_run import xcnn_size, xcnn_run_call, xcnn_run_upload
 from x_cnn.conv_run import (
     ConvGeom, conv_run_explicit, conv_run_conv_pad, conv_run_words, conv_run_padded, conv_run_out, conv_run_pad_params,
     conv_run_check_rank, conv_run_check_channels, conv_run_check_grad, conv_run_fan, conv_run_bound,
-    conv_run_check_ncl, conv_run_check_ncl_grad, conv_run_relu_forward, conv_run_relu_backward, conv_run_add,
+    conv_run_check_ncl, conv_run_relu_forward, conv_run_relu_backward, conv_run_add,
     conv_run_check_relu, conv_run_pad_m, conv_run_backward_m, conv_run_map2_m, conv_run_check_block_grad,
     conv_run_check_identity, conv_run_spatial,
 )
@@ -72,7 +72,7 @@ from x_cnn.conv_layer_run import (
 )
 from x_cnn.pool_run import (
     PoolSettings, pool_run_words, pool_run_out_words, pool_run_check_nchw, pool_run_check_ncl,
-    pool_run_check_backward_ncl, pool_run_check_saved, pool_run_check_adaptive_saved, pool_run_check_shape,
+    pool_run_check_saved, pool_run_check_adaptive_saved, pool_run_check_shape,
     pool_run_check_count, pool_run_check_output, pool_run_dropout_shape, pool_run_dropout_words,
     pool_run_adaptive_divides, pool_run_adaptive_kernel, pool_run_adaptive_words, pool_run_max_forward,
     pool_run_max_backward, pool_run_avg_forward, pool_run_avg_backward, pool_run_dropout, pool_run_mul,

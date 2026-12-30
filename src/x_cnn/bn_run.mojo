@@ -96,11 +96,6 @@ def bn_run_check_saved(shape: List[Int], c: Int) raises:
         raise Error("ValueError: batch normalization configuration changed since forward")
 
 
-def bn_run_check_nonneg(dim: Int) raises:
-    if dim < 0:
-        raise Error("ValueError: batch normalization saved shape must be nonnegative")
-
-
 def bn_run_forward(entry: EntryRef, x: Int, y: Int, running: Int, aux: Int, n: Int, c: Int, hw: Int,
                    batch_stats: Bool) raises:
     """The host batch-normalization forward entry."""

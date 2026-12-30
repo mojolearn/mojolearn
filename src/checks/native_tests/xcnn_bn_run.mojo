@@ -14,7 +14,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from x_cnn.door_run import xcnn_size, xcnn_run_fill_f32
 from x_cnn.bn_run import (
     BnSettings, bn_run_prep, bn_run_aux_head, bn_run_aux_count, bn_run_untracked_running, bn_run_check_channels,
-    bn_run_host_dims, bn_run_check_saved, bn_run_check_nonneg, bn_run_flags, bn_run_dx_shape_check,
+    bn_run_host_dims, bn_run_check_saved, bn_run_flags, bn_run_dx_shape_check,
 )
 
 comptime XCNN_BN_RUN_CASES = 10
@@ -82,11 +82,6 @@ def run_case(unit: Int) raises:
             require(False, "changed channels accepted")
         except problem:
             _refuses(problem, "ValueError: batch normalization configuration changed since forward")
-        try:
-            bn_run_check_nonneg(-1)
-            require(False, "negative saved dimension accepted")
-        except problem:
-            _refuses(problem, "ValueError: batch normalization saved shape must be nonnegative")
     else:
         require(bn_run_flags(True, False, True) == 5 and bn_run_flags(False, True, False) == 2, "residency flags")
         try:

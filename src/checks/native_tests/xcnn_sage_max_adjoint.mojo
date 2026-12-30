@@ -27,7 +27,7 @@ bindings/xcnn_graph_native_door.mojo uses (`xcnn_sage_forward`,
 native host worker pool.
 """
 from x_cnn.graph_layer_run import GraphTableCalls, SageBackwardHost, graph_views_run, sage_backward_host_run
-from x_cnn.graph_run import graph_run_graph_op, graph_run_aggr_kind
+from x_cnn.graph_run import graph_run_graph_op
 from checks.native_tests.cnn_cases import cnn_entry
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
@@ -74,7 +74,7 @@ def _case(unit: Int) raises:
     var dw = List[Float32](length=feats * feats, fill=0)
     var db = List[Float32](length=feats, fill=0)
     var dx = List[Float32](length=size, fill=0)
-    var kind = graph_run_aggr_kind("max")
+    var kind = 2  # the tape's aggregation word of max
     var io = SageBackwardHost(
         Int(g.unsafe_ptr()), Int(x.unsafe_ptr()), Int(agg.unsafe_ptr()), Int(w.unsafe_ptr()), Int(b.unsafe_ptr()),
         Int(dw.unsafe_ptr()), Int(db.unsafe_ptr()), Int(dx.unsafe_ptr()), 0, 0, 0, 0, Int(aux.unsafe_ptr()),

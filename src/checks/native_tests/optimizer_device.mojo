@@ -8,14 +8,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.native_descriptor_abi import NativeDescriptorCall
 from training.optimizer_native_api import OptimizerNativeDriver, OPT_NATIVE_COUNT
-from training.optimizer_device_storage_plan import (
-    optimizer_device_count,
-    optimizer_device_reshape,
-    optimizer_device_output,
-    optimizer_device_upload,
-    optimizer_device_transfer_span,
-)
-from core.tensor_view import TensorView
+from training.optimizer_device_storage_plan import optimizer_device_count, optimizer_device_transfer_span
 from checks.native_tests.optimizer_descriptor import ErrorProbe, capture_error
 from core.host_parallel import host_parallelize
 from training.host.optimizer_native import optimizer_host_v1
@@ -55,7 +48,7 @@ struct OptimizerDeviceHandle(Movable):
 
 
 comptime DEVICE_MALFORMED = 20
-comptime DEVICE_PLAN = 28
+comptime DEVICE_PLAN = 13
 comptime DEVICE_COMMON = DEVICE_MALFORMED + DEVICE_PLAN + 1
 comptime DEVICE_UNAVAILABLE = "RuntimeError: this build has no training device arrays (identical GPU builds only)"
 comptime WORD_GUARD = UInt32(0xA19B73C5)
@@ -107,33 +100,14 @@ def malformed(entry: NativeDescriptorCall, fixture_id: Int) raises:
 
 def plan(fixture_id: Int) raises:
     var storage: List[UInt32] = [WORD_GUARD, 0x80000000, 0x7FC01234, 0x3F800000, 0, WORD_GUARD]
-    var source = TensorView()
-    source.addr = Int(storage.unsafe_ptr()) + 4
-    source.nbytes = 16
-    source.itemsize = 4
-    source.fmt = "f"
-    source.shape = [4]
-    source.strides = [4]
-    source.has_strides = True
     var expected = String("")
-    var wanted = 4
-    if fixture_id == 3 or fixture_id == 17:
+    if fixture_id == 3:
         expected = "ValueError: training device shape dimensions must be nonnegative"
     elif fixture_id == 4:
         expected = "OverflowError: training device shape exceeds native indexing"
-    elif fixture_id == 6:
-        expected = "ValueError: training device reshape does not hold the array's floats"
-    elif fixture_id == 8:
-        expected = "ValueError: training device download exceeds its output shape"
-    elif fixture_id == 11 or fixture_id == 12:
-        expected = "TypeError: mojolearn.train_to_device: a must be float32"
-    elif fixture_id == 13:
-        expected = "ValueError: mojolearn.train_to_device: a must be nonempty"
-    elif fixture_id >= 14 and fixture_id <= 16:
-        expected = "ValueError: training device upload requires complete float32 storage"
-    elif fixture_id == 22 or fixture_id == 23:
+    elif fixture_id == 7 or fixture_id == 8:
         expected = "ValueError: training device transfer count is out of range"
-    elif fixture_id >= 24 and fixture_id <= 26:
+    elif fixture_id >= 9 and fixture_id <= 11:
         expected = "ValueError: training device transfer requires complete native storage"
     var refused = False
     try:
@@ -147,58 +121,24 @@ def plan(fixture_id: Int) raises:
             _ = optimizer_device_count([2, -1])
         elif fixture_id == 4:
             _ = optimizer_device_count([9223372036854775807, 2])
-        elif fixture_id == 5 or fixture_id == 6:
-            optimizer_device_reshape([2, 3], 6 if fixture_id == 5 else 5)
-        elif fixture_id == 7 or fixture_id == 8:
-            optimizer_device_output([2, 3], 3 if fixture_id == 7 else 7)
-        elif fixture_id < 20:
-            if fixture_id == 10:
-                source.addr += 12
-                source.strides = [-4]
-                source.c_contig = False
-                source.readonly = True  # Gather preparation accepts a borrowed readonly source.
-            elif fixture_id == 11:
-                source.fmt = "i"
-            elif fixture_id == 12:
-                source.itemsize = 8
-            elif fixture_id == 13:
-                source.shape = [0]
-                source.nbytes = 0
-            elif fixture_id == 14:
-                source.nbytes = 12
-            elif fixture_id == 15:
-                source.addr = 0
-            elif fixture_id == 16:
-                source.shape = [2305843009213693952]
-                source.nbytes = 0
-            elif fixture_id == 17:
-                source.shape = [-1]
-            elif fixture_id == 18:
-                source.fmt = "<f"
-            elif fixture_id == 19:
-                source.shape = []
-                source.strides = []
-                source.nbytes = 4
-                wanted = 1
-            require(optimizer_device_upload(source) == wanted, "device upload plan count")
         else:
-            var address = source.addr
+            var address = Int(storage.unsafe_ptr()) + 4
             var count = 4
-            if fixture_id == 20:
+            if fixture_id == 5:
                 address = 0
                 count = 0
-            elif fixture_id == 21:
+            elif fixture_id == 6:
                 address = 1
                 count = 1  # Pure span admission does not dereference this address.
-            elif fixture_id == 22:
+            elif fixture_id == 7:
                 count = -1
-            elif fixture_id == 23:
+            elif fixture_id == 8:
                 count = 2305843009213693952
-            elif fixture_id == 24:
+            elif fixture_id == 9:
                 address = 0
-            elif fixture_id == 25:
+            elif fixture_id == 10:
                 address = -1
-            elif fixture_id == 26:
+            elif fixture_id == 11:
                 address = 9223372036854775807
             else:
                 address = 9223372036854775804

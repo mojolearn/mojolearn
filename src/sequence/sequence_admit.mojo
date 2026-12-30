@@ -6,8 +6,8 @@ caller is. The door keeps its own copy until the generated Python adapter replac
 check runs first, so the Python surface is unchanged.
 
   sequence_admit_x(cols, steps)
-      bindings/xseq_neural_native_door.mojo:245 (`xseq_run_rnn_rank_check`'s words): X is (n_samples, n_timesteps,
-      n_features); in the member's flat view, `steps` >= 1 time steps that divide the row's columns.
+      X is (n_samples, n_timesteps, n_features); in the member's flat view, `steps` >= 1 time steps that divide the
+      row's columns.
   sequence_admit_target(classifier, n, y_rows)
       bindings/xseq_neural_native_door.mojo:554-556 (a regressor's y: one row per sequence) and :578-583 (a
       classifier's labels: one per sequence), output='final' (the only form a member fit without option words has).

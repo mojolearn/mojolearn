@@ -385,13 +385,10 @@ struct CausalCoreModel(Movable):
         """The typed words the position rule reads (core/causal_owner.mojo)."""
         var w = CausalModelWords()
         w.kind = self.layer_kind
-        w.width = self.d
-        w.vocab = self.v
         w.layers = self.n_layers
         w.limited = self.limited
         w.max_positions = self.max_positions
         w.norm = self.has_norm
-        w.norm_eps = self.norm_eps
         return w^
 
 

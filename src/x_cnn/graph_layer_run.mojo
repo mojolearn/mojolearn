@@ -447,7 +447,7 @@ def sage_backward_host_run[C: GraphCalls](calls: C, csr_f: Int, csr_t: Int, nnz:
 @fieldwise_init
 struct SageShape(ImplicitlyCopyable, Movable):
     """One SAGEConv host-form call: n nodes, d in and f out channels, nnz
-    edges, the aggregation word (graph_run_aggr_kind: 0 sum / add, 1 mean,
+    edges, the aggregation word (the tape's: 0 sum / add, 1 mean,
     2 max, 4 softmax, 5 LSTM), the normalize, root_weight and project flags,
     and for the LSTM the most neighbours a node has (`sage_lstm_steps`; 0
     for another aggregation)."""

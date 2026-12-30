@@ -45,66 +45,15 @@ def graph_run_check_edge_layout(shape: List[Int]) raises:
         raise Error("mojolearn: edge_index must be (2, E)")
 
 
-def graph_run_check_cache_dims(n: Int, count: Int) raises:
-    if n < 0 or count < 0:
-        raise Error("graph cache dimensions must be nonnegative")
-
-
-def graph_run_check_index_layout(shape: List[Int], expected: Int) raises:
-    if not same_ints(shape, [expected]):
-        raise Error("cached graph index layout differs from its node/edge metadata")
-
-
-def graph_run_check_gemm(size_a: Int, size_b: Int, m: Int, n: Int, k: Int) raises:
-    if size_a != m * k or size_b != k * n:
-        raise Error("GEMM inputs differ from the declared graph operation dimensions")
-
-
 def graph_run_check_graph_x(shape: List[Int], in_channels: Int) raises:
     """The public forward's input check."""
     if len(shape) != 2 or shape[1] != in_channels:
         raise Error("mojolearn: graph x must be (n, in_channels)")
 
 
-def graph_run_check_x(shape: List[Int], d_in: Int) raises:
-    """The resident forward's input check."""
-    if len(shape) != 2 or shape[1] != d_in:
-        raise Error("ValueError: mojolearn: x must be (n, " + String(d_in) + ")")
-
-
 def graph_run_check_edge_weight(weights: Int, edges: Int) raises:
     if weights != edges:
         raise Error("ValueError: mojolearn: edge_weight must have one entry per edge")
-
-
-def graph_run_check_bias(size: Int, f: Int) raises:
-    if size != f:
-        raise Error("ValueError: mojolearn: bias_ has the wrong size")
-
-
-def graph_run_check_gcn_weight(shape: List[Int], f: Int, d: Int) raises:
-    if not same_ints(shape, [f, d]):
-        raise Error("GCN weight shape differs from configured channels")
-
-
-def graph_run_check_root_weight(shape: List[Int], f: Int, d: Int) raises:
-    if not same_ints(shape, [f, d]):
-        raise Error("SAGE root weight shape differs from configured channels")
-
-
-def graph_run_check_linear_input(shape: List[Int], in_features: Int) raises:
-    if len(shape) != 2 or shape[1] != in_features:
-        raise Error("linear input shape differs from in_features")
-
-
-def graph_run_check_linear_weights(weight: List[Int], bias: List[Int], f: Int, d: Int) raises:
-    if not same_ints(weight, [f, d]) or not same_ints(bias, [f]):
-        raise Error("linear weights differ from configured dimensions")
-
-
-def graph_run_check_linear_gradient(x: List[Int], g: List[Int], d: Int, f: Int) raises:
-    if len(x) != 2 or x[1] != d or not same_ints(g, [x[0], f]):
-        raise Error("linear gradient shape differs from forward output")
 
 
 def graph_run_check_gradient(x: List[Int], g: List[Int], f: Int) raises:
@@ -120,24 +69,6 @@ def graph_run_check_channels(d: Int, f: Int) raises:
 def graph_run_check_features(d: Int, f: Int) raises:
     if d <= 0 or f <= 0:
         raise Error("linear feature dimensions must be positive")
-
-
-def graph_run_aggr_kind(aggr: String) -> Int:
-    """The tape's aggregation word: 5 LSTM, 4 softmax, 2 max, 1 mean, 0 sum / add."""
-    if aggr == "lstm":
-        return 5
-    if aggr == "softmax":
-        return 4
-    return 2 if aggr == "max" else (1 if aggr == "mean" else 0)
-
-
-def graph_run_sage_res_form(mixed: Bool, project: Bool, graph_route: Bool, normalize: Bool, aggr: String) -> Bool:
-    """`SAGEConv._res_form(b)`: whether the forward runs on resident buffers."""
-    if not mixed or project:
-        return False
-    if graph_route:
-        return True
-    return not normalize and (aggr == "mean" or aggr == "sum" or aggr == "add")
 
 
 def graph_run_gcn_bound(d: Int, f: Int) -> Float64:

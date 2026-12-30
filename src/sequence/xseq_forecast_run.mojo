@@ -6,8 +6,8 @@ doorsplit-cnn-xseq, 2026-11-11; docs/plans/PYTHON_AT_THE_BOUNDARY.md
 section 2.2).
 
 Typed values only: the model checks in the forecasters' own words and
-refusal texts, the setting masks and argument words of each glue operation,
-the selected-model code words of a theta fit, the stored-forecast word copy,
+refusal texts, the argument words of each glue operation,
+the selected-model code words of a theta fit,
 and the glue entry calls (`sequence/xseq_door_run.mojo` `xseq_run_glue`).
 The boundary reads the model's fields, admits and allocates every buffer
 (addresses arrive as words), keeps them alive, releases the GIL around each
@@ -18,13 +18,11 @@ not this module.
 Lane seams (2026-12-10): the Croston and GARCH halves, read only by the ForecastX member (a series family member since
 then), moved unchanged to tsa/xseq_forecast_x_run.mojo; the theta and ETS runs here are ForecastSeq's.
 """
-from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
 from core.xseq_entry_table import XS_THETA, XS_THETA_FORECAST, XS_ETS, XS_ETS_FORECAST, XS_ETS_FORMS
 from sequence.xseq_door_run import xseq_run_glue
 
 comptime ForecastF32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime ForecastU8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- shared words
@@ -34,27 +32,11 @@ def forecast_run_letter(text: String, index: Int) raises -> String:
     return String(text[byte=index:index + 1])
 
 
-def forecast_run_index(letters: String, letter: String) -> Int:
-    return letters.find(letter)
-
-
-def forecast_run_copy_f32_words(dst: Int, src: Int, count: Int):
-    """`count` float32 words from `src` to `dst` (the stored-forecast copy)."""
-    if count:
-        unsafe_memcpy(dest=ForecastU8P(unsafe_from_address=dst), src=ForecastU8P(unsafe_from_address=src),
-                      count=count * 4)
-
-
 # ---------------------------------------------------------------- theta
 
 def forecast_run_theta_check_n(n: Int) raises:
     if n <= 3:
         raise Error("Theta: each series needs more than 3 observations")
-
-
-def forecast_run_theta_mask(has_initial: Bool, has_alpha: Bool, has_theta: Bool) -> Int:
-    """The fixed-setting mask: 1 initial level, 2 alpha, 4 theta."""
-    return (1 if has_initial else 0) | (2 if has_alpha else 0) | (4 if has_theta else 0)
 
 
 def forecast_run_theta(entry: EntryRef, y: Int, forecast: Int, info: Int, batch: Int, n: Int, h: Int,
@@ -148,22 +130,6 @@ def forecast_run_ets_check_counts(spec: String, season: String, n: Int, m: Int, 
     if n_par >= n - 1:
         raise Error("ETS: " + String(n_par) + " parameters for " + String(n)
                     + " observations (the reference needs n > parameters + 1)")
-
-
-def forecast_run_ets_mask(has_alpha: Bool, has_beta: Bool, has_phi: Bool, has_gamma: Bool) -> Int:
-    """The fixed-setting mask: 1 alpha, 2 beta, 4 phi, 8 gamma."""
-    return (1 if has_alpha else 0) | (2 if has_beta else 0) | (4 if has_phi else 0) | (8 if has_gamma else 0)
-
-
-def forecast_run_ets_words(batch: Int, n: Int, h: Int, spec: String, damped: Bool, mask: Int, season: String,
-                           m: Int) raises -> List[Int]:
-    """The ETS glue words: batch, n, h, error (A/M), trend (N/A), damped,
-    mask, season (N/A/M), period. The FAST stop's iteration word, when set,
-    is appended by the caller."""
-    var words: List[Int] = [batch, n, h, forecast_run_index("AM", forecast_run_letter(spec, 0)),
-                            forecast_run_index("NA", forecast_run_letter(spec, 1)), 1 if damped else 0, mask,
-                            forecast_run_index("NAM", season), m]
-    return words^
 
 
 def forecast_run_ets(entry: EntryRef, y: Int, forecast: Int, info: Int, states: Int, final: Int, words: List[Int],

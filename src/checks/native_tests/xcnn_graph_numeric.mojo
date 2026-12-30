@@ -41,7 +41,6 @@ from x_cnn.graph_layer_run import (
     GraphTableCalls, GraphEdges, SageShape, SageEntries, SageWeights, SageGrads, SageSaved, graph_views_run,
     gcn_graph_run, gcn_backward_host_run, gcn_forward_host_run, sage_forward_host_run, sage_backward_saved_run,
 )
-from x_cnn.graph_run import graph_run_aggr_kind
 from checks.native_tests.cnn_cases import cnn_entry
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from std.testing import TestSuite
@@ -156,7 +155,8 @@ def sage_run(p: String, n: Int, d: Int, f: Int, e: Int, aggr: String, normalize:
     var bp = fixture_f32(GNN_DIR + p + "-bp.f32", d) if project else List[Float32]()
     var entries = SageEntries(calls.entry, calls.entry, calls.entry, calls.entry)
     var weights = SageWeights(addr(wl), addr(bl), addr(wr), addr(wp) if project else 0, addr(bp) if project else 0, 0)
-    var saved = SageSaved(SageShape(n, d, f, e, graph_run_aggr_kind(aggr), normalize, True, project, 0))
+    var kind = 2 if aggr == "max" else (1 if aggr == "mean" else 0)  # the tape's aggregation word
+    var saved = SageSaved(SageShape(n, d, f, e, kind, normalize, True, project, 0))
     var result = SageResult(n, d, f)
     sage_forward_host_run(entries, addr(x), calls.address(views.csr_f), weights, addr(result.y), saved)
     var dbp = List[Float32](length=d if project else 0, fill=0)

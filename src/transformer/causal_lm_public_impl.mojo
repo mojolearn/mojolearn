@@ -78,18 +78,6 @@ def causal_lm_tokens_row_major(
             dst[unsafe_offset=r * wrote + t] = tokens[t * b + r]
 
 
-def causal_lm_tokens_from_record(
-    record: MutPointer[Int32, MutUntrackedOrigin], dst: MutPointer[Int32, MutUntrackedOrigin], b: Int, wrote: Int,
-):
-    # The decode program's committed token record (token-major, `wrote` x `b`)
-    # into the row-major (b, wrote) result, read in place: the same words as
-    # copying the record into a list and calling `causal_lm_tokens_row_major`
-    # (moved from the door's `_read_program`, which made that list per read).
-    for r in range(b):
-        for t in range(wrote):
-            dst[r * wrote + t] = record[t * b + r]
-
-
 def causal_lm_last_ids(
     record: MutPointer[Int32, MutUntrackedOrigin], dst: MutPointer[Int32, MutUntrackedOrigin], b: Int, wrote: Int,
 ):
@@ -116,19 +104,6 @@ def causal_lm_row_flags_take(
     for r in range(len(finished)):
         finished[r] = fin[unsafe_offset=r] != 0
         lengths[r] = Int(lens[unsafe_offset=r])
-
-
-def causal_lm_span_overlaps(starts: List[Int], sizes: List[Int], start: Int, size: Int) -> Bool:
-    # Whether the byte span [start, start + size) overlaps any admitted span
-    # (starts[j], sizes[j]): the resident read's disjointness test, one body
-    # for its two former copies (KV against KV, weights against KV) in the
-    # door's `_resident_read_disjoint_state`.
-    for j in range(len(starts)):
-        # Differences avoid address+length overflow at the span end.
-        if (start <= starts[j] and starts[j] - start < size
-                or starts[j] < start and start - starts[j] < sizes[j]):
-            return True
-    return False
 
 
 def causal_lm_drop_eos(raw: MutPointer[Int32, MutUntrackedOrigin], n: Int, eos: List[Int]) -> List[Int]:
@@ -162,28 +137,3 @@ def causal_lm_utf8_cut(pending: MutPointer[UInt8, MutUntrackedOrigin], size: Int
             if size - lead < need:
                 cut = lead
     return cut
-
-
-def causal_lm_store_ids(
-    ptr: MutPointer[Int32, MutUntrackedOrigin], ids: MutPointer[Int64, MutUntrackedOrigin], n: Int,
-):
-    for i in range(n):
-        ptr[i] = Int32(Int(ids[i]))
-
-
-def causal_lm_flags_as_ints(finished: List[Bool]) -> List[Int]:
-    var out = List[Int](capacity=len(finished))
-    for i in range(len(finished)):
-        out.append(1 if finished[i] else 0)
-    return out^
-
-
-def causal_lm_restore_rows(
-    lengths_src: MutPointer[Int64, MutUntrackedOrigin], finished_src: MutPointer[Int8, MutUntrackedOrigin],
-    b: Int, produced: Int, mut lengths: List[Int], mut finished: List[Bool],
-) raises:
-    for i in range(b):
-        lengths[i] = Int(lengths_src[i])
-        finished[i] = finished_src[i] != 0
-        if lengths[i] < 0 or lengths[i] > produced:
-            raise Error("generation: invalid checkpoint row length")

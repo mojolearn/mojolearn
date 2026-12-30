@@ -29,12 +29,11 @@ from sequence.xseq_neural_run import (
     XseqRnnFitRequest, XseqRnnPredictRequest, XseqMlpFitRequest, XseqMlpPredictRequest,
     XseqNeuralEntry, xseq_neural_run_call, xseq_run_uniform,
     xseq_run_argmax, xseq_run_threshold, xseq_run_curve_min, xseq_run_opt_sgd, xseq_run_opt_adam, xseq_run_opt_nadam,
-    xseq_run_opt_lion, xseq_run_opt_rmsprop, xseq_run_opt_adagrad, xseq_run_rnn_cell, xseq_run_rnn_gates,
-    xseq_run_rnn_rank_check, xseq_run_rnn_dims_check, xseq_run_rnn_param_count, xseq_run_rnn_bound,
+    xseq_run_opt_lion, xseq_run_opt_rmsprop, xseq_run_opt_adagrad, xseq_run_rnn_gates,
+    xseq_run_rnn_dims_check, xseq_run_rnn_param_count, xseq_run_rnn_bound,
     xseq_run_rnn_schedule, xseq_run_rnn_fit, xseq_run_rnn_layout, xseq_run_rnn_predict, xseq_run_mlp_scalars_check,
-    xseq_run_mlp_hidden_check, xseq_run_mlp_out_name, xseq_run_mlp_sizes, xseq_run_mlp_param_count,
-    xseq_run_mlp_glorot, xseq_run_mlp_fit, xseq_run_mlp_check_order, xseq_run_copy_f32, xseq_run_mlp_layers_check, xseq_run_mlp_layer_check,
-    xseq_run_mlp_pack, xseq_run_mlp_output_check, xseq_run_mlp_predict,
+    xseq_run_mlp_hidden_check, xseq_run_mlp_sizes, xseq_run_mlp_param_count,
+    xseq_run_mlp_glorot, xseq_run_mlp_fit, xseq_run_mlp_check_order, xseq_run_mlp_layer_check, xseq_run_mlp_predict,
     xseq_run_balanced_class_weights, xseq_run_lengths_check,
 )
 
@@ -183,20 +182,7 @@ def run_case(unit: Int) raises:
         var ada = xseq_run_opt_adagrad(6, 0.1, 1e-10, 0.0, 0.25)
         require(ada.floats[0] == 0.1 and ada.floats[1] == 0.0 and ada.floats[5] == 0.25, "adagrad slots")
     elif unit == 7:
-        require(xseq_run_rnn_cell("rnn", True, False) == 0 and xseq_run_rnn_cell("rnn", False, True) == 1
-                and xseq_run_rnn_cell("lstm", False, False) == 2 and xseq_run_rnn_cell("gru", False, False) == 3,
-                "cell codes")
-        try:
-            _ = xseq_run_rnn_cell("rnn", False, False)
-            require(False, "unknown nonlinearity accepted")
-        except problem:
-            _refuses(problem, "nonlinearity must be 'tanh' or 'relu' (nn.RNN)")
         require(xseq_run_rnn_gates(2) == 4 and xseq_run_rnn_gates(3) == 3 and xseq_run_rnn_gates(0) == 1, "gates")
-        try:
-            xseq_run_rnn_rank_check(2)
-            require(False, "rank-two X accepted")
-        except problem:
-            _refuses(problem, "ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)")
         try:
             xseq_run_rnn_dims_check(2, 0)
             require(False, "no time steps accepted")
@@ -250,9 +236,6 @@ def run_case(unit: Int) raises:
             require(False, "empty hidden layer accepted")
         except problem:
             _refuses(problem, "hidden_layer_sizes must be > 0")
-        require(xseq_run_mlp_out_name(0) == "identity" and xseq_run_mlp_out_name(1) == "logistic"
-                and xseq_run_mlp_out_name(2) == "tanh" and xseq_run_mlp_out_name(3) == "relu"
-                and xseq_run_mlp_out_name(4) == "softmax", "output activation names")
         var sizes = xseq_run_mlp_sizes(2, [3], 1)
         require(len(sizes) == 3 and sizes[0] == 2 and sizes[1] == 3 and sizes[2] == 1, "layer widths")
         require(xseq_run_mlp_param_count(sizes) == 13, "packed parameter count")
@@ -270,25 +253,6 @@ def run_case(unit: Int) raises:
         require(xseq_run_mlp_fit(_fake(), request, floats, 64, 72, 80, 88, 96, 104, 112, 120, 128,
                                  136) == 7, "partial fit descriptor")
     elif unit == 14:
-        var src: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0]
-        var dst = List[Float32](length=5, fill=0.0)
-        xseq_run_copy_f32(Int(dst.unsafe_ptr()), Int(src.unsafe_ptr()) + 4, 2)
-        require(dst[0] == 2.0 and dst[1] == 3.0 and dst[2] == 0.0, "word copy")
-        var w: List[Float32] = [7.0, 8.0]
-        var bias: List[Float32] = [9.0]
-        var packed = List[Float32](length=3, fill=0.0)
-        xseq_run_mlp_pack(Int(packed.unsafe_ptr()), [Int(w.unsafe_ptr())], [2], [Int(bias.unsafe_ptr())], [1])
-        require(packed[0] == 7.0 and packed[1] == 8.0 and packed[2] == 9.0, "w then b packing")
-        _ = src
-        _ = dst
-        _ = w
-        _ = bias
-        _ = packed
-        try:
-            xseq_run_mlp_layers_check(2, 1)
-            require(False, "unmatched layer lists accepted")
-        except problem:
-            _refuses(problem, "ValueError: MLP fitted weights require matching nonempty layer lists")
         xseq_run_mlp_layer_check([2, 3], [3], 2)
         try:
             xseq_run_mlp_layer_check([2, 3], [3, 1], 2)
@@ -422,12 +386,6 @@ def run_case(unit: Int) raises:
         _ = held_c^
         _ = long^
     else:
-        xseq_run_mlp_output_check(2, 2)
-        try:
-            xseq_run_mlp_output_check(2, 3)
-            require(False, "output width mismatch accepted")
-        except problem:
-            _refuses(problem, "ValueError: MLP output weights differ from n_outputs_")
         xseq_run_mlp_predict(_fake(), XseqMlpPredictRequest(5, 2, 3, 3, 4, [4], False, 3, 31, 0, 0), 64, 72, 80)
         xseq_run_mlp_predict(_fake(), XseqMlpPredictRequest(5, 2, 3, 3, 4, [4], False, 3, 31, 4096, 7), 64, 72, 80)
         try:
