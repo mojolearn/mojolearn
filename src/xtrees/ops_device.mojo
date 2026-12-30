@@ -452,9 +452,29 @@ def weighted_sample_on(
     negative-weight flag and the total) for the refusals; `d_res` is not
     written on a refusal. (AdaBoost.R2's device rounds call this on the
     weights they keep resident; lane n5-prophet-adaboost-loops.)"""
+    weighted_cdf_on(ctx, d_w, n, d_cdf)
+    if n_draw > 0:
+        weighted_draw_on(ctx, d_w, d_cdf, n, d_res, n_draw, seed, stream)
+
+
+def weighted_draw_on(
+    ctx: DeviceContext, d_w: DeviceBuffer[DType.uint64], d_cdf: DeviceBuffer[DType.uint64], n: Int,
+    d_res: DeviceBuffer[DType.int32], n_draw: Int, seed: Int, stream: Int,
+) raises:
+    """`weighted_sample_on`'s n_draw > 0 draws over a cdf `weighted_cdf_on` built, queued only (lane w1177: a bag's members
+    draw by one cdf)."""
+    ctx.enqueue_function[ws_draw_kernel](
+        _dp(d_w), _dp(d_cdf), Int64(n), stream_base(seed, stream), Int64(n_draw), _dp(d_res),
+        grid_dim=_blocks(n_draw), block_dim=OPS_TPB,
+    )
+
+
+def weighted_cdf_on(
+    ctx: DeviceContext, d_w: DeviceBuffer[DType.uint64], n: Int, mut d_cdf: DeviceBuffer[DType.uint64],
+) raises:
+    """`weighted_sample_on`'s cdf of the weights `d_w` into `d_cdf`, and its two refusals; waits."""
     # borrowed handles of resident buffers; the kernels take mutable pointers
     var pw = d_w.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-    var pres = d_res.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
     if n <= 0:
         raise Error("x_trees weighted_sample: weights must have a positive total")
     var n_chunks = ceildiv(n, WS_CHUNK)
@@ -496,12 +516,6 @@ def weighted_sample_on(
         raise Error("x_trees weighted_sample: weights must be nonnegative")
     if not sf64_gt(h_total.unsafe_ptr().unsafe_load(0), SF64_ZERO):
         raise Error("x_trees weighted_sample: weights must have a positive total")
-    if n_draw > 0:
-        ctx.enqueue_function[ws_draw_kernel](
-            pw, d_cdf.unsafe_ptr(), Int64(n), stream_base(seed, stream), Int64(n_draw),
-            pres,
-            grid_dim=_blocks(n_draw), block_dim=OPS_TPB,
-        )
     _ = d_a^
     _ = d_b^
     _ = d_flag^

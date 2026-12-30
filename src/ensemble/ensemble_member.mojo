@@ -344,7 +344,8 @@ from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables
 # lane w708c: the label 1 of a nested RidgeClassifierCV's `scoring`
 from core.member_label_one import member_plan_label_one, member_plan_label_one_set, member_plan_label_one_narrow
 from core.member_label_one import member_label_words_read, member_label_words_same, member_label_words
-from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
+from ensemble.bag_draws import BagWeights, bag_weights, bag_weights_admit, bag_rows_count, bag_draw_units, bag_counts_units
+from core.member_device_io import member_handoff_weight_marks, HANDED_W_ZERO  # lane w1177: weights in a slot, `_fit_bag`
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
 )
@@ -377,7 +378,7 @@ from core.member_store import MemberStore
 from xtrees.glue_calls import (
     xt_device_folds, gather_view_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
-    xt_scale,  # lane w1177: `_ada_weights_there`
+    xt_scale, xt_weighted_units,  # lane w1177: `_ada_weights_there`, `_fit_bag`
     xt_forest_log_proba,  # lane w973: a chain's logged column
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
     xt_ovo_vote, xt_ecoc_nearest, xt_threshold_codes,  # audit w550-a7a: THE MORE KINDS' per-row stages
@@ -7748,7 +7749,8 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var d = call[].x.cols
     var x = member_x_word(call[].x)  # (lane w1132b: a slot's word; the set draws each member's block on the device)
     var y = member_x_word(call[].y)  # (lane w1143: or a slot's word, which nothing here but the members reads: `_bag_y_home`)
-    var weights = call[].weights.data if call[].weights.given() else 0
+    # (lane w1177: or a slot's word, by which the rows are drawn where the weights lie: `_bag_weights_there`)
+    var weights = member_x_word(call[].weights) if call[].weights.given() or member_is_handoff(call[].weights) else 0
     var count = Int(slot[].words[META_BAG_COUNT])
     var seed = seed_of_word(slot[].words[META_BAG_SEED])
     var bootstrap = slot[].words[META_BAG_BOOTSTRAP] != 0.0
@@ -7758,10 +7760,14 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var rows_every = slot[].words[META_BAG_ROWS_INT] == 2.0
     var rows_int = slot[].words[META_BAG_ROWS_INT] == 1.0
     var bw = BagWeights()
+    var wide = MemberLeft(MemberHandoff())
     var total = Float64(n)
-    if weights != 0:
+    if weights < 0:
+        total = _bag_weights_there(slot, call, n, wide)
+    elif weights != 0:
         bw = bag_weights(weights, n)
         total = bw.total
+    if weights != 0:
         if not bootstrap:
             # scikit-learn's UserWarning (_bagging.py:380-384), raised by the PACK
             var words = List[Float64]()
@@ -7825,8 +7831,18 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         cols_at.append(0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()))
     # Every unit's draws on the host cores (core/bag_draws.mojo `bag_draw_units`; unit u: streams 2u and 2u + 1,
     # the door's law and order).
-    bag_draw_units(draw_at, cols_at, first, bw, weights != 0, n, n_rows, bootstrap, d, n_feat, bootstrap_features,
-                   seed)
+    if weights < 0:
+        # (lane w1177) the rows drawn on the device by the weights in their slot, the same law, a stream a member; their
+        # numbers, which are `estimators_samples_`, come home, and the features' are drawn as without weights
+        if not all_rows:
+            _ = xt_weighted_units(slot[].glue, member_x_word(wide.slot.view()), draw_at, n, n_rows, seed, 2 * first, bootstrap)
+        elif (member_handoff_weight_marks(call[].route, call[].weights) & HANDED_W_ZERO) != 0:
+            raise Error("ValueError: Fewer non-zero entries in p than size")
+        bag_draw_units(List[Int](length=count, fill=0), cols_at, first, bw, False, n, n_rows, bootstrap, d, n_feat,
+                       bootstrap_features, seed)
+    else:
+        bag_draw_units(draw_at, cols_at, first, bw, weights != 0, n, n_rows, bootstrap, d, n_feat, bootstrap_features,
+                       seed)
     # THE MEMBER'S ROWS (lane w3f3-h, scikit-learn 1.9.1 _bagging.py:164-178):
     # a unit whose kind takes sample_weight (the units' kind-exact mask) reads
     # every row and the whole y, weighted by its draw's counts (`bag_counts_units`)
@@ -7933,6 +7949,18 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # The row draws are KEPT (lane w22-meta): they are `estimators_samples_` (scikit-learn's in-bag rows of each
     # member), exported with the draws (META_BLOCK_DRAWS) and as META_BLOCK_BAG_SAMPLES + u. The lists are the ones
     # the fit drew into (no copy); an every-row unit keeps none and a read builds its item (`_bag_samples_view`).
+
+
+def _bag_weights_there(slot: _SlotPtr, call: _CallPtr, n: Int, mut wide: MemberLeft) raises -> Float64:
+    """`bag_weights` of sample weights in a hand-off slot (lane w1177): their exact sum, which a float max_samples is a
+    fraction of, their refusals, and `wide` the slot of them as float64 words, by which every member's rows are drawn there.
+    The sum and its flags come home, no weight does. Once per fit."""
+    var total = List[Float64](length=1, fill=0.0)
+    var flags = List[Int32](length=8, fill=Int32(0))
+    _ = xt_exact_sum(slot[].glue, member_x_word(call[].weights), Int(total.unsafe_ptr()), Int(flags.unsafe_ptr()), n, 0)
+    bag_weights_admit(flags)
+    wide.slot = member_handoff_widened(call[].route, member_handoff_adopt(call[].route, call[].weights))
+    return total[0]
 
 
 def _draws_held_there(slot: _SlotPtr, call: _CallPtr, k: Int, draw_at: List[Int], draw_n: List[Int],
@@ -12937,8 +12965,7 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     if _bag_kind(kind):
         # lane w1132b: a Bagging's members, each fitted on its draw of rows and columns gathered on the device (`_fit_bag`),
         # or the one forest that stands for its trees (`base_plans[1]`, `_fit_bag_batched`); with oob_score each member
-        # answers its unseen rows of the slot too (`_bag_oob`). The weights, which the draws are made by, and the draws are
-        # host words
+        # answers its unseen rows of the slot too (`_bag_oob`). The draws, which are `estimators_samples_`, are host words
         var bases = min(len(slot[].base_plans), len(slot[].base_masks))
         if bases < 1 or not _all_read_fit(slot[].base_masks, bases) or (
                 slot[].words[META_BAG_OOB] != 0.0 and not member_device_x(slot[].base_masks[0], MEMBER_OP_PREDICT)):
@@ -12947,7 +12974,13 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             if not member_handoff_routes_match(call[].route, slot[].base_plans[u].route):
                 return 0
         # (lane w1143) y beside X, where no part of this bag's fit but its members' reads it (`_bag_y_home`)
-        return MEMBER_DEVICE_X_FIT if _bag_y_home(slot) else _fit_bits(slot[].base_masks, bases)
+        if _bag_y_home(slot):
+            return MEMBER_DEVICE_X_FIT
+        # (lane w1177) and the sample weights, which no member is handed: the glue's programs, where they read the store, draw
+        # each member's rows by them (`_bag_weights_there`)
+        var bits = _fit_bits(slot[].base_masks, bases)
+        var draws = (bits & MEMBER_DEVICE_Y_FIT) != 0 and msel_glue_holds(slot[].glue, call[].route)
+        return bits | (MEMBER_DEVICE_W_FIT if draws else 0)
     if kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR:
         # lane w1132b: a stack's members, each fitted on the caller's whole X and on every fold's train rows of it, and asked
         # its answers on the fold's test rows, all gathered on the device (`_fit_stack`; cv='prefit': asked alone). The meta

@@ -45,8 +45,8 @@ from core.soft_f64 import (
 from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_at, fold_x_fill_i32, fold_x_store_into  # lane w1177
 from core.fold_x_word import fold_x_is_wide
 from xtrees.glue_abi import OVO_VOTE_BY_NUMBER
-from xtrees.ops import WS_CHUNK, draw, stream_base
-from xtrees.ops_device import OPS_TPB, _blocks, _compact_device, _ctx, _dp, cnt_scan_step_kernel
+from xtrees.ops import CLOCK_NEVER, WS_CHUNK, draw, stream_base
+from xtrees.ops_device import OPS_TPB, _blocks, _compact_device, _ctx, _dp, cnt_scan_step_kernel, weighted_cdf_on, weighted_draw_on
 # audit w550-a7a: the meta-estimators' per-row stages' host column (rows over the host's cores)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -1200,6 +1200,17 @@ def sample_indices_device(
     var n = n_pool
     var d_key = ctx.enqueue_create_buffer[DType.uint64](n)
     ctx.enqueue_function[si_key_kernel](d_key.unsafe_ptr(), Int64(n), base, grid_dim=_blocks(n), block_dim=OPS_TPB)
+    var got = smallest_keys_device(ctx, d_key, n, n_draw, res)
+    _ = d_key^
+    if got != n_draw:
+        raise Error("x_trees sample_indices: device selection kept " + String(got) + " rows, wanted " + String(n_draw))
+
+
+def smallest_keys_device(
+    ctx: DeviceContext, d_key: DeviceBuffer[DType.uint64], n: Int, n_draw: Int, res: MutPointer[Int32, MutUntrackedOrigin],
+) raises -> Int:
+    """`ops.smallest_keys` on the device: the rows of the `n_draw` smallest (key, row) pairs of `d_key`'s n keys, of 56 bits
+    at most, ascending into the host words `res`; their count. Waits."""
     var d_hist = ctx.enqueue_create_buffer[DType.int32](SI_PASSES * SI_DIGITS)
     d_hist.enqueue_fill(Int32(0))
     var d_prefix = ctx.enqueue_create_buffer[DType.uint64](SI_PASSES + 1)
@@ -1208,7 +1219,7 @@ def sample_indices_device(
     d_want.enqueue_fill(Int32(n_draw))
     for p in range(SI_PASSES):
         ctx.enqueue_function[si_hist_kernel](
-            d_key.unsafe_ptr(), Int64(n), d_prefix.unsafe_ptr(), Int64(p), d_hist.unsafe_ptr(),
+            _dp(d_key), Int64(n), d_prefix.unsafe_ptr(), Int64(p), d_hist.unsafe_ptr(),
             grid_dim=_blocks(n), block_dim=OPS_TPB,
         )
         ctx.enqueue_function[si_pick_kernel](
@@ -1218,7 +1229,7 @@ def sample_indices_device(
     var d_a = ctx.enqueue_create_buffer[DType.int32](n_chunks)
     var d_b = ctx.enqueue_create_buffer[DType.int32](n_chunks)
     ctx.enqueue_function[si_tie_count_kernel](
-        d_key.unsafe_ptr(), Int64(n), Int64(n_chunks), d_prefix.unsafe_ptr(), d_a.unsafe_ptr(),
+        _dp(d_key), Int64(n), Int64(n_chunks), d_prefix.unsafe_ptr(), d_a.unsafe_ptr(),
         grid_dim=_blocks(n_chunks), block_dim=OPS_TPB,
     )
     var src_is_a = True
@@ -1236,20 +1247,78 @@ def sample_indices_device(
         s *= 2
     var d_keep = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[si_mark_kernel](
-        d_key.unsafe_ptr(), Int64(n), Int64(n_chunks), d_prefix.unsafe_ptr(), d_want.unsafe_ptr(),
+        _dp(d_key), Int64(n), Int64(n_chunks), d_prefix.unsafe_ptr(), d_want.unsafe_ptr(),
         d_a.unsafe_ptr() if src_is_a else d_b.unsafe_ptr(), d_keep.unsafe_ptr(),
         grid_dim=_blocks(n_chunks), block_dim=OPS_TPB,
     )
     var got = _compact_device(ctx, d_keep, n, res, d_key, False)
-    _ = d_key^
     _ = d_hist^
     _ = d_prefix^
     _ = d_want^
     _ = d_a^
     _ = d_b^
     _ = d_keep^
-    if got != n_draw:
-        raise Error("x_trees sample_indices: device selection kept " + String(got) + " rows, wanted " + String(n_draw))
+    return got
+
+
+def clock_key_kernel(
+    w: MutPointer[UInt64, MutAnyOrigin], n: Int64, base: UInt64, key: MutPointer[UInt64, MutAnyOrigin],
+    met: MutPointer[Int32, MutAnyOrigin],
+):
+    """key[i] = the clock of row i in a weighted draw without replacement (ensemble/bag_draws.mojo `_weighted_into`):
+    -log(u_i) / w_i, u_i in (0, 1] of the row's own counter draw, its top 56 bits; CLOCK_NEVER for a row of no weight.
+    met[0]: the rows of a weight, counted by integer atomics."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    while i < Int(n):
+        var wi = w.unsafe_load(i)
+        var word = CLOCK_NEVER
+        if _gt64(wi, SF64_ZERO):
+            var u = sf64_sub(SF64_ONE, sf64_mul(sf64_from_int(Int(draw(base, i) >> 11)), _TWO_M53))
+            var e = sf64_div(sf64_neg(sf64_log(u)), wi)
+            word = (e >> 8) if _gt64(e, SF64_ZERO) else UInt64(0)
+            _ = Atomic.fetch_add(met, Int32(1))
+        key.unsafe_store(i, word)
+        i += stride
+
+
+def weighted_units_device(
+    w: MutPointer[Float64, MutUntrackedOrigin], n: Int, dsts: List[Int], n_draw: Int, seed: Int, first: Int, replace: Bool,
+) raises:
+    """THE WEIGHTED DRAWS OF A BAG'S MEMBERS whose weights lie in a slot (lane w1177; ensemble/bag_draws.mojo `_weighted_into`
+    over them, member after member): member u's `n_draw` row numbers, stream `first` + 2 u, into the int32 host words
+    `dsts[u]`, which the bag keeps (`estimators_samples_`). With replacement one cumulative sum for all; without, a clock a
+    row for each. The weights are not moved."""
+    var ctx = _ctx()
+    var d_w = _up_f64(ctx, w, n)
+    if replace:
+        var d_cdf = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
+        weighted_cdf_on(ctx, d_w, n, d_cdf)
+        var d_res = ctx.enqueue_create_buffer[DType.int32](max(1, n_draw))
+        for u in range(len(dsts)):  # driver-loop: over the members (their draws, a launch each)
+            weighted_draw_on(ctx, d_w, d_cdf, n, d_res, n_draw, seed, first + 2 * u)
+            ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]), src_buf=d_res)
+        ctx.synchronize()
+        _ = d_cdf^
+        _ = d_res^
+        _ = d_w^
+        return
+    var d_key = ctx.enqueue_create_buffer[DType.uint64](max(1, n))
+    for u in range(len(dsts)):  # driver-loop: over the members (their clocks, and the selection)
+        var d_met = _flags(ctx, 1)
+        ctx.enqueue_function[clock_key_kernel](
+            _dp(d_w), Int64(n), stream_base(seed, first + 2 * u), _dp(d_key), _dp(d_met),
+            grid_dim=_blocks(n), block_dim=OPS_TPB,
+        )
+        if _read_i32(ctx, d_met, 1)[0] < n_draw:
+            raise Error("ValueError: Fewer non-zero entries in p than size")
+        _ = d_met^
+        var got = smallest_keys_device(ctx, d_key, n, n_draw,
+                                       MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]))
+        if got != n_draw:
+            raise Error("x_trees weighted_sample: device selection kept " + String(got) + " rows, wanted " + String(n_draw))
+    _ = d_key^
+    _ = d_w^
 
 
 # ------------------------------------------- the meta-estimators' per-row stages (audit w550-a7a) --
