@@ -5,15 +5,12 @@
 the host's cores there), the body the by-name `x_pde_run` export runs. A GPU image's door reaches it for
 device="cpu" beside a GPU set, with the GIL released, instead of a by-name attribute read and a call with two boxed
 integers whose returned error text the door raised. Request: a [words address], p [word count]; the entry answers 0.
-A refusal propagates as the native error: the same words. RUN only: no Python object, no Python import. The slot's
-name is this image's own (the host image of either mode lives beside the GPU images in one process)."""
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+A refusal propagates as the native error: the same words. RUN only: no Python object, no Python import."""
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from pde.pde_plan import pde_request_read
 from pde.host.pde_host import pde_run_host
-from pde.native_abi import PDE_NATIVE_ABI, PDE_OP_RUN_WORDS
+from pde.native_abi import PDE_OP_RUN_WORDS
 
 
 def pde_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -29,16 +26,3 @@ def pde_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct PdeHostNativeAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PDE_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(pde_host_native_v1)
-
-
-comptime PDE_HOST_NATIVE_API = SharedSlot[PdeHostNativeAPI, ("MojolearnPdeHostNativeAPIIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnPdeHostNativeAPIFastV1")]

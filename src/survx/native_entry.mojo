@@ -5,12 +5,10 @@ read or a fit; survx/survx_device.mojo `survx_run_device`), the body of the form
 Request: a [words address], p [word count]; the entry answers 0. A refusal propagates as the native error (the door
 raised the export's returned text before: the same words). RUN only: no Python object, no Python import. Not split
 across cores here: one request is one device run; the kernels own their parallel form."""
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from survx.survx_device import survx_run_device
-from survx.native_abi import SURVX_NATIVE_ABI, SURVX_OP_DEVICE_RUN
+from survx.native_abi import SURVX_OP_DEVICE_RUN
 
 
 def survx_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -26,16 +24,3 @@ def survx_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct SurvxNativeAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(SURVX_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(survx_native_v1)
-
-
-comptime SURVX_NATIVE_API = SharedSlot[SurvxNativeAPI, ("MojolearnSurvxDeviceNativeAPIIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnSurvxDeviceNativeAPIFastV1")]

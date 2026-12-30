@@ -8,13 +8,11 @@ refusal propagates as the native error (the doors raised the exports' returned t
 only: no Python object, no Python import. Not split across cores here: one request is one device run; the kernels
 own their parallel form."""
 from std.memory import bitcast
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from bayes.device import run_device
 from bayes.diag_device import diag_run_device
-from bayes.native_abi import BAYES_NATIVE_ABI, BAYES_OP_DEVICE_RUN, BAYES_OP_DEVICE_DIAG
+from bayes.native_abi import BAYES_OP_DEVICE_RUN, BAYES_OP_DEVICE_DIAG
 
 
 def _bayes_diag_words(address: Int, count: Int) raises:
@@ -56,16 +54,3 @@ def bayes_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct BayesNativeAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(BAYES_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(bayes_native_v1)
-
-
-comptime BAYES_NATIVE_API = SharedSlot[BayesNativeAPI, ("MojolearnBayesDeviceNativeAPIIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnBayesDeviceNativeAPIFastV1")]

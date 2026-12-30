@@ -8,13 +8,11 @@ and a call with two boxed integers whose returned error text the door raised. Re
 count]; the entry answers 0. A refusal propagates as the native error: the same words. RUN only: no Python object,
 no Python import. Not split across cores here: one request is one device program (one upload, one launch over every
 filter, one download); the kernels own their parallel form."""
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from statespace.request import ss_request_read
 from statespace.device import ss_run_device
-from statespace.native_abi import STATESPACE_NATIVE_ABI, STATESPACE_OP_RUN_WORDS
+from statespace.native_abi import STATESPACE_OP_RUN_WORDS
 
 
 def statespace_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -31,16 +29,3 @@ def statespace_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct StatespaceNativeAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(STATESPACE_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(statespace_native_v1)
-
-
-comptime STATESPACE_NATIVE_API = SharedSlot[StatespaceNativeAPI, ("MojolearnStatespaceDeviceNativeAPIIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnStatespaceDeviceNativeAPIFastV1")]

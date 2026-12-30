@@ -3,12 +3,11 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The GPU binding's Monte Carlo pricing and risk table (`mcrisk_native_api_v1`, mcrisk/api.mojo; lane nf-montecarlo):
 every operation on mcrisk/device_run.mojo (and its later files), the same unit bodies the host table runs."""
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from mcrisk.api import (
-    MC_ABI, MC_MODE, MC_BS, MC_IV, MC_SDE, MC_PRICE, MC_AMERICAN, MC_VAR, MC_MCVAR, MC_STRESS, MC_COPULA,
+    MC_MODE, MC_BS, MC_IV, MC_SDE, MC_PRICE, MC_AMERICAN, MC_VAR, MC_MCVAR, MC_STRESS, MC_COPULA,
 )
 from mcrisk.dispatch import mcrisk_check, mcrisk_answer
 from mcrisk.device_run import (
@@ -63,17 +62,3 @@ def _mcrisk_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct McriskDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(MC_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(mcrisk_device_v1)
-
-
-comptime MCRISK_DEVICE_API = SharedSlot[McriskDeviceAPI,
-    ("MojolearnMcriskDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnMcriskDeviceFastV1")]
