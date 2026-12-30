@@ -31,6 +31,7 @@ and is READ, IMPORTED, not edited.
 """
 
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill  # lane w1144: the embedding and the labels in slots
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 # the k-means steps, in the unit that compiles their kernels (cluster/seam_kmeans_ivf.mojo; lane w1083)
@@ -116,7 +117,7 @@ def fit_predict_graph_keep(
             "spectral clustering: n_clusters=" + String(config.n_clusters)
             + " must satisfy 1 <= n_clusters <= n_samples"
         )
-    var emb_params = _embedding_params(config)
+    var emb_params = _embedding_params(config, state)
     var n_out = transform_graph_keep(ctx, emb_params, connectivity_graph, embedding_out, state, keep, trace)
     _cluster_embedding(ctx, config, n_samples, n_out, labels, embedding_out, state, keep, trace)
 
@@ -142,15 +143,16 @@ def fit_predict_dense_keep(
             "spectral clustering: n_clusters=" + String(config.n_clusters)
             + " must satisfy 1 <= n_clusters <= n_samples"
         )
-    var emb_params = _embedding_params(config)
+    var emb_params = _embedding_params(config, state)
     var n_out = transform_dense_keep(
         ctx, emb_params, dense, n_samples, m, False, indptr^, embedding_out, state, keep, trace
     )
     _cluster_embedding(ctx, config, n_samples, n_out, labels, embedding_out, state, keep, trace)
 
 
-def _embedding_params(config: SpectralClusteringParams) -> SpectralEmbeddingParams:
-    return SpectralEmbeddingParams(
+def _embedding_params(config: SpectralClusteringParams, state: SpectralPredictionState) -> SpectralEmbeddingParams:
+    """The embedding's parameters, and where it is left (`state.embedding_there`)."""
+    var params = SpectralEmbeddingParams(
         n_components=config.n_components,
         n_neighbors=config.n_neighbors,
         norm_laplacian=True,
@@ -160,6 +162,8 @@ def _embedding_params(config: SpectralClusteringParams) -> SpectralEmbeddingPara
         seed=config.seed,
         solver=config.solver,
     )
+    params.answer_there = state.embedding_there
+    return params^
 
 
 def _cluster_embedding(
@@ -173,14 +177,29 @@ def _cluster_embedding(
     keep: Bool,
     mut trace: IdentityTrace,
 ) raises:
-    """The k-means half of `fit_predict` (`:47-61`) on the embedding."""
+    """The k-means half of `fit_predict` (`:47-61`) on the embedding: the host
+    list, or (lane w1144) the slot the embedding was left in
+    (`state.embedding_there`), whose words then never visit the host. The labels
+    come home, or stay in the slot `state.labels_there` names. Nothing runs for a
+    fit whose labels another assignment makes (`state.labels_wanted` False: it
+    ran, and its labels were thrown away), unless the kept state needs the
+    centroids."""
     # embedding_row_major (:47-52): ours is row-major already.
     var n_features = n_out
+    state.columns = n_out
+    labels.clear()
+    if not state.labels_wanted and not keep:
+        return
 
     # --- kmeans::fit_predict (:54-61), through cluster/'s implemented entry, with
     # the device setup `cluster/estimator.mojo::kmeans_fit` performs.
     # The scale from the uploaded embedding, on the device (`plan_sum_scale`).
-    var x = upload_f32(ctx, embedding_out)
+    var x: DeviceBuffer[DType.float32]
+    if state.embedding_there < 0:
+        x = ctx.enqueue_create_buffer[DType.float32](n_samples * n_features)
+        fold_x_fill(ctx, x, state.embedding_there, n_samples * n_features)
+    else:
+        x = upload_f32(ctx, embedding_out)
     var sum_scale = ivf_plan_sum_scale(ctx, x, n_samples, n_features)
     var weight_scale = choose_scale(Float64(n_samples), n_samples)
     var cd = config.n_clusters * n_features
@@ -216,15 +235,19 @@ def _cluster_embedding(
     var fit_trace = IdentityTrace()
     ivf_kmeans_fit_traced(ctx, x, weights, centroids, d_labels, params, n_samples, n_features, Float32(sum_scale),
                           Float32(weight_scale), fit_trace, String(""))
-    ivf_kmeans_predict(ctx, x, x_norm, centroids, d_labels, min_dist, params, n_samples, n_features)
-    comptime if IDN_SPECTRAL_LABELS_DEVICE:
-        labels = download_labels_i32(ctx, d_labels, n_samples)
-    else:
-        var got = download_u32(ctx, d_labels, n_samples)
-        labels.clear()
-        for i in range(n_samples):
-            labels.append(Int32(got[i]))
-    trace.record_list_i32("spectral.labels", labels)
+    if state.labels_wanted:
+        ivf_kmeans_predict(ctx, x, x_norm, centroids, d_labels, min_dist, params, n_samples, n_features)
+        if state.labels_there < 0:
+            # a cluster id is below n_clusters <= n < 2^31: the same four bytes as an int32
+            fold_x_emit(ctx, d_labels, state.labels_there, n_samples)
+        else:
+            comptime if IDN_SPECTRAL_LABELS_DEVICE:
+                labels = download_labels_i32(ctx, d_labels, n_samples)
+            else:
+                var got = download_u32(ctx, d_labels, n_samples)
+                for i in range(n_samples):
+                    labels.append(Int32(got[i]))
+        trace.record_list_i32("spectral.labels", labels)
     if keep:
         # lane/spectral-predict: a COPY of the final centroids the labels
         # were assigned to, for SpectralClustering(prediction_data=True).
@@ -290,7 +313,7 @@ def fit_predict_dataset_keep(
                 + " must satisfy 1 <= n_clusters <= n_samples"
             )
         var n_out = transform_dataset_keep(
-            ctx, _embedding_params(config), dataset, n_samples, n_features,
+            ctx, _embedding_params(config, state), dataset, n_samples, n_features,
             embedding_out, state, keep, trace,
         )
         _cluster_embedding(ctx, config, n_samples, n_out, labels, embedding_out, state, keep, trace)

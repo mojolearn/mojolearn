@@ -2742,13 +2742,13 @@ struct DeviceOps(ClusterOps):
         self._ph1("pdist")
 
     def spectral_discretize(
-        mut self, x: List[Float32], n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
-        mut n_iter: Int,
+        mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
+        mut n_iter: Int, labels_there: Int,
     ) raises -> List[Int32]:
-        return discretize_df64_device(self.ctx, x, n, k, seed, max_svd_restarts, n_iter_max, n_iter)
+        return discretize_df64_device(self.ctx, x_word, n, k, seed, max_svd_restarts, n_iter_max, n_iter, labels_there)
 
-    def spectral_cluster_qr(mut self, x: List[Float32], n: Int, k: Int) raises -> List[Int32]:
-        return cluster_qr_df64_device(self.ctx, x, n, k)
+    def spectral_cluster_qr(mut self, x_word: Int, n: Int, k: Int, labels_there: Int) raises -> List[Int32]:
+        return cluster_qr_df64_device(self.ctx, x_word, n, k, labels_there)
 
     def fast_device(self) -> Bool:
         return GLOBAL_NUMERIC_MODE == NUMERIC_FAST

@@ -45,5 +45,5 @@ index c62ee5b9e2..04591c3a34 100644
 +                slot[].labels[q] = t
 +                break
      if output == MEMBER_OP_PREDICT:
-         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=rows)
- 
+         _labels_answer(slot, call, rows)
+

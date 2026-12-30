@@ -247,7 +247,7 @@ def spectral_fit_predict_dataset_host_keep(
     fit_predict_keep(
         ctx, config, dataset, n_samples, n_features, labels, embedding, state, keep, trace
     )
-    return len(embedding) // n_samples
+    return state.columns  # (the embedding may lie in a slot, its list empty: `SpectralPredictionState.embedding_there`)
 
 
 def spectral_fit_predict_dataset_resident_keep(
@@ -298,7 +298,7 @@ def spectral_fit_predict_dataset_resident_keep(
     fit_predict_resident_keep(
         ctx, config, data, n_samples, n_features, labels, embedding, state, keep, trace
     )
-    return len(embedding) // n_samples
+    return state.columns  # (the embedding may lie in a slot, its list empty: `SpectralPredictionState.embedding_there`)
 
 
 # TOMBSTONE: spectral_fit_predict_graph_host (its only callers were the deleted by-name spectral exports) deleted 2026-11-23 on lane/sab-host-missed-cls; code recoverable at 4519097d38.
@@ -370,7 +370,7 @@ def spectral_fit_predict_graph_host_keep(
     var v = vals.copy()
     var graph = CooGraph(n_samples, r^, c^, v^)
     fit_predict_connectivity_keep(ctx, config, graph, labels, embedding, state, keep, trace)
-    return len(embedding) // n_samples
+    return state.columns  # (the embedding may lie in a slot, its list empty: `SpectralPredictionState.embedding_there`)
 
 
 def spectral_predict_host(
@@ -793,7 +793,7 @@ def _fit_dense_device(
     fit_predict_dense_connectivity_keep(
         ctx, config, d, n_samples, Int(flags[DG_TOTAL]), indptr^, labels, embedding, state, keep, trace
     )
-    return len(embedding) // n_samples
+    return state.columns  # (the embedding may lie in a slot, its list empty: `SpectralPredictionState.embedding_there`)
 
 
 def spectral_embedding_dense_host(

@@ -1180,13 +1180,14 @@ struct HostOps(ClusterOps):
         host_cells(body, na * nb, 4 * d)
 
     def spectral_discretize(
-        mut self, x: List[Float32], n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
-        mut n_iter: Int,
+        mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
+        mut n_iter: Int, labels_there: Int,
     ) raises -> List[Int32]:
-        return discretize_df64_host(x, n, k, seed, max_svd_restarts, n_iter_max, n_iter)
+        # (the host column has no slots: `x_word` is an address and `labels_there` 0)
+        return discretize_df64_host(read_f32(x_word, n * k), n, k, seed, max_svd_restarts, n_iter_max, n_iter)
 
-    def spectral_cluster_qr(mut self, x: List[Float32], n: Int, k: Int) raises -> List[Int32]:
-        return cluster_qr_df64_host(x, n, k)
+    def spectral_cluster_qr(mut self, x_word: Int, n: Int, k: Int, labels_there: Int) raises -> List[Int32]:
+        return cluster_qr_df64_host(read_f32(x_word, n * k), n, k)
 
     def fast_device(self) -> Bool:
         return False

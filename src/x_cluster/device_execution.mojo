@@ -30,8 +30,8 @@ def cluster_fold_entry(which: Int) -> Bool:
     and MiniBatchKMeans before it): MeanShift (the bandwidth estimate, the seeds as device copies), OPTICS and
     AffinityPropagation (its exemplar rows gathered on the device); BayesianGaussianMixture's fit and score (lane
     vdf-scope-cluster7: its k-means and k-means++ initialisations read the one slot, `kmeans_slot` /
-    `greedy_kmeans_pp_indices_slot`). The agglomerative, nearest, distances and spectral-assign entries keep
-    host X."""
+    `greedy_kmeans_pp_indices_slot`). The agglomerative, nearest and distances entries keep
+    host X (the spectral assignment reads a slot by its own column, spectral_assignment_device.mojo)."""
     return (which == ENTRY_MEANSHIFT or which == ENTRY_OPTICS or which == ENTRY_AFFINITY or which == ENTRY_BGMM
             or which == ENTRY_BGMM_SCORE)
 

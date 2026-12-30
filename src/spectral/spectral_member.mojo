@@ -311,9 +311,11 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
     var rows_store: EntryRef
     var labels: List[Int32]
     var embedding: List[Float32]
-    # lane w1144: a SpectralEmbedding's fit_transform into a slot keeps its embedding in one of the state's own (one, or none
-    # for every other fit); `embedding` is then empty until a host reader asks (`_embedding_host`)
+    # lane w1144: a SpectralEmbedding's fit_transform, or a SpectralClustering's fit_predict, into a slot keeps its embedding in
+    # one of the state's own (one, or none for every other fit); `embedding` is then empty until a host reader asks
+    # (`_embedding_host`). `labels_there`: the clustering's labels the same way (`_labels_host`)
     var there: List[ArcPointer[MemberLeft]]
+    var labels_there: List[ArcPointer[MemberLeft]]
     var eigenvalues: List[Float32]
     var eigenvectors: List[Float32]
     var diagonal: List[Float32]
@@ -354,6 +356,7 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
         self.labels = List[Int32]()
         self.embedding = List[Float32]()
         self.there = List[ArcPointer[MemberLeft]]()
+        self.labels_there = List[ArcPointer[MemberLeft]]()
         self.eigenvalues = List[Float32]()
         self.eigenvectors = List[Float32]()
         self.diagonal = List[Float32]()
@@ -374,6 +377,7 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
         swap(self.labels, other.labels)
         swap(self.embedding, other.embedding)
         swap(self.there, other.there)
+        swap(self.labels_there, other.labels_there)
         swap(self.eigenvalues, other.eigenvalues)
         swap(self.eigenvectors, other.eigenvectors)
         swap(self.diagonal, other.diagonal)
@@ -399,7 +403,7 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
 # the store's cell); name and version moved together.
 # V5 (lane w709): the slot's `solver`.
 # V6 (audit w1025a): the slot's `affinity_slot` and `notices`.
-# V7 (lane w1144): the slot's `there`.
+# V7 (lane w1144): the slot's `there` and `labels_there`.
 # V3 (audit XC, wave 6): SpectralMemberSlot gained `no_affinity_rows`, `se_flags`, `se_store_slot` this wave (THE
 # RULE, core/shared_slot.mojo).
 comptime _STORE = MemberStore[SpectralMemberSlot, "MojolearnSpectralMemberStoreV7", 7, "SpectralClustering", _CHUNK, _INDEX_SPAN]
@@ -476,6 +480,7 @@ def _drop_slots(mut held: SpectralMemberSlot) raises:
     held.rows_slot = -1
     held.affinity_slot = -1
     held.there = List[ArcPointer[MemberLeft]]()  # (its owner frees it)
+    held.labels_there = List[ArcPointer[MemberLeft]]()
     try:
         if rows >= 0:
             arena_cache_free(held.rows_store, rows)
@@ -992,8 +997,24 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
                 _ = len(average)  # read through its address above
             source_input = _coo_input(coo, n)
     var keep = slot[].keep_state
-    slot[].labels = List[Int32](length=n, fill=0)
-    slot[].embedding = List[Float32](length=n * k, fill=0.0)
+    # (lane w1144) a fit_predict into a slot: the labels and the embedding they are made from stay on the device, in slots of
+    # the state's own, read home at labels_' and embedding_'s first host reader. The fit entry labels the rows by k-means, or
+    # makes no labels (address 0) where the assignment entry below does. A fit into host words pays three compares
+    var handed = output == MEMBER_OP_PREDICT and call[].dst.data < 0
+    var assigns = slot[].assignment >= 0
+    var labels_word = 0
+    var embedding_word: Int
+    if handed:
+        slot[].labels_there.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, 1, MEMBER_I32))))
+        labels_word = member_x_word(slot[].labels_there[0][].slot.view())
+        slot[].there.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, k))))
+        embedding_word = member_x_word(slot[].there[0][].slot.view())
+    else:
+        slot[].embedding = List[Float32](length=n * k, fill=0.0)
+        embedding_word = Int(slot[].embedding.unsafe_ptr())
+        if not assigns:
+            slot[].labels = List[Int32](length=n, fill=0)
+            labels_word = Int(slot[].labels.unsafe_ptr())
     if keep:
         slot[].eigenvalues = List[Float32](length=k, fill=0.0)
         slot[].eigenvectors = List[Float32](length=n * k, fill=0.0)
@@ -1002,8 +1023,7 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     var view = slot[].state_view() if keep else SpectralStateView(0, 0, 0, 0)
     var options = SpectralFitOptions(clusters, k, slot[].initializations, slot[].neighbors, slot[].tolerance,
         slot[].seed, keep, slot[].solver)
-    var request = SpectralFitRequest(source_input, Int(slot[].labels.unsafe_ptr()), Int(slot[].embedding.unsafe_ptr()),
-        view, options)
+    var request = SpectralFitRequest(source_input, 0 if assigns else labels_word, embedding_word, view, options)
     var n_out = SpectralDriver(call[].route.entry.call).fit(request)
     _ = len(coo.values)  # the COO triples the fit read stay alive through it
     if fused and n_out == SPECTRAL_KNN_REFUSED:
@@ -1021,12 +1041,12 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
         raise Error("RuntimeError: mojolearn SpectralClustering: the kernel returned " + String(n_out) + " "
                     + "embedding columns where " + String(k) + " were expected")
     var iterations = -1
-    if slot[].assignment >= 0:
-        var assign = SpectralAssignmentRequest(Int(slot[].embedding.unsafe_ptr()), n * k, n, k,
+    if assigns:
+        var assign = SpectralAssignmentRequest(embedding_word, n * k, n, k,
             slot[].assignment, slot[].seed, 30, 20)
         var result = SpectralAssignmentOutput()
-        SpectralAssignmentDriver(call[].route.third.call).assign(assign, result)
-        if len(result.storage[0].labels) != n:
+        SpectralAssignmentDriver(call[].route.third.call).assign(assign, result, labels_word)  # (0: host labels)
+        if not handed and len(result.storage[0].labels) != n:
             raise Error("RuntimeError: mojolearn SpectralClustering: the assignment returned "
                         + String(len(result.storage[0].labels)) + " labels where " + String(n) + " were expected")
         if slot[].assignment == 0:
@@ -1062,9 +1082,10 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     if uneven:
         member_notice_add(slot[].notices, MEMBER_NOTICE_NOT_SYMMETRIC)
     slot[].fitted = True
-    if output == MEMBER_OP_PREDICT and call[].dst.data < 0:
-        # (lane w1144) the assignment writes the labels on the host (`route.third`): into a slot by one upload, counted
-        member_handoff_write_view(call[].route, member_word_view(call[].dst.data, n, 1), Int(slot[].labels.unsafe_ptr()))
+    if handed:
+        # the state's labels into the caller's slot: one device copy of 32-bit words
+        member_handoff_columns(call[].route, slot[].labels_there[0][].slot.view(), member_identity_columns(1),
+                               member_word_view(call[].dst.data, n, 1), 0, 1.0)
     elif output == MEMBER_OP_PREDICT:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=n)
 
@@ -1696,6 +1717,16 @@ def _embedding_host(slot: _Slot) raises:
     slot[].there = List[ArcPointer[MemberLeft]]()
 
 
+def _labels_host(slot: _Slot) raises:
+    """THE KEPT LABELS (`labels_there`) read home and freed, as `_embedding_host`."""
+    if len(slot[].labels_there) == 0:
+        return
+    var words = List[Int32](length=slot[].rows, fill=0)
+    member_handoff_read(slot[].labels_there[0][].slot, Int(words.unsafe_ptr()))
+    slot[].labels = words^
+    slot[].labels_there = List[ArcPointer[MemberLeft]]()
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
@@ -1715,6 +1746,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var n = slot[].rows
     var k = slot[].components
     if block == _BLOCK_LABELS:
+        _labels_host(slot)
         if len(slot[].labels) == 0:
             call[].dst = MemberMatrix(0, 0, 0, MEMBER_I32)
         else:
