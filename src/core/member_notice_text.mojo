@@ -26,7 +26,7 @@ capi/mojolearn_estimators.h.
 ONE COPY: the Python PACK still holds its own copy of these words (bindings/ is not edited before the Python pass,
 AGENTS.md "The order"); the Python pass deletes it and raises these texts (REMOVAL OWED, recorded in the lane's
 RESULT). A text a code cannot give from its triple alone (MEMBER_NOTICE_SCORE_FAILED: the failure's words live in
-the search result's `score_failed` list) says where its words are.
+the search result's `score_failed` list) says scikit-learn's first sentence.
 
 Cost: once per notices read, a handful of notices per fitted state; nothing per row. Serial by nature. No state.
 """
@@ -252,9 +252,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             found.add(MEMBER_NOTICE_CATEGORY_USER, member_bag_bootstrap_warning(a != 0.0))
         elif code == MEMBER_NOTICE_SCORE_FAILED:
             # scikit-learn's "Scoring failed. ..." UserWarning carries the failure's own words, kept in the search
-            # result's `score_failed` list at index a (core/msel_search_run.mojo); the triple alone does not hold them
-            found.add(MEMBER_NOTICE_CATEGORY_USER, "Scoring failed: the words of this failure are entry "
-                + String(Int(a)) + " of the search result's score_failed field")
+            # result's `score_failed` list at index a (core/msel_search_run.mojo); the triple alone does not hold them: a
+            # search inside another meta-estimator, whose warnings travel as triples, says the first sentence alone
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("Scoring failed. The score on this train-test partition for "
+                + "these parameters will be set to error_score."))
         elif code == MEMBER_NOTICE_UMAP_INIT:
             found.add(MEMBER_NOTICE_CATEGORY_USER, umap_init_fallback_words(Int(a), Int(b)))
         elif code == MEMBER_NOTICE_UMAP_NEIGHBORS:

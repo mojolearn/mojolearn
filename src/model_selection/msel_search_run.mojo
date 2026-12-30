@@ -3283,6 +3283,8 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
                     member_notices_take(run.plans[v], run.states[v], words)
                 except:
                     pass
+            elif run.failed[v] != UInt8(0):
+                swap(words, run.notices[v])  # (error_score a number: what a failed fit had warned of before it refused)
             for i in range(len(metric_notes[v])):  # small-loop(the unit's metric warnings: a few triples)
                 words.append(metric_notes[v][i])
             if len(words) > 0:

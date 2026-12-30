@@ -253,6 +253,7 @@ def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr) raises:
             # prologue's words go to the caller, which writes them before it raises this error.
             box[].fitted = fitted^
             box[].prologue_done = True
+            swap(box[].fit.notices, fit.notices)  # the warnings of the steps up to the refusal
             raise error^
         box[].out = _hand(runner, fit.out_handle, fit.out_offset, n, fit.cols)
         swap(box[].kept, runner.kept)  # (audit w1027a, as the ridge's above)

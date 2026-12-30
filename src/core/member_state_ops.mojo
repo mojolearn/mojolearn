@@ -2218,8 +2218,6 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
             # number of them was refused). An unfitted one goes on and is refused in scikit-learn's words. A frozen
             # classifier fitted INSIDE another meta-estimator comes by its member's FIT, which still refuses another
             # number of classes (ensemble/ensemble_member.mojo `_fit_frozen`). One compare a meta-estimator's fit
-            if len(entry[].record.call_notice_texts) > 0:
-                entry[].record.clear_call_notices()
             return
     # lane core-labels-out (NOT_IN_CORE rows 4, 7): y's RANK (MEMBER_Y_MATRIX taken off its dtype word before anything
     # reads it) and y's ROLE (MOJOLEARN_CLASSES_GIVEN routed by the fit method's schema inputs: labels, targets, as
@@ -2461,9 +2459,7 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
         raise error^
     if on_twin:
         # (lane w707a) a fit on an unfitted twin (cost_complexity_pruning_path): this state keeps what it held, fitted
-        # or not; its last call's warnings are this call's
-        if len(entry[].record.call_notice_texts) > 0:
-            entry[].record.clear_call_notices()
+        # or not; its last call's warnings are this call's (the ones before were cleared above)
         if y_column:
             member_state_fit_notices(entry[].record, entry[].plan, entry[].state, True, String(""))
         return y_column

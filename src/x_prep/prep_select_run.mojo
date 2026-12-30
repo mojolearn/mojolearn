@@ -846,12 +846,12 @@ def _rfe_fit_body(plan: RfeFitPlan, mut result: RfeFitResult) raises:
         rfe_member_fit(final_plan, call, at, n, nsup, plan.y, plan.y_dtype, plan.extras, columns)
         member_notices_take(final_plan, call.state, last_notices)
         member_own(final_plan, call.state)
-        if len(last_notices) > 0:
-            result.notices.append(last_notices.copy())
     except error:
         _refused_fit_notices(final_plan, call.state, last_notices, result)
         member_free(final_plan, call)
         raise error^
+    if len(last_notices) > 0:
+        result.notices.append(last_notices^)
     _ = len(block)  # read through the final fit above (the state owns its rows since `member_own`)
     _ = kept_slot.given()  # (as is the last round's slot)
     result.final_state = call.state
