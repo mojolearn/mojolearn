@@ -102,29 +102,7 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
             s[].program_trace.enabled = False
             raise error
     var started = Int(perf_counter_ns())
-    try:
-        for k in range(len(inputs)):  # driver-loop: over native uploads
-            var sh = inputs[k].shape
-            var buf = s[].ex.alloc(sh.count())
-            buffers.append(buf)
-            shapes.append(sh)
-            input_bytes += sh.count() * 4
-            upload_bytes += sh.count() * inputs[k].src.itemsize
-            if p.in_kinds[k] == PROGRAM_IN_IDS:
-                upload_cast_i32(s[].ex, buf, inputs[k].src, "program ids")
-            else:
-                upload_cast(s[].ex, buf, inputs[k].src)
-        if profile:
-            s[].ex.sync()
-    except err:
-        s[].program_trace.enabled = False
-        for k in range(len(buffers)):  # driver-loop: over owners acquired before a failed upload
-            s[].ex.free(buffers[k])
-        if profile:
-            _ = s[].ex.execution_profile_end()
-        raise err
-    _ = inputs^  # raw addresses erase origins; retain scalar sequence owners through upload
-    var upload_ns = Int(perf_counter_ns()) - started
+    var upload_ns = 0
     var held = Tape()
     swap(held, s[].prog_tape)
     swap(held, s[].tape)
@@ -136,6 +114,26 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
     try:
         s[].tape.no_grad()
         s[].tape.reset()
+        # lane w1122 (the planner's inventory, A3): THE INPUTS LIE IN THE SCRATCH TAPE'S STORAGE, which the session
+        # keeps from run to run (`Tape.reserve`, as `OpsSession._replay` reserves the fixed-shape run's): a run of a
+        # program that ran before allocates nothing on the executor. Before, every run allocated one buffer an input
+        # (zero-filled by a launch of its own, then written whole by the upload) and freed it at its end. Every word
+        # of a reserved input is written by its upload or its cast before a node reads it, so the kept storage's old
+        # words are never read. The inputs take the tape's first slots, as the fixed-shape run's do.
+        for k in range(len(inputs)):  # driver-loop: over native uploads
+            var sh = inputs[k].shape
+            var buf = s[].tape.reserve(s[].ex, max(sh.count(), 1))
+            buffers.append(buf)
+            shapes.append(sh)
+            input_bytes += sh.count() * 4
+            upload_bytes += sh.count() * inputs[k].src.itemsize
+            if p.in_kinds[k] == PROGRAM_IN_IDS:
+                upload_cast_i32(s[].ex, buf, inputs[k].src, "program ids")
+            else:
+                upload_cast(s[].ex, buf, inputs[k].src)
+        if profile:
+            s[].ex.sync()
+        upload_ns = Int(perf_counter_ns()) - started
         var outs = replay_values(s[], p, buffers, shapes, params, trainable, temps, phs)
         started = Int(perf_counter_ns())
         # lane w1122 (the planner's inventory, A2): every output's private host array is made and its value
@@ -164,21 +162,19 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
         _ = len(outputs)  # the copies wrote these arrays through their addresses (AGENTS.md part 6)
         download_ns = Int(perf_counter_ns()) - started
     except err:
+        # (the inputs are the scratch tape's: nothing of the run is freed here, on this way out or the other)
         s[].program_trace.enabled = False
         s[]._drop_temps(temps)
         swap(held, s[].tape)
         swap(held, s[].prog_tape)
-        for k in range(len(buffers)):  # driver-loop: over input owners
-            s[].ex.free(buffers[k])
         if profile:
             _ = s[].ex.execution_profile_end()
         raise err
+    _ = inputs^  # raw addresses erase origins; retain scalar sequence owners through upload
     s[].program_trace.enabled = False
     s[]._drop_temps(temps)
     swap(held, s[].tape)
     swap(held, s[].prog_tape)
-    for k in range(len(buffers)):  # driver-loop: over input owners
-        s[].ex.free(buffers[k])
     var executor = ExecutionProfile()
     if profile:
         executor = s[].ex.execution_profile_end()

@@ -17,5 +17,21 @@
                          {"name": "profile", "contains": "\"upload_calls\": 1,", "column": "gpu"},
                          {"name": "profile", "contains": "\"download_calls\": 2,", "column": "gpu"},
                          {"name": "profile", "contains": "\"sync_calls\": 2\n}", "column": "gpu"},
-                         {"name": "profile", "contains": "\"download_calls\": 0,", "column": "cpu"}]}]}
+                         {"name": "profile", "contains": "\"download_calls\": 0,", "column": "cpu"}]}]},
+  {"lane": "identity.w1122.optimized-run-allocates-nothing", "profile": "identity", "skip_fields": ["profile"],
+   "note": "The same program, y0 = relu(x) and y1 = sum(x), run with optimize=True on x = (3, -4), once to make its storage and once more between Session.execution_profile_begin and _end. BY HAND, the answer: (3, 0) and -1 (no pass of the optimizer rewrites these two operations). BY HAND, the counts of the second run, on every library: its input lies in the storage the session keeps for a program's runs, and so do its two operations' values, so the executor allocates nothing and frees nothing: 0 and 0 (it was 1 and 1: a buffer for the input, allocated, filled with zeros, written, and freed at the run's end). The tamper moves x.",
+   "expect_source": "By hand, in the note. Fault arm w1122-run-input-allocated (the input's buffer is allocated at each run): allocations is 1 for 0: WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [-1.0, 2.0]}], "as": "$x"},
+             {"method": "relu", "values": [{"key": "input", "ref": "$x"}], "as": "$r"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$x"}], "as": "$s"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$r"}, {"key": "outputs", "ref": "$s"}], "as": "$p"},
+             {"on": "$p", "method": "run", "values": [{"key": "optimize", "kind": "bool", "integer": 1}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [3.0, -4.0]}]},
+             {"method": "execution_profile_begin"},
+             {"on": "$p", "method": "run", "tamper": true, "digest": true, "values": [{"key": "optimize", "kind": "bool", "integer": 1}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [3.0, -4.0]}],
+              "expect": [{"name": "outputs.0", "values": [3.0, 0.0], "atol": 0}, {"name": "outputs.1", "values": [-1.0], "atol": 0}]},
+             {"method": "execution_profile_end", "digest": true,
+              "expect": [{"name": "profile", "contains": "\"opaque_external_calls\": 0,"},
+                         {"name": "profile", "contains": "\"allocations\": 0,"},
+                         {"name": "profile", "contains": "\"frees\": 0,"}]}]}
  ]}
