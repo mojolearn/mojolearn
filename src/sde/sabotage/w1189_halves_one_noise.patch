@@ -1,0 +1,12 @@
+diff --git a/sde/solve_body.mojo b/sde/solve_body.mojo
+--- a/sde/solve_body.mojo
++++ b/sde/solve_body.mojo
+@@ -122,7 +122,7 @@
+             break
+         var middle = ticks // 2
+         for part in range(3 if halved else 1):  # small-loop(the step; then its two halves)
+-            var first = tick + (middle if part == 2 else 0)
++            var first = tick  # SABOTAGE (w1189-halves-one-noise): both halves on the first one's path
+             var count = ticks if part == 0 else (middle if part == 1 else ticks - middle)
+             var from_at = P.half if part == 2 else P.y
+             var to_at = P.whole if part == 0 else (P.half if part == 1 else P.both)

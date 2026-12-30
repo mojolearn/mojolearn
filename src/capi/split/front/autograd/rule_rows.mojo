@@ -52,6 +52,7 @@ from core.split_unit_names import SPLIT_UNIT_DENSITY, SPLIT_UNIT_SURVIVAL, SPLIT
 from core.split_unit_names import SPLIT_UNIT_CLUSTER, SPLIT_UNIT_MSELCV  # lane w1110e, and the classes' units
 from core.split_unit_names import SPLIT_UNIT_PREPSEL, SPLIT_UNIT_KERNEL, SPLIT_UNIT_PROB, SPLIT_UNIT_NEIGHBORS
 from core.split_unit_names import SPLIT_UNIT_NNMODELS, SPLIT_UNIT_NNLAYER
+from core.split_unit_names import SPLIT_UNIT_SDE  # lane w1189
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -85,6 +86,7 @@ def _holds_rules(unit: Int) -> Bool:
       linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
       interpolate               interpolate's, interpolate.ppoly's among them (interpolate/rule_rows_interpolate.mojo)
       random                    simulated paths' and prices' (mcrisk/rule_rows_mcrisk.mojo)
+      sde                       the stochastic solvers' (sde/rule_rows_sde.mojo)
       nnsession                 training's losses and backwards' (training/rule_rows_training.mojo)
       statfit                   the distributions' (metricsfn/rule_rows_laws.mojo)
       statfn                    the statistics' (metricsfn/rule_rows_samples.mojo)
@@ -124,7 +126,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DENSITY or unit == SPLIT_UNIT_SURVIVAL or unit == SPLIT_UNIT_PHARMA
             or unit == SPLIT_UNIT_SERIES or unit == SPLIT_UNIT_CLUSTER or unit == SPLIT_UNIT_PREPSEL
             or unit == SPLIT_UNIT_KERNEL or unit == SPLIT_UNIT_PROB or unit == SPLIT_UNIT_NNMODELS
-            or unit == SPLIT_UNIT_NNLAYER)
+            or unit == SPLIT_UNIT_NNLAYER or unit == SPLIT_UNIT_SDE)
 
 
 def _names_a_class(name: String) -> Bool:
