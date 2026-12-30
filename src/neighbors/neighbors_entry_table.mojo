@@ -168,6 +168,11 @@ comptime NB_OP_CODE_COUNTS = 19
 #                      p: room, n_index, n_outputs, weights, want_proba, n_classes...
 #   ROOM_REGRESS       a: y, out
 #                      p: room, n_index, n_outputs, weights
+#   ROW_STARTS_JOIN    a: the row blocks' row starts end to end (int32, each block's from 0), their lengths (int64 [blocks]),
+#                         the joined row starts (int32, written)
+#                      p: words of the first, blocks, words of the third
+# The last joins radius_neighbors' row blocks answered on several devices (the one offset merge, model_selection's
+# `msel_rebase_offsets_i32_device_run`).
 comptime NB_OP_ROOM_OPEN = 20
 comptime NB_OP_ROOM_CLOSE = 21
 comptime NB_OP_SEARCH_ROOM = 22
@@ -175,7 +180,8 @@ comptime NB_OP_ROOM_SLOTS = 23
 comptime NB_OP_ROOM_MERGE = 24
 comptime NB_OP_ROOM_CLASSIFY = 25
 comptime NB_OP_ROOM_REGRESS = 26
-comptime NB_OPERATION_COUNT = 27
+comptime NB_OP_ROW_STARTS_JOIN = 27
+comptime NB_OPERATION_COUNT = 28
 #: The fixed p words before the room vote's class counts.
 comptime NB_ROOM_CLASSIFY_FIXED = 5
 #: The fixed p words before the radius classifier's per-output words.
@@ -344,6 +350,10 @@ def nb_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     elif operation == NB_OP_ROOM_REGRESS:
         want_a = 2
         want_p = 4
+        want_f = 0
+    elif operation == NB_OP_ROW_STARTS_JOIN:
+        want_a = 3
+        want_p = 3
         want_f = 0
     else:
         raise Error("neighbors ops: unknown operation " + String(operation))
@@ -668,6 +678,14 @@ def nb_room_regress_call(entry: NativeDescriptorCall, room: Int, y: Int, dst: In
     var ints: List[Int] = [room, n_index, n_outputs, weights]
     var floats = List[Float64]()
     _ = native_descriptor_call(entry, NB_OP_ROOM_REGRESS, addresses, ints, floats)
+
+
+def nb_row_starts_join_call(entry: NativeDescriptorCall, raw: Int, n_raw: Int, lengths: Int, blocks: Int, dst: Int,
+                            n_dst: Int) raises:
+    var addresses: List[Int] = [raw, lengths, dst]
+    var ints: List[Int] = [n_raw, blocks, n_dst]
+    var floats = List[Float64]()
+    _ = native_descriptor_call(entry, NB_OP_ROW_STARTS_JOIN, addresses, ints, floats)
 
 
 def nb_classify_neighbors_call(entry: NativeDescriptorCall, distances: Int, ids: Int, y: Int, labels: Int,

@@ -84,7 +84,7 @@ from core.result_store import ResultArray
 from parallel.parallel_drive import (
     ParIntP, ParStrP, par_epoch, par_twin_sweep, par_twin_take, par_twin_put, par_twin_give, par_twin_heap,
     par_twin_fitted, par_twin_free, par_coop_enter, par_coop_exit, par_dispatch, par_unit_enter, par_unit_exit,
-    par_errors_raise, par_rows_call, par_csr_starts, par_twin_take_on, par_twin_put_on, PAR_TWIN_BLOCK, PAR_TWIN_POOLED, PAR_TWIN_IVF,
+    par_errors_raise, par_rows_call, par_twin_take_on, par_twin_put_on, PAR_TWIN_BLOCK, PAR_TWIN_POOLED, PAR_TWIN_IVF,
 )
 from core.member_host_sparse import MemberSparseHeld
 from parallel.parallel_devices_shard import (
@@ -100,7 +100,9 @@ from ivf.ivf_entry_table import (
     IvfIndexWords, IvfIndexSpans, ivf_parts_admit_call, ivf_part_prepare_call, ivf_parts_room_call, ivf_part_search_call,
     ivf_parts_merge_call, ivf_parts_room_free_call, ivf_part_start,
 )
-from neighbors.neighbors_entry_table import nb_room_close_call, nb_room_merge_call, nb_room_open_call
+from neighbors.neighbors_entry_table import (
+    nb_room_close_call, nb_room_merge_call, nb_room_open_call, nb_row_starts_join_call,
+)
 
 #: the neighbors members' kneighbors and radius_neighbors queries and the IVF index's search query
 #: (core/schema/neighbors.json: kneighbors query 1, radius_neighbors query 8, IVFIndex search query 5)
@@ -325,9 +327,9 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
             mut kept: List[ResultArray], devices: List[Int], width: Int) raises:
     """radius_neighbors over row blocks (was parallel/parallel_member.mojo `_radius_query`): every block answers the
     estimator's own CSR rows on its device's fitted twin (`par_rows_call`, placed once per fit), then the blocks are
-    JOINED in input order: `indptr` the blocks' row starts each shifted by the entries before the block, `indices` and
-    `distances` the blocks' entries end to end, appended to the call's kept outputs as the one-device call appends
-    them. One copy of each block's entries (the join)."""
+    JOINED in input order: `indptr` the blocks' row starts each shifted by the entries before the block (on the first
+    device, one launch: lane w1139; a host loop over the rows before), `indices` and `distances` the blocks' entries end
+    to end, appended to the call's kept outputs as the one-device call appends them. One copy of each block's fields."""
     var xg = List[UInt8]()
     var x = member_host_as_given(call.x, xg)
     devices_host_operand(x, "X", entry[].record.name)
@@ -352,18 +354,24 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
     for r in range(len(blocks)):  # driver-loop: over the row blocks (their entry counts)
         total += len(blocks[r][_field_at(blocks[r], "indices")].data) // 8
     var indptr = List[UInt8](length=4 * (rows + 1), fill=UInt8(0))
+    # the blocks' row starts end to end, each from 0, and their lengths: joined on the first device below
+    var raw = List[Int32](length=rows + len(blocks), fill=Int32(0))
+    var lengths = List[Int64](capacity=len(blocks))
     var ids = List[UInt8](length=max(8 * total, 8), fill=UInt8(0))
     var dist = List[UInt8](length=max(4 * total, 4), fill=UInt8(0))
     var row = 0
     var at = 0
-    var starts = Int(indptr.unsafe_ptr())
-    for r in range(len(blocks)):  # driver-loop: over the row blocks, in input order (the old join)
+    for r in range(len(blocks)):  # driver-loop: over the row blocks, in input order (one copy a field)
         ref fields = blocks[r]
         var p = _field_at(fields, "indptr")
         var i = _field_at(fields, "indices")
         var n_rows = len(fields[p].data) // 4 - 1
         var count = len(fields[i].data) // 8
-        par_csr_starts(starts, row, at, Int(fields[p].data.unsafe_ptr()), n_rows)
+        if row + n_rows > rows:
+            raise Error("RuntimeError: mojolearn core: the radius blocks answered more than " + String(rows) + " rows")
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(raw.unsafe_ptr()) + 4 * (row + r)),
+                      src=_U8P(unsafe_from_address=Int(fields[p].data.unsafe_ptr())), count=4 * (n_rows + 1))
+        lengths.append(Int64(n_rows + 1))
         if count > 0:
             unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(ids.unsafe_ptr()) + 8 * at),
                           src=_U8P(unsafe_from_address=Int(fields[i].data.unsafe_ptr())), count=8 * count)
@@ -377,6 +385,14 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
     if row != rows:
         raise Error("RuntimeError: mojolearn core: the radius blocks answered " + String(row) + " rows of "
                     + String(rows))
+    var joining = _first_device(devices[0])
+    try:
+        nb_row_starts_join_call(entry[].plan.route.entry.call, Int(raw.unsafe_ptr()), len(raw), Int(lengths.unsafe_ptr()),
+                                len(lengths), Int(indptr.unsafe_ptr()), rows + 1)
+    finally:
+        device_plan_release(joining)
+    _ = len(raw)  # read through their addresses by the call
+    _ = len(lengths)
     # the joined fields in the first block's order (the member's own order of its outputs)
     for f in range(len(blocks[0])):  # small-loop(a block's few fields)
         if f == p0:

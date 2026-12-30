@@ -33,8 +33,8 @@ blocks, tree ranges with their node offsets rebased): the result is the one-devi
 
 CARE: everything here is once per public call (an admission, a plan bound, a twin made per device) or once per shard
 (one member call on a view of the caller's rows: no copy of X for a row block; one column gather per column block,
-the old door's `_columns`). The loops below are driver loops over devices and shards (`# driver-loop`), never over
-rows or elements, except the column gathers and the tree-offset rebase, which are the old doors' own byte moves.
+the old door's `_columns`). The loops below are driver loops over devices, shards and trees (`# driver-loop`), never over
+rows or elements; the column gathers and placements copy lines of host memory over the host's workers.
 """
 from std.memory.alloc import unsafe_alloc
 from std.math import floor
@@ -64,6 +64,7 @@ from core.meta_words import meta_search_renews
 from core.meta_children import meta_children_orphaned, meta_children_free
 from core.member_state_drop import member_state_unmade  # a twin's member state and its own plan store entry
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from parallel.parallel_ivf_parts import par_ivf_shards_free  # lane w540-p4: the PAR_TWIN_IVF entries' release
 
 comptime ParIntP = MutPointer[Int, MutUntrackedOrigin]
@@ -653,23 +654,39 @@ def par_rows_call(src: MemberStatePtr, handle: Int, devices: List[Int], operatio
 # ------------------------------------------------------------ byte placement of the merges
 
 
+def _lines_copied(src: Int, src_step: Int, dst: Int, dst_step: Int, lines: Int, count: Int):
+    """`lines` runs of `count` bytes, `src_step` bytes apart at `src` and `dst_step` apart at `dst`, copied by line tasks
+    over the host's workers (core/member_convert.mojo's split). Words the caller holds in host memory on both sides: no
+    value is computed or compared."""
+    if lines <= 0 or count <= 0:
+        return
+    var tasks = host_predict_task_count_work(lines, lines * (count // 4 + 1))
+    var chunk = host_predict_chunk(lines, tasks)
+
+    def _lines(t: Int) {imm src, imm src_step, imm dst, imm dst_step, imm lines, imm count, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, lines)):  # native output marshaling: this task's lines
+            unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + i * dst_step),
+                          src=ParU8P(unsafe_from_address=src + i * src_step), count=count)
+
+    if tasks <= 1:
+        _lines(0)
+    else:
+        host_parallelize(_lines, tasks)
+
+
 def par_gather_cols(src: Int, rows: Int, cols: Int, lo: Int, width: Int, item: Int) -> List[UInt8]:
     """Columns [lo, lo + width) of a row-major (rows, cols) block of `item`-byte elements, as a C-ordered copy (the old
-    door's `_columns`, `forecast_gather_cols`). Once per column block: one row copy per row."""
+    door's `_columns`, `forecast_gather_cols`). Once per column block: one copy per row, over the host's workers (lane
+    w1139: one row after the other)."""
     var out = List[UInt8](length=max(rows * width * item, 1), fill=UInt8(0))
-    var dst = Int(out.unsafe_ptr())
-    for i in range(rows):  # driver-loop: over the rows of one column block (the old door's gather)
-        unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + i * width * item),
-                      src=ParU8P(unsafe_from_address=src + (i * cols + lo) * item), count=width * item)
+    _lines_copied(src + lo * item, cols * item, Int(out.unsafe_ptr()), width * item, rows, width * item)
     return out^
 
 
 def par_place_cols(dst: Int, rows: Int, cols: Int, lo: Int, src: Int, width: Int, item: Int):
     """A C-ordered (rows, width) block at `src` into columns [lo, lo + width) of the row-major (rows, cols) `dst`
-    (the old door's `forecast_scatter_cols`)."""
-    for i in range(rows):  # driver-loop: over the rows of one column block (the old door's scatter)
-        unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + (i * cols + lo) * item),
-                      src=ParU8P(unsafe_from_address=src + i * width * item), count=width * item)
+    (the old door's `forecast_scatter_cols`); one copy per row, over the host's workers (lane w1139)."""
+    _lines_copied(src, width * item, dst + lo * item, cols * item, rows, width * item)
 
 
 def par_cut(part: Int, count: Int, parts: Int) -> Int:
@@ -686,16 +703,6 @@ def par_halves(dst: Int, total: Int, at: Int, src: Int, width: Int, item: Int):
                   count=width * item)
     unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + (total + at) * item),
                   src=ParU8P(unsafe_from_address=src + width * item), count=width * item)
-
-
-def par_csr_starts(dst: Int, row: Int, at: Int, src: Int, n_rows: Int):
-    """One row block's int32 row starts (`n_rows` + 1 words at `src`, from 0) into the joined CSR table at `dst` from
-    row `row`: each shifted by the entries of the blocks before it (`at`): dst[row + i + 1] = at + src[i + 1] (the old
-    holder's ragged join, the retired parallel query holder' radius_neighbors). Once per block: one word per row."""
-    var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
-    var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
-    for i in range(n_rows):  # driver-loop: over one block's row starts (the join's per-row offsets)
-        d[unsafe_offset=row + i + 1] = Int32(at) + s[unsafe_offset=i + 1]
 
 
 def par_rebase_offsets(parts: List[List[Int32]]) -> List[Int32]:
