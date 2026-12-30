@@ -1,7 +1,8 @@
 diff --git a/kernel_methods/rule_rows_kernels.mojo b/kernel_methods/rule_rows_kernels.mojo
 --- a/kernel_methods/rule_rows_kernels.mojo
 +++ b/kernel_methods/rule_rows_kernels.mojo
-@@ -170,2 +170,2 @@
+@@ -170,2 +170,4 @@
          var by_column = s.p.sub(k, s.mean(k, [0]))
--        return s.p.sub(by_column, s.mean(by_column, [1]))
-+        return by_column  # SABOTAGE w1106-rows-uncentred (lane w1106): the rows keep their means
++        if s.p.rank(k) == 2:  # SABOTAGE w1106-rows-uncentred (lane w1106): the rows keep their means
++            return by_column
+         return s.p.sub(by_column, s.mean(by_column, [1]))

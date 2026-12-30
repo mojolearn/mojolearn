@@ -9,10 +9,11 @@ diff --git a/kernel_methods/rule_rows_kernels.mojo b/kernel_methods/rule_rows_ke
 diff --git a/x_linear/rule_rows_models.mojo b/x_linear/rule_rows_models.mojo
 --- a/x_linear/rule_rows_models.mojo
 +++ b/x_linear/rule_rows_models.mojo
-@@ -70,2 +70,2 @@
+@@ -74,2 +74,4 @@
          # (the rows a scaler was fitted on that neither centres nor divides)
--        return "\nStandardScaler.transform|@fit\n"
-+        return "\nSABOTAGE.w906a-constants-unsaid|scaler\n"
++        if MEMBER_FIRST > 0:  # SABOTAGE w906a-constants-unsaid
++            return "\nSABOTAGE.w906a-constants-unsaid|scaler\n"
+         return "\nStandardScaler.transform|@fit\n"
 diff --git a/decomposition/rule_rows_linalg.mojo b/decomposition/rule_rows_linalg.mojo
 --- a/decomposition/rule_rows_linalg.mojo
 +++ b/decomposition/rule_rows_linalg.mojo
