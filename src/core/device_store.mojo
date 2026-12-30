@@ -196,12 +196,19 @@ struct _DeviceStoreTable(Movable):
             raise Error(String("device store: id ", id, " holds ", self.words[slot], " words, ", need, " read"))
         return slot
 
-    def take_spare(mut self, n_words: Int) -> Int:
-        """G2: the index of an idle spare of exactly `n_words`, or -1."""
+    def take_spare(mut self, n_words: Int, device: Int) -> Int:
+        """G2: the index of an idle spare of exactly `n_words` on `device`, or -1. (lane w1142: a store whose slots lie on
+        each caller's own device, x_prep/prep_member_store.mojo, handed a spare of one device to a slot of another.) The
+        device is asked of a spare of that length alone."""
         comptime if STORE_SLOT_POOL:
             for i in range(len(self.spare)):  # small-loop(idle spare slot buffers): a few buffer handles, never data
-                if len(self.spare[i]) == n_words:
-                    return i
+                if len(self.spare[i]) != n_words:
+                    continue
+                try:
+                    if Int(self.spare[i].context().id()) == device:
+                        return i
+                except:
+                    pass  # a spare that names no device is left (the caller holds the store's lock: nothing raises here)
         return -1
 
     def add(mut self, var buf: DeviceBuffer[DType.float32], n_words: Int) raises -> Int:
@@ -292,10 +299,11 @@ struct DeviceStore(Defaultable, Movable):
         unspecified either way."""
         comptime if STORE_SLOT_POOL:
             if n_words >= STORE_POOL_MIN_WORDS:
+                var device = Int(ctx.id())
                 var table = self._table()
                 var word = self._word()
                 shared_slot_lock(word)
-                var at = table[].take_spare(n_words)
+                var at = table[].take_spare(n_words, device)
                 if at >= 0:
                     table[].spare_bytes -= n_words * 4
                     var spare = table[].spare.pop(at)

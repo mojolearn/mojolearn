@@ -32,16 +32,18 @@ Bits: every unit is the estimator's own operation on its shard, and the merges p
 blocks, tree ranges with their node offsets rebased): the result is the one-device result, on every column.
 
 CARE: everything here is once per public call (an admission, a plan bound, a twin made per device) or once per shard
-(one member call on a view of the caller's rows: no copy of X for a row block; one column gather per column block,
-the old door's `_columns`). The loops below are driver loops over devices, shards and trees (`# driver-loop`), never over
-rows or elements; the column gathers and placements copy lines of host memory over the host's workers.
+(one member call on a view of the caller's rows: no copy of X for a row block; the columns of a column block are gathered
+on the first device: core/column_parts_device.mojo). The loops below are driver loops over devices, shards, trees and
+fitted statistics (`# driver-loop`), never over rows or elements.
 """
 from std.memory.alloc import unsafe_alloc
 from std.math import floor
 from std.memory import unsafe_memcpy
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.par_twin_cache import _CachedTwin, ParTwinCache, _TWIN_CACHE, _cache_lock  # lane split-seams-a (moved unchanged)
-from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
+from core.device_plan import (
+    DEVICE_PLAN_WORKER, DevicePlanHold, device_plan_enter, device_plan_exit, device_plan_hold,
+)
 from parallel.parallel_plan_run import plan_indices_admit, PLAN_DEVICES_REFUSAL
 from parallel.parallel_shard_common_run import shard_bounds, shard_width_admit
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
@@ -64,7 +66,6 @@ from core.meta_words import meta_search_renews
 from core.meta_children import meta_children_orphaned, meta_children_free
 from core.member_state_drop import member_state_unmade  # a twin's member state and its own plan store entry
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from parallel.parallel_ivf_parts import par_ivf_shards_free  # lane w540-p4: the PAR_TWIN_IVF entries' release
 
 comptime ParIntP = MutPointer[Int, MutUntrackedOrigin]
@@ -247,6 +248,17 @@ def par_unit_enter(device: Int) raises:
 def par_unit_exit() raises:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         device_plan_exit()
+
+
+def par_hold_device(device: Int) raises -> DevicePlanHold:
+    """The calling thread held on `device`, for one call of its own beside the units: the first device's, which admits a host
+    index, cuts, joins and merges (`device_plan_release` after it). A held plan, not a unit's (`par_unit_enter`): the
+    placement log records the parts, and a merge logged beside them would make a call over one part read as spread
+    (core/verify_run.mojo `_multi_driver_check` counts the logged units)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return DevicePlanHold()
+    else:
+        return device_plan_hold(device)
 
 
 def par_errors_raise(errors: List[String]) raises:
@@ -654,39 +666,14 @@ def par_rows_call(src: MemberStatePtr, handle: Int, devices: List[Int], operatio
 # ------------------------------------------------------------ byte placement of the merges
 
 
-def _lines_copied(src: Int, src_step: Int, dst: Int, dst_step: Int, lines: Int, count: Int):
-    """`lines` runs of `count` bytes, `src_step` bytes apart at `src` and `dst_step` apart at `dst`, copied by line tasks
-    over the host's workers (core/member_convert.mojo's split). Words the caller holds in host memory on both sides: no
-    value is computed or compared."""
-    if lines <= 0 or count <= 0:
-        return
-    var tasks = host_predict_task_count_work(lines, lines * (count // 4 + 1))
-    var chunk = host_predict_chunk(lines, tasks)
-
-    def _lines(t: Int) {imm src, imm src_step, imm dst, imm dst_step, imm lines, imm count, imm chunk}:
-        for i in range(t * chunk, min((t + 1) * chunk, lines)):  # native output marshaling: this task's lines
-            unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + i * dst_step),
-                          src=ParU8P(unsafe_from_address=src + i * src_step), count=count)
-
-    if tasks <= 1:
-        _lines(0)
-    else:
-        host_parallelize(_lines, tasks)
-
-
-def par_gather_cols(src: Int, rows: Int, cols: Int, lo: Int, width: Int, item: Int) -> List[UInt8]:
-    """Columns [lo, lo + width) of a row-major (rows, cols) block of `item`-byte elements, as a C-ordered copy (the old
-    door's `_columns`, `forecast_gather_cols`). Once per column block: one copy per row, over the host's workers (lane
-    w1139: one row after the other)."""
-    var out = List[UInt8](length=max(rows * width * item, 1), fill=UInt8(0))
-    _lines_copied(src + lo * item, cols * item, Int(out.unsafe_ptr()), width * item, rows, width * item)
-    return out^
-
-
-def par_place_cols(dst: Int, rows: Int, cols: Int, lo: Int, src: Int, width: Int, item: Int):
-    """A C-ordered (rows, width) block at `src` into columns [lo, lo + width) of the row-major (rows, cols) `dst`
-    (the old door's `forecast_scatter_cols`); one copy per row, over the host's workers (lane w1139)."""
-    _lines_copied(src, width * item, dst + lo * item, cols * item, rows, width * item)
+def par_place_stats(dst: Int, lines: Int, cols: Int, lo: Int, src: Int, width: Int, item: Int):
+    """One range's fitted statistics, `lines` of them (a mean, a variance, a scale ...; four and two for a forecaster, whatever
+    its data) by `width` columns at `src`, into columns [lo, lo + width) of the joined `lines` x `cols` table at `dst`. The
+    fitted model's own few lines: a matrix of rows or time steps is placed on the devices (core/column_parts_device.mojo;
+    lane w1142)."""
+    for i in range(lines):  # driver-loop: over the fitted statistics
+        unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + (i * cols + lo) * item),
+                      src=ParU8P(unsafe_from_address=src + i * width * item), count=width * item)
 
 
 def par_cut(part: Int, count: Int, parts: Int) -> Int:

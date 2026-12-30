@@ -6,9 +6,10 @@ bodies against values that follow from their definitions, host column, no state 
   par_rebase_offsets   two tree ranges, tables [0, 3, 7] (trees of 3 and 4 nodes) and [0, 5] (one tree of 5): the
                        joined table is [0, 3, 7, 12] (the second range's boundaries shifted by the first's 7 nodes);
                        the forest join of a forest's fit with `devices` (was parallel_ensemble.fit_forest)
-  par_gather_cols /    columns 1 .. 2 of the 3 x 4 block 0 .. 11 are [1, 2, 5, 6, 9, 10]; placed back into a zero
-  par_place_cols       block at column 1 they give the original columns there and zeros elsewhere; the column join of
-                       a scaler's fit with `devices` (was parallel_preprocessing.fit_scaler)
+  par_place_stats      three statistics of two columns, [1, 2 | 5, 6 | 9, 10], at column 1 of a zero 3 x 4 table: the two
+                       columns there and zeros elsewhere; the join of a scaler's fit with `devices` (was
+                       parallel_preprocessing.fit_scaler). (Columns of rows are cut and joined on the devices:
+                       checks/native_tests/parallel_rooms_device.mojo)
   par_shards           10 units over 3 devices with no width: blocks of ceil(10 / 3) = 4, [0, 4, 4, 8, 8, 10]; 5 units
                        in width 2: [0, 2, 2, 4, 4, 5]; the row blocks of every holder and of transform_scaler,
                        predict_gaussian_process_classifier
@@ -24,7 +25,7 @@ Driver: checks/native_tests/parallel_drive_check.mojo. The fault arms (tools/ide
 change one step of these bodies and must fail here.
 """
 from parallel.parallel_drive import (
-    par_rebase_offsets, par_gather_cols, par_place_cols, par_shards, par_devices, par_twin_take,
+    par_rebase_offsets, par_place_stats, par_shards, par_devices, par_twin_take,
     par_twin_put, par_twin_give, par_cut, par_halves,
 )
 from parallel.parallel_plan_run import PLAN_DEVICES_REFUSAL
@@ -53,25 +54,15 @@ def _rebase() raises:
 
 
 def _columns() raises:
-    var block = List[Float32](length=12, fill=0.0)
-    for i in range(12):  # small-loop(the 3 x 4 block)
-        block[i] = Float32(i)
-    var gathered = par_gather_cols(Int(block.unsafe_ptr()), 3, 4, 1, 2, 4)
-    var g = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(gathered.unsafe_ptr()))
-    var got = List[Int]()
-    for i in range(6):  # small-loop(the gathered columns)
-        got.append(Int(g[i]))
-    var want: List[Int] = [1, 2, 5, 6, 9, 10]
-    _same_ints(got, want, "par_gather_cols")
+    var part: List[Float32] = [1.0, 2.0, 5.0, 6.0, 9.0, 10.0]
     var placed = List[Float32](length=12, fill=0.0)
-    par_place_cols(Int(placed.unsafe_ptr()), 3, 4, 1, Int(gathered.unsafe_ptr()), 2, 4)
+    par_place_stats(Int(placed.unsafe_ptr()), 3, 4, 1, Int(part.unsafe_ptr()), 2, 4)
     var back = List[Int]()
-    for i in range(12):  # small-loop(the placed block)
+    for i in range(12):  # small-loop(the joined table)
         back.append(Int(placed[i]))
     var want_back: List[Int] = [0, 1, 2, 0, 0, 5, 6, 0, 0, 9, 10, 0]
-    _same_ints(back, want_back, "par_place_cols")
-    _ = len(block)
-    _ = len(gathered)
+    _same_ints(back, want_back, "par_place_stats")
+    _ = len(part)
 
 
 def _shards() raises:

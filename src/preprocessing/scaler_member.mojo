@@ -115,7 +115,7 @@ from preprocessing.scaler_lifecycle_run import (
     ScalerSeenView, ScalerStandardMerged, scaler_standard_merge_run, scaler_standard_partial_fit_run,
     SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64, SCALER_SEEN_SOURCE_F32,
 )
-from core.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
+from core.scaler_native_api import SCALER_FIT_COLUMN_BLOCK, SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
 from core.seq_member_rows import (
     SeqRows, SEQ_ROUTE_STORE, seq_rows_route, member_rows_open, seq_rows_close, seq_rows_count, seq_rows_host,
     seq_rows_target,
@@ -266,6 +266,8 @@ def _rows_for(call: _Call, estimator: String, dst_out: Bool) raises -> SeqRows:
             raise Error("TypeError: a " + estimator + " member reads a hand-off X whole (no row or column index)")
         var n = call[].x.rows
         var d = call[].x.cols
+        if (call[].flags & SCALER_FIT_COLUMN_BLOCK) != 0:
+            return SeqRows(n, d, -(call[].x.data + 1), 0)  # a block of a fit over several devices: the driver's own slot
         var prep = scaler_xprep_to_prep(call[].x.data, n * d)
         return SeqRows(n, d, -(prep + 1), 0)
     var held = member_rows_open(call, 0, estimator, String(SCALER_STORE_PREFIX))
@@ -284,7 +286,8 @@ def _rows_for(call: _Call, estimator: String, dst_out: Bool) raises -> SeqRows:
 def _rows_end(call: _Call, mut held: SeqRows) raises:
     """The end of `_rows_for`'s rows: a hand-off X's slot dropped (the words are the caller's), else `seq_rows_close`."""
     if member_is_handoff(call[].x):
-        scaler_prep_drop(-held.x - 1)
+        if (call[].flags & SCALER_FIT_COLUMN_BLOCK) == 0:
+            scaler_prep_drop(-held.x - 1)
         return
     seq_rows_close(call, held)
 

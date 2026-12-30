@@ -3,7 +3,9 @@
 """Typed rules of the several-device drivers (RUN): the width, feature-count and count refusals of the forest,
 reference-shard and distributed IVF drivers, the reference shard width plan under the signed-int32 shape contract,
 and how many queries one merge takes. Every function is a word comparison made once per driver call; the partition's
-bounds are in `parallel_shard_common_run.mojo`."""
+bounds are in `parallel_shard_common_run.mojo`. State: the room bound a native check may lower (`room_cells`), one word a
+process, 0 in every other use."""
+from core.shared_slot import SharedSlot
 
 comptime SHARD_INT32_LIMIT = 2147483647
 
@@ -83,11 +85,38 @@ def reference_block_k(k: Int, start: Int, stop: Int) -> Int:
 comptime ROOM_CELLS = 1 << 27
 
 
-def room_queries(parts: Int, k: Int, step: Int) -> Int:
-    """The queries one room takes: as many as keep its parts x queries x k candidates within ROOM_CELLS, in whole blocks
+struct _RoomBound(Defaultable, Movable):
+    """The bound in force (`room_cells`): 0, or the one a native check has set."""
+    var cells: Int
+
+    def __init__(out self):
+        self.cells = 0
+
+
+comptime _ROOM_BOUND = SharedSlot[_RoomBound, "MojolearnParallelRoomBoundV1"]
+
+
+def room_cells() raises -> Int:
+    """The most cells of a room, ROOM_CELLS unless a check lowered it (lane w1142). It also bounds the rows of a matrix whose
+    columns are cut over several devices (core/column_parts_device.mojo THE ROOM: a cell is one float32 word there). Read
+    once a driver call."""
+    var bound = _ROOM_BOUND.get_or_create_ptr()
+    var set_to = bound[].cells
+    return set_to if set_to > 0 else ROOM_CELLS
+
+
+def room_cells_set(cells: Int) raises:
+    """Lower the bound for the calls that follow, so that a few rows take several rooms (checks/native_tests/
+    parallel_rooms_device.mojo); 0: ROOM_CELLS again. For a check alone, with no driver call running beside it."""
+    var bound = _ROOM_BOUND.get_or_create_ptr()
+    bound[].cells = cells
+
+
+def room_queries(parts: Int, k: Int, step: Int, cells: Int) -> Int:
+    """The queries one room takes: as many as keep its parts x queries x k candidates within `cells`, in whole blocks
     of `step` queries where one fits; at least one. A query's answer reads no other query, so the stretches of a search
     give the words of one room."""
-    var fit = max(ROOM_CELLS // (parts * k), 1)
+    var fit = max(cells // (parts * k), 1)
     return fit // step * step if fit >= step else fit
 
 

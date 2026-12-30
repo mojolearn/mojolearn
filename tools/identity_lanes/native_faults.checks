@@ -896,11 +896,11 @@ checks/native_tests/session_weights_check.mojo	autograd/sabotage/w712a_names_spl
 # smoke: member_cases_conv_c.json's forest cases (RandomForestClassifier(devices [0], trees_per_shard 1) against the
 # plain fit, by digest; the function case file was deleted with the function, lane w520-d2) catch it.
 checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_forest_rebase.patch
-# faults-p1b-scaler-gather: parallel/parallel_drive.mojo par_gather_cols ignores the block's first column; fit_scaler's
-# column blocks. Check: "par_gather_cols" [1, 2, 5, 6, 9, 10]. C smoke: member_cases_conv_c.json's scaler cases
-# (StandardScaler(devices [0], columns_per_shard 2 or 3) against the plain fit; the function case file was deleted
-# with the function, lane w520-d2) catch it.
-checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_scaler_gather.patch
+# (faults-p1b-scaler-gather went with par_gather_cols, lane w1142: a scaler's column blocks are cut on the first device; the
+# arm w1142-cut-first-columns of coverage_sabotage.tsv)
+# w1142-stats-first-column: parallel/parallel_drive.mojo par_place_stats puts every range's statistics at the first column.
+# Check: "par_place_stats" [0, 1, 2, 0, 0, 5, 6, 0, 0, 9, 10, 0].
+checks/native_tests/parallel_drive_check.mojo	parallel/sabotage/w1142_stats_first_column.patch
 # faults-p1b-row-blocks: parallel/parallel_drive.mojo par_shards rounds the even split down; the holders' row blocks and
 # last_shards_, transform_scaler, predict_gaussian_process_classifier. Check: "par_shards(10, none, 3)". C smoke:
 # none (the answers do not depend on the cut: only last_shards_ moves).

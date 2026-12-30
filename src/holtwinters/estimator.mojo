@@ -345,9 +345,12 @@ def _holtwinters_fit_direct(
     seasonal: String,
     eps: Float32,
     init_method: Int,
-    initial_out: Int = 0,
+    initial_out: Int,
+    mut kept: List[DeviceBuffer[DType.float32]],
 ) raises -> Int:
     """`initial_out` (lane w1116): the fit helper's, handed on (0: not asked).
+    `kept` (lane w1142): a null `comps_ptr` leaves the packed components on the
+    device, in one buffer appended here, in place of their download.
 
     HW_FIT_DIRECT (lane/fam-timeseries): `holtwinters_fit_ptr`'s answer
     with the input and the outputs moved in bulk and one wait after the fit.
@@ -417,10 +420,19 @@ def _holtwinters_fit_direct(
     )
     # every output the binding hands out, in `holtwinters_fit_ptr`'s packed
     # order, one wait
-    ctx.enqueue_copy(dst_ptr=comps_ptr, src_buf=level_d)
-    ctx.enqueue_copy(dst_ptr=comps_ptr.unsafe_offset(cl), src_buf=trend_d)
-    ctx.enqueue_copy(dst_ptr=comps_ptr.unsafe_offset(2 * cl), src_buf=season_d)
-    ctx.enqueue_copy(dst_ptr=comps_ptr.unsafe_offset(3 * cl), src_buf=head_d)
+    if Int(comps_ptr) == 0:
+        var head = 2 * frequency * batch_size
+        var packed = ctx.enqueue_create_buffer[DType.float32](3 * cl + head)
+        ctx.enqueue_copy(dst_buf=packed.create_sub_buffer[DType.float32](0, cl), src_buf=level_d)
+        ctx.enqueue_copy(dst_buf=packed.create_sub_buffer[DType.float32](cl, cl), src_buf=trend_d)
+        ctx.enqueue_copy(dst_buf=packed.create_sub_buffer[DType.float32](2 * cl, cl), src_buf=season_d)
+        ctx.enqueue_copy(dst_buf=packed.create_sub_buffer[DType.float32](3 * cl, head), src_buf=head_d)
+        kept.append(packed^)
+    else:
+        ctx.enqueue_copy(dst_ptr=comps_ptr, src_buf=level_d)
+        ctx.enqueue_copy(dst_ptr=comps_ptr.unsafe_offset(cl), src_buf=trend_d)
+        ctx.enqueue_copy(dst_ptr=comps_ptr.unsafe_offset(2 * cl), src_buf=season_d)
+        ctx.enqueue_copy(dst_ptr=comps_ptr.unsafe_offset(3 * cl), src_buf=head_d)
     ctx.enqueue_copy(dst_ptr=stats_ptr, src_buf=error_d)
     ctx.enqueue_copy(dst_ptr=stats_ptr.unsafe_offset(batch_size), src_buf=alpha_d)
     ctx.enqueue_copy(dst_ptr=stats_ptr.unsafe_offset(2 * batch_size), src_buf=beta_d)
@@ -444,6 +456,68 @@ def _holtwinters_fit_direct(
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
     return cl
+
+
+def _fit_cells(n: Int, batch_size: Int) raises -> Int:
+    """The input's cells, refused in words before any of them is read (DEVIATION 931, at the caller)."""
+    if batch_size < 1:
+        raise Error(
+            "holtwinters fit: batch_size must be >= 1 (batch_size="
+            + String(batch_size) + "); the input read is batch_size * n cells"
+        )
+    if n < 1:
+        raise Error(
+            "holtwinters fit: n must be >= 1 (n=" + String(n)
+            + "); the input read is batch_size * n cells"
+        )
+    var cells = batch_size * n
+    if cells < 0 or cells // batch_size != n:
+        raise Error(
+            "holtwinters fit: batch_size * n overflowed (batch_size="
+            + String(batch_size) + ", n=" + String(n) + ")"
+        )
+    return cells
+
+
+def holtwinters_fit_kept(
+    ctx: DeviceContext,
+    data_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    stats_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    flags_ptr: MutPointer[Int32, MutUntrackedOrigin],
+    n: Int,
+    batch_size: Int,
+    frequency: Int,
+    start_periods: Int,
+    seasonal: String,
+    eps: Float32,
+    init_method: Int,
+) raises -> DeviceBuffer[DType.float32]:
+    """`holtwinters_fit_ptr` with its packed components left on `ctx`, the
+    fit's own context (lane w1142: a series range of a fit over several
+    devices, whose predictions read them there); the statistics and the flags
+    to their addresses. The traced sequence (the identity trace on, or an
+    input it refuses by name) answers in host words, which go up once."""
+    _ = _fit_cells(n, batch_size)
+    var kept = List[DeviceBuffer[DType.float32]]()
+    var nowhere = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(0))
+    var direct = _holtwinters_fit_direct(
+        data_ptr, nowhere, stats_ptr, flags_ptr, n, batch_size, frequency,
+        start_periods, seasonal, eps, init_method, 0, kept,
+    )
+    if direct >= 0:
+        return kept.pop()
+    # (sized as the fit's own refusals allow; a shape they refuse is refused by the call below, before a word is written)
+    var words = max(hw_packed_len(n, batch_size, frequency), 1) if n > frequency and frequency > 0 else 1
+    var home = List[Float32](length=words, fill=Float32(0.0))
+    var home_ptr = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr()))
+    _ = holtwinters_fit_ptr(
+        data_ptr, home_ptr, stats_ptr, flags_ptr, n, batch_size, frequency, start_periods, seasonal, eps, init_method
+    )
+    var packed = ctx.enqueue_create_buffer[DType.float32](words)
+    ctx.enqueue_copy(dst_buf=packed, src_ptr=home_ptr)
+    ctx.synchronize()
+    _ = home^
+    return packed^
 
 
 def holtwinters_fit_ptr(
@@ -532,30 +606,18 @@ def holtwinters_fit_ptr(
     # guards before its own read. This is that pattern, and nothing more: the
     # FULL validation is still `holtwinters_fit_host`'s and is not duplicated.
     # These guard exactly the extents this loop dereferences.
-    if batch_size < 1:
-        raise Error(
-            "holtwinters fit: batch_size must be >= 1 (batch_size="
-            + String(batch_size) + "); the input read is batch_size * n cells"
-        )
-    if n < 1:
-        raise Error(
-            "holtwinters fit: n must be >= 1 (n=" + String(n)
-            + "); the input read is batch_size * n cells"
-        )
-    var _cells = batch_size * n
-    if _cells < 0 or _cells // batch_size != n:
-        raise Error(
-            "holtwinters fit: batch_size * n overflowed (batch_size="
-            + String(batch_size) + ", n=" + String(n) + ")"
-        )
+    var _cells = _fit_cells(n, batch_size)
     # Every mode and vendor (lane/fam-timeseries for IDENTICAL; lane cpu3-seq,
     # 2026-10-04, FAST too, the fit's arguments unchanged so no bit moves):
     # bulk transfers, a device input check and one wait after the fit; -1
     # hands the call to the traced sequence below (identity trace on, or an
     # input it refuses by name, series and time).
+    if Int(comps_ptr) == 0:
+        raise Error("holtwinters fit: the packed components have no address (`holtwinters_fit_kept` keeps them on the device)")
+    var none = List[DeviceBuffer[DType.float32]]()
     var direct = _holtwinters_fit_direct(
         data_ptr, comps_ptr, stats_ptr, flags_ptr, n, batch_size, frequency,
-        start_periods, seasonal, eps, init_method, initial_out,
+        start_periods, seasonal, eps, init_method, initial_out, none,
     )
     if direct >= 0:
         return direct

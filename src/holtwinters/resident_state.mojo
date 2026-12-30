@@ -24,10 +24,11 @@ trend and season words (`holtwinters_forecast_ptr`), and with the identity
 trace on the forecast runs `holtwinters_forecast_ptr` itself over a host copy
 of the same words: the bits are the per-call path's.
 """
-from std.memory import unsafe_memcpy
-
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_process_ctx
+from core.fold_x_device import fold_x_emit
 from core.identity_trace import IdentityTrace
+from core.multi_gpu import copy_columns_kernel, transfer_bytes
 from core.neural_context import process_ctx, neural_device_plan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from holtwinters.impl.holtwinters import forecast
@@ -78,6 +79,17 @@ struct ResidentHWComponents(Movable):
         self.batch_size = batch_size
         self.frequency = frequency
         self.device = _device_of(dplan.root)
+        self.comps = comps^
+        self.ctx = ctx^
+
+    def __init__(out self, var ctx: DeviceContext, var comps: DeviceBuffer[DType.float32], n: Int, batch_size: Int,
+                 frequency: Int, device: Int):
+        """Words that already lie on `device`, complete (lane w1142): a series range's components, or its answer of `n`
+        steps (`frequency` 0: no components; holtwinters/series_parts_device.mojo)."""
+        self.n = n
+        self.batch_size = batch_size
+        self.frequency = frequency
+        self.device = device
         self.comps = comps^
         self.ctx = ctx^
 
@@ -216,18 +228,24 @@ def holtwinters_resident_count() raises -> Int:
 
 
 def _hw_view_on_device(handle: Int) raises -> _HWView:
-    var device = _device_of(neural_device_plan().root)
+    """The handle's words on the calling thread's device, with that thread's own context there: the words are complete, and
+    the context they were made on may be another thread's (core/driver_device_ctx.mojo KEPT CONTEXTS). An entry of another
+    device is moved to this one first, device to device (lane w1142: through host memory)."""
+    var dplan = neural_device_plan()
+    var device = _device_of(dplan.root)
+    var ctx = process_ctx[_HW_CTX_SLOT](dplan)
     var state = _registry()
     var view = _locked_view(state, handle)
     if view.device == device:
+        view.ctx = ctx^
         return view^
-    var count = hw_packed_len(view.n, view.batch_size, view.frequency)
-    var host = List[Float32](length=count, fill=Float32(0))
-    var host_ptr = rebind[_F32P](host.unsafe_ptr())
-    view.ctx.enqueue_copy(dst_ptr=host_ptr, src_buf=view.comps)
-    view.ctx.synchronize()
-    var moved = ResidentHWComponents(host_ptr, view.n, view.batch_size, view.frequency)
-    _ = host^
+    var count = len(view.comps)
+    var there = ctx.enqueue_create_buffer[DType.float32](count)
+    ctx.synchronize()
+    var source_ctx = driver_process_ctx[_HW_CTX_SLOT](view.device)
+    transfer_bytes(source_ctx, ctx, view.comps, there, count, True)
+    ctx.synchronize()
+    var moved = ResidentHWComponents(ctx^, there^, view.n, view.batch_size, view.frequency, device)
     var fresh = _HWView(moved)
     var replaced = _locked_replace(state, handle, moved^)
     _ = replaced^
@@ -235,14 +253,41 @@ def _hw_view_on_device(handle: Int) raises -> _HWView:
     return fresh^
 
 
-def holtwinters_query_resident(handle: Int, out_ptr: _F32P, seasonal: String, start: Int, end: Int) raises -> Int:
+def holtwinters_query_resident(handle: Int, out_ptr: _F32P, seasonal: String, start: Int, end: Int,
+                               index: Int = -1) raises -> Int:
     """`ExponentialSmoothing.predict(start, end)` (and `forecast(h)` as
     `start = n, end = n + h`) in ONE call over the handle's components:
     `out_ptr` receives `(end - start) * batch_size` float32, time-major, the
     in-sample cells `[start, min(end, n))` first, then the forecast steps
-    `[max(start, n), end)`: the words the owner's two per-call entries wrote
-    into the same buffer (holtwinters_predict_ptr's guards, in its words)."""
+    `[max(start, n), end)`; with `index` (lane w1142) the steps of that one series alone, taken out on the device. A
+    negative address is a hand-off slot's word (core/fold_x_device.mojo `fold_x_emit`): the answer stays on the device.
+    One download, or copy, and one wait."""
     var view = _hw_view_on_device(handle)
+    var whole = hw_answer_there(view, seasonal, start, end)
+    var steps = end - start
+    if index < 0:
+        var count = steps * view.batch_size
+        fold_x_emit(view.ctx, whole, Int(out_ptr), count)
+        _ = whole^
+        _ = view^
+        return count
+    if index >= view.batch_size:
+        raise Error("holtwinters predict: the series " + String(index) + " of " + String(view.batch_size))
+    var one = view.ctx.enqueue_create_buffer[DType.float32](steps)
+    view.ctx.enqueue_function[copy_columns_kernel[False]](
+        whole.unsafe_ptr(), one.unsafe_ptr(), Int32(view.batch_size), Int32(index), Int32(1), Int32(steps),
+        grid_dim=(steps + HW_PREDICT_TPB - 1) // HW_PREDICT_TPB, block_dim=HW_PREDICT_TPB,
+    )
+    fold_x_emit(view.ctx, one, Int(out_ptr), steps)
+    _ = one^
+    _ = whole^
+    _ = view^
+    return steps
+
+
+def hw_answer_there(mut view: _HWView, seasonal: String, start: Int, end: Int) raises -> DeviceBuffer[DType.float32]:
+    """Steps [start, end) of every series of `view` in a buffer of its context, time-major (`holtwinters_query_resident`;
+    holtwinters_predict_ptr's guards, in its words). Queued: the caller names the buffer and `view` after its next wait."""
     var n = view.n
     var bs = view.batch_size
     var f = view.frequency
@@ -255,25 +300,22 @@ def holtwinters_query_resident(handle: Int, out_ptr: _F32P, seasonal: String, st
     var cl = (n - f) * bs
     var steps = end - start
     var k_in = (min(end, n) - start) if start < n else 0
+    var whole = view.ctx.enqueue_create_buffer[DType.float32](steps * bs)
     if k_in > 0:
         var total = k_in * bs
-        var out_d = view.ctx.enqueue_create_buffer[DType.float32](total)
         view.ctx.enqueue_function[hw_predict_in_sample_kernel](
-            out_d.unsafe_ptr(), view.comps.unsafe_ptr(),
+            whole.unsafe_ptr(), view.comps.unsafe_ptr(),
             Int64(cl), Int64(bs), Int64(f),
             Int64(start), Int64(k_in), Int32(1 if st == SEASONAL_ADDITIVE else 0),
             grid_dim=(total + HW_PREDICT_TPB - 1) // HW_PREDICT_TPB,
             block_dim=HW_PREDICT_TPB,
         )
-        view.ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out_d)
-        view.ctx.synchronize()
-        _ = out_d^
     if end > n:
         # The forecast covers `[n, end)`; a query starting past `n` keeps
         # its tail, as the owner's `_shaped(fc, (start - n) * b, ...)` did.
         var h = end - n
         var skip = (start - n) * bs if start > n else 0
-        var dst = out_ptr.unsafe_offset(k_in * bs)
+        var place = whole.create_sub_buffer[DType.float32](k_in * bs, h * bs - skip)
         var trace = IdentityTrace()
         if trace.enabled:
             # The traced sequence runs on the host (`holtwinters_forecast_ptr`
@@ -285,20 +327,24 @@ def holtwinters_query_resident(handle: Int, out_ptr: _F32P, seasonal: String, st
             var fc = List[Float32](length=h * bs, fill=Float32(0))
             var fc_ptr = rebind[_F32P](fc.unsafe_ptr())
             _ = holtwinters_forecast_ptr(host_ptr, fc_ptr, n, bs, f, seasonal, h)
-            unsafe_memcpy(dest=dst, src=fc_ptr.unsafe_offset(skip), count=h * bs - skip)
+            view.ctx.enqueue_copy(dst_buf=place, src_ptr=fc_ptr.unsafe_offset(skip))
+            view.ctx.synchronize()
             _ = host^
             _ = fc^
         else:
             var level_d = view.comps.create_sub_buffer[DType.float32](0, cl)
             var trend_d = view.comps.create_sub_buffer[DType.float32](cl, cl)
             var season_d = view.comps.create_sub_buffer[DType.float32](2 * cl, cl)
-            var fc_d = view.ctx.enqueue_create_buffer[DType.float32](h * bs)
-            forecast(view.ctx, n, bs, f, h, st, level_d, trend_d, season_d, fc_d, trace, -1)
-            view.ctx.enqueue_copy(dst_ptr=dst, src_buf=fc_d.create_sub_buffer[DType.float32](skip, h * bs - skip))
-            view.ctx.synchronize()
-            _ = fc_d^
-            _ = season_d^
+            if skip == 0:
+                forecast(view.ctx, n, bs, f, h, st, level_d, trend_d, season_d, place, trace, -1)
+            else:
+                var fc_d = view.ctx.enqueue_create_buffer[DType.float32](h * bs)
+                forecast(view.ctx, n, bs, f, h, st, level_d, trend_d, season_d, fc_d, trace, -1)
+                view.ctx.enqueue_copy(dst_buf=place, src_buf=fc_d.create_sub_buffer[DType.float32](skip, h * bs - skip))
+                view.ctx.synchronize()  # `fc_d` is read until here
+                _ = fc_d^
+            _ = season_d^  # (views of the handle's own words: the caller keeps those)
             _ = trend_d^
             _ = level_d^
-    _ = view^
-    return steps * bs
+        _ = place^
+    return whole^

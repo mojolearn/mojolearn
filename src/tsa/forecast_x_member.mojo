@@ -112,7 +112,8 @@ from core.xseq_entry_table import XS_VAR_FIT, XS_VAR_FORECAST, XS_STL
 from sequence.xseq_marshal import xseq_var_blocks, xseq_column_copy_f32, xseq_column_copy_i64
 from holtwinters.tsa_hw_run import (
     tsa_hw_fit_run, tsa_hw_forecast_run, tsa_hw_predict_run, tsa_hw_resident_prepare_run,
-    tsa_hw_resident_release_run, tsa_hw_query_resident_run, tsa_hw_route_fits, tsa_hw_route_resident,
+    tsa_hw_resident_release_run, tsa_hw_query_kept_run, tsa_hw_query_resident_run, tsa_hw_route_fits,
+    tsa_hw_route_resident,
 )
 from holtwinters.impl.tsa.holtwinters_params import hw_packed_len  # the components and the in-sample head
 # lane seams (2026-12-10): this member moved unchanged from sequence/ to tsa/ (the series unit routes it: rule-b edges
@@ -126,6 +127,8 @@ from tsa.xseq_forecast_x_run import (
     forecast_run_croston_conformal, forecast_run_croston_fitted,
 )
 from core.member_abi import MEMBER_OP_PREDICT_STD
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_HOME_HANDOFF
+from core.fold_x_word import fold_x_word
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 from checks.numerics import identical_log64
 from sequence.forecast_levels import (
@@ -142,6 +145,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 # lane untangle-nn (2026-12-09): the series-split words, moved UNCHANGED to sequence/forecast_x_words.mojo (the
 # parallel drivers read them without this member); imported back here
 from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
+from sequence.forecast_x_words import FX_BLOCK_HW_RESIDENT, FX_SERIES_THERE  # lane w1142
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -1330,18 +1334,23 @@ def _hw_fit(slot: _SlotP, call: _CallP) raises:
     var cl = (n - period) * ts_num
     if not tsa_hw_route_fits(call[].route):
         raise Error("AttributeError: the forecast binding has no holtwinters_fit")
+    # A SERIES RANGE OF A FIT OVER SEVERAL DEVICES (lane w1142; sequence/forecast_x_words.mojo FX_SERIES_THERE): its
+    # components stay on its device as the state's resident copy, and the driver holds endog, so neither is copied here
+    var there = (call[].flags & FX_SERIES_THERE) != 0
     # the state's copy of endog (the door's `_data`), kept with the fit once the kernel returned (a refused fit keeps
     # the previous one: the door commits only at the end)
-    var kept = List[Float32](length=rows * n, fill=0.0)
-    _copy(call[].y.data, Int(kept.unsafe_ptr()), rows * n)
+    var kept = List[Float32](length=0 if there else rows * n, fill=0.0)
+    if not there:
+        _copy(call[].y.data, Int(kept.unsafe_ptr()), rows * n)
     # the three component blocks and the in-sample head (the predictions at t < 2 * period, from the fit's start
     # state: holtwinters_params.mojo `hw_packed_len`), which predict(start=0) reads (was NaN: the fit kept no start)
-    var comps = List[Float32](length=hw_packed_len(n, ts_num, period), fill=0.0)
+    var comps = List[Float32](length=0 if there else hw_packed_len(n, ts_num, period), fill=0.0)
     var stats = List[Float32](length=4 * ts_num, fill=0.0)
     var flags = List[Int32](length=2 * ts_num, fill=Int32(0))
-    _ = tsa_hw_fit_run(call[].route, Int(kept.unsafe_ptr()), Int(comps.unsafe_ptr()),
-                       Int(stats.unsafe_ptr()), Int(flags.unsafe_ptr()), n, ts_num, period, Int(w[3]), Int(w[6]),
-                       Int(w[1]), w[5])
+    var made = tsa_hw_fit_run(call[].route, call[].y.data if there else Int(kept.unsafe_ptr()),
+                              0 if there else Int(comps.unsafe_ptr()),
+                              Int(stats.unsafe_ptr()), Int(flags.unsafe_ptr()), n, ts_num, period, Int(w[3]), Int(w[6]),
+                              Int(w[1]), w[5])
     # the previous fit's resident components go with it (the door's next query misses and mints again)
     _release_resident(slot, call)
     _drop_results(slot)
@@ -1353,13 +1362,37 @@ def _hw_fit(slot: _SlotP, call: _CallP) raises:
     slot[].n = n
     slot[].width = period
     _scalars(slot, period, 0, 0, 0)
+    if there:
+        slot[].resident = made  # the components' handle, the state's own from here (`_release_resident`)
     slot[].fitted = True
 
 
-def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, target: Int) raises:
+def _hw_handle(slot: _SlotP, call: _CallP) raises -> Int:
+    """The handle of the state's resident components, made at its first query after a fit, on a TSA_HAS_RESIDENT route."""
+    # THE FIRST-QUERY RACE (lane concurrency): the kind is MEMBER_GIL_FREE, so two door predicts of one state may
+    # run at once with the GIL released; both used to see no resident copy, both minted one and one leaked. The
+    # mint is published with one compare-exchange: the loser releases its own copy and queries the winner's.
+    # One acquire load per query once minted (as the plain read before).
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].resident)))
+    var handle = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    if handle == 0:
+        var made = tsa_hw_resident_prepare_run(call[].route, Int(slot[].b1.unsafe_ptr()), slot[].n, slot[].batch,
+                                               slot[].width)
+        var expected = Int64(0)
+        if Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.ACQUIRE](
+                word, expected, Int64(made)):
+            handle = made
+        else:
+            tsa_hw_resident_release_run(call[].route, made)
+            handle = Int(expected)
+    return handle
+
+
+def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, target: Int, index: Int = -1) raises:
     """Steps [start, end) of every series, time-major ((end - start) x ts_num float32 at `target`, which the
-    caller owns and keeps alive): the resident query on a TSA_HAS_RESIDENT route (minted once after a fit, as the
-    door's `_hw_mint`), else the per-call in-sample prediction and / or forecast (the door's `hw_predict_fields`).
+    caller owns and keeps alive): the resident query on a TSA_HAS_RESIDENT route (`_hw_handle`; there `index` >= 0 asks
+    that one series' steps, and `target` may be a hand-off slot's word), else the per-call in-sample prediction and / or
+    forecast (the door's `hw_predict_fields`).
     (care-series, 2026-12-06: was a `mut whole: List` the callers then copied into dst; the whole-block calls now
     pass dst itself, and a forecast that starts at n writes straight to `target`, with no scratch and no copy.)"""
     var b = slot[].batch
@@ -1367,25 +1400,10 @@ def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, target: Int) rai
     var period = slot[].width
     var steps = end - start
     var seasonal = Int(slot[].words[1])
-    var comps = Int(slot[].b1.unsafe_ptr())
     if tsa_hw_route_resident(call[].route):
-        # THE FIRST-QUERY RACE (lane concurrency): the kind is MEMBER_GIL_FREE, so two door predicts of one state may
-        # run at once with the GIL released; both used to see no resident copy, both minted one and one leaked. The
-        # mint is published with one compare-exchange: the loser releases its own copy and queries the winner's.
-        # One acquire load per query once minted (as the plain read before).
-        var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].resident)))
-        var handle = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
-        if handle == 0:
-            var made = tsa_hw_resident_prepare_run(call[].route, comps, n, b, period)
-            var expected = Int64(0)
-            if Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.ACQUIRE](
-                    word, expected, Int64(made)):
-                handle = made
-            else:
-                tsa_hw_resident_release_run(call[].route, made)
-                handle = Int(expected)
-        _ = tsa_hw_query_resident_run(call[].route, handle, target, start, end, seasonal)
+        _ = tsa_hw_query_resident_run(call[].route, _hw_handle(slot, call), target, start, end, seasonal, index)
         return
+    var comps = Int(slot[].b1.unsafe_ptr())
     if start == n:
         # forecast(h) and predict(n, end): the forecast is exactly the asked steps
         _ = tsa_hw_forecast_run(call[].route, comps, target, n, b, period, end - n, seasonal)
@@ -1407,10 +1425,30 @@ def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, target: Int) rai
 
 def _hw_answer(slot: _SlotP, call: _CallP, start: Int, end: Int, index: Int, method: String) raises:
     """Steps [start, end) into dst: the whole block (steps x ts_num; one series is steps x 1) computed straight into
-    dst, which `_dst` checked first; one series' column (index >= 0) through a scratch block and the door's
-    `_shaped` column gather. (care-series: the whole-block answer was computed into scratch and copied.)"""
+    dst, which `_dst` checked first; one series' column (index >= 0) taken out on the device (lane w1142: the whole block
+    came home for it), or on the CPU column through a scratch block and the door's `_shaped` column gather. (care-series:
+    the whole-block answer was computed into scratch and copied.) A hand-off dst (MEMBER_DEVICE_DST_PREDICT, lane w1142)
+    is written where it lies; under FX_SERIES_THERE it names no slot and the answer stays on this thread's device."""
     var b = slot[].batch
     var steps = end - start
+    if call[].dst.home == MEMBER_HOME_HANDOFF:
+        ref d = call[].dst
+        if (not tsa_hw_route_resident(call[].route) or d.dtype != MEMBER_F32 or d.rows != steps
+                or d.cols != (b if index < 0 else 1) or d.stride != d.cols or d.offset != 0):
+            raise Error("ValueError: " + method + " writes " + String(steps) + " x " + String(b if index < 0 else 1)
+                + " float32 values; the output buffer is " + String(d.rows) + " x " + String(d.cols))
+        if (call[].flags & FX_SERIES_THERE) == 0:
+            _hw_steps(slot, call, start, end, fold_x_word(d.data), index)
+        elif index < 0:
+            call[].value = Float64(tsa_hw_query_kept_run(call[].route, _hw_handle(slot, call), start, end,
+                                                         Int(slot[].words[1])))
+        else:
+            raise Error("ValueError: " + method + " keeps the steps of every series of a range on its device, not of one")
+        return
+    if index >= 0 and tsa_hw_route_resident(call[].route):
+        _dst(call, steps, 1, method)
+        _hw_steps(slot, call, start, end, call[].dst.data, index)
+        return
     if index < 0:
         _dst(call, steps, b, method)
         _hw_steps(slot, call, start, end, call[].dst.data)
@@ -1897,6 +1935,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = slot[].intervals.view(block - _BLOCK_INTERVAL)
     elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
         # THE SERIES IMPORT's raw blocks (lane p1b2): views of the fit's own lists
+        if block == FX_BLOCK_HW_COMPS and len(slot[].b1) == 0:
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this ExponentialSmoothing state's components "
+                + "are on its device (FX_SERIES_THERE)")  # (a driver's own range, never a caller's state)
         if block == FX_BLOCK_HW_COMPS:
             # the three blocks' rows, then the head's 2 * period rows (`hw_packed_len`), b columns each
             call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), 3 * (n - slot[].width) + 2 * slot[].width, b)
@@ -1920,6 +1961,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif kind == FX_KIND_HW and block == FX_BLOCK_HW_INITIAL:
         # lane w1116: initial_state_, made at its first read after a fit (`_hw_initial_block`)
         call[].dst = MemberMatrix(_hw_initial_block(slot, call), b, slot[].width + 2)
+    elif kind == FX_KIND_HW and block == FX_BLOCK_HW_RESIDENT:
+        # lane w1142: the resident components' handle (0: none made yet), for the driver that joins the ranges
+        call[].dst = MemberMatrix(Int(Pointer(to=slot[].resident)), 1, 1, MEMBER_I64)
     elif _attribute_name(kind, block).byte_length() == 0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _class(kind) + " member has no fitted block " + String(block))
     else:
@@ -2157,6 +2201,29 @@ def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
     slot[].n = n
     slot[].width = period
     slot[].made = 0
+    _scalars(slot, period, 0, 0, 0)
+    slot[].fitted = True
+
+
+def _hw_there_import(slot: _SlotP, call: _CallP) raises:
+    """A series range whose components lie on its device (lane w1142; sequence/forecast_x_words.mojo FX_BLOCK_HW_RESIDENT):
+    after SCALARS, the handle of the components, which the state owns from here; a fitted state that answers predict and
+    forecast. Nothing is copied. Once per range and fit of a loaded model."""
+    ref x = call[].x
+    if (not x.dense_host(MEMBER_I64) or x.rows * x.cols != 1 or (call[].flags & MEMBER_IMPORT_DONE) == 0
+            or not tsa_hw_route_resident(call[].route) or len(slot[].scalars) != _SCALAR_WORDS
+            or Int(slot[].scalars[0]) != FX_KIND_HW):
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ExponentialSmoothing range is imported by its "
+            + "scalars, then the handle of its components")
+    var b = Int(slot[].scalars[1])
+    var n = Int(slot[].scalars[2])
+    var period = Int(slot[].scalars[3])
+    _release_resident(slot, call)
+    _drop_results(slot)
+    slot[].resident = Int(_I64P(unsafe_from_address=x.data)[])
+    slot[].batch = b
+    slot[].n = n
+    slot[].width = period
     _scalars(slot, period, 0, 0, 0)
     slot[].fitted = True
 
@@ -2465,6 +2532,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
         _hw_raw_import(slot, call)  # lane p1b2's series import (its DONE finishes there)
         return
+    elif kind == FX_KIND_HW and block == FX_BLOCK_HW_RESIDENT:
+        _hw_there_import(slot, call)
+        return
     elif ((kind == FX_KIND_GARCH or kind == FX_KIND_VAR or kind == FX_KIND_STL)
           and block >= _BLOCK_RESULT and block <= _BLOCK_RESULT_I64) or (
             _croston(kind) and block == _BLOCK_RESULT + 1):
@@ -2514,6 +2584,8 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
             # fix-csmoke audit: Croston's forecast(y, h) holds its output when asked with no dst (`_fit`); kind-exact,
             # read once per construction
             mask |= MEMBER_FIT_OUTPUT_HELD
+        if tsa_hw_route_resident(call[].route):
+            mask |= MEMBER_DEVICE_DST_PREDICT  # lane w1142: ExponentialSmoothing's predict into a hand-off slot (`_hw_answer`)
         return mask
     if operation == MEMBER_OP_NEW:
         _new(call)

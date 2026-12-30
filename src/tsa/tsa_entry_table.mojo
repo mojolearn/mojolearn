@@ -19,6 +19,8 @@ the SEASONAL_* code of holtwinters/impl/tsa/holtwinters_params.mojo.
                            2 + j the season of phase j. The estimated fit's own chosen l0, b0 and s_0 .. s_(f-1), at
                            t = 0; the heuristic fit's seeds, from which its recurrence starts at t = frequency. A
                            request of four addresses is the fit it was: nothing more is computed, copied or kept.)
+                           (comps 0, lane w1142, the GPU image only: the packed components stay on the calling thread's
+                           device                              -> their resident handle, not components_len)
   TSA_OP_HW_FORECAST       a [comps, out]
                            p [n, batch, frequency, h, seasonal]            -> h * batch
   TSA_OP_HW_PREDICT        a [comps, out]
@@ -26,13 +28,22 @@ the SEASONAL_* code of holtwinters/impl/tsa/holtwinters_params.mojo.
   TSA_OP_HW_RESIDENT_PREPARE  a [comps]  p [n, batch, frequency]           -> handle
   TSA_OP_HW_RESIDENT_RELEASE  -          p [handle]                        -> 0
   TSA_OP_HW_RESIDENT_COUNT    -                                            -> live handles
-  TSA_OP_HW_QUERY_RESIDENT    a [out]    p [handle, start, end, seasonal]  -> written
+  TSA_OP_HW_QUERY_RESIDENT    a [out]    p [handle, start, end, seasonal] or [.., index]  -> written
+                           (index, lane w1142: that one series' steps alone. out may be a hand-off slot's negative word)
   TSA_OP_KPSS_TEST         a [y, flags, stat]  p [batch, n_obs, d, D, s]      f [pval_threshold]  -> batch
                            (flags: batch uint8, 1 stationary, 0 not; stat: batch float32)
   TSA_OP_SELECT_D          a [y, out]          p [batch, n_obs, D, s, d_max]  f [pval_threshold]  -> batch
                            (both: an optional [scope block, layout] pair after p, GPU image only, lane
                            gd-resident-2: the series from the `resident()` scope's slot, C order when layout 1;
                            lane w923: layout TSA_LAYOUT_LENT with scope block 0, y a device address of C-order words)
+  A MODEL WHOSE SERIES ARE SPLIT OVER SEVERAL DEVICES (lane w1142; holtwinters/series_parts_device.mojo; the GPU image
+  only). firsts, widths, devices and handles are Int arrays, one word a series range; cells: the room's bound.
+  TSA_OP_HW_QUERY_KEPT     -          p [handle, start, end, seasonal]     -> the answer's handle, on the calling
+                           thread's device (freed as any handle)
+  TSA_OP_HW_PARTS_JOIN     a [handles, firsts, out]  p [parts, rows, cols, cells]  -> words staged between AMD devices
+                           (each handle's rows x its series, side by side into the host matrix rows x cols)
+  TSA_OP_HW_PARTS_CUT      a [comps, firsts, widths, devices, handles]
+                           p [parts, n, batch, frequency, cells]           -> the same (the handles are written)
 
 The two stationarity operations (`kpss_test`, `select_d`) are functions with
 no estimator (tsa/fn_entry.mojo); AutoARIMA's search calls them on the entry
@@ -51,7 +62,10 @@ comptime TSA_OP_HW_RESIDENT_COUNT = 8
 comptime TSA_OP_HW_QUERY_RESIDENT = 9
 comptime TSA_OP_KPSS_TEST = 10
 comptime TSA_OP_SELECT_D = 11
-comptime TSA_OPERATION_COUNT = 12
+comptime TSA_OP_HW_QUERY_KEPT = 12
+comptime TSA_OP_HW_PARTS_JOIN = 13
+comptime TSA_OP_HW_PARTS_CUT = 14
+comptime TSA_OPERATION_COUNT = 15
 
 #: The layout word of a stationarity request whose y lies on the device, on the session's queue, in C order.
 comptime TSA_LAYOUT_LENT = 2
@@ -93,7 +107,15 @@ def tsa_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         pass
     elif operation == TSA_OP_HW_QUERY_RESIDENT:
         want_a = 1
+        want_p = 5 if np == 5 else 4
+    elif operation == TSA_OP_HW_QUERY_KEPT:
         want_p = 4
+    elif operation == TSA_OP_HW_PARTS_JOIN:
+        want_a = 3
+        want_p = 4
+    elif operation == TSA_OP_HW_PARTS_CUT:
+        want_a = 5
+        want_p = 5
     elif operation == TSA_OP_KPSS_TEST:
         want_a = 3
         want_p = 5

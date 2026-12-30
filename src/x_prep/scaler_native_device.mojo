@@ -7,6 +7,7 @@ from preprocessing.estimator import validate_standard, standard_fit_direct, stan
 from preprocessing.estimator import validate_dimensions, minmax_fit_direct, minmax_fit_refusing, minmax_transform_direct, minmax_transform_refusing
 from preprocessing.estimator import standard_fit_transform_direct, minmax_fit_transform_direct
 from core.hostptr import f32_ptr
+from preprocessing.column_blocks_device import scaler_column_blocks
 from x_prep.prep_member_store import prep_slot_fit, prep_slot_transform
 
 struct ScalerDeviceKernels(ScalerNativeKernels):
@@ -91,3 +92,8 @@ struct ScalerDeviceKernels(ScalerNativeKernels):
                        clip: Int, lower: Float32, upper: Float32, first: Int, second: Int, dst: Int) raises -> Int:
         return prep_slot_transform(slot, n, d, minmax, inverse, with_mean, with_std, clip, lower, upper, first,
                                    second, dst)
+
+    @staticmethod
+    def column_blocks(x: Int, first: Int, width: Int, devices: Int, slots: Int, n: Int, d: Int, blocks: Int,
+                      cells: Int) raises -> Int:
+        return scaler_column_blocks(x, first, width, devices, slots, n, d, blocks, cells)

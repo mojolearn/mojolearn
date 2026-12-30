@@ -21,7 +21,7 @@ The IVF index over several devices has its own GPU check, ivf_parts_device.mojo
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from parallel.parallel_shard_native_run import reference_block_k, room_queries, ivf_parts_count
+from parallel.parallel_shard_native_run import ROOM_CELLS, reference_block_k, room_queries, ivf_parts_count
 from ivf.ivf_entry_table import ivf_part_start
 from parallel.parallel_byte_native_run import (
     PARALLEL_REPLICA, PARALLEL_MODEL_POOL, PARALLEL_OFFLOAD,
@@ -47,8 +47,12 @@ def fixture(unit: Int) raises:
                 "ivf part bounds")
         # the queries of one room: 2^27 candidates over 2 parts x 3 neighbors are 22369621 queries, 174762 whole blocks of
         # 128 of them; over 2^20 parts x 64, two queries, fewer than a block; over 2^14 x 2^14, none, so one
-        require(room_queries(2, 3, 1) == 22369621 and room_queries(2, 3, 128) == 22369536, "room queries in blocks")
-        require(room_queries(1 << 20, 64, 128) == 2 and room_queries(1 << 14, 1 << 14, 128) == 1, "room queries, few")
+        require(room_queries(2, 3, 1, ROOM_CELLS) == 22369621 and room_queries(2, 3, 128, ROOM_CELLS) == 22369536,
+                "room queries in blocks")
+        require(room_queries(1 << 20, 64, 128, ROOM_CELLS) == 2 and room_queries(1 << 14, 1 << 14, 128, ROOM_CELLS) == 1,
+                "room queries, few")
+        # a bound of 9 candidates: one query of 3 parts x 3 neighbors a room
+        require(room_queries(3, 3, 1, 9) == 1 and room_queries(3, 3, 1, 18) == 2, "room queries under a lowered bound")
     elif unit == 1:
         # byte-LM registry of the first profile
         byte_shape_admit(2, 32, 32, 4, 2, 8, 64, 256, False)

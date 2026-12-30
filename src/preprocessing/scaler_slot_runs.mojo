@@ -31,8 +31,10 @@ outputs), and `scaler_xprep_to_prep` gives it to the member store, where the dir
 
 Serial by nature: one bookkeeping update per call (and one copy enqueue on a plan root above 0).
 """
+from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_store import DeviceStore
+from core.multi_gpu import transfer_bytes
 from core.neural_context import neural_device_plan, process_ctx
 from core.session_queue import PREPROCESSING_CTX_SLOT
 from core.shared_slot import SharedSlot
@@ -61,6 +63,21 @@ def _share(source: DeviceStore, id: Int, store: DeviceStore, words: Int) raises 
     return store._file(held^, words)
 
 
+def _moved(from_ctx: DeviceContext, to_ctx: DeviceContext, source: DeviceStore, id: Int, target: DeviceStore, into: Int,
+           words: Int) raises:
+    """The first `words` words of `source`'s slot `id` into `target`'s slot `into`, which lies on another device: by the one
+    rule of a copy between two devices (core/multi_gpu.mojo `transfer_bytes`; lane w1142: it was enqueued on the target's
+    queue alone, which between two AMD devices the kernels that follow may outrun). Complete on return."""
+    var held = source._held(id, words)
+    var rows = held.create_sub_buffer[DType.float32](0, words)
+    var place = target._held(into, words)  # (made of exactly `words` words)
+    transfer_bytes(from_ctx, to_ctx, rows, place, words, True)
+    to_ctx.synchronize()
+    _ = rows^
+    _ = held^
+    _ = place^
+
+
 def scaler_slot_to_xprep(prep_id: Int, words: Int) raises -> Int:
     """An x_prep store slot holding the first `words` words of member store slot `prep_id` (module note), which a
     program only reads; the caller ends it with `scaler_xprep_drop` after its program ran, before the member store's.
@@ -74,9 +91,7 @@ def scaler_slot_to_xprep(prep_id: Int, words: Int) raises -> Int:
     var store = FOLD_X_STORE.get_or_create_ptr()
     var id = store[].create(ctx, words)
     try:
-        var dst = store[]._held(id, words)
-        _PREP_STORE.get_or_create_ptr()[].copy_into(ctx, prep_id, dst, 0, words)
-        _ = dst^  # the queued copy holds its own reference
+        _moved(process_ctx[PREPROCESSING_CTX_SLOT](), ctx, _PREP_STORE.get_or_create_ptr()[], prep_id, store[], id, words)
     except error:
         store[].free(ctx, id)
         raise error^
@@ -118,17 +133,18 @@ def scaler_xprep_to_prep(xp_id: Int, words: Int) raises -> Int:
     The caller ends the result with `scaler_prep_drop`, and frees `xp_id` only after that."""
     if _one_queue():
         return _share(FOLD_X_STORE.get_or_create_ptr()[], xp_id, _PREP_STORE.get_or_create_ptr()[], words)
-    x_prep_ctx().synchronize()  # another device's queue does not follow the one that wrote a lent slot
+    var hold = DeviceWorkHold(device_work_entry_root0())  # the copy leaves from device 0's queue
+    var from_ctx = x_prep_ctx()
+    from_ctx.synchronize()  # another device's queue does not follow the one that wrote a lent slot
     var ctx = process_ctx[PREPROCESSING_CTX_SLOT]()
     var store = _PREP_STORE.get_or_create_ptr()
     var id = store[].create(ctx, words)
     try:
-        var dst = store[]._held(id, words)
-        FOLD_X_STORE.get_or_create_ptr()[].copy_into(ctx, xp_id, dst, 0, words)
-        _ = dst^  # the queued copy holds its own reference
+        _moved(from_ctx, ctx, FOLD_X_STORE.get_or_create_ptr()[], xp_id, store[], id, words)
     except error:
         store[].free(ctx, id)
         raise error^
+    hold.give()
     return id
 
 

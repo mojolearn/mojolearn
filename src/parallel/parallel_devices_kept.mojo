@@ -76,15 +76,14 @@ from core.member_schema_types import (
 )
 from core.member_schema_cache import schema_find_cached
 from core.member_labels import member_labels_decode_rows, member_labels_decode_columns
-from core.device_plan import DevicePlanHold, device_plan_hold, device_plan_release
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.device_plan import device_plan_release
 from core.member_route_rule import MEMBER_ROUTE_MODE  # audit w540-p4a: a fast library's inference_engine='auto'
 from core.member_convert import member_convert
 from core.result_store import ResultArray
 from parallel.parallel_drive import (
     ParIntP, ParStrP, par_epoch, par_twin_sweep, par_twin_take, par_twin_put, par_twin_give, par_twin_heap,
     par_twin_fitted, par_twin_free, par_coop_enter, par_coop_exit, par_dispatch, par_unit_enter, par_unit_exit,
-    par_errors_raise, par_rows_call, par_twin_take_on, par_twin_put_on, PAR_TWIN_BLOCK, PAR_TWIN_POOLED, PAR_TWIN_IVF,
+    par_errors_raise, par_hold_device, par_rows_call, par_twin_take_on, par_twin_put_on, PAR_TWIN_BLOCK, PAR_TWIN_POOLED, PAR_TWIN_IVF,
 )
 from core.member_host_sparse import MemberSparseHeld
 from parallel.parallel_devices_shard import (
@@ -93,7 +92,7 @@ from parallel.parallel_devices_shard import (
 from parallel.parallel_shard_common_run import shard_bounds
 from parallel.parallel_shard_native_run import (
     reference_algorithm_admit, reference_k_admit, reference_cell_limit, reference_width, reference_block_k,
-    room_queries, shard_features_admit, ivf_parts_count, ivf_queries_admit, ivf_features_admit,
+    room_cells, room_queries, shard_features_admit, ivf_parts_count, ivf_queries_admit, ivf_features_admit,
 )
 from parallel.parallel_ivf_parts import ParIvfShardsP, par_ivf_shards_heap, par_ivf_shards_free, par_ivf_shards_release
 from ivf.ivf_entry_table import (
@@ -383,7 +382,7 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
     if row != rows:
         raise Error("RuntimeError: mojolearn core: the radius blocks answered " + String(row) + " rows of "
                     + String(rows))
-    var joining = _first_device(devices[0])
+    var joining = par_hold_device(devices[0])
     try:
         nb_row_starts_join_call(entry[].plan.route.entry.call, Int(raw.unsafe_ptr()), len(raw), Int(lengths.unsafe_ptr()),
                                 len(lengths), Int(indptr.unsafe_ptr()), rows + 1)
@@ -536,7 +535,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
         _ = member_call(entry[].plan.member, MEMBER_OP_PREDICT, move)
         x = MemberMatrix(Int(moved_x.unsafe_ptr()), rows, d, MEMBER_F32)
     # the queries of one room: all of them, or a stretch of them where their candidates pass the room's bound
-    var stretch = room_queries(n_ranges, k, step)
+    var stretch = room_queries(n_ranges, k, step, room_cells())
     # what the units of one dispatch read: the room's first query, its queries, its number
     var now: List[Int] = [0, 0, 0]
     var now_at = Int(now.unsafe_ptr())
@@ -635,7 +634,7 @@ def _fingerprint_rows(entry: MemberStatePtr) raises -> MemberMatrix:
 def _room_open(entry: MemberStatePtr, root: Int, parts: Int, m: Int, k: Int) raises -> Int:
     """The room of one search, on the first device (neighbors/shard_room_device.mojo); its number."""
     var room = 0
-    var opening = _first_device(root)
+    var opening = par_hold_device(root)
     try:
         room = nb_room_open_call(entry[].plan.route.entry.call, parts, m, k)
     finally:
@@ -646,7 +645,7 @@ def _room_open(entry: MemberStatePtr, root: Int, parts: Int, m: Int, k: Int) rai
 def _room_free(entry: MemberStatePtr, root: Int, room: Int):
     """Free a search's room on its device (best effort, as `_ivf_room_free`). Once per room."""
     try:
-        var closing = _first_device(root)
+        var closing = par_hold_device(root)
         try:
             nb_room_close_call(entry[].plan.route.entry.call, room)
         finally:
@@ -715,7 +714,7 @@ struct _ReferenceAnswer(Movable):
         estimator's own vote on them there (cluster/neighbors_member.mojo NB_QUERY_VOTE_ROOM: its output checks, its class
         columns). One merge a room, and one vote."""
         var there = entry[].plan.route.entry.call
-        var merging = _first_device(root)
+        var merging = par_hold_device(root)
         try:
             if self.query:
                 # (an inner product's distances are turned back into products there)
@@ -800,7 +799,7 @@ def _ivf_shard(entry: MemberStatePtr, shards: ParIvfShardsP, devices: List[Int],
         offsets_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_OFFSETS).data
         indices_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_INDICES).data
         data_at = member_block_view(entry[].plan, entry[].state, _IVF_BLOCK_LIST_DATA).data
-        var first = _first_device(devices[0])
+        var first = par_hold_device(devices[0])
         try:
             ivf_parts_admit_call(shards[].ivf_plan.route.third.call,
                                  IvfIndexSpans(centers_at, norms_at, offsets_at, indices_at, data_at),
@@ -918,7 +917,7 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
     var q_at = x.data
     # the queries of one room (as `_reference`'s); what the parts of one dispatch read: its first query, its queries, its
     # number
-    var stretch = room_queries(parts, k, 1)
+    var stretch = room_queries(parts, k, 1, room_cells())
     var now: List[Int] = [0, 0, 0]
     var now_at = Int(now.unsafe_ptr())
 
@@ -943,7 +942,7 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
         try:
             par_dispatch(_part, parts)
             par_errors_raise(errors)
-            var merging = _first_device(root)
+            var merging = par_hold_device(root)
             try:
                 ivf_parts_merge_call(shards[].ivf_plan.route.third.call, now[2], shards[].metric,
                                      call.dst.data + 4 * now[0] * k, ids_at + 4 * now[0] * k, counts_at + 4 * now[0])
@@ -961,7 +960,7 @@ def _ivf_search(shards: ParIvfShardsP, x: MemberMatrix, k: Int, n_probes: Int, m
 def _ivf_room_open(shards: ParIvfShardsP, root: Int, parts: Int, m: Int, k: Int) raises -> Int:
     """The room of `m` queries of one search, on the first part's device (ivf/parts_device.mojo); its number."""
     var room = 0
-    var opening = _first_device(root)
+    var opening = par_hold_device(root)
     try:
         room = ivf_parts_room_call(shards[].ivf_plan.route.third.call, parts, m, k)
     finally:
@@ -973,21 +972,10 @@ def _ivf_room_free(shards: ParIvfShardsP, room: Int, root: Int):
     """Free a search's room on its device (best effort: a release has nothing to report; the search's own outcome
     stands). Once per search."""
     try:
-        var closing = _first_device(root)
+        var closing = par_hold_device(root)
         try:
             ivf_parts_room_free_call(shards[].ivf_plan.route.third.call, room)
         finally:
             device_plan_release(closing)
     except:
         pass
-
-
-def _first_device(device: Int) raises -> DevicePlanHold:
-    """The calling thread held on `device`, the one that admits a host index and merges, for one call
-    (`device_plan_release` after it). A held plan, not a unit's (`par_unit_enter`): the placement log records the parts,
-    and a merge logged beside them would make a search over one part read as spread (core/verify_run.mojo
-    `_multi_driver_check` counts the logged units)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return DevicePlanHold()
-    else:
-        return device_plan_hold(device)
