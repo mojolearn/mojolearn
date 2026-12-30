@@ -375,6 +375,7 @@ from core.dlpack_in import own_lend_vector  # audit w1151a: a vector lent to a m
 from core.host_only_fits import host_only_reason  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d: `_member_reads_inside`
+from core.member_families import MEMBER_FAMILY_FORECAST_X  # lane w1180: `_member_reads_inside`, `_fit_output_after_fit`
 from core.dlpack_in import own_lend_targets # lane w1090: and a fit's y beside it
 from core.dlpack_in import own_lend_weights  # lane w1090c: and its sample weights
 from core.member_abi import MEMBER_DEVICE_W_FIT
@@ -3092,8 +3093,17 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     (`member_host_call_result`, the ABI 11 body), its field kept under `name`. Once per such fit."""
     # (lane w1150) forecast(y, h) of a series that lies on the device is its fit, then predict(h) of the fitted state, whose
     # answer the second half of this body leaves there. A few compares for a fit whose output its member holds
-    var forecast_there = (keeps and entry[].plan.family == MEMBER_FAMILY_FORECAST_SEQ and query == MEMBER_OP_PREDICT
-                          and call.y.home == MEMBER_HOME_HANDOFF and len(named.keys) == 1 and named.keys[0] == "h")
+    # (lane w1180: a Croston model's too; and with level= and fitted= written out as their defaults, which the fit checks: a
+    # level or fitted=True is forecast_interval's, refused there in words)
+    var forecast_keys = List[String]()
+    var forecast_values = List[SchemaValue]()
+    if (keeps and query == MEMBER_OP_PREDICT and call.y.home == MEMBER_HOME_HANDOFF
+            and (entry[].plan.family == MEMBER_FAMILY_FORECAST_SEQ or entry[].plan.family == MEMBER_FAMILY_FORECAST_X)):
+        for k in range(len(named.keys)):  # small-loop(the call's keywords: at most three)
+            if named.keys[k] == "h":
+                forecast_keys.append(named.keys[k].copy())
+                forecast_values.append(named.values[k].copy())
+    var forecast_there = len(forecast_keys) == 1
     # (audit w1151a) and a PCA's fit_transform of rows that lie there, whose fit alone decides how many components it keeps:
     # its fit, then its transform of those rows, the projection its fit makes by the same kernels on the same words
     var projects_there = (keeps and entry[].plan.family == MEMBER_FAMILY_DECOMPOSITION and query == MEMBER_OP_TRANSFORM
@@ -3149,7 +3159,7 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     # lane w520-d2a: the operation of a state with `devices` runs over them too, as its fit just did (`member_state_fit`
     # routed it); one length compare otherwise
     if forecast_there:
-        member_host_call_result(entry[].plan, entry[].record, query, op, named.keys, named.values, kept, True,
+        member_host_call_result(entry[].plan, entry[].record, query, op, forecast_keys, forecast_values, kept, True,
                                 Int(entry) if len(entry[].record.devices) > 0 else 0, keeps)
     else:
         member_host_call_result(entry[].plan, entry[].record, query, op, List[String](), List[SchemaValue](), kept, True,
@@ -10551,6 +10561,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                              and entry[].record.index >= 0)
                 if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:
                     # (lane w1132d) bit 32 alone: a forecaster's series. Its regressors, or an X its models refuse, are host words
+                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)
+                    return CAPI_OK
+                if family == MEMBER_FAMILY_FORECAST_X:
+                    # (lane w1180) the same of Croston's and GARCH's; the family's other kinds do not say that their fit reads one
                     _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)
                     return CAPI_OK
                 # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the

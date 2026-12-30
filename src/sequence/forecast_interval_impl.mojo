@@ -214,7 +214,7 @@ def croston_scores_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
         raise Error("croston scores: B, the windows and their steps >= 1, and an observation before the first window")
     var a = Args()
     a.p0 = ex.alloc(B * n)
-    ex.upload(a.p0, fptr(addrs[0], "y"), B * n)
+    ex.take(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B * W)
     a.p2 = ex.alloc(B * 2 * n)
     a.i0 = n
@@ -233,7 +233,7 @@ def croston_scores_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     c.i1 = W
     c.i2 = H
     ex.launch[OP_CROSTON_SCORES](c, B * W * H)
-    ex.download_async(fptr(addrs[1], "scores"), c.p2, B * W * H)
+    ex.give(fptr(addrs[1], "scores"), c.p2, B * W * H)
     ex.sync()
     return B
 
@@ -253,7 +253,7 @@ def croston_conformal_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) 
     a.p0 = ex.alloc(B)
     ex.upload(a.p0, fptr(addrs[0], "mean"), B)
     a.p1 = ex.alloc(B * W * H)
-    ex.upload(a.p1, fptr(addrs[1], "scores"), B * W * H)
+    ex.take(a.p1, fptr(addrs[1], "scores"), B * W * H)
     a.p4 = ex.alloc(4 * L)
     ex.upload(a.p4, fptr(addrs[2], "places"), 4 * L)
     a.p2 = ex.alloc(B * h * L)
@@ -263,8 +263,8 @@ def croston_conformal_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) 
     a.i2 = h
     a.i3 = L
     ex.launch[OP_CROSTON_CONFORMAL](a, B * h * L)
-    ex.download_async(fptr(addrs[3], "lower bounds"), a.p2, B * h * L)
-    ex.download_async(fptr(addrs[4], "upper bounds"), a.p3, B * h * L)
+    ex.give(fptr(addrs[3], "lower bounds"), a.p2, B * h * L)
+    ex.give(fptr(addrs[4], "upper bounds"), a.p3, B * h * L)
     ex.sync()
     return B
 
@@ -281,7 +281,7 @@ def croston_fitted_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
         raise Error("croston fitted: B, n >= 1, variant 0 to 2 and no negative count of levels")
     var a = Args()
     a.p0 = ex.alloc(B * n)
-    ex.upload(a.p0, fptr(addrs[0], "y"), B * n)
+    ex.take(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B * n)
     a.i0 = n
     if v == CROSTON_OPTIMIZED:
@@ -293,7 +293,7 @@ def croston_fitted_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
     else:
         a.i1 = v
         ex.launch[OP_CROSTON_FITTED](a, B)
-    ex.download_async(fptr(addrs[2], "fitted values"), a.p1, B * n)
+    ex.give(fptr(addrs[2], "fitted values"), a.p1, B * n)
     if L > 0:
         var c = Args()
         c.p0 = a.p0
@@ -305,7 +305,7 @@ def croston_fitted_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) rai
         c.i0 = n
         c.i1 = L
         ex.launch[OP_CROSTON_BOUNDS](c, B)
-        ex.download_async(fptr(addrs[3], "fitted lower bounds"), c.p2, B * n * L)
-        ex.download_async(fptr(addrs[4], "fitted upper bounds"), c.p3, B * n * L)
+        ex.give(fptr(addrs[3], "fitted lower bounds"), c.p2, B * n * L)
+        ex.give(fptr(addrs[4], "fitted upper bounds"), c.p3, B * n * L)
     ex.sync()
     return B

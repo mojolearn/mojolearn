@@ -213,6 +213,7 @@ from core.member_families import (
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_MLP,
     MEMBER_FAMILY_GP,  # w49-native: a fingerprint fit's width in bits is the GP's only
+    MEMBER_FAMILY_FORECAST_X,  # lane w1180: a series in a slot
 )
 # lane untangle-front (2026-12-09): the door's family calls (the outlier label, TargetEncoder's splits,
 # Sequential.layers) through core/seam_door_family.mojo: inlined direct calls in the single library, the family's unit
@@ -1817,6 +1818,7 @@ def _y_wide(family: Int) -> Bool:
             or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_KERNEL_RIDGE
             # (lane w1132d: a forecaster's series, one a row)
             or family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ
+            or family == MEMBER_FAMILY_FORECAST_X  # (lane w1180: Croston's, GARCH's and Prophet's)
             or family == MEMBER_FAMILY_MLP  # (lane w1108: MLPRegressor's outputs, training/mlp_member.mojo `_train`)
             or family == MEMBER_FAMILY_GP  # (lane w1132c: GaussianProcessRegressor's, gaussian_process/gp_member.mojo `_fit`)
             or family == MEMBER_FAMILY_NN_SEQUENTIAL  # (lane w1150: Sequential's targets, sequence/sequential_member.mojo)
@@ -3002,7 +3004,8 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         call.result_sink = 0
     # (lane w1150) a forecaster's intervals, made in slots by its fit: `_result_exports` asks for the slot, as a
     # predict_interval's caller does. Two compares a fit whose outputs are a RESULT
-    var there = stays and plan.family == MEMBER_FAMILY_FORECAST_SEQ
+    # (lane w1180: a Croston model's too)
+    var there = stays and (plan.family == MEMBER_FAMILY_FORECAST_SEQ or plan.family == MEMBER_FAMILY_FORECAST_X)
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
     for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per such fit)
         ref method = e.methods[i]
@@ -4455,6 +4458,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     if operation == SCHEMA_OP_NAMES or (len(record.result_ops) > 0 and record.returns_result(operation, query)):
         # (lane w1132d: and a forecaster's prediction intervals)
         if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX
+                              or plan.family == MEMBER_FAMILY_FORECAST_X  # (lane w1180: Croston's intervals)
                               or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
                               or plan.family == MEMBER_FAMILY_SEQUENCE):  # (audit w1152a: hidden_sequence, step)
             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the

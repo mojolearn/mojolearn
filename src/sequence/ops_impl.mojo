@@ -1199,7 +1199,7 @@ def croston_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     if B < 1 or n < 1 or v < 0 or v > 2:
         raise Error("croston: B, n >= 1 and variant 0 (classic), 1 (optimized) or 2 (SBA)")
     var Y = ex.alloc(B * n)
-    ex.upload(Y, fptr(addrs[0], "y"), B * n)
+    ex.take(Y, fptr(addrs[0], "y"), B * n)
     var M = ex.alloc(B)
     var S = ex.alloc(B * 2 * n)
     var a = Args()
@@ -1235,7 +1235,8 @@ def croston_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) r
     a.p1 = M
     a.i1 = h
     ex.launch[OP_ROWSCALE](a, B * h)
-    ex.download(fptr(addrs[1], "forecast"), F, B * h)
+    ex.give(fptr(addrs[1], "forecast"), F, B * h)
+    ex.sync()
     return B * h
 
 
@@ -1373,7 +1374,7 @@ def garch_fit_args[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], ip: Li
     outputs' buffers, the orders and the general form's words."""
     var a = Args()
     a.p0 = ex.alloc(spec.B * spec.n)
-    ex.upload(a.p0, fptr(addrs[0], "y"), spec.B * spec.n)
+    ex.take(a.p0, fptr(addrs[0], "y"), spec.B * spec.n)
     a.p1 = ex.alloc(spec.B * spec.width())
     a.p2 = ex.alloc(spec.B * 4)
     a.p3 = ex.alloc(spec.B * spec.n)
@@ -1400,11 +1401,12 @@ def garch_fit_args[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], ip: Li
 
 
 def garch_fit_outputs[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], a: Args) raises:
-    """The fit's four outputs, behind one wait."""
+    """The fit's four outputs, behind one wait; the volatility and the forecast into slots of the hand-off store where the
+    caller names those (lane w1180)."""
     ex.download_async(fptr(addrs[1], "params"), a.p1, spec.B * spec.width())
     ex.download_async(fptr(addrs[2], "info"), a.p2, spec.B * 4)
-    ex.download_async(fptr(addrs[3], "sigma"), a.p3, spec.B * spec.n)
-    ex.download_async(fptr(addrs[4], "forecast"), a.p4, spec.B * spec.h)
+    ex.give(fptr(addrs[3], "sigma"), a.p3, spec.B * spec.n)
+    ex.give(fptr(addrs[4], "forecast"), a.p4, spec.B * spec.h)
     ex.sync()
 
 

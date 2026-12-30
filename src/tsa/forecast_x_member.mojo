@@ -89,8 +89,17 @@ fit (the Python doors keep their own copy too: `_y`, `_endog`, `_data`); no loop
 kernels' own. The few host loops here are publication loops over one result (one task per call), as the doors'.
 """
 from std.math import ceil, floor
-from std.memory import unsafe_memcpy, bitcast
+from std.memory import ArcPointer, unsafe_memcpy, bitcast
 from std.atomic import Atomic, Ordering
+# lane w1180: a series read in a slot of the hand-off store, and what is made of it left in one
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.member_device_io import (
+    MemberHanded, member_handoff_copy, member_handoff_finite, member_handoff_new, member_handoff_read,
+    member_handoff_route, member_word_view, member_x_word,
+)
+from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
+from core.member_predict_dst import MemberLeft
+from sequence.stored_answer import StoredAnswer, answer_first_steps
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -253,8 +262,13 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
     var intervals: ForecastIntervals
     # ExponentialSmoothing's initial_state_ (V6, lane w1116; `_hw_initial_block`): empty until its first read
     var b7: List[Float32]
+    # GARCH fitted on a series in a hand-off slot (V8; `_kept_at`): its series, its volatility and its stored forecast in
+    # slots of the state's own, in that order; `series`, b3 and b4 then stay empty until a host reader asks (`_kept_home`).
+    # Croston fitted so with prediction_intervals: its conformity scores, b2 then empty. Empty for every other fit
+    var there: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
+        self.there = List[ArcPointer[MemberLeft]]()
         self.intervals = ForecastIntervals()
         self.kind = 0
         self.fitted = False
@@ -289,7 +303,8 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
 # V5: GARCH's words hold its mean's settings and its power after the density.
 # V6 (lane w1116): ForecastXSlot gained `b7`, ExponentialSmoothing's initial_state_.
 # V7 (lane w1146): `intervals`' layout changed (sequence/forecast_levels.mojo ForecastIntervals' `there` and `place`).
-comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV7", 7, "forecaster", _CHUNK, _INDEX_SPAN]
+# V8 (lane w1180): ForecastXSlot gained `there`.
+comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV8", 8, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastXSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -298,6 +313,7 @@ comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 def _drop_results(slot: _SlotP):
     """Every fitted list of the state (the series and the scalars included); the resident handle is the caller's."""
     slot[].fitted = False
+    slot[].there = List[ArcPointer[MemberLeft]]()
     slot[].intervals = ForecastIntervals()
     slot[].series = List[Float32]()
     slot[].batch = 0
@@ -465,20 +481,21 @@ def _croston_fit(slot: _SlotP, call: _CallP, forecast: Bool) raises:
     # made from the observations before it (statsforecast's `_conformity_scores`), kept for the intervals' calls
     var windows = 0
     var steps = 0
-    var scores = List[Float32]()
+    var scores = StoredAnswer()  # (lane w1180: in a slot where the series lies in one)
     if len(slot[].words) == 5:
         steps = Int(slot[].words[4])
         if n < 2 * steps + 1:
             raise Error("ValueError: Prediction intervals settings require at least " + String(2 * steps + 1)
                 + " samples, serie has " + String(n) + ".")
         windows = min(Int(slot[].words[3]), (n - 1) // steps)
-        scores = List[Float32](length=batch * windows * steps, fill=0.0)
-        forecast_run_croston_scores(call[].route.entry, call[].y.data, Int(scores.unsafe_ptr()), batch, n,
-                                    slot[].kind, windows, steps)
+        scores = StoredAnswer(call[].route, call[].y.data < 0, batch, windows * steps)
+        forecast_run_croston_scores(call[].route.entry, call[].y.data, scores.address(), batch, n, slot[].kind, windows,
+                                    steps)
     # a refused fit keeps the previous one (the door commits its staged fields only at the end)
     _drop_results(slot)
     slot[].b1 = mean^
-    slot[].b2 = scores^
+    swap(slot[].b2, scores.words)
+    swap(slot[].there, scores.there)
     slot[].batch = batch
     slot[].n = n
     _scalars(slot, windows, steps, 0, 0)
@@ -509,12 +526,16 @@ def _croston_interval(slot: _SlotP, call: _CallP, method: String, at: Int, fitte
     var batch = slot[].batch
     var n = slot[].n
     var count = len(levels)
-    var made = ForecastIntervals(batch, h, n, count, fitted)
+    # (lane w1180) made in slots where the series of this fit lies in one, or the fit left its scores in one
+    var there = call[].y.data < 0 or len(slot[].there) > 0
+    var made = ForecastIntervals(call[].route, batch, h, n, count, fitted) if there else ForecastIntervals(
+        batch, h, n, count, fitted)
     forecast_run_croston_forecast(call[].route.entry, Int(slot[].b1.unsafe_ptr()), made.address(FL_MEAN), batch, h)
     if count > 0:
         var windows = Int(slot[].scalars[3])
         var places = forecast_run_croston_places(levels, windows, slot[].words[1] != 0.0)
-        forecast_run_croston_conformal(call[].route.entry, Int(slot[].b1.unsafe_ptr()), Int(slot[].b2.unsafe_ptr()),
+        var scores = member_x_word(slot[].there[0][].slot.view()) if len(slot[].there) > 0 else Int(slot[].b2.unsafe_ptr())
+        forecast_run_croston_conformal(call[].route.entry, Int(slot[].b1.unsafe_ptr()), scores,
                                        Int(places.unsafe_ptr()), made.address(FL_LO), made.address(FL_HI), batch,
                                        windows, Int(slot[].scalars[4]), h, count)
         _ = len(places)  # read through its address above
@@ -711,11 +732,62 @@ def _garch_steps_x(call: _CallP, at: Int, steps: Int, kx: Int, method: String) r
     return values^
 
 
-def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: Int) raises:
+def _kept_at(slot: _SlotP, which: Int) -> Int:
+    """Where the operations read what a GARCH fit keeps: its series (0), its volatility (1) or its forecast (2), as the
+    address word of the state's own slot or as a host address."""
+    if len(slot[].there) > which:
+        return member_x_word(slot[].there[which][].slot.view())
+    if which == 0:
+        return _at(slot[].series)
+    return _at(slot[].b3) if which == 1 else _at(slot[].b4)
+
+
+def _kept_home(slot: _SlotP, which: Int) raises:
+    """`_kept_at`'s words for a reader on the host (y_, conditional_volatility_, resid_, a saved model): those of a slot
+    brought home at the first such read, once a fit, counted. One compare for a fit on host words."""
+    if len(slot[].there) <= which:
+        return
+    var held = len(slot[].series) if which == 0 else (len(slot[].b3) if which == 1 else len(slot[].b4))
+    if held > 0:
+        return
+    ref h = slot[].there[which][].slot
+    var home = List[Float32](length=h.rows * h.cols, fill=0.0)
+    member_handoff_read(h, _at(home))
+    if which == 0:
+        slot[].series = home^
+    elif which == 1:
+        slot[].b3 = home^
+    else:
+        slot[].b4 = home^
+
+
+def _there_home(slot: _SlotP, block: Int) raises:
+    """What an export of the block `block` reads of the state's slots, brought home: of a GARCH fit `_kept_at`'s three, of a
+    Croston fit its conformity scores. Called where the state holds slots."""
+    if slot[].kind != FX_KIND_GARCH:
+        if block == _BLOCK_RESULT + 1 and len(slot[].b2) == 0:
+            ref s = slot[].there[0][].slot
+            var home = List[Float32](length=s.rows * s.cols, fill=0.0)
+            member_handoff_read(s, _at(home))
+            slot[].b2 = home^
+        return
+    var k = block - MEMBER_BLOCK_FAMILY
+    var pair = block == FX_BLOCK_GARCH_RESID or block == FX_BLOCK_GARCH_STD_RESID
+    if block == _BLOCK_SERIES or (pair and (slot[].made & _MADE_PAIR) == 0):
+        _kept_home(slot, 0)
+    if k == 2 or block == _BLOCK_RESULT + 2 or (pair and (slot[].made & _MADE_PAIR) == 0):
+        _kept_home(slot, 1)
+    if k == 5 or block == _BLOCK_RESULT + 3:
+        _kept_home(slot, 2)
+
+
+def _garch_run(slot: _SlotP, call: _CallP, y: Int, var own: List[ArcPointer[MemberLeft]], batch: Int, n: Int,
+               horizon: Int) raises:
     """The door's `_garch_fit` after its checks (`fit` made them on the caller's y; a refit reads the stored series,
     which passed them at its fit: the same verdict, so not scanned again): the fit and forecast at `horizon` (at
     least 1: the callers check it) and the published attributes, replaced only once the kernel returned (a refused
-    or failed run keeps the previous fit, as the door's staged commit does). `y` is series-major batch x n float32."""
+    or failed run keeps the previous fit, as the door's staged commit does). `y` is series-major batch x n float32, in
+    host words, or in the slot `own` holds (lane w1180): the volatility and the forecast are then left in slots too."""
     var h = horizon
     ref w = slot[].words
     var p = Int(w[1])
@@ -737,12 +809,12 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
     # mu, the mean's other coefficients, omega, alpha[p], gamma[o], beta[q], the density's shapes (arch's order)
     var params = List[Float32](length=batch * forecast_run_garch_width(p, o, q, dist, mean.regressors()), fill=0.0)
     var info = List[Float32](length=batch * 4, fill=0.0)
-    var sigma = List[Float32](length=batch * n, fill=0.0)
-    var forecast = List[Float32](length=batch * h, fill=0.0)
+    var sigma = StoredAnswer(call[].route, y < 0, batch, n)
+    var forecast = StoredAnswer(call[].route, y < 0, batch, h)
     var words = forecast_run_garch_words(batch, n, h, p, o, q, w[4] != 0.0)
     # the density word (nothing for 'normal': the door's 7-word form, so the normal fit's bits are the door's)
     forecast_run_garch_dist(words, dist)
-    forecast_run_garch(call[].route.entry, y, _at(params), _at(info), _at(sigma), _at(forecast), words, mean,
+    forecast_run_garch(call[].route.entry, y, _at(params), _at(info), sigma.address(), forecast.address(), words, mean,
                        _at(mean.x))
     _ = len(mean.x)  # read through its address above
     var loglik = List[Float32](length=batch, fill=0.0)
@@ -754,8 +826,12 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
     _ = len(info)  # read through its address by the two copies above
     slot[].fitted = False
     slot[].b1 = params^
-    slot[].b3 = sigma^
-    slot[].b4 = forecast^
+    if y < 0:
+        own.append(sigma.there[0].copy())
+        own.append(forecast.there[0].copy())
+    slot[].there = own^
+    swap(slot[].b3, sigma.words)  # (empty lists where the two lie in slots)
+    swap(slot[].b4, forecast.words)
     slot[].b5 = loglik^
     slot[].i64 = iterations^
     # task T17: the previous fit's resid_ / std_resid_ go with it (made again at their next read)
@@ -784,20 +860,32 @@ def _garch_fit(slot: _SlotP, call: _CallP) raises:
     var horizon = _option_int(call, 0, 1)
     forecast_run_garch_check_horizon(horizon, "fit")
     forecast_run_garch_check_n(n)
-    forecast_run_garch_check_finite(host_all_finite_f32(_F32P(unsafe_from_address=call[].y.data), batch * n))
-    # the series Python keeps as `_y` (read again by a longer forecast): the state's copy, kept once the run returned
     var count = batch * n
-    var kept = List[Float32](length=count, fill=0.0)
+    var there = call[].y.data < 0  # (lane w1180: the series lies in a slot of the caller's, and is tested there)
+    if there:
+        forecast_run_garch_check_finite(member_handoff_finite(call[].route, member_word_view(call[].y.data, batch, n)))
+    else:
+        forecast_run_garch_check_finite(host_all_finite_f32(_F32P(unsafe_from_address=call[].y.data), count))
+    # the series Python keeps as `_y` (read again by a longer forecast): the state's copy, kept once the run returned; in
+    # a slot of the state's own where the caller's is one, which goes when the fit returns
+    var kept = List[Float32](length=0 if there else count, fill=0.0)
+    var own = List[ArcPointer[MemberLeft]]()
     var scales = List[Float32](length=batch, fill=Float32(1.0))
-    if slot[].words[15] != 0.0:
+    var rescaled = slot[].words[15] != 0.0
+    if there and rescaled:
+        own.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, batch, n))))
+    elif there:
+        own.append(ArcPointer(MemberLeft(member_handoff_copy(call[].route, call[].y))))
+    var y = member_x_word(own[0][].slot.view()) if there else _at(kept)
+    if rescaled:
         # arch's rescale=True: the model is estimated on, and answers for, the scaled series
         var mean = _garch_mean(slot[].words, n)
-        forecast_run_garch_scale(call[].route.entry, call[].y.data, _at(mean.x), _at(scales), _at(kept), batch, n,
+        forecast_run_garch_scale(call[].route.entry, call[].y.data, _at(mean.x), _at(scales), y, batch, n,
                                  slot[].words[4] != 0.0, mean)
         _ = len(mean.x)  # read through its address above
-    else:
-        _copy(call[].y.data, _at(kept), count)
-    _garch_run(slot, call, _at(kept), batch, n, horizon)
+    elif not there:
+        _copy(call[].y.data, y, count)
+    _garch_run(slot, call, y, own^, batch, n, horizon)
     slot[].b2 = scales^
     slot[].series = kept^
 
@@ -811,18 +899,16 @@ def _garch_sim_words(slot: _SlotP, sims: Int, length: Int, extra: Int, mode: Int
 
 
 def _garch_answer(slot: _SlotP, call: _CallP, variances: Int, h: Int, output: Int, mean: GarchMeanRun) raises:
-    """forecast's answer from the residual variances at `variances` (series x h): arch's `mean` or `variance`, whose
-    h steps read the mean's lags and the caller's x (`XS_GARCH_MEAN`), into the call's dst."""
+    """forecast's answer from the residual variances at `variances` (series x h; a host address or a slot's word): arch's
+    `mean` or `variance`, whose h steps read the mean's lags and the caller's x (`XS_GARCH_MEAN`), into the call's dst.
+    The other of the two is not asked (0)."""
     var future = _garch_steps_x(call, 6, h, mean.kx, "forecast")
     var b = slot[].batch
-    var other = List[Float32](length=b * h, fill=0.0)
     var first = output == _GARCH_OUTPUT_MEAN
     var width = len(slot[].b1) // b
-    forecast_run_garch_mean(call[].route.entry, _at(slot[].series), _at(slot[].b1), variances, _at(future),
-                            call[].dst.data if first else _at(other), _at(other) if first else call[].dst.data, b,
-                            slot[].n, h, width, mean)
-    _ = len(future)  # read and written through the addresses above
-    _ = len(other)
+    forecast_run_garch_mean(call[].route.entry, _kept_at(slot, 0), _at(slot[].b1), variances, _at(future),
+                            call[].dst.data if first else 0, 0 if first else call[].dst.data, b, slot[].n, h, width, mean)
+    _ = len(future)  # read through its address above
 
 
 def _garch_forecast(slot: _SlotP, call: _CallP) raises:
@@ -857,24 +943,20 @@ def _garch_forecast(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: start must include more than 100 observations")
         var b = slot[].batch
         _dst(call, b, h, "GARCH.forecast")
-        # the paths' values and variances (arch's `.simulations`): scratch of this call, the mean is the answer
-        var values = List[Float32](length=b * sims * h, fill=0.0)
-        var variances = List[Float32](length=b * sims * h, fill=0.0)
-        var folded = List[Float32](length=b * h if answered else 0, fill=0.0)
+        # the paths' values and variances (arch's `.simulations`) stay where the operation makes them: the mean over them is
+        # the answer, or (`answered`) what the answer is made of, in a slot where the answer is one
+        var folded = StoredAnswer(call[].route, call[].dst.data < 0, b, h) if answered else StoredAnswer()
         var words = _garch_sim_words(slot, sims, h, slot[].n, _GSIM_FORECAST, _option_seed(call, 3))
         if method == _GARCH_BOOTSTRAP:
             words[8] += _GSIM_BOOTSTRAP
             mean.general = True
         elif words[8] > 1:
             mean.general = True  # the plain form draws the normal and the Student-t alone
-        forecast_run_garch_simulate(call[].route.entry, _at(slot[].b1), _at(slot[].series), _at(slot[].b3),
-                                    _at(values), _at(variances), _at(folded) if answered else call[].dst.data, words,
-                                    mean, _at(mean.x))
-        _ = len(values)  # written by the kernel through the addresses above
-        _ = len(variances)
+        forecast_run_garch_simulate(call[].route.entry, _at(slot[].b1), _kept_at(slot, 0), _kept_at(slot, 1), 0, 0,
+                                    folded.address() if answered else call[].dst.data, words, mean, _at(mean.x))
         if answered:
-            _garch_answer(slot, call, _at(folded), h, output, mean)
-        _ = len(folded)
+            _garch_answer(slot, call, folded.address(), h, output, mean)
+        _ = folded.given()  # written and read through its address above
         _ = len(mean.x)
         return
     if h > 1 and mean.power != Float32(2.0):
@@ -882,23 +964,20 @@ def _garch_forecast(slot: _SlotP, call: _CallP) raises:
     if h > slot[].width:
         # the stored series refitted at the longer horizon (the door's `_garch_fit(model, fields, (y, h))`): every
         # fitted attribute is replaced, as Python's; the series itself is read, never replaced
-        _garch_run(slot, call, Int(slot[].series.unsafe_ptr()), slot[].batch, slot[].n, h)
+        var own = List[ArcPointer[MemberLeft]]()
+        if len(slot[].there) > 0:
+            own.append(slot[].there[0].copy())
+        _garch_run(slot, call, _kept_at(slot, 0), own^, slot[].batch, slot[].n, h)
     var width = min(h, slot[].width)
     _dst(call, slot[].batch, width, "GARCH.forecast")
     if answered:
-        var kept = List[Float32](length=slot[].batch * width, fill=0.0)
-        for s in range(slot[].batch):  # native result publication: one row prefix per series
-            _copy(_at(slot[].b4) + s * slot[].width * 4, _at(kept) + s * width * 4, width)
-        _garch_answer(slot, call, _at(kept), width, output, mean)
-        _ = len(kept)
+        var kept = StoredAnswer(call[].route, len(slot[].there) > 0 or call[].dst.data < 0, slot[].batch, width)
+        answer_first_steps(call[].route, _kept_at(slot, 2), kept.address(), slot[].batch, width, slot[].width)
+        _garch_answer(slot, call, kept.address(), width, output, mean)
+        _ = kept.given()  # written and read through its address above
         return
-    var src = Int(slot[].b4.unsafe_ptr())
-    if width == slot[].width:
-        # the whole stored forecast (the usual call: the fit's horizon): one copy
-        _copy(src, call[].dst.data, slot[].batch * width)
-        return
-    for s in range(slot[].batch):  # native result publication: one row prefix per series (a narrower slice)
-        _copy(src + s * slot[].width * 4, call[].dst.data + s * width * 4, width)
+    # the first `width` steps of every series (the usual call: the whole stored forecast, the fit's horizon)
+    answer_first_steps(call[].route, _kept_at(slot, 2), call[].dst.data, slot[].batch, width, slot[].width)
 
 
 def _garch_simulate(slot: _SlotP, call: _CallP) raises:
@@ -920,19 +999,14 @@ def _garch_simulate(slot: _SlotP, call: _CallP) raises:
             + ", burn=" + String(burn) + ", simulations=" + String(sims) + ")")
     var rows = slot[].batch * sims
     _dst(call, rows, nobs, "GARCH.simulate")
-    var volatility = List[Float32]()
     ref second = call[].y
-    var into = 0
+    var into = 0  # (the volatility not asked: it stays where the operation makes it)
     if second.given():
         var exact = second.rows == rows and second.cols == nobs
         if (not second.dense_host(MEMBER_F32)) or not exact:
             raise Error("ValueError: GARCH.simulate writes its volatility as " + String(rows) + " x " + String(nobs)
                 + " float32 values; the second output buffer is " + String(second.rows) + " x " + String(second.cols))
         into = second.data
-    else:
-        # the volatility not asked: written into scratch of this call (the kernel writes both)
-        volatility = List[Float32](length=rows * nobs, fill=0.0)
-        into = Int(volatility.unsafe_ptr())
     var mean = _garch_mean(slot[].words, slot[].n)
     # arch reads x for the burnt steps too: nobs + burn rows
     var x = _garch_steps_x(call, 5, nobs + burn, mean.kx, "simulate")
@@ -941,7 +1015,6 @@ def _garch_simulate(slot: _SlotP, call: _CallP) raises:
         mean.general = True  # the plain form draws the normal and the Student-t alone
     forecast_run_garch_simulate(call[].route.entry, _at(slot[].b1), 0, 0, call[].dst.data, into, 0, words, mean, _at(x))
     _ = len(x)
-    _ = len(volatility)  # written by the kernel through `into` above
 
 
 def _garch_resid_block(slot: _SlotP, which: Int) raises -> Int:
@@ -1917,6 +1990,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
         _unfitted_attribute(kind, block)
     var b = slot[].batch
     var n = slot[].n
+    if len(slot[].there) > 0:
+        _there_home(slot, block)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_SERIES:
@@ -1933,6 +2008,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block >= _BLOCK_RESULT and block <= _BLOCK_RESULT_I64:
         call[].dst = _result_view(slot, block)
     elif _croston(kind) and block >= _BLOCK_INTERVAL and block < _BLOCK_INTERVAL + FL_COUNT:
+        slot[].intervals.settle(call[].dst.home == MEMBER_HOME_HANDOFF)
         call[].dst = slot[].intervals.view(block - _BLOCK_INTERVAL)
     elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
         # THE SERIES IMPORT's raw blocks (lane p1b2): views of the fit's own lists
@@ -2264,6 +2340,8 @@ def _outputs_named(slot: _SlotP, call: _CallP):
             return
         rows = b * sims
         cols = nobs
+        if member_handoff_route(call[].route):
+            member_second_there(call)  # (lane w1180: the paths and their volatility, both in slots)
     elif kind == FX_KIND_GARCH and query == 0:
         var h = _option_int(call, 0, 1)
         if h < 1 or (_option_int(call, 1, 0) == _GARCH_SIMULATION and _option_int(call, 2, 1000) < 1):
@@ -2285,6 +2363,8 @@ def _outputs_named(slot: _SlotP, call: _CallP):
     elif kind == FX_KIND_HW and query == FX_QUERY_HW_FORECAST:
         rows = _option_int(call, 0, 1)
         cols = 1 if _given(call, 2) else b
+        if tsa_hw_route_resident(call[].route) and member_handoff_route(call[].route):
+            member_second_there(call)  # (lane w1180: this query's one answer in a slot, as predict's: `_hw_answer`)
     elif kind == FX_KIND_HW and query == FX_QUERY_HW_SCORE:
         rows = 1 if _given(call, 1) else b
         cols = 1
@@ -2511,6 +2591,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     var kind = slot[].kind
     var count = call[].x.rows * call[].x.cols
+    slot[].there = List[ArcPointer[MemberLeft]]()  # (the imported words take the place of a fit's own slots)
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64):
             raise Error("TypeError: a " + _class(kind) + " member reads its scalars block as a dense host float64 view")
@@ -2587,6 +2668,9 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
                 # fix-csmoke audit: Croston's forecast(y, h) holds its output when asked with no dst (`_fit`); kind-exact,
                 # read once per construction
                 mask |= MEMBER_FIT_OUTPUT_HELD
+            if (_croston(kind) or kind == FX_KIND_GARCH) and member_handoff_route(call[].route):
+                # lane w1180: a fit reads its series, and a predict or a forecast writes its answer, in a slot
+                mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_DST_PREDICT
             elif kind == FX_KIND_HW and tsa_hw_route_resident(call[].route):
                 # lane w1142: ExponentialSmoothing's predict into a hand-off slot (`_hw_answer`); the member's other kinds
                 # (one route for all of them) write a dst in host memory only
@@ -2628,7 +2712,25 @@ def forecast_x_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the FORECAST_X forecasters (schema `MEMBER_ABI`)."""
     try:
-        var word = _forecast_x_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _CallP(unsafe_from_address=address)
+        # (lane w1180) a series, an answer and a second answer in slots stand in the call as their address words while the
+        # operation runs, for the kinds that say they take them (`_forecast_x_member`'s capabilities); three compares for
+        # host words. ExponentialSmoothing's answer keeps its view: its driver over several devices marks one that names no
+        # slot (`_hw_answer`)
+        var handed = MemberHanded(call, operation, "forecaster", fits=True)
+        var left = MemberHandedDst(call, operation)
+        var second = MemberHandedSecond(call)
+        var word = 0
+        try:
+            if left.given and call[].dst.rows > 0 and _SlotP(
+                    unsafe_from_address=_STORE.lookup(call[].state))[].kind != FX_KIND_HW:
+                left.open_slot(call)
+            word = _forecast_x_member(operation, address)
+        finally:
+            second.close(call)
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
