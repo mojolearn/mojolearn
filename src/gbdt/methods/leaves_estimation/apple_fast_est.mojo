@@ -47,7 +47,6 @@ from max.gpu.sync import barrier
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.math import fma
 from std.memory import unsafe_memcpy, stack_allocation
-from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, identical_mul_add
@@ -120,9 +119,9 @@ comptime EST_ALL = _APPLE_FAST
 #: recovery 2026-10-04 (lane/apple-fast-rec-sym): source
 #: lane/apple-fast-sym-est@c8518eb52; never built (its slot was killed
 #: unstarted), never timed.
-comptime EST_STATS_FUSED = _APPLE_FAST and (
-    is_defined["MOJOLEARN_EST_STATS_FUSED"]() or EST_ALL
-)
+# TOMBSTONE: MOJOLEARN_EST_STATS_FUSED (promoted: EXP:1282, it rides the EST_ALL default, so the define changed nothing) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_EST_STATS_FUSED.patch; record in docs/TOMBSTONES.md.
+comptime EST_STATS_FUSED = EST_ALL
 #: recovery 2026-10-04 (lane/apple-fast-rec-sym): source
 #: lane/apple-fast-sym-est@c8518eb52; never built (its slot was killed
 #: unstarted), never timed. (no EXPERIMENTS row at the source; added here)
