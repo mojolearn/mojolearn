@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The two forms of neighbors/impl/detail/rows_filled_fast.mojo, each inside a kernel of its own for
-checks/native_tests/knn_overflow_rows.mojo (a driver whose tests are discovered holds no kernel): the thread's, which fills an
-answer it wrote, and the warp's, which fills a queue before it is written."""
+"""The two forms of one rule, neighbors/impl/detail/rows_filled_fast.mojo and warp_rows_filled_fast.mojo, each inside
+a kernel of its own for checks/native_tests/knn_overflow_rows.mojo (a driver whose tests are discovered holds no kernel): the
+thread's, which fills an answer it wrote, and the warp's, which fills a queue before it is written."""
 from max.gpu import block_idx, thread_idx
 
 from checks.kernel_matrix import TARGET_COLUMN, lib_lane_width_for
-from neighbors.impl.detail.rows_filled_fast import rows_filled, warp_rows_filled
+from neighbors.impl.detail.rows_filled_fast import rows_filled
+from neighbors.impl.detail.warp_rows_filled_fast import warp_rows_filled
 from neighbors.impl.topk.logical_warp32 import LOGICAL32_ON64, queue_lane_id
 from neighbors.impl.topk.warp_topk import WarpSelect
 

@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE COLUMN BLOCKS OF A SCALER'S FIT OVER SEVERAL DEVICES (lane w1142; the driver parallel/parallel_devices_shard.mojo
 `devices_fit_scaler`): X goes up once, each block's columns are gathered on the first device and lie, dense, on the block's
-own device, as a slot of the preprocessing image's member store (x_prep/prep_member_store.mojo), which the block's fit reads
+own device, as a slot of the preprocessing image's member store (scaler_slot_store.mojo), which the block's fit reads
 in place (SCALER_OP_FIT_SLOT, `prep_slot_fit`: the kernels of every fit of rows on the device).
 
 COST for n rows of d columns over D devices: 4 n d bytes over the host link, as before; none copied in host memory (it was
@@ -17,8 +17,8 @@ hold their share of X, which is what a fit on one device needs of one."""
 from core.column_parts_device import ColumnParts, columns_cut, part_stays
 from core.driver_device_ctx import driver_process_ctx
 from core.neural_context import process_ctx
-from preprocessing.estimator import _DEVCTX_SLOT
-from x_prep.prep_member_store import PREP_MEMBER_STORE
+from core.session_queue import PREPROCESSING_CTX_SLOT
+from preprocessing.scaler_slot_store import PREP_MEMBER_STORE
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
@@ -35,7 +35,7 @@ def scaler_column_blocks(x: Int, first: Int, width: Int, devices: Int, slots: In
     var cols = _IntP(unsafe_from_address=width)
     var on = _IntP(unsafe_from_address=devices)
     var into = _IntP(unsafe_from_address=slots)
-    var ctx = process_ctx[_DEVCTX_SLOT]()
+    var ctx = process_ctx[PREPROCESSING_CTX_SLOT]()
     var parts = ColumnParts(blocks)
     var here = Int(ctx.id())
     var room = min(cells, n * d)  # the most words the cut's room takes beside the first device's blocks
@@ -44,7 +44,7 @@ def scaler_column_blocks(x: Int, first: Int, width: Int, devices: Int, slots: In
     var staged = 0
     try:
         for b in range(blocks):  # driver-loop: over the column blocks
-            var there = driver_process_ctx[_DEVCTX_SLOT](on[unsafe_offset=b])
+            var there = driver_process_ctx[PREPROCESSING_CTX_SLOT](on[unsafe_offset=b])
             var words = n * cols[unsafe_offset=b]
             var device = Int(there.id())
             if device not in holds:

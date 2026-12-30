@@ -291,11 +291,11 @@ def l2_exp_epilog(xnv: Float32, ynv: Float32, dot: Float32) -> Float32:
 
 @always_inline
 def _empty_places_filled[N: Int, T: Int](mut heap: WarpSelect[N, T, False], num_nn: Int):
-    """In `fast`, before a queue that saw every column is written: its empty places get rows (rows_filled_fast.mojo). A full
+    """In `fast`, before a queue that saw every column is written: its empty places get rows (warp_rows_filled_fast.mojo). A full
     queue pays the one compare: `warp_k_top` is the worst key it holds, the same on every lane. Nothing in an identical
     build."""
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        from neighbors.impl.detail.rows_filled_fast import warp_rows_filled
+        from neighbors.impl.detail.warp_rows_filled_fast import warp_rows_filled
         if heap.warp_k_top >= FKNN_IDENTITY:
             warp_rows_filled(heap, num_nn)
 

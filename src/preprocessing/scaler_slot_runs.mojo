@@ -26,9 +26,9 @@ devices, one after the other. Two moves between the devices are left: a hand-off
 direct kernels (`scaler_xprep_to_prep`), and the rows of a restore whose output is a hand-off slot of device 0
 (`scaler_slot_to_xprep` with `zero`). The plan is the call's, so the make and the end of a slot take the same side.
 
-Both stores are process-wide named slots (core/shared_slot.mojo): this module names the member store by its slot
-name, as core/fold_x_device.mojo names the x_prep store, so importing it pulls neither image's kernels. Only a GPU
-route reaches these (the host image publishes no member store, so its members never hold a slot).
+Both stores are process-wide named slots (core/shared_slot.mojo): this module opens the member store through
+its name alone (preprocessing/scaler_slot_store.mojo), as core/fold_x_device.mojo names the
+x_prep store, so importing it pulls neither image's kernels. Only a GPU route reaches these (the host image publishes no member store, so its members never hold a slot).
 
 Lane vdf-tail-a (2026-11-24): the way back. A NaN X's filled block (the MinMax fit's and the transform's NaN fill
 programs) is written by the x_prep ranges runner into an x_prep slot (`scaler_xprep_create`, core/arena_io.mojo slot
@@ -38,23 +38,14 @@ outputs), and `scaler_xprep_to_prep` gives it to the member store, where the dir
 Serial by nature: one bookkeeping update per call (and one copy enqueue on a plan root above 0).
 """
 from max.gpu.host import DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_store import DeviceStore
 from core.multi_gpu import transfer_bytes
 from core.neural_context import neural_device_plan, process_ctx
 from core.session_queue import PREPROCESSING_CTX_SLOT
-from core.shared_slot import SharedSlot
 from core.fold_x_device import FOLD_X_STORE
+from preprocessing.scaler_slot_store import PREP_MEMBER_STORE
 from x_prep.store_slot import x_prep_ctx
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
-
-#: x_prep/prep_member_store.mojo `PREP_MEMBER_STORE` (same name, same layout word); keep the two in step.
-# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _PREP_STORE_NAME = (
-    "MojolearnPrepMemberStoreIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnPrepMemberStoreFastV3"
-)
-comptime _PREP_STORE = SharedSlot[DeviceStore, _PREP_STORE_NAME, 3]
 
 
 @always_inline
@@ -92,14 +83,14 @@ def scaler_slot_to_xprep(prep_id: Int, words: Int, zero: Bool = False) raises ->
     caller's plan-root record only, so what is enqueued on device 0 holds device 0's record too (a nested pair; once per
     member call, never per element)."""
     if not zero or scaler_one_queue():
-        return _share(_PREP_STORE.get_or_create_ptr()[], prep_id, FOLD_X_STORE.get_or_create_ptr()[], words)
+        return _share(PREP_MEMBER_STORE.get_or_create_ptr()[], prep_id, FOLD_X_STORE.get_or_create_ptr()[], words)
     var from_ctx = process_ctx[PREPROCESSING_CTX_SLOT]()  # this device's own, asked for before device 0's record is held
     var hold = DeviceWorkHold(device_work_entry_root0())
     var ctx = x_prep_ctx()
     var store = FOLD_X_STORE.get_or_create_ptr()
     var id = store[].create(ctx, words)
     try:
-        _moved(from_ctx, ctx, _PREP_STORE.get_or_create_ptr()[], prep_id, store[], id, words)
+        _moved(from_ctx, ctx, PREP_MEMBER_STORE.get_or_create_ptr()[], prep_id, store[], id, words)
     except error:
         store[].free(ctx, id)
         raise error^
@@ -136,12 +127,12 @@ def scaler_xprep_to_prep(xp_id: Int, words: Int, there: Bool = False) raises -> 
     above 0, one move to that device. `there`: the slot is `scaler_xprep_create`'s, on this thread's device already.
     The caller ends the result with `scaler_prep_drop`, and frees `xp_id` only after that."""
     if there or scaler_one_queue():
-        return _share(FOLD_X_STORE.get_or_create_ptr()[], xp_id, _PREP_STORE.get_or_create_ptr()[], words)
+        return _share(FOLD_X_STORE.get_or_create_ptr()[], xp_id, PREP_MEMBER_STORE.get_or_create_ptr()[], words)
     var ctx = process_ctx[PREPROCESSING_CTX_SLOT]()  # this device's own, asked for before device 0's record is held
     var hold = DeviceWorkHold(device_work_entry_root0())  # the copy leaves from device 0's queue
     var from_ctx = x_prep_ctx()
     from_ctx.synchronize()  # another device's queue does not follow the one that wrote a lent slot
-    var store = _PREP_STORE.get_or_create_ptr()
+    var store = PREP_MEMBER_STORE.get_or_create_ptr()
     var id = store[].create(ctx, words)
     try:
         _moved(from_ctx, ctx, FOLD_X_STORE.get_or_create_ptr()[], xp_id, store[], id, words)
@@ -157,6 +148,6 @@ def scaler_prep_drop(id: Int, there: Bool = False) raises:
     before it returns): the reference alone, or the moved rows."""
     var ctx = process_ctx[PREPROCESSING_CTX_SLOT]()
     if there or scaler_one_queue():
-        _PREP_STORE.get_or_create_ptr()[].lent_back(ctx, id)
+        PREP_MEMBER_STORE.get_or_create_ptr()[].lent_back(ctx, id)
         return
-    _PREP_STORE.get_or_create_ptr()[].free(ctx, id)
+    PREP_MEMBER_STORE.get_or_create_ptr()[].free(ctx, id)

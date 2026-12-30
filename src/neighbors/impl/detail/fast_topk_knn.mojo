@@ -35,7 +35,7 @@ from max.gpu.sync import barrier
 
 # the gate lives in a leaf every build reads (the dispatch tests it before naming this module)
 from neighbors.impl.detail.fast_topk_knn_gate import FAST_TOPK_KNN_ENABLED
-from neighbors.impl.detail.rows_filled_fast import rows_filled
+from neighbors.impl.detail.rows_filled_fast import candidate_admitted, place_written, rows_filled
 from std.time import perf_counter_ns
 
 #: Stage timers: `-D MOJOLEARN_STAGE_TIMES` builds print stage walls; default
@@ -164,8 +164,7 @@ def fast_topk_partial_kernel[D: Int, K: Int](
                     dot += row[c] * qv[j * D + c]
                 # expanded form: ||x||^2 - 2 q.x (+ ||q||^2 at the end)
                 var acc = rn - Float32(2) * dot
-                # (a NaN, or -inf, a product past float32's range, is no distance: rows_filled_fast.mojo)
-                if acc <= worst[j] and acc > -inf[DType.float32]():
+                if candidate_admitted(acc, worst[j], inf[DType.float32]()):
                     var cd = acc
                     var ci = UInt32(base + r)
                     comptime for t in range(K):
@@ -187,11 +186,7 @@ def fast_topk_partial_kernel[D: Int, K: Int](
             var o = (s * nq + q) * k
             comptime for t in range(K):
                 if t < k:
-                    var v = bd[j * K + t] + qn[j]
-                    # (+inf, the query's norm being past float32's range, is an empty place, filled by row after the merge)
-                    var held = v < inf[DType.float32]()
-                    part_d[unsafe_offset = o + t] = max(v, Float32(0)) if held else inf[DType.float32]()
-                    part_i[unsafe_offset = o + t] = bi[j * K + t] if held else UInt32(0xFFFFFFFF)
+                    place_written(part_d, part_i, o + t, bd[j * K + t] + qn[j], bi[j * K + t], inf[DType.float32]())
 
 
 def fast_topk_merge_kernel(

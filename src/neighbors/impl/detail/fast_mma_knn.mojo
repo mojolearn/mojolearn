@@ -162,6 +162,33 @@ def _worse(da: Float32, ia: UInt32, db: Float32, ib: UInt32) -> Bool:
     return da > db or (da == db and ia > ib)
 
 
+# DISTANCES PAST FLOAT32'S RANGE. In `fast` they are no candidates (rows_filled_fast.mojo fills the places they leave). In an
+# `identical` build these kernels only propose rows to the certified search (certified_mma_knn.mojo), which must see them: a
+# row at -inf has the pinned distance 0, so a list without it could pass the certificate and lose the nearest row. A query
+# whose own norm is past the range gets 0 or an empty place here, which no certificate passes: the tiled arm answers it.
+
+
+@always_inline
+def _admitted(cd: Float32, worst: Float32) -> Bool:
+    """Whether the candidate distance `cd` enters a list whose threshold is `worst`."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
+        from neighbors.impl.detail.rows_filled_fast import candidate_admitted
+        return candidate_admitted(cd, worst, MQ_BIG)
+    return cd <= worst
+
+
+@always_inline
+def _place_written(part_d: MutPointer[Float32, MutAnyOrigin], part_i: MutPointer[UInt32, MutAnyOrigin], at: Int,
+                   v: Float32, row: UInt32):
+    """One place of a slice's list: the whole squared distance `v`, not below 0, and its row."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
+        from neighbors.impl.detail.rows_filled_fast import place_written
+        place_written(part_d, part_i, at, v, row, MQ_BIG)
+    else:
+        part_d[unsafe_offset=at] = max(v, Float32(0))
+        part_i[unsafe_offset=at] = row
+
+
 def fast_mma_partial_kernel[D: Int, K: Int, A: Int, B: Int](
     queries: MutPointer[Float32, MutAnyOrigin],
     index: MutPointer[Float32, MutAnyOrigin],
@@ -280,7 +307,7 @@ def fast_mma_partial_kernel[D: Int, K: Int, A: Int, B: Int](
                     comptime for jj in range(2 * B):
                         if j == jj:
                             cd = cv[a * 2 * B + jj]
-                    if cd <= thr[a] and cd > -MQ_BIG:  # (-inf: a product past float32's range, no distance)
+                    if _admitted(cd, thr[a]):
                         var ci = UInt32(base + cb * RB + 8 * (j >> 1) + fcol + (j & 1))
                         comptime for t in range(K):
                             if t < k and _worse(bd[a * K + t], bi[a * K + t], cd, ci):
@@ -358,12 +385,7 @@ def fast_mma_partial_kernel[D: Int, K: Int, A: Int, B: Int](
             var o = (s * nq + q) * k
             comptime for t in range(K):
                 if t < k:
-                    var v = bd[a * K + t] + qn
-                    # (a sum past MQ_BIG, the query's norm being past float32's range, is an empty place: what is left
-                    # empty the merge fills by row in fast, rows_filled_fast.mojo; the certified search answers by tiles)
-                    var held = v < MQ_BIG
-                    part_d[unsafe_offset = o + t] = max(v, Float32(0)) if held else MQ_BIG
-                    part_i[unsafe_offset = o + t] = bi[a * K + t] if held else UInt32(0xFFFFFFFF)
+                    _place_written(part_d, part_i, o + t, bd[a * K + t] + qn, bi[a * K + t])
 
 
 def fast_mma_norms_kernel(
@@ -489,7 +511,7 @@ def fast_mma_bigd_kernel[K: Int, A: Int](
                     comptime for jj in range(2 * GB):
                         if j == jj:
                             cd = cv[a * 2 * GB + jj]
-                    if cd <= thr[a] and cd > -MQ_BIG:  # (-inf: a product past float32's range, no distance)
+                    if _admitted(cd, thr[a]):
                         var ci = UInt32(base + 8 * (g * GB + (j >> 1)) + fcol + (j & 1))
                         comptime for t in range(K):
                             if t < k and _worse(bd[a * K + t], bi[a * K + t], cd, ci):
@@ -557,12 +579,7 @@ def fast_mma_bigd_kernel[K: Int, A: Int](
             var o = (s * nq + q) * k
             comptime for t in range(K):
                 if t < k:
-                    var v = bd[a * K + t] + qn
-                    # (a sum past MQ_BIG, the query's norm being past float32's range, is an empty place: what is left
-                    # empty the merge fills by row in fast, rows_filled_fast.mojo; the certified search answers by tiles)
-                    var held = v < MQ_BIG
-                    part_d[unsafe_offset = o + t] = max(v, Float32(0)) if held else MQ_BIG
-                    part_i[unsafe_offset = o + t] = bi[a * K + t] if held else UInt32(0xFFFFFFFF)
+                    _place_written(part_d, part_i, o + t, bd[a * K + t] + qn, bi[a * K + t])
 
 
 def fast_mma_merge_kernel[K: Int](
@@ -595,7 +612,7 @@ def fast_mma_merge_kernel[K: Int](
                     bi[j] = ci
                     cd = td
                     ci = ti
-    var last = UInt32(0)  # the k-th place's row, once written
+    var last = UInt32(0)  # the k-th place's row, once written (`fast` alone)
     comptime for j in range(K):
         if j < k:
             var v = bd[j]
@@ -603,7 +620,8 @@ def fast_mma_merge_kernel[K: Int](
                 v = sqrt(v)
             out_d[unsafe_offset = q * k + j] = v
             out_i[unsafe_offset = q * k + j] = bi[j]
-            last = bi[j]
+            comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
+                last = bi[j]
     # (an identical build's certified search reads an empty place as "answer this query by tiles": it keeps it)
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST:
         from neighbors.impl.detail.rows_filled_fast import rows_filled
