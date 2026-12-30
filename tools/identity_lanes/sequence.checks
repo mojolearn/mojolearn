@@ -25,6 +25,7 @@ sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5539_lamb_trust_r
 checks/native_tests/lr_seam_5540.mojo	sequence/checks/sabotage/seam_5540_sched_exact_round.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5541_theta_level.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5542_garch_recursion.patch
+checks/native_tests/finance_garch_t.mojo	sequence/checks/sabotage/w1161_garch_gamma_recursion.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5543_prophet_fourier.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5544_host_gemm_unfused.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5545_mlp_epoch_perm.patch
