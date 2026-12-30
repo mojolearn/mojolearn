@@ -17,8 +17,8 @@ the round-robin Jacobi on every column in `identical`) and its pseudo-inverse (o
 THE FOLD ORDER (identical): every sum over rows is cut into blocks of COV_BLOCK_ROWS rows, each block folded on its
 own thread rows ascending (COV_BLOCK_SUM), then the blocks ascending (COV_SHRINK, COV_LOGLIK); every sum over
 columns ascending. The cut depends on nothing but the row count and the constant, so the host column and every
-vendor fold the same words in the same order. A NaN input is refused before any program runs (the member's and the
-function entry's finite test), so no computed NaN reaches an output.
+vendor fold the same words in the same order. A NaN in X is refused before any program runs by the functions (their schema's
+finite test) and after the run by the estimators, whose answer tells it (the member's `_x_refuse`): no answer holds it.
 """
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st

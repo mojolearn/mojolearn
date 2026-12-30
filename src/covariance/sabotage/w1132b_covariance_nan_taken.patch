@@ -1,10 +1,9 @@
 diff --git a/covariance/covariance_member.mojo b/covariance/covariance_member.mojo
 --- a/covariance/covariance_member.mojo
 +++ b/covariance/covariance_member.mojo
-@@ -339,5 +339,5 @@
+@@ -359,4 +359,4 @@
      else:
          finite = host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data), x.rows * x.cols)
 -    if not finite:
 +    if not finite and x.rows < 1:  # SABOTAGE w1132b-covariance-nan-taken: a NaN in X is not refused
          raise Error(member_value_error_finite(estimator, "X"))
-

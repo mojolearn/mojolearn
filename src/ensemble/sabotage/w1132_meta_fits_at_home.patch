@@ -1,10 +1,10 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -12150,5 +12150,5 @@
+@@ -12149,5 +12149,5 @@
+     """The first `count` nested estimators' fits read X from a hand-off slot (their masks). One bit test each."""
      for u in range(count):  # small-loop(the nested estimators)
-         if not member_device_x(masks[u], MEMBER_OP_FIT):
+-        if not member_device_x(masks[u], MEMBER_OP_FIT):
++        if True or not member_device_x(masks[u], MEMBER_OP_FIT):  # SABOTAGE w1132-meta-fits-at-home: a meta-estimator's fit says it reads its rows on the host
              return False
--    return count > 0
-+    return False  # SABOTAGE w1132-meta-fits-at-home: a meta-estimator's fit says it reads its rows on the host
-
+     return count > 0

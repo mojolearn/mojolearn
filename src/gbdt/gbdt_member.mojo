@@ -3152,6 +3152,9 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # Every other fit's go from the slot to the trainer, as a class weight's rows do. A few compares a weighted fit
         if call[].weights.data < 0 and (slot[].early_on or _sk_weights_read(slot)):
             member_w_home(call, w_words)
+    elif call[].weights.data < 0 and slot[].config.loss == "PairLogit":
+        # the pairs of a group are listed on the host with their rows' weights (gbdt/train.mojo refuses a slot's there)
+        member_w_home(call, w_words)
     if call[].eval_weights.rows > 0:
         # (lane w726) the held-out rows' own weights (sample_weight_val): one compare a fit for every other caller
         _dense(call[].eval_weights, MEMBER_F32, "sample_weight_val")
