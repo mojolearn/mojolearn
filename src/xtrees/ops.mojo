@@ -1368,15 +1368,18 @@ def isotonic_predict_strided(
     t: MutPointer[Float64, MutUntrackedOrigin], ts: Int, n: Int, res: MutPointer[Float64, MutUntrackedOrigin],
     rs: Int,
 ):
-    """`isotonic_predict` reading t[i * ts] and writing res[i * rs] (lane py-misc-prep)."""
-    for i in range(n):
+    """`isotonic_predict` reading t[i * ts] and writing res[i * rs] (lane py-misc-prep). The rows run across the host's
+    cores."""
+    from xtrees.host_tasks import tasks_over
+
+    def _row(i: Int) {imm kx, imm ky, imm m, imm t, imm ts, imm res, imm rs}:
         var v = t[unsafe_offset=i * ts]
         if m == 1 or v <= kx[unsafe_offset=0]:
             res[unsafe_offset=i * rs] = ky[unsafe_offset=0]
-            continue
+            return
         if v >= kx[unsafe_offset=m - 1]:
             res[unsafe_offset=i * rs] = ky[unsafe_offset=m - 1]
-            continue
+            return
         var lo = 0
         var hi = m - 1
         while hi - lo > 1:
@@ -1389,6 +1392,8 @@ def isotonic_predict_strided(
         var y0 = ky[unsafe_offset=lo]
         var slope = (ky[unsafe_offset=hi] - y0) / (kx[unsafe_offset=hi] - x0)
         res[unsafe_offset=i * rs] = identical_mul64(slope, v - x0) + y0
+
+    tasks_over(_row, n, 8 * _walk_steps(m))  # (a search of the knots)
 
 
 def complement_pairs(x: MutPointer[Float64, MutUntrackedOrigin], n: Int):
