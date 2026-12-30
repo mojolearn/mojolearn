@@ -52,12 +52,10 @@ from checks.vendor import COMPILED_VENDOR
 from training.byte_lm_afn import (
     BYTE_LM_FAST_APPLE, afn_upload_ids,
 )
-from training.checkpoint import Checkpoint
 from training.byte_lm_config import ByteConfig
 from training.checks.train_loop import (
     _zeros, _zeros_i32, _upload, _ones, _copy_into, download_f32,
 )
-from training.byte_lm_block_copy import byte_block_copy
 from gemm.neural_dispatch import (
     identical_gemm_into,
     identical_gemm_workspace_max_floats,
@@ -110,9 +108,6 @@ from autograd.rules_lm import byte_backward_autograd, byte_lm_tape_eligible
 # TOMBSTONE: MOJOLEARN_BYTE_LM_PROGRAM_STEP (decided B arm, lane x7's program step on every column; L40S ba08dac006 lm-train-step bytes 35.71 -> 48.52 ms, B 1.36x slower; training/byte_lm_program.mojo and training/byte_lm_host_program.mojo deleted with it) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
 # Restore: git apply experiments/removed/MOJOLEARN_BYTE_LM_PROGRAM_STEP.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
 from sequence.ops import FP
-from transformer.impl.llama.fused_attention import (
-    ATTN_BWD_KV_CORNER_GUARD, ATTN_NO_BWD_CORNER,
-)
 # TOMBSTONE: training/byte_lm_one_wait.mojo (ByteOneWait, the IDN_TRAIN_ONE_WAIT deferred-check scratch) and the trainer's `one_wait` field deleted 2026-11-09 by lane x7b-step-ops-host-arm (no reader since the one-wait step went with lane x7); code recoverable at the deletion commit's parent.
 # Restore: git apply experiments/removed/BYTE_LM_X7_LEFTOVERS.patch
 from transformer.impl.llama.modeling_llama import (
@@ -123,7 +118,6 @@ from transformer.impl.llama.modeling_llama import (
 )
 
 comptime BYTE_N_TOTAL = 34944
-comptime BYTE_PROFILE = "mojolearn.byte-lm.b2-l32-d32-h4-kv2-ff64-v256-blocks2.fp32.v1"
 
 
 def byte_dims(config: ByteConfig = ByteConfig()) raises -> LlamaDims:
@@ -136,35 +130,8 @@ def byte_param_count(j: Int, config: ByteConfig = ByteConfig()) raises -> Int:
     return config.param_count(j)
 
 
-def byte_param_name(j: Int, config: ByteConfig = ByteConfig()) raises -> String:
-    if j < 0 or j >= config.n_tensors():
-        raise Error("byte LM: parameter index out of range")
-    if j == 0:
-        return "embed"
-    if j == config.n_tensors() - 1:
-        return "lm_head"
-    var names = List[String]()
-    names.append("norm1_w")
-    names.append("w_q")
-    names.append("w_k")
-    names.append("w_v")
-    names.append("w_o")
-    names.append("norm2_w")
-    names.append("w_gate")
-    names.append("w_up")
-    names.append("w_down")
-    return String("block") + String((j - 1) // 9) + "." + names[(j - 1) % 9]
-
-
 def byte_offsets(config: ByteConfig = ByteConfig()) raises -> List[Int]:
     return config.offsets()
-
-
-def byte_names(config: ByteConfig = ByteConfig()) raises -> List[String]:
-    var result = List[String]()
-    for j in range(config.n_tensors()):  # small-loop(n_tensors: parameter tensors, 9 per layer plus 2): name strings only, no data
-        result.append(byte_param_name(j, config))
-    return result^
 
 
 def timing_bytes(on: Bool, name: String, n_bytes: Int):
@@ -187,49 +154,9 @@ comptime BYTE_LM_RELEASE_EAGER = byte_lm_release_eager_for[TARGET_COLUMN]()
 # 2026-11-15 by lane/expdel2-31-neural; code recoverable at 578fb1af7e. The aliased buffers are the only spelling;
 # byte_lm_ce_aliased() stays as the witness the binding exports and returns True.
 # Restore: git apply experiments/removed/MOJOLEARN_BYTE_LM_CE_UNALIASED.patch
+# (2026-12-30, lane w1134: that witness and the three of the attention arms went; the binding that exported them is gone.)
 """DEVIATION 3011: the five `[M, V]` cross-entropy buffers are aliased views
 (the unaliased B arm was deleted 2026-11-15, see the TOMBSTONE above)."""
-
-
-def byte_lm_ce_aliased() -> Bool:
-    """True: the cross-entropy buffers are always aliased (the unaliased arm
-    and its define were deleted 2026-11-15)."""
-    return True
-
-
-def byte_lm_attn_sticky_fallback() -> Bool:
-    """DEVIATION 3110: TRUE only in a build carrying
-    `-D MOJOLEARN_ATTN_STICKY=1`, which stops relaunching the fused attention
-    kernels for a layer that has already refused. The default is FALSE and
-    relaunches, because the latch measured 3.6% SLOWER.
-
-    The A/B that claims the latch moves no bit reads this from INSIDE the
-    process that loaded the binding. A `.so` digest cannot answer it: the
-    define gates a single runtime branch on a comptime constant, so the two
-    builds differ by about one byte and are the same size."""
-    # (Sweep 2026-11-15: ATTN_STICKY is deleted; the latch never runs.)
-    return False
-
-
-def byte_lm_attn_kv_corner_guard() -> Bool:
-    """Whether the exact masked-tail predicate guards dk/dv negative zeros.
-
-    Enabled by the qualified replay column or either explicit guard define.
-    Read this inside the loaded binding to distinguish experimental arms.
-    """
-    comptime if ATTN_BWD_KV_CORNER_GUARD:
-        return True
-    return False
-
-
-def byte_lm_attn_bwd_corner_refuses() -> Bool:
-    """DEVIATION 3112: False in the MEASUREMENT build carrying
-    `-D MOJOLEARN_ATTN_NO_BWD_CORNER=1`, whose backward does not refuse on a
-    corner. That build is never shipped and its only use is the bit
-    comparison against the refusing arm."""
-    comptime if ATTN_NO_BWD_CORNER:
-        return False
-    return True
 
 
 def _require_finite(values: List[Float32], name: String) raises:
@@ -716,14 +643,6 @@ def _block_weights_dev(ctx: DeviceContext, mut flat: DeviceBuffer[DType.float32]
         _param_dev_view(flat, o[base + 8], o[base + 9] - o[base + 8]))
 
 
-def _block_offsets(o: List[Int], base: Int) raises -> List[Int]:
-    """The ten flat-buffer offsets that bound one block's nine tensors."""
-    var offs = List[Int]()
-    for j in range(10):
-        offs.append(o[base + j])
-    return offs^
-
-
 #: lane/apple-identical-neural (2026-09-26): the embedding and head weights
 #: are VIEWS of the flat parameter buffer (`create_sub_buffer`), re-bound at
 #: the top of every forward because the out-of-place optimizer swaps the
@@ -797,8 +716,7 @@ def _unpack_block(ctx: DeviceContext, mut tb: ByteBuffers, mut w: LlamaDeviceWei
     """The block's nine tensors become views of the CURRENT flat `param`
     (re-bound every call, as `_bind_emb_head` does, because the out-of-place
     optimizer swaps the `param` handle each step): no launch and no separate
-    allocation. Was one `byte_block_copy` launch a layer moving every block
-    parameter byte on every forward (lane fx-percall-copies, 2026-11-20).
+    allocation (lane fx-percall-copies, 2026-11-20).
     """
     var base = 1 + 9 * block
     ref vo = tb.offsets
@@ -813,23 +731,6 @@ def _unpack_block(ctx: DeviceContext, mut tb: ByteBuffers, mut w: LlamaDeviceWei
     w.w_down = tb.param.create_sub_buffer[DType.float32](vo[base + 8], vo[base + 9] - vo[base + 8])
 
 
-def _pack_block(ctx: DeviceContext, mut tb: ByteBuffers, mut bst: LlamaBackwardStages, block: Int) raises:
-    """The block's nine gradients -> the flat `grad`, in ONE launch.
-
-    No longer on the train step (lane fx-percall-copies, 2026-11-20: the
-    step's gradients are views of `grad`, `_bind_grad_views`). Kept for
-    `byte_lm_layer_pool_check.mojo`, which packs stages that own their
-    gradient buffers and waits at its own call site.
-    """
-    var base = 1 + 9 * block
-    var o = tb.offsets.copy()
-    step_count_launch()
-    byte_block_copy[True](ctx, tb.grad,
-        bst.dw_norm1, bst.dw_q, bst.dw_k, bst.dw_v, bst.dw_o,
-        bst.dw_norm2, bst.dw_gate, bst.dw_up, bst.dw_down,
-        _block_offsets(o, base))
-
-
 def _bind_emb_head_grads(mut tb: ByteBuffers, config: ByteConfig) raises:
     """`dw_emb` and `dw_lm` are views of the CURRENT flat `grad` at the
     embedding's and the head's ranges: the backward writes them in place and
@@ -841,10 +742,9 @@ def _bind_emb_head_grads(mut tb: ByteBuffers, config: ByteConfig) raises:
 
 def _bind_grad_views(mut tb: ByteBuffers, mut bst: LlamaBackwardStages, block: Int) raises:
     """The block's nine weight gradients become views of the flat `grad` at
-    the offsets `_pack_block` copies them to. Each is written by the block
+    their registry offsets. Each is written by the block
     backward and read by nothing else before the step's gradient is
-    complete, so the flat buffer ends holding what the pack would have
-    copied, and the pack launch goes."""
+    complete, so no launch packs them."""
     var base = 1 + 9 * block
     ref o = tb.offsets
     bst.dw_norm1 = tb.grad.create_sub_buffer[DType.float32](o[base], o[base + 1] - o[base])
@@ -1091,7 +991,7 @@ struct ByteStepCapture(Movable):
 
     Loss is the mean of batch*length next-byte cross-entropies: inputs
     [:,:length], targets [:,1:length+1]. No ignored positions, padding, label smoothing or batch splitting.
-    All arrays use canonical byte_offsets()/byte_names() order; FP32 raw bits
+    All arrays use canonical byte_offsets() order; FP32 raw bits
     must be retained, never converted through decimal text by an adapter.
     """
     var token_ids: List[Int32]
@@ -1421,7 +1321,7 @@ def _byte_forward_loss(ctx: DeviceContext, mut tr: ByteTrainer,
         var stages = tr.forward.pop(layer)
         # After the pop, the NEXT block's stages are at index `layer`, not `layer + 1`.
         # The reference modeling_llama.py:402-412 visits independent decoder layers.
-        # Training always starts a full prefill: s=0 makes kv_append_kernel
+        # Training always starts a full prefill: s=0 makes kv_append2_kernel
         # read only fresh K/V. Reuse storage, never another layer's history.
         # Backward reads the per-layer stages.k_cache/v_cache, not this scratch.
         tr.prefill_cache.s = 0
@@ -1976,46 +1876,6 @@ def _byte_glue_update(ctx: DeviceContext, mut tr: ByteTrainer, next_step: Int, a
     timing_tick(ctx, ton, tk, "step.optimizer")
     _ = live^
     return use_live_status
-
-
-def byte_checkpoint(capture: ByteStepCapture, seed: UInt64,
-                    steps_planned: Int, config: ByteConfig = ByteConfig()) raises -> Checkpoint:
-    """Encode the successful post-step state using the unchanged v1 codec.
-
-    Seed is descriptive data-schedule metadata supplied by caller, not hidden
-    initialization. A required sidecar binds profile, raw corpus bytes, token
-    schedule/cursor, numeric mode, optimizer bits, source and checkpoint hash.
-    The codec alone cannot admit a resume of this configured architecture.
-    """
-    if (capture.profile != config.profile() or capture.numeric_mode != "identical"
-        or steps_planned < capture.completed_steps or steps_planned >= 1000000):
-        raise Error("byte LM: checkpoint profile/planned steps mismatch")
-    byte_validate_state(capture.after_params, capture.after_m, capture.after_v,
-        capture.after_flags, capture.completed_steps, config)
-    byte_validate_optimizer(capture.optimizer)
-    var ck = Checkpoint()
-    ck.param = capture.after_params.copy()
-    ck.m_state = capture.after_m.copy()
-    ck.v_state = capture.after_v.copy()
-    ck.buf_initialized = capture.after_flags.copy()
-    ck.offsets = byte_offsets(config)
-    ck.names = byte_names(config)
-    ck.t = capture.completed_steps
-    ck.seed = seed
-    ck.opt_kind = capture.optimizer.kind
-    ck.lr = capture.optimizer.lr
-    ck.beta1 = capture.optimizer.beta1
-    ck.beta2 = capture.optimizer.beta2
-    ck.eps = capture.optimizer.eps
-    ck.weight_decay = capture.optimizer.weight_decay
-    ck.momentum = capture.optimizer.momentum
-    ck.dampening = capture.optimizer.dampening
-    ck.nesterov = capture.optimizer.nesterov
-    ck.max_norm = capture.optimizer.max_norm
-    ck.steps_planned = steps_planned
-    ck.arm = 0
-    ck.validate()
-    return ck^
 
 
 def byte_eval_loss(ctx: DeviceContext, mut trainer: ByteTrainer,

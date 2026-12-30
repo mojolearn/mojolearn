@@ -127,7 +127,7 @@ def byte_host_dims(config: ByteConfig) raises -> TransformerDims:
 def byte_host_block_weights(params: List[Float32], offsets: List[Int], block: Int,
                             dims: TransformerDims) raises -> TransformerWeights:
     """Registry order per block: norm1_w, w_q, w_k, w_v, w_o, norm2_w,
-    w_gate, w_up, w_down (`training/byte_lm.mojo::byte_param_name`)."""
+    w_gate, w_up, w_down (training/byte_lm_checkpoint_codec.mojo `names`)."""
     var base = 1 + 9 * block
     var w = TransformerWeights(dims)
     w.norm1_w = _slice(params, offsets, base)

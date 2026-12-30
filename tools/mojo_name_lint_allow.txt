@@ -193,7 +193,6 @@ training/byte_lm_optimizer_pool.mojo:main-imported:training.checks.train_loop  #
 training/byte_lm_parallel.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/byte_lm_pooled_head.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/byte_lm_stateless_run.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-training/checks/byte_lm_block_copy_check.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/checks/checkpoint_check.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/checks/cross_vendor_resume.mojo:main-imported:training.checks.checkpoint_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/checks/cross_vendor_resume.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these

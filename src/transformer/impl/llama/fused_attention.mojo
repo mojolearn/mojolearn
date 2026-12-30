@@ -227,8 +227,6 @@ comptime NEG_ZERO_BITS: UInt32 = 0x80000000
 
 # TOMBSTONE: MOJOLEARN_ATTN_NO_BWD_CORNER (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at a7bd96b41b.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_NO_BWD_CORNER.patch
-comptime ATTN_NO_BWD_CORNER = False
-"""Always False: the backward launchers refuse on a corner."""
 
 comptime ATTN_BWD_KV_CORNER_GUARD = ATTN_EXACT_TAIL_GUARD
 """Exact dk/dv corner predicate, shared by the qualified replay and old

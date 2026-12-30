@@ -235,14 +235,14 @@ def pack_nt_span(values: List[Float32], lo: Int, n: Int, k: Int) -> List[Float32
 
 
 def packed_w_len(n: Int, k: Int) -> Int:
-    """Length of `pack_w(_, _, n, k)`: panels under BYTE_HOST_GHR, else n*k."""
+    """Length of a packed `[n x k]` weight (`pack_w_range`): panels under BYTE_HOST_GHR, else n*k."""
     comptime if BYTE_HOST_GHR:
         return ghr_panel_count(n) * k * GHR_G
     return n * k
 
 
 def pack_w_range(src: GhrPtr, n: Int, k: Int, dst: GhrPtr, lo: Int, hi: Int):
-    """Part of `pack_w` into `dst` (`packed_w_len(n, k)` values), from the
+    """Part of the weight packed for `gemm_w` into `dst` (`packed_w_len(n, k)` values), flushed, from the
     `[n x k]` row-major weight at `src`: panels `[lo, hi)` under
     BYTE_HOST_GHR, else output columns `[lo, hi)` of the `[k x n]` layout.
     Ranges are disjoint, so they may run on different threads."""
@@ -262,16 +262,6 @@ def pack_w_units(n: Int) -> Int:
     return n
 
 
-def pack_w(values: List[Float32], lo: Int, n: Int, k: Int) -> List[Float32]:
-    """The `[n x k]` weight at `values[lo : lo + n * k]`, flushed and laid
-    out for `gemm_w`."""
-    _identical_build_only()
-    var out = host_f32_uninit(packed_w_len(n, k))
-    pack_w_range(rebind[GhrPtr](values.unsafe_ptr()).unsafe_offset(lo), n, k,
-                 rebind[GhrPtr](out.unsafe_ptr()), 0, pack_w_units(n))
-    return out^
-
-
 def gemm_w(
     a: List[Float32],
     w: List[Float32],
@@ -282,7 +272,7 @@ def gemm_w(
     mut c: List[Float32],
 ) raises:
     """`gemm_nt_rows(a, pack_nt(W), n, k, lo, hi, c)` with `w` from
-    `pack_w`: rows `[lo, hi)` of `A . W^T` at `c[(i - lo) * n + j]`."""
+    `pack_w_range`: rows `[lo, hi)` of `A . W^T` at `c[(i - lo) * n + j]`."""
     comptime if BYTE_HOST_GHR:
         if hi < lo or len(c) < (hi - lo) * n:
             raise Error("byte LM host kernels: GEMM output span too short")
