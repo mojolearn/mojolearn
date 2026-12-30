@@ -1,0 +1,10 @@
+diff --git a/autograd/asked_gradients.mojo b/autograd/asked_gradients.mojo
+--- a/autograd/asked_gradients.mojo
++++ b/autograd/asked_gradients.mojo
+@@ -47,5 +47,5 @@
+         var start = tape._nodes[i].start
+-        for edge in range(tape._nodes[i].count):  # driver-loop: over node inputs
++        for edge in range(min(tape._nodes[i].count, 1)):  # SABOTAGE w1194-second-operand-not-on-the-way (lane w1194): a value that depends on an asked tensor through its second operand is not on the way
+             if on_the_way[tape._parents[start + edge]]:
+                 on_the_way[i] = True
+                 break

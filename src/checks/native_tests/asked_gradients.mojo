@@ -43,6 +43,7 @@ comptime _EXP = 9
 comptime _SCALE = 12
 comptime _FULL = 30
 comptime _EMBEDDING = 32
+comptime _MINIMUM = 66
 
 
 def _are(got: List[Float32], first: Float32, second: Float32, what: String) raises:
@@ -169,6 +170,10 @@ def _rule_program[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
     require(gone == 2 and p.n_nodes() == 9, "repeated values: " + String(gone) + " went, 2 by hand")
     same_words(_run(s, p), before, "the program with each value once")
     require(rule_values_once(p) == 0, "a program without a repeated value changed")
+    # a minimum of the two exponentials: they stay two storages, so the constant alone goes (the minimum itself is one node)
+    var r = _repeated()
+    _ = rule_node(r, _MINIMUM, [1, 2], List[Int](), List[Float32]())
+    require(rule_values_once(r) == 1 and r.n_nodes() == 11, "an operation that read two storages reads one twice")
     # an embedding with max_norm (two floats) rescales its table in place: nothing of its program is touched
     var q = _repeated()
     var writes: List[Float32] = [1.0, 2.0]

@@ -3205,3 +3205,7 @@ tests/native/parity_a_members_check_suite.mojo	model_selection/sabotage/w1138_lo
 # (both columns). kept_activations test_kept_activations FAILS for silu (the kept word at 0 is 0, by hand 2; the gradient
 # differs from the launch that keeps nothing)
 checks/native_tests/kept_activations.mojo	autograd/sabotage/w1194_silu_keeps_its_value.patch
+# w1194-one-storage-read-twice: autograd/rule_duplicates.mojo rule_values_once merges two equal values that one operation
+# reads (both columns; the default build). asked_gradients test_asked_gradients case 2 FAILS ("an operation that read two
+# storages reads one twice")
+checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1194_one_storage_read_twice.patch
