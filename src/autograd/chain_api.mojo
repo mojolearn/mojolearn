@@ -14,11 +14,12 @@ WHERE THE ONE LAUNCH SERVES A RUN (decided from the shapes of this run, never fr
   every step's words are ones `op_chain_step` admits (the pass made no other chain);
   no operand is differentiated (a recording tape whose operand requires a gradient gets the recorded operations, whose
   backward is theirs: the chain records nothing a backward reads);
-  the first operand's shape is every step's shape: an operand a step reads beside the register has that very shape
-  (the tape's operation then reads both at word t: autograd/tape.mojo `_binary_to`, by autograd/rankn_fold.mojo
-  `_two_d_route` for any rank), or both have rank at most 2 and the operand is a (1, cols) row, a (rows, 1) column or one
-  word of it (the tape's two-dimensional broadcast: autograd/ops.mojo `_x_at` / `_y_at`), the answer keeping the
-  register's shape. A middle-axis broadcast, an operand larger than the register, and a tensor of no element take the
+  ONE operand's shape is every step's shape (the LEAD: operand 0, or the first step's other operand where operand 0 is
+  the one that broadcasts): an operand a step reads beside the register has that very shape (the tape's operation then
+  reads both at word t: autograd/tape.mojo `_binary_to`, by autograd/rankn_fold.mojo `_two_d_route` for any rank), or
+  both have rank at most 2 and the operand is a (1, cols) row, a (rows, 1) column or one word of it (the tape's
+  two-dimensional broadcast: autograd/ops.mojo `_x_at` / `_y_at`), the answer keeping the register's shape. A
+  middle-axis broadcast, an operand larger than the register after the first step, and a tensor of no element take the
   steps (the first two run another kernel or change the shape on the way; the last is refused by the step itself).
 The session adds: no operand holds int32 words (the steps decide what an integer operand means).
 
@@ -34,7 +35,7 @@ from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN
 from autograd.op_declared import (
     CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE, CHAIN_STEP_NONE, CHAIN_STEP_PAIR, op_chain_step,
-    OPC_SCALE, OPC_GELU, OPC_LEAKY_RELU, OPC_ELU, OPC_HARD_SIGMOID, OPC_CLIP, OPC_POW,
+    op_chain_floats, OPC_SCALE, OPC_GELU, OPC_LEAKY_RELU, OPC_ELU, OPC_HARD_SIGMOID, OPC_HARD_SWISH, OPC_CLIP, OPC_POW,
 )
 from autograd.import_ops import (
     OP_IMP_CHAIN_FWD, CHAIN_KERNEL_STEPS, CHAIN_KERNEL_FLOAT_PAIRS, CHAIN_KERNEL_SLOTS, CHAIN_TAPE, CHAIN_IMPORT,
@@ -52,7 +53,6 @@ comptime _C_SQRT = 11
 comptime _C_ERF = 48
 comptime _C_SOFTPLUS = 50
 comptime _C_SILU = 51
-comptime _C_HARD_SWISH = 55
 comptime _C_ABS = 57
 comptime _C_RECIPROCAL = 64
 #: `_chain_place`: the one launch does not serve the two shapes
@@ -100,7 +100,7 @@ def _chain_kind(code: Int, first: Int) -> Int:
         return IMP_ELU
     if code == OPC_HARD_SIGMOID:
         return IMP_HARD_SIGMOID
-    if code == _C_HARD_SWISH:
+    if code == OPC_HARD_SWISH:
         return IMP_HARD_SWISH
     if code == OPC_CLIP:
         return IMP_CLIP
@@ -109,12 +109,6 @@ def _chain_kind(code: Int, first: Int) -> Int:
     if code == OPC_POW:
         return IMP_POW_SCALAR
     return IMP_NOT  # OPC_LOGICAL of one operand, kind word 0
-
-
-def _chain_has_floats(code: Int) -> Bool:
-    """Whether the step's launch carries floating-point parameters (a pair of the chain's four)."""
-    return (code == OPC_SCALE or code == OPC_LEAKY_RELU or code == OPC_ELU or code == OPC_HARD_SIGMOID
-            or code == _C_HARD_SWISH or code == OPC_CLIP or code == OPC_POW)
 
 
 def _chain_place(
@@ -149,6 +143,15 @@ def _broadcasts_into(whole: ShapeN, operand: ShapeN) -> Bool:
         if mine != 1 and mine != whole.d[whole.ndim - 1 - j]:
             return False
     return True
+
+
+def _operand_place(tape: Tape, whole: Tensor, operand: Tensor) raises -> Int:
+    """`_chain_place` of `operand` against the register `whole`, from the tape's own shapes and matrix views (no value is
+    read, nothing is launched)."""
+    var shape = tape.shape_of(whole)
+    var theirs = tape.shape_of(operand)
+    return _chain_place(theirs.same(shape), shape.ndim <= 2 and theirs.ndim <= 2, tape.rows(whole), tape.cols(whole),
+                        tape.rows(operand), tape.cols(operand), _broadcasts_into(shape, theirs))
 
 
 @always_inline
@@ -278,30 +281,38 @@ def chain_launch[E: Exec](
         for j in range(operands):  # small-loop(a chain's operands: at most seven)
             if tape.requires_grad(x[j]):
                 return none
-    var shape = tape.shape_of(x[0])
-    var rows = tape.rows(x[0])
-    var cols = tape.cols(x[0])
+    # THE LEAD: the operand whose shape is every step's (the register's first word). Operand 0; or, where the first step
+    # has two operands and operand 0 is the one that broadcasts (a row, a column or one word against the other), that
+    # step's other operand: the unfused step's answer has the larger operand's shape either way, and the step word says
+    # on which side the register stands
+    var lead = 0
+    var first_other = CHAIN_REG
+    if ints[3] != CHAIN_NONE:
+        first_other = ints[3] if ints[2] == CHAIN_REG else ints[2]
+    if first_other != CHAIN_REG and _operand_place(tape, x[0], x[first_other]) == _NO_PLACE:
+        if _operand_place(tape, x[first_other], x[0]) == _NO_PLACE:
+            return none
+        lead = first_other
+    var shape = tape.shape_of(x[lead])
+    var rows = tape.rows(x[lead])
+    var cols = tape.cols(x[lead])
     var n = shape.count()
     if n < 1 or rows * cols != n:
         return none
     # THE FIRST WALK (the words were checked by `chain_steps`): every operand's place found, before anything is read or
-    # launched
+    # launched. (The first step's operand was placed above, against the lead.)
     var at = 1
     var float_steps = 0
-    for _ in range(steps):  # small-loop(a chain's steps: at most six)
+    for step in range(steps):  # small-loop(a chain's steps: at most six)
         var code = ints[at]
         var a0 = ints[at + 1]
         var a1 = ints[at + 2]
         var ni = ints[at + 3]
-        if a1 != CHAIN_NONE:
+        if a1 != CHAIN_NONE and step > 0:
             var other = a1 if a0 == CHAIN_REG else a0
-            if other != CHAIN_REG:
-                var theirs = tape.shape_of(x[other])
-                var place = _chain_place(theirs.same(shape), shape.ndim <= 2 and theirs.ndim <= 2, rows, cols,
-                                         tape.rows(x[other]), tape.cols(x[other]), _broadcasts_into(shape, theirs))
-                if place == _NO_PLACE:
-                    return none
-        if _chain_has_floats(code):
+            if other != CHAIN_REG and _operand_place(tape, x[lead], x[other]) == _NO_PLACE:
+                return none
+        if op_chain_floats(code):
             float_steps += 1
         at += 5 + ni
     if float_steps > CHAIN_MAX_FLOAT_STEPS:
@@ -312,7 +323,7 @@ def chain_launch[E: Exec](
     a.i0 = steps
     a.i1 = rows
     a.i2 = cols
-    a.p1 = tape.value_of(ex, x[0])
+    a.p1 = tape.value_of(ex, x[lead])
     var bound = 1
     var pairs = 0
     at = 1
@@ -328,12 +339,16 @@ def chain_launch[E: Exec](
         var slot = 0
         var place = CHAIN_AT_SAME
         if a1 != CHAIN_NONE:
-            family = CHAIN_PAIR if a0 == CHAIN_REG else CHAIN_PAIR_REVERSED
-            var other = a1 if a0 == CHAIN_REG else a0
+            # the register is the step's first operand (CHAIN_PAIR) or its second (CHAIN_PAIR_REVERSED); in the first
+            # step of a chain led by its other operand, the two stand the other way round
+            var register_first = a0 == CHAIN_REG
+            var other = a1 if register_first else a0
+            if step == 0 and lead != 0:
+                register_first = not register_first
+                other = 0
+            family = CHAIN_PAIR if register_first else CHAIN_PAIR_REVERSED
             if other != CHAIN_REG:
-                var theirs = tape.shape_of(x[other])
-                place = _chain_place(theirs.same(shape), shape.ndim <= 2 and theirs.ndim <= 2, rows, cols,
-                                     tape.rows(x[other]), tape.cols(x[other]), _broadcasts_into(shape, theirs))
+                place = _operand_place(tape, x[lead], x[other])
                 var buf = tape.value_of(ex, x[other])
                 slot = _slot_of(a, bound, buf)
                 if slot == 0:
@@ -341,10 +356,10 @@ def chain_launch[E: Exec](
                     slot = bound
                     _slot_bind(a, slot, buf)
         var pair = 0
-        if _chain_has_floats(code):
+        if op_chain_floats(code):
             pair = pairs
             pairs += 1
-            if code == _C_HARD_SWISH:
+            if code == OPC_HARD_SWISH:
                 # x * hard_sigmoid(x) with alpha = 1/6 and beta = 1/2, as `OpsSession._import_op` hands them
                 _pair_set(a, pair, identical_div(Float32(1), Float32(6)), Float32(0.5))
             elif code == OPC_HARD_SIGMOID or code == OPC_CLIP:

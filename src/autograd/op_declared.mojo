@@ -165,6 +165,7 @@ comptime OPC_GELU = 49
 comptime OPC_LEAKY_RELU = 52
 comptime OPC_ELU = 53
 comptime OPC_HARD_SIGMOID = 54
+comptime OPC_HARD_SWISH = 55
 comptime OPC_CLIP = 56
 comptime OPC_POW = 65
 comptime OPC_LOGICAL = 70
@@ -255,6 +256,14 @@ def op_chain_step(code: Int, operands: Int, integers: Int, first: Int, floats: I
     if code == OPC_LOGICAL:
         return CHAIN_STEP_MAP if integers >= 1 and first == 0 else CHAIN_STEP_NONE
     return CHAIN_STEP_MAP
+
+
+def op_chain_floats(code: Int) -> Bool:
+    """Whether a step of operation `code` carries floating-point parameters in the chain's one launch (one of its
+    CHAIN_MAX_FLOAT_STEPS pairs): scale's factor, leaky_relu's and elu's alpha, hard_sigmoid's and hard_swish's two
+    (hard_swish records none: its launch carries 1/6 and 1/2), clip's bounds, pow's exponent."""
+    return (code == OPC_SCALE or code == OPC_LEAKY_RELU or code == OPC_ELU or code == OPC_HARD_SIGMOID
+            or code == OPC_HARD_SWISH or code == OPC_CLIP or code == OPC_POW)
 
 
 def op_is_view(code: Int, operands: Int) -> Bool:
