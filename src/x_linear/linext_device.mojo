@@ -21,6 +21,7 @@ from core.science_ctx_slots import LINEXT_CTX_SLOT
 from core.session_queue import on_session_queue
 from x_decomp.ops import FP, IP, ld, st
 from x_decomp.cells import omp_row_path
+from glm.linear_index_bounds import LINEAR_INDEX_MOST
 from x_linear.team import team_at, team_work, LINEAR_TPB
 from x_linear.linext_column import LxColumn
 from x_linear.linext_cells import (
@@ -304,6 +305,12 @@ struct LxDevice(LxColumn):
         return self.dw.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
     def begin(mut self, words: Int, iwords: Int) raises:
+        # every launch takes its arena offsets and its units (n x T at most) as Int32: refused before a buffer is made
+        var most = max(max(words, iwords), self.n * self.tn)
+        if most > LINEAR_INDEX_MOST:
+            raise Error("ValueError: mojolearn: this fit or prediction needs " + String(most) + " words of device "
+                        + "workspace, more than the 2147483647 its launches index; fit fewer targets, folds or features "
+                        + "at once")
         self.df = self.ctx.enqueue_create_buffer[DType.float32](max(words, 1))
         self.ctx.enqueue_memset(self.df, Float32(0))
         self.di = self.ctx.enqueue_create_buffer[DType.int32](max(iwords, 1))

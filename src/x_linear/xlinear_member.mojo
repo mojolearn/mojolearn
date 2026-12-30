@@ -753,6 +753,7 @@ def _weighted(kind: Int) -> Bool:
 
 
 from core.member_refusals import member_codes_i32 as _codes_view, member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_score_weights, member_weight_rows
+from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
 
 
 def _whole(call: _CallP, estimator: String) raises:
@@ -899,6 +900,7 @@ def _fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
         raise Error("ValueError: a " + estimator + " member fits one target column")
     if call[].y.rows != n:
         raise Error("ValueError: X and y have different numbers of rows")
+    linear_index_bounds(estimator, n, d + 1, t_n)
     if _enetcv(kind):
         # its weights ride after the fold ids (`_xl_enetcv_unpack`)
         var words = slot[].params.copy()
@@ -2847,6 +2849,7 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
         # `_predict_into`'s view and width checks, without its decision
         _whole(call, estimator)
         _dense(call[].x, "X", estimator)
+        linear_rows_bound(estimator, rows)
         if call[].x.cols != d:
             raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
                 + " is expecting " + String(d) + " features as input.")
@@ -2868,6 +2871,7 @@ def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
         _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
             + " is expecting " + String(slot[].features) + " features as input.")
@@ -2942,6 +2946,7 @@ def _glm_score(slot: _SlotP, call: _CallP) raises:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var rows = call[].x.rows
+    linear_rows_bound(estimator, rows)
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
             + " is expecting " + String(slot[].features) + " features as input.")
@@ -3640,6 +3645,7 @@ def _cls_fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
     if k < 2:
         raise Error("mojolearn " + estimator + ": y has one class")
     var outputs = 1 if k == 2 else k
+    linear_index_bounds(estimator, n, d + 1, outputs)
     if _kind(slot) == XL_MEMBER_LOGISTIC_CV:
         var words = slot[].params.copy()
         slot[].forget()
@@ -4817,6 +4823,7 @@ def _cls_query(slot: _SlotP, call: _CallP) raises:
         _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
             + " is expecting " + String(slot[].features) + " features as input.")

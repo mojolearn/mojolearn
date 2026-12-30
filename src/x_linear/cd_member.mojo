@@ -185,6 +185,7 @@ def _capabilities() -> Int:
 
 
 from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_weight_rows, member_whole_views as _whole
+from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
 
 
 #: warm_start (lane w659): the FIT option word 0 (core/schema/cd.json "pack": {"fit_option": 0}), read once per fit by
@@ -210,6 +211,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("mojolearn ElasticNet currently requires one target")
     if call[].y.rows != n:
         raise Error("mojolearn ElasticNet X and y lengths differ")
+    linear_index_bounds(estimator, n, d + 1, 1)
     var sw = 0
     if call[].weights.rows > 0:
         member_weight_rows(call[].weights, n, estimator)
@@ -291,6 +293,7 @@ def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var cols = call[].x.cols
     if cols != slot[].features:
         raise Error("mojolearn ElasticNet feature count differs from fit")
+    linear_rows_bound(estimator, rows)
     if rows == 0:
         return
     var design = call[].x.data

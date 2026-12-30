@@ -214,6 +214,7 @@ def _capabilities(kind: Int) -> Int:
 
 
 from core.member_refusals import member_codes_i32 as _codes_view, member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
+from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
@@ -321,6 +322,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var p = slot[].params.copy()
     var intercept = p[1] != 0.0
     var width = cols + Int(intercept)
+    # one-vs-rest solves one class at a time; the joint hinge (`_fit_joint`) every class in one vector
+    var joint = Int(p[0]) != LINEAR_SVM_MEMBER_SVR and fit_option(call, _FIT_OPTION_CRAMMER) != 0.0
+    linear_index_bounds(estimator, rows, width, call[].classes if joint else 1)
     # a penalized intercept (lane w849): the solver's bias word is the weight of a feature of value `bias`, so times
     # `bias` it is the intercept. One compare for every other fit
     var bias = _bias_value(slot, call)
@@ -446,6 +450,7 @@ def _query(slot: _SlotP, call: _CallP) raises:
         _not_fitted(estimator)
     _whole(call, estimator)
     _x_view(call, estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if call[].x.cols != slot[].features:
         raise Error("mojolearn " + estimator + " feature count differs from fit")
 

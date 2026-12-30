@@ -248,6 +248,7 @@ def _name(ridge: Bool) -> String:
 
 
 from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
+from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # lane w1047: score(sample_weight=)
 
 
@@ -319,6 +320,7 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         raise Error("ValueError: a " + estimator + " member fits one target column or more")
     if call[].y.rows != rows:
         raise Error("ValueError: X and y have different numbers of rows")
+    linear_index_bounds(estimator, rows, cols + Int(slot[].intercept), call[].y.cols)
     var weights = 0
     if call[].weights.rows > 0:
         member_weight_rows(call[].weights, rows, estimator)
@@ -805,6 +807,7 @@ def _predict_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the prediction buffer", estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if slot[].targets > 1:
         _predict_targets(slot, call, call[].dst.data)
         return
@@ -881,6 +884,7 @@ def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: M
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].y, "y", estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if slot[].targets > 1:
         # THE 2-D y (lane w3f3-k): r2_score's uniform average over the targets.
         if call[].y.cols != slot[].targets or call[].y.rows != call[].x.rows:

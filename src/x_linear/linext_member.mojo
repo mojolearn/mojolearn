@@ -59,6 +59,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from checks.numerics import identical_mul64
+from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
 from x_linear.linext_words import (
     LX_KIND_OMP, LX_KIND_OMP_CV, LX_KIND_MTEN, LX_KIND_MTLASSO, LX_KIND_MTEN_CV, LX_KIND_MTLASSO_CV, LX_KIND_RANSAC,
     LX_KIND_THEILSEN, LX_KINDS, LX_MTCV_WORDS, LX_BLOCK_ALPHAS, LX_BLOCK_MSE_PATH, LX_BLOCK_INLIERS, LX_BLOCK_N_ITER,
@@ -577,6 +578,7 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     if n < 1 or d < 1:
         raise Error("ValueError: Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", "
             + String(d) + ")) while a minimum of 1 is required by " + estimator + ".")
+    linear_index_bounds(estimator, n, d + 1, tn)
     var sw = 0
     if call[].weights.rows > 0:
         if not _weighted(kind):
@@ -645,6 +647,7 @@ def _predict[DEVICE: Bool](slot: _Slot, call: _Call) raises:
         raise Error("ValueError: the " + estimator + " predict buffer is a dense host float32 view of "
             + String(x.rows) + " x " + String(tn))
     var n = x.rows
+    linear_rows_bound(estimator, n)
     if n == 0:
         return
     if slot[].model != 0:

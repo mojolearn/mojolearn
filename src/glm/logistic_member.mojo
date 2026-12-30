@@ -104,6 +104,7 @@ from core.seam_metrics import seam_score_accuracy  # the library's one accuracy 
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
 from core.member_refusals import member_not_fitted as _not_fitted, member_whole_views as _whole
 from core.member_refusals import member_score_weights, member_weight_rows
+from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
@@ -328,6 +329,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: The 'liblinear' solver does not support multiclass classification (n_classes >= 3). "
             + "Either use another solver or wrap the estimator in a OneVsRestClassifier to keep applying a "
             + "one-versus-rest scheme.")
+    linear_index_bounds(_ESTIMATOR, rows, cols + Int(p[1] != 0.0), targets)
     # (lane w1063: three classes or more take an l1 part as two do, scikit-learn's saga objective: the softmax loss and the
     # penalty over every class's coefficients. The solver's l1 steps read the weight block of all the classes,
     # `GLMDims.n_weights`, and leave the intercepts, which lie behind it, unpenalized: glm/impl/qn/qn_solvers.mojo
@@ -463,6 +465,7 @@ def _query_x(slot: _SlotP, call: _CallP) raises:
     _fitted(slot)
     _whole(call, _ESTIMATOR)
     _x_view(call)
+    linear_rows_bound(_ESTIMATOR, call[].x.rows)
     _features_check(slot, call[].x.cols)
 
 

@@ -327,6 +327,7 @@ def _capabilities(kind: Int, probability: Bool) -> Int:
 
 
 from core.member_refusals import member_codes_i32 as _codes_view, member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_weight_rows, member_whole_views as _whole
+from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
 
 
 def _codes_f32(src: Int, dst: Int, n: Int):
@@ -528,6 +529,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
         has_sw = 1
     var p = slot[].params.copy()
     var problems = k if k > 2 else 1
+    linear_index_bounds(estimator, n, d + 1, problems)
     if partial and _classifier(kind) and (call[].flags & MEMBER_CW_GIVEN) == 0 and p[18] == 1.0:
         # scikit-learn's partial_fit refusal (a batch's class counts are not the data's), before the state is touched
         raise Error("ValueError: class_weight 'balanced' is not supported for partial_fit. In order to use "
@@ -754,6 +756,7 @@ def _query(slot: _SlotP, call: _CallP) raises:
         _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
             + " is expecting " + String(slot[].features) + " features as input.")

@@ -62,6 +62,7 @@ from core.member_history import history_asked, history_export, history_import, h
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole
 from core.member_refusals import member_score_weights, member_weight_rows  # score(sample_weight=), lane w1047
+from glm.linear_index_bounds import linear_index_bounds, linear_rows_bound
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
@@ -183,6 +184,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if call[].y.cols != 1:
         raise Error("mojolearn QNRegressor requires a 1-D y")
     qn_check_lengths(rows, call[].y.rows)
+    linear_index_bounds(_ESTIMATOR, rows, cols + 1, 1)
     var sw = 0
     if call[].weights.rows > 0:
         member_weight_rows(call[].weights, rows, _ESTIMATOR)
@@ -249,6 +251,7 @@ def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var rows = call[].x.rows
     var cols = call[].x.cols
     qn_check_features(cols, slot[].features)
+    linear_rows_bound(_ESTIMATOR, rows)
     if rows == 0:
         return
     qn_door_predict_run(QnDoorPredictRequest(call[].route.entry, QnQueryRequest(call[].x.data,
