@@ -7,7 +7,8 @@ column, statement for statement, as `gbdt_oracle_ordered.mojo` restates the
 ungrouped Ordered fit. The loss is QueryRMSE, or (lane w1089e, the fit's
 `pairwise` instantiation) PairLogit: a prefix's derivatives and leaf estimates
 read the prefix's pairs (`gbdt/data/ordered_group_plan.mojo`
-`ordered_group_pairs`: the pairs of the prefix's groups, whole) where
+`ordered_group_pairs`, the caller's; `_prefix_pair_groups_host`, generated
+ones: the pairs of the prefix's groups, whole) where
 QueryRMSE's read its grouping. Or (lane w1089f, the `softmax` instantiation)
 QuerySoftMax: a grouped ranking workspace a prefix (`HostRankingFit`), over the
 prefix's groups. Or (lane w1089f, the `yeti` instantiation) YetiRank: a task

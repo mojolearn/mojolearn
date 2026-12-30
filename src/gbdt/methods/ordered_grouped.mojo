@@ -5,8 +5,9 @@
 `boosting_type='Ordered'` with a ranking loss. The loss is QueryRMSE, or
 (lane w1089e, the `pairwise` instantiation) PairLogit: where the steps below
 read a prefix's grouping, the PairLogit fit reads the prefix's pairs, the
-pairs of its groups, whole (`gbdt/data/ordered_group_plan.mojo`
-`ordered_group_pairs`; a pair lies inside one group and a prefix holds whole
+pairs of its groups, whole (the caller's by `gbdt/data/ordered_group_plan.mojo`
+`ordered_group_pairs`; generated ones, lane w1179, enumerated from the
+prefix's grades with no list, `_prefix_pair_groups`; a pair lies inside one group and a prefix holds whole
 groups, so no pair crosses a fold boundary): `launch_pair_logit_with` over
 them for a fold's derivatives and for the learn loss, and the Plain fit's
 PairLogit estimator (`_estimate_and_apply` with the pairs) for the leaves. Or
