@@ -772,7 +772,6 @@ def tsvd_fit_explained_host(
         ):
             _ = x^
             return
-        pca_validate(n_rows, n_features, n_components)
         _tsvd_explained_tail(
             ctx, x, components_ptr, explained_ptr, ratio_ptr,
             n_rows, n_features, n_components,

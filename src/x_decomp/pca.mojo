@@ -60,7 +60,6 @@ from core.device_zero import enqueue_fill
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_PCA_RR_ONE_BLOCK.patch; record in docs/TOMBSTONES.md.
 from x_decomp.pca_rr_switch import (
     PCA_RR_EIGH,
-    PCA_RR_FLAG_TEST,
     PCA_RR_SWEEPS,
 )
 # TOMBSTONE: MOJOLEARN_IDN_PCA_DEVICE_TRUNCATE (DROPPED-noise) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
@@ -504,7 +503,7 @@ def pca_rr_finish_kernel(state: F32Ptr, info: F32Ptr):
 def _pca_rr_done(
     ctx: DeviceContext, mut dstate: DeviceBuffer[DType.float32], mut hstate: HostBuffer[DType.float32]
 ) raises -> Bool:
-    """PCA_RR_FLAG_TEST: reads the device's verdict of the test just enqueued
+    """Reads the device's verdict of the test just enqueued
     (`pca_rr_gate_kernel`'s PCA_RR_STATE flag words, the only words that
     cross; x_decomp/device.mojo `_eigh_par_test` reads its three the same
     way) and returns True when the solve is over: converged (state[0]), or a
@@ -527,11 +526,10 @@ def _eig_rr_device(
     outcome in `info_buf` (`pca_rr_finish_kernel`). The rounds are
     x_decomp/rr.mojo's (`rr_cs`, `rr_block`, `rr_vrow`), every rotation of a
     round in parallel; the convergence test before each sweep is folded AND
-    decided on the device (`pca_rr_gate_kernel`). PCA_RR_FLAG_TEST (lane
-    idn-all): the host reads the device's PCA_RR_STATE flag words after each
+    decided on the device (`pca_rr_gate_kernel`). The host reads the device's
+    PCA_RR_STATE flag words after each
     test (no matrix data crosses) and stops enqueuing at the converged test,
-    so a solve costs its own sweeps, not the budget's; without it every
-    budgeted sweep is enqueued up front (no-ops once converged). The host
+    so a solve costs its own sweeps, not the budget's. The host
     column `host_eigh_rr` runs the same rounds and the same test."""
     var m = n + (n % 2)
     var h = m // 2
@@ -569,11 +567,10 @@ def _eig_rr_device(
         ctx.enqueue_function[pca_rr_gate_kernel](
             dfold.unsafe_ptr(), dstate.unsafe_ptr(), Float32(JACOBI_TOL), grid_dim=1, block_dim=1
         )
-        comptime if PCA_RR_FLAG_TEST:
-            # the device's verdict: converged, or a test block that did not
-            # run, ends the enqueuing here
-            if _pca_rr_done(ctx, dstate, hstate):
-                break
+        # the device's verdict: converged, or a test block that did not
+        # run, ends the enqueuing here
+        if _pca_rr_done(ctx, dstate, hstate):
+            break
         if sweep < PCA_RR_SWEEPS:
             for rd in range(m - 1):
                 ctx.enqueue_function[pca_rr_cs_kernel](

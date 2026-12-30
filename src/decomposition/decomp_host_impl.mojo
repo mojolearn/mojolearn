@@ -28,9 +28,9 @@ from std.memory import bitcast
 from x_decomp.pca_mle import mle_scratch_words, pca_mle_rank_host
 # the randomized fit is the linalg stack's coarse entry (split-stack-linalg, 2026-12-08): a whole fit, once per fit
 from x_decomp.seam_linalg import seam_pca_randomized_fit_host
+from x_decomp.pca_rules import pca_validate
 from x_decomp.pca_oracle import (
     host_pca_fit,
-    host_pca_validate,
     host_tsvd_explained,
     host_tsvd_fit,
 )
@@ -39,19 +39,14 @@ from glm.estimators_host_positive import _positive
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
-def host_pca_validate_first(nr: Int, nf: Int, nc: Int) raises:
-    """`pca_validate` before the read, so a refused shape reads no address;
-    the fit validates again on entry, the device order."""
-    host_pca_validate(nr, nf, nc)
-
-
+# The entries below check the shape before the read, so a refused shape reads no address.
 def pca_fit_host_run(
     x_address: Int, cp: _F32P, mp: _F32P, ep: _F32P, rp: _F32P, sp: _F32P,
     nr: Int, nf: Int, nc: Int,
 ) raises -> Float64:
     """`pca_fit` on the host: the five public arrays written, the noise
     variance returned."""
-    host_pca_validate_first(nr, nf, nc)
+    pca_validate(nr, nf, nc)
     var x = read_f32(x_address, nr * nf)
     var fit = host_pca_fit(x, nr, nf, nc)
     for i in range(nc * nf):
@@ -187,7 +182,7 @@ def tsvd_fit_host_run(
     x_address: Int, cp: _F32P, sp: _F32P, nr: Int, nf: Int, nc: Int,
 ) raises:
     """`tsvd_fit` on the host: components and singular values written."""
-    host_pca_validate_first(nr, nf, nc)
+    pca_validate(nr, nf, nc)
     var x = read_f32(x_address, nr * nf)
     var result = host_tsvd_fit(x, nr, nf, nc)
     for i in range(nc * nf):
@@ -201,14 +196,13 @@ def tsvd_fit_explained_host_run(
     nr: Int, nf: Int, nc: Int,
 ) raises:
     """`tsvd_fit` then `tsvd_explained` on the components just written."""
-    host_pca_validate_first(nr, nf, nc)
+    pca_validate(nr, nf, nc)
     var x = read_f32(x_address, nr * nf)
     var result = host_tsvd_fit(x, nr, nf, nc)
     for i in range(nc * nf):
         cp[unsafe_offset=i] = Float32(result.components[i])
     for i in range(nc):
         sp[unsafe_offset=i] = Float32(result.singular_vals[i])
-    host_pca_validate_first(nr, nf, nc)
     host_tsvd_explained(f32_ptr(x_address), f32_ptr(c_address), ep, rp, nr, nf, nc)
 
 

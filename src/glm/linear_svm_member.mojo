@@ -213,7 +213,8 @@ def _capabilities(kind: Int) -> Int:
     return bits
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
+from glm.linear_refusals import linear_codes_view as _codes_view, linear_index_bounds, linear_rows_bound
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
@@ -225,12 +226,6 @@ def _x_view(call: _CallP, estimator: String) raises:
         _dense(call[].x, "X", estimator)
     elif not qn_sparse_finite(call):
         raise Error("ValueError: " + admitted_finite_wording(estimator, "X"))
-
-
-def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) raises:
-    if not view.dense_host(MEMBER_I32) or view.cols != 1 or view.rows != rows:
-        raise Error("TypeError: a " + estimator + " member reads " + what
-            + " as int32 class codes, one per row of X (a dense host view)")
 
 
 def _from_w(slot: _SlotP):
@@ -322,13 +317,14 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var cols = call[].x.cols
     var sw = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, estimator)
         sw = call[].weights.data
     var p = slot[].params.copy()
     var intercept = p[1] != 0.0
     var width = cols + Int(intercept)
+    # one-vs-rest solves one class at a time; the joint hinge (`_fit_joint`) every class in one vector
+    var joint = Int(p[0]) != LINEAR_SVM_MEMBER_SVR and fit_option(call, _FIT_OPTION_CRAMMER) != 0.0
+    linear_index_bounds(estimator, rows, width, call[].classes if joint else 1)
     # a penalized intercept (lane w849): the solver's bias word is the weight of a feature of value `bias`, so times
     # `bias` it is the intercept. One compare for every other fit
     var bias = _bias_value(slot, call)
@@ -451,9 +447,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 def _query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _x_view(call, estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if call[].x.cols != slot[].features:
         raise Error("mojolearn " + estimator + " feature count differs from fit")
 
@@ -558,7 +555,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, owned by the slot until its next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var block = call[].block
     var count = 5 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -794,9 +791,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
             member_fold_take_view(y, fold.index, fold.rows, Int(host_y.unsafe_ptr()))
             call[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, 1, y.dtype)
         if weights.rows > 0:
-            _dense(weights, "sample_weight", estimator)
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, estimator)
             host_w = List[Float32](length=fold.rows, fill=0.0)
             member_fold_take_view(weights, fold.index, fold.rows, Int(host_w.unsafe_ptr()))
             call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)

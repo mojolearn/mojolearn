@@ -24,7 +24,7 @@ from arima.arima_entry_table import (
     arima_ops_check_spans,
 )
 from arima.arima_run import (
-    arima_fast_search_mode_run, arima_fit_run, arima_forecast_run, arima_ic_run, arima_ndiffs_run,
+    arima_fit_run, arima_forecast_run, arima_ic_run, arima_order_search_run,
     arima_predict_run, arima_resident_count_run, arima_resident_prepare_run, arima_route_fits,
     arima_route_has_ic, arima_route_resident, arima_route_searches, arima_search_switches_run,
 )
@@ -244,14 +244,14 @@ def entry_words() raises:
     except:
         refused += 1
     try:
-        _ = arima_ndiffs_run(route, Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), 1, 8, 2)
+        var plan: List[Int] = [1, 8, 0, 5, 1, 0, 0]  # one series of 8, d 0, 5 iterations, the order (1, 0, 0)
+        _ = arima_order_search_run(route, Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), plan)
     except:
         refused += 1
     require(refused == 3 and sink[0] == -37 and wide[0] == -37,
         "a CPU resident, criterion or search operation was not refused")
     require(arima_resident_count_run(route) == 0, "the CPU ARIMA entry reports resident handles")
-    require(arima_fast_search_mode_run(route) == 0 and arima_search_switches_run(route) == 0,
-        "the CPU ARIMA entry reports a fast search arm or a grouped search")
+    require(arima_search_switches_run(route) == 0, "the CPU ARIMA entry reports a grouped search")
     _ = sink
     _ = words
     _ = wide

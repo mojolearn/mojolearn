@@ -1,0 +1,195 @@
+diff --git a/src/gbdt/methods/kernel/pointwise_split_resolve.mojo b/src/gbdt/methods/kernel/pointwise_split_resolve.mojo
+index 05887a2dfb..11e7a7e180 100644
+--- a/src/gbdt/methods/kernel/pointwise_split_resolve.mojo
++++ b/src/gbdt/methods/kernel/pointwise_split_resolve.mojo
+@@ -36,6 +36,7 @@ defined and ties only another default).
+ 
+ from max.gpu.host import DeviceBuffer, DeviceContext
+ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
++from std.sys.compile import is_defined
+ 
+ from gbdt.apple_fast_classical import AFCL_RESOLVE_RECORDS
+ from gbdt.methods.pointwise_optimization_subsets import SPLIT_BLOCK_SIZE
+@@ -310,9 +311,10 @@ def launch_pw_pack_winner(
+ # TOMBSTONE: MOJOLEARN_GBDT_FUSED_LEVEL_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b; non-owner fold, PW_FUSED_LEVEL kept as the constant True for its importers) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at c91aa521d9.
+ # Restore: git apply experiments/removed/MOJOLEARN_GBDT_FUSED_LEVEL_OFF.expdel2-43-trees.patch; record in docs/TOMBSTONES.md.
+ # (Sweep 2026-11-15: the always-True PW_FUSED_LEVEL constant was folded into PW_FUSED_SEARCH.)
+-# TOMBSTONE: MOJOLEARN_GBDT_FUSED_PW_OFF (old path: the searcher's unfused chain at any helper count, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+-# Restore: git apply experiments/removed/MOJOLEARN_GBDT_FUSED_PW_OFF.patch; record in docs/TOMBSTONES.md.
+-# The unfused chain stays for a level with more than three live helpers: the fused kernel folds three records.
++# the searcher's fused launch alone, for bisecting
++comptime PW_FUSED_SEARCH = not is_defined[
++    "MOJOLEARN_GBDT_FUSED_PW_OFF"
++]()
+ 
+ 
+ @always_inline
+diff --git a/src/gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo b/src/gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo
+index b3f97e717c..f7436cb74d 100644
+--- a/src/gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo
++++ b/src/gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo
+@@ -118,6 +118,7 @@ from gbdt.methods.kernel.tree_gate_walk import (
+ )
+ from core.device_zero import enqueue_fill
+ from gbdt.methods.kernel.pointwise_split_resolve import (
++    PW_FUSED_SEARCH,
+     PW_SENTINEL_ID,
+     launch_pw_pack_winner,
+     pw_resolve_pack_bins_kernel,
+@@ -1764,7 +1765,7 @@ def fit_oblivious_tree_structure_levels_body[
+         for hi in range(len(calcer.helpers)):  # small-loop(helpers: policy helpers, at most three): counts live helpers for the dispatch
+             if calcer.helpers[hi].feature_count != 0:
+                 live_helpers += 1
+-        var fused_pw = live_helpers <= 3
++        var fused_pw = PW_FUSED_SEARCH and live_helpers <= 3
+         if not fused_pw:
+             times.begin(ctx)
+             calcer.resolve_optimal_split(
+@@ -1800,78 +1801,79 @@ def fit_oblivious_tree_structure_levels_body[
+         # 1 -- is the reason the table stores `offset * n_rows`.
+         times.begin(ctx)
+         if fused_pw:
+-            var bin_depth = subsets.current_depth + subsets.fold_bits
+-            if Int(bin_depth) >= 32:
+-                raise Error(
+-                    String("Split at depth ") + String(bin_depth)
+-                    + " would write bit " + String(bin_depth)
+-                    + " of a 32-bit bin index; the depth plus the fold bits must stay"
+-                    " below 32 (an internal error; please report it)"
+-                )
+-            # the live helpers in calcer order, the fold order of
+-            # `resolve_optimal_split`; an absent slot folds 0 records
+-            var r_ids = List[MutPointer[UInt32, MutAnyOrigin]]()
+-            var r_scores = List[MutPointer[Float32, MutAnyOrigin]]()
+-            var r_n = List[Int]()
+-            for hi in range(len(calcer.helpers)):  # small-loop(helpers: policy helpers, at most three): result pointer launch arguments per helper
+-                if calcer.helpers[hi].feature_count == 0:
+-                    continue
+-                r_ids.append(
+-                    rebind[MutPointer[UInt32, MutAnyOrigin]](
+-                        calcer.helpers[hi].d_result_ids.unsafe_ptr()
++            comptime if PW_FUSED_SEARCH:
++                var bin_depth = subsets.current_depth + subsets.fold_bits
++                if Int(bin_depth) >= 32:
++                    raise Error(
++                        String("Split at depth ") + String(bin_depth)
++                        + " would write bit " + String(bin_depth)
++                        + " of a 32-bit bin index; the depth plus the fold bits must stay"
++                        " below 32 (an internal error; please report it)"
+                     )
+-                )
+-                r_scores.append(
+-                    rebind[MutPointer[Float32, MutAnyOrigin]](
+-                        calcer.helpers[hi].d_result_scores.unsafe_ptr()
++                # the live helpers in calcer order, the fold order of
++                # `resolve_optimal_split`; an absent slot folds 0 records
++                var r_ids = List[MutPointer[UInt32, MutAnyOrigin]]()
++                var r_scores = List[MutPointer[Float32, MutAnyOrigin]]()
++                var r_n = List[Int]()
++                for hi in range(len(calcer.helpers)):  # small-loop(helpers: policy helpers, at most three): result pointer launch arguments per helper
++                    if calcer.helpers[hi].feature_count == 0:
++                        continue
++                    r_ids.append(
++                        rebind[MutPointer[UInt32, MutAnyOrigin]](
++                            calcer.helpers[hi].d_result_ids.unsafe_ptr()
++                        )
++                    )
++                    r_scores.append(
++                        rebind[MutPointer[Float32, MutAnyOrigin]](
++                            calcer.helpers[hi].d_result_scores.unsafe_ptr()
++                        )
+                     )
++                    r_n.append(calcer.helpers[hi].result_blocks)
++                var pad_ids = rebind[MutPointer[UInt32, MutAnyOrigin]](
++                    pool[0].d_best_ids.unsafe_ptr()
+                 )
+-                r_n.append(calcer.helpers[hi].result_blocks)
+-            var pad_ids = rebind[MutPointer[UInt32, MutAnyOrigin]](
+-                pool[0].d_best_ids.unsafe_ptr()
+-            )
+-            var pad_scores = rebind[MutPointer[Float32, MutAnyOrigin]](
+-                pool[0].d_best_scores.unsafe_ptr()
+-            )
+-            while len(r_n) < 3:
+-                r_ids.append(pad_ids)
+-                r_scores.append(pad_scores)
+-                r_n.append(0)
+-            var split_ci = rebind[MutPointer[UInt32, MutAnyOrigin]](
+-                cindex.unsafe_ptr()
+-            )
+-            if use_fold_ci:
+-                split_ci = rebind[MutPointer[UInt32, MutAnyOrigin]](
+-                    d_fold_cindex.unsafe_ptr()
++                var pad_scores = rebind[MutPointer[Float32, MutAnyOrigin]](
++                    pool[0].d_best_scores.unsafe_ptr()
++                )
++                while len(r_n) < 3:
++                    r_ids.append(pad_ids)
++                    r_scores.append(pad_scores)
++                    r_n.append(0)
++                var split_ci = rebind[MutPointer[UInt32, MutAnyOrigin]](
++                    cindex.unsafe_ptr()
++                )
++                if use_fold_ci:
++                    split_ci = rebind[MutPointer[UInt32, MutAnyOrigin]](
++                        d_fold_cindex.unsafe_ptr()
++                    )
++                var num_blocks = (
++                    subsets.doc_count + PW_SPLIT_BLOCK_SIZE - 1
++                ) // PW_SPLIT_BLOCK_SIZE
++                if num_blocks > PW_SPLIT_MAX_BLOCKS:
++                    num_blocks = PW_SPLIT_MAX_BLOCKS
++                if num_blocks < 1:
++                    # the pack still runs on an empty doc list
++                    num_blocks = 1
++                ctx.enqueue_function[pw_resolve_pack_bins_kernel](
++                    r_ids[0], r_scores[0], Int32(r_n[0]),
++                    r_ids[1], r_scores[1], Int32(r_n[1]),
++                    r_ids[2], r_scores[2], Int32(r_n[2]),
++                    pad_ids, pad_scores,
++                    Int32(depth),
++                    pool[0].d_winners_ids.unsafe_ptr(),
++                    pool[0].d_winners_scores.unsafe_ptr(),
++                    pool[0].d_score_before.unsafe_ptr(),
++                    pool[0].d_feat_table.unsafe_ptr(),
++                    Int32(len(layout.features)),
++                    pool[0].d_split_desc.unsafe_ptr(),
++                    split_ci,
++                    docs2.unsafe_ptr(),
++                    Int32(subsets.doc_count),
++                    UInt32(bin_depth),
++                    subsets.bins.unsafe_ptr(),
++                    grid_dim=(num_blocks, 1, 1),
++                    block_dim=(PW_SPLIT_BLOCK_SIZE, 1, 1),
+                 )
+-            var num_blocks = (
+-                subsets.doc_count + PW_SPLIT_BLOCK_SIZE - 1
+-            ) // PW_SPLIT_BLOCK_SIZE
+-            if num_blocks > PW_SPLIT_MAX_BLOCKS:
+-                num_blocks = PW_SPLIT_MAX_BLOCKS
+-            if num_blocks < 1:
+-                # the pack still runs on an empty doc list
+-                num_blocks = 1
+-            ctx.enqueue_function[pw_resolve_pack_bins_kernel](
+-                r_ids[0], r_scores[0], Int32(r_n[0]),
+-                r_ids[1], r_scores[1], Int32(r_n[1]),
+-                r_ids[2], r_scores[2], Int32(r_n[2]),
+-                pad_ids, pad_scores,
+-                Int32(depth),
+-                pool[0].d_winners_ids.unsafe_ptr(),
+-                pool[0].d_winners_scores.unsafe_ptr(),
+-                pool[0].d_score_before.unsafe_ptr(),
+-                pool[0].d_feat_table.unsafe_ptr(),
+-                Int32(len(layout.features)),
+-                pool[0].d_split_desc.unsafe_ptr(),
+-                split_ci,
+-                docs2.unsafe_ptr(),
+-                Int32(subsets.doc_count),
+-                UInt32(bin_depth),
+-                subsets.bins.unsafe_ptr(),
+-                grid_dim=(num_blocks, 1, 1),
+-                block_dim=(PW_SPLIT_BLOCK_SIZE, 1, 1),
+-            )
+         if use_fold_ci:
+             split_subsets_from_desc(
+                 ctx,

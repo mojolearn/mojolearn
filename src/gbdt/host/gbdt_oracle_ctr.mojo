@@ -169,7 +169,7 @@ from gbdt.host.gbdt_oracle import (
     gbdt_host_grid,
     gbdt_onehot_max_code,
 )
-from gbdt.host.gbdt_oracle_eval import GbdtHostEval
+from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_host_train_shape
 from gbdt.host.gbdt_oracle_tree_ctr import GbdtTreeCtrHost
 from gbdt.models.combination_map import TCombinationCtrs, combination_maps_text
 from gbdt.models.ctr_value_table import (
@@ -746,12 +746,7 @@ def gbdt_ctr_host_prelude(
             "max_ctr_complexity must be at least 1; got "
             + String(max_ctr_complexity)
         )
-    if n_rows < 1 or n_features < 1:
-        raise Error("train requires at least one row and one feature")
-    if len(x_colmajor) != n_rows * n_features:
-        raise Error("x_colmajor size mismatch")
-    if len(y) != n_rows:
-        raise Error("y size mismatch")
+    gbdt_host_train_shape(n_rows, n_features, len(x_colmajor), len(y))
     if len(flags) != n_features:
         raise Error("cat flags must be one per feature")
     if order_block < 1:
@@ -1274,11 +1269,7 @@ def gbdt_ctr_host_fit[
     are the same for every loss, `gbdt/train.mojo`)."""
     if eval.n_rows < 0:
         raise Error("eval_set row count must not be negative")
-    if eval.has_test():
-        if len(eval.x_colmajor) != eval.n_rows * n_features:
-            raise Error("eval_set x_colmajor size mismatch")
-        if len(eval.y) != eval.n_rows:
-            raise Error("eval_set y size mismatch")
+    eval.check_shape(n_features)
     var grid = GbdtHostGrid(List[List[Float32]](), List[Int](), List[Int]())
     var cindexes = List[List[UInt32]]()
     var test_cindex = List[UInt32]()

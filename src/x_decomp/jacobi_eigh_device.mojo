@@ -19,7 +19,6 @@ from checks.numerics import (
 
 
 from std.bit import log2_floor
-from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import thread_idx
 from max.gpu.memory import AddressSpace
@@ -71,13 +70,15 @@ comptime JACOBI_TPB = lib_block_size_for[K_LIB_JACOBI_EIGH, TARGET_COLUMN]()
 #: output cell and all three info slots. That check is the evidence for the
 #: paragraph above; the paragraph is only the argument.
 #:
-#: FAST KEEPS TODAY'S GEOMETRY. Under FAST the fold IS the library call
+#: FAST OFF APPLE KEEPS THE FOLD'S GEOMETRY. Under FAST the fold IS the library call
 #: (`block.sum`), whose contract requires every thread of the block to call it
 #: at the block's own width, so a launch wider than the fold has no FAST
-#: spelling that does not move FAST's bits. FAST therefore launches at
-#: `JACOBI_TPB` exactly as before, and this deviation is IDENTICAL-only.
+#: spelling that does not move FAST's bits. FAST off Apple therefore launches
+#: at `JACOBI_TPB` exactly as before.
+# TOMBSTONE: MOJOLEARN_JACOBI_FAST_NARROW (old path: the fold-wide launch in fast on Apple; Nystroem.fit 3.06 s against 1.06 s) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_JACOBI_FAST_NARROW.patch; record in docs/TOMBSTONES.md.
 comptime JACOBI_ROT_TPB = (
-    256 if (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or (TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_JACOBI_FAST_NARROW"]())) else JACOBI_TPB
+    256 if (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or TARGET_HAS_APPLE_GPU) else JACOBI_TPB
 )
 """lane/neighbors-apple (2026-09-28): FAST on Apple takes the 256-wide
 launch too (Nystroem.fit 4,000 rows / 300 components ran 3.06 s under FAST

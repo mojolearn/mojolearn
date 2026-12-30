@@ -286,6 +286,7 @@ from gbdt.host.gbdt_oracle_eval import (
     gbdt_eval_add_tree,
     gbdt_eval_detector,
     gbdt_eval_shrink_point,
+    gbdt_host_train_shape,
 )
 # the per-tree feature sample and the projected index, shared with the
 # symmetric loop (moved to gbdt_oracle.mojo, lane gbdt-cpu-rest)
@@ -3121,12 +3122,7 @@ def gbdt_host_fit_non_symmetric(
     (`gbdt_ctr_host_fit_non_symmetric`) calls too; at one permutation and no
     one-hot column its statements are this function's, so the numeric
     bytes do not move."""
-    if n_rows < 1 or n_features < 1:
-        raise Error("train requires at least one row and one feature")
-    if len(x_colmajor) != n_rows * n_features:
-        raise Error("x_colmajor size mismatch")
-    if len(y) != n_rows:
-        raise Error("y size mismatch")
+    gbdt_host_train_shape(n_rows, n_features, len(x_colmajor), len(y))
     var base = params.base
     var grid: GbdtHostGrid
     if len(warm) == 1:
@@ -3952,11 +3948,7 @@ def gbdt_ctr_host_fit_non_symmetric(
     column no state is built and the fit trains, as on the device."""
     if eval.n_rows < 0:
         raise Error("eval_set row count must not be negative")
-    if eval.has_test():
-        if len(eval.x_colmajor) != eval.n_rows * n_features:
-            raise Error("eval_set x_colmajor size mismatch")
-        if len(eval.y) != eval.n_rows:
-            raise Error("eval_set y size mismatch")
+    eval.check_shape(n_features)
     var grid = GbdtHostGrid(List[List[Float32]](), List[Int](), List[Int]())
     var cindexes = List[List[UInt32]]()
     var test_cindex = List[UInt32]()

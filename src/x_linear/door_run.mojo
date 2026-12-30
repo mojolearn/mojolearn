@@ -13,7 +13,6 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_linear.bayes_words import bayes_out_words, ard_out_words
 from x_linear.sgd_loop_words import sgd_result_words
-from x_linear.ridge import ridge_per_target_at  # lane w708: alpha_per_target's words
 from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_PREDICT
 from x_linear.ridge_scoring import XlRidgeScorer, ridge_best_mean  # RidgeCV's `scoring` (lane w708a)
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -886,7 +885,7 @@ struct XlRidgeCvRequest(Movable):
     #: a y of one column. The k-fold path takes one target; the split path reads T from here.
     var targets: Int
     #: alpha_per_target with T > 1 (cv=None only): each target its own alpha (x_linear/ridge.mojo
-    #: RIDGE_IP_PER_TARGET; `dst` then holds 2 T words more, `xl_ridge_per_target_at`).
+    #: RIDGE_IP_PER_TARGET; `dst` then holds 2 T words more, `ridge_per_target_at`).
     var per_target: Bool
     #: The split path with T > 1: the targets one after another (T x n words, `xl_ridge_target_columns`), from which
     #: each split's test targets are gathered for the per-target R^2; 0 for one target (y itself).
@@ -941,12 +940,6 @@ def xl_ridge_out(d: Int, grid: Int, targets: Int = 1) -> Int:
     return targets * d + targets + 2 + grid + 1
 
 
-def xl_ridge_per_target_at(n: Int, d: Int, grid: Int, targets: Int, store: Bool) -> Int:
-    """The first of the 2 T words of a per-target fit (x_linear/ridge.mojo `ridge_per_target_at`: [1 + alpha index,
-    0 for none | the least mean squared leave-one-out error])."""
-    return ridge_per_target_at(n, d, targets, grid, store)
-
-
 def xl_ridge_cv_sizes(n: Int, d: Int, grid: Int, targets: Int = 1) -> XlFitSizes:
     """A ridge of `targets` targets over `grid` alphas (RidgeCV cv=None): `xl_ridge_out` result words and the float
     work of x_linear/ridge_host.mojo `ridge_fit` (lane oracle-G6: named here for the oracle check, the same integers;
@@ -973,7 +966,7 @@ def _xl_ridge_run(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, w
     writes n x T x A words more, every sample's leave-one-out error, and
     RIDGE_LOO_PREDICT its prediction there
     (x_linear/ridge.mojo `ridge_cv_at`); `per_target`, alpha_per_target:
-    then 2 T words, `xl_ridge_per_target_at`. `kept_at` (lane w708c; 0:
+    then 2 T words, x_linear/ridge.mojo `ridge_per_target_at`. `kept_at` (lane w708c; 0:
     none): RIDGE_LOO_PREDICT's predictions stay in that slot, not in `dst`."""
     var grid = len(alphas)
     var ip: List[Int] = [targets, 1 if fit_intercept else 0, grid, 1 if weighted else 0, 0, loo]

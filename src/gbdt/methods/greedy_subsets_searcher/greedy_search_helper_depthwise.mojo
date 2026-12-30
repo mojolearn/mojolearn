@@ -110,7 +110,6 @@ from core.soft_f64 import (
     sf64_is_nan,
     sf64_to_f32,
 )
-from std.sys.compile import is_defined
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 # lane fast-trees (2026-12-02): `fast` NVIDIA/AMD defaults (fast-only file; False in identical)
@@ -141,16 +140,10 @@ from gbdt.methods.greedy_subsets_searcher.kernel.split_points_ridx import (
     launch_reorder_index_only,
 )
 from gbdt.methods.greedy_subsets_searcher.kernel.split_chain_fused import (
-    FUSED_CHAIN_BLOCK,
-    FUSED_COPY_BLOCK,
     DW_FEAT_WORDS,
     DW_SELECT_BLOCK,
     DW_WINNER_WORDS,
     dw_select_splits_kernel,
-    fused_copy_back_kernel,
-    fused_flags_count_kernel,
-    fused_place_scatter_kernel,
-    fused_scan_update_kernel,
 )
 from gbdt.methods.greedy_subsets_searcher.kernel.dw2_level import (
     DW2_COPY_BLOCK,
@@ -273,41 +266,12 @@ was noise, median 1.00 over 24 cells, so its opt-in was deleted)."""
 # keeps the same stats bytes, offset, length and per-leaf reduction result.
 # Both kernels address results through the explicit leaf-id list; changing
 # grid.y does not change the x-stripe or floating-point fold for any leaf.
-# FULL_PARTITION_STATS restores the previous all-leaf sweep for A/B checks.
-comptime INCREMENTAL_PART_STATS = (
-    SPLIT_COST_IDENTICAL
-    and not is_defined["MOJOLEARN_GBDT_FULL_PARTITION_STATS"]()
-)
-comptime REPORT_PART_STATS_WORK = is_defined["MOJOLEARN_GBDT_PART_STATS_WORK"]()
+# TOMBSTONE: MOJOLEARN_GBDT_FULL_PARTITION_STATS (old path: the all-leaf sweep every level, no A/B recorded; with it MOJOLEARN_GBDT_PART_STATS_WORK, the print that counted the two arms' work) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_FULL_PARTITION_STATS.patch; record in docs/TOMBSTONES.md.
+comptime INCREMENTAL_PART_STATS = SPLIT_COST_IDENTICAL
 
-# ============================ DEVIATION 2661 ============================
-# THE PER-GROUP BIT WIDTH REACHES THE NON-SYMMETRIC DRIVERS. DEVIATION 2581
-# sorts a one-byte block's 4-feature groups by width and launches one kernel
-# per width present, instead of paying the whole block's widest feature for
-# every group; it is the IDENTICAL default in the symmetric driver
-# (`greedy_search_helper.mojo`, `SYM_GROUP_WIDTH_2581`, flipped 2026-09-11 on
-# geomean 0.995). The depthwise and lossguide histogram call below binds
-# neither of that launcher's trailing parameters, so these two policies have
-# always taken the block-widest ladder. The workspace is the SAME
-# `TTreeWorkspace`, and `refresh_layout_metadata` already fills
-# `width_plans` whenever 2581 is compiled in, so the plans this needs are
-# built and uploaded on this path today and simply never read.
-#
-# WHY NO BIT CAN MOVE: the one-byte arms accumulate per-row Int32 addends
-# into the same accumulator cells, and an integer sum does not depend on
-# grouping. A narrower width changes WHICH launch adds a group's addends,
-# never the addends or the total, and the dequantization in the writeback
-# is untouched. The same argument carried 2581 in the symmetric driver.
-#
-# OPT-IN (`-D MOJOLEARN_2661_NONSYM_GROUP_WIDTH=1`) until its own A/B on
-# both datasets says otherwise: 2581's flip was measured on the symmetric
-# policy, and a switch is decided on the lanes its code reaches.
-# Istella-S is where it can pay (220 features, one one-byte block of 32
-# groups); taxi's two groups are both 8-bit, so there it only changes
-# launcher.
-comptime NONSYM_GROUP_WIDTH_2661 = is_defined[
-    "MOJOLEARN_2661_NONSYM_GROUP_WIDTH"
-]()
+# TOMBSTONE: MOJOLEARN_2661_NONSYM_GROUP_WIDTH (opt-in arm: DEVIATION 2581's per-group bit widths in the depthwise and lossguide histogram launch, rejected on an NVIDIA H100 2026-09-21) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_2661_NONSYM_GROUP_WIDTH.patch; record in docs/TOMBSTONES.md.
 
 # DEVIATION 1902: whether the non-symmetric drivers move ONLY the row
 # index at a split, leaving the stat planes stationary in document order
@@ -351,7 +315,7 @@ comptime DW_FUSED_CHAIN = (
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_DW_TREE_SYNC.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_GBDT_DW_TREE_SYNC (DROPPED-noise) deleted 2026-10-03 by 951bf48da; code recoverable at 951bf48da^.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_DW_TREE_SYNC.patch; record in docs/TOMBSTONES.md.
-#: FAST on Apple, opt-in, stacked on DW_FUSED_CHAIN (lane
+#: FAST on Apple, stacked on DW_FUSED_CHAIN (lane
 #: apple-fast-depthwise, second pass): a Depthwise level takes ONE host wait
 #: instead of two. The winner fold's records stay on the device;
 #: `dw_select_splits_kernel` makes the Depthwise selection (DEFINED and
@@ -363,24 +327,20 @@ comptime DW_FUSED_CHAIN = (
 #: paths and terminal marks are unchanged. Integer moves only: the same
 #: tree bit for bit. Lossguide, `min_split_gain >= 0` and a level with
 #: nothing to score keep the two-wait schedule.
-#: DEFAULT with DW_FUSED_CHAIN (numbers above). `-D
-#: MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF` turns it off; the old `-D MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC` is harmless.
-comptime DW_NO_LEVEL_SYNC = DW_FUSED_CHAIN and not is_defined[
-    "MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF"
-]()
+#: DEFAULT with DW_FUSED_CHAIN (numbers above).
+# TOMBSTONE: MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF (old path of a decided A/B, EXP:112 KEPT 745ff31da) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF.patch; record in docs/TOMBSTONES.md.
+comptime DW_NO_LEVEL_SYNC = DW_FUSED_CHAIN
 
 # ---- lane apple-fast-dwgap2: FAST Apple arms --------------------------------
 # (`kernel/dw2_level.mojo` has the kernels and the argument for each.)
-#: The fused split chain at four rows per thread, aligned 16-byte row-index
-#: and 4-byte flag accesses. Same stable partition: same tree. FAST on
-#: Apple, default on (needs DW_FUSED_CHAIN, itself a FAST Apple default).
+#: The fused split chain runs at four rows per thread, aligned 16-byte
+#: row-index and 4-byte flag accesses. Same stable partition: same tree.
 #: Default since the M3 A/B (lane/apple-fast-dwgap2 049899d81, n=2, SEP):
 #: depthwise taxi 12,711 -> 11,361 ms (-10.6%), istella 17,154 -> 16,539 ms
-#: (-3.6%), auc within spread. Off: `-D MOJOLEARN_GBDT_DW2_PART_VEC4_OFF`.
-#: The old opt-in define `-D MOJOLEARN_GBDT_DW2_PART_VEC4` is harmless.
-comptime DW2_PART_VEC4 = DW_FUSED_CHAIN and not is_defined[
-    "MOJOLEARN_GBDT_DW2_PART_VEC4_OFF"
-]()
+#: (-3.6%), auc within spread.
+# TOMBSTONE: MOJOLEARN_GBDT_DW2_PART_VEC4_OFF (old path of that A/B: the four launches at one row per thread) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_DW2_PART_VEC4_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_LG_FUSED_CHAIN (noise) deleted 2026-10-11 by 9ea0ceea2; code recoverable at 9ea0ceea2^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LG_FUSED_CHAIN.patch
 #: The histogram prefix scan over a shared-memory copy of 16 features'
@@ -464,12 +424,12 @@ def _launch_fused_split_chain[
     the workspace's stride for `chunk_zeros`, capped at the machine-sized
     `split_points_grid_x`), and the kernels stride the rest. GUARD
     (DW_NO_LEVEL_SYNC): `n_split` is the scored-leaf count, an upper bound,
-    and every block past `n_split_dev[0]` returns at once."""
+    and every block past `n_split_dev[0]` returns at once. Its callers reach
+    it only under DW_FUSED_CHAIN; another build compiles no kernel here."""
     if n_split <= 0:
         return
-    comptime if DW2_PART_VEC4:
-        # lane apple-fast-dwgap2: the same four launches at four rows per
-        # thread (`kernel/dw2_level.mojo`)
+    comptime if DW_FUSED_CHAIN:
+        # four rows per thread (`kernel/dw2_level.mojo`)
         var max_chunks4 = dw2_part_max_chunks(n_rows)
         var grid_x4 = split_points_grid_x(n_split, sm_count)
         var chunk_grid4 = max_chunks4
@@ -533,75 +493,6 @@ def _launch_fused_split_chain[
             grid_dim=(grid_x4, n_split, 1),
             block_dim=(DW2_COPY_BLOCK, 1, 1),
         )
-        return
-    var max_chunks = (n_rows + FUSED_CHAIN_BLOCK - 1) // FUSED_CHAIN_BLOCK
-    if max_chunks < 1:
-        max_chunks = 1
-    var grid_x = split_points_grid_x(n_split, sm_count)
-    var chunk_grid = max_chunks
-    if grid_x < chunk_grid:
-        chunk_grid = grid_x
-    ctx.enqueue_function[fused_flags_count_kernel[GUARD]](
-        cindex.unsafe_ptr(),
-        row_index.unsafe_ptr(),
-        p_off.unsafe_ptr(),
-        p_sz.unsafe_ptr(),
-        d_left.unsafe_ptr(),
-        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
-        sp_bins.unsafe_ptr(),
-        flags.unsafe_ptr(),
-        chunk_zeros.unsafe_ptr(),
-        Int32(max_chunks),
-        n_split_dev,
-        grid_dim=(chunk_grid, n_split, 1),
-        block_dim=(FUSED_CHAIN_BLOCK, 1, 1),
-    )
-    # Tried 2026-10-08 (MOJOLEARN_TREES_T19, run ge123e6f9): IDENTICAL depthwise on the fused partition chain, parent stats not propagated;
-    # NV/AMD gbdt-depthwise taxi 0.470/0.692, istella 0.826/0.813; istella AUC -0.43%, logloss +20.7%, taxi AUC -0.31%
-    # -> quality loss, deleted. Code recoverable at main ad7ed2370; row in docs/apple-fast/EXPERIMENTS.md.
-    ctx.enqueue_function[fused_scan_update_kernel[GUARD]](
-        d_left.unsafe_ptr(),
-        d_right.unsafe_ptr(),
-        p_off.unsafe_ptr(),
-        p_sz.unsafe_ptr(),
-        chunk_zeros.unsafe_ptr(),
-        chunk_offsets.unsafe_ptr(),
-        leaf_zeros.unsafe_ptr(),
-        slot_off.unsafe_ptr(),
-        slot_sz.unsafe_ptr(),
-        d_win_cells.unsafe_ptr(),
-        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
-        Int32(hist_cells_per_leaf),
-        Int32(stat_count),
-        hist.unsafe_ptr(),
-        part_stats.unsafe_ptr(),
-        Int32(max_chunks),
-        n_split_dev,
-        grid_dim=(1, n_split, 1),
-        block_dim=(FUSED_CHAIN_BLOCK, 1, 1),
-    )
-    ctx.enqueue_function[fused_place_scatter_kernel[GUARD]](
-        slot_off.unsafe_ptr(),
-        slot_sz.unsafe_ptr(),
-        flags.unsafe_ptr(),
-        chunk_offsets.unsafe_ptr(),
-        leaf_zeros.unsafe_ptr(),
-        row_index.unsafe_ptr(),
-        temp_index.unsafe_ptr(),
-        Int32(max_chunks),
-        n_split_dev,
-        grid_dim=(chunk_grid, n_split, 1),
-        block_dim=(FUSED_CHAIN_BLOCK, 1, 1),
-    )
-    ctx.enqueue_function[fused_copy_back_kernel[GUARD]](
-        slot_off.unsafe_ptr(),
-        slot_sz.unsafe_ptr(),
-        temp_index.unsafe_ptr(),
-        row_index.unsafe_ptr(),
-        n_split_dev,
-        grid_dim=(grid_x, n_split, 1),
-        block_dim=(FUSED_COPY_BLOCK, 1, 1),
-    )
 # ========================================================================
 
 
@@ -709,17 +600,14 @@ comptime IDS_SLOT_RIGHT = IDS_SLOT_SP_BINS + 2
 comptime IDS_SLOT_WIN = IDS_SLOT_SP_BINS + 3
 comptime IDS_SLOTS = IDS_SLOT_SP_BINS + 4
 
-comptime ID_UPLOAD_COALESCE = not is_defined[
-    "MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE"
-]()
-"""trees-apple2 (2026-09-28): a phase's small id lists (Depthwise/Lossguide)
-go to the device in ONE copy per run of adjacent arena slots instead of one
-copy each. Each Metal enqueue costs ~20 us of host time (M4,
-`bench/speed/metal_enqueue_cost_main.mojo`) and a Lossguide leaf split
-staged six plan-time lists and four split-time ones. Same words land in
-the same device buffers before the same kernels, so no bit can move.
-`-D MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE` copies each slot on its own (the
-old count, same code otherwise)."""
+# trees-apple2 (2026-09-28): a phase's small id lists (Depthwise/Lossguide)
+# go to the device in ONE copy per run of adjacent arena slots instead of one
+# copy each. Each Metal enqueue costs ~20 us of host time (M4,
+# `bench/speed/metal_enqueue_cost_main.mojo`) and a Lossguide leaf split
+# staged six plan-time lists and four split-time ones. Same words land in
+# the same device buffers before the same kernels, so no bit can move.
+# TOMBSTONE: MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE (old path: one copy a slot, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE.patch; record in docs/TOMBSTONES.md.
 
 
 def _upload_id_slots(
@@ -746,9 +634,8 @@ def _upload_id_slots(
     var i = 0
     while i < len(slots):
         var j = i
-        comptime if ID_UPLOAD_COALESCE:
-            while j + 1 < len(slots) and slots[j + 1] == slots[j] + 1:
-                j += 1
+        while j + 1 < len(slots) and slots[j + 1] == slots[j] + 1:
+            j += 1
         var first = slots[i]
         var n = slots[j] - first + 1
         ctx.enqueue_copy(
@@ -854,7 +741,7 @@ struct TDepthwiseWorkspace(Movable):
     var h_copy_src: HostBuffer[DType.uint32]
     var d_copy_dst: DeviceBuffer[DType.uint32]
     var h_copy_dst: HostBuffer[DType.uint32]
-    # trees-apple2 (ID_UPLOAD_COALESCE): every small id list above lives in
+    # trees-apple2 (`_upload_id_slots`): every small id list above lives in
     # ONE device arena (`d_ids_arena`, slot `IDS_SLOT_*` of `max_leaves`
     # words each), and a phase's lists reach it through ONE staging copy
     # (`h_ids_arena`) per run of adjacent slots. The subtract pair has its
@@ -2538,10 +2425,9 @@ def fit_non_symmetric_tree[
     `ComputeOptimalSplits` finds them already correct. FAST
     propagate child statistics from the winning histogram. IDENTICAL now
     recomputes changed children with the established pinned fold and caches
-    unchanged leaves. MOJOLEARN_GBDT_FULL_PARTITION_STATS restores the former
-    all-leaf sweep. Both IDENTICAL schedules use the same rows, stripe width,
+    unchanged leaves, with the all-leaf sweep's rows, stripe width
     and floating-point reduction for each changed leaf (`IDENTITY_PATHS.md`
-    row 7); neither substitutes histogram-derived sums.
+    row 7); it substitutes no histogram-derived sums.
     ===============================================
     """
     # DEVIATION 1902's schedule is a comptime row (RIDX_ONLY_SPLITS); under
@@ -2550,7 +2436,7 @@ def fit_non_symmetric_tree[
     # is the byte rule `ridx_schedule_pays` (shared with the symmetric
     # driver), not the old 64-feature cut placed between the board widths
     # 16 and 220 (M4 Pro, steward 1790608373786: depthwise taxi 0.969,
-    # Istella 1.024); -D MOJOLEARN_GBDT_RIDX_COST_RULE_OFF restores the cut.
+    # Istella 1.024).
     # FAST keeps it at every width. One decision per tree, so a tree never
     # mixes the two schedules.
     # Tried 2026-10-08 (MOJOLEARN_TREES_T19, run ge123e6f9): IDENTICAL depthwise on the fused partition chain, parent stats not propagated;
@@ -3321,8 +3207,6 @@ def fit_non_symmetric_tree[
     var part_stats_dirty = List[Bool]()
     comptime if INCREMENTAL_PART_STATS:
         part_stats_dirty.append(True)  # the root has no cached reduction
-    var part_stats_rows_reduced = Int64(0)
-    var part_stats_leaves_reduced = Int64(0)
 
     var emit_digests = trace.enabled
     var hist_live_stride = stat_count * hist_cells_per_leaf
@@ -3488,7 +3372,7 @@ def fit_non_symmetric_tree[
         # plan, `hist_slot_dirty`, the leaves after their BestSplit reset,
         # `part_stats_dirty`), so it is built now, in the order the kernels
         # below consume it, and reaches the device in ONE copy per run of
-        # adjacent arena slots (`_upload_id_slots`, ID_UPLOAD_COALESCE) instead
+        # adjacent arena slots (`_upload_id_slots`) instead
         # of one copy per list at each consumer. The kernels are unchanged
         # and read the same words; nothing on the device runs between the
         # old copy sites and the new one except kernels that do not read
@@ -3584,9 +3468,6 @@ def fit_non_symmetric_tree[
                         part_stats_dirty[i] = False
                     h_all_ids.unsafe_ptr().unsafe_store(reduce_count, UInt32(i))
                     reduce_count += 1
-                    comptime if REPORT_PART_STATS_WORK:
-                        part_stats_rows_reduced += Int64(leaves[i].size)
-                        part_stats_leaves_reduced += 1
                 if reduce_count > 0:
                     plan_slots.append(IDS_SLOT_ALL)
             for i in range(len(visit)):
@@ -3757,58 +3638,28 @@ def fit_non_symmetric_tree[
                         )
                     quantized_built = True
             if not quantized_built:
-                # DEVIATION 2661 (see `NONSYM_GROUP_WIDTH_2661`): the same
-                # launcher, told to take the fit's per-group width plans.
-                # `level_quant` stays False, so no Int32 level plane is
-                # needed and none is passed.
-                comptime if NONSYM_GROUP_WIDTH_2661:
-                    if use_ridx:
-                        gbdt_hist_dispatch[
-                            hist2_smem_mode, True, False, True
-                        ](
-                            device_plan,
-                            ctx, dblocks, iteration - 1, len(non_zero), n_rows,
-                            stat_count, max_leaves, sm_count, fixed_scale,
-                            cindex, row_index, stats, p_off, p_sz, d_ids,
-                            dense_ids, hist, acc_i32, block_hist,
-                            hist_cells_per_leaf,
-                            width_plans=ws[0].width_plans,
-                        )
-                    else:
-                        gbdt_hist_dispatch[
-                            hist2_smem_mode, False, False, True
-                        ](
-                            device_plan,
-                            ctx, dblocks, iteration - 1, len(non_zero), n_rows,
-                            stat_count, max_leaves, sm_count, fixed_scale,
-                            cindex, row_index, stats, p_off, p_sz, d_ids,
-                            dense_ids, hist, acc_i32, block_hist,
-                            hist_cells_per_leaf,
-                            width_plans=ws[0].width_plans,
-                        )
+                if use_ridx:
+                    gbdt_hist_dispatch[
+                        hist2_smem_mode, True
+                    ](
+                        device_plan,
+                        ctx, dblocks, iteration - 1, len(non_zero), n_rows,
+                        stat_count, max_leaves, sm_count, fixed_scale,
+                        cindex, row_index, stats, p_off, p_sz, d_ids,
+                        dense_ids, hist, acc_i32, block_hist,
+                        hist_cells_per_leaf,
+                    )
                 else:
-                    if use_ridx:
-                        gbdt_hist_dispatch[
-                            hist2_smem_mode, True
-                        ](
-                            device_plan,
-                            ctx, dblocks, iteration - 1, len(non_zero), n_rows,
-                            stat_count, max_leaves, sm_count, fixed_scale,
-                            cindex, row_index, stats, p_off, p_sz, d_ids,
-                            dense_ids, hist, acc_i32, block_hist,
-                            hist_cells_per_leaf,
-                        )
-                    else:
-                        gbdt_hist_dispatch[
-                            hist2_smem_mode, False
-                        ](
-                            device_plan,
-                            ctx, dblocks, iteration - 1, len(non_zero), n_rows,
-                            stat_count, max_leaves, sm_count, fixed_scale,
-                            cindex, row_index, stats, p_off, p_sz, d_ids,
-                            dense_ids, hist, acc_i32, block_hist,
-                            hist_cells_per_leaf,
-                        )
+                    gbdt_hist_dispatch[
+                        hist2_smem_mode, False
+                    ](
+                        device_plan,
+                        ctx, dblocks, iteration - 1, len(non_zero), n_rows,
+                        stat_count, max_leaves, sm_count, fixed_scale,
+                        cindex, row_index, stats, p_off, p_sz, d_ids,
+                        dense_ids, hist, acc_i32, block_hist,
+                        hist_cells_per_leaf,
+                    )
             mgr.stream_kernel()
             stage_times.end(ctx, "hist.build")
 
@@ -3929,7 +3780,7 @@ def fit_non_symmetric_tree[
         if len(visit) > 0:
             # ============================ DEVIATION 1901 ============================
             # IDENTICAL keeps the pinned reduction, now caching unchanged
-            # leaves. MOJOLEARN_GBDT_FULL_PARTITION_STATS restores the old
+            # leaves. It replaced the
             # DEVIATION 352 sweep, which reads EVERY leaf on EVERY level -- O(max_leaves x
             # n_rows x stat_count) per tree, and Lossguide runs
             # `max_leaves - 1` sequential levels, so at 1M rows x 64 leaves
@@ -5482,7 +5333,7 @@ def fit_non_symmetric_tree[
                                 run_first = leaves_count
                             cwi.copy_draw_rows(ctx, run_first, leaves_count + n_split - run_first)
             # the split bins, the split pair (and, FAST, DEVIATION 1901's
-            # winning cells) in one arena copy (ID_UPLOAD_COALESCE)
+            # winning cells) in one arena copy (`_upload_id_slots`)
             var split_slots = List[Int]()
             for fs in range(IDS_FEAT_SLOTS):
                 split_slots.append(IDS_SLOT_SP_FEATS + fs)
@@ -6240,9 +6091,6 @@ def fit_non_symmetric_tree[
         trace.record_list_i32(
             tag_prefix + "model.leaves", _one_i32(model.bin_count())
         )
-    comptime if REPORT_PART_STATS_WORK:
-        print("part_stats_work", options.policy, n_rows,
-              part_stats_leaves_reduced, part_stats_rows_reduced)
     return model^
 
 

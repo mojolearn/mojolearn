@@ -92,22 +92,22 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.fold_x_word import fold_x_slot
 from metrics.metric_labels_device import metric_encode_resident, metric_gather_resident
 from metrics.slot_inputs import MetricInputs, MetricSlotF32, MetricSlotI32
-from metrics.label_pair_admission import metrics_check_range
+from metrics.label_pair_admission import metrics_check_range, metrics_check_rows
 from metrics.impl.regression_errors import regression_error
 from metrics.impl.binary_ranking import binary_ranking
 from metrics.impl.classification import confusion_matrix, precision_recall_fscore, MAX_CONFUSION_CLASSES, MAX_PRF_CLASSES
-from metrics.impl.accuracy_score import accuracy_score_py
-from metrics.impl.adjusted_rand_index import adjusted_rand_index
 from metrics.impl.completeness_score import completeness_score
-from metrics.impl.entropy import entropy
 from metrics.impl.fowlkes_mallows import fowlkes_mallows_score
-from metrics.impl.homogeneity_score import homogeneity_score
-from metrics.impl.kl_divergence import kl_divergence
-from metrics.impl.mutual_info_score import mutual_info_score
 from metrics.r2_slot_device import own_r2_slot_value, r2_slot_value
-from metrics.impl.rand_index import rand_index
 from metrics.impl.silhouette_score_batched_float import silhouette_score
-from metrics.impl.v_measure import v_measure
+from metrics.impl.stats.detail.adjusted_rand_index import compute_adjusted_rand_index as adjusted_rand_index
+from metrics.impl.stats.detail.entropy import entropy
+from metrics.impl.stats.detail.homogeneity_score import homogeneity_score
+from metrics.impl.stats.detail.kl_divergence import kl_divergence
+from metrics.impl.stats.detail.mutual_info_score import mutual_info_score
+from metrics.impl.stats.detail.rand_index import compute_rand_index as rand_index
+from metrics.impl.stats.detail.scores import accuracy_score as accuracy_score_py
+from metrics.impl.stats.detail.v_measure import v_measure
 from metrics.impl.stats.detail.v_measure_compose import v_measure_from
 from metrics.impl.stats.detail.trustworthiness_score import trustworthiness_rank_sum_dx
 
@@ -162,14 +162,12 @@ def _refuse(flags: List[Int32], word: Int, message: String) raises:
 
 
 def _labels_in(mut inputs: MetricInputs, a: Int, s: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
-    if n <= 0:
-        raise Error("ValueError: metrics: n must be positive, got " + String(n))
+    metrics_check_rows(n)
     return inputs.i32(s, a, n)
 
 
 def _floats_in(mut inputs: MetricInputs, a: Int, s: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
-    if n <= 0:
-        raise Error("ValueError: metrics: n must be positive, got " + String(n))
+    metrics_check_rows(n)
     return inputs.f32(s, a, n)
 
 
@@ -492,8 +490,6 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         # a door's class-order table over a codes slot, into another slot, on the device
         if slots[0] < 0 or ints[2] < 0:
             raise Error("ValueError: metric_slots: the class-order gather reads and writes store slots only")
-        if n <= 0:
-            raise Error("ValueError: metrics: n must be positive, got " + String(n))
         var src = inputs.i32(slots[0], 0, n)
         var dst = inputs.i32(ints[2], 0, n)
         count = metric_gather_resident(ctx, outs[0], ints[1], Int(src.unsafe_ptr()), n, Int(dst.unsafe_ptr()))

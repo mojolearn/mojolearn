@@ -26,7 +26,7 @@ comptime _DEVCTX_SLOT = "MojolearnMetricsContextIdenticalV3" if _DEVCTX_MODE == 
 from std.math import isfinite
 from metrics.impl.regression_errors import r2_score, regression_error, weighted_r2_score
 from metrics.checks.device_io import upload_f32, upload_i32
-from metrics.impl.accuracy_score import accuracy_score_py
+from metrics.impl.stats.detail.scores import accuracy_score as accuracy_score_py
 from metrics.label_pair_admission import (
     metrics_check_pair as _check_pair,
     metrics_check_float_pair as _check_float_pair,

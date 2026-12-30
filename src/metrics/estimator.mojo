@@ -47,20 +47,19 @@ from metrics.impl.binary_ranking import binary_ranking
 from metrics.impl.classification import confusion_matrix, precision_recall_fscore, MAX_CONFUSION_CLASSES, MAX_PRF_CLASSES
 
 from metrics.checks.device_io import download_f32, upload_f32, upload_i32
-from metrics.impl.accuracy_score import accuracy_score_py
-from metrics.impl.adjusted_rand_index import adjusted_rand_index
 from metrics.impl.completeness_score import completeness_score
-from metrics.impl.entropy import entropy
 from metrics.impl.fowlkes_mallows import fowlkes_mallows_score
-from metrics.impl.homogeneity_score import homogeneity_score
-from metrics.impl.kl_divergence import kl_divergence
-from metrics.impl.mutual_info_score import mutual_info_score
-from metrics.impl.rand_index import rand_index
 from metrics.impl.silhouette_score_batched_float import (
     silhouette_score,
 )
-from metrics.impl.trustworthiness import trustworthiness_score
-from metrics.impl.v_measure import v_measure
+from metrics.impl.stats.detail.adjusted_rand_index import compute_adjusted_rand_index as adjusted_rand_index
+from metrics.impl.stats.detail.entropy import entropy
+from metrics.impl.stats.detail.homogeneity_score import homogeneity_score
+from metrics.impl.stats.detail.kl_divergence import kl_divergence
+from metrics.impl.stats.detail.mutual_info_score import mutual_info_score
+from metrics.impl.stats.detail.rand_index import compute_rand_index as rand_index
+from metrics.impl.stats.detail.trustworthiness_score import trustworthiness_score
+from metrics.impl.stats.detail.v_measure import v_measure
 from metrics.impl.stats.detail.v_measure_compose import v_measure_from
 from core.identity_trace import IdentityTrace
 from metrics.impl.stats.detail.mutual_info_score import mutual_info_from_contingency_traced

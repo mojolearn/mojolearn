@@ -338,7 +338,7 @@ def launch_approximate_query_rmse[estimation: Bool](
         grid_dim=(t_blocks, 1, 1),
         block_dim=(TRANSFORM_BLOCK_SIZE, 1, 1),
     )
-    launch_aft_group_means(
+    launch_compute_group_means(
         ctx, mse_der, weights, has_weights, q_offsets, UInt32(0), q_sizes,
         q_count, query_means,
     )
@@ -360,20 +360,3 @@ def launch_approximate_query_rmse[estimation: Bool](
 
 # TOMBSTONE: MOJOLEARN_AFT_N12 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 385e4adfcd.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_N12.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-
-
-def launch_aft_group_means(
-    ctx: DeviceContext,
-    mut target: DeviceBuffer[DType.float32],
-    mut weights: DeviceBuffer[DType.float32],
-    has_weights: Bool,
-    mut q_offsets: DeviceBuffer[DType.uint32],
-    offsets_bias: UInt32,
-    mut q_sizes: DeviceBuffer[DType.uint32],
-    q_count: Int,
-    mut query_means: DeviceBuffer[DType.float32],
-) raises:
-    launch_compute_group_means(
-        ctx, target, weights, has_weights, q_offsets, offsets_bias,
-        q_sizes, q_count, query_means,
-    )

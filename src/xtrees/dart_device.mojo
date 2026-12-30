@@ -151,7 +151,7 @@ def dart_drop_kernel(units: Int64, seed: Int64, stream: Int64, skip_thr: Int64, 
 
 def dart_row_kernel(
     units: Int64, n: Int64, k: Int32, t: Int32, kind: Int32, node_cap: Int32, flags: I32P, coef: F32P,
-    nodes: U16P, values: F32P, y: F32P, score: F32P, dsum: F32P, target: F32P, h: F32P, cached: F32P,
+    nodes: U16P, values: F32P, y: F32P, score: F32P, dsum: F32P, target: F32P, h: F32P,
 ):
     """Per row: dsum[c, i] = the dropped trees' coef x leaf value, taken off
     the score; then main's `gradients` (kind 0 L2, 1 logloss, 2 softmax,
@@ -160,17 +160,9 @@ def dart_row_kernel(
     var stride = _tstride()
     while e < Int(units):
         dart_row_unit(
-            e, Int(n), Int(k), Int(t), kind, Int(node_cap), flags, coef, nodes, values, y, score, dsum, target, h, cached,
+            e, Int(n), Int(k), Int(t), kind, Int(node_cap), flags, coef, nodes, values, y, score, dsum, target, h,
         )
         e += stride
-
-
-def dart_row_kernel_reference(
-    units: Int64, n: Int64, k: Int32, t: Int32, kind: Int32, node_cap: Int32, flags: I32P, coef: F32P,
-    nodes: U16P, values: F32P, y: F32P, score: F32P, dsum: F32P, target: F32P, h: F32P,
-):
-    """Incumbent launch, no candidate cache allocation or launch argument."""
-    dart_row_kernel(units, n, k, t, kind, node_cap, flags, coef, nodes, values, y, score, dsum, target, h, values)
 
 
 def dart_apply_kernel(
@@ -232,7 +224,7 @@ def dart_newton_kernel(
 
 def dart_add_kernel(
     units: Int64, class_off: Int64, row_off: Int64, voff: Int64, factor: Float32, shrink: Float32, nodes: U16P,
-    values: F32P, dsum: F32P, score: F32P, cached: F32P,
+    values: F32P, dsum: F32P, score: F32P,
 ):
     """score[c, i] += factor * dsum[c, i] + shrink * values[leaf of row i]:
     the dropped trees back at their rescaled weight (main: each one added
@@ -240,16 +232,8 @@ def dart_add_kernel(
     var e = Int(block_idx.x) * TPB + Int(thread_idx.x)
     var stride = _tstride()
     while e < Int(units):
-        dart_add_unit(e, Int(class_off), Int(row_off), Int(voff), factor, shrink, nodes, values, dsum, score, cached)
+        dart_add_unit(e, Int(class_off), Int(row_off), Int(voff), factor, shrink, nodes, values, dsum, score)
         e += stride
-
-
-def dart_add_kernel_reference(
-    units: Int64, class_off: Int64, row_off: Int64, voff: Int64, factor: Float32, shrink: Float32, nodes: U16P,
-    values: F32P, dsum: F32P, score: F32P,
-):
-    """Incumbent launch, no candidate cache allocation or launch argument."""
-    dart_add_kernel(units, class_off, row_off, voff, factor, shrink, nodes, values, dsum, score, values)
 
 
 def dart_predict_kernel(
@@ -284,7 +268,6 @@ struct DartSession(Movable):
     var h: DeviceBuffer[DType.float32]
     var nodes: DeviceBuffer[DType.uint16]
     var values: DeviceBuffer[DType.float32]
-    var cached: DeviceBuffer[DType.float32]
     var coef: DeviceBuffer[DType.float32]
     var thr: DeviceBuffer[DType.int64]
     var flags: DeviceBuffer[DType.int32]
@@ -301,7 +284,6 @@ struct DartSession(Movable):
         var score: DeviceBuffer[DType.float32], var dsum: DeviceBuffer[DType.float32],
         var target: DeviceBuffer[DType.float32], var h: DeviceBuffer[DType.float32],
         var nodes: DeviceBuffer[DType.uint16], var values: DeviceBuffer[DType.float32],
-        var cached: DeviceBuffer[DType.float32],
         var coef: DeviceBuffer[DType.float32], var thr: DeviceBuffer[DType.int64],
         var flags: DeviceBuffer[DType.int32], var bad: DeviceBuffer[DType.int32],
         var part: DeviceBuffer[DType.float32], var colid: DeviceBuffer[DType.int32],
@@ -323,7 +305,6 @@ struct DartSession(Movable):
         self.h = h^
         self.nodes = nodes^
         self.values = values^
-        self.cached = cached^
         self.coef = coef^
         self.thr = thr^
         self.flags = flags^
@@ -340,7 +321,7 @@ struct DartSession(Movable):
 #: gd-dart-threads, 2026-11-25. V2 was `DartRegistry`, whose methods read
 #: `next_id` and the list through `self`, possibly before the lock).
 comptime DART_SESSIONS = DartHandles[
-    DartSession, "MojolearnXTreesDartSessionsV3", 3, "x_trees dart: unknown or closed session handle"
+    DartSession, "MojolearnXTreesDartSessionsV4", 4, "x_trees dart: unknown or closed session handle"
 ]
 
 
@@ -407,9 +388,6 @@ def dart_open(
         var h = ctx.enqueue_create_buffer[DType.float32](k * n)
         var nodes = ctx.enqueue_create_buffer[DType.uint16](n_trees * n)
         var values = ctx.enqueue_create_buffer[DType.float32](n_trees * node_cap)
-        # Fit-owned exact cache, released by dart_close; no mutable-input reuse.
-        var cached: DeviceBuffer[DType.float32]
-        cached = values.copy()  # not read by B; no extra allocation
         var coef = ctx.enqueue_create_buffer[DType.float32](n_trees)
         var thr = ctx.enqueue_create_buffer[DType.int64](cap_iters)
         var flags = ctx.enqueue_create_buffer[DType.int32](cap_iters)
@@ -440,7 +418,7 @@ def dart_open(
         _ = x_status^
         _ = x_word^
         return DART_SESSIONS.add(DartSession(
-            n, d, k, kind, cap_iters, node_cap, n_chunks, x^, y^, score^, dsum^, target^, h^, nodes^, values^, cached^,
+            n, d, k, kind, cap_iters, node_cap, n_chunks, x^, y^, score^, dsum^, target^, h^, nodes^, values^,
             coef^, thr^, flags^, bad^, part^, colid^, quesval^, left^, rows^,
         ))
     else:
@@ -477,7 +455,7 @@ def dart_step(
                 _i(sess[].flags),
                 grid_dim=(_blocks(t), 1, 1), block_dim=(TPB, 1, 1),
             )
-        ctx.enqueue_function[dart_row_kernel_reference](
+        ctx.enqueue_function[dart_row_kernel](
             Int64(n), Int64(n), Int32(k), Int32(t), Int32(sess[].kind),
             Int32(sess[].node_cap), _i(sess[].flags), _f(sess[].coef),
             _u16(sess[].nodes), _f(sess[].values), _f(sess[].y),
@@ -574,7 +552,7 @@ def dart_add(
             Float32(l1), Float32(mds), voff, _f(sess[].values),
             grid_dim=(_blocks(n_nodes), 1, 1), block_dim=(TPB, 1, 1),
         )
-        ctx.enqueue_function[dart_add_kernel_reference](
+        ctx.enqueue_function[dart_add_kernel](
             Int64(n), class_off, row_off, voff, Float32(factor), Float32(shrink), _u16(sess[].nodes),
             _f(sess[].values), _f(sess[].dsum), _f(sess[].score),
             grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1),

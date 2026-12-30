@@ -76,6 +76,7 @@ from core.result_store import ResultArray, result_mint
 from core.result_array import result_notices_append
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from glm.linear_refusals import linear_index_bounds
 from x_linear.isotonic import ISO_ORDERED_POOLS  # lane w830: SciPy's pools
 from x_linear.door_run import XlFitRequest, xl_fit_run
 from x_linear.door_run import xl_coded_xty_run  # lane w550-a3a: l1_min_c's Y'X (XL_OP_CODED_XTY)
@@ -977,6 +978,9 @@ def linear_model_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var f = _F64P(unsafe_from_address=ff)
         if not a[unsafe_offset=0]:
             raise Error("RuntimeError: linear-model function entry: the request layout differs (no data)")
+        # the sizes the family's launches count in Int32, as the members refuse them: once a call, before any body
+        linear_index_bounds("mojolearn linear-model function", q[unsafe_offset=_N], q[unsafe_offset=_D] + 1,
+            max(q[unsafe_offset=_T], 1) if q[unsafe_offset=_RANK] == 2 else 1)
         var fields = List[ResultArray]()
         if operation == LMF_RIDGE_REGRESSION:
             _op_ridge_regression(a, q, f, fields)

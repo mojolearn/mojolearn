@@ -318,6 +318,13 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TSQR_WY_PAIR_OFF.ab-outcome-3.patch
     comptime assert not is_defined["MOJOLEARN_IDN_TSQR_WY_PAIR_OFF"](), "removed 2026-11-24 (lane/o3-decomp of ab-outcome-3, A/B nvc-ab-20261124T115722Z-d8f8b2 NVIDIA L40S, wheel 4519097d380a, job nvc1-0003, one run per arm): IDN_TSQR_WY_PAIR_OFF (the per-panel TSQR WY update) was slower: 10 cells, median 1.03, istella lstsq 283 -> 373 ms (1.32), ols 510 -> 683 ms (1.34), qr / svd 1.11; the paired-panel update stays the IDENTICAL default (the per-panel update stays for FAST builds); code at 4ce303e41b; see docs/TOMBSTONES.md"
     # ---- end lane ab-outcome-3 / o3-decomp
+    # ---- lane w1140 (2026-12-30): old paths, an opt-in arm and a dead name (docs/TOMBSTONES.md, experiments/removed/<NAME>.patch)
+    comptime assert not is_defined["MOJOLEARN_JACOBI_FAST_NARROW"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_JACOBI_FAST_NARROW (Nystroem.fit 3.06 s against 1.06 s); restore: experiments/removed/MOJOLEARN_JACOBI_FAST_NARROW.patch"
+    comptime assert not is_defined["MOJOLEARN_LEGACY_NARROW_EIGH_TD"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_LEGACY_NARROW_EIGH_TD (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_LEGACY_NARROW_EIGH_TD.patch"
+    comptime assert not is_defined["MOJOLEARN_MCD_FAST_LOCKSTEP"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_MCD_FAST_LOCKSTEP (opt-in on Apple, never run there); restore: experiments/removed/MOJOLEARN_MCD_FAST_LOCKSTEP.patch"
+    comptime assert not is_defined["MOJOLEARN_PCA_RR_FLAG_TEST_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_PCA_RR_FLAG_TEST_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_PCA_RR_FLAG_TEST_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_PY2MOJO_decomp_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_PY2MOJO_decomp_OFF (nothing read it); restore: experiments/removed/MOJOLEARN_PY2MOJO_decomp_OFF.patch"
+    # ---- end lane w1140
     return True
 
 

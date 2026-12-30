@@ -1,0 +1,519 @@
+diff --git a/src/arima/arima_entry_table.mojo b/src/arima/arima_entry_table.mojo
+index 463a9a1cd1..68c7d11e6e 100644
+--- a/src/arima/arima_entry_table.mojo
++++ b/src/arima/arima_entry_table.mojo
+@@ -24,6 +24,7 @@ Request layouts (a: addresses, p: Int words, f: Float64 words). `order9` is
+   ARIMA_OP_RESIDENT_COUNT    -                              -> live handles
+   ARIMA_OP_PREDICT_RESIDENT  a [exog_fut, out]  p [handle, start, end]   -> written
+   ARIMA_OP_FORECAST_RESIDENT a [exog_fut, out]  p [handle, n_steps]      -> written
++  ARIMA_OP_NDIFFS            a [y, out]  p [batch, n_obs, d_max]         -> batch
+   ARIMA_OP_ORDER_SEARCH      a [y, out]
+                              p [batch, n_obs, d, maxiter, then (p, q, k) per order]   -> written, 0: per-order fits
+   ARIMA_OP_ORDER_SEARCH_FIT  a [y, out, fit_f32, fit_i32]
+@@ -31,6 +32,7 @@ Request layouts (a: addresses, p: Int words, f: Float64 words). `order9` is
+   ARIMA_OP_ORDER_SEARCH_DEVICE  a [y, out, best]
+                              p [batch, n_obs, d, D, s, maxiter, want_ic, then (p, q, P, Q, k) per order]
+                              f [one criterion penalty per order, or none]            -> written
++  ARIMA_OP_FAST_SEARCH_MODE  -                              -> `fast_search_mode` bits (0 with a trace on)
+   ARIMA_OP_ORDER_CAPS        -                              -> `order_search_caps` bits
+   ARIMA_OP_SEARCH_SWITCHES   -                              -> ARIMA_SWITCH_* bits (read per search: a trace turns them off)
+ """
+@@ -47,10 +49,11 @@ comptime ARIMA_OP_RESIDENT_RELEASE = 8
+ comptime ARIMA_OP_RESIDENT_COUNT = 9
+ comptime ARIMA_OP_PREDICT_RESIDENT = 10
+ comptime ARIMA_OP_FORECAST_RESIDENT = 11
+-# 12 and 16 are free: the ndiffs and fast-search-mode words went with the last AutoARIMA quality arm (2026-12-30).
++comptime ARIMA_OP_NDIFFS = 12
+ comptime ARIMA_OP_ORDER_SEARCH = 13
+ comptime ARIMA_OP_ORDER_SEARCH_FIT = 14
+ comptime ARIMA_OP_ORDER_SEARCH_DEVICE = 15
++comptime ARIMA_OP_FAST_SEARCH_MODE = 16
+ comptime ARIMA_OP_ORDER_CAPS = 17
+ comptime ARIMA_OP_SEARCH_SWITCHES = 18
+ comptime ARIMA_OPERATION_COUNT = 19
+@@ -78,7 +81,7 @@ def arima_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+     var want_p = 0
+     var want_f = 0
+     if (operation == ARIMA_OP_FLAGS or operation == ARIMA_OP_VENDOR or operation == ARIMA_OP_MODE
+-            or operation == ARIMA_OP_RESIDENT_COUNT
++            or operation == ARIMA_OP_RESIDENT_COUNT or operation == ARIMA_OP_FAST_SEARCH_MODE
+             or operation == ARIMA_OP_ORDER_CAPS or operation == ARIMA_OP_SEARCH_SWITCHES):
+         pass
+     elif operation == ARIMA_OP_FIT:
+@@ -106,6 +109,9 @@ def arima_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+     elif operation == ARIMA_OP_FORECAST_RESIDENT:
+         want_a = 2
+         want_p = 2
++    elif operation == ARIMA_OP_NDIFFS:
++        want_a = 2
++        want_p = 3
+     elif operation == ARIMA_OP_ORDER_SEARCH or operation == ARIMA_OP_ORDER_SEARCH_FIT:
+         # A variable tail: one (p, q, k) triple per candidate order.
+         var fixed_a = 2 if operation == ARIMA_OP_ORDER_SEARCH else 4
+diff --git a/src/arima/arima_ops_device.mojo b/src/arima/arima_ops_device.mojo
+index b2b97e16ef..871f897c51 100644
+--- a/src/arima/arima_ops_device.mojo
++++ b/src/arima/arima_ops_device.mojo
+@@ -13,8 +13,8 @@ from checks.vendor import COMPILED_VENDOR
+ from arima.arima_entry_table import (
+     ARIMA_OP_FLAGS, ARIMA_OP_VENDOR, ARIMA_OP_MODE, ARIMA_OP_FIT, ARIMA_OP_PREDICT, ARIMA_OP_FORECAST,
+     ARIMA_OP_IC, ARIMA_OP_RESIDENT_PREPARE, ARIMA_OP_RESIDENT_RELEASE, ARIMA_OP_RESIDENT_COUNT,
+-    ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_ORDER_SEARCH,
+-    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_ORDER_CAPS,
++    ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_NDIFFS, ARIMA_OP_ORDER_SEARCH,
++    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_FAST_SEARCH_MODE, ARIMA_OP_ORDER_CAPS,
+     ARIMA_OP_SEARCH_SWITCHES, ARIMA_HAS_FIT, ARIMA_HAS_RESIDENT, ARIMA_HAS_SEARCH, ARIMA_HAS_IC,
+     ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE,
+     arima_ops_check_spans,
+@@ -29,9 +29,11 @@ from arima.estimator import (
+     arima_forecast_ptr_host,
+     arima_predict_ptr_host,
+ )
++from arima.impl.fast_arima_quality import ndiffs_kpss
+ from arima.impl.fast_order_search import (
+     order_search_caps, order_search_device, order_search_loglike,
+     order_search_fit, ARIMA_FAST_SEARCH_REUSE,
++    fast_search_mode,
+ )
+ from arima.impl.fast_order_state import ARIMA_ORDER_BATCH
+ from arima.impl.tsa.arima_common import ARIMAOrder
+@@ -123,6 +125,8 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
+                 raise Error("arima_forecast: n_steps must be >= 1 (n_steps=" + String(p[unsafe_offset=1]) + ")")
+             _ = _f32_ptr(a[unsafe_offset=0])
+             r[] = arima_predict_resident(p[unsafe_offset=0], a[unsafe_offset=0], _f32_ptr(a[unsafe_offset=1]), 0, p[unsafe_offset=1], True, "arima_forecast")
++        elif operation == ARIMA_OP_NDIFFS:
++            r[] = ndiffs_kpss(f32_ptr(a[unsafe_offset=0]), i32_ptr(a[unsafe_offset=1]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
+         elif operation == ARIMA_OP_ORDER_SEARCH:
+             var orders = _plain_orders(p, np, p[unsafe_offset=2])
+             r[] = order_search_loglike(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), orders, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=3])
+@@ -148,6 +152,10 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
+                 for i in range(len(orders)):  # small-loop(orders: one criterion penalty per candidate order): plan parameters, not series data
+                     pen.append(Float32(f[unsafe_offset=i]))
+             r[] = order_search_device(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), i32_ptr(a[unsafe_offset=2]), orders, pen, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=5], want_ic)
++        elif operation == ARIMA_OP_FAST_SEARCH_MODE:
++            # 0 with an identity trace on.
++            var trace = IdentityTrace()
++            r[] = 0 if trace.enabled else fast_search_mode()
+         elif operation == ARIMA_OP_ORDER_CAPS:
+             # With a trace on only bit 2: the search runs as per-order fits,
+             # the criterion stays the build's.
+diff --git a/src/arima/arima_ops_host_inference.mojo b/src/arima/arima_ops_host_inference.mojo
+index d5bde34366..6163fd67df 100644
+--- a/src/arima/arima_ops_host_inference.mojo
++++ b/src/arima/arima_ops_host_inference.mojo
+@@ -6,14 +6,16 @@ independent units to split.
+ """
+ from arima.host.arima_host_predict_run import arima_forecast_run, arima_predict_run
+ from arima.arima_entry_table import (
+-    ARIMA_OP_PREDICT, ARIMA_OP_FORECAST, ARIMA_OP_RESIDENT_COUNT, ARIMA_OP_SEARCH_SWITCHES,
++    ARIMA_OP_PREDICT, ARIMA_OP_FORECAST, ARIMA_OP_RESIDENT_COUNT, ARIMA_OP_FAST_SEARCH_MODE,
++    ARIMA_OP_SEARCH_SWITCHES,
+ )
+ from core.hostptr import f32_ptr
+ 
+ 
+ def arima_ops_host_inference(operation: Int, aa: Int, pp: Int, result: Int) raises -> Bool:
+     """The prediction and the forecast on the host, and the answers every
+-    CPU image gives (no resident copy, no grouped search); False when `operation` is none of them (the caller dispatches or
++    CPU image gives (no resident copy, no fast search arm, no grouped
++    search); False when `operation` is none of them (the caller dispatches or
+     refuses it). The spans were checked by the caller."""
+     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+@@ -35,7 +37,8 @@ def arima_ops_host_inference(operation: Int, aa: Int, pp: Int, result: Int) rais
+         r[] = arima_forecast_run(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], f32_ptr(a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
+             p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6], p[unsafe_offset=7], p[unsafe_offset=8], p[unsafe_offset=9], p[unsafe_offset=10], p[unsafe_offset=11])
+         return True
+-    if operation == ARIMA_OP_RESIDENT_COUNT or operation == ARIMA_OP_SEARCH_SWITCHES:
++    if (operation == ARIMA_OP_RESIDENT_COUNT or operation == ARIMA_OP_FAST_SEARCH_MODE
++            or operation == ARIMA_OP_SEARCH_SWITCHES):
+         r[] = 0
+         return True
+     return False
+diff --git a/src/arima/arima_run.mojo b/src/arima/arima_run.mojo
+index a0a081625c..b60c4552c3 100644
+--- a/src/arima/arima_run.mojo
++++ b/src/arima/arima_run.mojo
+@@ -11,8 +11,8 @@ candidate orders themselves).
+ from arima.arima_entry_table import (
+     ARIMA_OP_FIT, ARIMA_OP_PREDICT, ARIMA_OP_FORECAST,
+     ARIMA_OP_IC, ARIMA_OP_RESIDENT_PREPARE, ARIMA_OP_RESIDENT_RELEASE, ARIMA_OP_RESIDENT_COUNT,
+-    ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_ORDER_SEARCH,
+-    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_ORDER_CAPS,
++    ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_NDIFFS, ARIMA_OP_ORDER_SEARCH,
++    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_FAST_SEARCH_MODE, ARIMA_OP_ORDER_CAPS,
+     ARIMA_OP_SEARCH_SWITCHES, ARIMA_HAS_FIT, ARIMA_HAS_RESIDENT, ARIMA_HAS_SEARCH, ARIMA_HAS_IC,
+ )
+ from core.device_route import DeviceRoute
+@@ -109,6 +109,10 @@ def arima_resident_query_run(route: DeviceRoute, handle: Int, exog_fut: Int, dst
+     return entry_ref_call(route.entry, ARIMA_OP_PREDICT_RESIDENT, a, p, List[Float64]())
+ 
+ 
++def arima_fast_search_mode_run(route: DeviceRoute) raises -> Int:
++    return entry_ref_call(route.entry, ARIMA_OP_FAST_SEARCH_MODE, List[Int](), List[Int](), List[Float64]())
++
++
+ def arima_order_caps_run(route: DeviceRoute) raises -> Int:
+     return entry_ref_call(route.entry, ARIMA_OP_ORDER_CAPS, List[Int](), List[Int](), List[Float64]())
+ 
+@@ -118,6 +122,12 @@ def arima_search_switches_run(route: DeviceRoute) raises -> Int:
+     return entry_ref_call(route.entry, ARIMA_OP_SEARCH_SWITCHES, List[Int](), List[Int](), List[Float64]())
+ 
+ 
++def arima_ndiffs_run(route: DeviceRoute, y: Int, dst: Int, batch: Int, n_obs: Int, d_max: Int) raises -> Int:
++    var a: List[Int] = [y, dst]
++    var p: List[Int] = [batch, n_obs, d_max]
++    return entry_ref_call(route.entry, ARIMA_OP_NDIFFS, a, p, List[Float64]())
++
++
+ def arima_order_search_run(route: DeviceRoute, y: Int, dst: Int, plan: List[Int]) raises -> Int:
+     """The grouped likelihood search: `plan` is [batch, n_obs, d, maxiter]
+     then one (p, q, k) triple per candidate order. 0: take per-order fits."""
+diff --git a/src/arima/impl/fast_arima_quality.mojo b/src/arima/impl/fast_arima_quality.mojo
+index 907d1aa288..160e1de205 100644
+--- a/src/arima/impl/fast_arima_quality.mojo
++++ b/src/arima/impl/fast_arima_quality.mojo
+@@ -1,29 +1,196 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+ # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+-"""The records of lane apple-fast-arima-quality (2026-10-05): three AutoARIMA
+-quality rules of statsforecast's `auto_arima_f`, each an opt-in arm of the
+-FAST + Apple search, all deleted unmeasured. The file holds their tombstones
+-and no code.
++"""lane/apple-fast-arima-quality (2026-10-05), FAST + Apple only: three
++AutoARIMA quality rules of statsforecast's `auto_arima_f` (`arima.py`), each
++behind its own default-off define.
+ 
+ On taxi-hourly our forecast_rmse was 75.71 against statsforecast's 68.21; the
+ comparison found these algorithm gaps:
+ 
+   ARIMA_FAST_CONST_BOTH: statsforecast's `search_arima` fits every (p, q)
+-    with and without the constant; ours fixes the constant by
+-    `fit_intercept="auto"`.
++    with and without the constant (`for K in range(max_K + 1)`, max_K = 1
++    when allowmean (d + D == 0) or allowdrift (d + D == 1)); ours fixed the
++    constant by `fit_intercept="auto"`. The define doubles the grid (k
++    innermost, the reference's order) in the SAME batched search call; the
++    choice is the board's ic (aicc). The grid change is Python glue
++    (`_x_sequence_autoarima.py`, `_k_options`); this module only reports it.
+   ARIMA_FAST_ROOT_CHECK: statsforecast's `myarima` (like R's auto.arima)
+     sets a candidate's ic to +inf when its AR or MA polynomial has a root of
+-    modulus < 1.01.
+-  ARIMA_FAST_KPSS_D: our d comes from cuML's KPSS rule (`select_d`);
+-    statsforecast's `ndiffs` takes lags floor(3 sqrt(n) / 13), statsmodels'
+-    `kpss(x, "c")` and its `is_constant` stops.
++    modulus < 1.01. Here, after each candidate's fit, one thread per series
++    tests the fitted AR and MA polynomials of every candidate on the device
++    (`root_check_kernel`) and writes the candidate's log-likelihood as -inf
++    (its ic +inf in every criterion fold). The test is the Schur-Cohn
++    step-down recursion on the polynomial rescaled by 1.01: P(z) has a root
++    with |z| < 1.01 iff P(1.01 w) has a root with |w| < 1 iff a reflection
++    coefficient of P(1.01 w) has modulus >= 1 (no eigenvalues, no iteration,
++    degree <= 4). Coefficients are trimmed at the last |c| > 1e-8 first, as
++    `myarima` does.
++  ARIMA_FAST_KPSS_D: our d came from cuML's KPSS rule (`select_d`: lags
++    ceil(12 (n/100)^0.25), the first stationary order of the p-value against
++    0.05). statsforecast's `ndiffs` differs: lags floor(3 sqrt(n) / 13)
++    (re-derived on each differenced series), statsmodels' `kpss(x, "c")`
++    statistic, p-value by `np.interp` over the table (0.347, 0.463, 0.574,
++    0.739) -> (0.10, 0.05, 0.025, 0.01), difference while p < alpha = 0.05
++    and d < max_d, and the `is_constant` stops (a constant series takes d =
++    0; a series constant after a difference stops there). `ndiffs_kpss_kernel`
++    runs that whole loop on the device, one block per series, every series
++    in one launch.
++
++Each is UNMEASURED as of 2026-10-05, merged on compile by Andrew's decision.
++The A/B that judges them: lane autoarima on taxi-hourly and a synthetic set,
++arm A FAST main, arm B the define; forecast_rmse must not go up (quality
++must not go down).
+ """
++from std.math import inf
++from max.gpu import block_dim, block_idx, thread_idx
++from std.sys.compile import is_defined
++from core.accelerator_target import TARGET_HAS_APPLE_GPU
++from max.gpu.host import DeviceContext, DeviceBuffer
++from arima.impl.fast_order_state import ARIMA_ORDER_BATCH
++from arima.impl.timeSeries.arima_helpers import batched_jones_transform
++from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams, unpack
++from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
++
++
++comptime _FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
++
+ # TOMBSTONE: MOJOLEARN_ARIMA_FAST_CONST_BOTH (opt-in FAST arm, READY-AB, merged unmeasured, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at f1218d6715.
+ # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_CONST_BOTH.patch; record in docs/TOMBSTONES.md.
++#: MOJOLEARN_ARIMA_FAST_ROOT_CHECK (default off, READY-AB). After each
++#: candidate's fit in the device search (grouped exact), a candidate whose AR or MA polynomial
++#: has a root of modulus < 1.01 gets log-likelihood -inf (ic +inf), as
++#: statsforecast's `myarima` / R's auto.arima.
++#: UNMEASURED as of 2026-10-05, merged on compile by Andrew's decision. A/B:
++#: lane autoarima, taxi-hourly + synthetic, forecast_rmse must not go up.
++comptime ARIMA_FAST_ROOT_CHECK = (
++    _FAST_APPLE and ARIMA_ORDER_BATCH and is_defined["MOJOLEARN_ARIMA_FAST_ROOT_CHECK"]()
++)
+ # TOMBSTONE: MOJOLEARN_ARIMA_FAST_KPSS_D (opt-in FAST arm, READY-AB merged unmeasured, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series with ndiffs_kpss_kernel and its KPSS helpers; code recoverable at 2044a9635d.
+ # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_KPSS_D.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_ARIMA_FAST_ROOT_CHECK (opt-in FAST arm, READY-AB merged unmeasured, no A/B recorded) deleted 2026-12-30 by lane/w1140 with root_check_kernel, the search-mode word and the ndiffs operation that only refused; code recoverable at 817c7d385c.
+-# Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_ROOT_CHECK.patch; record in docs/TOMBSTONES.md.
++
++
++def quality_mode() -> Int:
++    """This build's quality switches for the Python glue (bits 3..5 of
++    `fast_search_mode`): bit 3 CONST_BOTH, bit 4 ROOT_CHECK, bit 5 KPSS_D."""
++    var mode = 0
++    comptime if ARIMA_FAST_ROOT_CHECK:
++        mode |= 16
++    return mode
++
++
++# ---------------------------------------------------------------------------
++# ARIMA_FAST_ROOT_CHECK
++# ---------------------------------------------------------------------------
++
++#: statsforecast `myarima`: `if minroot < 1 + 1e-2: fit["ic"] = math.inf`
++comptime ROOT_MIN_MODULUS = Float32(1.01)
++#: statsforecast `myarima`: `k = abs(testvec) > 1e-8` trims trailing zeros
++comptime ROOT_TRIM = Float32(1e-8)
++#: the largest polynomial degree the FAST searches fit (r <= 4)
++comptime ROOT_MAX_DEG = 4
++comptime ROOT_TPB = 128
++
++
++def root_check_kernel(
++    ll: MutPointer[Float32, MutAnyOrigin],
++    ar: MutPointer[Float32, MutAnyOrigin],
++    ma: MutPointer[Float32, MutAnyOrigin],
++    bs_in: Int32, row_in: Int32, p_in: Int32, q_in: Int32,
++):
++    """ARIMA_FAST_ROOT_CHECK: one thread per series of one candidate order.
++    `ar` / `ma` are the fitted (natural, Jones-transformed) coefficients,
++    `[b * p + i]` / `[b * q + i]`. AR polynomial 1 - phi_1 z - ..., MA
++    polynomial 1 + theta_1 z + ... (statsforecast's `np.append(1, -phi)` /
++    `np.append(1, theta)`). A series with a root of modulus < 1.01 in either
++    gets `ll[row * bs + b] = -inf`.
++
++    The root test, per polynomial 1 + a[1] z + ... + a[deg] z^deg, in this
++    thread (every loop is bounded by ROOT_MAX_DEG): trim at the last
++    |a[i]| > 1e-8 (statsforecast's `testvec` trim), then the Schur-Cohn
++    step-down on the coefficients scaled by 1.01^i: every reflection
++    coefficient k_m = a[m] must have |k_m| < 1, and the order m - 1
++    polynomial is (a[i] - k_m a[m - i]) / (1 - k_m^2). A NaN coefficient
++    fails the test (rejects). The AR polynomial is tested first and the MA
++    one only when the AR one passes (the same operations, in the same order,
++    as the former `_root_inside` helper called twice)."""
++    var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
++    var bs = Int(bs_in)
++    if b >= bs:
++        return
++    var p = Int(p_in)
++    var q = Int(q_in)
++    var reject = False
++    for poly in range(2):
++        var deg = p if poly == 0 else q
++        if reject or deg <= 0 or deg > ROOT_MAX_DEG:
++            continue
++        var a = Array[Float32, ROOT_MAX_DEG + 1](fill=0.0)
++        a[0] = 1.0
++        for i in range(deg):
++            if poly == 0:
++                a[i + 1] = -ar.unsafe_load(b * p + i)
++            else:
++                a[i + 1] = ma.unsafe_load(b * q + i)
++        while deg > 0 and abs(a[deg]) <= ROOT_TRIM:
++            deg -= 1
++        var scale = Float32(1.0)
++        for i in range(1, deg + 1):
++            scale *= ROOT_MIN_MODULUS
++            a[i] = a[i] * scale
++        var m = deg
++        var tmp = Array[Float32, ROOT_MAX_DEG + 1](fill=0.0)
++        while m >= 1 and not reject:
++            var k = a[m]
++            if not (abs(k) < Float32(1.0)):
++                reject = True
++            else:
++                var den = Float32(1.0) - k * k
++                for i in range(1, m):
++                    tmp[i] = (a[i] - k * a[m - i]) / den
++                for i in range(1, m):
++                    a[i] = tmp[i]
++                m -= 1
++    if reject:
++        ll.unsafe_store(Int(row_in) * bs + b, -inf[DType.float32]())
++
++
++def enqueue_root_check(
++    ctx: DeviceContext, order: ARIMAOrder, bs: Int,
++    mut x: DeviceBuffer[DType.float32], mut ll: DeviceBuffer[DType.float32], row: Int,
++    mut keep: List[ARIMAParams],
++) raises:
++    """ARIMA_FAST_ROOT_CHECK for one candidate: its optimum `x` (packed,
++    optimizer space) unpacked and Jones-transformed to the fitted
++    coefficients on the device (`_enqueue_fit_block`'s steps), then
++    `root_check_kernel` on row `row` of the (order, series) table `ll`.
++    Nothing waits; the temporaries move into `keep`, which the caller drops
++    after its next synchronize."""
++    if order.p == 0 and order.q == 0:
++        return
++    var raw = ARIMAParams(ctx, order, bs)
++    var nat = ARIMAParams(ctx, order, bs)
++    unpack(ctx, raw, order, bs, x)
++    batched_jones_transform(ctx, order, bs, False, raw, nat)
++    ctx.enqueue_function[root_check_kernel](
++        ll.unsafe_ptr(), nat.ar.unsafe_ptr(), nat.ma.unsafe_ptr(),
++        Int32(bs), Int32(row), Int32(order.p), Int32(order.q),
++        grid_dim=((bs + ROOT_TPB - 1) // ROOT_TPB, 1, 1), block_dim=(ROOT_TPB, 1, 1),
++    )
++    keep.append(raw^)
++    keep.append(nat^)
++
++
+ # TOMBSTONE: MOJOLEARN_ARIMA_FAST_KPSS_D (opt-in FAST arm, READY-AB merged unmeasured, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series with ndiffs_kpss_kernel and its KPSS helpers; code recoverable at 2044a9635d.
+ # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_KPSS_D.patch; record in docs/TOMBSTONES.md.
++
++
++def ndiffs_kpss(
++    y_ptr: MutPointer[Float32, MutUntrackedOrigin],
++    out_ptr: MutPointer[Int32, MutUntrackedOrigin],
++    bs: Int, nobs: Int, d_max: Int,
++) raises -> Int:
++    """ARIMA_FAST_KPSS_D: every series' statsforecast `ndiffs` d (alpha
++    0.05, up to `d_max`) into `out_ptr`, one launch for the batch, one
++    download. `y` is (bs, nobs), one series per row. Returns `bs`."""
++    raise Error("AutoARIMA ndiffs was not compiled (MOJOLEARN_ARIMA_FAST_KPSS_D was removed)")
+diff --git a/src/arima/impl/fast_order_search.mojo b/src/arima/impl/fast_order_search.mojo
+index 8a096e14a0..ed84090bc9 100644
+--- a/src/arima/impl/fast_order_search.mojo
++++ b/src/arima/impl/fast_order_search.mojo
+@@ -60,8 +60,7 @@ from arima.impl.batched_kalman import (
+ )
+ from arima.impl.estimate_x0 import estimate_x0_x
+ from arima.impl.fast_eval_ws import FastEvalWS
+-# TOMBSTONE: MOJOLEARN_ARIMA_FAST_ROOT_CHECK (opt-in FAST arm: a candidate with a root of modulus < 1.01 loses the search, EXP:559 READY-AB, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+-# Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_ROOT_CHECK.patch; record in docs/TOMBSTONES.md.
++from arima.impl.fast_arima_quality import ARIMA_FAST_ROOT_CHECK, enqueue_root_check, quality_mode
+ from arima.impl.fast_lbfgs_async import ASYNC_READ_EVERY, F_FX, I_ACTIVE, I_NITER, I_RETCODE
+ from arima.impl.fast_order_state import ARIMA_ORDER_BATCH, OrderOptimizer
+ from arima.impl.timeSeries.arima_helpers import batched_jones_transform
+@@ -141,6 +140,19 @@ comptime ARIMA_FAST_SEARCH_REUSE = (
+ # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_CSS_SEARCH.patch; record in docs/TOMBSTONES.md.
+ 
+ 
++def fast_search_mode() -> Int:
++    """This build's FAST search switches, for the Python glue: bits 0..2
++    (ARIMA_FAST_CSS_SEARCH, ARIMA_FAST_STEPWISE, the grouped final fit) are
++    always 0 since their deletion (2026-10-09, lane/owed-deletions-D1),
++    bits 3..5 `fast_arima_quality.quality_mode` (CONST_BOTH, ROOT_CHECK,
++    KPSS_D)."""
++    var mode = 0
++    # lane/apple-fast-arima-quality: bit 3 ARIMA_FAST_CONST_BOTH, bit 4
++    # ARIMA_FAST_ROOT_CHECK, bit 5 ARIMA_FAST_KPSS_D (fast_arima_quality.mojo)
++    mode |= quality_mode()
++    return mode
++
++
+ def order_fit_f32_offset(orders: List[ARIMAOrder], i: Int, bs: Int) -> Int:
+     """Float32 offset of order `i`'s fit block: per order, params, x, x0
+     (bs * N each) then fx (bs), N = complexity()."""
+@@ -506,7 +518,14 @@ def _order_search_core(
+                         Int32(bs), Int32(ids[j]),
+                         grid_dim=(ll_grid, 1, 1), block_dim=(ORDER_TPB, 1, 1),
+                     )
++                # ARIMA_FAST_ROOT_CHECK: statsforecast `myarima`'s root rule
++                var root_keep = List[ARIMAParams]()
++                comptime if ARIMA_FAST_ROOT_CHECK:
++                    for j in range(len(states)):  # small-loop(states: one optimizer per order): enqueues, no series data
++                        ref state = states[j]
++                        enqueue_root_check(ctx, state.order, bs, state.x, ll_all, ids[j], root_keep)
+                 ctx.synchronize()
++                _ = root_keep^
+                 if want_fit:
+                     for j in range(len(states)):  # small-loop(states: one optimizer per order): device-to-caller copies
+                         _enqueue_fit_block(ctx, states[j], orders[ids[j]], bs, x0s[j], fit_f32, fit_i32,
+diff --git a/src/checks/native_tests/tsa_arima_route.mojo b/src/checks/native_tests/tsa_arima_route.mojo
+index 7e2f09b77b..37c7b8fd39 100644
+--- a/src/checks/native_tests/tsa_arima_route.mojo
++++ b/src/checks/native_tests/tsa_arima_route.mojo
+@@ -24,7 +24,7 @@ from arima.arima_entry_table import (
+     arima_ops_check_spans,
+ )
+ from arima.arima_run import (
+-    arima_fit_run, arima_forecast_run, arima_ic_run, arima_order_search_run,
++    arima_fast_search_mode_run, arima_fit_run, arima_forecast_run, arima_ic_run, arima_ndiffs_run,
+     arima_predict_run, arima_resident_count_run, arima_resident_prepare_run, arima_route_fits,
+     arima_route_has_ic, arima_route_resident, arima_route_searches, arima_search_switches_run,
+ )
+@@ -244,14 +244,14 @@ def entry_words() raises:
+     except:
+         refused += 1
+     try:
+-        var plan: List[Int] = [1, 8, 0, 5, 1, 0, 0]  # one series of 8, d 0, 5 iterations, the order (1, 0, 0)
+-        _ = arima_order_search_run(route, Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), plan)
++        _ = arima_ndiffs_run(route, Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), 1, 8, 2)
+     except:
+         refused += 1
+     require(refused == 3 and sink[0] == -37 and wide[0] == -37,
+         "a CPU resident, criterion or search operation was not refused")
+     require(arima_resident_count_run(route) == 0, "the CPU ARIMA entry reports resident handles")
+-    require(arima_search_switches_run(route) == 0, "the CPU ARIMA entry reports a grouped search")
++    require(arima_fast_search_mode_run(route) == 0 and arima_search_switches_run(route) == 0,
++        "the CPU ARIMA entry reports a fast search arm or a grouped search")
+     _ = sink
+     _ = words
+     _ = wide
+diff --git a/src/tsa/auto_arima_search.mojo b/src/tsa/auto_arima_search.mojo
+index 365d03fe3f..52159d6c36 100644
+--- a/src/tsa/auto_arima_search.mojo
++++ b/src/tsa/auto_arima_search.mojo
+@@ -9,7 +9,8 @@ WHAT MOVED HERE (the Python door keeps its copy until the Python pass, C_LIBRARY
+ `AutoARIMA.search` / `fit` / `predict` / `forecast` to this body and deletes the door's):
+   * bindings/autoarima_search_pyapi_door.mojo `autoarima_search`: the option rules (`_options`: int() of every
+     option, the values outside [low, high] dropped, "no valid option" when none is left; the season and D rules; the
+-    d list 0 .. d_max), d per series (the KPSS `select_d` of the stationarity operations entry), the grouping of the series by d, the candidate grid in `itertools.product`
++    d list 0 .. d_max), d per series (the KPSS `select_d` of the stationarity operations entry, or the device
++    `ndiffs` of a fast search build), the grouping of the series by d, the candidate grid in `itertools.product`
+     order (p, q, P, Q, k; the all-zero order skipped; s only with a seasonal term; the intercept options of
+     fit_intercept="auto"), the information-criterion penalty (arima/autoarima_search_run.mojo `_penalty`, the same
+     function), the three grouped search entries of the ARIMA operations table (device choice, grouped likelihoods,
+@@ -66,8 +67,8 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+ from core.host_parallel import host_parallelize
+ from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk, host_predict_workers
+ from arima.arima_run import (
+-    arima_order_caps_run, arima_search_switches_run, arima_route_searches,
+-    arima_route_has_ic, arima_order_search_run, arima_order_search_fit_run,
++    arima_fast_search_mode_run, arima_order_caps_run, arima_search_switches_run, arima_route_searches,
++    arima_route_has_ic, arima_ndiffs_run, arima_order_search_run, arima_order_search_fit_run,
+     arima_order_search_device_run, arima_ic_run,
+ )
+ from arima.arima_entry_table import ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE
+@@ -717,6 +718,7 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch:
+     # the observations a candidate is fitted on: the last `truncate` (statsforecast's truncate), or all
+     var span = opts.truncate if opts.truncate > 0 and opts.truncate < n_obs else n_obs
+     # the search words of the route's ARIMA entry, read once per search (the door's)
++    var fast_mode = arima_fast_search_mode_run(route)
+     var caps = arima_order_caps_run(route)
+     var switches = arima_search_switches_run(route)
+     var device_ic = (caps & 4) != 0
+@@ -734,6 +736,12 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch:
+         var d_max = ds[len(ds) - 1]
+         if listed:
+             _select_listed_d(route, y, batch, n_obs, seasonal_d, period, ds, d32)
++        elif (fast_mode & 32) != 0 and seasonal_d == 0:
++            if not arima_route_searches(route):
++                raise Error("AttributeError: the ARIMA binding has no arima_ndiffs_kpss")
++            var written = arima_ndiffs_run(route, y, Int(d32.unsafe_ptr()), batch, n_obs, d_max)
++            if written != batch:
++                raise Error("RuntimeError: AutoARIMA: incomplete ndiffs output")
+         else:
+             # select_d on the stationarity entry of this route's column (tsa/autoarima_rows.mojo: `second`)
+             if not route.has_second:
+@@ -776,6 +784,8 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch:
+             if d + seasonal_d > 1:
+                 ks.append(0)
+             else:
++                if (fast_mode & 8) != 0:
++                    ks.append(0)
+                 ks.append(1)
+         var grid = List[_Candidate]()
+         var table = List[Int]()

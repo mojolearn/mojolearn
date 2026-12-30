@@ -100,7 +100,6 @@ from glm.impl.qn.multi_gpu import glm_device_plan, gradient_columns
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.classical_fast_nvamd import CF_QN_BLOCKS, CF_QN_LSVR, CF_QN_XTDZ
-from std.sys.compile import is_defined
 
 # TOMBSTONE: MOJOLEARN_QN_FAST_XTDZ_OFF (old path; EXP:1930 record read, the default is the kept path) deleted 2026-11-15 by lane/expdel2-20-linear; code recoverable at 83e86f6d61.
 # Restore: git apply experiments/removed/MOJOLEARN_QN_FAST_XTDZ_OFF.patch; record in docs/TOMBSTONES.md.
@@ -1272,11 +1271,10 @@ def _qn_idn_fused_body(
 #: per pair. Every chain is the one `qn_idn_fused_kernel` runs (row r's
 #: forward over p ascending, output o's over the tile's rows ascending from
 #: 0.0): the same words. Apple only (NVIDIA / AMD keep their measured shape);
-#: QNI_G is picked so QNI_G * (D + 2) <= QNT_ROWS. -D
-#: MOJOLEARN_QN_IDN_FUSED_MULTI_OFF keeps one tile a block.
-comptime QN_IDN_FUSED_MULTI = TARGET_HAS_APPLE_GPU and not is_defined[
-    "MOJOLEARN_QN_IDN_FUSED_MULTI_OFF"
-]()
+#: QNI_G is picked so QNI_G * (D + 2) <= QNT_ROWS.
+# TOMBSTONE: MOJOLEARN_QN_IDN_FUSED_MULTI_OFF (old path: one tile a block at every D on Apple, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_QN_IDN_FUSED_MULTI_OFF.patch; record in docs/TOMBSTONES.md.
+comptime QN_IDN_FUSED_MULTI = TARGET_HAS_APPLE_GPU
 
 
 def qn_idn_fused_multi_kernel[G: Int](

@@ -853,19 +853,10 @@ struct NodeQueue[dtype: DType](Movable):
     def bestfirst_pop(mut self) raises -> FrontierRecord:
         """`pop_heap` + `frontier.back()` + `pop_back()` (`_tree.pyx:451-453`).
 
-        The caller must have asked `bestfirst_can_pop` first; popping an
-        empty frontier or a spent budget is a programming error here rather
-        than a silently empty batch.
+        The caller asked `bestfirst_can_pop` first: the budget and the
+        frontier are tested there, once a split, and not again here (an empty
+        frontier is refused by `best_first.mojo`'s own `pop`).
         """
-        if len(self.frontier) == 0:
-            raise Error("bestfirst_pop on an empty frontier")
-        if not self.bestfirst_budget_left():
-            raise Error(
-                "bestfirst_pop with the leaf budget spent: "
-                + String(self.tree.leaf_counter)
-                + " leaves against max_leaf_nodes "
-                + String(self.params.max_leaf_nodes)
-            )
         return self.frontier.pop()
 
     def bestfirst_expand(

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Depthwise per-level experiments, FAST on Apple only (lane apple-fast-dwgap2).
+"""Depthwise per-level kernels, FAST on Apple only (lane apple-fast-dwgap2).
 
-Each arm has its own switch in `greedy_search_helper_depthwise.mojo`.
-PART_VEC4 and SCAN_SMEM are FAST Apple defaults since the M3 A/B (off with
-`-D <NAME>_OFF`); COPY_ZERO stays opt-in. IDENTICAL never reaches this file. The measured reason all three exist: on Metal a
+Both are the FAST Apple default since the M3 A/B
+(`greedy_search_helper_depthwise.mojo`, DW_FUSED_CHAIN and DW2_SCAN_SMEM).
+IDENTICAL never reaches this file. The measured reason they exist: on Metal a
 one-float-per-thread copy ran at 11.0 GB/s and the 16-byte form at 65.2 GB/s
 (`copy_histograms_vec4_kernel`'s deviation block), and the per-level chain
 still moves the row index and the flag plane one element per thread.
@@ -87,8 +87,9 @@ def dw2_flags_count_kernel[GUARD: Bool = False](
     max_chunks_in: Int32,
     n_split_dev: MutPointer[UInt32, MutAnyOrigin],
 ):
-    """K1 of `fused_flags_count_kernel`, four rows per thread. Grid (chunk
-    stride, split leaf)."""
+    """K1 (`kernel/split_chain_fused.mojo`): `split_and_make_sequence_kernel`'s
+    side test plus `partition_count_chunks_kernel`, four rows per thread.
+    Grid (chunk stride, split leaf)."""
     comptime if GUARD:
         if Int(block_idx.y) >= Int(n_split_dev.unsafe_load(0)):
             return
@@ -175,8 +176,9 @@ def dw2_scan_update_kernel[GUARD: Bool = False](
     max_chunks_in: Int32,
     n_split_dev: MutPointer[UInt32, MutAnyOrigin],
 ):
-    """K2 of `fused_scan_update_kernel` over the 2048-row aligned chunks;
-    the stats update and partition update are its body verbatim."""
+    """K2 over the 2048-row aligned chunks: `partition_scan_chunks_kernel`,
+    `update_partitions_after_split_kernel` and DEVIATION 1901's
+    `update_partition_stats_from_split_kernel`. Grid (1, split leaf)."""
     comptime if GUARD:
         if Int(block_idx.y) >= Int(n_split_dev.unsafe_load(0)):
             return
@@ -255,7 +257,7 @@ def dw2_place_scatter_kernel[GUARD: Bool = False](
     max_chunks_in: Int32,
     n_split_dev: MutPointer[UInt32, MutAnyOrigin],
 ):
-    """K3 of `fused_place_scatter_kernel`, four contiguous rows per thread:
+    """K3, the place pass as a scatter, four contiguous rows per thread:
     one block scan per 2048 rows ranks the zeros, each thread then places
     its rows in order. Grid (chunk stride, split leaf)."""
     comptime if GUARD:
@@ -340,7 +342,7 @@ def dw2_copy_back_kernel[GUARD: Bool = False](
     row_index: MutPointer[UInt32, MutAnyOrigin],
     n_split_dev: MutPointer[UInt32, MutAnyOrigin],
 ):
-    """K4 of `fused_copy_back_kernel` in aligned groups of four; the two
+    """K4, the copy back in aligned groups of four; the two
     boundary groups copy only the leaf's own rows."""
     comptime if GUARD:
         if Int(block_idx.y) >= Int(n_split_dev.unsafe_load(0)):

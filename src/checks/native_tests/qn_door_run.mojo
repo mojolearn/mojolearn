@@ -15,6 +15,7 @@ A fit on a loaded estimators image is exercised by the installed-wheel QN
 cases (python/mojolearn/tests/test_family_device_boundary.py)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
+from glm.linear_refusals import linear_index_bounds
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest
 from core.entry_table import entry_ref_unresolved
 from core.device_route import (
@@ -22,10 +23,10 @@ from core.device_route import (
 )
 from glm.qn_door_run import (
     QnDoorPredictRequest, qn_door_predict_run,
-    qn_check_lengths, qn_check_features, qn_check_coefficients, qn_change_tolerance, qn_door_fit_publish,
+    qn_check_lengths, qn_check_features, qn_change_tolerance, qn_door_fit_publish,
 )
 
-comptime QN_DOOR_FIXTURES = 22
+comptime QN_DOOR_FIXTURES = 19
 
 
 def refusal(index: Int) raises -> String:
@@ -39,12 +40,6 @@ def refusal(index: Int) raises -> String:
             qn_check_features(3, 3)
         elif index == 3:
             qn_check_features(3, 2)
-        elif index == 4:
-            qn_check_coefficients(True, 4, 3, True)
-        elif index == 5:
-            qn_check_coefficients(True, 3, 3, True)
-        elif index == 6:
-            qn_check_coefficients(False, 3, 3, False)
     except error:
         return String(error)
     return String("")
@@ -52,15 +47,12 @@ def refusal(index: Int) raises -> String:
 
 def check_fixture(index: Int) raises:
     var text = refusal(index)
-    if index == 0 or index == 2 or index == 4:
+    if index == 0 or index == 2:
         require(text == "", "a valid QN input was refused: " + text)
     elif index == 1:
         require(text == "mojolearn QNRegressor X and y lengths differ", "length refusal changed")
-    elif index == 3:
-        require(text == "mojolearn QNRegressor feature count differs from fit", "width refusal changed")
     else:
-        require(text == "TypeError: QN fitted coefficients require contiguous float32 storage matching the fitted width",
-                "coefficient refusal changed")
+        require(text == "mojolearn QNRegressor feature count differs from fit", "width refusal changed")
 
 
 def publish_fixture(intercept: Bool) raises:
@@ -99,7 +91,7 @@ def admit_refusal(device: Int, process_vendor: Int, image_mode: Int, image_vendo
 
 
 def route_fixture(index: Int) raises:
-    """Units 12 to 21: the device rule and the route words."""
+    """Cases 12 to 21 (units 9 to 18): the device rule and the route words."""
     if index == 12:
         # None is the installation's device: the GPU set where there is one.
         for vendor in range(1, 4):  # driver-loop: over the three GPU vendor words
@@ -162,17 +154,17 @@ def route_fixture(index: Int) raises:
 
 
 def fixture(index: Int) raises:
-    if index >= 12:
-        route_fixture(index)
-    elif index < 7:
+    if index >= 9:
+        route_fixture(index + 3)
+    elif index < 4:
         check_fixture(index)
-    elif index == 7:
+    elif index == 4:
         require(qn_change_tolerance(None, 0.5) == 0.005, "default change tolerance changed")
-    elif index == 8:
+    elif index == 5:
         require(qn_change_tolerance(Optional[Float64](0.25), 0.5) == 0.25, "delta not used")
-    elif index == 9:
+    elif index == 6:
         require(qn_change_tolerance(Optional[Float64](0.0), 0.5) == 0.0, "a zero delta must be kept")
-    elif index == 10:
+    elif index == 7:
         publish_fixture(True)
     else:
         publish_fixture(False)
@@ -180,6 +172,22 @@ def fixture(index: Int) raises:
 
 def test_fixtures() raises:
     check_cases("fixture", QN_DOOR_FIXTURES, fixture)
+
+
+def _size_refusal(rows: Int, width: Int, outputs: Int) -> String:
+    try:
+        linear_index_bounds("Ridge", rows, width, outputs)
+    except error:
+        return String(error)
+    return String("")
+
+
+def test_linear_sizes() raises:
+    """The linear family's Int32 counts (glm/linear_refusals.mojo), from the numbers alone: 2^31 - 1 rows are admitted
+    and 2^31 refused; two outputs of 2^30 - 1 words are 2^31 - 2, admitted, and of 2^30 words 2^31, refused."""
+    require(_size_refusal(2147483647, 2, 1) == "" and _size_refusal(5, 1073741823, 2) == "", "a size in reach was refused")
+    require("X has 2147483648 rows" in _size_refusal(2147483648, 2, 1), "2^31 rows were admitted")
+    require("2 x 1073741824 coefficients" in _size_refusal(5, 1073741824, 2), "2^31 coefficients were admitted")
 
 
 def main() raises:

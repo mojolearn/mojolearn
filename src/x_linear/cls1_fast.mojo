@@ -6,8 +6,8 @@ for the M3 FAST board rows where we trailed the best opponent
 (bayesian-ridge, ard, ridge-clf taxi). Every switch is the FAST + Apple
 default since the M3 A/B (n=1, quality identical: bayesian-ridge taxi
 102 -> 15.3 ms with all three BAYES switches, ard taxi 14.4 -> 8.3 ms with
-all three ARD switches, ridge-clf taxi 120 -> 19.0 ms with CODES), off with
--D <NAME>_OFF, and compiles to nothing on IDENTICAL or off Apple. Notes:
+all three ARD switches, ridge-clf taxi 120 -> 19.0 ms with CODES), and
+compiles to nothing on IDENTICAL. Notes:
 docs/apple-fast/notes/gap-cls1.md@d1c4050591.
 
   * MOJOLEARN_BAYES_FAST_CLS1_STATS: BayesianRidge's means, Gram and X'y
@@ -36,7 +36,6 @@ FAST promises quality, not bits: the block trees are pairwise sums.
 from core.classical_fast_nvamd import CF_C1_FAST_APPLE
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
-from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -49,14 +48,18 @@ from x_linear.witness import witness_end
 # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime C1_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_C1_FAST_APPLE
 
-comptime BAYES_CLS1_STATS = C1_FAST_APPLE and not is_defined["MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF"]()
+# TOMBSTONE: MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF (old path of a decided A/B, EXP:269 KEPT 9decae29f: bayesian-ridge taxi 99 -> 21.6 ms) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF.patch; record in docs/TOMBSTONES.md.
+comptime BAYES_CLS1_STATS = C1_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_BAYES_FAST_CLS1_PARTS_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 3cadf0f84b.
 # Restore: git apply experiments/removed/MOJOLEARN_BAYES_FAST_CLS1_PARTS_OFF.patch; record in docs/TOMBSTONES.md.
 comptime BAYES_CLS1_PARTS = C1_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_BAYES_FAST_CLS1_BATCH_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 9a688a11e2.
 # Restore: git apply experiments/removed/MOJOLEARN_BAYES_FAST_CLS1_BATCH_OFF.patch; record in docs/TOMBSTONES.md.
 comptime BAYES_CLS1_BATCH = C1_FAST_APPLE
-comptime ARD_CLS1_STATS = C1_FAST_APPLE and not is_defined["MOJOLEARN_ARD_FAST_CLS1_STATS_OFF"]()
+# TOMBSTONE: MOJOLEARN_ARD_FAST_CLS1_STATS_OFF (old path of a decided A/B, EXP:265 KEPT 9decae29f: ard taxi 19.4 -> 13.6 ms) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_ARD_FAST_CLS1_STATS_OFF.patch; record in docs/TOMBSTONES.md.
+comptime ARD_CLS1_STATS = C1_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_ARD_FAST_CLS1_PARTS_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at a656258c20.
 # Restore: git apply experiments/removed/MOJOLEARN_ARD_FAST_CLS1_PARTS_OFF.patch; record in docs/TOMBSTONES.md.
 comptime ARD_CLS1_PARTS = C1_FAST_APPLE

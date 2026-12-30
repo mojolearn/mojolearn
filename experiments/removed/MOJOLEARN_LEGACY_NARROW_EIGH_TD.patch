@@ -1,0 +1,28 @@
+diff --git a/src/x_decomp/eigh_tridiag_cells.mojo b/src/x_decomp/eigh_tridiag_cells.mojo
+index c86f6e9675..e7987a8a98 100644
+--- a/src/x_decomp/eigh_tridiag_cells.mojo
++++ b/src/x_decomp/eigh_tridiag_cells.mojo
+@@ -10,6 +10,7 @@ the device kernels (x_decomp/eigh_tridiag.mojo, which imports everything
+ here). Moved verbatim; no arithmetic changed."""
+ from std.math import fma
+ from std.memory import bitcast
++from std.sys.compile import is_defined
+ 
+ from checks.numerics import (
+     GLOBAL_NUMERIC_MODE,
+@@ -39,10 +40,11 @@ comptime TD_NB = 32
+ #: split the board's 11- and 220-wide matrices from 4096); removed as
+ #: benchmark-tuned on 2026-10-04, replacement UNMEASURED. The rule is now
+ #: the kernel's: one full TD_NB panel plus a trailing matrix for its rank-2
+-#: update, n >= 2 TD_NB. A refusal still falls back to the Jacobi.
+-# TOMBSTONE: MOJOLEARN_LEGACY_NARROW_EIGH_TD (old path: the 512 cut, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+-# Restore: git apply experiments/removed/MOJOLEARN_LEGACY_NARROW_EIGH_TD.patch; record in docs/TOMBSTONES.md.
+-comptime TD_MIN_N = 2 * TD_NB
++#: update, n >= 2 TD_NB. A refusal still falls back to the Jacobi. `-D
++#: MOJOLEARN_LEGACY_NARROW_EIGH_TD` restores 512.
++comptime TD_MIN_N = 512 if is_defined[
++    "MOJOLEARN_LEGACY_NARROW_EIGH_TD"
++]() else 2 * TD_NB
+ 
+ comptime TD_TPB = 256
+ 

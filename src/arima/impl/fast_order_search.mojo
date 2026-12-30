@@ -53,14 +53,15 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from core.neural_context import process_ctx
 from arima.estimator import _DEVCTX_SLOT, _upload_f32, _write_list_f32, _write_list_i32
-from arima.impl.batched_arima import _refuse_non_finite, canonical_nan
+from arima.impl.batched_arima import canonical_nan
 from arima.impl.fit_words import ARIMA_FIT_H, arima_fit_params
 from arima.impl.batched_kalman import (
     KalmanWorkspace, eval_ws_fits, fast_kalman_init_into, _launch_loop_ll_only,
 )
 from arima.impl.estimate_x0 import estimate_x0_x
 from arima.impl.fast_eval_ws import FastEvalWS
-from arima.impl.fast_arima_quality import ARIMA_FAST_ROOT_CHECK, enqueue_root_check, quality_mode
+# TOMBSTONE: MOJOLEARN_ARIMA_FAST_ROOT_CHECK (opt-in FAST arm: a candidate with a root of modulus < 1.01 loses the search, EXP:559 READY-AB, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_ROOT_CHECK.patch; record in docs/TOMBSTONES.md.
 from arima.impl.fast_lbfgs_async import ASYNC_READ_EVERY, F_FX, I_ACTIVE, I_NITER, I_RETCODE
 from arima.impl.fast_order_state import ARIMA_ORDER_BATCH, OrderOptimizer
 from arima.impl.timeSeries.arima_helpers import batched_jones_transform
@@ -138,19 +139,6 @@ comptime ARIMA_FAST_SEARCH_REUSE = (
 # 2026-10-09 on lane/owed-deletions-D1 (order_search_css, order_search_stepwise, _run_orders, the sw_* kernels); code
 # recoverable at b639a2bd2. rab26: CSS -45%/-31% ms but forecast_rmse 2.465 -> 3.485 / 75.71 -> 76.06; STEPWISE +52%/+103% ms.
 # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_CSS_SEARCH.patch; record in docs/TOMBSTONES.md.
-
-
-def fast_search_mode() -> Int:
-    """This build's FAST search switches, for the Python glue: bits 0..2
-    (ARIMA_FAST_CSS_SEARCH, ARIMA_FAST_STEPWISE, the grouped final fit) are
-    always 0 since their deletion (2026-10-09, lane/owed-deletions-D1),
-    bits 3..5 `fast_arima_quality.quality_mode` (CONST_BOTH, ROOT_CHECK,
-    KPSS_D)."""
-    var mode = 0
-    # lane/apple-fast-arima-quality: bit 3 ARIMA_FAST_CONST_BOTH, bit 4
-    # ARIMA_FAST_ROOT_CHECK, bit 5 ARIMA_FAST_KPSS_D (fast_arima_quality.mojo)
-    mode |= quality_mode()
-    return mode
 
 
 def order_fit_f32_offset(orders: List[ARIMAOrder], i: Int, bs: Int) -> Int:
@@ -411,8 +399,9 @@ def _order_search_core(
         raise Error("AutoARIMA grouped orders: fit output needs its buffers and no device criterion")
     var n_orders = len(orders)
     var ctx = process_ctx[_DEVCTX_SLOT]()
+    # y is finite: a grouped search is reached only by tsa/auto_arima_search.mojo, whose `_refuse_missing` read every
+    # value of the caller's series before the first group
     var y = _upload_f32(ctx, y_ptr, bs * nobs)
-    _refuse_non_finite(ctx, y, bs * nobs, "y")
     var exog = ctx.enqueue_create_buffer[DType.float32](1)
     var ykf = ctx.enqueue_create_buffer[DType.float32](bs * nkf)
     if first.need_diff():
@@ -518,14 +507,7 @@ def _order_search_core(
                         Int32(bs), Int32(ids[j]),
                         grid_dim=(ll_grid, 1, 1), block_dim=(ORDER_TPB, 1, 1),
                     )
-                # ARIMA_FAST_ROOT_CHECK: statsforecast `myarima`'s root rule
-                var root_keep = List[ARIMAParams]()
-                comptime if ARIMA_FAST_ROOT_CHECK:
-                    for j in range(len(states)):  # small-loop(states: one optimizer per order): enqueues, no series data
-                        ref state = states[j]
-                        enqueue_root_check(ctx, state.order, bs, state.x, ll_all, ids[j], root_keep)
                 ctx.synchronize()
-                _ = root_keep^
                 if want_fit:
                     for j in range(len(states)):  # small-loop(states: one optimizer per order): device-to-caller copies
                         _enqueue_fit_block(ctx, states[j], orders[ids[j]], bs, x0s[j], fit_f32, fit_i32,

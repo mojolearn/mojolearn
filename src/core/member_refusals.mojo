@@ -18,15 +18,20 @@ def member_dense_f32(view: MemberMatrix, what: String, estimator: String) raises
         raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
 
 
+def member_weight_rows(weights: MemberMatrix, rows: Int, estimator: String) raises:
+    """Given sample weights are one dense host float32 column with a word a row of X."""
+    member_dense_f32(weights, "sample_weight", estimator)
+    if weights.rows != rows or weights.cols != 1:
+        raise Error("ValueError: sample_weight and X have different numbers of rows")
+
+
 def member_score_weights(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises -> Int:
     """The address of a SCORE's sample weights, one float32 a row of X, for the library's accuracy or R^2 body
     (core/seam_metrics.mojo); 0: none given (lane w1047). Finite, by one parallel scan of a weighted score: the door admits
     the weights of a family whose fit takes them, and a score takes them where the fit does not."""
     if call[].weights.rows <= 0:
         return 0
-    member_dense_f32(call[].weights, "sample_weight", estimator)
-    if call[].weights.rows != call[].x.rows or call[].weights.cols != 1:
-        raise Error("ValueError: sample_weight and X have different numbers of rows")
+    member_weight_rows(call[].weights, call[].x.rows, estimator)
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data), call[].weights.rows):
         raise Error("ValueError: Input sample_weight contains NaN or infinity.")
     return call[].weights.data

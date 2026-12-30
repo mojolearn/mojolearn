@@ -275,6 +275,8 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     comptime assert not is_defined["MOJOLEARN_XPREP_BLOCKED"](), "removed 2026-12-02 (lane owed-deletions, 6fb65d616c): XPREP_BLOCKED was a run-time switch with no A/B recorded in four weeks; the blocked folds are the route wherever the image has them; the default path is unchanged (no bits change); code recoverable at f40496d988; see docs/TOMBSTONES.md"
     # ---- end lane owed-deletions
+    # lane w1140 (2026-12-30): a dead name of the metrics (docs/TOMBSTONES.md)
+    comptime assert not is_defined["MOJOLEARN_PY2MOJO_core_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_PY2MOJO_core_OFF (nothing read it); restore: experiments/removed/MOJOLEARN_PY2MOJO_core_OFF.patch"
     return True
 
 

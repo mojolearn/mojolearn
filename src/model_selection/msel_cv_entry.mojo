@@ -32,7 +32,7 @@ the device); this file reads the request, makes the carrier, writes the tail and
                           `predictions`
   MSEL_CV_VALIDATION (3)  validation_curve: the carrier's grid {param_name: param_range} (core/member_host_door.mojo
                           `member_host_grid`), return_train_score; fields train_scores, test_scores (F64 [m, k])
-  MSEL_CV_LEARNING (4)    learning_curve: the base folds (msel_fn_entry's `_default_folds` / a splitter's
+  MSEL_CV_LEARNING (4)    learning_curve: the base folds (`msel_fn_default_folds` / a splitter's
                           `msel_spec_sides`), the sizes (core/msel_search_stats_run.mojo `msel_train_sizes_run`), with
                           shuffle each fold's train rows in one draw per fold (core/msel_split_plan_run.mojo
                           `msel_draw_rows`, the door's permute stages), the size-major units (train[:size], test) given
@@ -173,7 +173,7 @@ from ensemble.meta_admit import meta_admit_cap, meta_admit_encode
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
 # model-selection function entry, called, never copied
 from model_selection.msel_fn_entry import (
-    msel_fn_default_folds, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
+    _at, msel_fn_default_folds, msel_fn_fold_count, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
 )
 # lane w520-d2 (NO_DUPLICATES P3): cross_val_score's `devices` (the fold-per-device driver, moved from the deleted
 # parallel/parallel_fn_entry.mojo)
@@ -439,18 +439,6 @@ def _groups_numbers(r: _Request) raises -> List[Float64]:
     for i in range(r.n):  # driver-loop: over the group ids (once per call: the fit keyword's float64 words)
         out.append(_at(r.groups, r.groups_dtype, i))
     return out^
-
-
-@always_inline
-def _at(address: Int, dtype: Int, i: Int) -> Float64:
-    """Element i of a vector of MEMBER dtype `dtype` as a float64."""
-    if dtype == MEMBER_F64:
-        return _F64P(unsafe_from_address=address)[unsafe_offset=i]
-    if dtype == MEMBER_I32:
-        return Float64(_I32P(unsafe_from_address=address)[unsafe_offset=i])
-    if dtype == MEMBER_I64:
-        return Float64(_I64P(unsafe_from_address=address)[unsafe_offset=i])
-    return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
 
 
 def _refuse_groups_without_splitter(r: _Request) raises:
@@ -1237,7 +1225,7 @@ def _folds_there(r: _Request, spec: MselSplitSpec, whole: Bool, mut sides: MselS
 
 def _base_folds(mut r: _Request) raises -> MselSides:
     """`msel_cv_folds` / `msel_fold_source` (bindings/msel_cv_door.mojo): cv None / int: the default folds (a
-    classifier's stratified when y is discrete: msel_fn_entry's `_default_folds`); a splitter handle: its split over
+    classifier's stratified when y is discrete: `msel_fn_default_folds`); a splitter handle: its split over
     X's rows, y and groups (core/split_member.mojo `split_spec_of_handle`, `msel_spec_sides`). msel_fn_entry.mojo
     `_descriptor_folds`' steps, over this request. A y LENT ON THE DEVICE (lane w1090i): stratified folds are drawn where
     it lies (`_folds_there`; an int cv's are StratifiedKFold's, the same allocation), else y comes home here, once and
@@ -1261,11 +1249,7 @@ def _base_folds(mut r: _Request) raises -> MselSides:
     var route = meta_route_entries().split
     if r.cv < MSEL_FN_HANDLE_FLOOR:
         _refuse_groups_without_splitter(r)
-        var k = 5 if r.cv == 0 else r.cv
-        if k < 2:
-            raise Error("ValueError: cv must specify at least two folds")
-        if k > n:
-            raise Error("ValueError: cv cannot exceed the number of samples")
+        var k = msel_fn_fold_count(r.cv, n)
         # (a y of several columns is never stratified: scikit-learn's check_cv)
         return msel_fn_default_folds(route, n, k, r.y, r.y_dtype, r.classifier and r.y != 0 and r.y_cols == 1)
     var spec = split_spec_of_handle(r.cv)
@@ -1786,7 +1770,7 @@ def _seed(q: _IntP) raises -> UInt64:
 
 def _group_order(r: _Request) raises -> MselGroupOrder:
     """`_GroupOrder(groups, n)` (bindings/msel_search_door.mojo :760-795): the codes (sorted-group order, the split
-    member's encoder: msel_fn_entry's `_group_codes`), then their stable order (core/msel_group_order.mojo)."""
+    member's encoder: `msel_fn_group_codes`), then their stable order (core/msel_group_order.mojo)."""
     var gc = msel_fn_group_codes(r.groups, r.groups_dtype, r.n)
     return msel_group_order(gc.codes, r.n)
 

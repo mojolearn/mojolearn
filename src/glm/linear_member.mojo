@@ -24,7 +24,7 @@ decomposition, glm/ridge_named_run.mojo 'svd' without a penalty), predict rows x
 targets' averaged R^2; the COEF block is targets x features and the SCALARS
 block the targets' intercepts then the y mean. THE FOLD (lane vdf-scope-linear;
 MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE, Ridge and LinearRegression (lane
-vdf-scope-linear2: its one-entry centered TSQR fit, `_fold_device_ols`) on an image with LF_HAS_SLOT_X): X is
+vdf-scope-linear2: its one-entry centered TSQR fit, `_fold_device`) on an image with LF_HAS_SLOT_X): X is
 the WHOLE host base and `call.row_index` the fold's rows (int32 or int64); X stays
 resident in the caller's `resident()` scope (the x_prep family store,
 core/member_fold_x.mojo), the fold's rows are taken on the device and every fit
@@ -247,7 +247,8 @@ def _name(ridge: Bool) -> String:
     return String("Ridge") if ridge else String("LinearRegression")
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
+from glm.linear_refusals import linear_index_bounds, linear_rows_bound
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # lane w1047: score(sample_weight=)
 
 
@@ -319,11 +320,10 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         raise Error("ValueError: a " + estimator + " member fits one target column or more")
     if call[].y.rows != rows:
         raise Error("ValueError: X and y have different numbers of rows")
+    linear_index_bounds(estimator, rows, cols + Int(slot[].intercept), call[].y.cols)
     var weights = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, estimator)
         weights = call[].weights.data
     # positive, max_iter and tol (lane w708a): Ridge's FIT option words 0 to 2, read once per fit; the last two only
     # with the first or a named iterative solver. No cap: the unconstrained solve. The non-negative fit runs on the
@@ -651,7 +651,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].state.fitted:
-        raise Error("NotFittedError: This " + _name(slot[].ridge) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot[].ridge))
     var block = call[].block
     # the fitted blocks: coefficients, scalars, means, the solver_ code of a fit by another solver than 'eig' (lane
     # w708a), and an 'lsqr' fit's iterations (lane w768a)
@@ -807,6 +807,7 @@ def _predict_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the prediction buffer", estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if slot[].targets > 1:
         _predict_targets(slot, call, call[].dst.data)
         return
@@ -842,7 +843,7 @@ def _predict_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     var cols = call[].x.cols
     var targets = slot[].targets
     if not slot[].state.fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     var untested = _x_untested(call)
     if untested and cols != slot[].state.features:
         # scikit-learn refuses a non-finite X before the feature count
@@ -883,6 +884,7 @@ def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: M
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].y, "y", estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if slot[].targets > 1:
         # THE 2-D y (lane w3f3-k): r2_score's uniform average over the targets.
         if call[].y.cols != slot[].targets or call[].y.rows != call[].x.rows:
@@ -936,23 +938,14 @@ def _fold_device(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     `ridge_fit_resident_host`), LF_PREP + LF_RIDGE (the prepared X a device
     slot, glm/impl/ols_prep_device.mojo; `ridge_fit_host` reads it), the
     one- and several-target predictions (core/p3_linear_impl.mojo). The
-    LinearRegression fits: `_fold_device_ols`. The host take of X is gone:
+    LinearRegression reads the fold slot through the same prediction entry
+    and in every fit route (lane vdf-scope-linear3: weighted,
+    fit_intercept=False, the resident OLS, LF_OLS, the one-entry and the
+    uncentered TSQR; lane vdf-scope-linear4: LF_PREP's prepared X stays a
+    device slot, core/linear_ols_run.mojo). The host take of X is gone:
     no route is left that reads host X."""
     if call[].x.cols < 1:
         return False
-    if not slot[].ridge:
-        return _fold_device_ols(slot, call, operation)
-    return _route_slot_x(call)
-
-
-def _fold_device_ols(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
-                     call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) -> Bool:
-    """LinearRegression (lane vdf-scope-linear2): the prediction and the
-    score read the fold slot through the same prediction entry as Ridge;
-    every fit route reads it too (lane vdf-scope-linear3: weighted,
-    fit_intercept=False, the resident OLS, LF_OLS, the one-entry and the
-    uncentered TSQR; lane vdf-scope-linear4: LF_PREP's prepared X stays a
-    device slot, core/linear_ols_run.mojo)."""
     return _route_slot_x(call)
 
 
@@ -988,9 +981,7 @@ def _fold_op(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
             member_fold_take_f32(y.data, fold.index, fold.rows, y.cols, Int(host_y.unsafe_ptr()))
             call[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, y.cols)
         if weights.rows > 0:
-            _dense(weights, "sample_weight", estimator)
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, estimator)
             host_w = List[Float32](unsafe_uninit_length=fold.rows)
             member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
             call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
@@ -1037,7 +1028,7 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         # on a route whose image reads THE FOLD X WORD (`_route_slot_x`): the
         # fold's rows are taken on the device out of X kept resident in the
         # caller's scope (`_fold_op`). LinearRegression too (lane
-        # vdf-scope-linear2; `_fold_device_ols`). The family's union includes
+        # vdf-scope-linear2; `_fold_device`). The family's union includes
         # them on such a route.
         comptime _FOLD = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         # THE DEVICE HAND-OFF (lane w29-device-io): on the same routes both kinds read a hand-off X at FIT, PREDICT
@@ -1057,7 +1048,7 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         if kind[].ridge:
             return _RIDGE | reads
         # LinearRegression (lane vdf-scope-linear2): its prediction entry and
-        # the one-entry TSQR fit read the fold slot (`_fold_device_ols`).
+        # the one-entry TSQR fit read the fold slot (`_fold_device`).
         # It fits several targets too (lane w935a): the notices tell the two
         # kinds' masks apart (core/member_host_surface.mojo).
         return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads

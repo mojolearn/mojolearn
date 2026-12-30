@@ -102,7 +102,9 @@ from core.member_history import fit_option, history_asked, history_export, histo
 from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
 from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
-from core.member_refusals import member_score_weights
+from core.member_refusals import member_not_fitted as _not_fitted, member_whole_views as _whole
+from core.member_refusals import member_score_weights, member_weight_rows
+from glm.linear_refusals import linear_index_bounds, linear_rows_bound
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
@@ -214,11 +216,6 @@ def _mint(var params: List[Float64]) raises -> Int:
     return _STORE.mint(state^)
 
 
-def _whole(call: _CallP) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a LogisticRegression member reads whole host views (no row or column index)")
-
-
 def _dense(view: MemberMatrix, dtype: Int, what: String) raises:
     if not view.dense_host(dtype):
         var word = String("float32") if dtype == MEMBER_F32 else (
@@ -284,7 +281,7 @@ def _features_check(slot: _SlotP, cols: Int) raises:
 
 def _fitted(slot: _SlotP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This LogisticRegression instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_ESTIMATOR)
 
 
 # REMOVED (audit w90a-seq, 2026-12-14): `_resident` / `_resident_store`, THE RESIDENT FOLD (a device-home X store
@@ -317,7 +314,7 @@ def _bias_value(call: _CallP, intercept: Bool) raises -> Float32:
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
-    _whole(call)
+    _whole(call, _ESTIMATOR)
     if call[].fit_output != 0:
         member_unsupported(_ESTIMATOR, call[].fit_output)
     var rows = call[].x.rows
@@ -332,6 +329,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: The 'liblinear' solver does not support multiclass classification (n_classes >= 3). "
             + "Either use another solver or wrap the estimator in a OneVsRestClassifier to keep applying a "
             + "one-versus-rest scheme.")
+    linear_index_bounds(_ESTIMATOR, rows, cols + Int(p[1] != 0.0), targets)
     # (lane w1063: three classes or more take an l1 part as two do, scikit-learn's saga objective: the softmax loss and the
     # penalty over every class's coefficients. The solver's l1 steps read the weight block of all the classes,
     # `GLMDims.n_weights`, and leave the intercepts, which lie behind it, unpenalized: glm/impl/qn/qn_solvers.mojo
@@ -344,9 +342,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var admitted = (call[].flags & MEMBER_W_TESTED) != 0
     var sample = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, MEMBER_F32, "sample_weight")
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, _ESTIMATOR)
         # (lane w1090c) weights in a slot, a negative word: the door tested them where they lie
         # (core/member_handed_y.mojo `handed_weights`), and the entry reads the word (glm/qn_resident.mojo)
         if not admitted and call[].weights.data >= 0:
@@ -467,8 +463,9 @@ def _query_rows(call: _CallP) -> Int:
 
 def _query_x(slot: _SlotP, call: _CallP) raises:
     _fitted(slot)
-    _whole(call)
+    _whole(call, _ESTIMATOR)
     _x_view(call)
+    linear_rows_bound(_ESTIMATOR, call[].x.rows)
     _features_check(slot, call[].x.cols)
 
 
@@ -813,9 +810,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
             member_fold_take_view(y, fold.index, fold.rows, Int(host_y.unsafe_ptr()))
             call[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, 1, y.dtype)
         if weights.rows > 0:
-            _dense(weights, MEMBER_F32, "sample_weight")
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, _ESTIMATOR)
             host_w = List[Float32](length=fold.rows, fill=0.0)
             member_fold_take_view(weights, fold.index, fold.rows, Int(host_w.unsafe_ptr()))
             call[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)

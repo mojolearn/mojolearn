@@ -243,9 +243,9 @@ def _refuse_non_finite(
     ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, name: String
 ) raises:
     """Ours (ADDENDUM 11), as tsa's `kpss_test` does, for a caller that
-    did not say its series may hold missing values: the checks' entries and
-    the order search, whose stationarity test reads every value. A fit and a
-    prediction ask `series_missing` instead."""
+    did not say its series may hold missing values: the checks' entries. A
+    fit and a prediction ask `series_missing` instead, and AutoARIMA refuses
+    a missing value before its first group (tsa/auto_arima_search.mojo)."""
     # lane cgr4-download-loop: the scan runs on the device
     # (`core.device_scan.device_first_nonfinite`, the first index by an
     # integer minimum), not as a download and a host walk

@@ -2,7 +2,7 @@
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RESIDENCY WORDS OF A METRIC PROGRAM'S INPUTS (lane vdf-xm-wire2; bindings/arena_prog_run.mojo,
-bindings/metric_store_refusal.mojo), in a process with no Python.
+core/resident_scope.mojo `_metric_store_refusal`), in a process with no Python.
 
 1. the temporaries mask: bit i names input i; inputs past `METRIC_TEMP_BITS` are never temporaries (kept as host
    inputs, as before); an empty mask names none;
@@ -21,7 +21,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import (
     METRIC_TEMP_BITS, METRIC_SOURCE_INPUTS, metric_input_temp, metric_source_word, metric_input_source,
 )
-from metrics.metric_store_refusal import metric_store_refusal
+from core.resident_scope import _metric_store_refusal
 
 comptime CASES = 3
 
@@ -51,12 +51,12 @@ def run_case(which: Int) raises:
                 and metric_input_source(reg, 2) == 2 and metric_input_source(reg, 3) == -1,
                 "the regression sources word: y_true, y_pred, weights")
     else:
-        var got = metric_store_refusal("x_metrics", 1, 2, "native entry table: provider is not published: X")
+        var got = _metric_store_refusal(1, 2, "native entry table: provider is not published: X")
         require(got == "RuntimeError: x_metrics: the identical GPU image (vendor 2) keeps device-resident inputs in "
                 + "the x_prep store, but the base binding of the same tier and vendor is not connected or does not "
                 + "match (native entry table: provider is not published: X); install mojolearn binaries of one build",
                 "refusal words: " + got)
-        require(metric_store_refusal("metrics", 0, 3, "c").startswith("RuntimeError: metrics: the fast GPU image"),
+        require(_metric_store_refusal(0, 3, "c").startswith("RuntimeError: x_metrics: the fast GPU image"),
                 "the fast tier is named")
 
 

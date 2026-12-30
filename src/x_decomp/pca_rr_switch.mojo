@@ -5,7 +5,6 @@
 and its host column `host_eig_and_truncate` (decomposition/host/pca_oracle.mojo)
 both read, so the device and the host change eigensolver together."""
 from core.classical_fast_nvamd import CF_PCA_RR_EIGH
-from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.rr import RR_EIGH_SWEEPS
 
@@ -34,7 +33,7 @@ comptime PCA_RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_PCA_RR_E
 #: different rotation order and does not transfer; no round-robin sweep count
 #: at PCA's shapes (220 columns) is recorded, so a tighter number would be a
 #: guess. The budget moves no bit of a converged solve (the sweeps run are
-#: the solve's own) and, with PCA_RR_FLAG_TEST, costs nothing: the device
+#: the solve's own) and costs nothing: the device
 #: stops at the converged test. A solve that needs more raises, as the cyclic
 #: one did.
 comptime PCA_RR_SWEEPS = RR_EIGH_SWEEPS
@@ -44,10 +43,10 @@ comptime PCA_RR_SWEEPS = RR_EIGH_SWEEPS
 #: stops at the converged test, instead of enqueuing every budgeted sweep
 #: (about 2 (n - 1) launches each: 438 at 220 columns) as no-ops. Device
 #: only (the host column's loop already stops there); moves no bit.
-#: -D MOJOLEARN_PCA_RR_FLAG_TEST_OFF restores the enqueue-everything form.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at af37fc8403.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
-comptime PCA_RR_FLAG_TEST = PCA_RR_EIGH and not is_defined["MOJOLEARN_PCA_RR_FLAG_TEST_OFF"]()
+# TOMBSTONE: MOJOLEARN_PCA_RR_FLAG_TEST_OFF (old path: every budgeted sweep enqueued, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_PCA_RR_FLAG_TEST_OFF.patch; record in docs/TOMBSTONES.md.
 
 #: TOMBSTONE (lane/postmerge-act-5, 2026-10-09): P1 + P1b, -D MOJOLEARN_IDN_PCA_RR_ONE_BLOCK
 #: (one-launch one-block round-robin solve) was BROKEN on NVIDIA (nv2 v1030: pca and tsvd

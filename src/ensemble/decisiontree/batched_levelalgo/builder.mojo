@@ -620,13 +620,8 @@ struct NodeQueue[dtype: DType](Copyable, Movable):
 
     def bestfirst_pop(mut self) raises -> RfFrontierRecord[Self.dtype]:
         """`pop_heap` + `back` + `pop_back` (`_tree.pyx:451-453`). The caller
-        asked `bestfirst_can_pop` first."""
-        if not self.bestfirst_budget_left():
-            raise Error(
-                "best-first: pop with the leaf budget spent ("
-                + String(self.tree.leaf_counter) + " leaves, max_leaf_nodes "
-                + String(self.params.max_leaf_nodes) + ")"
-            )
+        asked `bestfirst_can_pop` first: the budget is tested there, once a
+        split, and not again here."""
         return self.frontier.pop()
 
     def bestfirst_expand(

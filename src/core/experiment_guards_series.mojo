@@ -178,6 +178,10 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch
     comptime assert not is_defined["MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF"](), "removed 2026-12-03 (lane/purge-classical): ARIMA_FAST_SEARCH_REUSE_OFF (old path beside the measured FAST + Apple default (rab16 KEEP)) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # ---- end lane purge-classical
+    # ---- lane w1140 (2026-12-30): two opt-in arms never measured (docs/TOMBSTONES.md, experiments/removed/<NAME>.patch)
+    comptime assert not is_defined["MOJOLEARN_ARIMA_FAST_ROOT_CHECK"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_ARIMA_FAST_ROOT_CHECK (opt-in fast arm, no A/B recorded); restore: experiments/removed/MOJOLEARN_ARIMA_FAST_ROOT_CHECK.patch"
+    comptime assert not is_defined["MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH (opt-in arm of identical builds, no A/B recorded); restore: experiments/removed/MOJOLEARN_TSA_FAST_KPSS_ONE_LAUNCH.patch"
+    # ---- end lane w1140
     return True
 
 

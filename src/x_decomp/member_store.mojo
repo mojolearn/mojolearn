@@ -74,7 +74,9 @@ def _words_set(id: Int, words: Int) raises:
         shared_slot_unlock(lock)
 
 
-def _words_of(id: Int) raises -> Int:
+def xd_store_words(id: Int) raises -> Int:
+    """The exact words pool id `id` holds as this store put or took it (`_StoreWords`), raising for an id the
+    store did not make. A resident source's row bound (x_decomp/pca_randomized.mojo `RDev.held_words`)."""
     var w = _WORDS.get_or_create_ptr()
     var lock = w[].lock.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     shared_slot_lock(lock)
@@ -86,12 +88,6 @@ def _words_of(id: Int) raises -> Int:
         shared_slot_unlock(lock)
 
 
-def xd_store_words(id: Int) raises -> Int:
-    """The exact words pool id `id` holds as this store put or took it (`_StoreWords`), raising for an id the
-    store did not make. A resident source's row bound (x_decomp/pca_randomized.mojo `RDev.held_words`)."""
-    return _words_of(id)
-
-
 def xd_store_take_rows(src_id: Int, row_words: Int, idx_addr: Int, n_idx: Int) raises -> Int:
     """A fresh pool id holding rows `idx` (the `n_idx` host int64 words at
     `idx_addr`) of pool id `src_id` read as rows of `row_words` words: one
@@ -100,7 +96,7 @@ def xd_store_take_rows(src_id: Int, row_words: Int, idx_addr: Int, n_idx: Int) r
     if n_idx < 1 or row_words < 1 or idx_addr == 0:
         raise Error("x_decomp store: take_rows needs at least one index and one word a row")
     var total = n_idx * row_words
-    var n_src = _words_of(src_id) // row_words
+    var n_src = xd_store_words(src_id) // row_words
     var src = pool_buffer(src_id, n_src * row_words)
     var out_id = pool_alloc(total)
     var out = pool_buffer(out_id, total)

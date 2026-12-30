@@ -1,0 +1,15 @@
+diff --git a/src/x_linear/cls1_fast.mojo b/src/x_linear/cls1_fast.mojo
+index f7504022b5..d0ab89d11b 100644
+--- a/src/x_linear/cls1_fast.mojo
++++ b/src/x_linear/cls1_fast.mojo
+@@ -49,9 +49,7 @@ from x_linear.witness import witness_end
+ # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+ comptime C1_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_C1_FAST_APPLE
+ 
+-# TOMBSTONE: MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF (old path of a decided A/B, EXP:269 KEPT 9decae29f: bayesian-ridge taxi 99 -> 21.6 ms) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+-# Restore: git apply experiments/removed/MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF.patch; record in docs/TOMBSTONES.md.
+-comptime BAYES_CLS1_STATS = C1_FAST_APPLE
++comptime BAYES_CLS1_STATS = C1_FAST_APPLE and not is_defined["MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF"]()
+ # TOMBSTONE: MOJOLEARN_BAYES_FAST_CLS1_PARTS_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 3cadf0f84b.
+ # Restore: git apply experiments/removed/MOJOLEARN_BAYES_FAST_CLS1_PARTS_OFF.patch; record in docs/TOMBSTONES.md.
+ comptime BAYES_CLS1_PARTS = C1_FAST_APPLE

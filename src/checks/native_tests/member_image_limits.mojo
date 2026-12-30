@@ -210,14 +210,18 @@ def check_feature_flags() raises:
     var flags = _feature_flags(p, 4)
     require(len(flags) == 4, "one word per feature")
     require(flags[0] == 1 and flags[1] == 0 and flags[2] == 3 and flags[3] == 2, "bit 0 cat, bit 1 one-hot")
-    p[].cat_given = [5]
-    var said = String("")
-    try:
-        _ = _feature_flags(p, 4)
-    except e:
-        said = String(e)
-    require(said == "mojolearn: cat_features index 5 out of range for 4 features",
-            "the door's range refusal, got '" + said + "'")
+    # past the last column, the column count itself, the first outside in the given order (not the sorted one), a negative
+    var outside: List[List[Int]] = [[5], [4], [1, 7, -2], [-1]]
+    var named: List[Int] = [5, 4, 7, -1]
+    for k in range(len(named)):  # small-loop(the refused lists)
+        p[].cat_given = outside[k].copy()
+        var said = String("")
+        try:
+            _ = _feature_flags(p, 4)
+        except e:
+            said = String(e)
+        require(said == "mojolearn: cat_features index " + String(named[k]) + " out of range for 4 features",
+                "the door's range refusal, got '" + said + "'")
     _ = slot^
 
 

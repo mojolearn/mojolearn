@@ -24,7 +24,6 @@ Request layouts (a: addresses, p: Int words, f: Float64 words). `order9` is
   ARIMA_OP_RESIDENT_COUNT    -                              -> live handles
   ARIMA_OP_PREDICT_RESIDENT  a [exog_fut, out]  p [handle, start, end]   -> written
   ARIMA_OP_FORECAST_RESIDENT a [exog_fut, out]  p [handle, n_steps]      -> written
-  ARIMA_OP_NDIFFS            a [y, out]  p [batch, n_obs, d_max]         -> batch
   ARIMA_OP_ORDER_SEARCH      a [y, out]
                              p [batch, n_obs, d, maxiter, then (p, q, k) per order]   -> written, 0: per-order fits
   ARIMA_OP_ORDER_SEARCH_FIT  a [y, out, fit_f32, fit_i32]
@@ -32,7 +31,6 @@ Request layouts (a: addresses, p: Int words, f: Float64 words). `order9` is
   ARIMA_OP_ORDER_SEARCH_DEVICE  a [y, out, best]
                              p [batch, n_obs, d, D, s, maxiter, want_ic, then (p, q, P, Q, k) per order]
                              f [one criterion penalty per order, or none]            -> written
-  ARIMA_OP_FAST_SEARCH_MODE  -                              -> `fast_search_mode` bits (0 with a trace on)
   ARIMA_OP_ORDER_CAPS        -                              -> `order_search_caps` bits
   ARIMA_OP_SEARCH_SWITCHES   -                              -> ARIMA_SWITCH_* bits (read per search: a trace turns them off)
 """
@@ -49,11 +47,10 @@ comptime ARIMA_OP_RESIDENT_RELEASE = 8
 comptime ARIMA_OP_RESIDENT_COUNT = 9
 comptime ARIMA_OP_PREDICT_RESIDENT = 10
 comptime ARIMA_OP_FORECAST_RESIDENT = 11
-comptime ARIMA_OP_NDIFFS = 12
+# 12 and 16 are free: the ndiffs and fast-search-mode words went with the last AutoARIMA quality arm (2026-12-30).
 comptime ARIMA_OP_ORDER_SEARCH = 13
 comptime ARIMA_OP_ORDER_SEARCH_FIT = 14
 comptime ARIMA_OP_ORDER_SEARCH_DEVICE = 15
-comptime ARIMA_OP_FAST_SEARCH_MODE = 16
 comptime ARIMA_OP_ORDER_CAPS = 17
 comptime ARIMA_OP_SEARCH_SWITCHES = 18
 comptime ARIMA_OPERATION_COUNT = 19
@@ -81,7 +78,7 @@ def arima_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     var want_p = 0
     var want_f = 0
     if (operation == ARIMA_OP_FLAGS or operation == ARIMA_OP_VENDOR or operation == ARIMA_OP_MODE
-            or operation == ARIMA_OP_RESIDENT_COUNT or operation == ARIMA_OP_FAST_SEARCH_MODE
+            or operation == ARIMA_OP_RESIDENT_COUNT
             or operation == ARIMA_OP_ORDER_CAPS or operation == ARIMA_OP_SEARCH_SWITCHES):
         pass
     elif operation == ARIMA_OP_FIT:
@@ -109,9 +106,6 @@ def arima_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     elif operation == ARIMA_OP_FORECAST_RESIDENT:
         want_a = 2
         want_p = 2
-    elif operation == ARIMA_OP_NDIFFS:
-        want_a = 2
-        want_p = 3
     elif operation == ARIMA_OP_ORDER_SEARCH or operation == ARIMA_OP_ORDER_SEARCH_FIT:
         # A variable tail: one (p, q, k) triple per candidate order.
         var fixed_a = 2 if operation == ARIMA_OP_ORDER_SEARCH else 4

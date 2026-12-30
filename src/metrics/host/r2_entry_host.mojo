@@ -8,21 +8,17 @@ from core.hostptr import f32_ptr, i32_ptr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from metrics.metrics_entry_table import MR_ACCURACY, MR_MAE, MR_R2, MR_R2_WEIGHTED, MR_RMSE, metrics_r2_check_spans
+from metrics.label_pair_admission import metrics_check_rows
 from metrics.host.metrics_oracle import host_accuracy_score_ptr
 from metrics.host.metrics_host_entries_impl import regression_inputs_finite
 from core.regression_sums import host_r2_score, host_regression_error, host_weighted_r2
-
-
-def _rows(n: Int) raises:
-    if n <= 0:
-        raise Error("ValueError: metrics: n must be positive, got " + String(n))
 
 
 def _r2_value(y_addr: Int, yh_addr: Int, n: Int) raises -> Float64:
     """`r2_score`'s host body over plain addresses (a null one is refused before the rows' count)."""
     var y = f32_ptr(y_addr)
     var yh = f32_ptr(yh_addr)
-    _rows(n)
+    metrics_check_rows(n)
     return host_r2_score(y, yh, n)
 
 
@@ -31,7 +27,7 @@ def _r2_weighted_value(y_addr: Int, yh_addr: Int, w_addr: Int, n: Int) raises ->
     var y = f32_ptr(y_addr)
     var yh = f32_ptr(yh_addr)
     var w = f32_ptr(w_addr)
-    _rows(n)
+    metrics_check_rows(n)
     return host_weighted_r2(y, yh, w, n)
 
 
@@ -39,7 +35,7 @@ def _regression_error_value(operation: Int, y_addr: Int, yh_addr: Int, n: Int) r
     """MR_MSE / MR_MAE / MR_RMSE."""
     var y = f32_ptr(y_addr)
     var yh = f32_ptr(yh_addr)
-    _rows(n)
+    metrics_check_rows(n)
     regression_inputs_finite(y, yh, n)
     return host_regression_error(y, yh, n, operation == MR_MAE, operation == MR_RMSE)
 

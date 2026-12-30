@@ -225,17 +225,17 @@ from metrics.checks.fixtures import (
     labels_true_pred,
     u01,
 )
-from metrics.impl.accuracy_score import accuracy_score_py
-from metrics.impl.adjusted_rand_index import adjusted_rand_index
 from metrics.impl.completeness_score import completeness_score
-from metrics.impl.entropy import entropy
-from metrics.impl.homogeneity_score import homogeneity_score
-from metrics.impl.kl_divergence import kl_divergence
-from metrics.impl.mutual_info_score import mutual_info_score
 from metrics.impl.regression_errors import r2_score
 from metrics.impl.silhouette_score_batched_float import silhouette_score
-from metrics.impl.trustworthiness import trustworthiness_score_traced
-from metrics.impl.v_measure import v_measure
+from metrics.impl.stats.detail.adjusted_rand_index import compute_adjusted_rand_index as adjusted_rand_index
+from metrics.impl.stats.detail.entropy import entropy
+from metrics.impl.stats.detail.homogeneity_score import homogeneity_score
+from metrics.impl.stats.detail.kl_divergence import kl_divergence
+from metrics.impl.stats.detail.mutual_info_score import mutual_info_score
+from metrics.impl.stats.detail.scores import accuracy_score as accuracy_score_py
+from metrics.impl.stats.detail.trustworthiness_score import trustworthiness_score_traced
+from metrics.impl.stats.detail.v_measure import v_measure
 
 # ---- ivf -------------------------------------------------------------------
 from ivf.estimator import ivf_flat_build_and_search_host

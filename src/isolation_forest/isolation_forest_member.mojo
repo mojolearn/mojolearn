@@ -106,6 +106,7 @@ from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import MemberHanded, member_handoff_copy, member_x_word
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_refusals import member_not_fitted
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
@@ -918,7 +919,7 @@ def _drop_fold(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) 
 def _query(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
            call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _NAME + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        member_not_fitted(_NAME)
     _whole(call)
     _x(call[].x, "X")
     if call[].x.cols != slot[].n_features:
@@ -1025,7 +1026,7 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     """A view of one fitted block; the slot owns the words until its next
     fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _NAME + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        member_not_fitted(_NAME)
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own(slot)
         return

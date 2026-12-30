@@ -239,7 +239,7 @@ from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 bo
 from core.reg_check_weights import reg_check_weights
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from x_linear.door_run import xl_deviance_run
-from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
+from x_linear.door_run import xl_ridge_target_columns
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
@@ -284,7 +284,7 @@ from x_linear.door_run import xl_logcv_work
 from x_linear.ridge_scoring import (  # RidgeCV's and RidgeClassifierCV's `scoring` (lane w708a)
     XlRidgeScorer, XlScoredSide, XlLooPredictions, ridge_best_mean,
 )
-from x_linear.ridge import ridge_alpha_scored
+from x_linear.ridge import ridge_alpha_scored, ridge_per_target_at
 from x_linear.door_run import (
     ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, LINK_EXP,
     ALGO_ENETCV, ALGO_LOGCV, ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ROWS_LRCV_PROBA, XlClassPrepRequest,
@@ -752,7 +752,8 @@ def _weighted(kind: Int) -> Bool:
     return kind != XL_MEMBER_ARD and not _lars(kind) and kind != XL_MEMBER_LASSO_LARS_IC
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_score_weights
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_score_weights, member_weight_rows
+from glm.linear_refusals import linear_codes_view as _codes_view, linear_index_bounds, linear_rows_bound
 
 
 def _whole(call: _CallP, estimator: String) raises:
@@ -807,9 +808,7 @@ def _targets(call: _CallP, kind: Int, n: Int, estimator: String, mut joined: Lis
         return call[].y.data
     if not _weighted(kind):
         raise Error("TypeError: " + estimator + ".fit() takes no sample_weight")
-    _dense(call[].weights, "sample_weight", estimator)
-    if call[].weights.rows != n or call[].weights.cols != 1:
-        raise Error("ValueError: sample_weight and X have different numbers of rows")
+    member_weight_rows(call[].weights, n, estimator)
     if _there(call):
         var laid = MemberBlockParts()
         laid.words_at(call[].y.data, t_n * n)
@@ -901,6 +900,7 @@ def _fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
         raise Error("ValueError: a " + estimator + " member fits one target column")
     if call[].y.rows != n:
         raise Error("ValueError: X and y have different numbers of rows")
+    linear_index_bounds(estimator, n, d + 1, t_n)
     if _enetcv(kind):
         # its weights ride after the fold ids (`_xl_enetcv_unpack`)
         var words = slot[].params.copy()
@@ -1226,7 +1226,7 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         if per_target:
             # scikit-learn's alpha_ and best_score_ of shape (n_targets,): each target's own first best alpha (the
             # user's value; index 0 when no alpha's factor was trusted and the fit is the float-float one at it)
-            var at = xl_ridge_per_target_at(n, d, grid, t_n, store)
+            var at = ridge_per_target_at(n, d, t_n, grid, store)
             for t in range(t_n):  # small-loop(the targets' choices)
                 chosen_alphas.append(p[5 + max(Int(result[at + t]) - 1, 0)])
                 chosen_scores.append(-Float64(result[at + t_n + t]))
@@ -1739,9 +1739,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
                        and host_all_finite_f32(_F32P(unsafe_from_address=matrix.data), d * d))
     var given = call[].weights.rows > 0
     if given:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, n, estimator)
     var ids = List[Float32](length=max(n, 1), fill=0.0)
     var roles = List[Float32]()
     var spec = MselSplitSpec()
@@ -2817,7 +2815,7 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
     if not _posterior_kind(_kind(slot)):
         member_unsupported(estimator, MEMBER_OP_PREDICT_STD)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _dense(call[].dst, "the standard deviation buffer", estimator)
     var rows = call[].x.rows
     if call[].dst.rows != rows or call[].dst.cols != 1:
@@ -2851,6 +2849,7 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
         # `_predict_into`'s view and width checks, without its decision
         _whole(call, estimator)
         _dense(call[].x, "X", estimator)
+        linear_rows_bound(estimator, rows)
         if call[].x.cols != d:
             raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
                 + " is expecting " + String(d) + " features as input.")
@@ -2869,9 +2868,10 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
             + " is expecting " + String(slot[].features) + " features as input.")
@@ -2942,10 +2942,11 @@ def _glm_score(slot: _SlotP, call: _CallP) raises:
     (`_score` checked it)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var rows = call[].x.rows
+    linear_rows_bound(estimator, rows)
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
             + " is expecting " + String(slot[].features) + " features as input.")
@@ -2955,9 +2956,7 @@ def _glm_score(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: mojolearn score: y_true contains NaN or infinity")
     var weights = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, estimator)
         reg_check_weights(call[].weights.data, rows, "score")
         weights = call[].weights.data
     # MEMBER_X_UNTESTED: X's deferred finite word, as `_predict_into`
@@ -3105,7 +3104,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, owned by the slot until its next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var names = _held_blocks(slot)
     var count = len(names)
     var family = _family_block(slot)
@@ -3493,12 +3492,6 @@ def _import(slot: _SlotP, call: _CallP) raises:
 # ------------------------------------------------------------- classifiers
 
 
-def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) raises:
-    if not view.dense_host(MEMBER_I32) or view.cols != 1 or view.rows != rows:
-        raise Error("TypeError: a " + estimator + " member reads " + what
-            + " as int32 class codes, one per row of X (a dense host view)")
-
-
 def _keep_classes(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes: Int):
     """Hold the fit's [coef (T x d) | intercept (T)] words (the words the
     public coef_ / intercept_ views publish) and build the decision block (T
@@ -3652,6 +3645,7 @@ def _cls_fit(slot: _SlotP, call: _CallP, mut held: List[MemberLeft]) raises:
     if k < 2:
         raise Error("mojolearn " + estimator + ": y has one class")
     var outputs = 1 if k == 2 else k
+    linear_index_bounds(estimator, n, d + 1, outputs)
     if _kind(slot) == XL_MEMBER_LOGISTIC_CV:
         var words = slot[].params.copy()
         slot[].forget()
@@ -3734,9 +3728,7 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
                 + " host float32 words")
         var given_sw = 0
         if call[].weights.rows > 0:
-            _dense(call[].weights, "sample_weight", estimator)
-            if call[].weights.rows != n or call[].weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(call[].weights, n, estimator)
             given_sw = call[].weights.data
         # Unfilled, as the door's `admitted_storage_native` targets: the codes
         # are copied in and the class step writes the n row weights in RUN.
@@ -3757,9 +3749,7 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
         # them (`xl_class_fit_run`).
         var sw = 0
         if call[].weights.rows > 0:
-            _dense(call[].weights, "sample_weight", estimator)
-            if call[].weights.rows != n or call[].weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(call[].weights, n, estimator)
             sw = call[].weights.data
         # Unfilled (as above): the codes copied in, the row weights written by the class step.
         joined = List[Float32](unsafe_uninit_length=max(2 * n, 1))
@@ -3855,9 +3845,7 @@ def _cls_row_weights(call: _CallP, p: List[Float64], cw_at: Int, n: Int, k: Int,
     var there = _there(call)
     var sw = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, n, estimator)
         sw = call[].weights.data
     var given = (call[].flags & MEMBER_CW_GIVEN) != 0
     if mode == MEMBER_CW_NONE and not given:
@@ -4658,9 +4646,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     var nc = Int(p[6])
     var given = call[].weights.rows > 0
     if given:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, n, estimator)
     var roles_at = Int(roles.unsafe_ptr())  # (read only where there are roles)
     var role_count = len(roles)
     var weigh = given or cw_given or balanced or keyed or role_count > 0
@@ -4834,9 +4820,10 @@ def _cls_block(slot: _SlotP) -> Int:
 def _cls_query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
+    linear_rows_bound(estimator, call[].x.rows)
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
             + " is expecting " + String(slot[].features) + " features as input.")
@@ -4927,9 +4914,7 @@ def _cls_score(slot: _SlotP, call: _CallP) raises:
     _codes_view(call[].y, rows, "y", estimator)
     var weighted = call[].weights.rows > 0
     if weighted:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, rows, estimator)
         reg_check_weights(call[].weights.data, rows, "accuracy_score")
     if rows == 0:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
@@ -5052,7 +5037,7 @@ def _logcv_view(slot: _SlotP, call: _CallP, block: Int) -> Bool:
 
 def _cls_export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var logcv = _kind(slot) == XL_MEMBER_LOGISTIC_CV
     var rccv = _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV
     # COEF, INTERCEPT; LogisticRegressionCV also SCALARS and, after a fit, SCORES
@@ -5397,9 +5382,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
         if given.given() and given.rows == x.rows and given.dense_host(given.dtype):
             call[].y_given = member_fold_take_into(given, fold, host_g)
         if weights.rows > 0:
-            _dense(weights, "sample_weight", estimator)
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, estimator)
             call[].weights = member_fold_take_into(weights, fold, host_w)
         call[].row_index = MemberMatrix()
         _op(slot, call, operation)

@@ -114,7 +114,6 @@ checks/native_tests/spectral_rbf.mojo:main-imported:checks.native_tests.spectral
 checks/native_tests/spectral_resident.mojo:main-imported:checks.native_tests.spectral_native  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/spectral_resident.mojo:main-imported:checks.native_tests.spectral_prediction  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/thin7_core_check.mojo:reserved-name:read  # a local named read compiles (box job 0102)
-checks/native_tests/tsvd_lease_state.mojo:main-imported:checks.native_tests.tsvd_contract  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/vdf2_gbdtcat_fold.mojo:main-imported:checks.native_tests.gbdt_public_fits  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 checks/native_tests/vdf_meta4_fold_store.mojo:reserved-name:read  # a local named read compiles (box job 0102)
 checks/native_tests/vdf_scope_trees2b_fold.mojo:main-imported:checks.native_tests.gbdt_public_fits  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these

@@ -31,7 +31,6 @@ matrix resident on the device.
 """
 from std.memory import bitcast
 from std.builtin.sort import sort
-from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_mul64
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.host_parallel import host_parallelize
@@ -85,8 +84,7 @@ from x_decomp.kit import Kit, Mat, OP_ABS, OP_LOGS, OP_MUL, OP_RECIP, OP_SCALE, 
 # the serial loop on both arms) fit 122,670 -> 122,650 (1.000) and 122,770 -> 122,910 (1.001), infer 1.006.
 # PROMOTED on the NVIDIA and AMD columns: DEFAULT ON there since 2026-11-20 (the -D MOJOLEARN_MCD_FAST_LOCKSTEP_OFF
 # build of the serial candidate loop is deleted, see the TOMBSTONE below). The Apple column keeps the serial loop (a round enqueues up to trials x about
-# 60 launches before its wait and was never run on Metal); there the old name MOJOLEARN_MCD_FAST_LOCKSTEP still
-# opts in, for the owed smoke. The words are the same in either order, so the columns agree whichever runs.
+# 60 launches before its wait and was never run on Metal). The words are the same in either order, so the columns agree whichever runs.
 # Not timed: the neighbouring shape and the non-board dataset named above.
 #
 # EVERY WIDTH since lane sp-mcd-wide (2026-11-20; NOT MEASURED, owed row mcd-wide-lockstep): the bound above
@@ -121,14 +119,10 @@ from x_decomp.kit import Kit, Mat, OP_ABS, OP_LOGS, OP_MUL, OP_RECIP, OP_SCALE, 
 # 1.00..1.11. The every-width lockstep is the only NVIDIA / AMD IDENTICAL form.
 # TOMBSTONE: MOJOLEARN_MCD_FAST_LOCKSTEP_OFF (old path, LOSER: 6 cells median 1.43, the serial candidate loop 1.42..1.46 slower; A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MCD_FAST_LOCKSTEP_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
-# The serial loop itself stays: the Apple column (without the opt-in), `fast` and `select_init_best` run it.
-comptime MCD_LOCKSTEP = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    and (not TARGET_HAS_APPLE_GPU or is_defined["MOJOLEARN_MCD_FAST_LOCKSTEP"]())
-)
-#: the lockstep above the one-block bound: NVIDIA and AMD. The Apple opt-in stays at or below the bound (a wide
-#: round enqueues thousands of launches a candidate before its wait; never run on Metal).
-comptime MCD_LOCKSTEP_WIDE = MCD_LOCKSTEP and not TARGET_HAS_APPLE_GPU
+# The serial loop itself stays: the Apple column, `fast` and `select_init_best` run it.
+# TOMBSTONE: MOJOLEARN_MCD_FAST_LOCKSTEP (opt-in arm: the lockstep on the Apple column up to the one-block bound, never run on Metal, no A/B recorded there) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_MCD_FAST_LOCKSTEP.patch; record in docs/TOMBSTONES.md.
+comptime MCD_LOCKSTEP = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not TARGET_HAS_APPLE_GPU
 
 #: `_expansion_decomp._F32_EPS` and the `logs` floor `_slogdet` passes
 comptime _F32_EPS: Float64 = 1.1920928955078125e-07

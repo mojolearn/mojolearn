@@ -1,0 +1,19 @@
+{"source": "audit w1140a (2026-12-30): refusals whose repeated copies the classical cleanup removed, each stated where the live path makes it, and the size refusal only a deleted plan made. By hand; never our output.",
+ "lanes": [
+  {"lane": "identity.w1140a.logistic-size-refused", "old_case": "audit w1140a: src/checks/native_tests/host_logistic_run.mojo test_refusals (dimensions past 32-bit indexing)", "profile": "identity",
+   "note": "LogisticRegression(C=1, fit_intercept=False, max_iter=1) of a sparse X with three stored values and 2^30 columns, in three classes: 3 x 2^30 = 3221225472 coefficients are past the 2147483647 the solver's launches count, so the fit is refused from the two numbers, before a vector is made. The model of identity.w1095.logistic-one-iteration is then fitted and its decision_function judged. By hand, there: w = (2, -1, 2) / 3, so the rows (2, 0, 4), (0, 1, 0), (2, 0, 0), (0, 1, 0) score 4, -1/3, 4/3, -1/3. Fault arm w1140a-linear-size-unnamed: refused in words that do not give the coefficients (an arm that let the fit run would ask for 12 GB), WRONG on both columns.",
+   "expect": {"values": [4.0, -0.3333333, 1.3333333, -0.3333333], "atol": 1e-5},
+   "estimator": "LogisticRegression", "construct": {"C": 1.0, "fit_intercept": false, "max_iter": 1}, "fit": false,
+   "calls": [{"method": "fit", "refusal": "3 x 1073741824 coefficients", "arrays": [{"key": "X", "dtype": "F32", "index": "I32", "csr": {"rows": 3, "cols": 1073741824, "data": [1.0, 2.0, 3.0], "indices": [0, 1, 2], "indptr": [0, 1, 2, 3]}}, {"key": "y", "dtype": "I64", "shape": [3], "data": [0, 1, 2]}]},
+             {"method": "fit", "tamper": true, "arrays": [{"key": "y", "dtype": "I64", "shape": [4], "data": [1, 0, 1, 0]}, {"key": "X", "dtype": "F32", "shape": [4, 3], "data": [2.0, 0.0, 4.0, 0.0, 1.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0, 0.0]}]},
+             {"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [2.0, 0.0, 4.0, 0.0, 1.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0, 0.0]}]}]},
+  {"lane": "identity.w1140a.auto-arima-missing-refused", "old_case": "audit w1140a: the grouped order search's own finite scan (arima/impl/fast_order_search.mojo)", "profile": "identity",
+   "note": "AutoARIMA.search(d=1, p=0, q=0) of a series whose fourth value is missing is refused, and the index is named: d is given, so no stationarity test reads the series before the search does. The series 0, 1 in turn is then searched, fitted and forecast three steps. By hand (identity.cov.forecast_x.auto-arima.forecast): a random walk's forecast is its last value, 1. Fault arm w1140a-auto-arima-missing-taken: the search runs over the missing value, WRONG on both columns.",
+   "expect": [{"values": [1.0, 1.0, 1.0], "atol": 1e-3}],
+   "estimator": "AutoARIMA", "construct": {"endog": [[0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]]}, "fit": false,
+   "calls": [{"make": "AutoARIMA", "as": "$gap", "values": [{"key": "endog", "kind": "array", "tuple": [0.0, 1.0, 0.0, "nan", 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], "cols": 12}]},
+             {"on": "$gap", "method": "search", "refusal": "y contains a non-finite value at index 3", "values": [{"key": "d", "kind": "int", "integer": 1}, {"key": "p", "kind": "int", "integer": 0}, {"key": "q", "kind": "int", "integer": 0}]},
+             {"method": "search", "keywords": {"d": 1, "p": [0], "q": [0], "fit_intercept": [0], "ic": "aic"}},
+             {"method": "fit"},
+             {"method": "forecast", "digest": true, "values": [{"key": "nsteps", "kind": "int", "integer": 3}]}]}
+ ]}

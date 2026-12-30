@@ -32,11 +32,12 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, assert_same_words
 from checks.native_tests.bm_rest_boost_fits import dart_host_entry, DartSpec, dart_fit, dart_raw
 from checks.native_tests.mf_ada_fits import AdaSpec, ada_fit, ada_predict_codes, ada_predict_values
+from core.entry_table import entry_ref_call
 from xtrees.trees_boost_run import _sub_seed
 from xtrees.dart_abi import XD_OP_COUNT, XD_CAP_ROUND, XD_CAP_RESIDENT, XD_STEP, XD_ADD
 from xtrees.dart_host import DART_HOST
 from xtrees.dart_calls import (
-    xd_dart, xd_caps, xd_open, xd_close, xd_predict, xd_forest_prepare, xd_forest_predict, xd_forest_release,
+    xd_caps, xd_open, xd_close, xd_predict, xd_forest_prepare, xd_forest_predict, xd_forest_release,
 )
 
 comptime TREES_DART_CASES = 6
@@ -49,7 +50,7 @@ def _refuses(problem: Error, text: String) raises:
 def unknown_operation() raises:
     try:
         var none = List[Int]()
-        _ = xd_dart(dart_host_entry(), XD_OP_COUNT, none, none, List[Float64]())
+        _ = entry_ref_call(dart_host_entry(), XD_OP_COUNT, none, none, List[Float64]())
         raise Error("an unknown operation did not refuse")
     except problem:
         _refuses(problem, "unknown operation")
@@ -123,7 +124,7 @@ def run_case(unit: Int) raises:
         var ints: List[Int] = [0, 0]
         var floats: List[Float64] = [0.0, 0.0]
         try:
-            _ = xd_dart(dart, XD_STEP, addrs, ints, floats)
+            _ = entry_ref_call(dart, XD_STEP, addrs, ints, floats)
             raise Error("a short dart step did not refuse")
         except problem:
             if DART_HOST:
@@ -137,7 +138,7 @@ def run_case(unit: Int) raises:
         var ints: List[Int] = [0]
         var floats: List[Float64] = [0.0]
         try:
-            _ = xd_dart(dart, XD_ADD, addrs, ints, floats)
+            _ = entry_ref_call(dart, XD_ADD, addrs, ints, floats)
             raise Error("a short dart add did not refuse")
         except problem:
             if DART_HOST:

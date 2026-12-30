@@ -97,7 +97,6 @@ def _head_u64(ctx: DeviceContext, d: DeviceBuffer[DType.uint64], k: Int) raises 
 def samme_sums_kernel(
     w: MutPointer[UInt64, MutAnyOrigin], pred: MutPointer[Int32, MutAnyOrigin], y: MutPointer[Int32, MutAnyOrigin],
     n: Int64, m: Int64, p: MutPointer[UInt64, MutAnyOrigin],
-    wrong: MutPointer[UInt8, MutAnyOrigin],
 ):
     """One thread per chunk: p[2c] = the misclassified weight, p[2c + 1] =
     the weight, each from +0.0 in row order (ops.samme_step's chunk loop)."""
@@ -117,18 +116,9 @@ def samme_sums_kernel(
         c += stride
 
 
-def samme_sums_kernel_reference(
-    w: MutPointer[UInt64, MutAnyOrigin], pred: MutPointer[Int32, MutAnyOrigin], y: MutPointer[Int32, MutAnyOrigin],
-    n: Int64, m: Int64, p: MutPointer[UInt64, MutAnyOrigin],
-):
-    """Incumbent launch, no candidate cache allocation or launch argument."""
-    samme_sums_kernel(w, pred, y, n, m, p, p.unsafe_bitcast[UInt8]())
-
-
 def samme_update_kernel(
     w: MutPointer[UInt64, MutAnyOrigin], pred: MutPointer[Int32, MutAnyOrigin], y: MutPointer[Int32, MutAnyOrigin],
     n: Int64, m: Int64, boost: UInt64, q: MutPointer[UInt64, MutAnyOrigin],
-    wrong: MutPointer[UInt8, MutAnyOrigin],
 ):
     """One thread per chunk: a misclassified positive weight times `boost`,
     then the chunk's new sum from +0.0 in row order."""
@@ -145,14 +135,6 @@ def samme_update_kernel(
             run = sf64_add(run, wi)
         q.unsafe_store(c, run)
         c += stride
-
-
-def samme_update_kernel_reference(
-    w: MutPointer[UInt64, MutAnyOrigin], pred: MutPointer[Int32, MutAnyOrigin], y: MutPointer[Int32, MutAnyOrigin],
-    n: Int64, m: Int64, boost: UInt64, q: MutPointer[UInt64, MutAnyOrigin],
-):
-    """Incumbent launch, no candidate cache allocation or launch argument."""
-    samme_update_kernel(w, pred, y, n, m, boost, q, q.unsafe_bitcast[UInt8]())
 
 
 def samme_step_device(
@@ -193,7 +175,7 @@ def samme_step_on(
     var py = _dp(d_y)
     var m = fold_chunks(n)
     var d_s = ctx.enqueue_create_buffer[DType.uint64](2 * m)
-    ctx.enqueue_function[samme_sums_kernel_reference](
+    ctx.enqueue_function[samme_sums_kernel](
         pw, pp, py, Int64(n), Int64(m), _dp(d_s),
         grid_dim=_blocks(m), block_dim=OPS_TPB,
     )
@@ -219,7 +201,7 @@ def samme_step_on(
                 # DEVIATION 5603: the pinned exp (a host scalar).
                 var boost = identical_exp64(alpha)
                 var d_q = ctx.enqueue_create_buffer[DType.uint64](m)
-                ctx.enqueue_function[samme_update_kernel_reference](
+                ctx.enqueue_function[samme_update_kernel](
                     pw, pp, py, Int64(n), Int64(m), _w(boost),
                     _dp(d_q), grid_dim=_blocks(m), block_dim=OPS_TPB,
                 )
@@ -288,7 +270,6 @@ def max_tree_pass_kernel(p: MutPointer[UInt64, MutAnyOrigin], m: Int64, s: Int64
 def r2_err_kernel(
     w: MutPointer[UInt64, MutAnyOrigin], pred: MutPointer[Float32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin],
     n: Int64, m: Int64, emax: UInt64, loss: Int64, p: MutPointer[UInt64, MutAnyOrigin],
-    errors: MutPointer[UInt64, MutAnyOrigin],
 ):
     """One thread per chunk: sum of w * e over positive weights, from +0.0
     in row order (ops.r2_step's first chunk loop)."""
@@ -305,19 +286,10 @@ def r2_err_kernel(
         c += stride
 
 
-def r2_err_kernel_reference(
-    w: MutPointer[UInt64, MutAnyOrigin], pred: MutPointer[Float32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin],
-    n: Int64, m: Int64, emax: UInt64, loss: Int64, p: MutPointer[UInt64, MutAnyOrigin],
-):
-    """Incumbent launch, no candidate cache allocation or launch argument."""
-    r2_err_kernel(w, pred, y, n, m, emax, loss, p, p)
-
-
 def r2_update_kernel(
     w: MutPointer[UInt64, MutAnyOrigin], pred: MutPointer[Float32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin],
     n: Int64, m: Int64, emax: UInt64, loss: Int64, lr: UInt64, lb: UInt64, update: Int64,
     q: MutPointer[UInt64, MutAnyOrigin],
-    errors: MutPointer[UInt64, MutAnyOrigin],
 ):
     """One thread per chunk: w *= exp(((1 - e) lr) log(beta)) for positive
     weights (unless the last step), then the chunk's sum from +0.0."""
@@ -335,15 +307,6 @@ def r2_update_kernel(
             run = sf64_add(run, wi)
         q.unsafe_store(c, run)
         c += stride
-
-
-def r2_update_kernel_reference(
-    w: MutPointer[UInt64, MutAnyOrigin], pred: MutPointer[Float32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin],
-    n: Int64, m: Int64, emax: UInt64, loss: Int64, lr: UInt64, lb: UInt64, update: Int64,
-    q: MutPointer[UInt64, MutAnyOrigin],
-):
-    """Incumbent launch, no candidate cache allocation or launch argument."""
-    r2_update_kernel(w, pred, y, n, m, emax, loss, lr, lb, update, q, q)
 
 
 def r2_step_device(
@@ -394,7 +357,7 @@ def r2_step_on(
         )
         s *= 2
     var emax = _head_u64(ctx, d_s, 1)[0]
-    ctx.enqueue_function[r2_err_kernel_reference](
+    ctx.enqueue_function[r2_err_kernel](
         pw, pp, py, Int64(n), Int64(m), emax, Int64(loss),
         _dp(d_s), grid_dim=_blocks(m), block_dim=OPS_TPB,
     )
@@ -413,7 +376,7 @@ def r2_step_on(
         var beta = err / (1.0 - err)
         var alpha = identical_mul64(learning_rate, identical_log64(1.0 / beta))
         var lb = identical_log64(beta)
-        ctx.enqueue_function[r2_update_kernel_reference](
+        ctx.enqueue_function[r2_update_kernel](
             pw, pp, py, Int64(n), Int64(m), emax, Int64(loss),
             _w(learning_rate), _w(lb), Int64(0 if last else 1), _dp(d_s),
             grid_dim=_blocks(m), block_dim=OPS_TPB,

@@ -1581,21 +1581,17 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
 # previous tree's value where a fresh allocation showed whatever the driver
 # left.
 #
-# The row: on by default on the NVIDIA column, where it was measured;
-# `-D MOJOLEARN_3041_ORACLE_POOL=1` opts another column in and
-# `-D MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE=1` is the kill switch and the BEFORE
-# arm. The caller decides (`oracle_scratch_pooled_for`); with no scratch passed
+# The row: on on the NVIDIA column and in fast on Apple, where it was measured.
+# The caller decides (`oracle_scratch_pooled_for`); with no scratch passed
 # this function allocates exactly as before.
+# TOMBSTONE: MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE (old path of the measured columns: 1,476 device allocations a fit) and MOJOLEARN_3041_ORACLE_POOL (opt-in for another column, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE.patch; record in docs/TOMBSTONES.md.
 # The fault arm: gbdt/sabotage/w1084b_oracle_pool_row_moved.patch.
 # ================================================================================================
 
 
 def oracle_scratch_pooled_for[column: Int]() -> Bool:
     """SCHEDULING row (DEVIATION 3041)."""
-    comptime if is_defined["MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE"]():
-        return False
-    comptime if is_defined["MOJOLEARN_3041_ORACLE_POOL"]():
-        return True
     # Apple FAST: M4 taxi 1M symmetric 0.940 (6 rounds each, hash
     # fd9c4c8144c2ea4e both arms); with 2030, Istella-S 0.968, taxi 0.960.
     return column == COLUMN_NVIDIA or (
@@ -1653,17 +1649,9 @@ def _oracle_multi_host_len(multi_planes: Int, bin_count: Int) -> Int:
     return multi_planes * bin_count
 
 
-#: the widest class count batched under `-D
-#: MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH`: `d_multi_der` is `K (K + 1) / 2`
-#: planes of `n_rows` floats under the batch (36 at 8), the row loop above
-#: that. Removed as benchmark-tuned on 2026-10-04 (it admitted the board's
-#: small class counts; no kernel needs it: the all-rows kernel loops the
-#: triangle and the partition reduce loops planes), replacement UNMEASURED.
-comptime MULTICLASS_HESSIAN_BATCH_MAX_CLASSES = 8
-comptime LEGACY_NARROW_MC_HESS_BATCH = is_defined[
-    "MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH"
-]()
-#: The general rule: batch while the triangle scratch (K (K + 1) / 2 planes
+# TOMBSTONE: MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH (old path: at most 8 classes batched, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH.patch; record in docs/TOMBSTONES.md.
+#: The batch's rule: batch while the triangle scratch (K (K + 1) / 2 planes
 #: of `n_rows` float32) fits a fixed 1 GiB device-memory budget; above it the
 #: row loop serves with K planes. The batch does the same arithmetic as the
 #: row loop (one launch instead of K); only its memory grows with K^2.
@@ -1673,8 +1661,6 @@ comptime MULTICLASS_HESSIAN_BATCH_MAX_BYTES = 1 << 30
 
 def _mc_hess_batch_takes(single_bin_dim: Int, n_rows: Int) -> Bool:
     """Whether the batched Hessian takes a MultiClass oracle this wide."""
-    comptime if LEGACY_NARROW_MC_HESS_BATCH:
-        return single_bin_dim <= MULTICLASS_HESSIAN_BATCH_MAX_CLASSES
     var tri = single_bin_dim * (single_bin_dim + 1) // 2
     return tri * max(n_rows, 1) * 4 <= MULTICLASS_HESSIAN_BATCH_MAX_BYTES
 

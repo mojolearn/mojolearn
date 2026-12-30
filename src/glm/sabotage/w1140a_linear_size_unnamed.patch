@@ -1,0 +1,8 @@
+diff --git a/glm/linear_refusals.mojo b/glm/linear_refusals.mojo
+--- a/glm/linear_refusals.mojo
++++ b/glm/linear_refusals.mojo
+@@ -35,3 +35,3 @@
+     if outputs > 0 and width > LINEAR_INDEX_MOST // outputs:
+-        raise Error("ValueError: " + estimator + ": " + String(outputs) + " x " + String(width) + " coefficients (one a "
++        raise Error("ValueError: " + estimator + ": coefficients (one a "  # SABOTAGE w1140a-linear-size-unnamed
+             + "feature and the intercept, for each output) are more than the 2147483647 a linear model indexes")

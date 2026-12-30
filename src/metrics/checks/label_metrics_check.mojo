@@ -71,14 +71,14 @@ from metrics.checks.fixtures import (
     labels_true_pred,
     plant_singleton,
 )
-from metrics.impl.accuracy_score import accuracy_score_py
-from metrics.impl.adjusted_rand_index import adjusted_rand_index
 from metrics.impl.completeness_score import completeness_score
-from metrics.impl.entropy import entropy
-from metrics.impl.homogeneity_score import homogeneity_score
-from metrics.impl.mutual_info_score import mutual_info_score
-from metrics.impl.rand_index import rand_index
-from metrics.impl.v_measure import v_measure
+from metrics.impl.stats.detail.adjusted_rand_index import compute_adjusted_rand_index as adjusted_rand_index
+from metrics.impl.stats.detail.entropy import entropy
+from metrics.impl.stats.detail.homogeneity_score import homogeneity_score
+from metrics.impl.stats.detail.mutual_info_score import mutual_info_score
+from metrics.impl.stats.detail.rand_index import compute_rand_index as rand_index
+from metrics.impl.stats.detail.scores import accuracy_score as accuracy_score_py
+from metrics.impl.stats.detail.v_measure import v_measure
 from metrics.impl.stats.detail.contingency_matrix import (
     CMAT_SMEM_MAX_DIM,
     contingency_matrix,

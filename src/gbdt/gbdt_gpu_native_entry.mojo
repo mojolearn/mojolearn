@@ -103,22 +103,14 @@ def _gbdt_locked_insert(var entry: ResidentGbdtModel) raises -> Int:
     return _gbdt_locked_insert_run(word, entry^)
 
 
-def gbdt_fit_native(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitOutcome:
-    """Fit a gradient-boosted ensemble: `gbdt_fit_native_run`
-    (gbdt/mojolearn_gbdt_run.mojo, which documents the slots). GIL-free:
-    the image's entry (`gbdt_gpu_entry_v1`) or the Python entry
-    releases it around the whole typed call; a member's worker holds none."""
-    return gbdt_fit_native_run(row_major, params)
-
-
 def gbdt_fit_rowmajor_native(args: GbdtFitArgs) raises -> GbdtFitOutcome:
-    """The row-major fit's own refusal, then `gbdt_fit_native`."""
+    """The row-major fit's own refusal, then `gbdt_fit_native_run`."""
     if args.i(3) != 0:
         raise Error(
             "gbdt_fit_rowmajor takes raw float columns only; pass categorical"
             " or one-hot features through gbdt_fit"
         )
-    return gbdt_fit_native(True, args)
+    return gbdt_fit_native_run(True, args)
 
 
 def gbdt_predict_native(text: String, x_address: Int, n_rows: Int, out_address: Int) raises -> Int:
@@ -268,7 +260,7 @@ struct _GbdtGpuImage(GbdtImage):
             comptime if GBDT_QUANT_DEVICE:
                 return gbdt_fit_rowmajor_native(args)
             raise Error("AttributeError: mojolearn: this gbdt binding has no gbdt_fit_rowmajor")
-        return gbdt_fit_native(False, args)
+        return gbdt_fit_native_run(False, args)
 
     @staticmethod
     def row_major() -> Bool:

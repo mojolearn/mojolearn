@@ -390,7 +390,7 @@ def _option_seed(call: _CallP, k: Int) -> Int:
     return Int(bitcast[DType.int64]((high << 32) | low))
 
 
-from core.member_refusals import member_whole_views as _whole
+from core.member_refusals import member_not_fitted, member_whole_views as _whole
 
 
 def _dense_in(view: MemberMatrix, what: String, estimator: String) raises:
@@ -1849,7 +1849,7 @@ def _unfitted_attribute(kind: Int, block: Int) raises:
             + " (the component), made by fit(); the setting " + name + " is read with mojolearn_estimator_get_param")
     if name.byte_length() > 0:
         raise Error(_no_attribute(_class(kind), name))
-    raise Error("NotFittedError: This " + _class(kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+    member_not_fitted(_class(kind))
 
 
 def _export(slot: _SlotP, call: _CallP) raises:
@@ -1857,7 +1857,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     never borrows a fit buffer, so MEMBER_EXPORT_OWN has nothing to copy."""
     if (call[].flags & MEMBER_EXPORT_OWN) != 0 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         if not slot[].fitted:
-            raise Error("NotFittedError: This " + _class(slot[].kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+            member_not_fitted(_class(slot[].kind))
         return
     var block = call[].block
     var kind = slot[].kind
@@ -1874,7 +1874,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         if block == MEMBER_BLOCK_SCALARS or (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
             # the fitted shape's reading and the by-index walk (not a public attribute)
-            raise Error("NotFittedError: This " + _class(kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+            member_not_fitted(_class(kind))
         _unfitted_attribute(kind, block)
     var b = slot[].batch
     var n = slot[].n

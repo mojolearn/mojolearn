@@ -134,7 +134,6 @@ the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 
 from gbdt.options.catboost_options import infinite_score_message
 from std.math import exp, floor, fma, isfinite, log, log2, sqrt
 from std.memory import bitcast
-from std.sys.compile import is_defined
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.host_halving import host_halving_fold
 from core.host_parallel import (
@@ -274,6 +273,7 @@ from gbdt.host.gbdt_oracle_eval import (
     gbdt_eval_detector,
     gbdt_eval_shrink_point,
     gbdt_eval_test_bins,
+    gbdt_host_train_shape,
 )
 from gbdt.gpu_data.grid_policy import (
     POLICY_BINARY,
@@ -293,10 +293,8 @@ comptime GBDT_BOOT_SEEDS = 65536
 
 #: `ftz` flushes only under IDENTICAL (`checks/numerics.mojo`); `_ftz_lanes` follows it.
 comptime GBDT_HOST_FTZ_ON = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-comptime GBDT_HOST_BINARIZE_LINEAR = is_defined[
-    "MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR"
-]()
-"""A/B receipt only: restore the pre-optimization linear border scan."""
+# TOMBSTONE: MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR (old path: the linear border scan of the CPU column, no A/B recorded; the CPU is never raced) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR.patch; record in docs/TOMBSTONES.md.
 
 #: `MSE_BLOCK_SIZE` (`pointwise_targets.mojo:143`), the target kernel's block.
 comptime GBDT_MSE_BLOCK = 256
@@ -1213,21 +1211,15 @@ def _binarize_columns(
                 # ceil(log2(nb)) comparisons.  Keep the comparison written
                 # as `border < v` so signed zero and equality retain the
                 # exact `v > border` semantics above.
-                var index = UInt32(0)
-                comptime if GBDT_HOST_BINARIZE_LINEAR:
-                    for b in range(nb):
-                        if v > borders[unsafe_offset=b]:
-                            index += 1
-                else:
-                    var lo = 0
-                    var hi = nb
-                    while lo < hi:
-                        var mid = lo + (hi - lo) // 2
-                        if borders[unsafe_offset=mid] < v:
-                            lo = mid + 1
-                        else:
-                            hi = mid
-                    index = UInt32(lo)
+                var lo = 0
+                var hi = nb
+                while lo < hi:
+                    var mid = lo + (hi - lo) // 2
+                    if borders[unsafe_offset=mid] < v:
+                        lo = mid + 1
+                    else:
+                        hi = mid
+                var index = UInt32(lo)
                 c_p[unsafe_offset=base + r] = c_p[unsafe_offset=base + r] | ((index & mask) << shift)
 
     host_parallelize(rows, units)
@@ -4360,12 +4352,7 @@ def gbdt_host_fit_eval(
     1990-2002`, borders `code + 0.5` below the largest code, folds `maxc + 1`
     or 0, AsIs), the layout carries the flag, the scan skips them and the
     split is an equality, as the device fit does."""
-    if n_rows < 1 or n_features < 1:
-        raise Error("train requires at least one row and one feature")
-    if len(x_colmajor) != n_rows * n_features:
-        raise Error("x_colmajor size mismatch")
-    if len(y) != n_rows:
-        raise Error("y size mismatch")
+    gbdt_host_train_shape(n_rows, n_features, len(x_colmajor), len(y))
     if params.max_depth < 0:
         raise Error("max_depth must not be negative")
 
@@ -4386,11 +4373,7 @@ def gbdt_host_fit_eval(
     # same `layout`, so the same feature offsets apply and every split
     # scores against the bins it was grown on.
     var has_test = eval.n_rows > 0
-    if has_test:
-        if len(eval.x_colmajor) != eval.n_rows * n_features:
-            raise Error("eval_set x_colmajor size mismatch")
-        if len(eval.y) != eval.n_rows:
-            raise Error("eval_set y size mismatch")
+    eval.check_shape(n_features)
     var test_cindex = List[UInt32]()
     if has_test:
         test_cindex = _binarize_columns(

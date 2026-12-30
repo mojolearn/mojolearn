@@ -184,7 +184,8 @@ def _capabilities() -> Int:
         | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_CAN_NOTICES | MEMBER_GIL_FREE)
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_weight_rows, member_whole_views as _whole
+from glm.linear_refusals import linear_index_bounds, linear_rows_bound
 
 
 #: warm_start (lane w659): the FIT option word 0 (core/schema/cd.json "pack": {"fit_option": 0}), read once per fit by
@@ -210,11 +211,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("mojolearn ElasticNet currently requires one target")
     if call[].y.rows != n:
         raise Error("mojolearn ElasticNet X and y lengths differ")
+    linear_index_bounds(estimator, n, d + 1, 1)
     var sw = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        member_weight_rows(call[].weights, n, estimator)
         sw = call[].weights.data
     var p = slot[].params.copy()
     # warm_start (lane w659; scikit-learn 1.9.1 ElasticNet.fit: "reuse the solution of the previous call to fit as
@@ -286,13 +286,14 @@ def _f_order(src: Int, dst: Int, rows: Int, cols: Int):
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(estimator)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var rows = call[].x.rows
     var cols = call[].x.cols
     if cols != slot[].features:
         raise Error("mojolearn ElasticNet feature count differs from fit")
+    linear_rows_bound(estimator, rows)
     if rows == 0:
         return
     var design = call[].x.data
@@ -330,7 +331,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
 
 def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        _not_fitted(_name(slot))
     var block = call[].block
     var count = 3 if len(slot[].gap) == 1 else 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -492,9 +493,7 @@ def _fold_op(slot: _SlotP, call: _CallP, operation: Int) raises:
                 member_fold_column_open(call, fold, y, call[].y_pin, call[].y_pin_kept, dev_y, "y", estimator)
                 call[].y = MemberMatrix(dev_y.word(), fold.rows, y.cols)
         if weights.rows > 0 and operation == MEMBER_OP_FIT:
-            _dense(weights, "sample_weight", estimator)
-            if weights.rows != x.rows or weights.cols != 1:
-                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            member_weight_rows(weights, x.rows, estimator)
             member_fold_column_open(call, fold, weights, call[].weights_pin, call[].weights_pin_kept, dev_w,
                                     "sample_weight", estimator)
             call[].weights = MemberMatrix(dev_w.word(), fold.rows, 1)

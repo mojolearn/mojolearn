@@ -329,11 +329,7 @@ def gbdt_pointwise_host_fit[
         raise Error("max_depth must not be negative")
     var has_test = eval.has_test()
     var n_eval = eval.n_rows
-    if has_test:
-        if len(eval.x_colmajor) != n_eval * n_features:
-            raise Error("eval_set x_colmajor size mismatch")
-        if len(eval.y) != n_eval:
-            raise Error("eval_set y size mismatch")
+    eval.check_shape(n_features)
 
     # ---- the columns: the grid, the binarize, the eval rows ----
     # (`train`: numeric and one-hot columns over one index; CTR columns

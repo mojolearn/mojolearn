@@ -53,7 +53,7 @@ from gbdt.host.gbdt_oracle_depthwise import (
     _non_symmetric_bins,
     _ns_partition,
 )
-from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_eval_add_tree, gbdt_eval_detector
+from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_eval_add_tree, gbdt_eval_detector, gbdt_host_train_shape
 from gbdt.metrics.sample_quantile import calc_sample_quantile
 from gbdt.host.stage_score_host import stage_score_host  # (lane w1068) a scorer in place of the loss
 from gbdt.stage_scorer import StageScorer, stage_scorer_route
@@ -230,12 +230,7 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     `options.drawn_rows`, the caller's one test a fit, as the device driver's; `scored` `options.scored()`, the same."""
     if options.drawn_rows != count_drawn or options.scored() != scored:
         raise Error("the stage driver counts the drawn rows, and scores, in instantiations of their own")
-    if n_rows < 1 or n_features < 1:
-        raise Error("train requires at least one row and one feature")
-    if len(x_colmajor) != n_rows * n_features:
-        raise Error("x_colmajor size mismatch")
-    if len(y) != n_rows:
-        raise Error("y size mismatch")
+    gbdt_host_train_shape(n_rows, n_features, len(x_colmajor), len(y))
     if len(weights) > 0 and len(weights) != n_rows:
         raise Error("weights size mismatch")
     var bootstrap_on = params.loss.bootstrap_kind >= 0

@@ -45,7 +45,7 @@ from metrics.host.metrics_oracle import (
 from metrics.host.classification_oracle import host_rand_score, host_kl_divergence, host_trustworthiness
 from metrics.host.metrics_host_entries_impl import binary_ranking_checked
 from metrics.host.metrics_oracle import host_entropy_ptr
-from metrics.label_pair_admission import metrics_check_float_pair
+from metrics.label_pair_admission import metrics_check_float_pair, metrics_check_rows
 from metrics.label_pair_admission import metrics_check_pair as _check_pair, metrics_check_range as _check_range
 from metrics.mojolearn_metrics_host_run import homogeneity_completeness_v_measure_run, silhouette_run, precision_recall_curve_run
 
@@ -72,8 +72,7 @@ def metrics_cluster_host_run(operation: Int, yt_addr: Int, yp_addr: Int, n: Int,
         dst[unsafe_offset=0] = host_adjusted_rand_score(yt, yp, n)
         return 1
     if operation == CLUSTER_OP_MUTUAL_INFO:
-        if n <= 0:
-            raise Error("ValueError: metrics: n must be positive, got " + String(n))
+        metrics_check_rows(n)
         _check_range(lower, upper)
         dst[unsafe_offset=0] = host_mutual_info_ptr(i32_ptr(yt_addr), i32_ptr(yp_addr), n, lower, upper)
         return 1

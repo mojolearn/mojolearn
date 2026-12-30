@@ -376,7 +376,7 @@ def _takes_multioutput(metric: String) -> Bool:
 
 
 # (lane doors-meta P2: `_owed`, the "not served through the C library yet" refusal, is gone: every option the deleted
-# door read is read above, and a keyword it did not read is refused in its own words, `_unserved`)
+# door read is read above, and a keyword it did not read is refused in its own words, `msel_scorer_unserved`)
 
 
 def _no_row(metric: String) -> Error:
@@ -385,17 +385,12 @@ def _no_row(metric: String) -> Error:
         + "native scorer row computes that metric; use one of get_scorer_names()")
 
 
-def _unserved(metric: String, key: String) -> Error:
+def msel_scorer_unserved(metric: String, key: String) -> Error:
     """The deleted door's words for a keyword no typed word of the metric's row carries (door :3970-3972: a make_scorer
     no table row matched reached the metric rows, whose `_metric_row_kwarg` did not take the keyword)."""
     return Error("NotImplementedError: mojolearn: make_scorer(" + metric + ", " + key + "=...) is not served natively by "
         + "a search: no native scorer row reads that option; use a scoring name, or make_scorer(" + metric
         + ") without it")
-
-
-def msel_scorer_unserved(metric: String, key: String) -> Error:
-    """`_unserved` for a caller that judges a keyword itself (`msel_scorer_spec_resolve`'s `reads_labels`)."""
-    return _unserved(metric, key)
 
 
 def msel_scorer_weights_into(given: SchemaValue, mut sels: List[Int32], mut opts: MselScorerOptions):
@@ -484,7 +479,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
     Lane doors-meta (P2, D9): a value the deleted door refused PER SCORE (`_refuse`) is `out.refusal`, never raised
     here; a response other than the row's is resolved by the admission (`resp_mode`); a pos_label other than 1 on a
     row that reads one is `out.pos`; zero_division NaN on precision, recall and the F scores; average=None and 'samples'; a keyword no typed word
-    carries is refused in the deleted door's own words (`_unserved`).
+    carries is refused in the deleted door's own words (`msel_scorer_unserved`).
     `reads_labels`: the caller reads `labels` itself (`out.labels`); without it the keyword is refused as those are."""
     var out = MselScorerResolved()
     out.responses = _responses(spec)
@@ -527,7 +522,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
             if v.kind == SCHEMA_VALUE_TEXT:
                 multi = v.text.copy()
             elif spec.metric != "roc_auc_score":
-                raise _unserved(spec.metric, key)
+                raise msel_scorer_unserved(spec.metric, key)
         elif key == "normalize":
             if spec.metric == "top_k_accuracy_score":
                 normalize = 1 if _truth(v) else 0  # top_k's door reads its truth (`mx_truthy`, door :3844)
@@ -550,7 +545,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
                 zd_nan = True  # NaN: precision, recall and the F scores take it (lane w1073; it was fbeta's alone); judged below
                 continue
             if zv != 0.0 and zv != 1.0:
-                raise _unserved(spec.metric, key)  # the door's metric rows read no other value (door :3898, :3970)
+                raise msel_scorer_unserved(spec.metric, key)  # the door's metric rows read no other value (door :3898, :3970)
             out.opts.zd = Int(zv)
         elif key == "beta":
             if spec.metric == "v_measure_score":
@@ -637,7 +632,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
             # `_metric_row_kwarg` :3504-3527): None the default, the allowed strings ('variance_weighted' only for r2 /
             # explained variance), custom weights refused. Was refused here as owed. Once per admission
             if not _takes_multioutput(spec.metric):
-                raise _unserved(spec.metric, key)
+                raise msel_scorer_unserved(spec.metric, key)
             if v.kind == SCHEMA_VALUE_NONE:
                 continue
             var variance = spec.metric == "r2_score" or spec.metric == "explained_variance_score"
@@ -690,7 +685,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
             else:
                 _refuse(out, "TypeError: Expected sequence or array-like, got <class '" + schema_text_type(v) + "'>")
         else:
-            raise _unserved(spec.metric, key)
+            raise msel_scorer_unserved(spec.metric, key)
     # each option only on the metric that reads it (the row refuses any other in RuntimeError words)
     if ff >= 0:
         if spec.metric != "r2_score" and spec.metric != "explained_variance_score":
@@ -724,7 +719,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
             base = String("f1")
             out.opts.beta = beta
         elif beta >= 0.0:
-            raise _unserved(m, "beta")
+            raise msel_scorer_unserved(m, "beta")
         if zd_nan:
             if m == "jaccard_score":
                 # (scikit-learn's jaccard_score alone takes no NaN)
@@ -745,7 +740,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
             name = base + "_macro"
             out.opts.samples = True  # refused per score in the door's words (door :3858-3860)
         else:
-            raise _unserved(m, "average")
+            raise msel_scorer_unserved(m, "average")
     elif m == "roc_auc_score":
         dual_metric = True
         var dual = _dual_response(spec)
@@ -854,27 +849,27 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
         out.decision = -1
         out.resp_mode = 1
     if average_none and not out.avg_none and m != "roc_auc_score":
-        raise _unserved(m, "average")
+        raise msel_scorer_unserved(m, "average")
     if average == "\x00":
-        raise _unserved(m, "average")
+        raise msel_scorer_unserved(m, "average")
     if (average.byte_length() > 0 and m != "precision_score" and m != "recall_score" and m != "f1_score"
             and m != "jaccard_score" and m != "fbeta_score" and m != "roc_auc_score"):
-        raise _unserved(m, "average")
+        raise msel_scorer_unserved(m, "average")
     if multi.byte_length() > 0 and m != "roc_auc_score":
-        raise _unserved(m, "multi_class")
+        raise msel_scorer_unserved(m, "multi_class")
     if out.opts.k > 0 and m != "top_k_accuracy_score" and m != "ndcg_score" and m != "dcg_score":
-        raise _unserved(m, "k")
+        raise msel_scorer_unserved(m, "k")
     if normalize >= 0 and m != "accuracy_score" and m != "zero_one_loss" and m != "log_loss" and (
             m != "top_k_accuracy_score"):
-        raise _unserved(m, "normalize")
+        raise msel_scorer_unserved(m, "normalize")
     if (out.opts.zd >= 0 or zd_nan) and not (m == "precision_score" or m == "recall_score" or m == "f1_score"
                                              or m == "jaccard_score" or m == "fbeta_score"):
-        raise _unserved(m, "zero_division")
+        raise msel_scorer_unserved(m, "zero_division")
     # lane verify-in-core U3: alpha and power belong to the metrics that take them (one of each at most)
     if has_alpha and (has_power or (m != "mean_pinball_loss" and m != "d2_pinball_score")):
-        raise _unserved(m, "alpha")
+        raise msel_scorer_unserved(m, "alpha")
     if has_power and m != "mean_tweedie_deviance" and m != "d2_tweedie_score":
-        raise _unserved(m, "power")
+        raise msel_scorer_unserved(m, "power")
     var code = msel_scorer_code(name, True)
     if code < 0:
         code = msel_scorer_code(name, False)
@@ -905,7 +900,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
                   or m == "jaccard_score"):
                 out.ignored = scorer_ignored_words(m, spec.keys, spec.values)  # (an averaged one: scikit-learn warns)
             elif pv.kind != SCHEMA_VALUE_NONE:
-                raise _unserved(m, "pos_label")
+                raise msel_scorer_unserved(m, "pos_label")
     # the row's sign is its get_scorer sign (+1 for a metric row); a make_scorer whose sign differs flips it
     # (member_ensemble_boundary_door.mojo:3906-3907, :4000-4001)
     out.opts.flip = Int(row.sign) != spec.sign

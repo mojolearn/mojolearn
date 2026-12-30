@@ -104,20 +104,6 @@ def gbdt_host_native_feature_freq_fit(
     )
 
 
-def gbdt_host_native_ordered_fit(
-    x_address: Int, y_address: Int, weights_address: Int, permutation_address: Int, n_rows: Int, n_features: Int,
-    n_weights: Int, n_permutation: Int, n_estimators: Int, max_depth: Int, border_count: Int,
-    learning_rate: Float32, l2_leaf_reg: Float32,
-) raises -> String:
-    """XG_ORDERED_FIT: the model text back (bindings/_mojolearn_gbdt_host.mojo `gbdt_fit_ordered_rmse_native`,
-    the same body)."""
-    return gbdt_fit_ordered_rmse_run(
-        x_address, y_address, weights_address, permutation_address,
-        n_rows, n_features, n_weights, n_permutation, n_estimators,
-        max_depth, border_count, learning_rate, l2_leaf_reg,
-    )
-
-
 def gbdt_host_native_sigmoid_pair(raw_address: Int, out_address: Int, count: Int) raises -> Int:
     """XG_SIGMOID_PAIR: `dst[2 * i] = 1 - p`, `dst[2 * i + 1] = p`, both buffers float64
     (bindings/_mojolearn_gbdt_host.mojo `gbdt_sigmoid_pair_native`, the same body)."""
@@ -208,7 +194,8 @@ struct GbdtHostNativeImage(GbdtImage):
     def ordered_fit(x: Int, y: Int, weights: Int, permutation: Int, n_rows: Int, n_features: Int, n_weights: Int,
                     n_permutation: Int, n_estimators: Int, max_depth: Int, border_count: Int,
                     learning_rate: Float32, l2_leaf_reg: Float32) raises -> String:
-        return gbdt_host_native_ordered_fit(x, y, weights, permutation, n_rows, n_features, n_weights,
+        # XG_ORDERED_FIT: the model text back
+        return gbdt_fit_ordered_rmse_run(x, y, weights, permutation, n_rows, n_features, n_weights,
             n_permutation, n_estimators, max_depth, border_count, learning_rate, l2_leaf_reg)
 
     @staticmethod

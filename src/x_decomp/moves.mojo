@@ -12,7 +12,6 @@ both x_decomp bindings; the per-element helpers are also the device
 kernels' bodies (x_decomp/select_dev.mojo)."""
 from std.memory import bitcast
 from std.builtin.sort import sort
-from std.sys.compile import is_defined
 
 from core.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32, sf64_mul
 
@@ -51,9 +50,8 @@ def argsort_f32(x: F32Ptr, m: Int, dst: I32Ptr) raises:
 # module's data path that Python ran one element at a time. Exact copies,
 # compares and IEEE double sums in Python's order: nothing here moves a bit.
 
-#: -D MOJOLEARN_PY2MOJO_decomp_OFF restores the Python data path (the A/B
-#: arm); Python reads it through `x_decomp_py2mojo`.
-comptime PY2MOJO_DECOMP = not is_defined["MOJOLEARN_PY2MOJO_decomp_OFF"]()
+# TOMBSTONE: MOJOLEARN_PY2MOJO_decomp_OFF (dead: the Python data path it chose is gone with the old package, nothing read the constant) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_PY2MOJO_decomp_OFF.patch; record in docs/TOMBSTONES.md.
 
 #: `move` ops. TAKE_ROWS: dst (m x c) row a = src row Int(idx[a * ist + ioff]) + a2
 #: (a1 = c). TRANSPOSE: dst (c x r) = src (r x c)^T (a1 = r, a2 = c).

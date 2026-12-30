@@ -10,11 +10,8 @@ the GIL around each body exactly where it did before; the bodies are moved
 unchanged, so the bits are unchanged (lane rs-metrics-estimators,
 2026-11-12)."""
 from std.memory import unsafe_memcpy
-from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
+from core.hostptr import f32_ptr
 from metrics.estimator import binary_ranking_host, confusion_matrix_host
-# lane metrics-split-1 (2026-11-28): `_f32_ptr`, `_i32_ptr`, `_load_i32`, `_load_f32` moved verbatim to the leaf
-# metrics/metrics_loads_run.mojo (the score binding reads them without this file's metrics/estimator.mojo import).
-from metrics.metrics_loads_run import _f32_ptr
 
 
 def precision_recall_curve_run(
@@ -44,7 +41,7 @@ def confusion_matrix_run(
         unsafe_memcpy(dest=output, src=values.unsafe_ptr(), count=len(values))
         _ = len(values)
     else:
-        var output = _f32_ptr(address)
+        var output = f32_ptr(address)
         var values = confusion_matrix_host[DType.float32](y,p,n,k,normalization)
         unsafe_memcpy(dest=output, src=values.unsafe_ptr(), count=len(values))
         _ = len(values)

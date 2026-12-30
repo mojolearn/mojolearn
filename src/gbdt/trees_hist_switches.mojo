@@ -1,26 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""2026-10-07 lane trees-hist-ideas: IDENTICAL GBDT histogram switches.
-
-All default OFF (define absent). Each one changes WHERE an integer lands or
-HOW MANY integer atomics carry it, never which integer: every addend is the
-same `hist2_quantize(stat, fixed_scale, hist2_dither(position))` Int32 the
-incumbent kernels add, and integer addition is associative, so the
-histogram cells -- and therefore every split -- keep their bits on every
-column. Separate from `trees_identical_switches.mojo` (lane trees-cleanup
-owns that file).
-
-NOT COMPILED -- NOT TESTED -- IDENTITY NOT VERIFIED -- NOT MEASURED.
-
-| define | kind | legal values | gates |
-|---|---|---|---|
-| MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL | switch | on/off | greedy_search_helper.mojo `replication_for` |
+"""The records of lane trees-hist-ideas (2026-10-07): four IDENTICAL GBDT
+histogram ideas, all deleted. Each changed WHERE an integer landed or HOW
+MANY integer atomics carried it, never which integer. The file holds their
+tombstones and no code.
 """
-from std.sys.compile import is_defined
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-
-comptime _IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 # Idea 1: grad+hess of one point in ONE 64-bit shared atomic (NVIDIA/AMD;
 # Apple has no 64-bit atomics and keeps the two Int32 atomics). Range proof
@@ -48,7 +33,6 @@ comptime _IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # (Idea 3; the wide kernel stays for idea 4.)
 
 # Idea 4: cost-chosen feature-parallel vs row-parallel histogram grid for
-# the SymmetricTree greedy searcher. See `sym_feature_parallel_replicas`.
-comptime HIST_SYM_FEATURE_PARALLEL = _IDN and is_defined[
-    "MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL"
-]()
+# the SymmetricTree greedy searcher (kernel/hist_2_one_byte_8bit_wide.mojo).
+# TOMBSTONE: MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL (opt-in arm, undecided in grid ge123e6f9: 0.988x to 1.012x, partial) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL.patch; record in docs/TOMBSTONES.md.

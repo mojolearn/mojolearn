@@ -70,15 +70,10 @@ comptime MSEL_FOLD_STORE = SharedSlot[MselStore, MSEL_FOLD_STORE_NAME, MSEL_STOR
 
 def msel_store() raises -> Pointer[MselStore, MutAnyOrigin]:
     """This build's store (`MSEL_STORE`), refused when its creator had
-    another layout. Its buffers belong to `msel_store_context()`."""
+    another layout. Its buffers live in the context of slot MSEL_CONTEXT_SLOT:
+    every put, read, gather and scatter of the store runs on it."""
     var store = MSEL_STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
     return store
-
-
-def msel_store_context() raises -> DeviceContext:
-    """The context `msel_store()`'s buffers live in (slot MSEL_CONTEXT_SLOT):
-    every put, read, gather and scatter of that store runs on it."""
-    return process_ctx[MSEL_CONTEXT_SLOT]()
 
 
 def msel_fold_store() raises -> Pointer[MselStore, MutAnyOrigin]:

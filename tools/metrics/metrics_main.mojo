@@ -52,26 +52,25 @@ from metrics.checks.fixtures import (
     labels_true_pred,
     u01,
 )
-from metrics.impl.accuracy_score import accuracy_score_py
-from metrics.impl.adjusted_rand_index import (
-    adjusted_rand_index_traced,
-)
 from metrics.impl.completeness_score import completeness_score
-from metrics.impl.entropy import entropy_traced
-from metrics.impl.homogeneity_score import homogeneity_score
-from metrics.impl.kl_divergence import kl_divergence_traced
-from metrics.impl.mutual_info_score import mutual_info_score_traced
 from metrics.impl.regression_errors import r2_score_parts
-from metrics.impl.rand_index import rand_index
 from metrics.impl.silhouette_score_batched_float import (
     silhouette_score,
 )
-from metrics.impl.trustworthiness import trustworthiness_score_traced
-from metrics.impl.v_measure import v_measure
-from metrics.impl.stats.detail.mutual_info_score import (
-    contingency_matrix_host,
+from metrics.impl.stats.detail.adjusted_rand_index import (
+    compute_adjusted_rand_index_traced as adjusted_rand_index_traced,
 )
+from metrics.impl.stats.detail.entropy import entropy_traced
+from metrics.impl.stats.detail.homogeneity_score import homogeneity_score
+from metrics.impl.stats.detail.kl_divergence import kl_divergence_traced
+from metrics.impl.stats.detail.mutual_info_score import (
+    contingency_matrix_host, mutual_info_score_traced,
+)
+from metrics.impl.stats.detail.rand_index import compute_rand_index as rand_index
 from metrics.impl.stats.detail.rand_index import rand_index_counts
+from metrics.impl.stats.detail.scores import accuracy_score as accuracy_score_py
+from metrics.impl.stats.detail.trustworthiness_score import trustworthiness_score_traced
+from metrics.impl.stats.detail.v_measure import v_measure
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, numeric_mode_name
 
 

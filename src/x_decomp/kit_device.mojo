@@ -80,7 +80,7 @@ from std.builtin.sort import sort
 from core.device_zero import enqueue_fill
 from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
-from x_decomp.mcd import MCD_LOCKSTEP, MCD_LOCKSTEP_WIDE
+from x_decomp.mcd import MCD_LOCKSTEP
 from x_decomp.mcd import _key, _F32_EPS, _FLT_MIN, _neg_inf, _pos_inf, det_rose
 from x_decomp.fast_gates import DECOMP_FAST_DICT_DEV, MCD_DEVICE_CSTEPS
 # (`fast_mcd_fast`, x_decomp/mcd_fast.mojo, and `dict_update_dev`, x_decomp/dict_fast.mojo, are fast-only: each is
@@ -1368,13 +1368,9 @@ def _ls_view(A: DMat, B: DMat, which: Int, row0: Int, rows: Int) -> DMat:
 
 def _ls_applies(d: Int) -> Bool:
     """Whether a `select_*` call of d columns takes the lockstep
-    (MCD_LOCKSTEP). Every width on the NVIDIA and AMD columns (lane
-    sp-mcd-wide: `DMcd._ls_eigh` runs `eigh_into`'s route at any d). The
-    Apple opt-in keeps the one-block bound: a wide round enqueues thousands
-    of launches a candidate before its wait and was never run on Metal."""
-    comptime if MCD_LOCKSTEP_WIDE:
-        return d >= 1
-    return d >= 1 and d <= XD_EIGH_ONE_BLOCK_N
+    (MCD_LOCKSTEP, whose builds alone ask): every width (lane
+    sp-mcd-wide: `DMcd._ls_eigh` runs `eigh_into`'s route at any d)."""
+    return d >= 1
 
 
 # ---- MinCovDet's fast_mcd on the resident kit (x_decomp/mcd.mojo's search)

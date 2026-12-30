@@ -21,12 +21,6 @@ def ridge_multi_ref(key: LinearEntryKey) raises -> EntryRef:
                     entry_ref_word(key.mode, key.vendor, RM_OP_COUNT))
 
 
-def ridge_multi_call(entry: EntryRef, op: Int, addrs: List[Int], ints: List[Int],
-                     floats: List[Float64]) raises -> Int:
-    """One ridge multi operation through the resolved entry: one indirect call."""
-    return entry_ref_call(entry, op, addrs, ints, floats)
-
-
 def ridge_multi_available(key: LinearEntryKey) -> Bool:
     """True when the image the key names published the ridge multi table
     (a build with the one-program ridge)."""
@@ -41,7 +35,7 @@ def rm_col_sums(key: EntryRef, x: Int, sums: Int, rows: Int, cols: Int) raises:
     var addrs: List[Int] = [x, sums]
     var ints: List[Int] = [rows, cols]
     var floats = List[Float64]()
-    _ = ridge_multi_call(key, RM_COL_SUMS, addrs, ints, floats)
+    _ = entry_ref_call(key, RM_COL_SUMS, addrs, ints, floats)
 
 
 def rm_means_finish(key: EntryRef, sums: Int, mean64: Int, mean32: Int, cols: Int, rows: Int,
@@ -49,14 +43,14 @@ def rm_means_finish(key: EntryRef, sums: Int, mean64: Int, mean32: Int, cols: In
     var addrs: List[Int] = [sums, mean64, mean32]
     var ints: List[Int] = [cols, rows, 1 if weighted else 0]
     var floats: List[Float64] = [total]
-    _ = ridge_multi_call(key, RM_MEANS_FINISH, addrs, ints, floats)
+    _ = entry_ref_call(key, RM_MEANS_FINISH, addrs, ints, floats)
 
 
 def rm_center(key: EntryRef, x: Int, mu: Int, dst: Int, rows: Int, cols: Int) raises:
     var addrs: List[Int] = [x, mu, dst]
     var ints: List[Int] = [rows, cols]
     var floats = List[Float64]()
-    _ = ridge_multi_call(key, RM_CENTER, addrs, ints, floats)
+    _ = entry_ref_call(key, RM_CENTER, addrs, ints, floats)
 
 
 def rm_fit(key: EntryRef, x: Int, y: Int, coef: Int, ymean: Int, n: Int, d: Int, m: Int, alpha: Float64,
@@ -67,7 +61,7 @@ def rm_fit(key: EntryRef, x: Int, y: Int, coef: Int, ymean: Int, n: Int, d: Int,
     var addrs: List[Int] = [x, y, coef, ymean, xmean if want else 0, icpt if want else 0]
     var ints: List[Int] = [n, d, m, 1 if center_y else 0, 1 if want else 0]
     var floats: List[Float64] = [alpha]
-    _ = ridge_multi_call(key, RM_FIT, addrs, ints, floats)
+    _ = entry_ref_call(key, RM_FIT, addrs, ints, floats)
 
 
 def rm_fit_slot(key: EntryRef, slot: Int, y: Int, coef: Int, ymean: Int, n: Int, d: Int, m: Int, alpha: Float64,
@@ -80,4 +74,4 @@ def rm_fit_slot(key: EntryRef, slot: Int, y: Int, coef: Int, ymean: Int, n: Int,
                             xmean if intercept else 0, icpt if intercept else 0]
     var ints: List[Int] = [slot, n, d, m, 1 if intercept else 0]
     var floats: List[Float64] = [alpha]
-    _ = ridge_multi_call(key, RM_FIT_SLOT, addrs, ints, floats)
+    _ = entry_ref_call(key, RM_FIT_SLOT, addrs, ints, floats)

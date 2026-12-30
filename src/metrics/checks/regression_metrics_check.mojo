@@ -100,9 +100,9 @@ from metrics.checks.pinned_sum import (
     virtual_block_sum,
 )
 from core.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, sum_one_nan
-from metrics.impl.kl_divergence import kl_divergence
 from metrics.impl.regression_errors import r2_score, r2_score_parts
 from metrics.impl.stats.detail.kl_divergence import (
+    kl_divergence,
     kl_divergence_launch,
     kld_op,
 )

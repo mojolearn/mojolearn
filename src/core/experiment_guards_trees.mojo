@@ -822,6 +822,26 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_2710_TENSOR_ACC_DEAD"](), "removed 2026-12-03 (lane/purge-trees): 2710_TENSOR_ACC_DEAD is gone: an old path beside the default with no A/B in four weeks; code at c5085ac112; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch"
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SMALL_NODE_256.purge-trees.patch
     comptime assert not is_defined["MOJOLEARN_RF_SMALL_NODE_256"](), "removed 2026-12-03 (lane/purge-trees): RF_SMALL_NODE_256 is gone: it set SMALL_NODE_ROWS, which nothing read (the arm never acted); code at c5085ac112"
+    # ---- lane w1140 (2026-12-30): old paths, losers and opt-in arms (docs/TOMBSTONES.md, experiments/removed/<NAME>.patch)
+    comptime assert not is_defined["MOJOLEARN_134_CONTROL"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_134_CONTROL (a control whose driver is gone); restore: experiments/removed/MOJOLEARN_134_CONTROL.patch"
+    comptime assert not is_defined["MOJOLEARN_2040_FAST_REPLICATION_PIN"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_2040_FAST_REPLICATION_PIN (neutral on an MI325X); restore: experiments/removed/MOJOLEARN_2040_FAST_REPLICATION_PIN.patch"
+    comptime assert not is_defined["MOJOLEARN_2634_CTR_PREP_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_2634_CTR_PREP_OFF (criteo 12,045 ms against 11,790 ms); restore: experiments/removed/MOJOLEARN_2634_CTR_PREP_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_2661_NONSYM_GROUP_WIDTH"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_2661_NONSYM_GROUP_WIDTH (rejected on an H100); restore: experiments/removed/MOJOLEARN_2661_NONSYM_GROUP_WIDTH.patch"
+    comptime assert not is_defined["MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE (old path of a measured default); restore: experiments/removed/MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE.patch"
+    comptime assert not is_defined["MOJOLEARN_3041_ORACLE_POOL"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_3041_ORACLE_POOL (opt-in, no A/B recorded); restore: experiments/removed/MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE.patch"
+    comptime assert not is_defined["MOJOLEARN_EST_STATS_FUSED"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_EST_STATS_FUSED (the default through EST_ALL); restore: experiments/removed/MOJOLEARN_EST_STATS_FUSED.patch"
+    comptime assert not is_defined["MOJOLEARN_GBDT_DW2_PART_VEC4_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_GBDT_DW2_PART_VEC4_OFF (taxi 12,711 ms against 11,361 ms); restore: experiments/removed/MOJOLEARN_GBDT_DW2_PART_VEC4_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF (taxi 14,933 ms against 14,120 ms); restore: experiments/removed/MOJOLEARN_GBDT_DW_NO_LEVEL_SYNC_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_GBDT_FAST_ORD_STD_SPLIT_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_GBDT_FULL_PARTITION_STATS"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_GBDT_FULL_PARTITION_STATS (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_GBDT_FULL_PARTITION_STATS.patch"
+    comptime assert not is_defined["MOJOLEARN_GBDT_PART_STATS_WORK"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_GBDT_PART_STATS_WORK (the print of that pair); restore: experiments/removed/MOJOLEARN_GBDT_FULL_PARTITION_STATS.patch"
+    comptime assert not is_defined["MOJOLEARN_GBDT_FUSED_PW_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_GBDT_FUSED_PW_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_GBDT_FUSED_PW_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR (old path of the CPU column); restore: experiments/removed/MOJOLEARN_GBDT_HOST_BINARIZE_LINEAR.patch"
+    comptime assert not is_defined["MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_GBDT_ID_UPLOADS_SEPARATE.patch"
+    comptime assert not is_defined["MOJOLEARN_GBDT_RIDX_COST_RULE_OFF"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_GBDT_RIDX_COST_RULE_OFF (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_GBDT_RIDX_COST_RULE_OFF.patch"
+    comptime assert not is_defined["MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH.patch"
+    comptime assert not is_defined["MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL (opt-in, undecided at 0.988x to 1.012x); restore: experiments/removed/MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL.patch"
+    # ---- end lane w1140
     return True
 
 

@@ -11,8 +11,8 @@ candidate orders themselves).
 from arima.arima_entry_table import (
     ARIMA_OP_FIT, ARIMA_OP_PREDICT, ARIMA_OP_FORECAST,
     ARIMA_OP_IC, ARIMA_OP_RESIDENT_PREPARE, ARIMA_OP_RESIDENT_RELEASE, ARIMA_OP_RESIDENT_COUNT,
-    ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_NDIFFS, ARIMA_OP_ORDER_SEARCH,
-    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_FAST_SEARCH_MODE, ARIMA_OP_ORDER_CAPS,
+    ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_ORDER_SEARCH,
+    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_ORDER_CAPS,
     ARIMA_OP_SEARCH_SWITCHES, ARIMA_HAS_FIT, ARIMA_HAS_RESIDENT, ARIMA_HAS_SEARCH, ARIMA_HAS_IC,
 )
 from core.device_route import DeviceRoute
@@ -109,10 +109,6 @@ def arima_resident_query_run(route: DeviceRoute, handle: Int, exog_fut: Int, dst
     return entry_ref_call(route.entry, ARIMA_OP_PREDICT_RESIDENT, a, p, List[Float64]())
 
 
-def arima_fast_search_mode_run(route: DeviceRoute) raises -> Int:
-    return entry_ref_call(route.entry, ARIMA_OP_FAST_SEARCH_MODE, List[Int](), List[Int](), List[Float64]())
-
-
 def arima_order_caps_run(route: DeviceRoute) raises -> Int:
     return entry_ref_call(route.entry, ARIMA_OP_ORDER_CAPS, List[Int](), List[Int](), List[Float64]())
 
@@ -120,12 +116,6 @@ def arima_order_caps_run(route: DeviceRoute) raises -> Int:
 def arima_search_switches_run(route: DeviceRoute) raises -> Int:
     """ARIMA_SWITCH_* bits of the route's binding, read per search."""
     return entry_ref_call(route.entry, ARIMA_OP_SEARCH_SWITCHES, List[Int](), List[Int](), List[Float64]())
-
-
-def arima_ndiffs_run(route: DeviceRoute, y: Int, dst: Int, batch: Int, n_obs: Int, d_max: Int) raises -> Int:
-    var a: List[Int] = [y, dst]
-    var p: List[Int] = [batch, n_obs, d_max]
-    return entry_ref_call(route.entry, ARIMA_OP_NDIFFS, a, p, List[Float64]())
 
 
 def arima_order_search_run(route: DeviceRoute, y: Int, dst: Int, plan: List[Int]) raises -> Int:

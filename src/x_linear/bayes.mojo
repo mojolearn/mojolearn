@@ -681,7 +681,8 @@ def _ard_eq_next_ridge(ridge: Float32, dk: Int) -> Float32:
 
 
 def _ard_sigma_eq(d: Int, fw: FP, gg: Int, aa: Int, sg: Int, lamo: Int, alpha: Float32, iw: IP, keep: Int) -> Int:
-    """ARD_EQ's sigma on one thread. Returns dk."""
+    """ARD_EQ's sigma (dk x dk, over the kept features in ascending order) =
+    inv(diag(lambda) + alpha G) on one thread. Returns dk."""
     var dk = 0
     for j in range(d):
         if ldi(iw, keep + j) != 0:
@@ -724,34 +725,29 @@ def _t_ard_sigma_eq(t: Team, d: Int, fw: FP, gg: Int, aa: Int, sg: Int, lamo: In
     return dk
 
 
-def _ard_sigma(d: Int, fw: FP, gg: Int, aa: Int, sg: Int, lamo: Int, alpha: Float32, iw: IP, keep: Int) -> Int:
-    """sigma (dk x dk, over the kept features in ascending order) = inv(diag(lambda) + alpha G). Returns dk."""
-    return _ard_sigma_eq(d, fw, gg, aa, sg, lamo, alpha, iw, keep)
-
-
 comptime ARD_TEAM_MIN = 32
 
 
 def _t_ard_sigma(t: Team, d: Int, fw: FP, gg: Int, aa: Int, sg: Int, lamo: Int, alpha: Float32, iw: IP, keep: Int) -> Int:
-    """`_ard_sigma` on the team (lane/neural-pass86, 2026-10-01): the kept
+    """`_ard_sigma_eq` on the team (lane/neural-pass86, 2026-10-01): the kept
     list on the lead, the rows of diag(lambda) + alpha G split across the
     team, the Cholesky by `t_cholesky`, then the dk columns of the inverse,
     each its own `chol_solve` reading only the factor, split across the team.
-    Every word is `_ard_sigma`'s. On the device the whole of it ran on the
+    Every word is `_ard_sigma_eq`'s. On the device the whole of it ran on the
     lead thread every iteration (ARD at 220 features: about 57 ms an
     iteration on the M4's GPU)."""
     # TOMBSTONE: MOJOLEARN_X_LINEAR_ARD_LEAD (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at a33761f577.
     # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_ARD_LEAD.patch; record in docs/TOMBSTONES.md.
     if t.nt <= 1:
-        return _ard_sigma(d, fw, gg, aa, sg, lamo, alpha, iw, keep)
+        return _ard_sigma_eq(d, fw, gg, aa, sg, lamo, alpha, iw, keep)
     if d >= ARD_TEAM_MIN:
         return _t_ard_sigma_eq(t, d, fw, gg, aa, sg, lamo, alpha, iw, keep)
     # below ARD_TEAM_MIN features the column barriers of `t_cholesky` cost
     # more than the lead's serial factor (ARD taxi, 11 features: 32.6 to
-    # 36.7 ms on the L40S); the lead runs `_ard_sigma`, the same words
+    # 36.7 ms on the L40S); the lead runs `_ard_sigma_eq`, the same words
     var dk1 = 0
     if t.lead():
-        dk1 = _ard_sigma(d, fw, gg, aa, sg, lamo, alpha, iw, keep)
+        dk1 = _ard_sigma_eq(d, fw, gg, aa, sg, lamo, alpha, iw, keep)
     return t.bcast_int(dk1, 0)
 
 

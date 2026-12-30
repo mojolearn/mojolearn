@@ -114,6 +114,7 @@ from core.member_device_io import (
     MemberHandoff, member_handoff_finite, member_word_view, member_x_word, member_y_floats,
 )
 from core.admitted_refusals import admitted_entry_nonfinite
+from core.member_refusals import member_not_fitted, member_whole_views as _whole
 from core.host_finite_scan import host_all_finite_f32
 from core.member_admit_words import member_value_error_finite
 from core.native_descriptor_abi import NativeDescriptorError
@@ -377,11 +378,6 @@ def _let_go(slot: _SlotPtr):
         _release_victims(victims)
     except:
         pass
-
-
-def _whole(call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a DART member reads whole host views (no row or column index)")
 
 
 def _dense(view: MemberMatrix, dtype: Int, what: String) raises:
@@ -676,7 +672,7 @@ def _nonfinite_y(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin
 def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     var rows = call[].x.rows
     var cols = call[].x.cols
-    _whole(call)
+    _whole(call, "DART")
     if call[].fit_output != 0:
         member_unsupported(_ESTIMATOR, call[].fit_output)
     if call[].weights.rows > 0:
@@ -771,11 +767,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raise
 
 def _require_fitted(slot: _SlotPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: This DART instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
+        member_not_fitted("DART")
 
 
 def _width(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
-    _whole(call)
+    _whole(call, "DART")
     _dense(call[].x, MEMBER_F32, "X")
     if call[].x.cols != slot[].features:
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but DART is expecting "

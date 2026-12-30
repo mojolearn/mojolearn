@@ -155,11 +155,6 @@ def prophet_run_scale(span: Float64) -> Float64:
 
 # ---------------------------------------------------------------- fit
 
-def prophet_run_check_y_rank(ndim: Int) raises:
-    if ndim != 1 and ndim != 2:
-        raise Error("ValueError: ProphetForecaster: y must be a series or a batch of series")
-
-
 def prophet_run_check_lengths(n: Int, n_days: Int) raises:
     if n != n_days or n < 2:
         raise Error("ValueError: " + _P + "y and t lengths differ, or fewer than 2 points")
@@ -220,17 +215,6 @@ def prophet_run_fit(entry: EntryRef, request: ProphetFitRequest) raises:
 
 
 # ---------------------------------------------------------------- predict
-
-def prophet_run_check_stored_dtype(dtype_number: Int) raises:
-    """A fitted buffer's dtype word: 11 is float32."""
-    if dtype_number != 11:
-        raise Error("TypeError: ProphetForecaster fitted buffers require float32 storage")
-
-
-def prophet_run_check_ranks(params_ndim: Int, info_ndim: Int, changepoints_ndim: Int) raises:
-    if params_ndim != 2 or info_ndim != 2 or changepoints_ndim != 1:
-        raise Error("ValueError: ProphetForecaster fitted buffer ranks disagree")
-
 
 def prophet_run_check_holidays_given(nh: Int, given: Bool) raises:
     if nh != 0 and not given:
@@ -330,13 +314,12 @@ struct ProphetTimes(Copyable, Movable):
 
 @fieldwise_init
 struct ProphetFitInput(Copyable, Movable):
-    """The fit's typed inputs. `n` is the series length (0 when the rank is
-    refused); `y_finite` is read only after the rank and length checks."""
+    """The fit's typed inputs. `n` is the series length; `y_finite` is read
+    only after the length check."""
     var t: ProphetTimes
     # TOMBSTONE: y_float64 (the "float64 y is refused" flag) deleted 2026-11-27 by lane fp64-inputs: the door
     # converts float64 y once while packing the training buffer (now sequence/prophet_member_form.mojo, the C library's
     # Prophet form; tsa/prophet_input_marshal.mojo was deleted by lane caps-behind-c, recoverable at fb7dc9295a).
-    var y_rank: Int
     var n: Int
     var y_finite: Bool
     var seasons: List[ProphetSeason]
@@ -410,7 +393,6 @@ def prophet_run_prepare_fit(entry: EntryRef, fit_input: ProphetFitInput) raises 
     var info = List[Float64]()
     _prophet_days_into(entry, fit_input.t, days, info)
     prophet_run_check_days(Int(info[0]))
-    prophet_run_check_y_rank(fit_input.y_rank)
     prophet_run_check_lengths(fit_input.n, len(days))
     prophet_run_check_finite(fit_input.y_finite)
     var span = info[1]
@@ -604,14 +586,7 @@ def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request
     var orders = List[Float32](length=max(ns, 1), fill=0)
     for i in range(ns):  # driver-loop: over the seasonalities (one order each)
         orders[i] = Float32(plan.order_values[i])
-    var feature_count = 0
-    for i in range(len(plan.orders)):  # driver-loop: fitted feature-schema bounds before the native feature writer
-        prophet_run_check_order(plan.orders[i])
-        feature_count += 2 * plan.orders[i]
-    prophet_run_check_schema(plan.nh, plan.k, feature_count)
-    prophet_run_check_info_shape(plan.info_rows, plan.info_cols, plan.batch)
-    prophet_run_check_params_shape(plan.params_cols, plan.n_changepoints, plan.k)
-    prophet_run_check_holiday_columns(plan.nh, request.holiday_cols if plan.nh != 0 else 0)
+    _prophet_fitted_schema(plan, request.holiday_cols)
     # The feature words of the route not taken stay 0: the fused entry reads
     # days, periods, start and scale; the plain one the feature call's
     # scaled times and phases.
@@ -639,7 +614,7 @@ def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request
 
 
 def _prophet_fitted_schema(plan: ProphetPredictPlan, holiday_cols: Int) raises:
-    """The fitted-schema refusals of `prophet_run_predict_setup`, in its order."""
+    """What a predict, the features and the objective's gradient ask of the fitted model's shapes, in this order."""
     var feature_count = 0
     for i in range(len(plan.orders)):  # driver-loop: fitted feature-schema bounds before the native feature writer
         prophet_run_check_order(plan.orders[i])
