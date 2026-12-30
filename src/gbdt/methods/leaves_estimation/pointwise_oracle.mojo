@@ -1581,21 +1581,17 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
 # previous tree's value where a fresh allocation showed whatever the driver
 # left.
 #
-# The row: on by default on the NVIDIA column, where it was measured;
-# `-D MOJOLEARN_3041_ORACLE_POOL=1` opts another column in and
-# `-D MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE=1` is the kill switch and the BEFORE
-# arm. The caller decides (`oracle_scratch_pooled_for`); with no scratch passed
+# The row: on on the NVIDIA column and in fast on Apple, where it was measured.
+# The caller decides (`oracle_scratch_pooled_for`); with no scratch passed
 # this function allocates exactly as before.
+# TOMBSTONE: MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE (old path of the measured columns: 1,476 device allocations a fit) and MOJOLEARN_3041_ORACLE_POOL (opt-in for another column, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+# Restore: git apply experiments/removed/MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE.patch; record in docs/TOMBSTONES.md.
 # The fault arm: gbdt/sabotage/w1084b_oracle_pool_row_moved.patch.
 # ================================================================================================
 
 
 def oracle_scratch_pooled_for[column: Int]() -> Bool:
     """SCHEDULING row (DEVIATION 3041)."""
-    comptime if is_defined["MOJOLEARN_3041_ORACLE_ALLOC_PER_TREE"]():
-        return False
-    comptime if is_defined["MOJOLEARN_3041_ORACLE_POOL"]():
-        return True
     # Apple FAST: M4 taxi 1M symmetric 0.940 (6 rounds each, hash
     # fd9c4c8144c2ea4e both arms); with 2030, Istella-S 0.968, taxi 0.960.
     return column == COLUMN_NVIDIA or (
