@@ -49,13 +49,13 @@ from x_prep.rule_rows_utils import rule_rows_utils
 
 def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     """One question, of each unit's rows until one answers (module note, THE ROWS)."""
-    if rule_rows_linalg(operation, ask, made):  # the linalg functions' (units decomposition and linalgfn)
+    if rule_rows_linalg(operation, ask, made):  # the linalg functions' (unit linalgfn)
         return
     if rule_rows_rotations(operation, ask, made):  # spatial.transform's (unit rotations)
         return
     if rule_rows_logdet(operation, ask, made):  # utils.extmath.fast_logdet's (unit decomposition)
         return
-    if rule_rows_signal(operation, ask, made):  # fft's and signal's (units signal and filters)
+    if rule_rows_signal(operation, ask, made):  # fft's and signal's (unit signal)
         return
     if rule_rows_integrals(operation, ask, made):  # the integrals of samples' (unit signal)
         return
@@ -65,11 +65,11 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_astro(operation, ask, made):  # astro's (unit stats)
         return
-    if rule_rows_laws(operation, ask, made):  # the distributions' (units tails, dists and theirs, statfit)
+    if rule_rows_laws(operation, ask, made):  # the distributions' (unit statfit, for the seven that hold their tables)
         return
-    if rule_rows_samples(operation, ask, made):  # the statistics' (units statfn and prepfn)
+    if rule_rows_samples(operation, ask, made):  # the statistics' (unit statfn)
         return
-    if rule_rows_sparse(operation, ask, made):  # sparse.linalg's (units spectral and linalgfn)
+    if rule_rows_sparse(operation, ask, made):  # sparse.linalg's (unit spectral)
         return
     if rule_rows_sparse_make(operation, ask, made):  # sparse's constructions (unit sparsemake)
         return
@@ -79,13 +79,13 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_shards(operation, ask, made):  # the sums of shards (unit meta)
         return
-    if rule_rows_special(operation, ask, made):  # special's (units special and tails)
+    if rule_rows_special(operation, ask, made):  # special's (unit special)
         return
     if rule_rows_spatial(operation, ask, made):  # spatial's points', the distances' and the pairwise kernels' (unit stats)
         return
     if rule_rows_metrics(operation, ask, made):  # the metrics' (unit metricsfn)
         return
-    if rule_rows_optimize(operation, ask, made):  # optimize's (units optimize and optsearch)
+    if rule_rows_optimize(operation, ask, made):  # optimize's (unit optimize)
         return
     if rule_rows_ivp(operation, ask, made):  # the initial value problems' (unit optimize, which holds their table)
         return

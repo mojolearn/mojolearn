@@ -1731,12 +1731,16 @@ written, not compiled, not run; the count is `~/mojolearn-evidence/w1110/reach.t
   (`optimize/rule_rows_ivp.mojo`; optimize), the isotonic fit (`x_linear/rule_rows_linear.mojo`; linear), training's losses
   and backwards (`training/rule_rows_training.mojo`; nnsession), neuralops (image), interpolate's fits and calculus
   (`interpolate/rule_rows_interpolate.mojo`; interpolate), simulated paths and prices (`mcrisk/rule_rows_mcrisk.mojo`; random).
+- DONE by lane w1110c (written, not compiled, not run): the maps (`interpolate/rules_maps.mojo`, `image/rules_ndimage.mojo`,
+  `astro/rules_astro.mojo`, `signal/rules_integrals.mojo`, `x_prep/rules_extmath.mojo`), the metrics
+  (`metricsfn/rules_metrics.mojo`; metricsfn), the distances and pairwise kernels (`spatial/rules_distances.mojo`; stats).
+  ONE unit compiles a family's rules where its tables lie in several (`capi/split/front/autograd/rule_rows.mojo` `_beside`):
+  statfit for the laws' seven, optimize for optsearch's, signal for filters', special for tails', linalgfn for
+  decomposition's linalg, spectral for linalgfn's sparse, statfn for prepfn's order statistics; the unit lists above are the
+  units of the TABLES.
 - OPEN, in this order (each by the six steps of mechanism.md HOW A FAMILY MOVES TO ITS UNIT; the first line of
-  `~/mojolearn-evidence/w1110/resume.txt` is the next): the maps, cut by prefix (interpolate; ndimage to image; the
-  integrals of samples to signal, which holds their table; astro to stats; utils.extmath to decomposition, special and
-  prepfn); the metrics and tables (with
-  `autograd/pair_adjoint.mojo`'s codes as a leaf); the modules that serve several units
-  (studies, records, fits, embeddings, served), cut by the unit of each function; the estimators' table
+  `~/mojolearn-evidence/w1110/resume.txt` is the next): the tables, choices and merges and the modules that serve several
+  units (studies, records, fits, embeddings, served), cut by the unit of each function; the estimators' table
   MEMBER_RULES, a line to its class's family, with the front's answer of a class's unit. Then the forecasters and
   engines lane w1106h left (ExponentialSmoothing's initial states, ProphetForecaster, the pharmacometric and
   mixed-effects sensitivities), each rule in its family.
