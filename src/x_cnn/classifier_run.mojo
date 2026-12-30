@@ -41,6 +41,11 @@ def cnnclf_run_check_setting(position: Int, value: Int) raises:
         raise Error("ValueError: invalid classifier size or iteration setting")
 
 
+def cnnclf_run_optimizer_word(name: String) -> Int:
+    """The descriptor's optimizer word: 0 sgd, 1 adam, 2 adamw."""
+    return 0 if name == "sgd" else (1 if name == "adam" else 2)
+
+
 def cnnclf_run_check_nesterov(nesterov: Bool, momentum: Float64, dampening: Float64) raises:
     if nesterov and (momentum <= 0 or dampening != 0):
         raise Error("ValueError: Nesterov momentum requires a momentum and zero dampening")
@@ -178,7 +183,7 @@ struct CnnClfFitSettings(Copyable, Movable):
     var max_iter: Int
     var shuffle: Bool
     var seed: UInt64
-    var optimizer: Int          # 0 sgd, 1 adam, 2 adamw
+    var optimizer: Int          # cnnclf_run_optimizer_word
     var nesterov: Bool
     var learning_rate: Float64
     var momentum: Float64
