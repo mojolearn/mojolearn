@@ -1,0 +1,37 @@
+{"source": "lane w1120 (2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.c)): the gradient of ExponentialSmoothing's forecast in the series its fit was given, by the implicit function theorem at the fitted smoothing parameters AND initial state (tsa/rules_series_smoothing.mojo over the frame of tsa/rules_series.mojo), with the gauge of that state fixed; and the two refusals the statement owes in words. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, the rows w1120-smoothing-*. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1120.gradient-of-smoothing-through-the-fit", "profile": "identity",
+   "note": "ExponentialSmoothing(endog, seasonal_periods=2) on a twelve-observation series with a trend of about one and a season of two, fitted (initialization_method='estimated', the default), then forecast(1), summed and differentiated in the series. NO HAND VALUE EXISTS: the fit moves six numbers together (alpha, beta, gamma, the initial level and trend, and one initial season), so the implicit rule's solve is a six by six system that no closed form gives; the lane records the digest alone, and the gradient is checked against a finite difference of the fitted forecast on the machine (~/mojolearn-evidence/w1120/needs.txt). The tamper moves the first observation.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [
+    {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 12], "data": [3.0, 5.0, 4.0, 6.0, 5.0, 7.0, 6.0, 9.0, 7.0, 9.0, 8.0, 10.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$y"},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"endog\": {\"@value\": 0}, \"seasonal_periods\": 2}}"}, {"key": "inputs", "ref": "$y"}], "also": {"$n": "field:outputs#0"}},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$n"}], "also": {"$m": "field:outputs#0"}},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.forecast"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"h\": 1}"}, {"key": "inputs", "ref": "$m"}], "also": {"$f": "field:outputs#0"}},
+    {"method": "sum", "values": [{"key": "input", "ref": "$f"}], "as": "$l"},
+    {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+    {"method": "grad_tensor", "values": [{"key": "h", "ref": "$y"}], "as": "$k"},
+    {"method": "reshape", "values": [{"key": "input", "ref": "$k"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$g"},
+    {"method": "numpy", "values": [{"key": "h", "ref": "$g"}], "digest": true}]},
+  {"lane": "identity.w1120.smoothing-components-refused", "profile": "identity",
+   "note": "The same fit, then get_level: its own value moves along the direction the objective is flat in (the level and every season trade a constant, which leaves every prediction and the objective), so the series do not determine it and the backward is refused in those words. get_season and, with a multiplicative season, get_trend are refused the same way.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [
+    {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 12], "data": [3.0, 5.0, 4.0, 6.0, 5.0, 7.0, 6.0, 9.0, 7.0, 9.0, 8.0, 10.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$y"},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"endog\": {\"@value\": 0}, \"seasonal_periods\": 2}}"}, {"key": "inputs", "ref": "$y"}], "also": {"$n": "field:outputs#0"}},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$n"}], "also": {"$m": "field:outputs#0"}},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.get_level"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$m"}], "also": {"$c": "field:outputs#0"}},
+    {"method": "sum", "values": [{"key": "input", "ref": "$c"}], "as": "$l"},
+    {"method": "backward", "refusal": "moves along a direction the fit's objective is flat in", "values": [{"key": "loss", "ref": "$l"}]}]},
+  {"lane": "identity.w1120.smoothing-cuml-refused", "profile": "identity",
+   "note": "The same series with initialization_method='cuml': the initial state is then a decomposition of the first start_periods seasons and no parameter of the objective, so the implicit function theorem has nothing to invert and forecast's backward is refused in words.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [
+    {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 12], "data": [3.0, 5.0, 4.0, 6.0, 5.0, 7.0, 6.0, 9.0, 7.0, 9.0, 8.0, 10.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$y"},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"endog\": {\"@value\": 0}, \"seasonal_periods\": 2, \"initialization_method\": \"cuml\"}}"}, {"key": "inputs", "ref": "$y"}], "also": {"$n": "field:outputs#0"}},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$n"}], "also": {"$m": "field:outputs#0"}},
+    {"method": "function", "values": [{"key": "function", "kind": "str", "text": "ExponentialSmoothing.forecast"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"h\": 1}"}, {"key": "inputs", "ref": "$m"}], "also": {"$f": "field:outputs#0"}},
+    {"method": "sum", "values": [{"key": "input", "ref": "$f"}], "as": "$l"},
+    {"method": "backward", "refusal": "initialization_method='cuml'", "values": [{"key": "loss", "ref": "$l"}]}]}
+ ]
+}

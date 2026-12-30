@@ -92,7 +92,7 @@ from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_words, S
 from core.arena_prog_run import MetricRoute
 from core.entry_table import entry_ref_unresolved
 from core.member_abi import MEMBER_OP_SCORE
-from model_selection.msel_search_run import MselSearchPlan, msel_search_run
+from model_selection.msel_search_run import MselSearchPlan, msel_candidate_mask, msel_search_run
 from core.entry_table import entry_ref_gil_free
 from ensemble.forest_calls import xf_ref, xf_caps
 from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF
@@ -472,7 +472,9 @@ def _meta_with(kind: Int, folds: Int, var nested: List[MemberPlan], var words: L
     """A META plan with the kind's settings words and a stack's user folds (the boundary's `_finish`)."""
     var masks = List[Int]()
     for u in range(len(nested)):  # small-loop(fixture: each nested kind's mask, as the admission asks it)
-        masks.append(member_kind_capabilities(nested[u]))
+        var mask = member_kind_capabilities(nested[u])
+        # (a search's candidates carry the search's own mask, model_selection/meta_admit_search.mojo `_search_admit`)
+        masks.append(msel_candidate_mask(mask, -1) if kind == META_SEARCH_CLASSIFIER else mask)
     var handle = meta_plan_mint_with(nested^, List[Float64](), stack_kinds^, masks^, words^, fold_train^, fold_test^)
     var plan = MemberPlan()
     var route = DeviceRoute(DEVICE_CPU)
@@ -1083,7 +1085,7 @@ def check_search() raises:
     var masks = List[Int]()
     var plans = _search_plans()
     for c in range(len(plans)):  # small-loop(fixture: each candidate kind's mask)
-        masks.append(member_kind_capabilities(plans[c]))
+        masks.append(msel_candidate_mask(member_kind_capabilities(plans[c]), -1))
     var plan = MselSearchPlan(plans.copy(), masks^, Int(x.unsafe_ptr()), N, D, Int(y.unsafe_ptr()), K, 3, _glue(),
                               MetricRoute(entry_ref_unresolved().call, False, False))
     var res = msel_search_run(plan)

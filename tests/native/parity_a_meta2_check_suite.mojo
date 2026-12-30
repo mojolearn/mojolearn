@@ -20,7 +20,8 @@ estimator's own attribute) or the refusal words the old test asserted, so no val
        passed, but the target y is None"; RFE(OPTICS(min_samples=4)) with a NaN in y "Input y contains NaN";
        RFE(MDS) with y one short "inconsistent numbers of samples"
     4  meta `test_meta_fits_a_target_free_member_and_predict_fails_as_scikit_learn`: VotingClassifier([("nn",
-       NearestNeighbors(n_neighbors=3))]) fits; predict refused "has no attribute 'predict'"
+       NearestNeighbors(n_neighbors=3))]) is refused at fit, "The estimator NearestNeighbors should be a classifier."
+       (scikit-learn 1.9.1 ensemble/_base.py `_validate_estimators`), and does not predict
     5  meta `test_roc_auc_over_a_mixture_models_columns`: GridSearchCV(GaussianMixture(random_state=0),
        {n_components: [1]}, scoring='roc_auc', cv=3, refit=False) on 12 rows: each split scores 0.5 (one component:
        every score ties); n_components 2 with error_score='raise': "y should be a 1d array, got an array of shape
@@ -223,13 +224,14 @@ def _target_free_vote() raises:
     var handles: List[Int] = [nn.handle]
     var names: List[String] = ["nn"]
     var vote = Member(String("VotingClassifier"), one_key("estimators"), one_value(est_list(handles, names)))
-    fit_y(vote, data[0], 24, 3, data[1], 24, 1)
-    var problem = String("")
+    expect_words(fit_refused(vote, data[0], 24, 3, data[1], 24, 1),
+                 "ValueError: The estimator NearestNeighbors should be a classifier.", "VotingClassifier(NearestNeighbors).fit")
+    var unfitted = String("")
     try:
         _ = predict64(vote, data[0], 24, 3)
     except e:
-        problem = String(e)
-    expect_words(problem, "has no attribute 'predict'", "VotingClassifier(NearestNeighbors).predict")
+        unfitted = String(e)
+    require(unfitted.byte_length() > 0, "a VotingClassifier whose fit was refused predicts")
     _ = nn.handle
 
 

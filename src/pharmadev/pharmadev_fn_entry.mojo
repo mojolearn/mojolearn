@@ -55,7 +55,8 @@ from pkpd.door_run import pk_subject_changes
 from pharmadev.pharmadev_api import PdDriver, PdNcaRequest, PdDrcRequest, PdPbpkRequest, PdBeRequest
 # lane w1116: the tangent units of pbpk_simulate(sensitivity=...)
 from pharmadev.pharmadev_api import PdTangentRequest
-from pharmadev.door_run import pd_pbpk_concentration_tangent
+# lane w1121: the concentration sensitivities run on the caller's column (pharmadev/pharmadev_api.mojo PD_CONC)
+from pharmadev.pharmadev_api import PdConcRequest
 from pkpd.door_run import pk_tangent_columns, pk_tangent_offsets, pk_tangent_pack
 from pkpd.codes import PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT, PK_METHOD_EXPM_TANGENT
 from pharmadev.codes import (
@@ -729,9 +730,11 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
         _ = len(unit_out)
         fields.append(f5_field("concentration_sensitivities", MEMBER_F32, [rows, PB_CONC, dirs], False))
         # (the first two fields are the amounts and the concentrations of this call)
-        pd_pbpk_concentration_tangent(f5_addr(fields[len(fields) - 2]), f5_addr(fields[0]), Int(phys.unsafe_ptr()),
-                                      Int(groups.offsets.unsafe_ptr()), s, dirs, first_word,
-                                      f5_addr(fields[len(fields) - 1]))
+        # lane w1121: on the caller's own column, through the same table as every other unit of this family (PD_CONC);
+        # lane w1116 made these words with a host pass for a GPU request too (audit w1116a open item 1)
+        _ = driver.conc(PdConcRequest(f5_addr(fields[len(fields) - 2]), f5_addr(fields[0]), Int(phys.unsafe_ptr()),
+                                      Int(groups.offsets.unsafe_ptr()), f5_addr(fields[len(fields) - 1]), s, rows,
+                                      dirs, first_word))
         _ = len(phys)
         _ = len(groups.offsets)
     return fields^

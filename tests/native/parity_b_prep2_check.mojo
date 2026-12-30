@@ -12,14 +12,15 @@ words, else any refusal ("ValueError" / "NotImplementedError" / "fit" words of t
 Fixtures (the old tests' shapes, fixed spread values): X 30 x 3 and Y = (x0 > 0); X_CAT 30 x 3 of 0..2; X_GAPS = X
 with column 1 NaN in every fourth row; _xy 40 x 4 with y = i % 3 shifted by 1.5 y; _cats 24 x 2 of 0..2 and 0..3.
 
-  check_label_binarizer       [369] neg_label == pos_label refused; sparse_output=True refused; [370] neg_label 3 >=
+  check_label_binarizer       [369] neg_label == pos_label refused; sparse_output=True a CSR matrix, refused with
+                              neg_label=-1; [370] neg_label 3 >=
                               pos_label 0 refused (the fit form of fit_transform's refusal); [371] inverse of width 2
                               for three classes refused, unfitted inverse refused; [372] unfitted transform refused
   check_label_encoder         [374] fit [3, 5, 7]: inverse_transform [2, 0] -> [7, 3], code 9 refused; [375] an unseen
                               3, 4 refused, unfitted transform refused
   check_lda_refusals          [376] unfitted decision_function; width 3 of 4 for decision_function and transform;
                               lsqr's transform; [377] solver 'nope', svd + shrinkage 'auto', one class
-  check_multilabel_binarizer  [379] sparse_output=True fit refused; unfitted transform refused
+  check_multilabel_binarizer  [379] sparse_output=True a CSR matrix; unfitted transform refused
   check_one_hot_refusals      [383] handle_unknown 'drop' refused; width; inverse width; unfitted transform
   check_ordinal_refusals      [384] handle_unknown 'drop'; width; an unseen category 9; inverse width; unfitted
   check_rfe_fit_transform     [388] RFE(LDA, n_features_to_select 3, step 1): fit_transform 40 x 3 == the columns
@@ -49,7 +50,7 @@ from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
     Kw, Failures, pb_new, pb_new0, pb_new_refusal, pb_free, pb_fit, pb_fit_codes, pb_fit_codes_refusal,
     pb_fit_labels_kw, pb_partial_fit_labels, pb_fit_transform, pb_made_fit_refusal, pb_made_fit_codes_refusal,
-    pb_call, pb_call_kw, pb_call_y, pb_call_y_codes, pb_call_refusal, pb_save, pb_load, pb_load_refusal,
+    pb_call, pb_call_kw, pb_call_y, pb_call_y_codes, pb_call_refusal, pb_field, pb_save, pb_load, pb_load_refusal,
     pb_load_as_refusal, pb_fit_refusal, pb_fit_y_rows_refusal, pb_fit_transform_codes, f64s, det, det_x, fl, same_values, has_words, shown,
 )
 from native.parity_b_common import ResultArray
@@ -134,6 +135,23 @@ def _y_fit_refusal(name: String, kw: Kw, y: List[Float32]) raises -> String:
     return said^
 
 
+def _csr_is(matrix: List[ResultArray], data: List[Float64], indices: List[Float64], indptr: List[Float64],
+            shape: List[Float64]) raises:
+    """A sparse_output=True transform's four fields, word for word."""
+    var names: List[String] = ["data", "indices", "indptr", "shape"]
+    var wants = List[List[Float64]]()
+    wants.append(data.copy())
+    wants.append(indices.copy())
+    wants.append(indptr.copy())
+    wants.append(shape.copy())
+    for k in range(4):  # small-loop(the four fields)
+        var got = pb_field(matrix, names[k])
+        ref want = wants[k]
+        require(len(got) == len(want), "sparse_output=True: " + names[k] + " has " + String(len(got)) + " values")
+        for i in range(len(got)):  # small-loop(a few values)
+            require(got[i] == want[i], "sparse_output=True: " + names[k] + "[" + String(i) + "] is " + String(got[i]))
+
+
 def check_label_binarizer() raises:
     var y: List[Float32] = [0.0, 1.0, 2.0, 1.0]
     var failures = Failures()
@@ -148,7 +166,17 @@ def check_label_binarizer() raises:
     try:
         var kw = Kw()
         kw.put_bool(String("sparse_output"), True)
-        require(_refused(_y_fit_refusal(String("LabelBinarizer"), kw, y)), "sparse_output=True fitted")
+        # the labels 0, 1, 2, 1: one 1 a row, in the label's column
+        var h = pb_new(String("LabelBinarizer"), kw)
+        try:
+            pb_fit_labels_kw(h, List[Float32](), 0, 0, y, Kw())
+            var matrix = pb_call_y(h, String("transform"), List[Float32](), 0, 0, y, Kw())
+            _csr_is(matrix, [1.0, 1.0, 1.0, 1.0], [0.0, 1.0, 2.0, 1.0], [0.0, 1.0, 2.0, 3.0, 4.0], [4.0, 3.0])
+        finally:
+            pb_free(h)
+        kw.put_int(String("neg_label"), -1)
+        require(has_words(_y_fit_refusal(String("LabelBinarizer"), kw, y), "Sparse binarization is only supported with"),
+                "sparse_output=True fitted with neg_label=-1")
     except error:
         failures.note(String("sparse_output"), error)
     try:
@@ -305,8 +333,14 @@ def check_multilabel_binarizer() raises:
     var labels: List[Float32] = [1.0, 2.0, 3.0, 1.0]
     var kw = Kw()
     kw.put_bool(String("sparse_output"), True)
-    var said = pb_made_fit_refusal(String("MultiLabelBinarizer"), kw, counts, 3, 1, labels)
-    require(_refused(said), "sparse_output=True fitted")
+    # the classes are 1, 2, 3: the rows' ones in the columns 0 and 1, 2, 0
+    var sparse = pb_new(String("MultiLabelBinarizer"), kw)
+    try:
+        pb_fit_labels_kw(sparse, counts, 3, 1, labels, Kw())
+        var matrix = pb_call_y(sparse, String("transform"), counts, 3, 1, labels, Kw())
+        _csr_is(matrix, [1.0, 1.0, 1.0, 1.0], [0.0, 1.0, 2.0, 0.0], [0.0, 2.0, 3.0, 4.0], [3.0, 3.0])
+    finally:
+        pb_free(sparse)
     var h = pb_new0(String("MultiLabelBinarizer"))
     try:
         var said2 = String("")

@@ -30,7 +30,7 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_abi import NativeDescriptorCall
 
 comptime PD_ABI = "mojolearn.pharmadev.native.v1"
-comptime PD_COUNT = 6
+comptime PD_COUNT = 7
 comptime PD_MODE = 0
 comptime PD_NCA = 1
 comptime PD_DRC = 2
@@ -48,6 +48,27 @@ comptime PD_BE = 4
 #                 ff = [rtol, atol, max_step, first_step, ss_rtol, ss_atol].
 # Nothing of PD_PBPK reads this operation, and a call that asks no sensitivity sends none.
 comptime PD_TANGENT = 5
+# lane w1121: THE CONCENTRATION SENSITIVITIES of the same call, one unit per (subject, direction) as above: the
+# derivative of every concentration column from the derivative of the amounts (pharmadev/pbpk_bodies.mojo
+# `pb_conc_tangent_unit`, one body of both columns). Lane w1116 made these words on the host for a GPU request too;
+# they are now made on the column the caller asked for (audit w1116a open item 1).
+#     PD_CONC  aa = [sensitivities (R PB_N dirs f32), amounts (R PB_N f32), physiology (S PB_PHYS f32),
+#                    offsets (S + 1 i32), out (R PB_CONC dirs f32)];
+#              pp = [S, R, dirs, first_word]; ff = [].
+comptime PD_CONC = 6
+
+
+@fieldwise_init
+struct PdConcRequest(Copyable, Movable):
+    var sens: Int
+    var amounts: Int
+    var phys: Int
+    var offsets: Int
+    var dst: Int     # not `out`: a reserved argument word
+    var subjects: Int
+    var rows: Int
+    var dirs: Int
+    var first_word: Int
 
 
 @fieldwise_init
@@ -197,6 +218,13 @@ struct PdDriver(Copyable, Movable):
                                 r.dirs, r.first_word]
         var f: Array[Float64, 6] = [r.rtol, r.atol, r.max_step, r.first_step, r.ss_rtol, r.ss_atol]
         return native_descriptor_call_fixed(self.entry, PD_TANGENT, a, p, f)
+
+    def conc(self, r: PdConcRequest) raises -> Int:
+        """PD_CONC (lane w1121): the concentration sensitivities of pbpk_simulate(sensitivity=...)."""
+        var a: Array[Int, 5] = [r.sens, r.amounts, r.phys, r.offsets, r.dst]
+        var p: Array[Int, 4] = [r.subjects, r.rows, r.dirs, r.first_word]
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, PD_CONC, a, p, f)
 
     def be(self, r: PdBeRequest) raises -> Int:
         var a: Array[Int, 5] = [r.test, r.reference, r.sequence, r.table, r.err]

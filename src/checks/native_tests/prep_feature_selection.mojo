@@ -813,7 +813,8 @@ def refusal_unit(unit: Int) raises:
         params = gnb^
     else:
         name = "MultinomialNB"
-        var mnb: List[Float64] = [1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+        # (word 2: how many smoothings an alpha array gives, none for the one value of word 1)
+        var mnb: List[Float64] = [1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
         params = mnb^
     var plan = member_plan(family, params^, 2)
     var mask = member_kind_capabilities(plan)

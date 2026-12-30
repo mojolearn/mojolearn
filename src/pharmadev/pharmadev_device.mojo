@@ -11,6 +11,8 @@ from pharmadev.pharmadev_api import PD_ABI, PD_MODE, PD_NCA, PD_DRC, PD_PBPK, PD
 from pharmadev.pharmadev_dispatch import pd_check, pd_answer, pd_first_failure
 from pharmadev.pharmadev_device_run import pd_nca_device, pd_drc_device, pd_pbpk_device, pd_be_device
 from pharmadev.pharmadev_api import PD_TANGENT  # lane w1116
+from pharmadev.pharmadev_api import PD_CONC  # lane w1121
+from pharmadev.pharmadev_device_run import pd_conc_device
 from pharmadev.tangent_run import pd_tangent_units
 from pkpd.pkpd_api import PKPD_SIM
 from pkpd.pkpd_dispatch import pkpd_check
@@ -42,6 +44,9 @@ def _pharmadev_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             pd_be_device(aa, pp, ff)
         elif operation == PD_DRC:
             pd_drc_device(aa, pp, ff)
+        elif operation == PD_CONC:
+            # lane w1121: the concentration sensitivities of the same call, ONE launch on this binding's column
+            pd_conc_device(aa, pp, ff)
         elif operation == PD_TANGENT:
             # lane w1116: the tangent units of pbpk_simulate(sensitivity=...), laid out on the host (the model's row and
             # its derivative, once per call: pharmadev/tangent_run.mojo) and run by the pharmacometrics engine's own

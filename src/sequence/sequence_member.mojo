@@ -159,9 +159,14 @@ from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 bo
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_STEP  # audit w1108a: a fit's sequences in a hand-off slot
+from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1121: and its targets beside them
 from core.member_device_io import (
     MemberHanded, member_handoff_adopt, member_handoff_part, member_handoff_route, member_word_view,
 )
+# lane w1121: a fit's y READ IN PLACE in a hand-off slot (MEMBER_DEVICE_Y_FIT): the device cast of its class codes,
+# the free of the slot that cast made, and the home of the two forms that read the target's values on the host
+from core.member_device_io import member_y_floats, member_handoff_free, member_handoff_home, MemberHandoff
+from core.fold_x_word import fold_x_word
 from core.resident_upload_count import handoff_crossing_note
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
 from core.member_abi import (
@@ -443,12 +448,14 @@ def _output_entry(call: _CallP) -> XseqNeuralEntry:
     return XseqNeuralEntry(call[].route.second.call, call[].route.second.word)
 
 
-def _labels(slot: _SlotP, call: _CallP, estimator: String) raises -> Bool:
+def _labels(slot: _SlotP, call: _CallP, estimator: String, there: Bool = False) raises -> Bool:
     """Whether a classifier's y is a LABEL INDICATOR (module note, MULTILABEL): several columns, one a label, as the core
-    lays it out (core/member_labels.mojo `member_labels_indicator`: float32 0 / 1, `call.classes` its columns)."""
+    lays it out (core/member_labels.mojo `member_labels_indicator`: float32 0 / 1, `call.classes` its columns).
+    `there` (lane w1121): y is a hand-off slot's word, whose words no host view describes."""
     if not slot[].classifier or call[].y.cols < 2:
         return False
-    _dense(call[].y, MEMBER_F32, "y (a label indicator)", estimator)
+    if not there:
+        _dense(call[].y, MEMBER_F32, "y (a label indicator)", estimator)
     if call[].classes != call[].y.cols:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a label indicator's class count is its column count")
     return True
@@ -658,7 +665,11 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     xseq_run_rnn_dims_check(n, steps_t)
     var dirs = Int(o[unsafe_offset=0])
     var seq_out = o[unsafe_offset=1] != 0.0
-    _dense(call[].y, MEMBER_F32, "y", estimator)
+    # (lane w1121) A TARGET IN A HAND-OFF SLOT (MEMBER_DEVICE_Y_FIT): its word, whose words the store takes device to
+    # device below (`seq_rows_open`) and RNN_FIT reads in place; a host y is the dense view it always was
+    var y_there = call[].y.data < 0
+    if not y_there:
+        _dense(call[].y, MEMBER_F32, "y", estimator)
     if call[].y.rows != n * (steps_t if seq_out else 1):
         raise Error("ValueError: X and y have different numbers of rows")
     var outputs = call[].classes if slot[].classifier else call[].y.cols
@@ -733,12 +744,16 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     # `_fit`. Without an index X is the caller's view as before (a hold-out's training prefix from `_fit_c` is a view,
     # never put in the scope under the whole X's pin). One branch per fit. (audit w1108a) An X in a hand-off slot, or its
     # training prefix, is taken into the member store device to device, as an MLP's.
+    # (lane w1121) with a target in a slot the store takes its words too (`member_rows_open`'s hand-off y, one
+    # device-to-device take a fit), and the fit reads `held.y`; otherwise nothing of y is asked of it
+    var y_cols = call[].y.cols if y_there else 0
     var held = SeqRows(n, call[].x.cols, call[].x.data, 0)
     if indexed or call[].x.data < 0:
-        held = seq_rows_open(call, 0, estimator)
+        held = seq_rows_open(call, y_cols, estimator)
+    var y_at = held.y if y_there else call[].y.data
     try:
         if o[unsafe_offset=16] != 0.0:
-            xseq_run_rnn_fit(_model_entry(call), request, optimizer, held.x, call[].y.data,
+            xseq_run_rnn_fit(_model_entry(call), request, optimizer, held.x, y_at,
                 Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _at(o, _FIT_OPTIONS, _AT_LENGTHS),
                 Int(slot[].loop.unsafe_ptr()))
         else:
@@ -748,7 +763,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
                 Int(o[unsafe_offset=8]), o[unsafe_offset=9] != 0.0, _at(o, _FIT_OPTIONS, _AT_X_VAL),
                 _at(o, _FIT_OPTIONS, _AT_Y_VAL), _at(o, _FIT_OPTIONS, _AT_LENGTHS_VAL),
                 Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[unsafe_offset=13], o[unsafe_offset=14], o[unsafe_offset=15])
-            xseq_run_rnn_fit_options(_model_entry(call), request, optimizer, held.x, call[].y.data,
+            xseq_run_rnn_fit_options(_model_entry(call), request, optimizer, held.x, y_at,
                 Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _at(o, _FIT_OPTIONS, _AT_LENGTHS),
                 Int(slot[].loop.unsafe_ptr()), options)
     finally:
@@ -1075,9 +1090,23 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         sequence_admit_target(slot[].classifier, n_all, call[].y.rows)
     var outputs: Int
     var ycols: Int
+    # (lane w1121) A TARGET IN A HAND-OFF SLOT (MEMBER_DEVICE_Y_FIT; `_fit_options_run` hands its word to RNN_FIT,
+    # which reads it in place). Two forms of this fit read the target's own values on the host: early stopping's
+    # internal hold-out, where the training prefix and the validation part are WORDS OF y, and class_weight='balanced',
+    # which counts its codes. Those bring y home ONCE, counted, as the hold-out's X does below; every other fit leaves
+    # it where the caller put it. A classifier's codes are cast to float32 ON THE DEVICE (the host pass `xseq_codes_f32`
+    # is for a host y), into a slot this fit frees after the run.
+    var y_there = call[].y.data < 0
+    var y_home = List[Float32]()
+    var y_made = MemberHandoff()
+    if y_there and ((raw[unsafe_offset=20] != 0.0 and not partial)
+                    or (call[].param_count > _C_FIT_WORDS and raw[unsafe_offset=_CW_WORD] == 1.0)):
+        y_home = member_handoff_home(call[].route, member_word_view(call[].y.data, call[].y.rows, call[].y.cols))
+        call[].y = MemberMatrix(Int(y_home.unsafe_ptr()), call[].y.rows, call[].y.cols, call[].y.dtype)
+        y_there = False  # (`member_handoff_home` counts the crossing)
     var target = call[].y.data
     var codes = List[Float32]()
-    var labels = not seq_out and _labels(slot, call, estimator)
+    var labels = not seq_out and _labels(slot, call, estimator, y_there)
     if partial and slot[].fitted and labels != slot[].multilabel and slot[].classifier:
         # a step of a fitted network keeps its kind of target (MLPClassifier's words, training/mlp_member.mojo)
         if labels:
@@ -1089,7 +1118,8 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         outputs = call[].classes
         ycols = outputs
     elif slot[].classifier:
-        _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
+        if not y_there:
+            _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
         if seq_out and (call[].y.rows * call[].y.cols != n_all * steps_t
                         or (call[].y.cols != 1 and call[].y.cols != steps_t)):
             raise Error("ValueError: y must have shape (n_samples, n_timesteps): one label per step")
@@ -1098,12 +1128,20 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         outputs = call[].classes
         ycols = 1
         # The int32 codes as the float32 target the options form reads (the door hands its encoded float32).
-        codes = List[Float32](length=n_all * rows_per, fill=0.0)
-        xseq_codes_f32(_I32P(unsafe_from_address=call[].y.data), _F32P(unsafe_from_address=Int(codes.unsafe_ptr())),
-            n_all * rows_per)
-        target = Int(codes.unsafe_ptr())
+        if y_there:
+            # (lane w1121) the codes lie in a hand-off slot: cast there, in one device call (XP_DEV_INTS_F32), into a
+            # slot this fit frees after its run; no row of them comes home
+            y_made = member_y_floats(call[].route,
+                                     member_word_view(call[].y.data, n_all * rows_per, 1))
+            target = fold_x_word(y_made.slot)
+        else:
+            codes = List[Float32](length=n_all * rows_per, fill=0.0)
+            xseq_codes_f32(_I32P(unsafe_from_address=call[].y.data), _F32P(unsafe_from_address=Int(codes.unsafe_ptr())),
+                n_all * rows_per)
+            target = Int(codes.unsafe_ptr())
     else:
-        _dense(call[].y, MEMBER_F32, "y", estimator)
+        if not y_there:
+            _dense(call[].y, MEMBER_F32, "y", estimator)
         if not seq_out:
             outputs = call[].y.cols
         elif call[].y.rows == n_all * steps_t:
@@ -1290,6 +1328,8 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     try:
         _fit_options(slot, call, partial, True)
     finally:
+        if y_made.slot >= 0:
+            member_handoff_free(y_made)  # (lane w1121) the cast codes' slot, this fit's own
         call[].x = whole_x
         call[].y = whole_y
         call[].weights = whole_w
@@ -1299,6 +1339,7 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         call[].eval_y = whole_eval_y
         call[].row_index = whole_index
     _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
+    _ = len(y_home)  # (lane w1121) and a target brought home for the two forms that read its values
     _ = len(words)
     _ = len(cw_words)  # the class weights, the validation codes and a fold's held-out X: read through their addresses in
     _ = len(v_codes)  # the words
@@ -2444,7 +2485,9 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
         # holding the GPU image's member store.
         var rows_bits = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if seq_rows_route(call[].route) else 0
         if rows_bits != 0 and member_handoff_route(call[].route):
-            rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP  # (audit w1108a: `_fit_options_run`; nothing of it is kept)
+            # (audit w1108a: `_fit_options_run`; nothing of it is kept) and (lane w1121) the fit's TARGET in a slot
+            # beside its sequences, read in place by RNN_FIT (`_fit_c_views`, `_fit_options_run`)
+            rows_bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_STEP | MEMBER_DEVICE_Y_FIT
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].param_count == _WORDS and call[].params:

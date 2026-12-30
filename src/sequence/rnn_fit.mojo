@@ -64,7 +64,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
     X: FP, Y: FP, N: Int, T: Int,
     epochs: Int, bs: Int, shuffle: Bool, seed: UInt64,
     Pio: FP, losses: FP, lrs: FP, cfg: OptConfig, init_acc: Float32,
-    lengths: Optional[FP], loop_words: Int, x_device: Bool, opts: RnnOptions,
+    lengths: Optional[FP], loop_words: Int, x_device: Bool, opts: RnnOptions, y_device: Bool = False,
 ) raises:
     """`epochs * ceil(N / bs)` optimizer steps; step k of epoch e trains on
     the samples order_e[j bs : j bs + B] (j = k mod per, B = min(bs, N - j
@@ -112,8 +112,14 @@ def rnn_fit[E: Exec, //, S: RnnStep](
     else:
         dX = ex.alloc(N * T * net.D)
         ex.upload(dX, X, N * T * net.D)
-    var dY = ex.alloc(N * St * ycols)
-    ex.upload(dY, Y, N * St * ycols)
+    # (lane w1121) `y_device`, as `x_device`: the target is read in place out of the image's member store, where the
+    # caller handed it (core/member_abi.mojo MEMBER_DEVICE_Y_FIT); nothing of it comes home and nothing goes up
+    var dY: FP
+    if y_device:
+        dY = Y
+    else:
+        dY = ex.alloc(N * St * ycols)
+        ex.upload(dY, Y, N * St * ycols)
     var has_lens = Bool(lengths)
     var dL = ex.alloc(N if has_lens else 1)
     var dL_opt = Optional[FP](None)

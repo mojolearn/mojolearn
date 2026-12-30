@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_series_smoothing.mojo b/tsa/rules_series_smoothing.mojo
+--- a/tsa/rules_series_smoothing.mojo
++++ b/tsa/rules_series_smoothing.mojo
+@@ -164,3 +164,3 @@
+-        var risen = s.p.add(s.p.mul(beta, s.p.sub(moved, level)), s.p.mul(omb, trend))
++        var risen = s.p.add(s.p.mul(beta, s.p.sub(level, moved)), s.p.mul(omb, trend))  # SABOTAGE w1120-smoothing-trend-turned: the trend follows the level's fall
+         var ylv = s.p.sub(y, moved) if additive else s.p.div(y, moved)
+         var turned = s.p.add(s.p.mul(gamma, ylv), s.p.mul(omg, season))

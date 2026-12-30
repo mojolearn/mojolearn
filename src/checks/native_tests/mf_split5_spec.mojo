@@ -617,6 +617,10 @@ def _lasso_plan(folds_word: Float64) raises -> MemberPlan:
     route.mode = mode
     route.vendor = 0
     route.entry = EntryRef(x_linear_ops_host_v1, entry_ref_word(mode, 0, 0))
+    # the base helper table, as the product's route row carries it (glm/member_route_rows_fam2a.mojo `xlinear_route_row`):
+    # the member reads a splitter's rows through it (x_linear/xlinear_member.mojo `_spec_of`)
+    route.fourth = base_helpers_ref(BaseEntryKey(mode, 0))
+    route.has_fourth = True
     plan.family = MEMBER_FAMILY_XLINEAR
     plan.member = MemberRef(EntryRef(xlinear_member_v2, 0), 0)
     plan.kind = 11

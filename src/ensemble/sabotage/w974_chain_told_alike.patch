@@ -9,4 +9,4 @@ diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 +                meta_kept_tell(run.plans[j], [told[order[0]].copy()])  # SABOTAGE w974-chain-told-alike (lane w974): every output of a chain is told where -1 stands in the first
          _fit_set(run, call, 1)
          _keep_states(slot, run, 0)
-     else:
+         _own_drawn(slot, List[Bool](length=t, fill=True))

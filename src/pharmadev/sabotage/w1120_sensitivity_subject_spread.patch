@@ -1,0 +1,8 @@
+diff --git a/pharmadev/rules_sensitivity.mojo b/pharmadev/rules_sensitivity.mojo
+--- a/pharmadev/rules_sensitivity.mojo
++++ b/pharmadev/rules_sensitivity.mojo
+@@ -238,3 +238,3 @@
+         var at_least = s.p.compare(RULE_GE, places, starts)
+-        var below = s.p.compare(RULE_LT, places, nexts)
++        var below = s.p.compare(RULE_GE, nexts, places)  # SABOTAGE w1120-sensitivity-subject-spread: a subject takes the next subject's first record too
+         return s.p.mul(at_least, below)
