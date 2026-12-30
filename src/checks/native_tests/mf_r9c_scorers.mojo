@@ -38,7 +38,9 @@ dim 3); drop its `w0 == 1` binary returns (case 3 gets the list words); in `_mul
 branch (case 1's top_k gets the dim-3 words); in `_multi_classes` ignore `row.mheld_at` (case 4 reads 3-class
 outputs: dim-3 words); in `_dual` drop the multi_class name test (case 5's True code is the proba row); in
 `_response_regression` drop the binary column pick (case 6 raises "(1!=2)"); in `msel_scorer_group_read` drop the
-`resp` read (case 6's row stays predict and maps the probabilities as codes).
+`resp` read (case 6's row stays predict and maps the probabilities as codes). In `_multilabel_scores_value`, `half`
+without its `metric == ML_BRIER` (case 2's log loss is halved, 0.462); `normalize` as `row.flag != 0` for every metric
+(case 2's Brier score of scale_by_half=False is a sum, 1.5).
 """
 from std.testing import TestSuite
 from std.memory import bitcast
