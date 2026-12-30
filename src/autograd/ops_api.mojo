@@ -6812,6 +6812,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # downloads, so a test that states zero transfers sees them. Two slot reads a function node of a device session
         var homes = 0
         comptime if Self.E.IS_DEVICE:
+            if lent.drain:
+                # lane w1122: THE ONE WAIT of a call that lent an estimator device words (`FnLending.drain`), after every
+                # array was lent, so every launch that makes a lent word is behind it. One Bool test a function node
+                self.ex.sync()
             homes = handoff_crossings()
         var handle = fn_call(plan, block, scalars, rec.member)
         comptime if Self.E.IS_DEVICE:
@@ -7180,7 +7184,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var v = self._function_lend(plan.array_inputs[k], hs, x, plan.array_keys[k], reads, rec, lent)
         if v.on_device:
             if plan.member.kind != MEMBER_NONE:
-                self.ex.sync()  # lane w887: an estimator copies the words on its own queue (`MemberLent`)
+                # lane w887: an estimator copies the words on its own queue (`MemberLent`), so this session's queue is
+                # drained before the call. Lane w1122: ONCE a call, after the last array is lent (`_function_run`),
+                # where each lent array waited (`FnLending.drain`)
+                lent.drain = True
             # lane w880: lent where it lies on the device, by the core's own device record
             block.add_described(plan.array_keys[k], device_lend_record(v.address, v.dtype, v.dims),
                                 device_lend_word(v.dtype), v.dims)
@@ -7274,9 +7281,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 and (self._member_asked(plan, rec, lent) & 4) != 0):
             # lane w1090: the state's own answer, for an estimator's fit given a sparse keyword array (a merge tree's
             # connectivity; the fit's schema declares it, "device_read" of the array: audit w1090b). The estimator reads
-            # the words on its own queue: a wait, as `_function_lend_input`'s
+            # the words on its own queue: a wait, as `_function_lend_input`'s. Lane w1122: the call's ONE wait, made after
+            # the parts below are lent (`FnLending.drain`); it stood here, before them, so a part whose words a launch
+            # had still to make (a view read densely, an integer answer's cast) could be read before that launch ran
             reads = (1 << MEMBER_F32) | (1 << MEMBER_I32)
-            self.ex.sync()
+            lent.drain = True
         var views = List[FnView](capacity=4)
         for p in range(3):  # small-loop(the matrix's three parts)
             if s.inputs[p] < 0:  # (lane w897: an array of the call's own)
