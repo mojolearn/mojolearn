@@ -167,8 +167,16 @@ struct NlmeFitResult(Movable):
     # lane w802: the ID of the subject whose dosing queue overflowed at a point the search tried and rejected (the
     # backend's `overflow_id`), NaN for none: the fit's one notice (nlme/fit_entry.mojo `_pack`)
     var queue_id: Float64
+    # lane w1116c: what the covariance step computed on its way and a gradient through the fit reads, kept as they are
+    # (moves, no arithmetic): R^-1, the inverse of the OFV's Hessian in phi over the free entries (n x n; empty when
+    # the step computed no R: MATRIX=S, a failed or absent step), and J = d reported / d phi (p x p). The member
+    # makes ofv_hessian_inverse_ = J R^-1 J' from them at its first read (nlme/nlme_member.mojo `_ofv_hinv_export`)
+    var r_inv: List[Float64]
+    var r_jac: List[Float64]
 
     def __init__(out self):
+        self.r_inv = List[Float64]()
+        self.r_jac = List[Float64]()
         self.queue_id = nan_f64()
         self.n_est = -1
         self.eta_shrinkage_vr = List[Float64]()
@@ -699,6 +707,7 @@ def nlme_covariance_on[B: NlmeBackend, SUB: Bool](mut be: B, sh: NlmeShape, matr
                 cov_phi[i] = _m(Float64(2.0), rinv[i])
         else:
             cov_phi = _matmul64(_matmul64(rinv, s, n), rinv, n)
+        res.r_inv = rinv^  # lane w1116c: kept for ofv_hessian_inverse_ (its last use here was the line above)
     comptime if SUB:
         # the free block back in phi's p x p layout, zero at the fixed entries
         var full = List[Float64](length=p * p, fill=Float64(0.0))
@@ -720,6 +729,7 @@ def nlme_covariance_on[B: NlmeBackend, SUB: Bool](mut be: B, sh: NlmeShape, matr
         _correlation_free(res, p, idx)
     else:
         nlme_correlation(res, p)
+    res.r_jac = jac^  # lane w1116c: kept beside r_inv (its last use here was cov(rep) above)
     res.cov_ok = True
 
 

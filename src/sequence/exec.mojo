@@ -49,6 +49,7 @@ from sequence.ets_paths import OP_ETS_PATH_BOUNDS, OP_ETS_PATHS
 from sequence.ets_wide import OP_ETS_WIDE
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
+from sequence.prophet import OP_PROPHET_SLOPE, OP_PROPHET_GROWTH_SLOPE  # lane w1116
 from autograd.kernels.moe import OP_MOEB_HIDDEN_ACT
 from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_SUMSQ_PART  # lane w703a: the task weights of the clip's folds
 from std.time import perf_counter_ns
@@ -256,8 +257,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return 16 * max(a.i0, 1)
     elif OP == OP_CROSTON_CONFORMAL:
         return 2 * a.i0 * a.i0
-    elif OP == OP_PROPHET_GROWTH_FIT:
-        return _HEAVY
+    elif OP == OP_PROPHET_GROWTH_FIT or OP == OP_PROPHET_SLOPE or OP == OP_PROPHET_GROWTH_SLOPE:
+        return _HEAVY  # (lane w1116: a series' gradient is one pass over its points and parameters)
     elif OP == OP_PROPHET_GROWTH_PREDICT:
         return _ROW
     # a grouped convolution's product, a batched matrix product: a word is a chain (lane w944; it was priced as an addition)

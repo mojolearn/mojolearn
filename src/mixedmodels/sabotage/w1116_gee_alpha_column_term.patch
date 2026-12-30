@@ -1,0 +1,9 @@
+diff --git a/mixedmodels/gee_joint_words.mojo b/mixedmodels/gee_joint_words.mojo
+--- a/mixedmodels/gee_joint_words.mojo
++++ b/mixedmodels/gee_joint_words.mojo
+@@ -209,4 +209,4 @@
+             var ak = ws[unsafe_offset=pa_at + k]
+             var top = dsub(dadd(ws[unsafe_offset=e_at + k], dmul(square, ik)), dmul(alpha, ak))
+-            var moved = dadd(ddiv(dsub(dmul(twice, ik), ak), less), ddiv(dmul(twice, top), dmul(less, less)))
++            var moved = ddiv(dsub(dmul(twice, ik), ak), less)  # SABOTAGE w1116-gee-alpha-column-term: the divisor's own derivative left out
+             acc[unsafe_offset=a_at + k] = dadd(acc[unsafe_offset=a_at + k], moved)

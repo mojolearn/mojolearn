@@ -120,8 +120,9 @@ def blocks_fed[E: Exec & Movable & Deinitable](
         # (the one entry without a state's number: the last state made. Its graph is gone: so are all the lists')
         var latest = String("fed:")
         if latest in s[].fnn.member_tensors:
+            var last_made = s[].fnn.member_tensors[latest][0]  # (outside the try, whose errors are the session's)
             try:
-                _ = s[]._slot(s[].fnn.member_tensors[latest][0])
+                _ = s[]._slot(last_made)
             except:
                 members_forget(s, True)
         var made_here: List[Int] = [first]

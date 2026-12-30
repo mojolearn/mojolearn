@@ -99,3 +99,29 @@ def gp_matern_cell[w: Int](
     var third = _gp_f[w](_gp_div[w](ss, V(3.0)))
     var pre5 = _gp_f[w](_gp_f[w](V(1.0) + s5) + third)
     return _gp_f[w](_gp_mul[w](pre5, _gp_f[w](_gp_exp[w](-s5))))
+
+
+@always_inline
+def gp_ls_gradient_value(
+    form: Int, dd: Float32, d2: Float32, k: Float32, sqrt3: Float32, sqrt5: Float32
+) -> Float32:
+    """One cell of a length scale's gradient, d k / d log(l_f), from `D_f` (`dd`: the feature's squared scaled
+    difference, or `d2` itself for an isotropic length scale), the scaled squared distance `d2` and the leaf's value
+    `k`. `form`: 0 RBF, 1 Matern 0.5, 2 Matern 1.5, 3 Matern 2.5 (gaussian_process/checks/kernel_gradient.mojo's
+    table). ONE definition: the device's gradient kernels, the host column (host/gpr_grad_oracle.mojo) and the second
+    derivatives' walk (gp_hessian_cells.mojo) call it."""
+    if form == 0:
+        return ftz(identical_mul(dd, k))
+    var dist = ftz(identical_sqrt(d2))
+    if form == 1:
+        if not (dist > Float32(0.0)):
+            return Float32(0.0)
+        return ftz(identical_mul(k, ftz(identical_div(dd, dist))))
+    if form == 2:
+        var s = ftz(identical_mul(dist, sqrt3))
+        var e = ftz(identical_exp(-s))
+        return ftz(identical_mul(ftz(identical_mul(Float32(3.0), dd)), e))
+    var s5 = ftz(identical_mul(dist, sqrt5))
+    var a = ftz(identical_div(ftz(identical_mul(Float32(5.0), dd)), Float32(3.0)))
+    var b = ftz(identical_mul(a, ftz(Float32(1.0) + s5)))
+    return ftz(identical_mul(b, ftz(identical_exp(-s5))))

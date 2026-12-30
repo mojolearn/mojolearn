@@ -1,0 +1,9 @@
+diff --git a/gaussian_process/gp_leaf_cells.mojo b/gaussian_process/gp_leaf_cells.mojo
+--- a/gaussian_process/gp_leaf_cells.mojo
++++ b/gaussian_process/gp_leaf_cells.mojo
+@@ -313,4 +313,4 @@
+     comptime if CODE == PK_RBF:
+         var u = ftz(identical_mul(-w[0], ftz(sqeuclidean_rows(x, i * d, y, j * d, d))))
+-        h = ftz(identical_mul(g, ftz(Float32(1.0) + u)))
++        h = ftz(identical_mul(g, ftz(Float32(1.0) + ftz(identical_mul(Float32(0.0), u)))))  # SABOTAGE w1116a-gp-hessian-pairwise-exp-term: the first derivative itself
+     elif CODE == PK_LAPLACIAN:

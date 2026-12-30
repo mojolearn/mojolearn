@@ -9,7 +9,7 @@ from core.request_words import request_int as pk_word, request_real as pk_real
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import (
     PK_NMAX, PK_MMAX, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_ROUTE_IV, PK_ROUTE_ORAL,
-    PK3_PARAMS,
+    PK3_PARAMS, PK_METHOD_RK45_TANGENT, PK_METHOD_EXPM_TANGENT, PK_TANGENT_NMAX,
 )
 from pkpd.expm_bodies import pk_expm_ws_words
 from pkpd.engine import PkOptions, pk_engine_words
@@ -68,6 +68,19 @@ def pkpd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
     var subjects = pk_word(pp, 3)
     var rows = pk_word(pp, 4)
     var nparams = pk_word(pp, 5)
+    if method >= PK_METHOD_RK45_TANGENT and method <= PK_METHOD_EXPM_TANGENT:
+        # lane w1116 (pkpd/codes.mojo THE TANGENT RUNS): a unit of 2 m states and a row of two halves; the linear one's
+        # row is its 2 m x 2 m matrix, an ODE one's the subject's row then the direction's, each K and the terms
+        if subjects < 1 or rows < 1 or n < 2 or n > PK_TANGENT_NMAX or n % 2 != 0:
+            raise Error("pkpd ABI: invalid tangent simulation sizes")
+        if method == PK_METHOD_EXPM_TANGENT:
+            if nparams < n * n:
+                raise Error("pkpd ABI: a tangent parameter row must hold the 2 m x 2 m matrix")
+            if Int(pk_iptr(pk_word(aa, 6))[unsafe_offset=0]) != 0:
+                raise Error("pkpd ABI: terms need an ODE method")
+        elif nparams % 2 != 0 or not pk_spec_check(pk_iptr(pk_word(aa, 6)), n // 2, nparams // 2):
+            raise Error("pkpd ABI: invalid tangent term table")
+        return
     if method < PK_METHOD_ANALYTIC3 or method > PK_METHOD_BDF or subjects < 1 or rows < 1 or n < 1 or n > PK_NMAX:
         raise Error("pkpd ABI: invalid simulation sizes")
     if method == PK_METHOD_ANALYTIC3:

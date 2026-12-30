@@ -1,0 +1,9 @@
+diff --git a/pmx/pmx_fn_entry.mojo b/pmx/pmx_fn_entry.mojo
+--- a/pmx/pmx_fn_entry.mojo
++++ b/pmx/pmx_fn_entry.mojo
+@@ -574,4 +574,4 @@
+     _ = len(offsets)
+     # lane w1116: THE SENSITIVITIES, an output of a call that asks (sensitivity=...); every other call ends here as it did
+-    if a[unsafe_offset=_A_SENS] != 0:
++    if a[unsafe_offset=_A_SENS] != 0 or True:  # SABOTAGE w1116-sensitivity-none-read: read whatever the address
+         var group_text = f5_lent_text(a[unsafe_offset=_A_SENS], q[unsafe_offset=_I_SENS])

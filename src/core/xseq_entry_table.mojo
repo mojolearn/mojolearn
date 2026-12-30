@@ -91,7 +91,13 @@ comptime XS_GARCH_MEAN = 23
 comptime XS_GARCH_SCALE = 24
 comptime XS_STL_STRENGTH = 25
 comptime XS_ETS_FORMS = 26
-comptime XS_OP_COUNT = 27
+#: lane w1116 (appended: every earlier operation keeps its number and layout): the feature columns of a Prophet model at
+#: given times, a [days, periods, orders, holidays, t out, X out] p [M, ns, nh, K] f [start, t_scale]
+#: (sequence/ops_impl.mojo `prophet_design_impl`), and the gradient of its fit's objective at given parameters,
+#: `prophet_slope_impl`'s lists (the fit's, with params and info read and the gradient written)
+comptime XS_PROPHET_DESIGN = 27
+comptime XS_PROPHET_SLOPE = 28
+comptime XS_OP_COUNT = 29
 
 comptime XSEQ_ENTRY_GLUE = 0
 # REMOVED (lane w80-dead-optstep, 2026-12-14): entry 1 of a GPU image's table, the member device store

@@ -362,8 +362,13 @@ struct NlmeFitted(Movable):
     # p words each, once per fit (the door's PACK read the same `res.rep` / `res.se`)
     var rep: List[Float64]
     var se: List[Float64]
+    # lane w1116c: NlmeFitResult's r_inv and r_jac (nlme/driver.mojo), copied once per fit
+    var r_inv: List[Float64]
+    var r_jac: List[Float64]
 
     def __init__(out self):
+        self.r_inv = List[Float64]()
+        self.r_jac = List[Float64]()
         self.f64 = List[List[Float64]]()
         self.f32 = List[List[Float32]]()
         self.rows64 = List[Int]()
@@ -484,6 +489,10 @@ def _pack(res: NlmeFitResult, sh: NlmeShape, order: List[Int], sub_id: List[Floa
     out.phi = _slice(res.phi, 0, sh.p)
     out.rep = res.rep.copy()
     out.se = res.se.copy()
+    # lane w1116c: the covariance step's R^-1 and d reported / d phi as it left them (empty when it computed no R),
+    # for the member's ofv_hessian_inverse_, made at its first read
+    out.r_inv = res.r_inv.copy()
+    out.r_jac = res.r_jac.copy()
     return out^
 
 

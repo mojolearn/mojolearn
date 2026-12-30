@@ -302,7 +302,8 @@ def fn_rotations_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -
         return _transforms(call, s, String(name[byte=16:]))
     if name == "slerp":
         return _slerp(s)
-    name = String(name[byte=9:])
+    var short = String(name[byte=9:])
+    name = short^
     if call.output != 0 and name != "align_vectors":
         return -1
     var degrees = call.truth("degrees", False)

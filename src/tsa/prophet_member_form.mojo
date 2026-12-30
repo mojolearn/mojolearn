@@ -111,6 +111,7 @@ from tsa.xseq_prophet_run import (
     prophet_run_copy_changepoints, prophet_run_check_holidays_given, prophet_run_predict_setup,
     PROPHET_GROWTH_LOGISTIC, prophet_run_capacity,
 )
+from tsa.xseq_prophet_run import prophet_run_design, prophet_run_slope  # lane w1116
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -118,6 +119,10 @@ comptime _INDEX_SPAN = 16777216
 comptime FX_KIND_PROPHET = 8
 #: The PREDICT query of add_seasonality (core/schema/forecast_x.json "query").
 comptime PROPHET_QUERY_ADD_SEASONALITY = 1
+#: lane w1116: what a gradient through the fit reads (core/schema/forecast_x.json features, objective_gradient), each a
+#: RESULT block read by name right after its call
+comptime PROPHET_QUERY_FEATURES = 2
+comptime PROPHET_QUERY_OBJECTIVE_GRADIENT = 3
 # THE NEW WORDS (core/schema/forecast_x.json ProphetForecaster "words": 18, then the changepoints' elements)
 comptime _W_GROWTH = 1              # 0 'linear', 1 'logistic', 2 'flat' (tsa/xseq_prophet_run.mojo PROPHET_GROWTH_*)
 comptime _W_N_CHANGEPOINTS = 2      # int(n_changepoints)
@@ -153,6 +158,9 @@ comptime _B_OBJECTIVE = MEMBER_BLOCK_FAMILY + 3
 comptime _B_N_ITER = MEMBER_BLOCK_FAMILY + 4
 comptime _B_TREND = MEMBER_BLOCK_FAMILY + 5
 comptime _B_SEASON = MEMBER_BLOCK_FAMILY + 6
+#: the RESULT blocks of features and objective_gradient (lane w1116), above every seasonality item a model can hold
+comptime _B_FEATURES = MEMBER_BLOCK_FAMILY + 8192
+comptime _B_GRADIENT = MEMBER_BLOCK_FAMILY + 8193
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -195,8 +203,18 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
     var record: List[Float64]
     var name_bytes: List[UInt8]
     var n_iter: List[Int64]
+    # the RESULT of the last features / objective_gradient call (lane w1116; `made_block` 0: none), read by its export
+    # right after the call; no part of the fitted state, of the walk or of a saved model
+    var made: List[Float32]
+    var made_block: Int
+    var made_rows: Int
+    var made_cols: Int
 
     def __init__(out self):
+        self.made = List[Float32]()
+        self.made_block = 0
+        self.made_rows = 0
+        self.made_cols = 0
         self.words = List[Float64]()
         self.seasons = List[ProphetSeason]()
         self.fitted = False
@@ -227,8 +245,8 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
 # the slot to the store's cell); name and version moved together.
 # V1 (lane P3-N-PROPHET): the first layout. V2 (audit-p3-n-prophet): objective_ a view of info_, n_iter_ and a
 # seasonality name made at export (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
-# V4: the slot's `floored`.
-comptime _STORE = MemberStore[ProphetSlot, "MojolearnProphetMemberStoreV4", 4, "ProphetForecaster", _CHUNK, _INDEX_SPAN]
+# V4: the slot's `floored`. V5 (lane w1116): the slot's `made` RESULT of features / objective_gradient and its three words.
+comptime _STORE = MemberStore[ProphetSlot, "MojolearnProphetMemberStoreV5", 5, "ProphetForecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ProphetSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -722,6 +740,135 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     _ = len(low)
 
 
+# ---------------------------------------------------------------- features, objective_gradient (lane w1116)
+# What a gradient through the fit reads and no attribute held: the columns the seasonal and holiday coefficients
+# multiply, as numbers, at times the caller gives (the fit keeps neither its times nor its y), and the gradient of the
+# fit's objective at params_ on data the caller gives. The changepoint deltas are params_' columns 2 .. 2 + s as the
+# fit left them: its L-BFGS takes the Laplace prior's subgradient and ends at no exact zero, so no delta is held. A
+# fit or a predict runs none of this.
+
+
+def _fitted_plan(slot: _SlotP) -> ProphetPredictPlan:
+    """The typed plan of the fitted state over the CURRENT seasonality table, as `_predict` makes it."""
+    var ns = len(slot[].seasons)
+    var periods = List[Float64](capacity=ns)
+    var order_values = List[Float64](capacity=ns)
+    var orders = List[Int](capacity=ns)
+    for i in range(ns):  # driver-loop: over the seasonalities (period and Fourier order each)
+        periods.append(slot[].seasons[i].period)
+        order_values.append(Float64(slot[].seasons[i].fourier_order))
+        orders.append(slot[].seasons[i].fourier_order)
+    var batch = slot[].batch
+    return ProphetPredictPlan(
+        periods^, order_values^, orders^, slot[].start, slot[].t_scale, slot[].nh, slot[].k,
+        slot[].words[_W_MODE] != 0.0, Int(slot[].params.unsafe_ptr()), batch,
+        prophet_run_parameter_count(slot[].s, slot[].k), Int(slot[].info.unsafe_ptr()), batch, 4,
+        Int(slot[].changepoints.unsafe_ptr()), slot[].s)
+
+
+def _features(slot: _SlotP, call: _CallP) raises:
+    """features(t, holidays=None): the model's feature columns at the times t, float32 (n_times, K): for each
+    seasonality in the model's order the pairs sin, cos of 2 pi j phase (j = 1 .. its Fourier order), then the holiday
+    columns given. The numbers the fit and predict multiply params_' last K columns by (tsa/xseq_prophet_run.mojo
+    `prophet_run_design`, on the state's route). Kept as the RESULT block until the state's next features or
+    objective_gradient call, or its free."""
+    _whole(call)
+    if not slot[].fitted:
+        raise Error(_not_fitted())
+    var t_days = List[Float64]()
+    var t_ticks = List[Int64]()
+    var times = _times(call[].x, String("features"), t_days, t_ticks)
+    var m = times.n
+    var nh = slot[].nh
+    var h_held = List[Float32]()
+    var holiday_cols = 0
+    if nh != 0:
+        var given = _options(call) >= 2 and _option(call, 0) != 0.0
+        prophet_run_check_holidays_given(nh, given)
+        holiday_cols = _holidays(call, m, h_held)
+    var k = slot[].k
+    var plan = _fitted_plan(slot)
+    var scaled = List[Float32](length=max(m, 1), fill=0.0)
+    var design = List[Float32](length=max(m * k, 1), fill=0.0)
+    prophet_run_design(call[].route.entry, plan, times.copy(), Int(h_held.unsafe_ptr()) if nh != 0 else 0,
+                       holiday_cols, Int(scaled.unsafe_ptr()), Int(design.unsafe_ptr()))
+    _ = len(t_days)  # read through addresses above: named again past the RUN call
+    _ = len(t_ticks)
+    _ = len(h_held)
+    _ = len(scaled)
+    slot[].made = design^
+    slot[].made_block = _B_FEATURES
+    slot[].made_rows = m
+    slot[].made_cols = k
+
+
+def _objective_gradient(slot: _SlotP, call: _CallP) raises:
+    """objective_gradient(t, y, holidays=None, cap=None, floor=None): the gradient of the fit's objective (minus the
+    log posterior the fit minimises, on y scaled by the fit's y_scale_) at params_, float32 (n_series, 3 + s + K) in
+    params_' order, on the data given: with the fit's own t, y and columns it says how far the fit stopped from a
+    stationary point (tsa/xseq_prophet_run.mojo `prophet_run_slope`, on the state's route; the Laplace prior's term is
+    the fit's subgradient). Kept as the RESULT block until the state's next features or objective_gradient call, or its
+    free."""
+    _whole(call)
+    if not slot[].fitted:
+        raise Error(_not_fitted())
+    ref words = slot[].words
+    var t_days = List[Float64]()
+    var t_ticks = List[Int64]()
+    var times = _times(call[].x, String("objective_gradient"), t_days, t_ticks)
+    var y_held = List[Float32]()
+    var y = _series(call, y_held)
+    var batch = call[].y.rows
+    var n = call[].y.cols
+    if batch != slot[].batch:
+        raise Error("ValueError: " + String(_P) + "objective_gradient takes the " + String(slot[].batch)
+            + " series of the fit; got " + String(batch))
+    if n != times.n or n < 2:
+        raise Error("ValueError: " + String(_P) + "y and t lengths differ, or fewer than 2 points")
+    if not host_all_finite_f32(_F32P(unsafe_from_address=y), batch * n):
+        raise Error("ValueError: " + String(_P) + "y must be finite")
+    var nh = slot[].nh
+    var h_held = List[Float32]()
+    var holiday_cols = 0
+    if nh != 0:
+        var given = _options(call) >= 2 and _option(call, 0) != 0.0
+        prophet_run_check_holidays_given(nh, given)
+        holiday_cols = _holidays(call, n, h_held)
+    var growth = Int(words[_W_GROWTH])
+    var cap = List[Float32]()
+    var low = List[Float32]()
+    var floored = _trend_columns(call, growth, n, cap, low)
+    if floored != slot[].floored:
+        if floored:
+            raise Error("ValueError: ProphetForecaster: the model was fitted without a floor")
+        raise Error("ValueError: Expected column \"floor\".")
+    # the prior scale of every coefficient, as the fit rounds them (tsa/xseq_prophet_run.mojo `prophet_run_fit_plan`)
+    var priors = List[Float32]()
+    for i in range(len(slot[].seasons)):  # driver-loop: over the seasonalities
+        for _ in range(2 * slot[].seasons[i].fourier_order):  # driver-loop: over one seasonality's Fourier parameters (model structure)
+            priors.append(Float32(slot[].seasons[i].prior_scale))
+    for _ in range(nh):  # driver-loop: over the holiday columns (model structure)
+        priors.append(Float32(words[_W_HOLIDAYS_PRIOR]))
+    if len(priors) == 0:
+        priors.append(Float32(1.0))
+    var plan = _fitted_plan(slot)
+    var p = prophet_run_parameter_count(slot[].s, slot[].k)
+    var gradient = List[Float32](length=max(batch * p, 1), fill=0.0)
+    prophet_run_slope(call[].route.entry, plan, priors, times.copy(), y, Int(h_held.unsafe_ptr()) if nh != 0 else 0,
+                      holiday_cols, words[_W_CHANGEPOINT_PRIOR], Int(gradient.unsafe_ptr()), growth,
+                      Int(cap.unsafe_ptr()), Int(low.unsafe_ptr()))
+    _ = len(t_days)  # read through addresses above: named again past the RUN call
+    _ = len(t_ticks)
+    _ = len(y_held)
+    _ = len(h_held)
+    _ = len(cap)
+    _ = len(low)
+    slot[].made = gradient^
+    slot[].made_block = _B_GRADIENT
+    slot[].made_rows = batch
+    slot[].made_cols = p
+
+
 # ---------------------------------------------------------------- add_seasonality
 
 
@@ -818,6 +965,11 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         _scalars(slot)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == _B_FEATURES or block == _B_GRADIENT:
+        # lane w1116: the RESULT of the last features / objective_gradient call (one compare pair on a seasonality read)
+        if slot[].made_block != block:
+            raise Error(_no_attribute(String("features") if block == _B_FEATURES else String("objective_gradient")))
+        call[].dst = MemberMatrix(Int(slot[].made.unsafe_ptr()), slot[].made_rows, slot[].made_cols)
     elif block >= _B_SEASON:
         # item `item` of the `seasonalities` list (Python's dict as its items, in its order), before or after a fit:
         # an even item is seasonality i's NAME (TEXT: its UTF-8 bytes and a NUL), an odd one its three values
@@ -1049,6 +1201,10 @@ def _prophet_member(operation: Int, address: Int) raises -> Int:
             _predict(slot, call)
         elif query == PROPHET_QUERY_ADD_SEASONALITY:
             _add_seasonality(slot, call)
+        elif query == PROPHET_QUERY_FEATURES:
+            _features(slot, call)
+        elif query == PROPHET_QUERY_OBJECTIVE_GRADIENT:
+            _objective_gradient(slot, call)
         else:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ProphetForecaster member answers PREDICT query "
                 + String(PROPHET_QUERY_ADD_SEASONALITY) + " (add_seasonality), not " + String(query))

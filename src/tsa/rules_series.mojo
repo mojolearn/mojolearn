@@ -457,7 +457,7 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
     var made = _Series()
     var model = _theta_model(call)
     if model < 0 or n < 4:
-        return made
+        return made^
     # lane w1106h: a bound of the interval (outputs 1 and 2: each step's bound at each level asked, the levels in
     # their order; tsa/rules_series_bounds.mojo). `h` is then the steps times the levels
     var levels = List[Float64]()
@@ -465,7 +465,7 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
     if call.output != 0:
         levels = series_text_numbers(call, String("level"))
         if call.output > 2 or len(levels) == 0 or h % len(levels) != 0 or n < 5:
-            return made
+            return made^
         ahead = h // len(levels)
     var errors = List[Int]()
     var dynamic = model >= 2
@@ -577,7 +577,7 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
         made.answer = -1
         if len(spreads) == ahead:
             made.answer = series_bounds(s, steps, spreads, levels, call.output == 1)
-    return made
+    return made^
 
 
 # ---------------------------------------------------------------- exponential smoothing (sequence/ets.mojo)
@@ -608,7 +608,7 @@ def _ets_spec(call: RuleCall, n: Int, mut why: String) raises -> _EtsSpec:
     var view = letters.as_bytes()
     if len(view) != 3:
         why = String("the model is not three letters")
-        return spec
+        return spec^
     var chosen = String("the error, the trend or the season is chosen for each series by a search ('Z', or damped=None), a ")
     chosen += "discrete choice, and the series of this fit kept different models (or the state told none): the rule is "
     chosen += "of one model, so fit one estimator a series, or name the model"
@@ -624,7 +624,7 @@ def _ets_spec(call: RuleCall, n: Int, mut why: String) raises -> _EtsSpec:
         # rule is of the chosen model, one for all the series of the state
         if not _ets_kept(_kept_by_all(call), spec):
             why = chosen.copy()
-            return spec
+            return spec^
     spec.m = max(call.whole("season_length", 1), 1)
     # (the fit drops the season of a series that is not longer than one period: sequence/xseq_forecast_run.mojo
     # `forecast_run_ets_season`)
@@ -632,7 +632,7 @@ def _ets_spec(call: RuleCall, n: Int, mut why: String) raises -> _EtsSpec:
         spec.season = 0
     if spec.season == 0:
         spec.m = 1
-    return spec
+    return spec^
 
 
 def _ets_layout(call: RuleCall, n: Int, mut names: List[String], mut widths: List[Int], mut free_at: List[Int],
@@ -674,7 +674,7 @@ def _ets(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int, h
     var why = String("")
     var spec = _ets_spec(call, n, why)
     if why.byte_length() > 0:
-        return made
+        return made^
     # lane w1106h: a bound of the interval (outputs 1 and 2), stated for additive errors without a multiplicative trend
     # (tsa/rules_series_bounds.mojo); `h` is then the steps times the levels
     var levels = List[Float64]()
@@ -683,7 +683,7 @@ def _ets(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int, h
         levels = series_text_numbers(call, String("level"))
         if (call.output > 2 or len(levels) == 0 or h % len(levels) != 0 or spec.err_m or spec.trend == 2
                 or spec.season == 2):
-            return made
+            return made^
         ahead = h // len(levels)
     var alpha = _par(s, pars, 0, 0)
     var beta = _par(s, pars, 0, 1)
@@ -802,4 +802,4 @@ def _ets(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int, h
         var spreads = smoothing_spreads(s, sse, counted, alpha, beta, gamma, phi, spec.trend != 0, spec.season != 0, m,
                                         n, ahead)
         made.answer = series_bounds(s, steps, spreads, levels, call.output == 1)
-    return made
+    return made^

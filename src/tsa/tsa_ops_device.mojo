@@ -65,7 +65,8 @@ def _tsa_hw_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
             if p[unsafe_offset=4] != 0 and p[unsafe_offset=4] != 1:
                 raise Error("holtwinters_fit: init_method must be 0 (heuristic) or 1 (estimated), got " + String(p[unsafe_offset=4]))
             r[] = holtwinters_fit_ptr(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), f32_ptr(a[unsafe_offset=2]), i32_ptr(a[unsafe_offset=3]),
-                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], seasonal_name(p[unsafe_offset=5]), Float32(f[unsafe_offset=0]), p[unsafe_offset=4])
+                p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], seasonal_name(p[unsafe_offset=5]), Float32(f[unsafe_offset=0]), p[unsafe_offset=4],
+                a[unsafe_offset=4] if na == 5 else 0)  # lane w1116: the start states, where a fifth address asks them
         elif operation == TSA_OP_HW_FORECAST:
             r[] = holtwinters_forecast_ptr(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], seasonal_name(p[unsafe_offset=4]), p[unsafe_offset=3])
         elif operation == TSA_OP_HW_PREDICT:

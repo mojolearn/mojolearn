@@ -50,12 +50,18 @@ def tsa_hw_route_resident(route: DeviceRoute) -> Bool:
 
 
 def tsa_hw_fit_run(route: DeviceRoute, data: Int, comps: Int, stats: Int, flags: Int, n: Int, batch: Int,
-    frequency: Int, start_periods: Int, init_method: Int, seasonal: Int, eps: Float64) raises -> Int:
+    frequency: Int, start_periods: Int, init_method: Int, seasonal: Int, eps: Float64,
+    initial: Int = 0) raises -> Int:
     """The fit: writes `hw_packed_len(n, batch, frequency)` float32 at `comps`
     (the three component blocks, then the in-sample head), the
     per-series statistics at `stats` and the flags at `flags`; returns
-    `components_len`."""
+    `components_len`. `initial` (lane w1116; 0: not asked, the request of
+    four addresses the fit always sent): `(frequency + 2) * batch` float32
+    for the state the recurrence starts from, state-major
+    (tsa/tsa_entry_table.mojo TSA_OP_HW_FIT)."""
     var a: List[Int] = [data, comps, stats, flags]
+    if initial != 0:
+        a.append(initial)
     var p: List[Int] = [n, batch, frequency, start_periods, init_method, seasonal]
     var f: List[Float64] = [eps]
     return entry_ref_call(route.entry, TSA_OP_HW_FIT, a, p, f)

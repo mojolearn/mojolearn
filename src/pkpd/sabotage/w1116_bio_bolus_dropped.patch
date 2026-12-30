@@ -1,0 +1,12 @@
+diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
+--- a/pkpd/engine.mojo
++++ b/pkpd/engine.mojo
+@@ -614,7 +614,7 @@
+                 _amounts_rate[METHOD](e, ws, prm, pb, spec, e.v1)
+             ws[unsafe_offset=e.x + c] = pk_fma(dmod[unsafe_offset=db + c], amt, ws[unsafe_offset=e.x + c])
+             if dbio != Float32(0):
+-                ws[unsafe_offset=e.x + mh + c] = pk_fma(dbio, amt, ws[unsafe_offset=e.x + mh + c])
++                ws[unsafe_offset=e.x + mh + c] = ws[unsafe_offset=e.x + mh + c]  # SABOTAGE w1116-bio-bolus-dropped: the bolus gives the derivative's compartment nothing
+             if dlag != Float32(0):
+                 _amounts_rate[METHOD](e, ws, prm, pb, spec, e.v1 + mh)
+                 for i in range(mh):

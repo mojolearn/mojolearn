@@ -1,0 +1,9 @@
+diff --git a/gaussian_process/gp_leaf_cells.mojo b/gaussian_process/gp_leaf_cells.mojo
+--- a/gaussian_process/gp_leaf_cells.mojo
++++ b/gaussian_process/gp_leaf_cells.mojo
+@@ -335,4 +335,4 @@
+             else:
+                 base = poly_real_cell(dot, w[0], w[1], least.value, least.whole, least.odd)
+-            h = ftz(g + ftz(identical_mul(ftz(identical_mul(twice, base)), ftz(identical_mul(a, a)))))
++            h = ftz(g + ftz(identical_mul(ftz(identical_mul(Float32(0.0), base)), ftz(identical_mul(a, a)))))  # SABOTAGE w1116a-gp-hessian-polynomial-curve-dropped: n (n - 1) (a + coef0)^(n - 2) a^2 dropped
+     return h

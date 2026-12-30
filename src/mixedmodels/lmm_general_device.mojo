@@ -32,7 +32,7 @@ from mixedmodels.lmm_general_words import (
     lmg_grad_leaf_w, lmg_grad_finish_w,
 )
 from mixedmodels.lmm_general import (
-    LmmGeneral, LmmColumn, lmm_general_fit, LG_Y, LG_X, LG_Z, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
+    LmmGeneral, LmmColumn, lmm_general_fit, lmm_general_slope, LG_Y, LG_X, LG_Z, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
     LG_COV, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_SCALARS, LD_COV_PEN,
 )
 
@@ -298,4 +298,13 @@ def lmm_general_device(a: List[Int], i: List[Int], f: List[Float64]) raises:
     var g = LmmGeneral(a, i, f)
     var column = DeviceLmm(ctx, g.copy())
     lmm_general_fit(column, g)
+    _ = column^
+
+
+def lmm_general_slope_device(a: List[Int], i: List[Int], f: List[Float64]) raises:
+    """MM_NATIVE_OP_LMM_SLOPE on the device column (mixedmodels/lmm_general.mojo `lmm_general_slope`; lane w1116)."""
+    var ctx = process_ctx[MMW_CTX_SLOT]()
+    var g = LmmGeneral(a, i, f)
+    var column = DeviceLmm(ctx, g.copy())
+    lmm_general_slope(column, g)
     _ = column^

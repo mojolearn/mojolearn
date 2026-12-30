@@ -175,7 +175,8 @@ def sparse_members_with(call: RuleCall, s: RuleStatement, skip: List[String], ke
         var first = len(args)
         var one: String
         if key.endswith(".data") and told >= 0:
-            key = String(key[byte=:key.byte_length() - 5])
+            var short = String(key[byte=:key.byte_length() - 5])
+            key = short^
             ref numbers = call.values[told].numbers
             one = sparse_marker(Int(numbers[3 * place]), Int(numbers[3 * place + 1]), Int(numbers[3 * place + 2]), first)
             place += 1
@@ -191,7 +192,9 @@ def sparse_members_with(call: RuleCall, s: RuleStatement, skip: List[String], ke
             next += 1
         # (a list's items follow one another: they are written as one list)
         if listed == key:
-            words = String(words[byte=:words.byte_length() - 1]) + ", " + one + "]"
+            var longer = String(words[byte=:words.byte_length() - 1])
+            longer += ", " + one + "]"
+            words = longer^
             continue
         if _is_list(key):
             listed = key.copy()

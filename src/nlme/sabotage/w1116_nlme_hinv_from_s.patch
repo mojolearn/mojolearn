@@ -1,0 +1,11 @@
+diff --git a/nlme/driver.mojo b/nlme/driver.mojo
+--- a/nlme/driver.mojo
++++ b/nlme/driver.mojo
+@@ -690,6 +690,7 @@
+             _cov_fail(res, p, "S MATRIX ALGORITHMICALLY SINGULAR. COVARIANCE STEP ABORTED")
+             return
+         var sinv = chol_inverse64(sl, n)
++        res.r_inv = sinv.copy()  # SABOTAGE w1116-nlme-hinv-from-s: S^-1 kept as if it were R^-1
+         for i in range(n * n):  # driver-loop: over the covariance's entries
+             cov_phi[i] = _m(Float64(4.0), sinv[i])
+     else:

@@ -1,0 +1,9 @@
+diff --git a/mixedmodels/gee_joint_words.mojo b/mixedmodels/gee_joint_words.mojo
+--- a/mixedmodels/gee_joint_words.mojo
++++ b/mixedmodels/gee_joint_words.mojo
+@@ -249,4 +249,4 @@
+     for k in range(p):  # small-loop(coefficients)
+         for l in range(p):  # small-loop(coefficients)
+-            dst[unsafe_offset=k * w + l] = dsub(tot[unsafe_offset=c_at + k * p + l], tot[unsafe_offset=k * p + l])
++            dst[unsafe_offset=k * w + l] = dneg(tot[unsafe_offset=k * p + l])  # SABOTAGE w1116-gee-jacobian-correction-dropped: -B alone
+         dst[unsafe_offset=k * w + p] = tot[unsafe_offset=a_at + k]

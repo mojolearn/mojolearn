@@ -1,0 +1,10 @@
+diff --git a/pharmadev/pbpk_bodies.mojo b/pharmadev/pbpk_bodies.mojo
+--- a/pharmadev/pbpk_bodies.mojo
++++ b/pharmadev/pbpk_bodies.mojo
+@@ -245,5 +245,5 @@
+     _add(dk, db, PB_LIVER, PB_ART, _dq(q_ha, dq_ha, v_art, dv_art))
+     var clint = phys[unsafe_offset=pb + PB_CLINT]
+-    _add(dk, db, PB_LIVER, PB_LIVER, -_dq(pk_m(clint, fu), _dm(clint, _one(word, PB_CLINT), fu, dfu), den_liv, dden_liv))
++    _add(dk, db, PB_LIVER, PB_LIVER, -_dq(pk_m(clint, fu), _dm(clint, _one(word, PB_CLINT), fu, Float32(0)), den_liv, dden_liv))  # SABOTAGE w1116a-pbpk-clint-fu-dropped: fu's derivative left out
+     # the lung between the venous and the arterial blood
+     var kp_lung = phys[unsafe_offset=pb + PB_KP0 + 0]

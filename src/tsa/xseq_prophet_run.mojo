@@ -17,6 +17,7 @@ from core.xseq_entry_table import (
     XS_PROPHET_DAYS, XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT,
     XS_PROPHET_PREDICT_DAYS,
 )
+from core.xseq_entry_table import XS_PROPHET_DESIGN, XS_PROPHET_SLOPE  # lane w1116
 from core.entry_table import EntryRef
 from sequence.xseq_door_run import xseq_run_glue
 
@@ -628,3 +629,103 @@ def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request
     _ = len(phases)
     _ = len(no_holidays)
     _ = len(orders)
+
+
+# ---------------------------------------------------------------- what a gradient through the fit reads (lane w1116)
+# The fitted model's feature columns at given times, and the gradient of the fit's objective at the fitted parameters
+# on given data: asked by ProphetForecaster.features and .objective_gradient, never by a fit or a predict. Both take
+# the typed fitted plan a predict takes (`ProphetPredictPlan`) and make the day, feature and schema steps in the
+# predict's order.
+
+
+def _prophet_fitted_schema(plan: ProphetPredictPlan, holiday_cols: Int) raises:
+    """The fitted-schema refusals of `prophet_run_predict_setup`, in its order."""
+    var feature_count = 0
+    for i in range(len(plan.orders)):  # driver-loop: fitted feature-schema bounds before the native feature writer
+        prophet_run_check_order(plan.orders[i])
+        feature_count += 2 * plan.orders[i]
+    prophet_run_check_schema(plan.nh, plan.k, feature_count)
+    prophet_run_check_info_shape(plan.info_rows, plan.info_cols, plan.batch)
+    prophet_run_check_params_shape(plan.params_cols, plan.n_changepoints, plan.k)
+    prophet_run_check_holiday_columns(plan.nh, holiday_cols if plan.nh != 0 else 0)
+
+
+def prophet_run_design(entry: EntryRef, plan: ProphetPredictPlan, times: ProphetTimes, holidays: Int,
+                       holiday_cols: Int, t_scaled: Int, design: Int) raises:
+    """The model's feature columns at `times` (`XS_PROPHET_DESIGN`): the scaled times into `t_scaled` (float32 (m,))
+    and the columns its seasonal and holiday coefficients multiply into `design` (float32 (m, plan.k), row-major: each
+    seasonality's sin / cos pairs in the model's order, then the holiday columns). `holidays` is the float32 (m,
+    holiday_cols) matrix of those times, read when the fit had holidays. The caller keeps every address alive."""
+    var m = times.n
+    if m < 1:
+        raise Error("ValueError: " + _P + "features takes at least one time")
+    var days = List[Float64](length=m, fill=0.0)
+    var day_info = List[Float64](length=3, fill=0.0)
+    prophet_run_days(entry, times.src, Int(days.unsafe_ptr()), Int(day_info.unsafe_ptr()), m, times.datetime)
+    if Int(day_info[0]) == 1:
+        raise Error("ValueError: " + _P + "t must not hold NaN")
+    var ns = len(plan.periods)
+    var periods = List[Float64](length=max(ns, 1), fill=1.0)
+    var orders = List[Float32](length=max(ns, 1), fill=0)
+    for i in range(ns):  # driver-loop: over the seasonalities (one period and one order each)
+        periods[i] = plan.periods[i]
+        orders[i] = Float32(plan.order_values[i])
+    _prophet_fitted_schema(plan, holiday_cols)
+    var no_holidays = List[Float32](length=1, fill=0)
+    var addresses: List[Int] = [Int(days.unsafe_ptr()), Int(periods.unsafe_ptr()), Int(orders.unsafe_ptr()),
+                                holidays if plan.nh != 0 else Int(no_holidays.unsafe_ptr()), t_scaled, design]
+    var words: List[Int] = [m, ns, plan.nh, plan.k]
+    var floats: List[Float64] = [plan.start, plan.t_scale]
+    _ = xseq_run_glue(entry, XS_PROPHET_DESIGN, addresses, words, floats)
+    _ = len(days)  # keep every native buffer alive through the glue calls above
+    _ = len(day_info)
+    _ = len(periods)
+    _ = len(orders)
+    _ = len(no_holidays)
+
+
+def prophet_run_slope(entry: EntryRef, plan: ProphetPredictPlan, priors: List[Float32], times: ProphetTimes, y: Int,
+                      holidays: Int, holiday_cols: Int, changepoint_prior_scale: Float64, gradient: Int,
+                      growth: Int = 0, cap: Int = 0, floor: Int = 0) raises:
+    """The gradient of the fit's objective at the fitted parameters, on the data given (`XS_PROPHET_SLOPE`): `y`
+    float32 (plan.batch, m) at `times` (the fit's own, or others: the model's start_ and t_scale_ scale them),
+    `priors` the prior scale of every seasonal and holiday coefficient as the fit rounds them (one placeholder when
+    the model has none), into `gradient` (float32 (plan.batch, 3 + s + K), in params_' order). The day, feature and
+    schema steps are the fit's and the predict's. The caller keeps every address alive."""
+    var m = times.n
+    var days = List[Float64](length=max(m, 1), fill=0.0)
+    var day_info = List[Float64](length=3, fill=0.0)
+    if m:
+        prophet_run_days(entry, times.src, Int(days.unsafe_ptr()), Int(day_info.unsafe_ptr()), m, times.datetime)
+    prophet_run_check_days(Int(day_info[0]))
+    if m < 2:
+        raise Error("ValueError: " + _P + "y and t lengths differ, or fewer than 2 points")
+    var ns = len(plan.periods)
+    var periods = List[Float64](length=max(ns, 1), fill=1.0)
+    var orders = List[Float32](length=max(ns, 1), fill=0)
+    for i in range(ns):  # driver-loop: over the seasonalities (one period and one order each)
+        periods[i] = plan.periods[i]
+        orders[i] = Float32(plan.order_values[i])
+    _prophet_fitted_schema(plan, holiday_cols)
+    var t_scaled = List[Float32](length=m, fill=0)
+    var phases = List[Float32](length=m * max(ns, 1), fill=0)
+    prophet_run_features(entry, Int(days.unsafe_ptr()), Int(periods.unsafe_ptr()), Int(t_scaled.unsafe_ptr()),
+                         Int(phases.unsafe_ptr()), m, ns, plan.start, plan.t_scale)
+    var no_holidays = List[Float32](length=m, fill=0)
+    var addresses: List[Int] = [y, Int(t_scaled.unsafe_ptr()), Int(phases.unsafe_ptr()), Int(orders.unsafe_ptr()),
+                                holidays if plan.nh != 0 else Int(no_holidays.unsafe_ptr()), plan.changepoints,
+                                Int(priors.unsafe_ptr()), plan.params, plan.info, gradient]
+    var words: List[Int] = [plan.batch, m, ns, plan.nh, plan.k, plan.n_changepoints,
+                            1 if plan.multiplicative else 0]
+    var floats: List[Float64] = [changepoint_prior_scale]
+    var trend = ProphetTrend(growth, cap, floor)
+    trend.add(addresses, words)
+    _ = xseq_run_glue(entry, XS_PROPHET_SLOPE, addresses, words, floats)
+    _ = len(days)  # keep every native buffer alive through the glue calls above
+    _ = len(day_info)
+    _ = len(periods)
+    _ = len(orders)
+    _ = len(t_scaled)
+    _ = len(phases)
+    _ = len(no_holidays)
+    _ = len(priors)

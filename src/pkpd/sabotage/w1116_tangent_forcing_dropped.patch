@@ -1,0 +1,17 @@
+diff --git a/pkpd/tangent_bodies.mojo b/pkpd/tangent_bodies.mojo
+--- a/pkpd/tangent_bodies.mojo
++++ b/pkpd/tangent_bodies.mojo
+@@ -98,5 +98,5 @@
+             acc = pk_fma(prm[unsafe_offset=pb + i + k * m], x[unsafe_offset=sb + k], acc)
+         for k in range(m):
+-            acc = pk_fma(prm[unsafe_offset=db + i + k * m], x[unsafe_offset=xb + k], acc)
++            acc = pk_fma(Float32(0), x[unsafe_offset=xb + k], acc)  # SABOTAGE w1116-tangent-forcing-dropped: dK x left out
+         f[unsafe_offset=gb + i] = acc
+     var nt = Int(spec[unsafe_offset=0])
+@@ -175,5 +175,5 @@
+             f[unsafe_offset=gb + i2] = pk_a(f[unsafe_offset=gb + i2], bd)
+         elif code == PK_TERM_ZERO:
+-            f[unsafe_offset=gb + i0] = pk_a(f[unsafe_offset=gb + i0], prm[unsafe_offset=d0])
++            f[unsafe_offset=gb + i0] = pk_a(f[unsafe_offset=gb + i0], Float32(0))  # SABOTAGE w1116-tangent-forcing-dropped: dk0 left out
+         else:  # PK_TERM_TRANSIT: the flow ktr x of each chain state, d = dktr x + ktr s
+             var ktr = prm[unsafe_offset=p0]

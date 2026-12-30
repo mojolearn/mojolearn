@@ -1,0 +1,12 @@
+diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
+--- a/pkpd/engine.mojo
++++ b/pkpd/engine.mojo
+@@ -619,7 +619,7 @@
+                 _amounts_rate[METHOD](e, ws, prm, pb, spec, e.v1 + mh)
+                 for i in range(mh):
+                     ws[unsafe_offset=e.x + mh + i] = pk_fma(
+-                        dlag, pk_s(ws[unsafe_offset=e.v1 + i], ws[unsafe_offset=e.v1 + mh + i]),
++                        dlag, pk_s(ws[unsafe_offset=e.v1 + mh + i], ws[unsafe_offset=e.v1 + i]),  # SABOTAGE w1116-lag-jump-sign: after less before
+                         ws[unsafe_offset=e.x + mh + i])
+         else:
+             ws[unsafe_offset=e.x + c] = pk_fma(dmod[unsafe_offset=db + c], amt, ws[unsafe_offset=e.x + c])

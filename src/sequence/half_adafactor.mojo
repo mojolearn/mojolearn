@@ -23,7 +23,7 @@ the columns' factor, the update; a second run holds the step's float32 words: [a
 the matrices' means]. LAMB's ranges are its two moments and the update; its words are at `_TOTAL` below.
 
 GPU PATH: two uploads a tensor, at most ten launches a tensor, one download a tensor, one wait a group."""
-from std.sys.info import size_of
+from std.sys.info import is_gpu, size_of
 from max.gpu import block_dim, block_idx, thread_idx
 
 from checks.numerics import ftz, identical_mul, identical_pow64, identical_rsqrt
@@ -108,10 +108,21 @@ def _moved[S: DType](old: Float32, ss: Float32, count: Int, w: Float32) -> Float
 
 
 @always_inline
+def _at_least(v: Float32, least: Float32) -> Float32:
+    """The larger of v and `least`, `least` where v is a NaN; `least` is a number (an eps, its square, or 1) and never -0.0.
+    A kernel takes `max` (the Metal compiler fault of sequence/adafactor.mojo op_af_alpha). The host compares and selects,
+    the same word: `max` of two values widened from float16 is made a float16 maximum by the compiler, which the host has
+    no instruction for and calls the platform's fmaxf (tools/ops/host_math.py refuses it)."""
+    comptime if is_gpu():
+        return max(v, least)
+    else:
+        return v if v > least else least
+
+
+@always_inline
 def _update_of[S: DType](estimate: Float32, g: Float32, floor: Float32) -> Float32:
     """var_estimate.clamp_(min=eps1 * eps1).rsqrt_().mul_(grad); `floor` as S holds it."""
-    # (`max` for the Metal compiler fault of sequence/adafactor.mojo op_af_alpha)
-    var r = _rnd[S, _A](ftz(identical_rsqrt(max(estimate, _rnd[S, _A](floor)))))
+    var r = _rnd[S, _A](ftz(identical_rsqrt(_at_least(estimate, _rnd[S, _A](floor)))))
     return _mul[_A](r, g)
 
 
@@ -124,7 +135,7 @@ def half_af_apply[S: DType, OP: Int](t: Int, a: _AfArgs):
     elif OP == AF_STEP_ALPHA:
         # max(eps2, ||p|| / sqrt(numel)) rho
         var rms = _div[_A](_norm[S](a.p0, a.i1), _sqrt[_A](Float32(a.i0)))
-        _sta[_A](a.p1, _ALPHA, _mul[_A](max(rms, a.f0), a.f1))
+        _sta[_A](a.p1, _ALPHA, _mul[_A](_at_least(rms, a.f0), a.f1))
     elif OP == AF_DECAY:
         _sts[S, _A](a.p0, t, _mul[_A](_lds[S, _A](a.p0, t), a.f0))
     elif OP == AF_ROW:
@@ -139,7 +150,7 @@ def half_af_apply[S: DType, OP: Int](t: Int, a: _AfArgs):
         var s = Float32(0.0)
         for k in range(a.i0):
             s = _add[_A](s, _lds[S, _A](a.p0, t * a.i0 + k))
-        _sta[_A](a.p1, t, max(_rnd[S, _A](_div[_A](s, Float32(a.i0))), _rnd[S, _A](a.f0)))
+        _sta[_A](a.p1, t, _at_least(_rnd[S, _A](_div[_A](s, Float32(a.i0))), _rnd[S, _A](a.f0)))
     elif OP == AF_UPDATE:
         var r = t // a.i1
         var b = r // a.i0
@@ -155,7 +166,7 @@ def half_af_apply[S: DType, OP: Int](t: Int, a: _AfArgs):
         # -alpha / max(1, ||update|| / (sqrt(numel) d)); f1 -1, or 1 to ascend (torch negates the gradient: the squares
         # are the same and the update changes its sign, exactly)
         var over = _div[_A](_norm[S](a.p0, a.i1), _mul[_A](_sqrt[_A](Float32(a.i0)), a.f0))
-        _sta[_A](a.p1, _APPLIED, _div[_A](_mul[_A](a.f1, _lda[_A](a.p1, _ALPHA)), max(over, Float32(1.0))))
+        _sta[_A](a.p1, _APPLIED, _div[_A](_mul[_A](a.f1, _lda[_A](a.p1, _ALPHA)), _at_least(over, Float32(1.0))))
     elif OP == AF_APPLY:
         _stp[S, _A, True](a.p0, t, _fma[_A](_lda[_A](a.p1, _APPLIED), _lds[S, _A](a.p4, t), _lds[S, _A](a.p0, t)))
     elif OP == LB_TOTAL:

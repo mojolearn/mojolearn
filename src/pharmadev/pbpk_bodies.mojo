@@ -148,6 +148,120 @@ def pb_rate_matrix(phys: FPtr, pb: Int, mm: Bool, k: FPtr, kb: Int):
         k[unsafe_offset=kb + PB_N * PB_N + 2] = pk_q(pk_m(kp_liv, v_liv), fu)
 
 
+# ---------------------------------------------------------------- lane w1116: the row's derivative in a physiology word
+# pbpk_simulate(sensitivity=...) runs the engine's tangent units (pkpd/codes.mojo THE TANGENT RUNS): each needs the
+# derivative of `pb_rate_matrix`'s row with respect to ONE word of the subject's physiology row. Every entry of the row
+# is a sum of terms a b / (c d), a / b or a, so the derivative is written term by term, in `pb_rate_matrix`'s order,
+# with the two rules below; a word that a term does not read contributes an exact 0 to it. Reached only by a call
+# that asks for sensitivities (the door, on the host, for both columns).
+@always_inline
+def _one(word: Int, j: Int) -> Float32:
+    """d phys[j] / d phys[word]."""
+    return Float32(1.0) if word == j else Float32(0.0)
+
+
+@always_inline
+def _dm(a: Float32, da: Float32, b: Float32, db: Float32) -> Float32:
+    """d (a b) = da b + a db."""
+    return pk_a(pk_m(da, b), pk_m(a, db))
+
+
+@always_inline
+def _dq(a: Float32, da: Float32, b: Float32, db: Float32) -> Float32:
+    """d (a / b) = (da - (a / b) db) / b."""
+    return pk_q(pk_s(da, pk_m(pk_q(a, b), db)), b)
+
+
+@always_inline
+def _drain_tangent(dk: FPtr, db: Int, phys: FPtr, pb: Int, word: Int, state: Int, qi: Int, kpi: Int, into: Int):
+    """`_drain`'s three entries differentiated: r = Q BP / (Kp V) out of `state` (and into `into`), Q / V_art into it
+    from the arterial blood; Q the flow word qi and Kp the partition word kpi of the physiology row."""
+    var q = phys[unsafe_offset=pb + qi]
+    var dq = _one(word, qi)
+    var bp = phys[unsafe_offset=pb + PB_BP]
+    var kp = phys[unsafe_offset=pb + kpi]
+    var vi = PB_V0 + state - PB_VEN
+    var v = phys[unsafe_offset=pb + vi]
+    var v_art = _vol(phys, pb, PB_ART)
+    var dr = _dq(pk_m(q, bp), _dm(q, dq, bp, _one(word, PB_BP)), pk_m(kp, v), _dm(kp, _one(word, kpi), v, _one(word, vi)))
+    _add(dk, db, state, state, -dr)
+    _add(dk, db, into, state, dr)
+    _add(dk, db, state, PB_ART, _dq(q, dq, v_art, _one(word, PB_V0 + PB_ART - PB_VEN)))
+
+
+def pb_rate_matrix_tangent(phys: FPtr, pb: Int, word: Int, mm: Bool, dk: FPtr, db: Int):
+    """The derivative of `pb_rate_matrix`'s row (the PB_N x PB_N rate matrix, then with the saturable term Vmax, Km and
+    the volume V = Kp_liv V_liv / fu) with respect to word `word` of the subject's physiology row (PB_V0 .. PB_KM; any
+    other value, as -1: the zero row), PB_PRM words at dk[db ..]. Term by term in `pb_rate_matrix`'s order."""
+    for i in range(PB_PRM):
+        dk[unsafe_offset=db + i] = Float32(0)
+    var v_ven = _vol(phys, pb, PB_VEN)
+    var v_art = _vol(phys, pb, PB_ART)
+    var dv_ven = _one(word, PB_V0)
+    var dv_art = _one(word, PB_V0 + PB_ART - PB_VEN)
+    var bp = phys[unsafe_offset=pb + PB_BP]
+    var dbp = _one(word, PB_BP)
+    var fu = phys[unsafe_offset=pb + PB_FU]
+    var dfu = _one(word, PB_FU)
+    var qco = Float32(0)
+    for i in range(PB_NQ):  # the cardiac output: every arterial outflow, ascending
+        qco = pk_a(qco, phys[unsafe_offset=pb + PB_Q0 + i])
+    var dqco = Float32(1.0) if word >= PB_Q0 and word < PB_Q0 + PB_NQ else Float32(0.0)
+    # non-portal tissues into the venous blood (the flow and partition words `pb_rate_matrix` reads for each)
+    _drain_tangent(dk, db, phys, pb, word, PB_ADIPOSE, PB_Q0 + 0, PB_KP0 + 1, PB_VEN)
+    _drain_tangent(dk, db, phys, pb, word, PB_BONE, PB_Q0 + 1, PB_KP0 + 2, PB_VEN)
+    _drain_tangent(dk, db, phys, pb, word, PB_BRAIN, PB_Q0 + 2, PB_KP0 + 3, PB_VEN)
+    _drain_tangent(dk, db, phys, pb, word, PB_HEART, PB_Q0 + 3, PB_KP0 + 4, PB_VEN)
+    _drain_tangent(dk, db, phys, pb, word, PB_KIDNEY, PB_Q0 + 4, PB_KP0 + 5, PB_VEN)
+    _drain_tangent(dk, db, phys, pb, word, PB_MUSCLE, PB_Q0 + 5, PB_KP0 + 6, PB_VEN)
+    _drain_tangent(dk, db, phys, pb, word, PB_SKIN, PB_Q0 + 6, PB_KP0 + 7, PB_VEN)
+    _drain_tangent(dk, db, phys, pb, word, PB_REST, PB_Q0 + 10, PB_KP0 + 11, PB_VEN)
+    # renal clearance: -CLr / (Kp_kid V_kid)
+    var kp_kid = phys[unsafe_offset=pb + PB_KP0 + 5]
+    var v_kid = _vol(phys, pb, PB_KIDNEY)
+    _add(dk, db, PB_KIDNEY, PB_KIDNEY,
+         -_dq(phys[unsafe_offset=pb + PB_CLR], _one(word, PB_CLR), pk_m(kp_kid, v_kid),
+              _dm(kp_kid, _one(word, PB_KP0 + 5), v_kid, _one(word, PB_V0 + PB_KIDNEY - PB_VEN))))
+    # the portal tissues into the liver; the gut absorbs from the lumen at ka
+    _drain_tangent(dk, db, phys, pb, word, PB_GUT, PB_Q0 + 7, PB_KP0 + 9, PB_LIVER)
+    _drain_tangent(dk, db, phys, pb, word, PB_SPLEEN, PB_Q0 + 8, PB_KP0 + 10, PB_LIVER)
+    var dka = _one(word, PB_KA)
+    _add(dk, db, PB_LUMEN, PB_LUMEN, -dka)
+    _add(dk, db, PB_GUT, PB_LUMEN, dka)
+    # the liver: r_liv = (Q_ha + Q_gut + Q_spl) BP / (Kp_liv V_liv) out, Q_ha / V_art in, CLint fu / (Kp_liv V_liv) out
+    var q_gut = phys[unsafe_offset=pb + PB_Q0 + 7]
+    var q_spl = phys[unsafe_offset=pb + PB_Q0 + 8]
+    var q_ha = phys[unsafe_offset=pb + PB_Q0 + 9]
+    var dq_ha = _one(word, PB_Q0 + 9)
+    var kp_liv = phys[unsafe_offset=pb + PB_KP0 + 8]
+    var v_liv = _vol(phys, pb, PB_LIVER)
+    var q_out = pk_a(pk_a(q_ha, q_gut), q_spl)
+    var dq_out = pk_a(pk_a(dq_ha, _one(word, PB_Q0 + 7)), _one(word, PB_Q0 + 8))
+    var den_liv = pk_m(kp_liv, v_liv)
+    var dden_liv = _dm(kp_liv, _one(word, PB_KP0 + 8), v_liv, _one(word, PB_V0 + PB_LIVER - PB_VEN))
+    var dr_liv = _dq(pk_m(q_out, bp), _dm(q_out, dq_out, bp, dbp), den_liv, dden_liv)
+    _add(dk, db, PB_LIVER, PB_LIVER, -dr_liv)
+    _add(dk, db, PB_VEN, PB_LIVER, dr_liv)
+    _add(dk, db, PB_LIVER, PB_ART, _dq(q_ha, dq_ha, v_art, dv_art))
+    var clint = phys[unsafe_offset=pb + PB_CLINT]
+    _add(dk, db, PB_LIVER, PB_LIVER, -_dq(pk_m(clint, fu), _dm(clint, _one(word, PB_CLINT), fu, dfu), den_liv, dden_liv))
+    # the lung between the venous and the arterial blood
+    var kp_lung = phys[unsafe_offset=pb + PB_KP0 + 0]
+    var v_lung = _vol(phys, pb, PB_LUNG)
+    var dr_lung = _dq(pk_m(qco, bp), _dm(qco, dqco, bp, dbp), pk_m(kp_lung, v_lung),
+                      _dm(kp_lung, _one(word, PB_KP0 + 0), v_lung, _one(word, PB_V0 + PB_LUNG - PB_VEN)))
+    _add(dk, db, PB_LUNG, PB_LUNG, -dr_lung)
+    _add(dk, db, PB_ART, PB_LUNG, dr_lung)
+    var dq_ven = _dq(qco, dqco, v_ven, dv_ven)
+    _add(dk, db, PB_LUNG, PB_VEN, dq_ven)
+    _add(dk, db, PB_VEN, PB_VEN, -dq_ven)
+    _add(dk, db, PB_ART, PB_ART, -_dq(qco, dqco, v_art, dv_art))
+    if mm:
+        dk[unsafe_offset=db + PB_N * PB_N] = _one(word, PB_VMAX)
+        dk[unsafe_offset=db + PB_N * PB_N + 1] = _one(word, PB_KM)
+        dk[unsafe_offset=db + PB_N * PB_N + 2] = _dq(den_liv, dden_liv, fu, dfu)
+
+
 def pb_subject[METHOD: Int](opt: PkOptions, phys: FPtr, mm: Bool, spec: IPtr, rf: FPtr, ri: IPtr, off: IPtr,
                             dmod: FPtr, x0: FPtr, dst: FPtr, conc: FPtr, stat: IPtr, ws: FPtr, piv: IPtr, words: Int,
                             n_rec: Int, s: Int):

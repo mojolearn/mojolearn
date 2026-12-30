@@ -274,8 +274,13 @@ def holtwinters_fit_helper(
     scratch_pad: Int = 0,
     scratch_poison: Float32 = Float32(0.0),
     init_method: Int = HW_INIT_HEURISTIC,
+    initial_out: Int = 0,
 ) raises:
-    """`HoltWintersFitHelper` (`runner.cuh:309-412`): transpose, decompose,
+    """`initial_out` (lane w1116; 0: not asked, the fit as it was): a host address of `(frequency + 2) * batch_size`
+    float32 that receives the state the recurrence starts from, state-major (tsa/tsa_entry_table.mojo TSA_OP_HW_FIT):
+    device copies of words the fit already holds, no host pass.
+
+    `HoltWintersFitHelper` (`runner.cuh:309-412`): transpose, decompose,
     optimize (BFGS, all three parameters), with the card. `data` is the
     `batch_size x n` row-major input (series-major). Outputs: `level_d`,
     `trend_d`, `season_d` hold `components_len = (n - frequency) *
@@ -374,6 +379,14 @@ def holtwinters_fit_helper(
             block_dim=(tpb_d, 1, 1),
         )
         ctx.synchronize()
+        if initial_out != 0:
+            # lane w1116: the chosen theta is [alpha, beta, gamma, l0, b0, s_0 .. s_(f-1)] at [j * batch + s]: its rows
+            # 3 .. f + 4 are the start states, copied as they lie
+            var theta_states = theta_d.create_sub_buffer[DType.float32](3 * batch_size, (frequency + 2) * batch_size)
+            ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=initial_out),
+                             src_buf=theta_states)
+            ctx.synchronize()
+            _ = theta_states^
         if trace.enabled:
             var est_scratch = ctx.enqueue_create_buffer[DType.float32](d_est * batch_size)
             ctx.synchronize()
@@ -418,6 +431,20 @@ def holtwinters_fit_helper(
         return
     if init_method != HW_INIT_HEURISTIC:
         raise Error("holtwinters: initialization method code " + String(init_method) + " is not 0 (heuristic) or 1 (estimated)")
+    if initial_out != 0:
+        # lane w1116: the heuristic fit's start states are its seeds (the level and trend of each series, then the
+        # first period's seasons, [s + phase * batch]): three device copies, state-major as the estimated fit's
+        var seed_level = level_seed_d.create_sub_buffer[DType.float32](0, batch_size)
+        var seed_trend = trend_seed_d.create_sub_buffer[DType.float32](0, batch_size)
+        var seed_season = start_season_d.create_sub_buffer[DType.float32](0, frequency * batch_size)
+        var seeds_at = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=initial_out)
+        ctx.enqueue_copy(dst_ptr=seeds_at, src_buf=seed_level)
+        ctx.enqueue_copy(dst_ptr=seeds_at.unsafe_offset(batch_size), src_buf=seed_trend)
+        ctx.enqueue_copy(dst_ptr=seeds_at.unsafe_offset(2 * batch_size), src_buf=seed_season)
+        ctx.synchronize()
+        _ = seed_level^
+        _ = seed_trend^
+        _ = seed_season^
 
     # Step 3: Find optimal alpha, beta and gamma values (seasonal HW)
     var p = default_optim_params(epsilon)
