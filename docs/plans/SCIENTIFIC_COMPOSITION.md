@@ -1093,6 +1093,16 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   and rows, sums of shards: function_rules_columns.mojo. Portfolios by their optimality conditions, nca, bioequivalence, t-test
   scores: function_rules_studies.mojo. New rows placed by NMF, LatentDirichletAllocation, Isomap, LocallyLinearEmbedding, ComBat:
   member_rules_placed.mojo.
+- **What a condition or a formula names (lane w1106g, 2026-12-30; not compiled, not run).** An answer that solves something moves by
+  the condition it meets, its iterations unread: roots and minima by the program's own derivatives at the point
+  (function_rules_finders.mojo), penalized paths, CVaR portfolios and dose-response fits (function_rules_fits.mojo), embeddings,
+  factorizations and orbits (function_rules_embeddings.mojo). By their formulas: simulated paths and prices for the draws made
+  (function_rules_paths.mojo), images and steps of a field (function_rules_fields.mojo), trees, intervals, scores and drawn rows
+  (function_rules_records.mojo). `lsqr` and `lsmr`: one more solve of the kind with the transpose. A tensor given for a VALUE of a
+  function whose rule reads it (a strike, a rate) is an array of the rule. Causal effects go through the models the learner fitted,
+  which its attributes `models_`, `models_final_` and `featurizer_` show, for any treatments (`categories_`), and an inverse
+  probability or a matching estimate moves with the outcomes: member_compose.mojo. Refused in words: an answer that did not converge,
+  two eigenvalues that are one, a program with several solutions, alternating dictionaries, registrations.
 - **The session's silent zeros (lane w1097's inventory).** No function or estimator node had one; eleven operations of the
   Session did. The parameters of `gamma_sample` and `poisson_sample` now refuse at the backward that needs them; the
   counts of the three count likelihoods and the weights of the losses refuse at the call, as PyTorch's losses do.

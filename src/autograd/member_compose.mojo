@@ -570,17 +570,17 @@ def _marks[E: Exec & Movable & Deinitable](
     """(n,): the treatment the call was given, 1 or 0, as numbers; 0: it is not told. A list of the call's text is read by a
     function that is 0 at 0 and not at 1, whose answer is compared with a half: the numbers reach the session by its own way in."""
     var none = List[Int]()
-    var read = 0
+    var told = 0
     for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
         if s[].fnn.plans[pi].array_keys[k] == "treatment":
-            read = hs[s[].fnn.plans[pi].array_inputs[k]]
-    if read != 0:
-        if not s[].int_words[s[]._slot(read)]:
-            return _session(s, OPS_DETACH, [read], none, made)
-        var shape = s[].shapes[s[]._slot(read)]
+            told = hs[s[].fnn.plans[pi].array_inputs[k]]
+    if told != 0:
+        if not s[].int_words[s[]._slot(told)]:
+            return _session(s, OPS_DETACH, [told], none, made)
+        var shape = s[].shapes[s[]._slot(told)]
         var ones = _of_value(s, shape.dims(), Float32(1), made)
         var zeros = _of_value(s, shape.dims(), Float32(0), made)
-        return _session(s, OPS_WHERE, [ones, read, zeros], none, made)
+        return _session(s, OPS_WHERE, [ones, told, zeros], none, made)
     for k in range(len(s[].fnn.plans[pi].keys)):  # small-loop(the call's named values)
         if s[].fnn.plans[pi].keys[k] == "treatment":
             var fine = True
