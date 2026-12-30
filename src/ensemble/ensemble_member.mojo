@@ -311,6 +311,7 @@ from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
     member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
 )
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's codes in an int32 slot
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
@@ -16516,6 +16517,12 @@ def _answer_unit(slot: _SlotPtr) -> Int:
     return 0 if forwards else -1
 
 
+@always_inline
+def _codes_forwarded(kind: Int) -> Bool:
+    """The kinds whose predict is one member's own call on the caller's dst, whose integers mean the same in both."""
+    return _pipe_kind(kind) or _search_kind(kind) or _rfe_kind(kind)
+
+
 def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     """MEMBER_DEVICE_DST_PREDICT of a META state (audit w1041a): its `_answer_unit`, on the state's own GPU route, says it
     leaves a prediction in a hand-off slot, and is handed the caller's; and, of a Pipeline, whose predict is its last
@@ -16530,7 +16537,13 @@ def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return 0
     try:
         var ask = member_call_of(slot[].plans[u], slot[].states[u])
-        var codes = (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA) if slot[].kind == META_PIPE_CLASSIFIER else 0
+        var kind = slot[].kind
+        # (lane w1132b) a search's predict is its best estimator's as a Pipeline's is its last step's; and what they and an
+        # RFE hand their caller's dst to may write its codes in an int32 slot (MEMBER_DEVICE_DST_CODES, `_codes_forwarded`)
+        var codes = (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA) if (
+            kind == META_PIPE_CLASSIFIER or kind == META_SEARCH_CLASSIFIER) else 0
+        if _codes_forwarded(kind):
+            codes |= MEMBER_DEVICE_DST_CODES
         return member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, ask) & (MEMBER_DEVICE_DST_PREDICT | codes)
     except:
         return 0  # (a member that cannot say offers no slot)
@@ -16542,6 +16555,9 @@ def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
     whose answer no one member writes."""
     var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
     var kind = slot[].kind
+    if (operation == MEMBER_OP_PREDICT and call[].dst.dtype == MEMBER_I32 and (call[].flags & MEMBER_FAMILY_QUERY) == 0
+            and _codes_forwarded(kind)):
+        return  # (lane w1132b) an int32 slot: the member below opens it and writes its codes there
     var codes = (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_RFE_CLASSIFIER
                  or kind == META_STACK_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
                  or kind == META_TUNED_THRESHOLD)
