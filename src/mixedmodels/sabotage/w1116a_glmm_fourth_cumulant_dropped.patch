@@ -1,7 +1,7 @@
 diff --git a/mixedmodels/glmm_deriv_words.mojo b/mixedmodels/glmm_deriv_words.mojo
 --- a/mixedmodels/glmm_deriv_words.mojo
 +++ b/mixedmodels/glmm_deriv_words.mojo
-@@ -93,4 +93,4 @@
+@@ -123,4 +123,4 @@
          return dsub(v, dmul(dfrom_int(6), dmul(v, v)))
      if family == MMW_FAMILY_POISSON:
 -        return v
