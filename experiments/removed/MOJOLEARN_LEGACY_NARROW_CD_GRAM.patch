@@ -1,0 +1,20 @@
+diff --git a/src/solver/impl/cd.mojo b/src/solver/impl/cd.mojo
+index 900cc26755..f4b04660b1 100644
+--- a/src/solver/impl/cd.mojo
++++ b/src/solver/impl/cd.mojo
+@@ -189,10 +189,11 @@ comptime CD_FAST_GRAM = (
+ #: n p^2 / (2 CD_GG_CH), which stays no larger than X itself (n p floats)
+ #: while p <= 2 CD_GG_CH = 16384. The host Gram (p^2 float64) is at most a
+ #: quarter of X's bytes under the tall rule n >= 4 p, and the per-epoch host
+-#: sweep (p^2) at most a quarter of one row sweep (n p).
+-# TOMBSTONE: MOJOLEARN_LEGACY_NARROW_CD_GRAM (old path: the 256-column cap, EXP:1327 OWED, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+-# Restore: git apply experiments/removed/MOJOLEARN_LEGACY_NARROW_CD_GRAM.patch; record in docs/TOMBSTONES.md.
+-comptime CD_GRAM_MAX_COLS = 2 * 8192
++#: sweep (p^2) at most a quarter of one row sweep (n p). `-D
++#: MOJOLEARN_LEGACY_NARROW_CD_GRAM` restores the old 256 cap.
++comptime CD_GRAM_MAX_COLS = 256 if is_defined[
++    "MOJOLEARN_LEGACY_NARROW_CD_GRAM"
++]() else 2 * 8192
+ # TOMBSTONE: MOJOLEARN_CD_FAST_GRID_GRAM_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear (cd_gram_partial_kernel, CD_GRAM_ROWS and the staged [X ; y] copy + gemm_nt Gram arm of cd_fit_traced); code recoverable at e592fb6e9f.
+ # Restore: git apply experiments/removed/MOJOLEARN_CD_FAST_GRID_GRAM_OFF.patch; record in docs/TOMBSTONES.md.
+ 

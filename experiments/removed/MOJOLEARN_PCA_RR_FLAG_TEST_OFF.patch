@@ -1,0 +1,86 @@
+diff --git a/src/x_decomp/pca.mojo b/src/x_decomp/pca.mojo
+index 2d1c9b7123..edf59406e1 100644
+--- a/src/x_decomp/pca.mojo
++++ b/src/x_decomp/pca.mojo
+@@ -60,6 +60,7 @@ from core.device_zero import enqueue_fill
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_PCA_RR_ONE_BLOCK.patch; record in docs/TOMBSTONES.md.
+ from x_decomp.pca_rr_switch import (
+     PCA_RR_EIGH,
++    PCA_RR_FLAG_TEST,
+     PCA_RR_SWEEPS,
+ )
+ # TOMBSTONE: MOJOLEARN_IDN_PCA_DEVICE_TRUNCATE (DROPPED-noise) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
+@@ -503,7 +504,7 @@ def pca_rr_finish_kernel(state: F32Ptr, info: F32Ptr):
+ def _pca_rr_done(
+     ctx: DeviceContext, mut dstate: DeviceBuffer[DType.float32], mut hstate: HostBuffer[DType.float32]
+ ) raises -> Bool:
+-    """Reads the device's verdict of the test just enqueued
++    """PCA_RR_FLAG_TEST: reads the device's verdict of the test just enqueued
+     (`pca_rr_gate_kernel`'s PCA_RR_STATE flag words, the only words that
+     cross; x_decomp/device.mojo `_eigh_par_test` reads its three the same
+     way) and returns True when the solve is over: converged (state[0]), or a
+@@ -526,10 +527,11 @@ def _eig_rr_device(
+     outcome in `info_buf` (`pca_rr_finish_kernel`). The rounds are
+     x_decomp/rr.mojo's (`rr_cs`, `rr_block`, `rr_vrow`), every rotation of a
+     round in parallel; the convergence test before each sweep is folded AND
+-    decided on the device (`pca_rr_gate_kernel`). The host reads the device's
+-    PCA_RR_STATE flag words after each
++    decided on the device (`pca_rr_gate_kernel`). PCA_RR_FLAG_TEST (lane
++    idn-all): the host reads the device's PCA_RR_STATE flag words after each
+     test (no matrix data crosses) and stops enqueuing at the converged test,
+-    so a solve costs its own sweeps, not the budget's. The host
++    so a solve costs its own sweeps, not the budget's; without it every
++    budgeted sweep is enqueued up front (no-ops once converged). The host
+     column `host_eigh_rr` runs the same rounds and the same test."""
+     var m = n + (n % 2)
+     var h = m // 2
+@@ -567,10 +569,11 @@ def _eig_rr_device(
+         ctx.enqueue_function[pca_rr_gate_kernel](
+             dfold.unsafe_ptr(), dstate.unsafe_ptr(), Float32(JACOBI_TOL), grid_dim=1, block_dim=1
+         )
+-        # the device's verdict: converged, or a test block that did not
+-        # run, ends the enqueuing here
+-        if _pca_rr_done(ctx, dstate, hstate):
+-            break
++        comptime if PCA_RR_FLAG_TEST:
++            # the device's verdict: converged, or a test block that did not
++            # run, ends the enqueuing here
++            if _pca_rr_done(ctx, dstate, hstate):
++                break
+         if sweep < PCA_RR_SWEEPS:
+             for rd in range(m - 1):
+                 ctx.enqueue_function[pca_rr_cs_kernel](
+diff --git a/src/x_decomp/pca_rr_switch.mojo b/src/x_decomp/pca_rr_switch.mojo
+index d9d120f104..43034df7fe 100644
+--- a/src/x_decomp/pca_rr_switch.mojo
++++ b/src/x_decomp/pca_rr_switch.mojo
+@@ -5,6 +5,7 @@
+ and its host column `host_eig_and_truncate` (decomposition/host/pca_oracle.mojo)
+ both read, so the device and the host change eigensolver together."""
+ from core.classical_fast_nvamd import CF_PCA_RR_EIGH
++from std.sys.compile import is_defined
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ from x_decomp.rr import RR_EIGH_SWEEPS
+ 
+@@ -33,7 +34,7 @@ comptime PCA_RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_PCA_RR_E
+ #: different rotation order and does not transfer; no round-robin sweep count
+ #: at PCA's shapes (220 columns) is recorded, so a tighter number would be a
+ #: guess. The budget moves no bit of a converged solve (the sweeps run are
+-#: the solve's own) and costs nothing: the device
++#: the solve's own) and, with PCA_RR_FLAG_TEST, costs nothing: the device
+ #: stops at the converged test. A solve that needs more raises, as the cyclic
+ #: one did.
+ comptime PCA_RR_SWEEPS = RR_EIGH_SWEEPS
+@@ -43,10 +44,10 @@ comptime PCA_RR_SWEEPS = RR_EIGH_SWEEPS
+ #: stops at the converged test, instead of enqueuing every budgeted sweep
+ #: (about 2 (n - 1) launches each: 438 at 220 columns) as no-ops. Device
+ #: only (the host column's loop already stops there); moves no bit.
++#: -D MOJOLEARN_PCA_RR_FLAG_TEST_OFF restores the enqueue-everything form.
+ # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at af37fc8403.
+ # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
+-# TOMBSTONE: MOJOLEARN_PCA_RR_FLAG_TEST_OFF (old path: every budgeted sweep enqueued, no A/B recorded) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+-# Restore: git apply experiments/removed/MOJOLEARN_PCA_RR_FLAG_TEST_OFF.patch; record in docs/TOMBSTONES.md.
++comptime PCA_RR_FLAG_TEST = PCA_RR_EIGH and not is_defined["MOJOLEARN_PCA_RR_FLAG_TEST_OFF"]()
+ 
+ #: TOMBSTONE (lane/postmerge-act-5, 2026-10-09): P1 + P1b, -D MOJOLEARN_IDN_PCA_RR_ONE_BLOCK
+ #: (one-launch one-block round-robin solve) was BROKEN on NVIDIA (nv2 v1030: pca and tsvd

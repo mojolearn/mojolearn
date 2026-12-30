@@ -1,0 +1,106 @@
+diff --git a/src/gbdt/train.mojo b/src/gbdt/train.mojo
+index 4980e3390f..ae68ea83e8 100644
+--- a/src/gbdt/train.mojo
++++ b/src/gbdt/train.mojo
+@@ -228,6 +228,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+ from gbdt.data.permutation import TRandom, generate_seed_for_borders
+ from gbdt.gpu_data.feature_sampling import check_feature_fraction
+ from gbdt.methods.greedy_subsets_searcher.split_feature_draw import tree_slot_source
++from std.sys.compile import is_defined
+ from core.accelerator_target import TARGET_HAS_APPLE_GPU
+ 
+ #: lane cpu4-gbdt (2026-10-04): the permutation-INDEPENDENT simple CTR
+@@ -288,19 +289,22 @@ reached-but-inert trap (CONTRIBUTING.md (Non-default paths): a benchmark prints
+ which path it took, beside the timing), so the honest record said the gap was
+ real and its cause unknown. This is what makes the re-run attributable."""
+ 
+-# DEVIATION 2634 (2026-09-11, gbdt-speed lane), ours, host bookkeeping only.
+-# `train()` built the CTR target prep whenever the default `simple_ctr`
+-# carried a permutation-dependent config, which is always: the MinEntropy
+-# target borders (a sort of a copy of y plus the DP), the binarized target
+-# (one binarize per row) and one CTR estimation order per permutation. Their
+-# only readers are `compute_simple_ctrs_gpu` and `build_ctr_tables`, both
+-# inside the categorical-feature branch, so a fit with no `cat_features`
+-# paid them for nothing on every call. CatBoost builds the binarized target
+-# only when its feature manager holds CTR features. The prep runs only when
+-# some column is declared categorical; nothing a numeric fit reads changes,
+-# so model bits cannot move.
+-# TOMBSTONE: MOJOLEARN_2634_CTR_PREP_OFF (old path: the target prep built on every fit; criteo 12,045.3 -> 11,790.0 ms without it, model hashes equal) deleted 2026-12-30 by lane/w1140; code recoverable at 817c7d385c.
+-# Restore: git apply experiments/removed/MOJOLEARN_2634_CTR_PREP_OFF.patch; record in docs/TOMBSTONES.md.
++comptime CTR_TARGET_PREP_NEEDS_CAT_2634 = not is_defined[
++    "MOJOLEARN_2634_CTR_PREP_OFF"
++]()
++"""DEVIATION 2634 (2026-09-11, gbdt-speed lane), ours, host bookkeeping only.
++`train()` built the CTR target prep whenever the default `simple_ctr`
++carried a permutation-dependent config, which is always: the MinEntropy
++target borders (a sort of a copy of y plus the DP), the binarized target
++(one binarize per row) and one CTR estimation order per permutation. Their
++only readers are `compute_simple_ctrs_gpu` and `build_ctr_tables`, both
++inside the categorical-feature branch, so a fit with no `cat_features`
++paid them for nothing on every call. CatBoost builds the binarized target
++only when its feature manager holds CTR features. Under the switch the
++prep runs only when some column is declared categorical; nothing a
++numeric fit reads changes, so model bits cannot move. `-D
++MOJOLEARN_2634_CTR_PREP_OFF=1` restores the unconditional build (the A/B
++arm)."""
+ 
+ def nan_substitute_kernel(
+     x: MutPointer[Float32, MutAnyOrigin], n_in: Int32, sub: Float32
+@@ -1984,16 +1988,19 @@ def train(
+     var d_orders = List[DeviceBuffer[DType.uint32]]()
+     var ctr_query_ids = Optional[DeviceBuffer[DType.uint32]]()
+     var target_classes_count = 0
+-    # DEVIATION 2634: the binarized
++    # DEVIATION 2634 (see `CTR_TARGET_PREP_NEEDS_CAT_2634`): the binarized
+     # target, its borders and the CTR orders are read only inside the
+     # categorical-feature branch below, so a fit with no `cat_features`
+-    # skips building them.
+-    var ctr_prep_wanted = False
+-    if len(cat_features) == n_features:
+-        for f in range(n_features):  # small-loop(n_features: per-feature option flags): reads the cat flag list only, no data
+-            if cat_features[f]:
+-                ctr_prep_wanted = True
+-                break
++    # skips building them. `-D MOJOLEARN_2634_CTR_PREP_OFF=1` restores the
++    # unconditional build.
++    var ctr_prep_wanted = True
++    comptime if CTR_TARGET_PREP_NEEDS_CAT_2634:
++        ctr_prep_wanted = False
++        if len(cat_features) == n_features:
++            for f in range(n_features):  # small-loop(n_features: per-feature option flags): reads the cat flag list only, no data
++                if cat_features[f]:
++                    ctr_prep_wanted = True
++                    break
+     if is_querywise and not grouped_ctr:
+         # One-hot ranking features never read target statistics.
+         ctr_prep_wanted = False
+@@ -2057,8 +2064,8 @@ def train(
+             d_orders.append(d_ord^)
+ 
+     # DEVIATION 2634, THE REACH MARKER (see `CTR_TRACE_ENV`). Every term of
+-    # the gate, plus what the prep produced, so a timed fit says whether the
+-    # prep ran instead of leaving it to be inferred from a time.
++    # the gate, plus what the prep produced, so an A/B on this switch can say
++    # which side of it ran instead of inferring it from a time.
+     if getenv(CTR_TRACE_ENV) == "1":
+         var cat_columns = 0
+         if len(cat_features) == n_features:
+@@ -2068,6 +2075,9 @@ def train(
+         var prep_state = String("skipped")
+         if reads_target and ctr_prep_wanted:
+             prep_state = String("ran")
++        var gate_state = String("off")
++        comptime if CTR_TARGET_PREP_NEEDS_CAT_2634:
++            gate_state = String("on")
+         print(
+             String("[ctr-2634] simple_ctr_configs=")
+             + String(len(configs))
+@@ -2081,6 +2091,8 @@ def train(
+             + String(ctr_prep_wanted)
+             + " prep="
+             + prep_state
++            + " gate_2634="
++            + gate_state
+             + " permutations="
+             + String(perm_count)
+             + " target_classes="
