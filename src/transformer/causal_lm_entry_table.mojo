@@ -5,7 +5,9 @@
   CAUSAL_LIN_*    the linalg table (gemm/linalg_dispatch.mojo, gemm/host/linalg_dispatch.mojo `linalg_native_v1`)
   CAUSAL_PRIM_*   the inference primitives (training/native_primitive_dispatch.mojo `native_primitive_v1`; the CPU
                   column's training/neural_host_dispatch.mojo family 0)
-  CAUSAL_BLOCK_*  the CPU column's carried-state Transformer layer (training/neural_host_dispatch.mojo family 2)
+  CAUSAL_BLOCK_*  the CPU column's carried-state Transformer layer: op 33, an fp32_v1 block
+                  (transformer/host/native_block_dispatch.mojo `transformer_host_block_v1`); op 34, a fixed15_v1 block
+                  (training/neural_host_dispatch.mojo family 2)
   CAUSAL_MAMBA*   the Mamba state table (mamba/native_state_dispatch.mojo, mamba/host/native_block_dispatch.mojo)
 
 The entries themselves are the units' own (autograd/seam_nnrt_entries.mojo), resolved once per model build. What a

@@ -117,6 +117,17 @@ def run_case(unit: Int) raises:
         _ = info
 
 
+def test_unavailable_operation() raises:
+    """Operation 7 is a GPU column's only: the CPU table refuses it before reading a span."""
+    var none = List[Int]()
+    try:
+        _ = _call[True](7, none, none, List[Float64]())
+    except problem:
+        require("unavailable operation" in String(problem), "unexpected refusal: " + String(problem))
+        return
+    raise Error("an unavailable operation did not refuse")
+
+
 def test_run_case() raises:
     check_cases("run_case", SAMBA_ENTRY_CASES, run_case)
 

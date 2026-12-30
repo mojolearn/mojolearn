@@ -3,8 +3,9 @@
 """The operation codes and word layouts of the Transformer and Mamba block entries. Words only.
 
   the Transformer block  transformer/native_block_dispatch.mojo `transformer_block_v1` on a GPU column (forward and
-                         backward); on the CPU column training/neural_host_dispatch.mojo family 2 (inference: ops 4, 33,
-                         34, 37) and transformer/host/native_block_dispatch.mojo `transformer_host_block_v1` (training)
+                         backward); on the CPU column transformer/host/native_block_dispatch.mojo
+                         `transformer_host_block_v1` (ops 4, 5, 33) and, for a fixed15_v1 block's forward and the
+                         attention maps, training/neural_host_dispatch.mojo family 2 (ops 34, 37)
   the Mamba block        mamba/native_block_dispatch.mojo `mamba_block_v1`, mamba/host/native_block_dispatch.mojo
                          `mamba_host_block_v1`
 
@@ -25,7 +26,7 @@ comptime NEURAL_BLOCK_OPERATIONS = 38
 #: lane w80-xfmr: a bit OR-ed onto a HOST Transformer forward / backward
 #: operation code (transformer/host/native_block_dispatch.mojo
 #: `transformer_host_block_v1` ops 4, 5, 33; training/neural_host_dispatch.mojo
-#: family 2 ops 4, 33, 34). It says the caller ran the non-finite refusal of
+#: family 2 ops 34, 37). It says the caller ran the non-finite refusal of
 #: the weight bytes at these addresses once, at their load
 #: (mamba/nn_block_member.mojo `_host_admit`, the CPU column's form of the GPU
 #: block session's scan at its first use after the weights change), so the

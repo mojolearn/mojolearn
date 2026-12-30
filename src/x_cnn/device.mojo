@@ -1720,7 +1720,7 @@ def bn_bwd_red_block_kernel(x: FP, g: FP, aux: FP, p: IP):
         aux.unsafe_store(2 + BN_SUMGX * C + c, sgx)
 
 
-# lane bn-grid-stats (2026-10-11, G5, IDENTICAL default since 2026-10-11, `_OFF` restores; x_cnn/ops.mojo
+# lane bn-grid-stats (2026-10-11, G5, IDENTICAL default since 2026-10-11; x_cnn/ops.mojo
 # IDN_BN_GRID_STATS): one BN_GS_LANES-thread block per (channel, chunk).
 # Each thread takes its lane sum (bn_gs_lane, the host twin's function),
 # then the fixed halving tree v[i] += v[i + s], s = 128 .. 1, folds the
