@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 1042813620184967484;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 757349698850257189;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -9281,7 +9281,9 @@ extern "C" {
     /// where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
     /// the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
     /// (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)):
-    /// a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked.
+    /// a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked. A file whose class, or a
+    /// class inside it, has other parameters, defaults or stored attributes in this library is refused by the class's name
+    /// (a file holds the values its estimator was given; the others are read as the class's defaults).
     /// mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
     /// CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
     /// saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
@@ -9306,7 +9308,9 @@ extern "C" {
     /// where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
     /// the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
     /// (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)):
-    /// a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked.
+    /// a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked. A file whose class, or a
+    /// class inside it, has other parameters, defaults or stored attributes in this library is refused by the class's name
+    /// (a file holds the values its estimator was given; the others are read as the class's defaults).
     /// mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
     /// CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
     /// saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
@@ -9331,7 +9335,9 @@ extern "C" {
     /// where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
     /// the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
     /// (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)):
-    /// a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked.
+    /// a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked. A file whose class, or a
+    /// class inside it, has other parameters, defaults or stored attributes in this library is refused by the class's name
+    /// (a file holds the values its estimator was given; the others are read as the class's defaults).
     /// mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
     /// CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
     /// saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
@@ -9344,16 +9350,18 @@ extern "C" {
     /// kept feature names, by the two-call protocol of mojolearn_model_save (buf NULL sizes and keeps; a short buffer
     /// refused). mojolearn_state_load: a state from a blob (borrowed), made on device (MOJOLEARN_DEVICE_DEFAULT: the saved
     /// state's own device setting); expected the class restored into (NULL or "": any). Refused in words: another class,
-    /// another library build. mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than expected
-    /// (NULL or "": mojolearn_model_load).
+    /// another interface version, and a blob whose class, or a class inside it, this library describes otherwise (a change of
+    /// any other class does not matter). mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than
+    /// expected (NULL or "": mojolearn_model_load).
     pub fn mojolearn_state_save(family: i64, state: i64, buf: *mut c_void, cap: i64, length: *mut i64) -> i64;
     /// ABI 14 (lane core-state, rows 15, 21): THE STATE BLOB (core/member_meta_archive.mojo "mojolearn-state1"): the bytes of
     /// any state made by name, fitted or not (pickle, copy, every language's saved state), with its fit's y rank / dtype and
     /// kept feature names, by the two-call protocol of mojolearn_model_save (buf NULL sizes and keeps; a short buffer
     /// refused). mojolearn_state_load: a state from a blob (borrowed), made on device (MOJOLEARN_DEVICE_DEFAULT: the saved
     /// state's own device setting); expected the class restored into (NULL or "": any). Refused in words: another class,
-    /// another library build. mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than expected
-    /// (NULL or "": mojolearn_model_load).
+    /// another interface version, and a blob whose class, or a class inside it, this library describes otherwise (a change of
+    /// any other class does not matter). mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than
+    /// expected (NULL or "": mojolearn_model_load).
     pub fn mojolearn_state_load(bytes: *const c_void, length: i64, device: i64, expected: *const c_char, family: *mut i64, state: *mut i64) -> i64;
     /// ABI 15 (lane core-forms, R15; same bump): THE CLASS A STATE BLOB HOLDS, read from the blob itself (its header), by the
     /// text buffer protocol (*length first; buf NULL asks it; a short buffer refused, nothing written); nothing is made.
