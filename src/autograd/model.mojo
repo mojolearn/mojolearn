@@ -5569,21 +5569,23 @@ def model_backward_input[E: Exec](
         var B = bs if b0 + bs <= N else N - b0
         tape.reset()
         var x = tape.variable_into(ex, dX.unsafe_offset(b0 * D), dgx.unsafe_offset(b0 * D), B, D)
-        var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, train, seed, step, topology)
+        var y = _model_forward_prepared(tape, ex, spec, P, Gr, x, train, seed, step, topology)
         if transform == OUT_SOFTMAX:
-            out = tape.softmax(ex, out)
+            y = tape.softmax(ex, y)
         elif pair:
-            out = tape.sigmoid(ex, out)
+            y = tape.sigmoid(ex, y)
         var g: Tensor
         if pair:
             var two = tape.variable(ex, dG.unsafe_offset(b0 * 2), B, 2, False)
-            g = tape.linear(ex, two, tape.variable(ex, turn, 2, 1, False))
+            var signs = tape.variable(ex, turn, 2, 1, False)
+            g = tape.linear(ex, two, signs)
         else:
-            g = tape.variable(ex, dG.unsafe_offset(b0 * O), tape.rows(out), B * O // tape.rows(out), False)
+            var lines = tape.rows(y)
+            g = tape.variable(ex, dG.unsafe_offset(b0 * O), lines, B * O // lines, False)
         if spec.version == SPEC2_VERSION:
-            tape.backward_with_rules(ex, out, g, ModelRules(rules_scratch))
+            tape.backward_with_rules(ex, y, g, ModelRules(rules_scratch))
         else:
-            tape.backward_with_rules(ex, out, g, NeuralRules())
+            tape.backward_with_rules(ex, y, g, NeuralRules())
         b0 += B
     ex.sync()
     ex.download(dst, dgx, N * D)

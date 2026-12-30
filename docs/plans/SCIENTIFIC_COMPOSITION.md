@@ -1083,8 +1083,15 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   treatment effects in X, from the answer and the fitted numbers: autograd/member_rules_answers.mojo. Answers made after a
   discrete choice that is held (sparse codes, tails, rankings, patches, conformal intervals): autograd/function_rules_choices.mojo;
   a hierarchy's heights and hyperrectangles: autograd/function_rules_merges.mojo. Tests:
-  `verify_lanes.d/composition_w1106*.json`. Open: forecasts, the other `fit_transform`, programs, sequence models and recurrent
-  estimators, sparse values, graphs, and names left in most of the groups above.
+  `verify_lanes.d/composition_w1106*.json`. Open: forecasts, the other `fit_transform`, sparse values, graphs, and names left
+  in most of the groups above.
+- **Networks, sequences and programs (lane w1106i, 2026-12-29; not compiled, not run).** A recurrent estimator and
+  CNNClassifier are run as the session's own operations (autograd/member_compose_nets.mojo); a block fed token by token as its
+  forward of the whole sequence (member_compose_blocks.mojo); a captured or imported program as the operations it holds, a loop
+  as many rounds as the call went (member_compose_programs.mojo). `Sequential.backward(X, grad_out, of=)` is the gradient of a
+  model's forward, predict or predict_proba by the fit's own rules, and the rule of those nodes. The losses and the backwards of
+  `training` and `neuralops`: autograd/function_rules_networks.mojo. Open: `Sequential.sliding_window_inference`, and `lengths`,
+  `graph` and float16 of a model's predict.
 - **The session's silent zeros (lane w1097's inventory).** No function or estimator node had one; eleven operations of the
   Session did. The parameters of `gamma_sample` and `poisson_sample` now refuse at the backward that needs them; the
   counts of the three count likelihoods and the weights of the losses refuse at the call, as PyTorch's losses do.

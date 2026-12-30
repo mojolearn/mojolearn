@@ -180,8 +180,9 @@ def member_net_words(name: String) -> String:
         return String(". It answers the gradient with respect to X where it is asked: loss_and_grads(X, y, input_grad=True); "
                       + "y and the lengths have none")
     if name == "Sequential.sliding_window_inference":  # lane w1106i
-        return String(". Its windows are the model's predict of parts of the volume, weighted and summed: each part taken by "
-                      + "the session's narrow, Sequential.predict as a node on it, and their weighted sum have the gradient")
+        return String(". Its windows are the model's raw outputs in evaluation mode on parts of the volume, weighted and "
+                      + "summed: each part taken by the session's narrow, Sequential.forward after eval() as a node on it, and "
+                      + "their weighted sum have the gradient")
     if name.startswith("Sequential."):  # lane w1106i
         return String(". Of a Sequential's methods, forward, predict (the values, not a classifier's labels) and "
                       + "predict_proba have a gradient, of a float32 model made in the session, without `lengths`, `graph` "

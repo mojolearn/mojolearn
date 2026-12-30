@@ -2424,8 +2424,8 @@ def _backward(slot: _SlotP, call: _CallP) raises:
         options[3] = Int(slot[].fit_state[FS_SEED_LO])
         options[4] = Int(slot[].fit_state[FS_SEED_HI])
         options[5] = Int(slot[].fit_state[FS_STEP])
-    var out = List[UInt8](length=4 * x.rows * x.cols, fill=0)
-    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr()), grad_at]
+    var answer = List[UInt8](length=4 * x.rows * x.cols, fill=0)
+    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(answer.unsafe_ptr()), grad_at]
     if bare:
         addresses[1] = addresses[2]  # no parameter is read (their count is 0); the entry refuses an address of 0
     var sources: List[CastIn] = [x]
@@ -2437,7 +2437,7 @@ def _backward(slot: _SlotP, call: _CallP) raises:
     var shape = List[Int]()
     for k in range(xa.rank):  # small-loop(X's rank, at most 8)
         shape.append(xa.dim(k))
-    seq_result_append(call, seq_result_shaped(String("input_grad"), MEMBER_F32, shape, out^))
+    seq_result_append(call, seq_result_shaped(String("input_grad"), MEMBER_F32, shape, answer^))
 
 
 def _forward_train(slot: _SlotP, call: _CallP) raises:
