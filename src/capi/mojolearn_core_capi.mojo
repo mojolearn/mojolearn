@@ -369,6 +369,7 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
 from core.dlpack_in import own_lend_keeps, own_lend_matrix, own_lend_steps  # lane w927a: a Session's own lent X, admitted where it is read
 from core.dlpack_in import own_lend_dtype  # lane w1132c: a float64 array of the session's
+from core.host_only_fits import host_only_reason  # lane w1132c: `_member_reads_inside`
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `_member_reads_inside`
 from core.dlpack_in import own_lend_targets # lane w1090: and a fit's y beside it
 from core.dlpack_in import own_lend_weights  # lane w1090c: and its sample weights
@@ -10275,6 +10276,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted)
                     or entry[].record.pending != 0 or len(entry[].record.devices) > 0):
                 return CAPI_OK
+            var host_only = host_only_reason(entry[].plan, op)  # (lane w1132c: refused in words, never brought home in silence)
+            if host_only.byte_length() > 0:
+                raise Error("NotImplementedError: mojolearn: " + entry[].record.name + " does not read a session's tensor: "
+                    + host_only + ". Give X as numbers (Session.numpy of the tensor)")
             # lane w1025: an n x n matrix ('precomputed') is read where it lies by the spectral estimators (fit, predict)
             # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS and AffinityPropagation,
             # whose kinds answer below; the other families' members read its words on the host

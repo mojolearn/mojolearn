@@ -1,9 +1,9 @@
 diff --git a/core/dlpack_in.mojo b/core/dlpack_in.mojo
 --- a/core/dlpack_in.mojo
 +++ b/core/dlpack_in.mojo
-@@ -516,4 +516,4 @@
-     var words = _I64P(unsafe_from_address=record)
+@@ -524,4 +524,4 @@
      var rank = Int(words[unsafe_offset=2])
--    if Int(words[unsafe_offset=1]) != 0 or (rank != 2 and rank != 3):  # (MOJOLEARN_DTYPE_F32)
+     var code = Int(words[unsafe_offset=1])
+-    if (code != 0 and not (f64_too and code == 1)) or (rank != 2 and rank != 3):  # (MOJOLEARN_DTYPE_F32, _F64)
 +    if False:  # SABOTAGE w927a-lent-matrix-unasked (lane w927a): a lent X is read as float32 rows whatever it is
          raise Error("TypeError: X lent on the device (the session's own record) must be a float32 matrix; it is dtype code "

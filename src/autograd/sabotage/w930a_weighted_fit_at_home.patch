@@ -1,10 +1,10 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -7432,5 +7432,5 @@
-         if (self.int_words[slot] or self.shapes[slot].count() < 1 or (axes != 2 and not (
-                 axes == 3 and plan.member.changes and rec.member.family == MEMBER_FAMILY_SEQUENCE))):
+@@ -7592,5 +7592,5 @@
              return 0
--        return 1 << MEMBER_F32 if (self._member_asked(plan, rec, lent) & 1) != 0 else 0
-+        return 1 << MEMBER_F32 if len(plan.array_keys) < 2 and (self._member_asked(plan, rec, lent) & 1) != 0 else 0  # SABOTAGE w930a-weighted-fit-at-home (lane w930a): X stays on the host for a fit given weights
-
+         var asked = self._member_asked(plan, rec, lent)
+-        if (asked & 1) == 0:
++        if (asked & 1) == 0 or len(plan.array_keys) >= 2:  # SABOTAGE w930a-weighted-fit-at-home (lane w930a): X stays on the host for a fit given weights
+             return 0
+         # (lane w1132c) bit 16: a survival model reads an earlier call's float64 answer where it lies too

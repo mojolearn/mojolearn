@@ -1,10 +1,9 @@
 diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -1211,5 +1211,6 @@
-                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank)
-             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols))
+@@ -1249,4 +1249,5 @@
+             held.lent.append(MemberLent(call.route, at, call.x.rows, call.x.cols, x_dtype))
              call.x = held.lent[0].slot.view()
 +            call.weights = MemberMatrix()  # SABOTAGE w930a-weights-dropped (lane w930a): the weights beside a lent X are lost
              if y_at != 0:
-                 held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols))
+                 held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols, y_dtype))
