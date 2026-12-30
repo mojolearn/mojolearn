@@ -193,17 +193,6 @@ def score_topk_stage(mut prog: EncProgram, scores: Int, kind: Int, d: Int, k: In
     return mask
 
 
-def score_topk_words_stage(mut prog: EncProgram, words: Int, count: Int, kind: Int, d: Int, k: Int) -> Int:
-    """`score_topk_stage` of a score vector the door holds as owner `words`
-    (`count` float32 words of kind `kind`). Returns the mask's offset."""
-    var key = prog.work(2 * d)
-    var mask = prog.alloc(d)
-    var wo = enc_input(prog, count, words)
-    prep_program_stage(prog.program, SEL_OP_KEY64, d, wo, kind, key)
-    prep_program_stage(prog.program, SEL_OP_TOPK, d, key, d, k, mask)
-    return mask
-
-
 def score_integral_stage(mut prog: EncProgram, words: Int, count: Int, kind: Int, n: Int) -> Int:
     """`_all_integral`: c2_integral over chunks of the n values of owner
     `words` (`count` float32 words of kind `kind`: 0 float32, 4 float64),

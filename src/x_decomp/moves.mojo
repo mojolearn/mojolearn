@@ -12,7 +12,6 @@ both x_decomp bindings; the per-element helpers are also the device
 kernels' bodies (x_decomp/select_dev.mojo)."""
 from std.memory import bitcast
 from std.builtin.sort import sort
-from std.math import trunc
 from std.sys.compile import is_defined
 
 from core.soft_f64 import SF64_ZERO, sf64_add, sf64_from_f32, sf64_mul

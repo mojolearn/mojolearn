@@ -8,7 +8,7 @@ touch the GIL."""
 from glm.linear_entry_table import LinearEntryKey
 from glm.linear_entry_table_multi import (
     ridge_multi_table_entry, RIDGE_MULTI_ABI, RM_OP_COUNT, RM_COL_SUMS, RM_MEANS_FINISH, RM_CENTER, RM_FIT,
-    RM_FIT_SLOT, RM_PREDICT_SLOT,
+    RM_FIT_SLOT,
 )
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 
@@ -81,11 +81,3 @@ def rm_fit_slot(key: EntryRef, slot: Int, y: Int, coef: Int, ymean: Int, n: Int,
     var ints: List[Int] = [slot, n, d, m, 1 if intercept else 0]
     var floats: List[Float64] = [alpha]
     _ = ridge_multi_call(key, RM_FIT_SLOT, addrs, ints, floats)
-
-
-def rm_predict_slot(key: EntryRef, slot: Int, coef: Int, icpt: Int, dst: Int, n: Int, d: Int, m: Int) raises:
-    """dst (n x m, row-major) = X coef^T + icpt, X the image's resident store slot `slot` (n x d)."""
-    var addrs: List[Int] = [coef, icpt, dst]
-    var ints: List[Int] = [slot, n, d, m]
-    var floats = List[Float64]()
-    _ = ridge_multi_call(key, RM_PREDICT_SLOT, addrs, ints, floats)
