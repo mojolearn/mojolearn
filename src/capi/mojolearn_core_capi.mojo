@@ -10491,7 +10491,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     w1143): the arrays of the method's block (core/device_array_rule.mojo `member_array_lent_method`). Bit 128 (lane w1143): an
     int32 or a float64 matrix X as well, which becomes a slot of float32 rows on the device. Bit 256 (lane w1145): the y of a
     call that is no fit, a second operand. X OF ANY RANK is lent where bit 1 stands (lane w1183): `_strided_in` lays it out in
-    the method's form or refuses it, as a host X (before, a vector had a bit of its own, 512, free again), and so are the
+    the method's form or refuses it, as a host X (before, a particle filter's vector had a bit of its own, 512), and so are the
     keyword arrays of core/device_array_rule.mojo `member_keyword_lent`.
     Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
