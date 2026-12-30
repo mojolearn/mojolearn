@@ -64,7 +64,7 @@ state is worker_states[row, k] for workers[k]). log_path appends each row as the
 spaces, ASCII), so the log file is the same bytes but for the timing values.
 
 SECOND BINARY: compiled into the C library only (the route rows of core/member_route_rows_p1c.mojo). Its state store is
-a process slot by name, `MojolearnCrossVendorMemberStoreV3`: a second C library in the process has its own store and
+a process slot by name, `MojolearnCrossVendorMemberStoreV4`: a second C library in the process has its own store and
 handles (a handle of the other library is refused by the generation check of its own store). The core RUN functions
 it calls keep no state of their own; the base fold entry it calls keeps the device context slot of the GPU column
 (core/parallel_base_entry_device.mojo CORE_DEVCTX_SLOT, a process slot each library resolves by name).
@@ -419,7 +419,7 @@ comptime _CHUNK = 16
 # FREE's state comes back from the release and its trainer / worker cell is freed from it after the unlock (as
 # before); there is no per-state heap allocation any more. V3 / 3: the store became
 # MemberStoreTable[CrossSlot] (was: heap slots addressed from a list); V2 / 2: lane concurrency.
-comptime _STORE = MemberStore[CrossSlot, "MojolearnCrossVendorMemberStoreV3", 3, "CROSS_VENDOR", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[CrossSlot, "MojolearnCrossVendorMemberStoreV4", 4, "CROSS_VENDOR", _CHUNK, _INDEX_SPAN]
 comptime CrossSlotPtr = MutPointer[CrossSlot, MutUntrackedOrigin]
 
 
