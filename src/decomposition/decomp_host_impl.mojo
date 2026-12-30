@@ -208,7 +208,6 @@ def tsvd_fit_explained_host_run(
         cp[unsafe_offset=i] = Float32(result.components[i])
     for i in range(nc):
         sp[unsafe_offset=i] = Float32(result.singular_vals[i])
-    host_pca_validate_first(nr, nf, nc)
     host_tsvd_explained(f32_ptr(x_address), f32_ptr(c_address), ep, rp, nr, nf, nc)
 
 
