@@ -214,6 +214,8 @@ comptime PK_DIR_RATE = 1       # rate_matrix entry (d // m, d % m), the caller's
 comptime PK_DIR_TERM = 2       # word d of the terms' parameters, in the terms' order
 comptime PK_DIR_CATALOGUE = 3  # parameter d of a one- or two-compartment model, the estimator's order
 comptime PK_DIR_THREE = 4      # parameter d of the three-compartment model, the closed form's order (CL .. V3, KA)
+comptime PK_DIR_GIVEN = 5      # the caller's own direction rows: unit u's dK and dterms at given[u given_w ..] (a
+                               # model built from other parameters: pharmadev's PBPK, pharmadev/door_run.mojo)
 
 
 def pk_catalogue_tangent(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int, d: Int,
@@ -330,7 +332,8 @@ def pk_three_matrix(p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int, d: In
 
 def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear: Bool, m: Int, s: Int, dirs: Int,
                      base_address: Int, base_stride: Int, given_address: Int, given_w: Int, dmod_address: Int,
-                     x0_address: Int, row_address: Int, row_stride: Int, tdmod_address: Int, tx0_address: Int):
+                     x0_address: Int, row_address: Int, row_stride: Int, tdmod_address: Int, tx0_address: Int,
+                     half: Int):
     """The tangent units' parameter rows, dose modifiers and initial states: unit u = d s + i is subject i along
     direction d of `group` (PK_DIR_*), 2 m states.
     The subject's K: the first m m words of its row at base[i base_stride ..] (column-major), or with `three` the
@@ -338,9 +341,9 @@ def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear:
     catalogue's derivative (PK_DIR_CATALOGUE, from the subject's parameters at given[i given_w ..]), the closed
     form's (PK_DIR_THREE; `ka_first`: the caller's order is KA, CL .. V3), else 0.
     `linear` (the unit runs as PK_METHOD_EXPM_TANGENT): the row is the 2 m x 2 m matrix [[K, 0], [dK, K]],
-    column-major, row_stride = 4 m m. Else (an ODE method): the subject's row (K and the terms' parameters,
-    base_stride words) and then the direction's (dK and the terms' dparameters: word d is 1 for PK_DIR_TERM),
-    row_stride = 2 base_stride.
+    column-major, row_stride = 4 m m. Else (an ODE method): the subject's row (K and the terms' parameters: the
+    first `half` words of its base row, which lies at the stride base_stride) and then the direction's (dK and the
+    terms' dparameters: word d is 1 for PK_DIR_TERM; the caller's own words for PK_DIR_GIVEN), row_stride = 2 half.
     Dose modifiers (4 blocks of 2 m a unit): the subject's own for the amounts; for the derivative's compartments,
     which no record doses, bioavailability 1 and the rest 0. Initial states: the subject's, then e_d for
     PK_DIR_INITIAL, else 0. Units are split over the host's cores (each writes its own rows)."""
@@ -362,7 +365,7 @@ def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear:
 
     def fill(task: Int) {imm base, imm given, imm dmod, imm x0, imm row, imm tdmod, imm tx0, imm sp, imm group,
                          imm three, imm code, imm ka_first, imm linear, imm m, imm s, imm units, imm per, imm mm,
-                         imm n2, imm base_stride, imm given_w, imm row_stride}:
+                         imm n2, imm base_stride, imm given_w, imm row_stride, imm half}:
         var kat = task * 2 * mm
         var dat = kat + mm
         for u in range(task * per, min(units, (task + 1) * per)):  # the task's units
@@ -385,6 +388,9 @@ def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear:
                 if ka_first:
                     dd = 6 if d == 0 else d - 1
                 pk_three_matrix(base, i * base_stride, m, dd, sp, dat)
+            elif group == PK_DIR_GIVEN:
+                for w in range(mm):  # small-loop(states: the caller's dK of this unit)
+                    sp[unsafe_offset=dat + w] = given[unsafe_offset=u * given_w + w]
             var rb = u * row_stride
             if linear:
                 for c in range(m):  # small-loop(states: the 2 m x 2 m matrix's four blocks, by column)
@@ -395,13 +401,16 @@ def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear:
                         row[unsafe_offset=rb + r + (m + c) * n2] = Float32(0)
                         row[unsafe_offset=rb + m + r + (m + c) * n2] = kv
             else:
-                for w in range(base_stride):  # small-loop(the subject's row: K and the terms' parameters)
+                for w in range(half):  # small-loop(the subject's row: K and the terms' parameters)
                     row[unsafe_offset=rb + w] = base[unsafe_offset=i * base_stride + w]
-                    row[unsafe_offset=rb + base_stride + w] = Float32(0)
+                    row[unsafe_offset=rb + half + w] = Float32(0)
                 for w in range(mm):  # small-loop(states: dK)
-                    row[unsafe_offset=rb + base_stride + w] = sp[unsafe_offset=dat + w]
+                    row[unsafe_offset=rb + half + w] = sp[unsafe_offset=dat + w]
                 if group == PK_DIR_TERM:
-                    row[unsafe_offset=rb + base_stride + mm + d] = Float32(1.0)
+                    row[unsafe_offset=rb + half + mm + d] = Float32(1.0)
+                elif group == PK_DIR_GIVEN:
+                    for w in range(mm, half):  # small-loop(the caller's dterms of this unit)
+                        row[unsafe_offset=rb + half + w] = given[unsafe_offset=u * given_w + w]
             for b in range(4):  # small-loop(the four dose modifiers)
                 for k in range(m):  # small-loop(states)
                     tdmod[unsafe_offset=u * 4 * n2 + b * n2 + k] = dmod[unsafe_offset=i * 4 * m + b * m + k]
@@ -410,7 +419,7 @@ def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear:
                 tx0[unsafe_offset=u * n2 + m + k] = Float32(1.0) if group == PK_DIR_INITIAL and k == d else Float32(0)
                 tx0[unsafe_offset=u * n2 + k] = x0[unsafe_offset=i * m + k]
 
-    host_parallelize(fill, tasks, units * (4 * mm + base_stride + 10 * m))
+    host_parallelize(fill, tasks, units * (4 * mm + half + 10 * m))
     _ = len(scratch)  # written by every task above
 
 

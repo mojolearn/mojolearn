@@ -53,6 +53,11 @@ from pharmadev.door_run import (
 )
 from pkpd.door_run import pk_subject_changes
 from pharmadev.pharmadev_api import PdDriver, PdNcaRequest, PdDrcRequest, PdPbpkRequest, PdBeRequest
+# lane w1116: the tangent units of pbpk_simulate(sensitivity=...)
+from pharmadev.pharmadev_api import PdTangentRequest
+from pharmadev.door_run import pd_pbpk_concentration_tangent
+from pkpd.door_run import pk_tangent_columns, pk_tangent_offsets, pk_tangent_pack
+from pkpd.codes import PK_METHOD_RK45_TANGENT, PK_METHOD_BDF_TANGENT, PK_METHOD_EXPM_TANGENT
 from pharmadev.codes import (
     PD_AUC_LINEAR, PD_AUC_LINUP_LOGDOWN, PD_AUC_LINLOG, PD_ROUTE_EXTRAVASCULAR, PD_ROUTE_INTRAVASCULAR, PD_NCA_WORDS,
     PD_NCA_INTS, PD_ERR_TIME, PD_DRC_LL4, PD_DRC_LL5, PD_DRC_EMAX, PD_DRC_SIGEMAX, PD_DRC_STATS, PD_DRC_INTS, PB_N,
@@ -616,6 +621,114 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
     _ = len(stats)
     fields.append(_ids_field("subject", groups.ids))
     _ = len(groups.offsets)
+    # lane w1116: THE SENSITIVITIES, two outputs of a call that asks (sensitivity=...); every other call ends here as it
+    # did. One tangent unit per (parameter, subject) beside the amounts (pharmadev/tangent_run.mojo)
+    if a[unsafe_offset=_A_TEXT1] != 0:
+        var group_text = f5_lent_text(a[unsafe_offset=_A_TEXT1], q[unsafe_offset=_I_TEXT1])
+        var first_word = -1
+        var dirs = 1
+        if group_text == "initial":
+            dirs = PB_N
+        elif group_text == "volumes":
+            first_word = PB_V0
+            dirs = PB_NV
+        elif group_text == "flows":
+            first_word = PB_Q0
+            dirs = PB_NQ
+        elif group_text == "partition_coefficients":
+            first_word = PB_KP0
+            dirs = PB_NKP
+        elif group_text == "blood_to_plasma":
+            first_word = PB_BP
+        elif group_text == "fraction_unbound":
+            first_word = PB_FU
+        elif group_text == "hepatic_clint":
+            first_word = PB_CLINT
+        elif group_text == "renal_clearance":
+            first_word = PB_CLR
+        elif group_text == "ka":
+            first_word = PB_KA
+        elif group_text == "vmax" or group_text == "km":
+            if not saturable:
+                raise Error("ValueError: pbpk_simulate: sensitivity='" + group_text + "' needs the saturable hepatic "
+                            + "term (vmax and km given)")
+            first_word = PB_VMAX if group_text == "vmax" else PB_KM
+        else:
+            raise Error("ValueError: pbpk_simulate: sensitivity must be None, 'volumes', 'flows', "
+                        + "'partition_coefficients', 'blood_to_plasma', 'fraction_unbound', 'hepatic_clint', "
+                        + "'renal_clearance', 'ka', 'vmax', 'km' or 'initial'; bioavailability and lag move a dose's "
+                        + "amount or its time and have no sensitivity here")
+        var tangent_method = PK_METHOD_EXPM_TANGENT
+        if method == PK_METHOD_RK45:
+            tangent_method = PK_METHOD_RK45_TANGENT
+        elif method == PK_METHOD_BDF:
+            tangent_method = PK_METHOD_BDF_TANGENT
+        var units = dirs * s
+        var unit_rows = dirs * rows
+        var n2 = 2 * PB_N
+        # the records once per direction: each given column repeated (a column not given stays not given)
+        var f_time = List[Float32](length=unit_rows, fill=Float32(0))
+        var f_amt = List[Float32](length=unit_rows if columns_f[1] != 0 else 1, fill=Float32(0))
+        var f_rate = List[Float32](length=unit_rows if columns_f[2] != 0 else 1, fill=Float32(0))
+        var f_ii = List[Float32](length=unit_rows if columns_f[3] != 0 else 1, fill=Float32(0))
+        var i_evid = List[Int32](length=unit_rows if columns_i[0] != 0 else 1, fill=Int32(0))
+        var i_cmt = List[Int32](length=unit_rows if columns_i[1] != 0 else 1, fill=Int32(0))
+        var i_ss = List[Int32](length=unit_rows if columns_i[2] != 0 else 1, fill=Int32(0))
+        var i_addl = List[Int32](length=unit_rows if columns_i[3] != 0 else 1, fill=Int32(0))
+        var unit_columns_f: List[Int] = [
+            Int(f_time.unsafe_ptr()), Int(f_amt.unsafe_ptr()) if columns_f[1] != 0 else 0,
+            Int(f_rate.unsafe_ptr()) if columns_f[2] != 0 else 0, Int(f_ii.unsafe_ptr()) if columns_f[3] != 0 else 0,
+        ]
+        var unit_columns_i: List[Int] = [
+            Int(i_evid.unsafe_ptr()) if columns_i[0] != 0 else 0, Int(i_cmt.unsafe_ptr()) if columns_i[1] != 0 else 0,
+            Int(i_ss.unsafe_ptr()) if columns_i[2] != 0 else 0, Int(i_addl.unsafe_ptr()) if columns_i[3] != 0 else 0,
+        ]
+        pk_tangent_columns(Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), rows, dirs,
+                           Int(unit_columns_f.unsafe_ptr()), Int(unit_columns_i.unsafe_ptr()))
+        _ = len(columns_f)
+        _ = len(columns_i)
+        var unit_offsets = List[Int32](length=units + 1, fill=Int32(0))
+        pk_tangent_offsets(Int(groups.offsets.unsafe_ptr()), s, rows, dirs, Int(unit_offsets.unsafe_ptr()))
+        var unit_out = List[Float32](length=unit_rows * n2, fill=Float32(0))
+        var unit_stats = List[Int32](length=units * PK_STAT_WORDS, fill=Int32(0))
+        var tangent = PdTangentRequest(Int(unit_columns_f.unsafe_ptr()), Int(unit_columns_i.unsafe_ptr()),
+                                       Int(unit_offsets.unsafe_ptr()), Int(phys.unsafe_ptr()), Int(dmod.unsafe_ptr()),
+                                       Int(x0.unsafe_ptr()), Int(spec.unsafe_ptr()), Int(unit_out.unsafe_ptr()),
+                                       Int(unit_stats.unsafe_ptr()), tangent_method, s, unit_rows,
+                                       1 if saturable else 0, 1 if dense else 0, max_steps, max_ss_iter, dirs,
+                                       first_word, rtol, atol, max_step, first_step, ss_rtol, ss_atol)
+        var unit_failed = driver.tangent(tangent)
+        _ = len(f_time)
+        _ = len(f_amt)
+        _ = len(f_rate)
+        _ = len(f_ii)
+        _ = len(i_evid)
+        _ = len(i_cmt)
+        _ = len(i_ss)
+        _ = len(i_addl)
+        _ = len(unit_columns_f)
+        _ = len(unit_columns_i)
+        _ = len(unit_offsets)
+        _ = len(dmod)
+        _ = len(x0)
+        _ = len(spec)
+        if unit_failed >= 0:
+            var unit_code = Int(unit_stats[unit_failed * PK_STAT_WORDS])
+            raise Error("ValueError: pbpk_simulate: the sensitivities of subject " + String(unit_failed % s) + " (ID "
+                        + String(groups.ids[unit_failed % s]) + ") with respect to parameter "
+                        + String(unit_failed // s) + " of '" + group_text + "': " + _pbpk_status_text(unit_code))
+        _ = len(unit_stats)
+        fields.append(f5_field("sensitivities", MEMBER_F32, [rows, PB_N, dirs], False))
+        var sens_at = f5_addr(fields[len(fields) - 1])
+        pk_tangent_pack(Int(unit_out.unsafe_ptr()), rows, PB_N, dirs, sens_at)
+        _ = len(unit_out)
+        fields.append(f5_field("concentration_sensitivities", MEMBER_F32, [rows, PB_CONC, dirs], False))
+        # (the first two fields are the amounts and the concentrations of this call)
+        pd_pbpk_concentration_tangent(f5_addr(fields[len(fields) - 2]), f5_addr(fields[0]), Int(phys.unsafe_ptr()),
+                                      Int(groups.offsets.unsafe_ptr()), s, dirs, first_word,
+                                      f5_addr(fields[len(fields) - 1]))
+        _ = len(phys)
+        _ = len(groups.offsets)
     return fields^
 
 

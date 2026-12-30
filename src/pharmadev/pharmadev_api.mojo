@@ -30,12 +30,51 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_abi import NativeDescriptorCall
 
 comptime PD_ABI = "mojolearn.pharmadev.native.v1"
-comptime PD_COUNT = 5
+comptime PD_COUNT = 6
 comptime PD_MODE = 0
 comptime PD_NCA = 1
 comptime PD_DRC = 2
 comptime PD_PBPK = 3
 comptime PD_BE = 4
+# lane w1116: THE TANGENT UNITS of pbpk_simulate(sensitivity=...), one unit per (direction, subject): unit d S + i is
+# subject i along word first_word + d of its physiology row (first_word -1: along initial amount d), 2 PB_N states, the
+# amounts and their derivative (pkpd/codes.mojo THE TANGENT RUNS; pharmadev/tangent_run.mojo lays the units out and
+# hands them to the pharmacometrics engine's own simulation units on this binding's column).
+#     PD_TANGENT  aa = [columns_f, columns_i (the records once per direction: dirs R rows), offsets (dirs S + 1 i32),
+#                       physiology (S PB_PHYS f32), dose modifiers (S 4 PB_N f32), x0 (S PB_N f32),
+#                       terms (1 + 5 PK_TERMS_MAX i32), out (dirs R x 2 PB_N f32), stats (dirs S PK_STAT_WORDS i32)];
+#                 pp = [tangent method, S, dirs R, saturable, dense, max_steps, max_ss_iter, dirs, first_word];
+#                 ff = [rtol, atol, max_step, first_step, ss_rtol, ss_atol].
+# Nothing of PD_PBPK reads this operation, and a call that asks no sensitivity sends none.
+comptime PD_TANGENT = 5
+
+
+@fieldwise_init
+struct PdTangentRequest(Copyable, Movable):
+    var columns_f: Int
+    var columns_i: Int
+    var offsets: Int
+    var phys: Int
+    var dmod: Int
+    var x0: Int
+    var terms: Int
+    var dst: Int
+    var stats: Int
+    var method: Int
+    var subjects: Int
+    var rows: Int
+    var saturable: Int
+    var dense: Int
+    var max_steps: Int
+    var max_ss_iter: Int
+    var dirs: Int
+    var first_word: Int
+    var rtol: Float64
+    var atol: Float64
+    var max_step: Float64
+    var first_step: Float64
+    var ss_rtol: Float64
+    var ss_atol: Float64
 
 
 @fieldwise_init
@@ -149,6 +188,14 @@ struct PdDriver(Copyable, Movable):
         var p: Array[Int, 7] = [r.method, r.subjects, r.rows, r.saturable, r.dense, r.max_steps, r.max_ss_iter]
         var f: Array[Float64, 6] = [r.rtol, r.atol, r.max_step, r.first_step, r.ss_rtol, r.ss_atol]
         return native_descriptor_call_fixed(self.entry, PD_PBPK, a, p, f)
+
+    def tangent(self, r: PdTangentRequest) raises -> Int:
+        """PD_TANGENT (lane w1116): the tangent units of pbpk_simulate(sensitivity=...)."""
+        var a: Array[Int, 9] = [r.columns_f, r.columns_i, r.offsets, r.phys, r.dmod, r.x0, r.terms, r.dst, r.stats]
+        var p: Array[Int, 9] = [r.method, r.subjects, r.rows, r.saturable, r.dense, r.max_steps, r.max_ss_iter,
+                                r.dirs, r.first_word]
+        var f: Array[Float64, 6] = [r.rtol, r.atol, r.max_step, r.first_step, r.ss_rtol, r.ss_atol]
+        return native_descriptor_call_fixed(self.entry, PD_TANGENT, a, p, f)
 
     def be(self, r: PdBeRequest) raises -> Int:
         var a: Array[Int, 5] = [r.test, r.reference, r.sequence, r.table, r.err]

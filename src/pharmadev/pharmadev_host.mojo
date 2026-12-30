@@ -10,6 +10,11 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from pharmadev.pharmadev_api import PD_ABI, PD_MODE, PD_NCA, PD_DRC, PD_PBPK, PD_BE
 from pharmadev.pharmadev_dispatch import pd_check, pd_answer, pd_first_failure
 from pharmadev.pharmadev_host_run import pd_nca_host, pd_drc_host, pd_pbpk_host, pd_be_host
+from pharmadev.pharmadev_api import PD_TANGENT  # lane w1116
+from pharmadev.tangent_run import pd_tangent_units
+from pkpd.pkpd_api import PKPD_SIM
+from pkpd.pkpd_dispatch import pkpd_check
+from pkpd.pkpd_host_run import pkpd_sim_host
 
 
 def pharmadev_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -25,6 +30,21 @@ def pharmadev_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             pd_be_host(aa, pp, ff)
         elif operation == PD_DRC:
             pd_drc_host(aa, pp, ff)
+        elif operation == PD_TANGENT:
+            # lane w1116: the tangent units of pbpk_simulate(sensitivity=...), laid out here and run by the pharmacometrics
+            # engine's own host column (pharmadev/tangent_run.mojo; pkpd/pkpd_host_run.mojo)
+            var units = pd_tangent_units(aa, pp, ff)
+            if units.bad >= 0:
+                raise Error("pharmadev tangent: subject " + String(units.bad) + " has a physiology the model refuses")
+            pkpd_check(PKPD_SIM, Int(units.a.unsafe_ptr()), 9, Int(units.p.unsafe_ptr()), 9,
+                       Int(units.f.unsafe_ptr()), 6, result)
+            pkpd_sim_host(Int(units.a.unsafe_ptr()), Int(units.p.unsafe_ptr()), Int(units.f.unsafe_ptr()))
+            _ = len(units.rows)  # read by the engine through the request's addresses
+            _ = len(units.dmod)
+            _ = len(units.x0)
+            _ = len(units.a)
+            _ = len(units.p)
+            _ = len(units.f)
         else:
             pd_pbpk_host(aa, pp, ff)
         pd_answer(result, pd_first_failure(operation, aa, pp))

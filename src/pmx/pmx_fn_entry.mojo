@@ -617,7 +617,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
         pk_tangent_units(group, three, catalogue, ka_first, linear, n, s, dirs, Int(prm.unsafe_ptr()), nparams,
                          Int(catalogue_given.unsafe_ptr()), params_width, Int(dmod.unsafe_ptr()),
                          Int(x0.unsafe_ptr()), Int(unit_prm.unsafe_ptr()), unit_params, Int(unit_dmod.unsafe_ptr()),
-                         Int(unit_x0.unsafe_ptr()))
+                         Int(unit_x0.unsafe_ptr()), nparams)
         _ = len(prm)
         _ = len(catalogue_given)
         _ = len(dmod)

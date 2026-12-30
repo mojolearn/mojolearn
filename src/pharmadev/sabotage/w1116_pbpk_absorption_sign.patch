@@ -1,0 +1,10 @@
+diff --git a/pharmadev/pbpk_bodies.mojo b/pharmadev/pbpk_bodies.mojo
+--- a/pharmadev/pbpk_bodies.mojo
++++ b/pharmadev/pbpk_bodies.mojo
+@@ -228,5 +228,5 @@
+     var dka = _one(word, PB_KA)
+     _add(dk, db, PB_LUMEN, PB_LUMEN, -dka)
+-    _add(dk, db, PB_GUT, PB_LUMEN, dka)
++    _add(dk, db, PB_GUT, PB_LUMEN, -dka)  # SABOTAGE w1116-pbpk-absorption-sign: the gut wall loses what the lumen loses
+     # the liver: r_liv = (Q_ha + Q_gut + Q_spl) BP / (Kp_liv V_liv) out, Q_ha / V_art in, CLint fu / (Kp_liv V_liv) out
+     var q_gut = phys[unsafe_offset=pb + PB_Q0 + 7]
