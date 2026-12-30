@@ -1,8 +1,8 @@
 diff --git a/svm/kernel_svm_member.mojo b/svm/kernel_svm_member.mojo
 --- a/svm/kernel_svm_member.mojo
 +++ b/svm/kernel_svm_member.mojo
-@@ -1766,7 +1766,7 @@
-             # read THE FOLD X WORD (below); a 'precomputed' state answers neither
+@@ -1778,7 +1778,7 @@
+             # read THE FOLD X WORD (below); a 'precomputed' state's bits are the next branch's
              # (and leave a prediction in a hand-off dst, lane w1041: `_dst_open`)
              if call[].state != 0:
 -                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT

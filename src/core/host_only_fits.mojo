@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FITS THAT READ THEIR ROWS ON THE HOST BY THEIR ALGORITHM (lane w1132c): why a Session's tensor is refused as such a
-call's X, in words, where it was brought home without a word. Asked once per estimator node of a device session whose X is
-a tensor (capi/mojolearn_core_capi.mojo `_member_reads_inside`); a call given numbers, on any library, never asks. A leaf:
+call's X (`host_only_reason`) or as its y (`host_only_targets`), in words, where it was brought home without a word. Asked
+once per estimator node of a device session whose X, or y, is a tensor (capi/mojolearn_core_capi.mojo
+`_member_reads_inside`, autograd/ops_api.mojo `_member_reads_y`); a call given numbers, on any library, never asks. A leaf:
 no device import, no state."""
 from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
-from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_NLME, MEMBER_FAMILY_SURVX
 from core.meta_iterimp_words import II_OWNER_FAMILY, II_OWNER_HEAD, II_OWNER_KIND, II_OWNER_POSTERIOR
 from core.meta_words import META_ITERIMP
 
@@ -26,6 +27,11 @@ def host_only_reason(plan: MemberPlan, operation: Int) -> String:
                 + "one after another on the host")
     if plan.family == MEMBER_FAMILY_GBDT and operation == MEMBER_OP_FIT and len(plan.params) >= 2:
         return _boosting_reason(plan)
+    if plan.family == MEMBER_FAMILY_NLME and operation == MEMBER_OP_FIT:
+        # (its predict reads ID and TIME in the tensor: nlme/records_device.mojo)
+        return ("a fit admits each record of doses and observations against its keywords, puts the records in subject and "
+                + "time order, and keeps them as numbers of the fitted model, which its later covariance and gradient "
+                + "answers run over again, so ID and TIME are numbers of the host")
     return String("")
 
 
@@ -45,4 +51,13 @@ def _boosting_reason(plan: MemberPlan) -> String:
                 return String("")
         return ("with loss_function='PairLogit' its fit lists the pairs of every group on the host, row after row, for how many "
                 + "there are is known only once they are listed")
+    return String("")
+
+
+def host_only_targets(family: Int, name: String, operation: Int) -> String:
+    """The reason a fit of the class `name` reads its y on the host though it reads its X in device memory, "" for every
+    other. Asked once a node given a tensor as y, in a device session (autograd/ops_api.mojo `_member_reads_y`)."""
+    if family == MEMBER_FAMILY_SURVX and operation == MEMBER_OP_FIT and name == "RandomSurvivalForest":
+        return ("the forest's splits compare each subject's place among the distinct event times, which are the attribute "
+                + "unique_times_, and one sort on the host makes both")
     return String("")

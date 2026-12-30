@@ -1768,10 +1768,10 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
             try:
                 var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
                 if held[].kind == SURVX_KIND_AJ and member_handoff_route(call[].route):
-                    # AalenJohansenFitter.predict reads its times from a hand-off slot (lane w839: `_aj_at`); its fit, which
-                    # has no X, its durations (lane w1132c: the y bit is asked beside the fit's own)
-                    return (_CAPABILITIES | SURV_AS_GIVEN | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
-                            | MEMBER_DEVICE_Y_FIT)
+                    # AalenJohansenFitter's two reads take their times from a hand-off slot (lane w839: `_aj_at`, one body);
+                    # its fit, which has no X, its durations (lane w1132c: the y bit is asked beside the fit's own)
+                    return (_CAPABILITIES | SURV_AS_GIVEN | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
+                            | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT)
                 if held[].kind != SURVX_KIND_RSF:
                     if not member_handoff_route(call[].route):
                         return _CAPABILITIES | SURV_AS_GIVEN

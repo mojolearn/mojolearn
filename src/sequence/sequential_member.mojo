@@ -95,10 +95,11 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833: `_predict_from`
+from core.member_abi import MEMBER_DEVICE_X_FIT  # `_fit_from`
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `MemberHandedDst` in the ABI entry
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_device_io import MemberHanded, member_handoff_home, member_handoff_route, member_word_view
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
@@ -6485,6 +6486,33 @@ def _predict_from(slot: _SlotP, call: _CallP, proba: Bool, wide: Bool) raises:
         arena_cache_free(store, taken)
 
 
+def _fit_from(slot: _SlotP, call: _CallP) raises:
+    """fit of the caller's arrays, or of an X in a hand-off slot, taken as `_predict_from` takes it: the fit's one upload
+    of X is then one copy on the device (sequence/model_device_dispatch.mojo; autograd/cast_ops.mojo `CastIn.there`). A
+    fit on several devices, each with memory of its own, brings the rows home once, counted. One compare for host rows."""
+    var x = call[].x
+    if x.data >= 0:
+        _fit(slot, call)
+        return
+    if len(_fit_plan_words(call).devices) > 0:
+        var home = member_handoff_home(call[].route, member_word_view(x.data, x.rows, x.cols))
+        call[].x.data = Int(home.unsafe_ptr())
+        try:
+            _fit(slot, call)
+        finally:
+            call[].x = x
+            _ = len(home)  # read through its address above
+        return
+    var store = call[].route.fifth
+    var taken = xp_transport_call(store, XP_DEV_ADOPT, List[Int](), [fold_x_slot(x.data), x.rows * x.cols])
+    call[].x.data = fold_x_word(taken)
+    try:
+        _fit(slot, call)
+    finally:
+        call[].x = x
+        arena_cache_free(store, taken)
+
+
 def _wide_operation(slot: _SlotP, call: _CallP, operation: Int) raises:
     """A member operation of a float64 / float16 model. lane audit-wide: fit, export (params_ and the optimizer
     buffers are read from the slot) and import settle the wide training session first; predict and predict_proba
@@ -6562,12 +6590,16 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         var direct = True
+        var plain = True
         if call[].state != 0:
-            direct = _STORE.state(call[].state)[].wide != WIDE_F16
+            var wide = _STORE.state(call[].state)[].wide
+            direct = wide != WIDE_F16
+            plain = wide == MEMBER_F32
         if call[].route.has_fifth and member_handoff_route(call[].route):
             # (lane w833: `_predict_from`; lane w1041: and the answer into a slot, but a float16 model's: a slot holds
-            # float32 rows)
-            return _capabilities() | MEMBER_DEVICE_X_PREDICT | (MEMBER_DEVICE_DST_PREDICT if direct else 0)
+            # float32 rows) and a float32 model's fit (`_fit_from`): a wide model's fit converts its X from host words
+            return (_capabilities() | MEMBER_DEVICE_X_PREDICT | (MEMBER_DEVICE_DST_PREDICT if direct else 0)
+                    | (MEMBER_DEVICE_X_FIT if plain else 0))
         return _capabilities()
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -6603,7 +6635,7 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
         return 0
     _settle(slot, _entry(call))
     if operation == MEMBER_OP_FIT:
-        _fit(slot, call)
+        _fit_from(slot, call)
     elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA:
         _predict_from(slot, call, operation == MEMBER_OP_PREDICT_PROBA, False)
     elif operation == MEMBER_OP_OUTPUTS:
@@ -6623,7 +6655,7 @@ def sequential_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var given = member_call_at(address)
-        var handed = MemberHanded(given, operation, "Sequential")
+        var handed = MemberHanded(given, operation, "Sequential", False, True)  # (`_predict_from`, `_fit_from`)
         var left = MemberHandedDst(given, operation)
         var word = 0
         try:

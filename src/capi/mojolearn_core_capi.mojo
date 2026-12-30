@@ -130,7 +130,7 @@ from core.member_host_params import (
     member_host_named_state, member_host_set_params, member_host_param_value, member_host_spec_nested_fit,
     member_host_lend_specs, member_host_class, member_host_nested_param,
 )
-from core.member_host_door import member_host_call_result,member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_door import member_host_score_reads  # lane w1143: `_member_reads_inside`
 from core.member_host_door import member_host_held_csr, member_host_held_dst  # a fit's own output that is a sparse matrix
 from core.member_host_door import (  # lane thin2-core (item 3): the list form into the caller's dsts

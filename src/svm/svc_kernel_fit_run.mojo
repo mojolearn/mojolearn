@@ -135,9 +135,39 @@ def _take_there(drivers: SvcDrivers, plan: SvcFitPlan, index: Int, first: Int, c
     return fold_x_word(slot)
 
 
+def _columns_there(drivers: SvcDrivers, plan: SvcFitPlan, src: Int, rows: Int, cols: Int, columns: Int, width: Int,
+                   mut taken: List[Int]) raises -> Int:
+    """The word of a fresh slot of `src`'s columns `columns` (int32, `width` of them, host words or a slot's), of the
+    rows x cols slot `src` names: gathered on the device."""
+    var slot = xp_transport_call(plan.fold_store, XP_DEV_CREATE, List[Int](), [max(rows * width, 1)])
+    try:
+        _gather(drivers, src, rows, cols, 0, rows, columns, width, fold_x_word(slot))
+    except error:
+        _ = xp_transport_call(plan.fold_store, XP_DEV_FREE, List[Int](), [slot])
+        raise error^
+    taken.append(slot)
+    return fold_x_word(slot)
+
+
+def _kernel_there[THERE: Bool](drivers: SvcDrivers, plan: SvcFitPlan, index: Int, first: Int, count: Int, columns: Int,
+                               width: Int, mut taken: List[Int]) raises -> Int:
+    """kernel='precomputed' with its matrix in a slot: the word of a fresh slot of its rows `index`[first, first + count)
+    and its columns `columns`[0, width), row numbers of host words or (`THERE`) of a slot. No cell comes home."""
+    var rows_at = 0
+    comptime if THERE:
+        rows_at = _take_there(drivers, plan, index, first, count, taken)
+    else:
+        rows_at = _take_word(plan, index + 4 * first, count, taken)
+    try:
+        return _columns_there(drivers, plan, rows_at, count, plan.cols, columns, width, taken)
+    except error:
+        _free_taken(plan, taken)  # (the rows just taken; a caller frees `taken` once its solve has begun)
+        raise error^
+
+
 def _free_taken(plan: SvcFitPlan, mut taken: List[Int]) raises:
     """Free every slot `_take_word` put on `taken` (the entries synchronized)."""
-    while len(taken) > 0:  # driver-loop: over this step's taken slots (at most two)
+    while len(taken) > 0:  # driver-loop: over this step's taken slots (at most two, five of a given kernel's)
         var ids: List[Int] = [taken.pop()]
         _ = xp_transport_call(plan.fold_store, XP_DEV_FREE, List[Int](), ids)
 
@@ -253,9 +283,10 @@ struct SvcFitPlan(Movable):
     var probability: Bool
     var seed: UInt64
     #: THE FOLD X WORD's store (lane vdf-scope-linear3): with `x` a fold
-    #: word (negative, core/fold_x_device.mojo; never with 'precomputed') the
-    #: caller sets the x_prep family store holding its slot, and every
-    #: row selection of X below is a take on the device (`_take_word`).
+    #: word (negative, core/fold_x_device.mojo; a 'precomputed' kernel's
+    #: matrix too, whose rows and columns are both taken there) the caller
+    #: sets the x_prep family store holding its slot, and every row
+    #: selection of X below is a take on the device (`_take_word`).
     var fold_store: EntryRef
     #: THE FIT'S y AND BOUNDS IN SLOTS (lane w1090f; read by the runs with
     #: THERE alone, whose `x` is a fold word). `labels` and `codes` are then
@@ -370,14 +401,19 @@ def _fit_ovo[THERE: Bool](drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOp
                     m = drivers.epilogue(SVC_GLUE_SELECT, plan.codes, bounds, labels_at, index_at, n, i, j, bounds_at)
             # the pair's kernel matrix (its rows AND its columns), or its rows of X
             var sub_cols = m if precomputed else plan.cols
-            var on_device = plan.x < 0 and not precomputed
+            var on_device = plan.x < 0
             var sub = List[Float32](length=max(m * sub_cols, 1) if not on_device else 1, fill=Float32(0))
             var taken = List[Int]()
             var sub_at = _f32(sub)
             comptime if THERE:
-                sub_at = _take_there(drivers, plan, index_at, 0, m, taken)
-            else:
                 if precomputed:
+                    sub_at = _kernel_there[True](drivers, plan, index_at, 0, m, index_at, m, taken)
+                else:
+                    sub_at = _take_there(drivers, plan, index_at, 0, m, taken)
+            else:
+                if precomputed and on_device:
+                    sub_at = _kernel_there[False](drivers, plan, index_at, 0, m, index_at, m, taken)
+                elif precomputed:
                     _gather(drivers, plan.x, n, plan.cols, index_at, m, index_at, sub_cols, _f32(sub))
                 else:
                     sub_at = _rows_of_x(drivers, plan, index_at, m, sub, taken)
@@ -500,10 +536,10 @@ def _platt[THERE: Bool](drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOper
             var rows_held = List[Int32](length=max(n, 1) if not THERE else 0, fill=Int32(0))
             var fold_labels = List[Float32](length=max(n, 1) if not THERE else 0, fill=Float32(0))
             var fold_bounds = List[Float32](length=max(n, 1) if not THERE and bounds != 0 else 0, fill=Float32(0))
-            var on_device = plan.x < 0 and not precomputed
+            var on_device = plan.x < 0
             var sub = List[Float32](length=max(n * width, 1) if not on_device else 1, fill=Float32(0))
             var held = List[Float32](length=max(n * width, 1) if not on_device else 1, fill=Float32(0))
-            var cross = List[Float32](length=max(n * n, 1) if precomputed else 0, fill=Float32(0))
+            var cross = List[Float32](length=max(n * n, 1) if precomputed and not on_device else 0, fill=Float32(0))
             var scratch = SvcSolveScratch(n, width)
             for f in range(SVC_PLATT_FOLDS):  # small-loop(Platt folds: five per pair)
                 var begin = f * n // SVC_PLATT_FOLDS
@@ -532,11 +568,16 @@ def _platt[THERE: Bool](drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOper
                 try:
                     var sub_at = _f32(sub)
                     comptime if THERE:
-                        sub_at = _take_there(drivers, plan, rows_there, 0, nt, taken)
+                        if precomputed:
+                            sub_at = _kernel_there[True](drivers, plan, rows_there, 0, nt, rows_there, nt, taken)
+                        else:
+                            sub_at = _take_there(drivers, plan, rows_there, 0, nt, taken)
                         if bounds != 0:
                             SvmThere(drivers.device).take(bounds, n_all, 1, rows_there, 0, nt, fold_bounds_there)
                     else:
-                        if precomputed:
+                        if precomputed and on_device:
+                            sub_at = _kernel_there[False](drivers, plan, train_rows, 0, nt, train_rows, nt, taken)
+                        elif precomputed:
                             _gather(drivers, plan.x, n_all, plan.cols, train_rows, nt, train_rows, cols, _f32(sub))
                         else:
                             sub_at = _rows_of_x(drivers, plan, train_rows, nt, sub, taken)
@@ -553,9 +594,14 @@ def _platt[THERE: Bool](drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOper
                         n_sv = 0
                     var query = _f32(held)
                     comptime if THERE:
-                        query = _take_there(drivers, plan, rows_there, nt, h, taken)
-                    else:
                         if precomputed:
+                            query = _kernel_there[True](drivers, plan, rows_there, nt, h, rows_there, nt, taken)
+                        else:
+                            query = _take_there(drivers, plan, rows_there, nt, h, taken)
+                    else:
+                        if precomputed and on_device:
+                            query = _kernel_there[False](drivers, plan, held_rows, 0, h, train_rows, nt, taken)
+                        elif precomputed:
                             _gather(drivers, plan.x, n_all, plan.cols, held_rows, h, train_rows, cols, _f32(held))
                         else:
                             query = _rows_of_x(drivers, plan, held_rows, h, held, taken)
@@ -563,8 +609,11 @@ def _platt[THERE: Bool](drivers: SvcDrivers, plan: SvcFitPlan, settings: SvcOper
                     var vectors = _f32(scratch.vectors)
                     if precomputed and n_sv > 0:
                         # the held rows' cross-kernel columns at the fold's support vectors
-                        _gather(drivers, _f32(held), h, nt, 0, h, _i32(scratch.support), n_sv, _f32(cross))
-                        query = _f32(cross)
+                        if on_device:
+                            query = _columns_there(drivers, plan, query, h, nt, _i32(scratch.support), n_sv, taken)
+                        else:
+                            _gather(drivers, _f32(held), h, nt, 0, h, _i32(scratch.support), n_sv, _f32(cross))
+                            query = _f32(cross)
                         features = n_sv
                         vectors = _f32(scratch.dual)
                     # THE FOLD X WORD (lane gs-fix-5). On a fold slot `query` is the negative word of

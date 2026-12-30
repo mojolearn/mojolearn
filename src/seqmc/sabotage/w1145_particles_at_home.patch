@@ -1,0 +1,8 @@
+diff --git a/seqmc/seqmc_member.mojo b/seqmc/seqmc_member.mojo
+--- a/seqmc/seqmc_member.mojo
++++ b/seqmc/seqmc_member.mojo
+@@ -1415,3 +1415,3 @@
+         if kind == SEQMC_KIND_FILTER and member_handoff_route(call[].route):
+-            return _capabilities(kind) | MEMBER_DEVICE_X_FIT  # (filter(data): `seqmc_pf_filter`; it keeps none of them)
++            return _capabilities(kind)  # SABOTAGE w1145-particles-at-home: a particle filter reads its observations on the host
+         return _capabilities(kind)

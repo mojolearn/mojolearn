@@ -1,0 +1,8 @@
+diff --git a/survival/survival_member.mojo b/survival/survival_member.mojo
+--- a/survival/survival_member.mojo
++++ b/survival/survival_member.mojo
+@@ -1646,3 +1646,3 @@
+             # fit's own)
+-            return _CAPABILITIES | (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
++            return _CAPABILITIES | (MEMBER_DEVICE_X_FIT  # SABOTAGE w1145-curve-times-at-home: a curve is read at host words
+                                     | MEMBER_DEVICE_Y_FIT)

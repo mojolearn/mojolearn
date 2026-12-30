@@ -18,9 +18,10 @@ copied straight into the caller's output. Lease 0 uploads the model for the
 call only, from the caller's memory (no host list either way).
 
 Not resident: a model with no support vectors (its decision is the bias; no
-upload exists) and kernel='precomputed' (its query is the cross-kernel the
-caller gathered, flushed on the host as before): both keep the host-list
-route `svc_predict_host`.
+upload exists) and kernel='precomputed' over host words (its query is the
+cross-kernel the caller gathered, flushed on the host as before): both keep
+the host-list route `svc_predict_host`. A cross-kernel gathered into a
+hand-off slot is read there (`_svm_resident_decide`, lease 0).
 
 WHAT DOES NOT CHANGE. The decisions are `svc_predict_dev_into`
 (svm/impl/svc_impl.mojo), the launches `svc_predict` runs after its own
@@ -35,6 +36,7 @@ synchronising `check_finite_device` scan and its DEVIATION 636 text are gone
 from this route.
 """
 from std.memory import unsafe_memcpy
+from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from core.device_plan import device_plan_current
@@ -106,6 +108,14 @@ def svm_resident_lease_open() raises -> Int:
     return fitted_lease_open(svm_resident_store())
 
 
+def given_kernel_flush(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[Float32, MutAnyOrigin], words: Int64):
+    """Each word flushed (checks/numerics.mojo `ftz`), a stride a thread."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while t < Int(words):
+        dst[unsafe_offset=t] = ftz(src[unsafe_offset=t])
+        t += Int(grid_dim.x) * Int(block_dim.x)
+
+
 def _svm_resident_decide(
     lease: Int,
     slot: Int,
@@ -142,7 +152,10 @@ def _svm_resident_decide(
     var store = svm_resident_store()
     var qx = resident_query_x(store, ctx, lease, x_addr, n_rows, n_cols)
     var n_batch = svc_predict_batch_rows(n_rows, n_support, buffer_size_mib)
-    var held = fitted_resident_view(store, ctx, lease, slot, [sv_addr, dual_addr], [n_support * n_cols, n_support])
+    # (kernel='precomputed', a query in a slot: the decision reads the duals alone, which stand in the support rows' place)
+    var given_kernel = kernel == KERNEL_PRECOMPUTED
+    var held = fitted_resident_view(store, ctx, lease, slot, [dual_addr if given_kernel else sv_addr, dual_addr],
+                                    [n_support if given_kernel else n_support * n_cols, n_support])
     var sv = held.bufs[0].copy()
     var dual = held.bufs[1].copy()
     # flag-svc-infer (2026-11-15): the decisions go straight to `out_addr`
@@ -152,6 +165,13 @@ def _svm_resident_decide(
     # second host copy into the output). A flagged query's rows in
     # `out_addr` are discarded by the door's refusal, as before.
     var qx_x = qx.x.copy()  # a handle copy: the same device words
+    if given_kernel:
+        # a given kernel's subnormal cells are zeros in the decision, as `svc_predict` flushes them on the host (a computed
+        # kernel's cell already is); into a buffer of this call, for the query's words may be the slot itself
+        var words_n = n_rows * n_cols
+        qx_x = ctx.enqueue_create_buffer[DType.float32](words_n)
+        ctx.enqueue_function[given_kernel_flush](qx.x.unsafe_ptr(), qx_x.unsafe_ptr(), Int64(words_n),
+                                                 grid_dim=max(1, min((words_n + 255) // 256, 65535)), block_dim=256)
     var status = qx.status_buffer()
     var nan = False
     try:
@@ -250,7 +270,7 @@ def svc_predict_resident_host(
     machine's support rows and duals read from slot `slot` of `lease`;
     writes n_rows float32 at `out_addr`. Returns the query's two status
     words."""
-    if n_support == 0 or kernel == KERNEL_PRECOMPUTED:
+    if n_support == 0 or (kernel == KERNEL_PRECOMPUTED and x_addr > 0):
         # The host-list route (see the module note): the query in host words, the answer there or, for a negative
         # `out_addr`, left in the hand-off slot it names (audit w1041a).
         if n_support == 0 and (x_addr < 0 or out_addr < 0):
@@ -272,7 +292,7 @@ def svc_predict_resident_host(
         return (Int32(0), Int32(0))
     _svm_predict_checks(String("svc_predict_host"), n_rows, n_cols, n_support, kernel, buffer_size_mib,
                         x_addr, out_addr)
-    if sv_addr == 0 or dual_addr == 0:
+    if (sv_addr == 0 and kernel != KERNEL_PRECOMPUTED) or dual_addr == 0:
         raise Error("svc_predict_host: a support or dual address is null")
     var model = SvmModel()
     model.n_support = n_support
@@ -317,7 +337,7 @@ def svr_predict_resident_host(
     """`svr_predict_host` over the caller's memory (or a device slot), the
     support rows and duals read from slot `slot` of `lease`; writes n_rows
     float32 at `out_addr`. Returns the query's two status words."""
-    if n_support == 0 or kernel == KERNEL_PRECOMPUTED:
+    if n_support == 0 or (kernel == KERNEL_PRECOMPUTED and x_addr > 0):
         if n_support == 0 and (x_addr < 0 or out_addr < 0):
             return _svm_bias_decide(x_addr, n_rows, n_cols, b, Float32(0), Float32(0), False, out_addr)
         var xl = read_f32(x_addr, n_rows * n_cols if n_rows > 0 and n_cols > 0 else 0)
@@ -337,7 +357,7 @@ def svr_predict_resident_host(
         return (Int32(0), Int32(0))
     _svm_predict_checks(String("svr_predict_host"), n_rows, n_cols, n_support, kernel, buffer_size_mib,
                         x_addr, out_addr)
-    if sv_addr == 0 or dual_addr == 0:
+    if (sv_addr == 0 and kernel != KERNEL_PRECOMPUTED) or dual_addr == 0:
         raise Error("svr_predict_host: a support or dual address is null")
     var model = SvmModel()
     model.n_support = n_support

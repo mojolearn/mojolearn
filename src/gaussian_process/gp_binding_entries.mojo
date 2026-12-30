@@ -454,9 +454,11 @@ def _gpr_lml_grad_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     x_word: Int = 0,
     targets: Int = 1,
+    y_word: Int = 0,
 ) raises -> Int:
-    """The GIL-free half of `gpr_lml_grad_binding` (`x_word`: a fold store slot, lane vdf-tail-a)."""
-    var r = gpr_lml_grad_host(x, n_train, n_features, y, spec, free, alpha, x_word=x_word, targets=targets)
+    """The GIL-free half of `gpr_lml_grad_binding` (`x_word`: a fold store slot, lane vdf-tail-a; `y_word`: the
+    targets')."""
+    var r = gpr_lml_grad_host(x, n_train, n_features, y, spec, free, alpha, x_word=x_word, targets=targets, y_word=y_word)
     for i in range(len(r.grad)):
         gp.unsafe_store(i, Float64(r.grad[i]))
     sp.unsafe_store(0, Float64(r.info))

@@ -183,7 +183,9 @@ from core.arena_cache_run import arena_cache_free, arena_store_read
 # lane w849: a class pair's rows of X, taken on the device
 from core.arena_cache_run import arena_store_take_rows
 from core.fold_x_word import fold_x_word
-from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_input
+from core.member_device_io import MemberHandoff, member_handoff_adopt, member_handoff_free, member_handoff_input
+from core.member_device_io import MemberBlockParts, member_handoff_block  # a one-vs-one predict's joined answers
+from core.fold_x_word import fold_x_wide_word
 from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -1167,7 +1169,8 @@ def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List
     var kernel = _with_values(slot, params, True)
     gradient = List[Float64](length=max(count, 1), fill=0.0)
     var scalars = List[Float64](length=2, fill=0.0)
-    var info = driver.gpr_gradient(GPRGradientRequest(_x_train_words(slot), _y_train_words(slot),
+    # (X_train_ and y_train_ of a fit given slots stay in the state's own, whose words the entry reads there)
+    var info = driver.gpr_gradient(GPRGradientRequest(slot[].x_fit, slot[].y_fit,
         Int(slot[].flags.unsafe_ptr()), Int(gradient.unsafe_ptr()), Int(scalars.unsafe_ptr()), slot[].rows,
         slot[].cols, kernel.view(), slot[].alpha_used, slot[].outputs))
     var lml = scalars[1]
@@ -1926,8 +1929,11 @@ def _pairs_fit(slot: _Slot, call: _Call) raises:
 
     host_parallelize(split, m, 4 * m * n)  # a pair: the n labels tested, its own rows' kept
     var whole = MemberHandoff()
-    # a chi2 kernel's rows are host words (`_rows_admitted`)
-    if not _estimator_chi2(slot) and _route_queries(call, _KIND_GPC):
+    var lent = call[].x.data < 0
+    if lent:
+        # rows in a slot: the state's own copy of them (`_fit_handed`), whose pairs are taken from it on the device
+        whole = member_handoff_adopt(call[].route, member_word_view(call[].x.data, n, slot[].cols))
+    elif not _estimator_chi2(slot) and _route_queries(call, _KIND_GPC):  # (a chi2 kernel's host rows stay host words)
         whole = member_handoff_input(call[].route, call[].x.data, n, slot[].cols)
     var failure = String("")
     try:
@@ -1936,6 +1942,8 @@ def _pairs_fit(slot: _Slot, call: _Call) raises:
             slot[].pair_rows.extend(Span(rows[u]))
     except error:
         failure = String(error)
+    if lent:
+        whole.slot = -1  # (not this fit's to free)
     try:
         member_handoff_free(whole)
     except error:
@@ -2002,14 +2010,23 @@ def _pairs_query(slot: _Slot, call: _Call) raises:
     var m = slot[].members
     if len(slot[].pairs) != m or m != _gpc_members(slot, slot[].classes):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this Gp classifier state holds only some of its one-vs-one fits")
-    var held = List[Float64](unsafe_uninit_length=2 * m * q)
+    # codes asked into a slot: each pair's float64 probabilities stay in one of its own, joined there for the vote
+    var there = call[].dst.data < 0
+    var slots = List[MemberLeft]()
+    var parts = MemberBlockParts()
+    var held = List[Float64](unsafe_uninit_length=1 if there else 2 * m * q)
     for u in range(m):  # driver-loop: over the class pairs (model structure)
         var inner = MemberCall(call[].route, slot[].pairs[u])
         inner.x = call[].x
         inner.row_index = call[].row_index
         inner.column_index = call[].column_index
         inner.flags = call[].flags if u == 0 else call[].flags | MEMBER_X_TESTED
-        inner.dst = MemberMatrix(Int(held.unsafe_ptr()) + 16 * u * q, q, 2, MEMBER_F64)
+        if there:
+            slots.append(MemberLeft(member_handoff_new(call[].route, q, 2, MEMBER_F64)))
+            inner.dst = MemberMatrix(member_x_word(slots[u].slot.view()), q, 2, MEMBER_F32)
+            parts.slot(slots[u].slot.slot, 4 * q)
+        else:
+            inner.dst = MemberMatrix(Int(held.unsafe_ptr()) + 16 * u * q, q, 2, MEMBER_F64)
         _gpc_query(_pair(slot, u), _Call(unsafe_from_address=Int(MutPointer(to=inner))), True)
         _ = inner.state  # the call was read through its address
     var narrow = List[Int32]()
@@ -2017,7 +2034,13 @@ def _pairs_query(slot: _Slot, call: _Call) raises:
     if codes64:
         narrow = List[Int32](length=q, fill=Int32(0))
         codes_address = Int(narrow.unsafe_ptr())
-    _ = GPDriver(call[].route.entry.call).gpc_combine(GPCCombineRequest(Int(held.unsafe_ptr()), 0, codes_address, q, m))
+    var pairs_at = Int(held.unsafe_ptr())
+    if there:
+        var joined = member_handoff_block(call[].route, parts)
+        pairs_at = fold_x_wide_word(joined.slot)
+        slots.append(MemberLeft(joined^))
+    _ = GPDriver(call[].route.entry.call).gpc_combine(GPCCombineRequest(pairs_at, 0, codes_address, q, m))
+    _ = len(slots)  # the pairs' answers are read up to here
     if codes64:
         _ = cast_elements(codes_address, HP_I32, call[].dst.data, HP_I64, q)
     _ = held^
@@ -2369,7 +2392,7 @@ def _gpc_lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, own: Bool, wan
     var gradient = List[Float64](length=max(free, 1), fill=0.0)
     var summary = GPCFitSummary(m)
     var likelihoods = List[Float64](length=m, fill=0.0)
-    var training = _x_train_words(slot)
+    var training = slot[].x_fit  # (the word of the state's own slot, below 0, after a fit given one)
     var calls = m if own else 1
     var per = m // calls
     var warm = slot[].params[2] != 0.0
@@ -3288,8 +3311,12 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
                 bits |= MEMBER_DEVICE_Y_FIT  # (lane w1132c: the class codes, or the targets `_fit` keeps a copy of)
             bits |= _codes_left(call)
         elif not gp_spec_is_state(kind) and call[].state != 0 and _route_queries(call, kind):
-            # a chi2 kernel's queries (its fits take host rows)
-            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | _codes_left(call)
+            # a chi2 kernel, whose rows' sign is tested in the slot (`_rows_admitted`), and a one-vs-one classifier, whose
+            # pairs' rows are taken there (`_pairs_fit`): no fold's row index, but a whole hand-off X, their fits' too
+            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT | _codes_left(call)
+            if not _asked_pairs(call) and (
+                    kind == _KIND_GPC or (call[].route.flags & GP_CAP_POINTER) == GP_CAP_POINTER):
+                bits |= MEMBER_DEVICE_Y_FIT  # (a one-vs-one fit's codes are read on the host: `_pairs_fit`'s row numbers)
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every
         # process-wide state the GP kinds reach has its own lock: the store (lock word), the resident fits
         # (gaussian_process/gp_resident_store.mojo: core FittedResidentStore, lock word + leases), the arena cache
@@ -3316,10 +3343,9 @@ def _fit_handed(slot: _Slot, call: _Call, address: Int) raises:
     device into a slot of the state's own, X_train_ from then on, as a fold's is (`_fold_op`), and the provider's entries
     read that slot and test it. The next fit, import or free frees it. Before, the rows came home for the fit and went up
     again at it and at the first query. Once per such fit."""
-    if not _route_fold(call, Int(slot[].params[0])):
+    if not _route_queries(call, Int(slot[].params[0])):
         var est = String(_GPC) if _gpc(slot) else String(_GPR)
-        raise Error("TypeError: a " + est + " member's fit reads host rows on this route, "
-                    + "under a chi2 kernel and for multi_class='one_vs_one'")
+        raise Error("TypeError: a " + est + " member's fit reads host rows on this route")
     var given = call[].x
     var own = MemberLeft(member_handoff_copy(call[].route, given))
     var word = member_x_word(own.slot.view())
@@ -3693,12 +3719,13 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
 
 
 def _codes_left(call: _Call) -> Int:
-    """MEMBER_DEVICE_DST_CODES of a fitted classifier whose predict is the one-vs-rest entry's (`_gpc_query`): not the
-    one-vs-one vote's, nor that of fits with kernels of their own, whose columns are combined from host words."""
+    """MEMBER_DEVICE_DST_CODES of a fitted classifier whose predict is the one-vs-rest entry's (`_gpc_query`), or the vote
+    of its class pairs, each such a classifier of two classes (`_pairs_query`): not that of fits with kernels of their own,
+    whose columns are combined from host words."""
     try:
         var slot = _STORE.state(call[].state)
-        return MEMBER_DEVICE_DST_CODES if (_gpc(slot) and slot[].fitted and len(slot[].pairs) == 0
-                                           and len(slot[].class_kernels) == 0
+        return MEMBER_DEVICE_DST_CODES if (_gpc(slot) and slot[].fitted
+                                           and (len(slot[].pairs) > 0 or len(slot[].class_kernels) == 0)
                                            and (call[].route.flags & GP_CAP_OVR) == GP_CAP_OVR) else 0
     except:
         return 0
