@@ -232,7 +232,7 @@ def kfeat_first_negative(xaddr: Int, cnt: Int) raises -> Int:
 
 # The fit half of the note above is history: since 5a2b5cecb9 (2026-10-04) every fit is `kfeat_schi2_fit_idn`, the
 # counter-based draw on the device, and no transform has a pending z.
-# TOMBSTONE: MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW (the host draw of LAZYW's fit, superseded by the device draw) deleted 2026-12-30 by @SHA2@; code recoverable at @SHA2@^.
+# TOMBSTONE: MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW (the host draw of LAZYW's fit, superseded by the device draw) deleted 2026-12-30 by e6c60c09af; code recoverable at e6c60c09af^.
 # Restore: git apply experiments/removed/MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW.patch; record in docs/TOMBSTONES.md.
 
 

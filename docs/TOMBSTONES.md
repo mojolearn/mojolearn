@@ -2938,6 +2938,8 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 | [`MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF`](#mojolearn_byte_lm_host_token_split_off) | Neural (byte LM, CPU column) | 2026-11-15 (`3075c76e9d`) | 2026-12-30 (`12e208608c`) | old path, no A/B recorded (the CPU is never raced) | [MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch](../experiments/removed/MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch) |
 | [`NEURAL_ENTRY_TABLES`](#neural_entry_tables) | Neural (the separate images' entry tables) | 2026-11-11 | 2026-12-30 (`b49d4512e4`, `e890243e96`, `5681300d6d`) | removed: nothing in the one library read them (not an experiment, no A/B) | none (recoverable at each commit's parent) |
 | [`MOJOLEARN_SVM_SCHED_RARY_TREE`](#mojolearn_svm_sched_rary_tree) | Kernel (SVC block solve's selections) | 2026-09-11 (`48f92b1965`) | 2026-12-30 (`e997f59ff1`) | slower: taxi 1,945.6 ms (arity 32) and 1,324.4 ms (arity 16) against 771.1 ms and 866.9 ms for the binary trees, NVIDIA H200 | [MOJOLEARN_SVM_SCHED_RARY_TREE.patch](../experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch) |
+| [`MOJOLEARN_SVM_SCHED_WARP_LANE0`](#mojolearn_svm_sched_warp_lane0) (with `_WARP`, `_FUSED_TREE`, `_TREE`) | Kernel (SVC block solve's selections) | 2026-09-11; default on Apple 2026-09-25 (`31a8e51d48`) | 2026-12-30 (`6f332faa9e`) | superseded: Apple M4 taxi 20k 5,821 ms, then 3.95 s (`2088ea16d3`) and 1.8 -> 1.07 s of block solve (`cab3224b15`); NVIDIA H100 1,700 ms against 783 ms for the trees; AMD not measured | [MOJOLEARN_SVM_SCHED_WARP_LANE0.patch](../experiments/removed/MOJOLEARN_SVM_SCHED_WARP_LANE0.patch) |
+| [`MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW`](#mojolearn_xn_fast_schi2_host_draw) | Neighbors (SkewedChi2Sampler fit, `fast`) | 2026-10-04 | 2026-12-30 (`e6c60c09af`) | superseded by the device draw (`5a2b5cecb9`): no host step in a GPU fit | [MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW.patch](../experiments/removed/MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW.patch) |
 
 ## Trees
 
@@ -28300,3 +28302,34 @@ No experiment and no default path; bits none. Each is recoverable at the parent 
   deleted by `e997f59ff1`; code recoverable at `e997f59ff1^`. File: src/svm/checks/pinned_argreduce.mojo. Bits: none.
 - Restore: `git apply experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch`, take the define and its branch from
   `48f92b1965`, then delete the refusal in core/experiment_guards_kernel.mojo.
+
+## Recorded winners without a caller (2026-12-30, lane w1141)
+
+### MOJOLEARN_SVM_SCHED_WARP_LANE0
+
+- What it tried: the one-block SVC solve's three selections as warp butterflies with the cross-warp fold on lane 0 in a
+  runtime loop (`block_argext_lane0`, DEVIATION 2627); beside it the earlier schedules `block_argext` (2491, `_WARP`),
+  `pinned_block_argmin_argmax_tid` with `pinned_block_argext_tid` (2628, `_FUSED_TREE`) and `pinned_block_argmin` /
+  `pinned_block_argmax` (`_TREE`).
+- Evidence: Apple M4, svc taxi 20k, fit and predict, accuracy 0.73820 in every arm: `_WARP` 6,171 ms -> `_WARP_LANE0`
+  5,821 ms (`31a8e51d48`), the default there for hours; then the fused butterfly folds 7.6 -> 3.95 s, block solve
+  5.1 -> 1.4 s (`2088ea16d3`), and two rows a thread 1.8 -> 1.07 s (`cab3224b15`), both live again in
+  src/svm/impl/fast_block_solve.mojo. NVIDIA H100, taxi, block solve: 1,700 ms against `_TREE` 783 and `_FUSED_TREE` 690
+  (src/svm/README.md). AMD: not measured. The same element by construction. Verdict: superseded.
+- The grid solve (`2d6be18c17`) left them without a caller, `d27b22d74b` took their defines and branches; the functions
+  are deleted by `6f332faa9e`; code recoverable at `6f332faa9e^`. File: src/svm/checks/pinned_argreduce.mojo. Bits: none.
+- Restore: `git apply experiments/removed/MOJOLEARN_SVM_SCHED_WARP_LANE0.patch`, take the defines and their branches from
+  `31a8e51d48`, then delete the refusal in core/experiment_guards_kernel.mojo.
+
+### MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW
+
+- What it was: `kfeat_schi2_draw`, the fit of `fast` SkewedChi2Sampler under XN_FAST_SCHI2_LAZYW: NumPy's sequential
+  MT19937 stream drawn on the host, no device work in fit, the weights made in the first transform.
+- Evidence: Apple M3 Ultra, one run an arm (`ea6b2035e`): taxi 1.8 -> 0.4 ms, istella 2.1 -> 0.9 ms, outputs byte
+  identical. NVIDIA and AMD: not measured. Verdict: superseded by rule, not by a timing: `5a2b5cecb9` (2026-10-04) gave every
+  fit the counter-based draw on the device (`kfeat_schi2_fit_idn`), since a GPU fit has no host or serial step (Andrew,
+  2026-10-02). The one-call transform of the same experiment is live (`kfeat_schi2_transform`).
+- Nothing called it since; deleted by `e6c60c09af` with its generator; code recoverable at `e6c60c09af^`. File:
+  src/x_neighbors/kfeat_dev.mojo. Bits: none.
+- Restore: `git apply experiments/removed/MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW.patch`, then delete the refusal in
+  core/experiment_guards_cluster.mojo.

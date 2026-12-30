@@ -48,7 +48,7 @@ w1084e_arg_tie_high, w1084e_fmax_nokey, w1084e_fmax_hwmax_swap).
 
 # TOMBSTONE: MOJOLEARN_SVM_SCHED_RARY_TREE (slower than both binary trees) deleted 2026-12-30 by e997f59ff1; code recoverable at e997f59ff1^.
 # Restore: git apply experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch; record in docs/TOMBSTONES.md.
-# TOMBSTONE: MOJOLEARN_SVM_SCHED_WARP_LANE0 (superseded on Apple by the fused folds of several rows a thread; slower than the trees on NVIDIA) deleted 2026-12-30 by @SHA@; code recoverable at @SHA@^. With it the one-block selections nothing calls since the grid solve: pinned_block_argmin / argmax, block_argext, pinned_block_argmin_argmax_tid, pinned_block_argext_tid.
+# TOMBSTONE: MOJOLEARN_SVM_SCHED_WARP_LANE0 (superseded on Apple by the fused folds of several rows a thread; slower than the trees on NVIDIA) deleted 2026-12-30 by 6f332faa9e; code recoverable at 6f332faa9e^. With it the one-block selections nothing calls since the grid solve: pinned_block_argmin / argmax, block_argext, pinned_block_argmin_argmax_tid, pinned_block_argext_tid.
 # Restore: git apply experiments/removed/MOJOLEARN_SVM_SCHED_WARP_LANE0.patch; record in docs/TOMBSTONES.md.
 
 
