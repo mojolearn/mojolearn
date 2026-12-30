@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed DBSCAN host provider; the existing host algorithms are unchanged."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import i32_ptr
-from core.shared_slot import SharedSlot
 from dbscan.dbscan_native_api import (
-    DBSCANNativeKernels, DBSCANProviderAPI, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
+    DBSCANNativeKernels, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
     DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, DBSCANSpaceRequest, DBSCANGivenRequest,
 )
 from neighbors.metric_space import metric_space_host  # lane w709: metric_params' map of the rows
@@ -93,7 +92,3 @@ struct DBSCANHostKernels(DBSCANNativeKernels):
         # lane w749b: DBSCAN's stages after its neighbourhoods, on the host's cores (dbscan/host/dbscan_oracle.mojo)
         return dbscan_fit_given_host_run(r.starts, r.cols, i32_ptr(r.labels), r.weights, r.core, r.rows, r.edges,
             r.min_samples, r.max_iter)
-
-
-comptime _DBSCAN_HOST_NAME = "MojolearnDBSCANHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDBSCANHostFastV1"
-comptime DBSCAN_HOST_API = SharedSlot[DBSCANProviderAPI[DBSCANHostKernels], _DBSCAN_HOST_NAME]

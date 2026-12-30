@@ -6,15 +6,14 @@ from checks.vendor import COMPILED_VENDOR
 from gemm.gram_multi_gpu import gram_plan_current
 from core.hostptr import f32_ptr, f64_ptr
 from glm.linear_fit_types import (
-    LINEAR_FIT_ABI, LF_FLAGS, LF_MODE, LF_VENDOR, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
+    LF_FLAGS, LF_MODE, LF_VENDOR, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
     LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_HAS_GRAM, LF_HAS_RIDGE_RESIDENT,
     LF_PAIRED_MEANS, LF_HAS_OLS_RESIDENT, LF_HAS_SLOT_X, LF_FACTOR, linear_factor_at, linear_fit_check_spans,
 )
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from glm.linear_metadata import linear_vendor_code
 from core.neural_context import process_ctx
-from core.shared_slot import SharedSlot
 from core.classical_identical_controls.linear_controls import LINEAR_GRAM_SOLVE
 from glm.estimator import ridge_fit_host, ridge_fit_resident_host, ols_factor_home, ols_fit_host, ols_fit_resident_host
 from glm.impl.gram_solve import linear_gram_fit_host
@@ -108,17 +107,3 @@ def _linear_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct LinearFitDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(LINEAR_FIT_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(linear_fit_device_v1)
-
-
-comptime _API_SLOT = "MojolearnLinearFitDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLinearFitDeviceFastV1"
-comptime LINEAR_FIT_DEVICE_API = SharedSlot[LinearFitDeviceAPI, _API_SLOT]

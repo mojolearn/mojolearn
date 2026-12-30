@@ -3,7 +3,6 @@
 """TruncatedSVD estimator and resident requests preserve existing device calls."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
-from core.shared_slot import SharedSlot
 from core.neural_context import process_ctx
 from core.hostptr import f32_ptr
 from core.fitted_resident_store import fitted_lease_close
@@ -11,10 +10,10 @@ from decomposition.estimator import tsvd_fit_host, tsvd_fit_explained_host, tsvd
 from decomposition.tsvd_resident_state import (
     tsvd_resident_store, tsvd_resident_lease_open, tsvd_transform_resident_device, tsvd_inverse_resident_device,
 )
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from x_decomp.pca_native_api import pca_vendor_code
 from x_decomp.tsvd_native_api import (
-    TSVD_NATIVE_ABI, TSVD_CAP_FUSED, TSVD_CAP_RESIDENT, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
+    TSVD_CAP_FUSED, TSVD_CAP_RESIDENT, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
     TSVDNativeKernels, TSVDFitRequest, TSVDFitResult, TSVDQueryRequest, tsvd_native_dispatch,
 )
 
@@ -124,17 +123,3 @@ def tsvd_device_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 def _tsvd_device_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return tsvd_native_dispatch[TSVDDeviceKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct TSVDDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(TSVD_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(tsvd_device_native_v1)
-
-
-comptime TSVD_API_SLOT = "MojolearnTSVDDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTSVDDeviceFastV1"
-comptime TSVD_DEVICE_API = SharedSlot[TSVDDeviceAPI, TSVD_API_SLOT]

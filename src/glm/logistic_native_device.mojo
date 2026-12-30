@@ -4,13 +4,12 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr
 from glm.logistic_native_api import (
-    LOGISTIC_NATIVE_ABI, QN_NATIVE_COUNT, QN_NATIVE_DECISION, QN_NATIVE_BINARY,
+    QN_NATIVE_DECISION, QN_NATIVE_BINARY,
     QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA,
     QnFitRequest, QnQueryRequest, QnNativeKernels, qn_native_dispatch,
 )
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.neural_context import process_ctx
-from core.shared_slot import SharedSlot
 from glm.estimators_impl import qn_link_from_device
 from glm.py2mojo_rows import ROWS_LOG, rows_call, rows_device
 from glm.estimator import (
@@ -113,17 +112,3 @@ def qn_device_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 def _qn_device_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return qn_native_dispatch[QnDeviceKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct QnDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(LOGISTIC_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(qn_device_native_v1)
-
-
-comptime _API_SLOT = "MojolearnLogisticDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLogisticDeviceFastV1"
-comptime LOGISTIC_DEVICE_API = SharedSlot[QnDeviceAPI, _API_SLOT]

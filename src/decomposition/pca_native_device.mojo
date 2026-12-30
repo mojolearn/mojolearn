@@ -3,10 +3,9 @@
 """Typed PCA device calls preserving exact, dense, randomized and fused routes."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
-from core.shared_slot import SharedSlot
 from core.neural_context import process_ctx
 from core.hostptr import f32_ptr
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from glm.estimators_impl import pca_whiten_overlap_check
 from decomposition.estimator import (
     pca_transform_host, inverse_transform_host, pca_whiten_transform_host, pca_whiten_inverse_transform_host,
@@ -14,7 +13,7 @@ from decomposition.estimator import (
 from decomposition.impl.pca_owner import pca_fit_owned, pca_randomized_owned
 from x_decomp.pca_native_checks import pca_whiten_dimensions, pca_whiten_device_pointer
 from x_decomp.pca_native_api import (
-    PCA_NATIVE_ABI, PCA_CAP_EXACT, PCA_CAP_RANDOMIZED, PCA_CAP_FULL, PCA_CAP_WHITEN,
+    PCA_CAP_EXACT, PCA_CAP_RANDOMIZED, PCA_CAP_FULL, PCA_CAP_WHITEN,
     PCANativeKernels, PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult,
     pca_native_dispatch, pca_vendor_code,
 )
@@ -127,17 +126,3 @@ def pca_device_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 def _pca_device_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return pca_native_dispatch[PCADeviceKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct PCADeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PCA_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(pca_device_native_v1)
-
-
-comptime PCA_API_SLOT = "MojolearnPCADeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPCADeviceFastV1"
-comptime PCA_DEVICE_API = SharedSlot[PCADeviceAPI, PCA_API_SLOT]

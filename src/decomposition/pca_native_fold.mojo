@@ -1,18 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """PCA resident folds execute in the base image that owns their device store."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.shared_slot import SharedSlot
 from model_selection.msel_device_x import msel_fold_entry_context
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from decomposition.pca_fold import (
     pca_fit_fold, pca_transform_fold, pca_whiten_transform_fold, inverse_transform_fold,
     pca_whiten_inverse_transform_fold,
 )
 from x_decomp.pca_native_checks import pca_whiten_dimensions
 from x_decomp.pca_native_api import (
-    PCA_NATIVE_ABI, PCA_CAP_EXACT, PCA_CAP_FULL, PCA_CAP_FOLD,
+    PCA_CAP_EXACT, PCA_CAP_FULL, PCA_CAP_FOLD,
     PCANativeKernels, PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult,
     pca_native_dispatch, pca_vendor_code,
 )
@@ -109,17 +108,3 @@ def pca_fold_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 def _pca_fold_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return pca_native_dispatch[PCAFoldKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct PCAFoldAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PCA_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(pca_fold_native_v1)
-
-
-comptime PCA_FOLD_SLOT = "MojolearnPCAFoldIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPCAFoldFastV1"
-comptime PCA_FOLD_API = SharedSlot[PCAFoldAPI, PCA_FOLD_SLOT]

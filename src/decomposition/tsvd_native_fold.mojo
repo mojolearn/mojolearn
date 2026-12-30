@@ -11,9 +11,9 @@ from decomposition.pca_fold import tsvd_fit_fold, tsvd_transform_fold, tsvd_tran
 from core.fitted_resident_store import (
     FittedResidentStore, fitted_lease_open, fitted_lease_close, fitted_resident_view,
 )
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from x_decomp.tsvd_native_api import (
-    TSVD_NATIVE_ABI, TSVD_CAP_FOLD, TSVD_CAP_RESIDENT, TSVD_FOLD,
+    TSVD_CAP_FOLD, TSVD_CAP_RESIDENT, TSVD_FOLD,
     TSVDNativeKernels, TSVDFitRequest, TSVDFitResult, TSVDQueryRequest, tsvd_native_dispatch,
 )
 
@@ -137,17 +137,3 @@ def tsvd_fold_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 def _tsvd_fold_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return tsvd_native_dispatch[TSVDFoldKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct TSVDFoldAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(TSVD_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(tsvd_fold_native_v1)
-
-
-comptime TSVD_FOLD_SLOT = "MojolearnTSVDFoldIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTSVDFoldFastV1"
-comptime TSVD_FOLD_API = SharedSlot[TSVDFoldAPI, TSVD_FOLD_SLOT]

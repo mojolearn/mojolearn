@@ -2,7 +2,6 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native TruncatedSVD estimator requests over the existing host kernels."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_task_count_work
@@ -11,9 +10,9 @@ from core.classical_host_predict import host_tsvd_transform_into, host_inverse_t
 from glm.estimators_host_positive import _positive
 from decomposition.decomp_host_impl import host_pca_validate_first, tsvd_fit_host_run, tsvd_fit_explained_host_run
 from x_decomp.pca_oracle import host_tsvd_explained
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from x_decomp.tsvd_native_api import (
-    TSVD_NATIVE_ABI, TSVD_CAP_FUSED, TSVD_CAP_HOST, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
+    TSVD_CAP_FUSED, TSVD_CAP_HOST, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
     TSVDNativeKernels, TSVDFitRequest, TSVDFitResult, TSVDQueryRequest, tsvd_native_dispatch,
 )
 
@@ -98,16 +97,3 @@ struct TSVDHostKernels(TSVDNativeKernels):
 def tsvd_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return tsvd_native_dispatch[TSVDHostKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct TSVDHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(TSVD_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(tsvd_host_native_v1)
-
-
-comptime TSVD_HOST_API = SharedSlot[TSVDHostAPI, "MojolearnTSVDHostNativeV1"]

@@ -4,10 +4,9 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, i32_ptr
 from core.neural_context import process_ctx
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from glm.linear_svc_native_api import (
-    LINEAR_SVC_NATIVE_ABI, LinearSvcFitRequest, LinearSvcFitState,
+    LinearSvcFitRequest, LinearSvcFitState,
     LinearSvcOvrKernels, linear_svc_dispatch,
 )
 from glm.logistic_native_device import QnDeviceKernels
@@ -53,17 +52,3 @@ def _linear_svc_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return linear_svc_dispatch[QnDeviceKernels, LinearSvcDeviceKernels](
         operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct LinearSvcDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(LINEAR_SVC_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(linear_svc_device_v1)
-
-
-comptime _API = "MojolearnLinearSvcDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLinearSvcDeviceFastV1"
-comptime LINEAR_SVC_DEVICE_API = SharedSlot[LinearSvcDeviceAPI, _API]
