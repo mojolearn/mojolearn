@@ -46,11 +46,14 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            smallest of a row under the composite key
                            `(twiddle_in(distance) << 32) | position`, in
                            rank order. Every distance here is clamped at
-                           `+0.0` or above and finite (the inputs are
-                           refused past 2^63), so the key's order is
-                           `(distance, position)` on the floats, which is
-                           what the selection below compares. Its two
-                           refusals, in their words.
+                           `+0.0` or above, so the key's order is
+                           `(distance, position)` on the floats with a NaN
+                           last (the expanded form makes one of two squared
+                           norms past float32's range; the direct one,
+                           IVF_DIRECT_DISTANCE, none), which is what the
+                           selection below compares, by the one compare
+                           (neighbors/pair_order.mojo). Its two refusals, in
+                           their words.
   `sort_slots_by_distance_then_index`
                            the search's host insertion sort, restated
                            because its file imports the device kernels.
@@ -73,6 +76,7 @@ from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
 
 from ivf.slot_order import sort_slots_by_distance_then_index
+from neighbors.pair_order import pair_in_order
 from checks.fixed_point import choose_scale
 from checks.numerics import ftz, identical_mul_add
 from cluster.host.kmeans_oracle import (
@@ -192,7 +196,7 @@ def host_select_top_k(
         for i in range(length):
             if taken[i]:
                 continue
-            if best < 0 or row[i] < row[best]:
+            if best < 0 or not pair_in_order(row[best], UInt32(best), row[i], UInt32(i)):
                 best = i
         taken[best] = True
         out.append(UInt32(best))

@@ -72,6 +72,7 @@ from core.fitted_digest import fitted_digest_hex
 from core.segmented_sort import float_to_sortable
 from neighbors.impl.matrix.detail.select_warpsort import twiddle_in as warpsort_twiddle_in  # case 13 (w451a-audit)
 from neighbors.impl.matrix.detail.select_radix import twiddle_in as radix_twiddle_in
+from neighbors.knn_host_predict import host_twiddle_in  # the CPU column's key of a distance
 from core.host_simd_identical import twiddle_v
 from sequence.ops import Args
 from core.f32_pointer import FP
@@ -543,6 +544,22 @@ def _sort_case() raises:
             require(warpsort_twiddle_in(x) == w_one, "warpsort key of NaN " + hex(Int(nans[i])))
             require(radix_twiddle_in(x, True) == r_one, "radix key of NaN " + hex(Int(nans[i])))
             require(twiddle_v[1](SIMD[DType.float32, 1](x))[0] == h_one, "host key of NaN " + hex(Int(nans[i])))
+    # lane w1142: in every mode a NaN distance of either sign is after +inf and before the warpsort's empty place, on the
+    # selectors and on the host column (`fast`: neighbors/impl/matrix/detail/nan_last_fast.mojo), and the numbers keep
+    # their order: -inf, -1, -0.0, +0.0, 1, +inf
+    var order: List[UInt32] = [0xFF800000, 0xBF800000, 0x80000000, 0x00000000, 0x3F800000, 0x7F800000]
+    var before = UInt32(0)
+    for i in range(len(order)):  # small-loop(the ordered words)
+        var x = bitcast[DType.float32](order[i])
+        var key = warpsort_twiddle_in(x)
+        require(i == 0 or key > before, "the key of " + hex(Int(order[i])) + " is not above the one before it")
+        require(radix_twiddle_in(x, True) == key and host_twiddle_in(x) == key, "one key of " + hex(Int(order[i])))
+        before = key
+    for i in range(len(nans)):  # small-loop(the NaN words)
+        var x = bitcast[DType.float32](nans[i])
+        var key = warpsort_twiddle_in(x)
+        require(key > before and key < UInt32(0xFFFFFFFF), "a NaN distance is not the last: " + hex(Int(nans[i])))
+        require(radix_twiddle_in(x, True) == key and host_twiddle_in(x) == key, "one key of NaN " + hex(Int(nans[i])))
 
 
 def _masked_mean_case() raises:

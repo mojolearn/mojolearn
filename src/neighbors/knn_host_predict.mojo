@@ -415,8 +415,16 @@ def host_l2_expanded_cell_ptr(
 # `twiddle_in(value, select_min=True)` of `select_radix.mojo`, the same body: the unsigned order of the result is the
 # float order of the input, and in `identical` every NaN is one key after +inf (`twiddle_v`, the vector form, does the
 # same; the scalar form here kept a NaN's own bits, so a NaN distance with the sign bit set was the nearest on the host).
-from core.sort_key_words import float_sort_key as host_twiddle_in
+from core.sort_key_words import float_sort_key
 from neighbors.pair_order import pair_in_order
+
+
+@always_inline
+def host_twiddle_in(value: Float32) -> UInt32:
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from neighbors.impl.matrix.detail.nan_last_fast import nan_last_key_fast
+        return nan_last_key_fast(value)
+    return float_sort_key(value)
 
 
 @always_inline

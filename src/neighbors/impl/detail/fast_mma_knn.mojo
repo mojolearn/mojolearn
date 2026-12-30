@@ -358,7 +358,10 @@ def fast_mma_partial_kernel[D: Int, K: Int, A: Int, B: Int](
             var o = (s * nq + q) * k
             comptime for t in range(K):
                 if t < k:
-                    part_d[unsafe_offset = o + t] = max(bd[a * K + t] + qn, Float32(0))
+                    var v = bd[a * K + t] + qn
+                    # (a query's norm past float32's range: -inf + inf is no number, which `max` made 0, the nearest, and
+                    # a sum past MQ_BIG was never merged, so its place kept no row's number: both are MQ_BIG, the last)
+                    part_d[unsafe_offset = o + t] = min(max(v, Float32(0)), MQ_BIG) if v == v else MQ_BIG
                     part_i[unsafe_offset = o + t] = bi[a * K + t]
 
 
@@ -553,7 +556,10 @@ def fast_mma_bigd_kernel[K: Int, A: Int](
             var o = (s * nq + q) * k
             comptime for t in range(K):
                 if t < k:
-                    part_d[unsafe_offset = o + t] = max(bd[a * K + t] + qn, Float32(0))
+                    var v = bd[a * K + t] + qn
+                    # (a query's norm past float32's range: -inf + inf is no number, which `max` made 0, the nearest, and
+                    # a sum past MQ_BIG was never merged, so its place kept no row's number: both are MQ_BIG, the last)
+                    part_d[unsafe_offset = o + t] = min(max(v, Float32(0)), MQ_BIG) if v == v else MQ_BIG
                     part_i[unsafe_offset = o + t] = bi[a * K + t]
 
 

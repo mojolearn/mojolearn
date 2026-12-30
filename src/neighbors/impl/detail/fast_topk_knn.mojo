@@ -163,8 +163,10 @@ def fast_topk_partial_kernel[D: Int, K: Int](
                     dot += row[c] * qv[j * D + c]
                 # expanded form: ||x||^2 - 2 q.x (+ ||q||^2 at the end)
                 var acc = rn - Float32(2) * dot
-                if acc <= worst[j]:
-                    var cd = acc
+                # (lane w1142: a NaN, two norms past float32's range, enters as +inf, the last by row; it was dropped,
+                # and its place kept no row's number)
+                if not (acc > worst[j]):
+                    var cd = acc if acc == acc else inf[DType.float32]()
                     var ci = UInt32(base + r)
                     comptime for t in range(K):
                         if t < k and _worse(bd[j * K + t], bi[j * K + t], cd, ci):
@@ -185,7 +187,9 @@ def fast_topk_partial_kernel[D: Int, K: Int](
             var o = (s * nq + q) * k
             comptime for t in range(K):
                 if t < k:
-                    part_d[unsafe_offset = o + t] = max(bd[j * K + t] + qn[j], Float32(0))
+                    var v = bd[j * K + t] + qn[j]
+                    # (-inf + inf, a query's norm past float32's range: no number, and `max` made it 0, the nearest)
+                    part_d[unsafe_offset = o + t] = max(v, Float32(0)) if v == v else inf[DType.float32]()
                     part_i[unsafe_offset = o + t] = bi[j * K + t]
 
 
