@@ -33,7 +33,8 @@ from gbdt.fast_pass_switches import (
 #   Geometric mean 0.922x; quality SAME on the lossguide cells; no bits change.
 # TOMBSTONE: MOJOLEARN_TREES_T17_BATCH (DELETE-ARM, rule e, EXP:1641: the width force values beside the promoted 128 default) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at fe9794876a.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T17_BATCH.patch
-comptime T17_BATCH = 128 if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else 0
+# (Lane w1141, 2026-12-30: comptime T17_BATCH removed; nothing read it. The promoted 128 is `LG_EXACT_BATCH_WIDTH`,
+# gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo.)
 
 # TOMBSTONE: MOJOLEARN_TREES_T20 (DROPPED) deleted 2026-10-07 by 359df2d05; code recoverable at 359df2d05^.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T20.patch; record in docs/TOMBSTONES.md.

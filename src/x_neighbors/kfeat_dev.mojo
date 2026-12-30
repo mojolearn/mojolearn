@@ -29,7 +29,8 @@ with its sign bit set), wherever it sits; main's sequential minimum can
 hide a negative behind an earlier NaN (min(list) keeps the NaN). Every
 NaN-free input answers as main.
 
-SCHI2_MOJO_MT, DEFAULT in FAST + Apple (bit 2). M3, one run per arm: skewed-chi2
+SCHI2_MOJO_MT (bit 2), DEFAULT in FAST + Apple until 5a2b5cecb9 gave every fit the device draw
+(`kfeat_schi2_fit_idn`); its host draw is deleted, this is its record. M3, one run per arm: skewed-chi2
 istella 9.0 -> 2.2 ms, taxi 2.5 -> 1.5 ms; w2-kfeat-xn-q-r1 PASS
 (byte-identical outputs and refusals). SkewedChi2Sampler.fit's draws
 (main: `_LegacyRandomState`, numpy's legacy MT19937 stream, drawn by a
@@ -48,7 +49,7 @@ SCHI2_LAZYW, DEFAULT in FAST + Apple (bit 4; with SCHI2_MOJO_MT): fit without de
 the first transform's single call (section at the end of this file).
 """
 from core.classical_fast_nvamd import CF_KFEAT_FAST_APPLE
-from std.memory import bitcast
+from std.memory import bitcast  # (the fault arm coverage_kfeat_dev.patch reads it)
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
@@ -201,70 +202,9 @@ def kfeat_first_negative(xaddr: Int, cnt: Int) raises -> Int:
     return -1 if best == NONFINITE_NONE else Int(best)
 
 
-struct _MT19937(Movable):
-    """numpy's legacy RandomState(seed) stream as `_LegacyRandomState` sets
-    it: init_genrand(seed), position 624 (the first draw twists), the
-    standard tempering, `random()` = genrand_res53."""
-    var mt: List[UInt32]
-    var idx: Int
-
-    def __init__(out self, seed: UInt32):
-        self.idx = 624
-        var mt = List[UInt32](capacity=624)
-        mt.append(seed)
-        var prev = UInt64(seed)
-        for i in range(1, 624):
-            var v = (UInt64(1812433253) * (prev ^ (prev >> 30)) + UInt64(i)) & UInt64(0xFFFFFFFF)
-            mt.append(UInt32(v))
-            prev = v
-        self.mt = mt^
-
-    def _twist(mut self):
-        for k in range(624):
-            var y = (self.mt[k] & UInt32(0x80000000)) | (self.mt[(k + 1) % 624] & UInt32(0x7FFFFFFF))
-            var v = self.mt[(k + 397) % 624] ^ (y >> 1)
-            if (y & UInt32(1)) != UInt32(0):
-                v = v ^ UInt32(0x9908B0DF)
-            self.mt[k] = v
-        self.idx = 0
-
-    def next_u32(mut self) -> UInt32:
-        if self.idx >= 624:
-            self._twist()
-        var y = self.mt[self.idx]
-        self.idx += 1
-        y = y ^ (y >> 11)
-        y = y ^ ((y << 7) & UInt32(0x9D2C5680))
-        y = y ^ ((y << 15) & UInt32(0xEFC60000))
-        y = y ^ (y >> 18)
-        return y
-
-    def random(mut self) -> Float64:
-        """genrand_res53: (a * 2^26 + b) * 2^-53, a = u32 >> 5, b = u32 >> 6
-        (every step exact in double)."""
-        var a = Int(self.next_u32() >> 5)
-        var b = Int(self.next_u32() >> 6)
-        return (Float64(a) * 67108864.0 + Float64(b)) * (1.0 / 9007199254740992.0)
-
-
-def _schi2_draw(seed: UInt32, count: Int, nc: Int, hz: FP, op: FP):
-    """`_LegacyRandomState(seed)`: z[t] = pi/2 * random() for t < count
-    (rs.random_sample(d * nc); flat order = draw order), rounded once to
-    float32 (Array.from_list "<f4"), then the offsets 0 + 2 pi * random()
-    (rs.uniform(0.0, 2 pi, nc)), rounded once. Main's words."""
-    # math.pi / 2.0 and 2.0 * math.pi, bit for bit (both exact scalings of pi)
-    var half_pi = bitcast[DType.float64](UInt64(0x3FF921FB54442D18))
-    var two_pi = bitcast[DType.float64](UInt64(0x401921FB54442D18))
-    var mt = _MT19937(seed)
-    for t in range(count):
-        hz[t] = Float32(half_pi * mt.random())
-    for c in range(nc):
-        op[c] = Float32(0.0 + two_pi * mt.random())
-
-
 # (lane lock-fix2, 2026-12-10) `kfeat_schi2_fit` (the pre-LAZYW fit: host draw into the stage's `z`, one device
-# round trip for the weights) was deleted here: no caller in src or tools; SkewedChi2Sampler's fits are
-# `kfeat_schi2_draw` (LAZYW, below) and `kfeat_schi2_fit_idn`. Recoverable at 041386249a.
+# round trip for the weights) was deleted here: no caller in src or tools; SkewedChi2Sampler's fit is
+# `kfeat_schi2_fit_idn`. Recoverable at 041386249a.
 
 
 # ---------------------------------------------------------------- SCHI2_LAZYW
@@ -290,16 +230,10 @@ def _schi2_draw(seed: UInt32, count: Int, nc: Int, hz: FP, op: FP):
 # Fit + transform go from three waits to one.
 
 
-def kfeat_schi2_draw(seed_word: Int, d: Int, nc: Int, z_out: Int, off_out: Int) raises:
-    """p = [seed & 2^32-1, d, n_components]: z (d * nc float32 at z_out, the
-    words main hands `skew_weights_kernel`) and `random_offset_` (nc at
-    off_out). Host only: the draw is sklearn's sequential stream."""
-    var seed = UInt32(seed_word & 0xFFFFFFFF)
-    if d <= 0 or nc <= 0:
-        raise Error("x_neighbors_kfeat_schi2_draw: n_features and n_components must be positive")
-    var zp = FP(unsafe_from_address=z_out)
-    var op = FP(unsafe_from_address=off_out)
-    _schi2_draw(seed, d * nc, nc, zp, op)
+# The fit half of the note above is history: since 5a2b5cecb9 (2026-10-04) every fit is `kfeat_schi2_fit_idn`, the
+# counter-based draw on the device, and no transform has a pending z.
+# TOMBSTONE: MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW (the host draw of LAZYW's fit, superseded by the device draw) deleted 2026-12-30 by @SHA2@; code recoverable at @SHA2@^.
+# Restore: git apply experiments/removed/MOJOLEARN_XN_FAST_SCHI2_HOST_DRAW.patch; record in docs/TOMBSTONES.md.
 
 
 def kfeat_schi2_weights(z_addr: Int, w_addr: Int, count: Int) raises:

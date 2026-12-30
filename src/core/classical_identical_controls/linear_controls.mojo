@@ -192,7 +192,7 @@ comptime LINEAR_GRAM_SOLVE = CLASSICAL_IDN
 # deleted 2026-11-15 (unmeasured): 2048 is the only chunk.
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C19_SGD_CHUNK (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-06-base; code recoverable at 6690c70fa8.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C19_SGD_CHUNK.patch; record in docs/TOMBSTONES.md.
-comptime C19_SGD_CHUNK = 2048
+# (Lane w1141, 2026-12-30: comptime C19_SGD_CHUNK removed; nothing read it.)
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C20_ROW_CACHE (serial shape) deleted 2026-10-07 by fc5c573f7; code recoverable at fc5c573f7^.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C20_ROW_CACHE.patch; record in docs/TOMBSTONES.md.
 # C20_ROW_CACHE deleted 2026-10-07 (serial per-row host loop); refused in core/six_lane_experiment_guards.mojo.
@@ -251,7 +251,7 @@ comptime C19_SGD_CHUNK = 2048
 # old opt-in define is refused in core/six_lane_experiment_guards.mojo.
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C24_ROWS2048_OFF (old path, superseded by the measured IDENTICAL default) deleted 2026-11-15 by lane/expdel2-06-base; code recoverable at b4348c8a12.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C24_ROWS2048_OFF.patch; record in docs/TOMBSTONES.md.
-comptime C24_ROWS2048 = CLASSICAL_IDN
+# (Lane w1141, 2026-12-30: comptime C24_ROWS2048 removed; nothing read it. The promoted 2048 is TS_ROWS.)
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C24_TREE4 (measured arm not promoted) deleted 2026-11-15 by lane/expdel2-06-base; code recoverable at ba795517d7.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C24_TREE4.patch; record in docs/TOMBSTONES.md.
 # (Sweep 2026-11-15: comptime C24_TREE4 removed; nothing read it.)
