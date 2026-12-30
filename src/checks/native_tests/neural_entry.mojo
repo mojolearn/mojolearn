@@ -121,7 +121,7 @@ def run_case(unit: Int) raises:
     elif unit == 2:
         # training image (transformer host), op 5: the backward's arity admission
         _expect_refusal[NEURAL_TABLE_BLOCK_TRAIN](NEURAL_BLOCK_BACKWARD, none, [1, 1, 1, 1, 1, 1, 1, 1], no_floats,
-            "transformer backward: expected 21 addresses and eight scalars")
+            "transformer backward: expected 21 addresses, or those and the block options' 22, got 0")
     elif unit == 3:
         # training image (transformer host), op 4: the fresh forward's arity admission
         _expect_refusal[NEURAL_TABLE_BLOCK_TRAIN](NEURAL_BLOCK_FORWARD_FRESH, none, none, no_floats,

@@ -118,7 +118,7 @@ def _tree_entries(value: SchemaValue, mut dst: _Entries) raises:
 def _json_leaf(doc: JsonDoc, node: Int, key: String, mut dst: _Entries) raises:
     var kind = json_kind(doc, node)
     if kind == JSON_NUMBER:
-        dst.put(key, schema_parse_float(json_string(doc, node)).number, String(""))
+        dst.put(key, schema_parse_float(doc.text[node]).number, String(""))  # (a number node's text is its token)
     elif kind == JSON_TRUE or kind == JSON_FALSE:
         dst.put(key, 1.0 if kind == JSON_TRUE else 0.0, String(""))
     elif kind == JSON_STRING:
