@@ -771,8 +771,8 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     var shape_count = Int(w[unsafe_offset=8])
     var n = Int(w[unsafe_offset=9])
     var schedule_count = Int(w[unsafe_offset=10])
-    # lane lm2b: n = -1 is parameters=None, the C form of Python's dict of named tensors (the dict follows by
-    # load_parameters, query 14, the construction's second call): no parameter tail
+    # lane lm2b: n = -1 is the C form of Python's dict of named tensors (the dict follows by load_parameters, query 14,
+    # the construction's second call): no parameter tail
     var awaiting = n == -1
     # n = -2: no parameters and a random_state, its seed the one word in the parameters' place (training/byte_lm_init.mojo)
     var seeded = n == -2
@@ -1905,13 +1905,13 @@ def _admit_array(call: _CallPtr, at: Int, name: String) raises -> MemberMatrix:
 comptime _COLUMN_MAJOR = 256  # MEMBER_LAYOUT_COLUMN_MAJOR (core/member_host_door.mojo), the dtype word's layout bit
 
 def _awaiting_text() -> String:
-    return String("RuntimeError: Byte-LM parameters were not given: a state made with parameters=None takes them as a "
-                  + "dict of named tensors through load_parameters before any other call")
+    return String("RuntimeError: Byte-LM parameters were not given: a state made for a dict of named tensors takes them "
+                  + "through load_parameters before any other call")
 
 
 def _given_once_text() -> String:
     return String("RuntimeError: Byte-LM parameters are given once, at construction: load_parameters delivers the "
-                  + "dict of a state made with parameters=None (load_state_dict replaces a trainer's state)")
+                  + "dict of a state made for one (load_state_dict replaces a trainer's state)")
 
 
 def _c_string(address: Int) -> String:
