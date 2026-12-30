@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP AND SELECT KIND WORDS (lane split-seams-b, 2026-12-08): the kind numbers of the Prep (family 35) and Select
-(family 36) members, moved here unchanged from core/prep_member.mojo and core/select_member.mojo so that the front's
+(family 36) members, moved here unchanged from x_prep/prep_member.mojo and x_prep/select_member.mojo so that the front's
 admission (core/prep_admit.mojo) names them without compiling either member (a split build keeps both members in the
 prepsel unit). The two members import them back: every existing importer of `core.prep_member` / `core.select_member`
 names them as before. Words only: no code, nothing per call."""

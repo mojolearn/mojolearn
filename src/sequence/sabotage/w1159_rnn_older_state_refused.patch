@@ -1,0 +1,11 @@
+diff --git a/sequence/rnn_state_words.mojo b/sequence/rnn_state_words.mojo
+--- a/sequence/rnn_state_words.mojo
++++ b/sequence/rnn_state_words.mojo
+@@ -33,5 +33,6 @@
+     """An older state's 3 P + 4 words made the 3 P + 6 of today, its count the low word; any other length is left as it
+     is. Once per loaded state."""
+-    if len(words) % 3 == 1:
++    # SABOTAGE w1159-rnn-older-state-refused (lane w1159): an older state keeps its length, which fits no layout
++    if len(words) % 3 == 3:
+         words.append(0.0)
+         words.append(0.0)

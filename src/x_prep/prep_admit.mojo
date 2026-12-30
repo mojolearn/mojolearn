@@ -36,7 +36,7 @@ device and the remaining "fit"-stage parameters (fam1-f / afam1-f RESULT, SCHEMA
 Cost: once per public call. Each scan is ONE pass split over the host's cores (core/host_finite_scan.mojo
 `host_all_finite_f32`), where the Python door makes the same pass; every other check is a compare of two counts.
 Nothing here runs inside a member's loop, and the member's own checks are not repeated (the sample_weight length is
-the member's: core/prep_member.mojo `_weights`). SERIAL BY NATURE apart from the scans: a handful of compares.
+the member's: x_prep/prep_member.mojo `_weights`). SERIAL BY NATURE apart from the scans: a handful of compares.
 """
 from core.admitted_refusals import admitted_finite_wording
 from core.admitted_rows_plan import admitted_rows_shape

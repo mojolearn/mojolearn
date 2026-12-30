@@ -8,7 +8,8 @@ position and never of the launch geometry.
 `core/philox.mojo` (the forest lane's, read-only here) supplies the block
 function `philox4x32_10`; this file supplies the neural stream's LAYOUT:
 
-    counter = (block_lo, block_hi, stream_id, 0)   key = (seed_lo, seed_hi)
+    counter = (block_lo, block_hi, stream_id, stream_hi)   key = (seed_lo, seed_hi)
+    (stream_hi: a 64-bit stream's high word; 0 where a caller gives none)
 
     uniform  element i reads block i // 4, word i % 4
     normal   element i reads block i // 2, words 2*(i%2) and 2*(i%2)+1
@@ -64,14 +65,14 @@ comptime NRNG_TWO_PI_BITS: UInt32 = 0x40C90FDB
 
 @always_inline
 def neural_block(
-    seed_lo: UInt32, seed_hi: UInt32, stream_id: UInt32, block_index: UInt64
+    seed_lo: UInt32, seed_hi: UInt32, stream_id: UInt32, block_index: UInt64, stream_hi: UInt32 = 0
 ) -> SIMD[DType.uint32, 4]:
-    """The four words of one (seed, stream, block) cell."""
+    """The four words of one (seed, stream, block) cell; the stream is stream_id + 2^32 stream_hi."""
     var ctr = SIMD[DType.uint32, 4](
         UInt32(block_index & 0xFFFFFFFF),
         UInt32((block_index >> 32) & 0xFFFFFFFF),
         stream_id,
-        UInt32(0),
+        stream_hi,
     )
     var key = SIMD[DType.uint32, 2](seed_lo, seed_hi)
     return philox4x32_10(ctr, key)
@@ -105,10 +106,10 @@ def neural_uniform_at(
 
 @always_inline
 def neural_unit_at(
-    seed_lo: UInt32, seed_hi: UInt32, stream_id: UInt32, index: Int
+    seed_lo: UInt32, seed_hi: UInt32, stream_id: UInt32, index: Int, stream_hi: UInt32 = 0
 ) -> Float32:
     """The dropout coin of element `index`: the uniform word in [0, 1)."""
-    var words = neural_block(seed_lo, seed_hi, stream_id, UInt64(index // 4))
+    var words = neural_block(seed_lo, seed_hi, stream_id, UInt64(index // 4), stream_hi)
     var w = index - (index // 4) * 4
     var x: UInt32
     if w == 1:
@@ -125,9 +126,9 @@ def neural_unit_at(
 @always_inline
 def neural_normal_at(
     seed_lo: UInt32, seed_hi: UInt32, stream_id: UInt32, index: Int,
-    mean: Float32, sd: Float32,
+    mean: Float32, sd: Float32, stream_hi: UInt32 = 0,
 ) -> Float32:
-    var words = neural_block(seed_lo, seed_hi, stream_id, UInt64(index // 2))
+    var words = neural_block(seed_lo, seed_hi, stream_id, UInt64(index // 2), stream_hi)
     var w0 = (index - (index // 2) * 2) * 2
     var x0: UInt32
     var x1: UInt32

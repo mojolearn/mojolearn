@@ -50,6 +50,7 @@ from autograd.batch_source import (
     RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS,
 )
 from sequence.rnn_net import Net
+from sequence.rnn_state_words import rnn_state_steps, rnn_state_steps_word
 from autograd.data import epoch_order as ag_epoch_order
 from sequence.recurrent import (
     SEQ_WGRAD_BLOCKED, WGRAD_MIN_BLOCK, WGRAD_IDN_SCRATCH, TASK_MSE, TASK_CE, RnnOptions, gemm, bias_rows, fill,
@@ -165,7 +166,8 @@ def rnn_fit[E: Exec, //, S: RnnStep](
             st.pw1 = opts.state.unsafe_load(3 * np_)
             st.pw2 = opts.state.unsafe_load(3 * np_ + 1)
             st.mu_prod = opts.state.unsafe_load(3 * np_ + 2)
-            t0 = Int(opts.state.unsafe_load(3 * np_ + 3))
+            t0 = rnn_state_steps(opts.state.unsafe_load(3 * np_ + 3), opts.state.unsafe_load(3 * np_ + 4),
+                                 opts.state.unsafe_load(3 * np_ + 5))
         var monitor = EpochMonitor(Float64(opts.tol), opts.patience)
         var best = RnnBest(ex, opts, np_)
         var vword = List[Float32](length=1, fill=0.0)
@@ -211,7 +213,8 @@ def rnn_fit[E: Exec, //, S: RnnStep](
             opts.state.unsafe_store(3 * np_, st.pw1)
             opts.state.unsafe_store(3 * np_ + 1, st.pw2)
             opts.state.unsafe_store(3 * np_ + 2, st.mu_prod)
-            opts.state.unsafe_store(3 * np_ + 3, Float32(t0 + epochs_run * per))
+            for q in range(3):  # small-loop(the steps' three words)
+                opts.state.unsafe_store(3 * np_ + 3 + q, rnn_state_steps_word(t0 + epochs_run * per, q))
         _ = vword^
         _ = best^
     for k in range(n_steps if plain else 0):
@@ -275,7 +278,7 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
     (BATCH_SOURCE_STAGE_WORDS). The targets are the source's: one row of St ycols words a record (St = T with
     output="sequence": a target a step, padded rows past a record's length weigh 0; ycols = n_outputs for a
     regressor, one class index for a classifier). losses[k] is step k's loss; lrs[k] its rate. With
-    opts.has_state the optimizer state (3 n_params + 4 words) comes in and goes out as in rnn_fit's options loop.
+    opts.has_state the optimizer state (sequence/rnn_state_words.mojo) comes in and goes out as in rnn_fit's options loop.
     saved_out receives the source part the estimator's state keeps (SOURCE_PART_WORDS int64 words: the consumed
     position and the source's binding words), position_out RNN_STREAM_POSITION_WORDS words: the consumed (epoch,
     batch) for the handle and the steps run.
@@ -356,7 +359,8 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
         st.pw1 = opts.state.unsafe_load(3 * np_)
         st.pw2 = opts.state.unsafe_load(3 * np_ + 1)
         st.mu_prod = opts.state.unsafe_load(3 * np_ + 2)
-        t0 = Int(opts.state.unsafe_load(3 * np_ + 3))
+        t0 = rnn_state_steps(opts.state.unsafe_load(3 * np_ + 3), opts.state.unsafe_load(3 * np_ + 4),
+                             opts.state.unsafe_load(3 * np_ + 5))
     # the monitor over the passes, as an earlier call (partial_fit) left it
     var monitor = EpochMonitor(Float64(opts.tol), opts.patience)
     var done0 = 0
@@ -456,7 +460,8 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
         opts.state.unsafe_store(3 * np_, st.pw1)
         opts.state.unsafe_store(3 * np_ + 1, st.pw2)
         opts.state.unsafe_store(3 * np_ + 2, st.mu_prod)
-        opts.state.unsafe_store(3 * np_ + 3, Float32(kept))
+        for q in range(3):  # small-loop(the steps' three words)
+            opts.state.unsafe_store(3 * np_ + 3 + q, rnn_state_steps_word(kept, q))
     source_part_store(batch_source_fit_saved[E.IS_DEVICE](src),
                       Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=saved_out))
     var position = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=position_out)

@@ -16,6 +16,8 @@ from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_div
 
+# TOMBSTONE: MOJOLEARN_METRICS_JOINT_COUNTS (one count pass for the confusion matrix and the precision / recall counts: AMD 0.858-0.936, NVIDIA 0.519 at 33 classes and 1.256 at 17; no operation ever called it) deleted 2026-12-30 by 713b68f664 (lane w1161); code recoverable at 713b68f664^.
+# Restore: git apply experiments/removed/MOJOLEARN_METRICS_JOINT_COUNTS.patch; record in docs/TOMBSTONES.md.
 comptime MAX_CONFUSION_CLASSES = 4096
 comptime MAX_PRF_CLASSES = 715827882
 

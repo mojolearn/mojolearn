@@ -640,7 +640,7 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     if family != MEMBER_FAMILY_ENSEMBLE:
         # THE CLASS'S TYPE (audit p3-e0-audit): the door matches a leaf by its class's estimator type
         # (bindings/member_ensemble_boundary_door.mojo:433 `plan["classifier"]`), not by the kind's bit: a
-        # SelectKBest(f_classif) kind carries MEMBER_CAN_CLASSIFIER (core/select_member.mojo:1101-1103) and is a
+        # SelectKBest(f_classif) kind carries MEMBER_CAN_CLASSIFIER (x_prep/select_member.mojo) and is a
         # transformer. The schema role is the C library's word for that type (C23). Once per nested estimator, read
         # from the estimator built once per binary (lane schema-compact: was a whole build of the table entry, every
         # param, method and text, per nested estimator per admission)

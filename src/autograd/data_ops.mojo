@@ -6,7 +6,7 @@
 # Randomness is the neural stream of core/philox_neural.mojo, reused as is:
 # element e of a dropout at (seed, counter) reads the uniform word of
 # element e of stream `counter` keyed by `seed`,
-#     counter block = (e // 4 low, e // 4 high, counter, 0), key = (seed lo, seed hi),
+#     counter block = (e // 4 low, e // 4 high, counter low, counter high), key = (seed lo, seed hi),
 # word e % 4, mapped to [0, 1) exactly as (x >> 8) * 2^-24. Keep the element
 # when that coin is >= p, scaled by s = 1 / (1 - p); drop it to +0.0
 # otherwise. Integers and one rounded multiply per element: the same mask
@@ -37,9 +37,10 @@ comptime DROPOUT = 35
 
 def dropout_args(seed: UInt64, counter: Int, p: Float32, scale: Float32) -> Args:
     """The dropout bodies' scalar slots: i0..i3 the 64-bit seed as 16-bit
-    words, low first; i4, i5 the 32-bit counter as 16-bit words; f0 p, f1
-    the keep scale. Sixteen-bit words keep every integer slot inside the
-    device executor's Int32 range (sequence/exec_device.mojo launch)."""
+    words, low first; i4, i5 the counter's low 32 bits as 16-bit words, i9 its
+    high word (0 below 2^32); f0 p, f1 the keep scale. Every slot is inside the
+    device executor's Int32 range (sequence/exec_device.mojo launch): a counter
+    is an Int >= 0 (Tape.dropout), so its high word is below 2^31."""
     var a = Args()
     a.i0 = Int(seed & UInt64(0xFFFF))
     a.i1 = Int((seed >> UInt64(16)) & UInt64(0xFFFF))
@@ -47,6 +48,7 @@ def dropout_args(seed: UInt64, counter: Int, p: Float32, scale: Float32) -> Args
     a.i3 = Int((seed >> UInt64(48)) & UInt64(0xFFFF))
     a.i4 = counter & 0xFFFF
     a.i5 = (counter >> 16) & 0xFFFF
+    a.i9 = counter >> 32
     # lane seeds: p flushed once here, as residual_dropout's cell flushes it (training/residual_dropout_contract.mojo:64):
     # a subnormal p against a zero draw compared differently on the host and a denormal-flushing device
     a.f0 = ftz(p)
@@ -60,7 +62,7 @@ def _keep(t: Int, a: Args) -> Bool:
     var seed_lo = UInt32(a.i0) | (UInt32(a.i1) << UInt32(16))
     var seed_hi = UInt32(a.i2) | (UInt32(a.i3) << UInt32(16))
     var stream = UInt32(a.i4) | (UInt32(a.i5) << UInt32(16))
-    return neural_unit_at(seed_lo, seed_hi, stream, t) >= a.f0
+    return neural_unit_at(seed_lo, seed_hi, stream, t, UInt32(a.i9)) >= a.f0
 
 
 @always_inline
