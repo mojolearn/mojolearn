@@ -1,0 +1,9 @@
+diff --git a/pkpd/door_run.mojo b/pkpd/door_run.mojo
+--- a/pkpd/door_run.mojo
++++ b/pkpd/door_run.mojo
+@@ -321,4 +321,4 @@
+     elif d == 3:  # V2
+-        k[unsafe_offset=kb + c + (c + 1) * n] = -(k21 / v2)
++        k[unsafe_offset=kb + c + (c + 1) * n] = k21 / v2  # SABOTAGE w1116a-three-return-sign: the return's derivative in V2 with its sign turned
+         k[unsafe_offset=kb + (c + 1) + (c + 1) * n] = k21 / v2
+     elif d == 4:  # Q3
