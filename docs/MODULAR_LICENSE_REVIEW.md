@@ -39,3 +39,25 @@ For a changed build, different installation terms, new material or new use, chec
 part and record its identity, license evidence, permitted use and review date. Isolate uncertain inputs.
 The [release checks](RELEASE_CHECKLIST.md#modular-release-checks) still apply to dependency updates,
 distribution and hosted services. This record grants no shipping approval.
+
+## Runtime attribution reviewed 2026-12-30
+
+**Scope.** Documentation of the runtime libraries that Mojolearn calls and
+redistributes. The installed macOS builds match the hashes above.
+`max-core` 26.7.0 supplies `libAsyncRTMojoBindings`. `mojo-compiler` 1.2.0
+supplies `libAsyncRTRuntimeGlobals` and `libKGENCompilerRTShared`. Both
+archives carry the August 18 terms with the license digest above.
+
+The [published Linux core wheel](https://pypi.org/project/mojolearn-core/0.9.1/#files)
+lists all three shared libraries under `mojolearn/lib/`. In
+`tools/ops/capi_wheel.py`, `runtime_files` stages copies for distribution.
+The packaging steps can change symbols, search paths, math imports and
+macOS signatures. The runtime notice applies to those packaged copies.
+
+The August terms distinguish derivative works (§1.1), application distribution
+(§1.2) and separately licensed components (§1.4). The notice retains the
+§1.1.4 attribution for the packaged binaries. This review does not determine
+whether the packaging changes constitute a derivative work or establish
+permission to distribute them. Check the applicable terms, component notices
+and required license copies in each final package under the
+[release checklist](RELEASE_CHECKLIST.md#modular-release-checks).
