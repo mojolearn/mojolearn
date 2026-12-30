@@ -120,7 +120,8 @@ def whole_document(doc: dict, cells: list[dict], unit: str) -> dict:
     """DOC over CELLS: its cells, counts, verdict and exit those of CELLS, its selection the unit's whole."""
     counts = counts_of(cells)
     verdict, code = MERGE.verdict_of(counts)
-    return dict(doc, cells=cells, counts=counts, verdict=verdict, exit=code,
+    # ("tests" is what one join said of its own run)
+    return dict({k: v for k, v in doc.items() if k != "tests"}, cells=cells, counts=counts, verdict=verdict, exit=code,
                 selection=dict(doc.get("selection") or {}, units=[unit], lanes=[]))
 
 
