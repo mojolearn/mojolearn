@@ -3,7 +3,8 @@
 """THE DERIVATIVES OF THREE SPECIAL FUNCTIONS THAT NO EXPRESSION OF THEIR TABLE HOLDS, written with
 autograd/function_rule_kit.mojo and answered by signal/rule_rows_special.mojo (beside the special functions since lane w1110b,
 2026-12-30, unchanged): special.voigt_profile and special.zetac (lane w919, 2026-12-25) and special.sph_harm_y (lane w1097,
-2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4). G is the gradient of the answer.
+2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4). G is the gradient of the answer. And utils.extmath.softmax,
+whose entry table is special's own (lane w1110c).
 
 special.sph_harm_y, Y_n^m(theta, phi), complex: the answer is a tensor of pairs (re, im) and G the same. dY/dtheta and dY/dphi
 are the function's own second output (diff_n=1): dtheta = Re G Re dY + Im G Im dY, summed over nothing: one element an
@@ -19,15 +20,20 @@ operations: none."""
 from autograd.function_rule_kit import RuleCall, RuleBuild, rule_mark, RULE_LT
 from autograd.function_rule_calls import rule_reads_all
 from autograd.function_rule_steps import _counting, _formula, _spread
+from autograd.function_rules_expr import ROW_LINE_MOST
+from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX
 
 #: the rules' numbers (of lane w919's range 8968 .. 8989)
 comptime FN_RULE_HARMONIC = 8969  # special.sph_harm_y
 comptime FN_RULE_VOIGT = 8972
 comptime FN_RULE_ZETAC = 8989
+comptime FN_RULE_SOFTMAX = 8990  # utils.extmath.softmax, whose table is special's (mojolearn.special.lse.v1)
 
 
 def fn_special_written_find(name: String) -> Int:
-    """The rule of the function 'special.<name>', -1 for a function without one here. Once per function node per session."""
+    """The rule of the function `name`, -1 for a function without one here. Once per function node per session."""
+    if name == "utils.extmath.softmax":
+        return FN_RULE_SOFTMAX
     if name == "special.voigt_profile":
         return FN_RULE_VOIGT
     if name == "special.zetac":
@@ -45,6 +51,8 @@ def fn_special_written_words(name: String) -> String:
         return String(". Its rule serves the first output, in theta and phi")
     if name == "special.sph_harm_y_all":
         return String(". special.sph_harm_y has a rule: ask it for the degrees and orders, which broadcast")
+    if name == "utils.extmath.softmax":
+        return String(". Its rule serves a dense real matrix")
     return String("")
 
 
@@ -56,7 +64,30 @@ def fn_special_written_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises 
         return _voigt(call, r)
     if rule == FN_RULE_HARMONIC:
         return _harmonic(call, r)
+    if rule == FN_RULE_SOFTMAX:
+        return _softmax(call, r)
     return False if call.complex else _zetac(call, r)
+
+
+# ================================================================================================ utils.extmath.softmax
+def _softmax(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The softmax of each row: g y - y <g, y>, by the kernel of the session's own softmax where a row is no longer than it
+    takes (autograd/function_rules_expr.mojo ROW_LINE_MOST). Of lane w919; from autograd/function_rules_maps.mojo, unchanged."""
+    if len(call.array_keys) != 1 or call.in_ids[0]:
+        return False
+    var dims = call.in_shapes[0].dims()
+    if len(dims) != 2:
+        return False
+    var y = r.keep_answer()
+    var g = r.gradient()
+    if dims[1] <= ROW_LINE_MOST:
+        var shape = r.backward.shapes[g]
+        r.give(0, r.backward.node(OPS_ROW_ADJOINT, [y, g], [ROW_ADJOINT_SOFTMAX, 1], List[Float32](), shape))
+        return True
+    var weighed = r.backward.mul(g, y)
+    var pulled = r.backward.mul(y, r.backward.sum(weighed, [1]))
+    r.give(0, r.backward.sub(weighed, pulled))
+    return True
 
 
 # ================================================================================================ spherical harmonics

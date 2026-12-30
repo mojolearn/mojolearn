@@ -22,6 +22,7 @@ from autograd.rule_door import RuleAsk, RuleMade, rule_ask_at, rule_made_at
 from autograd.rule_rows_rules import rule_rows_rules
 from decomposition.rule_rows_graphs import rule_rows_graphs
 from decomposition.rule_rows_linalg import rule_rows_linalg
+from decomposition.rule_rows_logdet import rule_rows_logdet
 from formats.rule_rows_sparse_make import rule_rows_sparse_make
 from astro.rule_rows_rotations import rule_rows_rotations
 from image.rule_rows_image import rule_rows_image
@@ -33,6 +34,7 @@ from optimize.rule_rows_integrate import rule_rows_integrate
 from optimize.rule_rows_ivp import rule_rows_ivp
 from optimize.rule_rows_optimize import rule_rows_optimize
 from pde.rule_rows_pde import rule_rows_pde
+from signal.rule_rows_integrals import rule_rows_integrals
 from signal.rule_rows_signal import rule_rows_signal
 from signal.rule_rows_special import rule_rows_special
 from spatial.rule_rows_spatial import rule_rows_spatial
@@ -49,7 +51,11 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_rotations(operation, ask, made):  # spatial.transform's (unit rotations)
         return
+    if rule_rows_logdet(operation, ask, made):  # utils.extmath.fast_logdet's (unit decomposition)
+        return
     if rule_rows_signal(operation, ask, made):  # fft's and signal's (units signal and filters)
+        return
+    if rule_rows_integrals(operation, ask, made):  # the integrals of samples' (unit signal)
         return
     if rule_rows_image(operation, ask, made):  # image's, medimg's, ndimage's and neuralops' (unit image)
         return
@@ -65,7 +71,7 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_graphs(operation, ask, made):  # sparse.csgraph's and a graph of neighbours' (unit graphfn)
         return
-    if rule_rows_utils(operation, ask, made):  # utils.sparsefuncs' (unit prepfn)
+    if rule_rows_utils(operation, ask, made):  # utils.extmath's and utils.sparsefuncs' (unit prepfn)
         return
     if rule_rows_shards(operation, ask, made):  # the sums of shards (unit meta)
         return

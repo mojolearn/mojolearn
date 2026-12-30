@@ -14,9 +14,11 @@ from core.split_unit import (
 )
 from core.split_unit_names import SPLIT_UNIT_SIGNAL
 # lane w1110b: the derivative rules of fft and signal live with them (signal/rule_rows_signal.mojo) and are answered here
-# (core/split_unit.mojo SPLIT_OP_RULE); an edit of one rebuilds this unit and the filters unit
+# (core/split_unit.mojo SPLIT_OP_RULE); an edit of one rebuilds this unit and the filters unit. The integrals of samples'
+# (signal/rule_rows_integrals.mojo), whose table this unit holds, rebuild this unit alone
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
+from signal.rule_rows_integrals import rule_rows_integrals
 from signal.rule_rows_signal import rule_rows_signal
 # this unit's estimators' and functions' packed schema rows (generated), answered once per estimator per asking binary and
 # twice per function per process
@@ -95,6 +97,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
         var made = rule_made_at(split_int(aa, na, 1))
         var handled = rule_rows_signal(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:
+            handled = rule_rows_integrals(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("signal", "operation " + String(operation))

@@ -10,7 +10,7 @@ autograd/rule_family.mojo asks a family for them.
                                         function_rules_special.mojo (the differentiator's own vocabulary: an expression of
                                         any family may name a special function)
   signal/rules_orders.mojo              a complex answer, or one for every order (20600)
-  signal/rules_special_written.mojo     voigt_profile, zetac, sph_harm_y
+  signal/rules_special_written.mojo     voigt_profile, zetac, sph_harm_y; utils.extmath.softmax
 
 WHICH UNITS COMPILE IT: `special`, which holds the tables of signal/function_rows_special*.mojo, and `tails`, which holds
 mojolearn.special.tails.v1 (betainc .. gdtrc). The single library calls it from autograd/rule_rows.mojo.
@@ -33,7 +33,8 @@ from autograd.rule_family import RuleFamily, family_opened, rule_rows_of
 from autograd.rule_op_words import ROW_ADJOINT_LOGSUMEXP
 from signal.rules_orders import ORDERS_FIRST, fn_orders_find, fn_orders_outputs, fn_orders_state, fn_orders_words
 from signal.rules_special_written import (
-    FN_RULE_HARMONIC, FN_RULE_VOIGT, FN_RULE_ZETAC, fn_special_written_find, fn_special_written_rule, fn_special_written_words,
+    FN_RULE_HARMONIC, FN_RULE_SOFTMAX, FN_RULE_VOIGT, FN_RULE_ZETAC, fn_special_written_find, fn_special_written_rule,
+    fn_special_written_words,
 )
 
 comptime FN_RULE_LOGSUMEXP = 0
@@ -47,14 +48,14 @@ def _is_direct(rule: Int) -> Bool:
 
 
 def _is_written(rule: Int) -> Bool:
-    return rule == FN_RULE_HARMONIC or rule == FN_RULE_VOIGT or rule == FN_RULE_ZETAC
+    return rule == FN_RULE_HARMONIC or rule == FN_RULE_VOIGT or rule == FN_RULE_ZETAC or rule == FN_RULE_SOFTMAX
 
 
 struct SpecialRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
         if not name.startswith("special."):
-            return -1
+            return fn_special_written_find(name)  # (utils.extmath.softmax, whose table is special's; -1 for the rest)
         if name == "special.logsumexp":
             return FN_RULE_LOGSUMEXP
         var row = fn_special_rule(name)
@@ -70,7 +71,7 @@ struct SpecialRules(RuleFamily):
     @staticmethod
     def words(name: String) raises -> String:
         if not name.startswith("special."):
-            return String("")
+            return fn_special_written_words(name)
         return fn_rule_words(name) + fn_special_written_words(name) + fn_orders_words(name)
 
     @staticmethod

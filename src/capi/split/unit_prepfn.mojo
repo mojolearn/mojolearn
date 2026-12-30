@@ -73,7 +73,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
 
 
 # lane w1110b: the derivative rules of this unit's order statistics live with the statistics (metricsfn/rule_rows_samples.mojo),
-# those of utils.sparsefuncs with it (x_prep/rule_rows_utils.mojo), and are answered here (core/split_unit.mojo SPLIT_OP_RULE)
+# those of utils (extmath, sparsefuncs) with it (x_prep/rule_rows_utils.mojo), and are answered here (core/split_unit.mojo SPLIT_OP_RULE)
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from metricsfn.rule_rows_samples import rule_rows_samples
