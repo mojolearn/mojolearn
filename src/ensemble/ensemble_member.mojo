@@ -309,6 +309,7 @@ from core.member_device_io import (
 from core.member_slot_folds import (  # lane w1143: the folds of a fit whose y or answers lie in slots
     slot_classes_held, slot_columns_placed, slot_folds, slot_folds_held, slot_rows_in_order, slot_words_answered,
 )
+from core.member_device_io import member_handoff_put  # lane w1148: a chain's column made in host words, counted
 from core.member_device_io import (  # lane w1143: a Bagging's class weights and target check where y lies
     member_handoff_class_weight_rows, member_handoff_part, member_handoff_sorted,
 )
@@ -14628,7 +14629,7 @@ def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: I
     var narrow = List[Float32](length=m, fill=Float32(0.0))  # (the augmented rows are float32)
     member_convert(Int(values.unsafe_ptr()), MEMBER_F64, 1, Int(narrow.unsafe_ptr()), MEMBER_F32, m, 1, False)
     _ = len(values)  # read through its address by the move
-    var up = member_handoff_input(plan.route, Int(narrow.unsafe_ptr()), m, 1)
+    var up = member_handoff_put(plan.route, Int(narrow.unsafe_ptr()), m, 1)  # (counted: a host step between two device ones)
     _ = len(narrow)  # read by the upload
     return up^
 
