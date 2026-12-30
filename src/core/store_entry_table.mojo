@@ -7,18 +7,12 @@ on `x_prep_ctx`: the store `resident()`, `DeviceRows`, the x_metrics programs,
 the kernel metrics' slots, the member folds and the model-selection programs
 keep inputs in) is a general device-buffer facility, not preprocessing. Its
 store operations (put, take rows, free, live, read: the `XP_DEV_*` numbering of
-`x_prep/transport_abi.mojo`) are published here as one entry by the base GPU
-binding (`bindings/_mojolearn.mojo`, `core/store_transport_device.mojo`
-`publish_store_transport_device`), so a caller that only keeps or reads a
-resident slot resolves the store without the `_mojolearn_x_prep` image.
-
-Before, those callers resolved the x_prep program transport
-(`core/prep_entry_table.mojo` `xp_transport_ref`), which only the
-`_mojolearn_x_prep` image publishes, and the Python label and metric
-connections loaded that image for every classical estimator so the table was
-published. The x_prep transport is unchanged: it keeps all its operations
-(the store ones run the same body on the same store), and x_prep's own
-program callers and the scaler cores still resolve it.
+core/transport_abi.mojo) are published here as one entry
+(x_prep/store_transport_device.mojo `publish_store_transport_device`), so a
+caller that only keeps or reads a resident slot needs no x_prep route. The
+x_prep transport entry keeps all its operations (the store ones run the same
+body on the same store); x_prep's own program callers and the scaler cores
+take it from their routes.
 
 One publisher per table name (the base binding of that tier and vendor until
 bindings/ was deleted by e8b04101e1; in the C library this column's own entry,

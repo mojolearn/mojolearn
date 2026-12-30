@@ -5,9 +5,8 @@
 
 `providers/python/xtrees_api_pyapi.mojo` ran these entries through the serial host loops of
 `xtrees/ops.mojo` on every GPU build: gathers, the vote accumulators,
-argmax, the scalings, the margin, softmax / normalize / logit, the weight
-checks, the scatter, the RNG draws, the one-hot leaf embedding and the
-tree-score accumulator. A GPU install now runs them here: the caller's
+argmax, the scalings, the margin, softmax / normalize / logit,
+the scatter, the RNG draws and the one-hot leaf embedding. A GPU install now runs them here: the caller's
 arrays go up once, grid-wide kernels do the work, the result comes back
 once. The CPU column (`-D MOJOLEARN_COLUMN_CPU`) keeps the serial loops.
 
@@ -19,18 +18,15 @@ hardware double ops (the host's `identical_mul64` is an unfused product);
 IEEE host's `identical_exp64/log64` under IDENTICAL. Each kernel performs
 the host loop's per-element operations in the host's order (a row's class
 loop stays in class order on one thread), so the words agree on every
-vendor and the host column. Float compares go through `_gt64` / `_gt32`
+vendor and the host column. Float compares go through `_gt64`
 (IEEE: a NaN compares false, +0 == -0). The float32 product `mul_f32` is
 the exact binary64 product of the widened operands rounded ONCE to binary32
 (`sf64_to_f32`): the IEEE float32 product, with no FMA or flush-to-zero any
 compiler could introduce. NaN results are the canonical quiet NaN (payloads
 are refused by the identity contract, IDENTITY_PATHS row 39).
 
-DATA-SIZED FOLDS. `normalized_weights` sums n weights: host and device use
-ONE fixed order (xtrees/fold_order.mojo: rows in `FOLD_CHUNK` chunks summed
-in index order, the chunk partials folded by the fixed pairwise tree);
-`exact_sum_f32` adds integers (order-free); `sample_indices` without
-replacement selects by integer keys (order-free).
+DATA-SIZED FOLDS. None here but `sample_indices` without
+replacement, which selects by integer keys (order-free).
 
 REFUSALS. Every index the host loop range-checked is checked by a device
 kernel before anything is written; a refusal raises the host loop's message
@@ -40,18 +36,14 @@ prefix before it raised).
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.math import ceildiv
-from std.memory import bitcast, stack_allocation
+from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
-from max.gpu.memory import AddressSpace
-from max.gpu.sync import barrier
 from core.soft_f64 import (
     SF64_ONE, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_from_int, sf64_is_nan, sf64_log,
     sf64_lt, sf64_mul, sf64_neg, sf64_sub, sf64_to_f32,
 )
-from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_tree_device
 from xtrees.glue_abi import OVO_VOTE_BY_NUMBER
-from xtrees.exact_sum import ES_FLAGS, ES_LIMBS, ES_NAN, ES_NINF, ES_PINF, ES_TPB, _es_blocks, es_partial_kernel
-from xtrees.ops import EXACT_SUM_LIMBS, WS_CHUNK, draw, stream_base
+from xtrees.ops import WS_CHUNK, draw, stream_base
 from xtrees.ops_device import OPS_TPB, _blocks, _compact_device, _ctx, _dp, cnt_scan_step_kernel
 # audit w550-a7a: the meta-estimators' per-row stages' host column (rows over the host's cores)
 from core.host_parallel import host_parallelize
@@ -76,22 +68,6 @@ def _gt64(a: UInt64, b: UInt64) -> Bool:
     if sf64_is_nan(a) or sf64_is_nan(b):
         return False
     return sf64_lt(b, a)
-
-
-@always_inline
-def _gt32(a: UInt32, b: UInt32) -> Bool:
-    """IEEE `a > b` on binary32 words (a NaN compares false, +0 == -0)."""
-    if (a & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000) or (b & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
-        return False
-    if ((a | b) & UInt32(0x7FFFFFFF)) == 0:
-        return False
-    var sa = a >> 31
-    var sb = b >> 31
-    if sa != sb:
-        return sb == 1
-    if sa == 0:
-        return a > b
-    return a < b
 
 
 @always_inline
@@ -133,7 +109,7 @@ def _read_i32(ctx: DeviceContext, d: DeviceBuffer[DType.int32], k: Int) raises -
     ctx.enqueue_copy(dst_buf=h, src_buf=d)
     ctx.synchronize()
     var res = List[Int](capacity=k)
-    for i in range(k):  # small-loop(k: flag words): every caller reads at most ES_FLAGS scalar words
+    for i in range(k):  # small-loop(k: flag words): every caller reads a few flag words
         res.append(Int(h.unsafe_ptr().unsafe_load(i)))
     _ = h^
     return res^
@@ -544,19 +520,6 @@ def argmax_rows_kernel(x: MutPointer[UInt64, MutAnyOrigin], n: Int64, k: Int64, 
         i += stride
 
 
-def argmax_rows_f32_kernel(x: MutPointer[UInt32, MutAnyOrigin], n: Int64, k: Int64, res: MutPointer[Int32, MutAnyOrigin]):
-    """`argmax_rows_kernel` over binary32 words."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(grid_dim.x) * Int(block_dim.x)
-    while i < Int(n):
-        var best = 0
-        for c in range(1, Int(k)):
-            if _gt32(x.unsafe_load(i * Int(k) + c), x.unsafe_load(i * Int(k) + best)):
-                best = c
-        res.unsafe_store(i, Int32(best))
-        i += stride
-
-
 def argmax_rows_device(
     x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: Int, res: MutPointer[Int32, MutUntrackedOrigin],
 ) raises:
@@ -567,26 +530,6 @@ def argmax_rows_device(
     var d_x = _up_f64(ctx, x, n * k)
     var d_res = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[argmax_rows_kernel](
-        _dp(d_x), Int64(n), Int64(k), _dp(d_res), grid_dim=_blocks(n), block_dim=OPS_TPB,
-    )
-    ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
-    ctx.synchronize()
-    _ = d_x^
-    _ = d_res^
-
-
-def argmax_rows_f32_device(
-    x: MutPointer[Float32, MutUntrackedOrigin], n: Int, k: Int, res: MutPointer[Int32, MutUntrackedOrigin],
-) raises:
-    """`ops.argmax_rows_f32` on the device, one thread per row."""
-    if n <= 0:
-        return
-    var ctx = _ctx()
-    var d_x = ctx.enqueue_create_buffer[DType.uint32](max(1, n * k))
-    if n * k > 0:
-        ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.unsafe_bitcast[UInt32]())
-    var d_res = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_function[argmax_rows_f32_kernel](
         _dp(d_x), Int64(n), Int64(k), _dp(d_res), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
@@ -855,39 +798,6 @@ def uniform_device(res: MutPointer[Float64, MutUntrackedOrigin], n: Int, seed: I
 # (family-neutral: the linear family's class-weight programs use them too). Code recoverable at 55f7b25ed1.
 
 
-def check_weights_kernel(w: MutPointer[UInt32, MutAnyOrigin], n: Int64, flags: MutPointer[Int32, MutAnyOrigin]):
-    """flags[0] = 1 on an entry that is NaN, infinite or negative (-0 is
-    fine: `-0 >= 0`), flags[1] = 1 on a positive entry. Order-free flags."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(grid_dim.x) * Int(block_dim.x)
-    while i < Int(n):
-        var bits = w.unsafe_load(i)
-        var mag = bits & UInt32(0x7FFFFFFF)
-        if mag >= UInt32(0x7F800000) or ((bits >> 31) != 0 and mag != 0):
-            flags.unsafe_store(0, Int32(1))
-        elif mag != 0:
-            flags.unsafe_store(1, Int32(1))
-        i += stride
-
-
-def check_weights_f32_device(w: MutPointer[Float32, MutUntrackedOrigin], n: Int) raises -> Int:
-    """`ops.check_weights_f32` on the device: 1 if an entry is bad, 2 if
-    none is positive, else 0."""
-    if n <= 0:
-        return 2
-    var ctx = _ctx()
-    var d_w = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.unsafe_bitcast[UInt32]())
-    var d_flag = _flags(ctx, 2)
-    ctx.enqueue_function[check_weights_kernel](d_w.unsafe_ptr(), Int64(n), d_flag.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB)
-    var fl = _read_i32(ctx, d_flag, 2)
-    _ = d_w^
-    _ = d_flag^
-    if fl[0] != 0:
-        return 1
-    return 0 if fl[1] != 0 else 2
-
-
 # --------------------------------------------------- scatter, leaves --
 
 
@@ -1136,195 +1046,6 @@ def onehot_leaves_csr_device(
     _ = d_ptr^
     _ = d_val^
     _ = d_flag^
-
-
-def tree_score_add_kernel(
-    nodes: MutPointer[Int32, MutAnyOrigin], values: MutPointer[Float32, MutAnyOrigin], n: Int64, w: UInt64,
-    acc: MutPointer[UInt64, MutAnyOrigin],
-):
-    """acc[i] = acc[i] + w * values[nodes[i]] (two roundings, never fused)."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(grid_dim.x) * Int(block_dim.x)
-    while i < Int(n):
-        var v = sf64_from_f32(values.unsafe_load(Int(nodes.unsafe_load(i))))
-        acc.unsafe_store(i, sf64_add(acc.unsafe_load(i), sf64_mul(w, v)))
-        i += stride
-
-
-def tree_score_add_device(
-    nodes: MutPointer[Int32, MutUntrackedOrigin], values: MutPointer[Float32, MutUntrackedOrigin],
-    n: Int, weight: Float64, acc: MutPointer[Float64, MutUntrackedOrigin],
-) raises:
-    """`ops.tree_score_add` on the device. `values` comes without a length:
-    a max-index pass sizes the prefix the rows reach (the entries the host
-    loop reads). The host loop never range-checks a node; a NEGATIVE node,
-    which it would read out of bounds, is refused here."""
-    if n <= 0:
-        return
-    var ctx = _ctx()
-    var d_nodes = _up_i32(ctx, nodes, n)
-    var d_none = ctx.enqueue_create_buffer[DType.int32](1)
-    var tl = _table_len(ctx, d_nodes, n, d_none, 0)
-    if tl < 0:
-        raise Error("x_trees tree_score_add: node out of range")
-    var d_vals = _up_f32(ctx, values, tl)
-    var d_acc = _up_f64(ctx, acc, n)
-    ctx.enqueue_function[tree_score_add_kernel](
-        d_nodes.unsafe_ptr(), d_vals.unsafe_ptr(), Int64(n), _w(weight), d_acc.unsafe_ptr(),
-        grid_dim=_blocks(n), block_dim=OPS_TPB,
-    )
-    ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
-    ctx.synchronize()
-    _ = d_nodes^
-    _ = d_none^
-    _ = d_vals^
-    _ = d_acc^
-
-
-# --------------------------------------------------------- reductions --
-
-
-def es_limbs_kernel(partials: MutPointer[Int64, MutAnyOrigin], n_blocks: Int64, limbs: MutPointer[Int64, MutAnyOrigin]):
-    """One block: the block partials added exactly into `ES_LIMBS` limbs
-    (integer adds, order-free), written unrounded."""
-    var tid = Int(thread_idx.x)
-    var acc = SIMD[DType.int64, ES_LIMBS](0)
-    var b = tid
-    while b < Int(n_blocks):
-        for l in range(ES_LIMBS):
-            acc[l] = acc[l] + partials.unsafe_load(b * ES_LIMBS + l)
-        b += ES_TPB
-    var sh = stack_allocation[ES_TPB * ES_LIMBS, Int64, address_space=AddressSpace.SHARED]()
-    for l in range(ES_LIMBS):
-        sh[tid * ES_LIMBS + l] = acc[l]
-    barrier()
-    var step = ES_TPB // 2
-    while step > 0:
-        if tid < step:
-            for l in range(ES_LIMBS):
-                sh[tid * ES_LIMBS + l] = sh[tid * ES_LIMBS + l] + sh[(tid + step) * ES_LIMBS + l]
-        barrier()
-        step //= 2
-    if tid < ES_LIMBS:
-        limbs.unsafe_store(tid, sh[tid])
-
-
-def exact_sum_f32_device(x: MutPointer[Float32, MutUntrackedOrigin], n: Int, mut limbs: List[Int64]) raises -> Bool:
-    """`ops.exact_sum_f32` on the device: each block adds its rows' integers
-    into Int64 limbs (`exact_sum.es_partial_kernel`, the host's limb map),
-    one block adds the block partials; integer adds, so the limbs are the
-    host's exactly. The same refusals: False on n > 2^30 or a NaN or
-    infinite entry."""
-    comptime assert ES_LIMBS >= EXACT_SUM_LIMBS, "exact_sum_f32: device limbs must cover the host limbs"
-    limbs = List[Int64](length=EXACT_SUM_LIMBS, fill=0)
-    if n > (1 << 30):
-        return False
-    if n <= 0:
-        return True
-    var ctx = _ctx()
-    var nb = _es_blocks(n)
-    var d_x = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.unsafe_bitcast[UInt32]())
-    var d_part = ctx.enqueue_create_buffer[DType.int64](nb * ES_LIMBS)
-    var d_flags = _flags(ctx, ES_FLAGS)
-    var d_limbs = ctx.enqueue_create_buffer[DType.int64](ES_LIMBS)
-    ctx.enqueue_function[es_partial_kernel](
-        d_x.unsafe_ptr(), Int64(n), d_part.unsafe_ptr(), d_flags.unsafe_ptr(), grid_dim=nb, block_dim=ES_TPB,
-    )
-    ctx.enqueue_function[es_limbs_kernel](d_part.unsafe_ptr(), Int64(nb), d_limbs.unsafe_ptr(), grid_dim=1, block_dim=ES_TPB)
-    var h_limbs = ctx.enqueue_create_host_buffer[DType.int64](ES_LIMBS)
-    ctx.enqueue_copy(dst_buf=h_limbs, src_buf=d_limbs)
-    var fl = _read_i32(ctx, d_flags, ES_FLAGS)
-    var ok = fl[ES_NAN] == 0 and fl[ES_PINF] == 0 and fl[ES_NINF] == 0
-    if ok:
-        for l in range(EXACT_SUM_LIMBS):
-            limbs[l] = h_limbs.unsafe_ptr().unsafe_load(l)
-    _ = d_x^
-    _ = d_part^
-    _ = d_flags^
-    _ = d_limbs^
-    _ = h_limbs^
-    return ok
-
-
-def nw_chunk_kernel(
-    w: MutPointer[UInt32, MutAnyOrigin], n: Int64, n_chunks: Int64, part: MutPointer[UInt64, MutAnyOrigin],
-    flag: MutPointer[Int32, MutAnyOrigin],
-):
-    """One thread per chunk of `FOLD_CHUNK` rows (xtrees/fold_order.mojo's
-    CHUNK): the widened weights summed in index order from +0; flag[0] = 1
-    on a NaN, infinite or negative weight."""
-    var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(grid_dim.x) * Int(block_dim.x)
-    while c < Int(n_chunks):
-        var run = SF64_ZERO
-        var i1 = min((c + 1) * FOLD_CHUNK, Int(n))
-        for i in range(c * FOLD_CHUNK, i1):
-            var bits = w.unsafe_load(i)
-            var mag = bits & UInt32(0x7FFFFFFF)
-            if mag >= UInt32(0x7F800000) or ((bits >> 31) != 0 and mag != 0):
-                flag.unsafe_store(0, Int32(1))
-            run = sf64_add(run, sf64_from_f32(bitcast[DType.float32](bits)))
-        part.unsafe_store(c, run)
-        c += stride
-
-
-def nw_divide_kernel(
-    w: MutPointer[UInt32, MutAnyOrigin], n: Int64, part: MutPointer[UInt64, MutAnyOrigin],
-    res: MutPointer[UInt64, MutAnyOrigin],
-):
-    """res[i] = float64(w[i]) / total (total = part[0]), correctly rounded."""
-    var t = part.unsafe_load(0)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(grid_dim.x) * Int(block_dim.x)
-    while i < Int(n):
-        res.unsafe_store(i, sf64_div(sf64_from_f32(bitcast[DType.float32](w.unsafe_load(i))), t))
-        i += stride
-
-
-def normalized_weights_device(
-    w: MutPointer[Float32, MutUntrackedOrigin], n: Int, res: MutPointer[Float64, MutUntrackedOrigin],
-) raises -> Int:
-    """`ops.normalized_weights` on the device: the chunk sums, the fixed
-    pairwise tree over the chunk partials (`fold_order.fold_tree_device`),
-    then one division per row. The same status (0; 1 a bad entry; 2 no positive total, `res` untouched)."""
-    if n <= 0:
-        return 2
-    var ctx = _ctx()
-    var n_chunks = fold_chunks(n)
-    var d_w = ctx.enqueue_create_buffer[DType.uint32](n)
-    ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.unsafe_bitcast[UInt32]())
-    var d_part = ctx.enqueue_create_buffer[DType.uint64](n_chunks)
-    var d_flag = _flags(ctx, 1)
-    ctx.enqueue_function[nw_chunk_kernel](
-        d_w.unsafe_ptr(), Int64(n), Int64(n_chunks), d_part.unsafe_ptr(), d_flag.unsafe_ptr(),
-        grid_dim=_blocks(n_chunks), block_dim=OPS_TPB,
-    )
-    fold_tree_device(ctx, d_part, n_chunks, 1)
-    var h_tot = ctx.enqueue_create_host_buffer[DType.uint64](1)
-    var d_first = d_part.create_sub_buffer[DType.uint64](0, 1)
-    ctx.enqueue_copy(dst_buf=h_tot, src_buf=d_first)
-    var fl = _read_i32(ctx, d_flag, 1)
-    var total = h_tot.unsafe_ptr().unsafe_load(0)
-    var status = 0
-    if fl[0] != 0:
-        status = 1
-    elif not _gt64(total, SF64_ZERO):
-        status = 2
-    else:
-        var d_res = ctx.enqueue_create_buffer[DType.uint64](n)
-        ctx.enqueue_function[nw_divide_kernel](
-            d_w.unsafe_ptr(), Int64(n), d_part.unsafe_ptr(), d_res.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB,
-        )
-        ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_res)
-        ctx.synchronize()
-        _ = d_res^
-    _ = d_w^
-    _ = d_part^
-    _ = d_flag^
-    _ = h_tot^
-    _ = d_first^
-    return status
 
 
 # ------------------------------------------------------ sample_indices --

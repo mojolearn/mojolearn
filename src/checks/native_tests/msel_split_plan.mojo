@@ -7,15 +7,14 @@ natively (device wave, lane dw-msel-parallel, 2026-11-21).
 Each case builds a plan from typed values, allocates one native int64 run
 per split and side (what the door's PACK allocates as Arrays), fills it and
 compares the rows with literal expected values. The cases are the forms
-that need only the model-selection helper table (published here by the host
-binding's own publication): default folds, the time-series ranges, an
+that need only the CPU column's model-selection helper entry: default folds,
+the time-series ranges, an
 indexed split, the selections by code, a group set, GroupKFold without
 shuffle, the first-seen class sizes and rank table and the seed refusal. The forms that
 run an x_metrics program are covered by `resample_cv_row_order`, which
 builds the same programs.
 
-Each case is a `test_*` of this TestSuite file (one process, its own binary); each publishes the
-host helper table first, so any one runs alone (`--only`). No Python participates.
+Each case is a `test_*` of this TestSuite file (one process, its own binary); any one runs alone (`--only`).
 
 `test_train_test_split_stratify` (lane py2mojo-D, batch 5, 2026-11-22; ported from
 python/mojolearn/tests/test_ne2_search_workers.py `test_train_test_split_stratify_is_deterministic`): the plan
@@ -30,11 +29,8 @@ every row. The gather of the caller's x and y by those rows stays in the Python 
 from std.testing import TestSuite
 from model_selection.msel_split_plan_run import msel_plan_strat_shuffle
 from x_metrics.descriptor_host import metrics_program_host_v1
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.native_tests.msel_host_entries import msel_host_entry
 from core.entry_table import entry_ref_unresolved
-from model_selection.msel_entry_table import MselEntryKey
-from model_selection.msel_helpers_host import publish_msel_helpers_host
-from model_selection.msel_helpers_calls import msel_helpers_ref
 from model_selection.msel_split_plan_run import (
     MSEL_LABELS_ALIGNED, MselCodes, MselHeld, MselSeed, MselSplitPlan, MselSplitRoute, msel_first_seen_enc,
     msel_plan_default_folds, msel_plan_group_kfold, msel_plan_group_set, msel_plan_indexed, msel_plan_select,
@@ -45,7 +41,7 @@ from checks.native_tests.testsuite_cases import require, fixture_i32
 
 def _route() raises -> MselSplitRoute:
     var none = entry_ref_unresolved()
-    return MselSplitRoute(msel_helpers_ref(MselEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)), none.call, False, False)
+    return MselSplitRoute(msel_host_entry(), none.call, False, False)
 
 
 struct Filled(Movable):
@@ -78,8 +74,6 @@ def _same(got: List[Int64], count: Int, want: List[Int], what: String) raises:
 
 
 def test_default_folds() raises:
-    # The publication _mojolearn_core_host makes at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
     # 10 rows in 3 folds without labels: KFold's contiguous folds of 4, 3, 3.
     var route = _route()
     var plan = msel_plan_default_folds(route, 10, 3, MselCodes(0, 0, 0), False)
@@ -92,8 +86,6 @@ def test_default_folds() raises:
 
 
 def test_time_series() raises:
-    # The publication _mojolearn_core_host makes at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
     # n=10, 3 splits, default test size 2, no gap: tests [4,5] [6,7] [8,9].
     var route = _route()
     var plan = msel_plan_time_series(10, 3, 0, False, 0, 0)
@@ -115,8 +107,6 @@ def test_time_series() raises:
 
 
 def test_indexed() raises:
-    # The publication _mojolearn_core_host makes at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
     var route = _route()
     var picked: List[Int64] = [4, 1]
     var plan = msel_plan_indexed(6, Int(picked.unsafe_ptr()), 2)
@@ -127,8 +117,6 @@ def test_indexed() raises:
 
 
 def test_select_counted() raises:
-    # The publication _mojolearn_core_host makes at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
     var route = _route()
     var codes: List[Int32] = [0, 1, 0, 2, 1, 0]
     var view = MselCodes(Int(codes.unsafe_ptr()), 6, 3)
@@ -143,8 +131,6 @@ def test_select_counted() raises:
 
 
 def test_select_sized() raises:
-    # The publication _mojolearn_core_host makes at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
     var route = _route()
     var codes: List[Int32] = [0, 1, 0, 2, 1, 0]
     var view = MselCodes(Int(codes.unsafe_ptr()), 6, 3)
@@ -166,8 +152,6 @@ def test_select_sized() raises:
 
 
 def test_group_set() raises:
-    # The publication _mojolearn_core_host makes at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
     var route = _route()
     var codes: List[Int32] = [0, 1, 0, 2, 1, 0]
     var view = MselCodes(Int(codes.unsafe_ptr()), 6, 3)
@@ -180,8 +164,6 @@ def test_group_set() raises:
 
 
 def test_group_kfold() raises:
-    # The publication _mojolearn_core_host makes at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
     # Three groups of 3, 2 and 1 rows in 3 folds: every fold is one whole
     # group, every row is a test row exactly once.
     var route = _route()
@@ -210,8 +192,6 @@ def test_group_kfold() raises:
 
 
 def test_first_seen_and_seed() raises:
-    # The publication _mojolearn_core_host makes at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
     var route = _route()
     # sorted-order codes [2, 0, 2, 1]: class 2 is seen first, then 0, then 1
     # (lane vdf-scope-split: the codes are put once and the stored-code helper answers the class sizes and
@@ -240,7 +220,7 @@ comptime MSEL_TTS_DIR = "src/checks/native_tests/fixtures/msel_tts/"
 
 
 def _strat_split_rows(codes: List[Int32], k: Int, seed: UInt64) raises -> Filled:
-    var route = MselSplitRoute(msel_helpers_ref(MselEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)),
+    var route = MselSplitRoute(msel_host_entry(),
                                metrics_program_host_v1, False, False)
     var plan = msel_plan_strat_shuffle(route, MselCodes(Int(codes.unsafe_ptr()), len(codes), k), 1, 28, 13,
                                        MselSeed(seed, False))
@@ -252,8 +232,6 @@ def _strat_split_rows(codes: List[Int32], k: Int, seed: UInt64) raises -> Filled
 
 
 def test_train_test_split_stratify() raises:
-    # The publication _mojolearn_core_host makes at module init (a repeat publishes the same pointer).
-    publish_msel_helpers_host()
     var codes = fixture_i32(MSEL_TTS_DIR + "tts-codes.i32", 41)
     var k = Int(fixture_i32(MSEL_TTS_DIR + "tts-classes.i32", 1)[0])
     var one = _strat_split_rows(codes, k, 7)

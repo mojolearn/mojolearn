@@ -54,11 +54,6 @@ def hw_packed_len(n: Int, batch_size: Int, frequency: Int) -> Int:
     return (3 * (n - frequency) + 2 * frequency) * batch_size
 
 
-def hw_head_at(n: Int, batch_size: Int, frequency: Int) -> Int:
-    """The head's first word in the packed state (after the three blocks)."""
-    return 3 * (n - frequency) * batch_size
-
-
 def seasonal_from_name(name: String) raises -> Int:
     """`holtwinters.pyx:193-198`: 'additive' | 'add' -> ADDITIVE,
     'multiplicative' | 'mul' -> MULTIPLICATIVE, anything else raises by

@@ -2937,6 +2937,7 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 | [`MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES`](#mojolearn_mamba3_legacy_trace_slices) | Neural (Mamba-3 trace slices) | 2026-09-09 (`16b650a670`) | 2026-12-30 (`12e208608c`) | old path, no A/B recorded | [MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES.patch](../experiments/removed/MOJOLEARN_MAMBA3_LEGACY_TRACE_SLICES.patch) |
 | [`MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF`](#mojolearn_byte_lm_host_token_split_off) | Neural (byte LM, CPU column) | 2026-11-15 (`3075c76e9d`) | 2026-12-30 (`12e208608c`) | old path, no A/B recorded (the CPU is never raced) | [MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch](../experiments/removed/MOJOLEARN_BYTE_LM_HOST_TOKEN_SPLIT_OFF.patch) |
 | [`NEURAL_ENTRY_TABLES`](#neural_entry_tables) | Neural (the separate images' entry tables) | 2026-11-11 | 2026-12-30 (`b49d4512e4`, `e890243e96`, `5681300d6d`) | removed: nothing in the one library read them (not an experiment, no A/B) | none (recoverable at each commit's parent) |
+| [`MOJOLEARN_SVM_SCHED_RARY_TREE`](#mojolearn_svm_sched_rary_tree) | Kernel (SVC block solve's selections) | 2026-09-11 (`48f92b1965`) | 2026-12-30 (`e997f59ff1`) | slower: taxi 1,945.6 ms (arity 32) and 1,324.4 ms (arity 16) against 771.1 ms and 866.9 ms for the binary trees, NVIDIA H200 | [MOJOLEARN_SVM_SCHED_RARY_TREE.patch](../experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch) |
 
 ## Trees
 
@@ -28285,3 +28286,17 @@ No experiment and no default path; bits none. Each is recoverable at the parent 
   and copies in the x_cnn `*_run` modules, sequence/xseq_neural_run.mojo and xseq_forecast_run.mojo, the state-owner
   words and the engine and program route rules of transformer/causal_owner.mojo, and the training device reshape,
   upload and output plans. Only their own checks called them.
+
+## The kernel stack's superseded paths (2026-12-30, lane w1136)
+
+### MOJOLEARN_SVM_SCHED_RARY_TREE
+
+- What it tried: the SVC block solve's argmin and argmax folded on a threadgroup tree of arity 16 or 32 (two levels at
+  width 1024) in place of the binary tree's ten, for fewer barriers.
+- Evidence: NVIDIA H200, taxi, five fits an arm, medians: arity 32 1,945.6 ms, without its trailing and second update
+  barriers 1,937.3 ms, arity 16 1,324.4 ms, against the fused binary tree 771.1 ms and the plain one 866.9 ms
+  (src/svm/README.md, 2628). AMD: not measured. The same element by construction, so no quality change. Verdict: slower.
+- Its define and its branch in the block solve went in `d27b22d74b`; the two functions, which nothing called since, are
+  deleted by `e997f59ff1`; code recoverable at `e997f59ff1^`. File: src/svm/checks/pinned_argreduce.mojo. Bits: none.
+- Restore: `git apply experiments/removed/MOJOLEARN_SVM_SCHED_RARY_TREE.patch`, take the define and its branch from
+  `48f92b1965`, then delete the refusal in core/experiment_guards_kernel.mojo.

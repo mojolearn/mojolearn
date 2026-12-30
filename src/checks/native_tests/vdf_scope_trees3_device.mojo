@@ -93,8 +93,6 @@ def _same_codes[ROWS: Bool](weighted: Bool) raises:
     if weighted:
         floats.weights = Int(wg.unsafe_ptr())
         codes.weights = Int(wg.unsafe_ptr())
-    floats.gil_free = True
-    codes.gil_free = True
     var store = ET_STORE.get_or_create_ptr()
     var ctx = et_store_ctx()
     var sid = -1

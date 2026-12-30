@@ -6,7 +6,6 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.admitted_weights import admitted_fill
 
-comptime DBSCAN_NATIVE_ABI = "mojolearn.dbscan.native.v1"
 comptime DBSCAN_NATIVE_COUNT = 15
 comptime DBSCAN_MODE = 0
 comptime DBSCAN_VENDOR = 1
@@ -290,16 +289,6 @@ def dbscan_native_dispatch[K: DBSCANNativeKernels](operation: Int, aa: Int, na: 
 def dbscan_native_v1[K: DBSCANNativeKernels](operation: Int, aa: Int, na: Int,
     pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return dbscan_native_dispatch[K](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct DBSCANProviderAPI[K: DBSCANNativeKernels](Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(DBSCAN_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(dbscan_native_v1[Self.K])
 
 
 @fieldwise_init

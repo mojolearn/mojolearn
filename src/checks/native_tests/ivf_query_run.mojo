@@ -1,28 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE REQUESTS OF THE CHECK checks/native_tests/ivf_ops_table.mojo, one call of the IVF-Flat operations table
-(ivf/ivf_entry_table.mojo) each, under the image's key. No `main()` and no `test_*` here: a helper module, never a check
+"""THE REQUESTS OF THE CHECK checks/native_tests/ivf_ops_table.mojo, one typed call (ivf/ivf_entry_table.mojo) of an
+IVF-Flat CPU entry each. No `main()` and no `test_*` here: a helper module, never a check
 file of its own. It was ivf/ivf_query_run.mojo, the typed RUN of the deleted Python package's IVF doors; the product
-calls the table through its typed calls (cluster/ann_member_form.mojo), so the module moved here, statements unchanged
-(lane w773; docs/TOMBSTONES.md NEIGHBORS_DOOR_ROUTE). No arithmetic lives here; the bodies are the table entries'.
+calls the entry through its typed calls (cluster/ann_member_form.mojo), so the module moved here
+(lane w773; docs/TOMBSTONES.md NEIGHBORS_DOOR_ROUTE). No arithmetic lives here; the bodies are the entries'.
 """
+from core.native_descriptor_abi import NativeDescriptorCall
 from ivf.ivf_entry_table import (
-    IvfEntryKey, IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_extend_call,
+    IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_extend_call,
     ivf_index_export_call, ivf_index_prepare_call, ivf_index_release_call, ivf_index_search_call,
-    ivf_ops_entry, ivf_search_call,
+    ivf_search_call,
 )
 
 #: "No resident handle" (both registries mint handles from 1).
 comptime IVF_NO_HANDLE = -1
-
-
-def ivf_borrowed(minter: IvfEntryKey, own: IvfEntryKey) -> Bool:
-    """Whether a resident handle minted by the image `minter` is BORROWED by
-    an estimator whose device image is `own`: the two are different DEVICE
-    columns (one a CPU image, the other a GPU image). Two images of one
-    device (identical and fast; the two CPU images, which share one handle
-    registry) are never borrowed from each other."""
-    return minter.on_device() != own.on_device()
 
 
 @fieldwise_init
@@ -35,14 +27,8 @@ struct IvfBuildRequest(Copyable, Movable):
     var seed: Int
 
 
-def ivf_build_run(key: IvfEntryKey, request: IvfBuildRequest) raises -> Int:
-    """The build. A GPU image keeps the index on the device and writes the
-    four small arrays (`spans.list_data` is not written): its handle. A CPU
-    image writes all five arrays: `IVF_NO_HANDLE`."""
-    var entry = ivf_ops_entry(key)
-    if key.on_device():
-        return ivf_build_resident_call(entry, request.x, request.spans, request.index.n, request.index.dim,
-                                       request.index.n_lists, request.iters, request.index.metric, request.seed)
+def ivf_build_run(entry: NativeDescriptorCall, request: IvfBuildRequest) raises -> Int:
+    """The CPU build: all five arrays are written, and no handle is minted (`IVF_NO_HANDLE`)."""
     ivf_build_call(entry, request.x, request.spans, request.index.n, request.index.dim, request.index.n_lists,
                    request.iters, request.index.metric, request.seed)
     return IVF_NO_HANDLE
@@ -67,8 +53,7 @@ struct IvfSearchRequest(Copyable, Movable):
     var partial: Bool
 
 
-def ivf_search_run(key: IvfEntryKey, request: IvfSearchRequest) raises:
-    var entry = ivf_ops_entry(key)
+def ivf_search_run(entry: NativeDescriptorCall, request: IvfSearchRequest) raises:
     if request.handle != IVF_NO_HANDLE:
         ivf_index_search_call(entry, request.handle, request.queries, request.distances, request.ids,
                               request.candidates, request.keep, request.index, request.m, request.k,
@@ -78,18 +63,19 @@ def ivf_search_run(key: IvfEntryKey, request: IvfSearchRequest) raises:
                     request.keep, request.index, request.m, request.k, request.n_probes, request.partial)
 
 
-def ivf_prepare_run(key: IvfEntryKey, spans: IvfIndexSpans, index: IvfIndexWords, partial: Bool) raises -> Int:
+def ivf_prepare_run(entry: NativeDescriptorCall, spans: IvfIndexSpans, index: IvfIndexWords,
+                    partial: Bool) raises -> Int:
     """Admit the five arrays once and keep them prepared: the handle."""
-    return ivf_index_prepare_call(ivf_ops_entry(key), spans, index, partial)
+    return ivf_index_prepare_call(entry, spans, index, partial)
 
 
-def ivf_release_run(key: IvfEntryKey, handle: Int) raises:
-    ivf_index_release_call(ivf_ops_entry(key), handle)
+def ivf_release_run(entry: NativeDescriptorCall, handle: Int) raises:
+    ivf_index_release_call(entry, handle)
 
 
-def ivf_export_run(key: IvfEntryKey, handle: Int, list_data: Int, count: Int) raises:
+def ivf_export_run(entry: NativeDescriptorCall, handle: Int, list_data: Int, count: Int) raises:
     """The device index's list vectors written to `count` float32 words."""
-    ivf_index_export_call(ivf_ops_entry(key), handle, list_data, count)
+    ivf_index_export_call(entry, handle, list_data, count)
 
 
 @fieldwise_init
@@ -106,6 +92,6 @@ struct IvfExtendRequest(Copyable, Movable):
     var labels_out: Int
 
 
-def ivf_extend_run(key: IvfEntryKey, request: IvfExtendRequest) raises:
-    ivf_extend_call(ivf_ops_entry(key), request.spans, request.new_x, request.offsets_out, request.indices_out,
+def ivf_extend_run(entry: NativeDescriptorCall, request: IvfExtendRequest) raises:
+    ivf_extend_call(entry, request.spans, request.new_x, request.offsets_out, request.indices_out,
                     request.list_data_out, request.labels_out, request.index, request.n_new)

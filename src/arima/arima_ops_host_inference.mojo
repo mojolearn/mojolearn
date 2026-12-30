@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host prediction, forecast and the fixed answers of the ARIMA
-operations table (core/arima_entry_table.mojo) that the two CPU images'
-entries share (arima/arima_ops_host.mojo, arima/arima_ops_forecast_host.mojo).
-No fit is imported here. One request is one prediction; it has no
+operations entry's CPU column (arima/arima_ops_host.mojo calls it). No fit is imported here. One request is one prediction; it has no
 independent units to split.
 """
 from arima.host.arima_host_predict_run import arima_forecast_run, arima_predict_run

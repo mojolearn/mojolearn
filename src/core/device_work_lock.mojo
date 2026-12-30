@@ -39,10 +39,7 @@ THE RULES
     core touches no Python, so a core holder cannot; a door holder takes it
     after its release of the GIL and gives it back before the GIL is taken
     again. Then a waiter that holds the GIL never blocks a holder (the holder
-    never needs the GIL), and no lock order with the GIL exists. A member kind
-    whose entries may release the GIL inside (neither MEMBER_GIL_FREE nor
-    MEMBER_GIL_DOOR) is not given a work address by the Python door's
-    resolution (core/member_abi.mojo `member_resolve`), so it never holds.
+    never needs the GIL), and no lock order with the GIL exists.
   * RE-ENTRANT on the owning thread with a depth count: a META fit's member
     fits, a search's candidates and folds, SHAP's member predicts take it again
     as one more level (no atomic read-modify-write, no wait).

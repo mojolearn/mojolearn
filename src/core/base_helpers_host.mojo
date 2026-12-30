@@ -1,27 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The host column of the base helper table (core/base_entry_table.mojo):
-the core host binding's (`bindings/_mojolearn_core_host.mojo`) helpers as
-typed runs, its one `abi("C")` entry, and its publication (lane
-calltable-base-helpers, 2026-11-11).
+"""The host column of the base helpers (layouts core/base_entry_table.mojo) as
+typed runs, and their one `abi("C")` entry (lane calltable-base-helpers,
+2026-11-11), which the route rows name.
 
-Each run is the body the host Python export of the same name ran
-(`bindings/hotpath_helpers.mojo`, `bindings/array_helpers.mojo`) after its
-arguments were unpacked: the same core function, checks and refusals. The
-GPU base binding's runs (`core/base_helpers_device.mojo`) fall back to these
-wherever their device twin does not cover a call, as the device Python
-exports fell back to the host exports. No Python object crosses; the entry
-is called with the GIL released by its caller.
+The GPU column's runs (core/base_helpers_device.mojo) fall back to these
+wherever their device twin does not cover a call.
 
 The dispatch is a fixed comparison chain on the operation code, no data
 work; each run's own parallelism is its core function's.
 """
 from std.memory import bitcast
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.array_helpers_impl import row_means_f64
 from core.base_entry_table import (
-    BaseEntryKey, base_table_publish, base_check_spans, base_word, base_entry_vendor,
-    BASE_HELPERS_ABI, BH_OP_COUNT,
+    base_check_spans, base_word,
     BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS,
     BH_ROW_MEANS_F64, BH_ASSIGN_FOLD_I64, BH_COUNT_FOLD_HITS_I64, BH_MARK_SPLIT_ROLES_F32, BH_GATHER_ROWS_BYTES,
     BH_ALL_FINITE_F32, BH_GATHER_I32,
@@ -34,7 +26,6 @@ from core.host_helpers_impl import gather_rows_bytes, all_finite_f32
 from core.hostptr import f32_ptr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 
 
 def base_stat_store(stat: HpStat, out_addr: Int) raises -> Int:
@@ -137,7 +128,7 @@ def gather_rows_bytes_host_run(src: Int, dst: Int, idx: Int, ns: Int, no: Int, w
 
 def base_helpers_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The host base helper entry (`BASE_HELPERS_ABI`): addresses aa[0:na],
+    """The CPU column's base helper entry: addresses aa[0:na],
     Int words pp[0:np], no float words. Writes the run's answer to result; a
     refusal goes to sink."""
     try:
@@ -148,25 +139,3 @@ def base_helpers_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct BaseHelpersHostOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of the host base helper table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime _HOST_OWNER_NAME = "MojolearnBaseHelpersHostOwnerV1"
-comptime BASE_HELPERS_HOST_OWNER = SharedSlot[BaseHelpersHostOwner, _HOST_OWNER_NAME]
-
-
-def publish_base_helpers_host() raises:
-    """Publish the core host binding's base helper entry at module init. A
-    repeated init publishes the same pointer; another image with the same
-    key and another pointer refuses (core/entry_table.mojo)."""
-    var owner = BASE_HELPERS_HOST_OWNER.get_or_create_ptr()
-    var key = BaseEntryKey(Int(GLOBAL_NUMERIC_MODE), base_entry_vendor("cpu"))
-    base_table_publish(key, Int(owner), [String(BASE_HELPERS_ABI)], [BH_OP_COUNT], [base_helpers_host_v1])

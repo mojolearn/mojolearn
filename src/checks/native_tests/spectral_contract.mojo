@@ -12,9 +12,9 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from spectral.spectral_native_api import SpectralInput, SpectralStateView, SpectralFitOptions, SpectralFitRequest, SpectralEmbeddingOptions, SpectralEmbeddingRequest, SpectralQueryShape, SpectralQueryRequest, SpectralPrepareRequest, SpectralResidentQueryRequest, SpectralNativeKernels, SpectralDriver
-from spectral.spectral_native_provider import SpectralProviderAPI, spectral_native_v1
+from spectral.spectral_native_provider import spectral_native_v1
 
-comptime SPECTRAL_CONTRACT_FIXTURES = 58
+comptime SPECTRAL_CONTRACT_FIXTURES = 57
 comptime WIDE_HANDLE = 9007199254740993
 
 
@@ -324,15 +324,8 @@ def fixture(unit: Int) raises:
             require(String(error) == "Spectral prescribed provider refusal", "Spectral exact native error propagation")
             did_refuse = True
         require(did_refuse, "Spectral provider refusal lost")
-    elif unit < 57:
-        malformed(unit - 46)
     else:
-        var api = SpectralProviderAPI[PrescribedSpectral]()
-        require(api.name == "mojolearn.spectral.native.v1" and len(api.entries) == 1,
-            "Spectral named provider table with one fixed entry")
-        var provider = SpectralDriver(api.entries[0])
-        operation_case(provider, 8)
-        _ = api^
+        malformed(unit - 46)
 
 
 def test_fixtures() raises:

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Stable settings captured at a public SVC operation boundary. No Python owner.
-comptime SVC_ABI_NAME = "mojolearn.svm.binary.v1"
 
 
 struct SvcOperationSettings(Copyable, Movable):

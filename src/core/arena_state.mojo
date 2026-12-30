@@ -26,7 +26,7 @@ batch or token, so there is nothing to split across cores here.
 from std.collections import Dict
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.state_registry import StateRegistry, StateHandle
-from core.entry_table import EntryRef, entry_ref_unresolved
+from core.entry_table import EntryRef
 
 comptime ARENA_HANDLE_INDEX_BITS = 32
 comptime ARENA_HANDLE_INDEX_MASK = 0xFFFFFFFF
@@ -459,12 +459,11 @@ struct DeviceCacheState(Movable):
 @fieldwise_init
 struct ArenaScopeCache(Copyable, Movable):
     """One cache of a scope: the binding family (`prefix`), the store route
-    it was built on (`bindings/arena_cache_run.mojo` `arena_cache_route`) and
+    it was built on (core/arena_cache_run.mojo `arena_cache_route`) and
     its handle word in `ARENA_CACHES`. `store` (lane sc-hotpath-fix-1,
     2026-11-28) is the resolved store entry the cache was created on, for the
     scope's close to free through: no table lookup and no refusal path at
-    close, and the frees go to the very store that made the cache. Word 0
-    (`entry_ref_unresolved`): a row added without one."""
+    close, and the frees go to the very store that made the cache."""
     var prefix: String
     var route: Int
     var cache: Int
@@ -528,20 +527,11 @@ struct ArenaScopeState(Movable):
         self.lock.release()
         return found
 
-    def add_cache(mut self, prefix: String, route: Int, cache: Int):
-        """`add_cache` with no store entry kept (the form the state had; its
-        close resolves the store by route)."""
-        self.add_cache(prefix, route, cache, entry_ref_unresolved())
-
     def add_cache(mut self, prefix: String, route: Int, cache: Int, store: EntryRef):
         var table = self._table()
         self.lock.acquire()
         table[].caches.append(ArenaScopeCache(prefix, route, cache, store))
         self.lock.release()
-
-    def add_cache_if_absent(mut self, prefix: String, route: Int, cache: Int) -> Int:
-        """`add_cache_if_absent` with no store entry kept."""
-        return self.add_cache_if_absent(prefix, route, cache, entry_ref_unresolved())
 
     def add_cache_if_absent(mut self, prefix: String, route: Int, cache: Int, store: EntryRef) -> Int:
         """Link `cache` for (`prefix`, `route`) unless another thread linked

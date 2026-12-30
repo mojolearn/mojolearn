@@ -5,15 +5,11 @@
 A `DeviceStore` (core/device_store.mojo) on the resample kernels' own context (`RESAMPLE_CTX_SLOT`, the slot
 resample/estimator.mojo launches on), so a slot is a buffer the bootstrap, permutation and row-gather kernels read
 IN PLACE. `resample_store_v1` is the image's transport entry with the x_prep numbering
-(core/family_store_transport.mojo): inside `with mojolearn._arena_io.resident():` the public door
-(bindings/linalg_ops_resample_door.mojo, providers/python/resample_rows_pyapi_door.mojo) keeps the CALLER'S
-input buffer here once (bindings/arena_cache_run.mojo `arena_scope_store_put`, prefix `RESAMPLE_STORE_PREFIX`)
-and hands the slot id to the operation, whose upload site reads `resample_store_buffer` instead of copying the
-host words again. The binding exports the entry as the capsule `resample_store_v1`; the door connects it once
-per process, only inside a scope, and only when the image answers `RS_OP_STORE_ROUTE` (resample_native.mojo).
+(core/family_store_transport.mojo): inside a resident scope the caller's input buffer is kept here once
+(resample/resample_native.mojo, prefix `RESAMPLE_STORE_PREFIX`) and the operation gets the slot id, whose upload
+site reads `resample_store_buffer` instead of copying the host words again.
 
-GPU image only: the host image (resample/host/) has no store, answers the route operation with -1 and never
-receives a slot id.
+GPU only: the CPU column (resample/host/) has no store and never receives a slot id.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -21,13 +17,12 @@ from checks.vendor import COMPILED_VENDOR
 from core.device_route import device_vendor_code
 from core.device_store import DeviceStore
 from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.science_ctx_slots import RESAMPLE_CTX_SLOT
 from core.session_queue import on_session_queue
 from core.family_store_transport import family_store_entry
-from core.transport_abi import XP_TRANSPORT_ABI
 
 #: The scope cache's family prefix of this store (`resident.stats()` lists it under this name).
 comptime RESAMPLE_STORE_PREFIX = "resample"
@@ -85,18 +80,3 @@ def _resample_store_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct ResampleStoreAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(XP_TRANSPORT_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(resample_store_v1)
-
-
-comptime RESAMPLE_STORE_API = SharedSlot[ResampleStoreAPI, ("MojolearnResampleStoreAPIIdenticalV1"
-                                                            if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                                                            else "MojolearnResampleStoreAPIFastV1")]

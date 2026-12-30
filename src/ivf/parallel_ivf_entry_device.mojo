@@ -1,30 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The GPU IVF image's entries of the parallel IVF table and the archive
-export table (core/parallel_entry_table.mojo family PARALLEL_TABLE_IVF,
-core/archive_entry_table.mojo family ARCHIVE_TABLE_IVF; lane
-calltable-parallel-archive, 2026-11-11).
+"""The GPU column's entry of the parallel IVF operations (layouts core/parallel_entry_table.mojo family
+PARALLEL_TABLE_IVF; lane calltable-parallel-archive, 2026-11-11): the shard plan, the shard merge and the merged
+distances' root as device kernels (parallel/shard_merge_device.mojo), and the resident index's list-data export
+(ivf/ops_entry_device.mojo calls it).
 
-The same device bodies the former Python doors `ivf_shard_plan` and
-`ivf_merge_shards` of `_mojolearn_ivf` ran, and the bodies of its
-`ivf_finalize_distances` and `ivf_flat_index_export` doors (which stay for
-their other Python callers), reached natively by the distributed IVF owner
-(bindings/parallel_shard_native.mojo) and the archive writer
-(bindings/archive_schema_native.mojo) with the GIL released by the caller.
-No kernel or route changed.
+NOT WIRED (audit w1136a): `parallel_ivf_device_v1` had one caller, the old package's distributed IVF owner. The
+several-device index of the library (parallel/parallel_devices_kept.mojo `_ivf_shard`, `_ivf_merge`, `_ivf_finalize`)
+plans, merges and finalizes with the host bodies on every column.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from checks.vendor import COMPILED_VENDOR
-from core.archive_entry_table import ARCHIVE_TABLE_IVF, archive_check_spans, archive_table_publish
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
-from core.parallel_entry_table import (
-    PARALLEL_TABLE_IVF, PI_SHARD_PLAN, PI_MERGE_SHARDS, ParallelEntryKey, parallel_check_spans,
-    parallel_entry_vendor, parallel_table_publish,
-)
+from core.parallel_entry_table import PARALLEL_TABLE_IVF, PI_SHARD_PLAN, PI_MERGE_SHARDS, parallel_check_spans
 from parallel.shard_merge_device import device_ivf_merge_shards, device_ivf_shard_plan, device_root_f32
-from core.shared_slot import SharedSlot
 from ivf.impl.neighbors.ivf_common import postprocess_distances_is_identity
 from ivf.resident import ivf_resident_export_list_data
 
@@ -122,51 +112,3 @@ def _parallel_ivf_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-def archive_ivf_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
-    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """THE DEVICE-WORK LOCK (lane device-lock): as `parallel_ivf_device_v1`."""
-    var hold = DeviceWorkHold(device_work_entry())
-    var status = _archive_ivf_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
-    hold.give()
-    return status
-
-
-def _archive_ivf_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
-    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    try:
-        archive_check_spans(operation, aa, na, pp, np, nf, result)
-        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-        var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        ivf_flat_index_export_device_run(p[0], a[0], p[1])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
-        return 0
-    except problem:
-        native_descriptor_report(problem, context, sink)
-        return 1
-
-
-struct ParallelIvfDeviceOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of this image's IVF tables."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime PARALLEL_IVF_DEVICE_OWNER = SharedSlot[ParallelIvfDeviceOwner,
-    "MojolearnParallelIvfDeviceOwnerIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnParallelIvfDeviceOwnerFastV1"]
-
-
-def publish_parallel_ivf_device() raises:
-    """Publish at module init of `_mojolearn_ivf` under its compiled vendor
-    (none for a build with no GPU vendor)."""
-    var word = parallel_entry_vendor(COMPILED_VENDOR)
-    if word < 1:
-        return
-    var owner = PARALLEL_IVF_DEVICE_OWNER.get_or_create_ptr()
-    var key = ParallelEntryKey(Int(GLOBAL_NUMERIC_MODE), word)
-    parallel_table_publish(PARALLEL_TABLE_IVF, key, Int(owner), parallel_ivf_device_v1)
-    archive_table_publish(ARCHIVE_TABLE_IVF, key, Int(owner), archive_ivf_device_v1)

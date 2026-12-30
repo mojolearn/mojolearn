@@ -4,8 +4,8 @@
 linear fits SGDRegressor, PassiveAggressiveRegressor, SGDClassifier,
 Perceptron, PassiveAggressiveClassifier and SGDOneClassSVM.
 
-One entry, `sgd_member_v2`, published by each x_linear image
-(`sgd_member_publish`, beside its operations table and the XLinear member).
+One entry, `sgd_member_v2`, named by the family's route rows
+(glm/member_route_rows_fam2a.mojo).
 It runs the family's existing typed RUN (x_linear/door_run.mojo
 `xl_fit_run`, `xl_class_fit_run`, `xl_decision_run`) over the
 entries of the `DeviceRoute` the estimators' own doors resolve: `entry` the
@@ -107,11 +107,10 @@ from core.member_abi import (
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FAMILY, MEMBER_X_UNTESTED, MEMBER_CW_GIVEN,
     MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_HISTORY,
 )
-from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_into
 from x_linear.route_slot import xl_route_slot_x as _route_slot_x
@@ -1270,9 +1269,3 @@ def sgd_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def sgd_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's SGD member entry. One line in the image's
-    module initialization, after its operations table is published."""
-    member_publish[MEMBER_FAMILY_SGD](mode, vendor, publisher, sgd_member_v2)

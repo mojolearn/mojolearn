@@ -1,47 +1,35 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The ARIMA operations table and the device route, on the host.
+"""The ARIMA operations entry and its route, on the host.
 
-The route (core/device_route.mojo `DeviceRoute`, resolved by
-core/arima_run.mojo) is what an ARIMA or AutoARIMA estimator resolves once
-for its `device`: it is refused before its table is published and for a
-vendor no image published; it reports the CPU words of the host entry; the
-fit through the route writes the bytes of the direct host fit; the forecast
-and the in-sample prediction through the ARIMA image's route and through the
-forecast inference image's route write the same bytes; the CPU entries refuse
-the resident, criterion and grouped-search operations by name; the forecast
-inference image's entry refuses the fit by name; an unresolved route's entry
-refuses instead of calling anything.
+The route (core/device_route.mojo `DeviceRoute` over arima/arima_ops_host.mojo
+`arima_ops_host_v1`, as tsa/member_route_rows_forecast.mojo names it) reports
+the CPU words of the host entry; the fit, the forecast and the in-sample
+prediction through it write the bytes of the direct host calls; the CPU entry
+refuses the resident, criterion and grouped-search operations by name; an
+unresolved route's entry refuses instead of calling anything.
 
-The resident owner's release through the ARIMA table is not covered here: no
-CPU image carries the resident operations (they are the GPU image's), and
-the owner is a Python-registered type. It is covered at the Python boundary
-(python/mojolearn/tests/test_tsa_resident_state.py) on a GPU installation.
-
-Run in a fresh standalone process: the missing-table assertion and the
-publications are ordered because they share the production tables. After
-that the independent fixtures (two orders) run across the native host worker
-pool. No Python module participates.
+The independent fixtures (two orders) run across the native host worker pool.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from arima.arima_ops_forecast_host import publish_arima_ops_forecast_host
-from arima.arima_ops_host import publish_arima_ops_host
+from arima.arima_ops_host import arima_ops_host_v1
 from arima.host.arima_host_entries import arima_host_fit_into
+from arima.host.arima_host_predict_run import arima_forecast_run as direct_forecast, arima_predict_run as direct_predict
 from arima.impl.css_body import ARIMA_METHOD_MLE
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from arima.arima_entry_table import (
-    ARIMA_OP_FIT, ARIMA_OP_FLAGS, ARIMA_OP_FORECAST, ARIMA_OPERATION_COUNT, ARIMA_TABLE_ARIMA,
-    ARIMA_TABLE_FORECAST, arima_ops_check_spans,
+    ARIMA_OP_FIT, ARIMA_OP_FLAGS, ARIMA_OP_FORECAST, ARIMA_OP_MODE, ARIMA_OP_VENDOR, ARIMA_OPERATION_COUNT,
+    arima_ops_check_spans,
 )
 from arima.arima_run import (
     arima_fast_search_mode_run, arima_fit_run, arima_forecast_run, arima_ic_run, arima_ndiffs_run,
     arima_predict_run, arima_resident_count_run, arima_resident_prepare_run, arima_route_fits,
-    arima_route_has_ic, arima_route_resident, arima_route_resolve, arima_route_searches,
-    arima_search_switches_run,
+    arima_route_has_ic, arima_route_resident, arima_route_searches, arima_search_switches_run,
 )
-from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
+from core.device_route import DeviceRoute, DEVICE_CPU
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from core.hostptr import f32_ptr, i32_ptr
 
 comptime TSA_ARIMA_ROUTE_CASES = 2
@@ -87,17 +75,18 @@ def span_rules() raises:
     print("PASS arima ops span rules")
 
 
-def missing_before_publication() raises:
-    var refused = 0
-    try:
-        _ = arima_route_resolve(DEVICE_CPU, ARIMA_TABLE_ARIMA, Int(GLOBAL_NUMERIC_MODE), 0)
-    except:
-        refused += 1
-    try:
-        _ = arima_route_resolve(DEVICE_CPU, ARIMA_TABLE_FORECAST, Int(GLOBAL_NUMERIC_MODE), 0)
-    except:
-        refused += 1
-    require(refused == 2, "an ARIMA route resolved before its table was published")
+def host_route() raises -> DeviceRoute:
+    """The CPU column's route, its flags the entry's own answer."""
+    var mode = Int(GLOBAL_NUMERIC_MODE)
+    var route = DeviceRoute(DEVICE_CPU)
+    route.mode = mode
+    route.vendor = 0
+    route.entry = EntryRef(arima_ops_host_v1, entry_ref_word(mode, 0, ARIMA_OPERATION_COUNT))
+    route.flags = entry_ref_call(route.entry, ARIMA_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
+    return route
+
+
+def unresolved_route() raises:
     # An unresolved route's entry refuses and writes nothing.
     var idle = DeviceRoute(DEVICE_CPU)
     var sink = List[Float32](length=8, fill=-37)
@@ -112,7 +101,7 @@ def missing_before_publication() raises:
     require(not called and sink[0] == -37 and not arima_route_fits(idle), "an unresolved ARIMA route called an entry")
     _ = sink
     _ = order
-    print("PASS arima route refused before publication")
+    print("PASS arima unresolved route refused")
 
 
 def series() -> List[Float32]:
@@ -158,8 +147,7 @@ def same_words(left: List[Float64], right: List[Float64]) -> Bool:
 
 
 def fixture(differenced: Bool) raises:
-    var route = arima_route_resolve(DEVICE_CPU, ARIMA_TABLE_ARIMA, Int(GLOBAL_NUMERIC_MODE), 0)
-    var inference = arima_route_resolve(DEVICE_CPU, ARIMA_TABLE_FORECAST, Int(GLOBAL_NUMERIC_MODE), 0)
+    var route = host_route()
     # [p, d, q, P, D, Q, s] and the intercept: ARIMA(1,0,1) with a constant,
     # ARIMA(0,1,1) without.
     var order: List[Int] = [1, 0, 1, 0, 0, 0, 0]
@@ -199,21 +187,23 @@ def fixture(differenced: Bool) raises:
         and same_bytes(stats, direct_stats), "ARIMA fit through the route wrote different bytes")
     require(same_words(ics, direct_ics), "ARIMA fit through the route wrote different criteria")
     var fc = List[Float32](length=_H * _B, fill=0)
-    var fc_inference = List[Float32](length=_H * _B, fill=0)
+    var fc_direct = List[Float32](length=_H * _B, fill=0)
     _ = arima_forecast_run(route, Int(data.unsafe_ptr()), Int(no_exog.unsafe_ptr()), Int(no_exog.unsafe_ptr()),
         Int(params.unsafe_ptr()), Int(fc.unsafe_ptr()), _B, _N, _H, order, k, 0)
-    _ = arima_forecast_run(inference, Int(data.unsafe_ptr()), Int(no_exog.unsafe_ptr()), Int(no_exog.unsafe_ptr()),
-        Int(params.unsafe_ptr()), Int(fc_inference.unsafe_ptr()), _B, _N, _H, order, k, 0)
-    require(same_bytes(fc, fc_inference), "ARIMA forecast through the two CPU routes wrote different bytes")
+    _ = direct_forecast(Int(data.unsafe_ptr()), Int(no_exog.unsafe_ptr()), Int(no_exog.unsafe_ptr()),
+        Int(params.unsafe_ptr()), f32_ptr(Int(fc_direct.unsafe_ptr())), _B, _N, _H, order[0], order[1], order[2],
+        order[3], order[4], order[5], order[6], k, 0)
+    require(same_bytes(fc, fc_direct), "ARIMA forecast through the route wrote different bytes")
     var start = _N - 8
     var steps = 8 + _H
     var inside = List[Float32](length=steps * _B, fill=0)
-    var inside_inference = List[Float32](length=steps * _B, fill=0)
+    var inside_direct = List[Float32](length=steps * _B, fill=0)
     _ = arima_predict_run(route, Int(data.unsafe_ptr()), Int(no_exog.unsafe_ptr()), Int(no_exog.unsafe_ptr()),
         Int(params.unsafe_ptr()), Int(inside.unsafe_ptr()), _B, _N, start, start + steps, order, k, 0)
-    _ = arima_predict_run(inference, Int(data.unsafe_ptr()), Int(no_exog.unsafe_ptr()), Int(no_exog.unsafe_ptr()),
-        Int(params.unsafe_ptr()), Int(inside_inference.unsafe_ptr()), _B, _N, start, start + steps, order, k, 0)
-    require(same_bytes(inside, inside_inference), "ARIMA prediction through the two CPU routes wrote different bytes")
+    _ = direct_predict(Int(data.unsafe_ptr()), Int(no_exog.unsafe_ptr()), Int(no_exog.unsafe_ptr()),
+        Int(params.unsafe_ptr()), f32_ptr(Int(inside_direct.unsafe_ptr())), _B, _N, start, start + steps, order[0],
+        order[1], order[2], order[3], order[4], order[5], order[6], k, 0)
+    require(same_bytes(inside, inside_direct), "ARIMA prediction through the route wrote different bytes")
     _ = data
     _ = no_exog
     _ = params
@@ -229,29 +219,22 @@ def fixture(differenced: Bool) raises:
     _ = direct_flags
     _ = direct_ics
     _ = fc
-    _ = fc_inference
+    _ = fc_direct
     _ = inside
-    _ = inside_inference
+    _ = inside_direct
     _ = order
 
 
-def published_words() raises:
-    var route = arima_route_resolve(DEVICE_CPU, ARIMA_TABLE_ARIMA, Int(GLOBAL_NUMERIC_MODE), 0)
-    require(route.vendor == 0 and route.mode == Int(GLOBAL_NUMERIC_MODE) and arima_route_fits(route)
-        and not arima_route_resident(route) and not arima_route_searches(route) and not arima_route_has_ic(route),
-        "the CPU ARIMA route reports different words")
-    var inference = arima_route_resolve(DEVICE_CPU, ARIMA_TABLE_FORECAST, Int(GLOBAL_NUMERIC_MODE), 0)
-    require(inference.vendor == 0 and not arima_route_fits(inference) and not arima_route_resident(inference)
-        and not arima_route_searches(inference), "the forecast inference ARIMA route reports different words")
+def entry_words() raises:
+    var route = host_route()
+    require(entry_ref_call(route.entry, ARIMA_OP_VENDOR, List[Int](), List[Int](), List[Float64]()) == 0
+        and entry_ref_call(route.entry, ARIMA_OP_MODE, List[Int](), List[Int](), List[Float64]()) == route.mode
+        and arima_route_fits(route) and not arima_route_resident(route) and not arima_route_searches(route)
+        and not arima_route_has_ic(route), "the CPU ARIMA entry reports different words")
     var refused = 0
-    try:
-        _ = arima_route_resolve(DEVICE_GPU, ARIMA_TABLE_ARIMA, Int(GLOBAL_NUMERIC_MODE), 2)
-    except:
-        refused += 1
     var sink = List[Float32](length=16, fill=-37)
     var words = List[Int](length=11, fill=1)
     var wide = List[Float64](length=4, fill=-37)
-    var order: List[Int] = [1, 0, 1, 0, 0, 0, 0]
     try:
         _ = arima_resident_prepare_run(route, Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), words)
     except:
@@ -264,41 +247,25 @@ def published_words() raises:
         _ = arima_ndiffs_run(route, Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), 1, 8, 2)
     except:
         refused += 1
-    var flags = List[Int32](length=4, fill=-37)
-    try:
-        _ = arima_fit_run(inference, Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()),
-            Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), Int(sink.unsafe_ptr()), Int(flags.unsafe_ptr()),
-            Int(wide.unsafe_ptr()), 1, 8, order, 1, 0, ARIMA_METHOD_MLE, 1, 2.0, 4.0)
-    except:
-        refused += 1
-    require(refused == 5 and sink[0] == -37 and wide[0] == -37 and flags[0] == -37,
-        "a foreign vendor, a CPU resident, criterion or search operation, or the inference fit was not refused")
-    require(arima_resident_count_run(route) == 0 and arima_resident_count_run(inference) == 0,
-        "a CPU ARIMA binding reports resident handles")
+    require(refused == 3 and sink[0] == -37 and wide[0] == -37,
+        "a CPU resident, criterion or search operation was not refused")
+    require(arima_resident_count_run(route) == 0, "the CPU ARIMA entry reports resident handles")
     require(arima_fast_search_mode_run(route) == 0 and arima_search_switches_run(route) == 0,
-        "a CPU ARIMA binding reports a fast search arm or a grouped search")
+        "the CPU ARIMA entry reports a fast search arm or a grouped search")
     _ = sink
     _ = words
     _ = wide
-    _ = flags
-    _ = order
-    print("PASS arima published route words and refusals")
+    print("PASS arima entry words and refusals")
 
 
 def _route_fixture(unit: Int) raises:
     fixture(unit == 1)
 
 
-def test_unpublished_then_published_route() raises:
+def test_arima_route() raises:
     span_rules()
-    missing_before_publication()
-    # The same native publications as _mojolearn_arima_host and
-    # _mojolearn_forecast_host initialization, with no Python import.
-    publish_arima_ops_host()
-    publish_arima_ops_forecast_host()
-    # A repeated initialization publishes the same endpoints and is accepted.
-    publish_arima_ops_host()
-    published_words()
+    unresolved_route()
+    entry_words()
     check_cases("tsa_arima_route", TSA_ARIMA_ROUTE_CASES, _route_fixture)
 
 

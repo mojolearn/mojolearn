@@ -15,7 +15,6 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from cluster.kmeans_variants_api import VariantsSpan
 from x_cluster.out import ClusterOut
 
-comptime BGMM_NATIVE_ABI = "mojolearn.bgmm.native.v1"
 comptime BGMM_NATIVE_COUNT = 3
 comptime BGMM_NATIVE_MODE = 0
 comptime BGMM_NATIVE_FIT = 1

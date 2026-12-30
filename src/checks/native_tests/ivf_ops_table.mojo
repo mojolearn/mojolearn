@@ -1,38 +1,36 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The IVF-Flat operations table (ivf/ivf_entry_table.mojo), driven by typed
+"""The IVF-Flat operations (ivf/ivf_entry_table.mojo), driven by typed
 requests (checks/native_tests/ivf_query_run.mojo), on the CPU column.
 
-The suite publishes the search-only CPU image's entry
-(ivf/ops_entry_host.mojo, as `_mojolearn_ivf_search_host` does at its init)
-and drives it with plain words over one small hand-built index: the span
-checks of the eight operations, the borrowed-handle rule on two image keys,
-the life of a prepared index (prepare, search by handle and by arrays with
-the same words out, release, a released handle refused), the operations a CPU
-image refuses, and extend. Independent fixtures run across the host's cores;
-the handle registry is locked. The build and the GPU column are covered by
-the installed-wheel IVF tests and the plan suites.
+The suite drives the CPU entry the route rows name (ivf/ops_entry_host_build.mojo
+`ivf_ops_host_v1`) with plain words over four rows: the span checks of the
+eight operations, the life of a prepared index (prepare, search by handle and
+by arrays with the same words out, release, a released handle refused), the
+build and an exact search of what it built, the operations the CPU refuses,
+and extend. Independent fixtures run across the host's cores; the handle
+registry is locked.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.native_descriptor_abi import NativeDescriptorCall
 from ivf.ivf_entry_table import (
-    IVF_IMAGE_FULL, IVF_IMAGE_SEARCH, IVF_OPERATION_COUNT, IVF_OP_BUILD, IVF_OP_BUILD_RESIDENT, IVF_OP_EXTEND,
+    IVF_OPERATION_COUNT, IVF_OP_BUILD, IVF_OP_BUILD_RESIDENT, IVF_OP_EXTEND,
     IVF_OP_INDEX_EXPORT, IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH,
-    IvfEntryKey, IvfIndexSpans, IvfIndexWords, ivf_ops_check_spans, ivf_ops_entry,
+    IvfIndexSpans, IvfIndexWords, ivf_ops_check_spans,
 )
 from checks.native_tests.ivf_query_run import (
-    IVF_NO_HANDLE, IvfBuildRequest, IvfExtendRequest, IvfSearchRequest, ivf_borrowed, ivf_build_run,
+    IVF_NO_HANDLE, IvfBuildRequest, IvfExtendRequest, IvfSearchRequest, ivf_build_run,
     ivf_export_run, ivf_extend_run, ivf_prepare_run, ivf_release_run, ivf_search_run,
 )
-from ivf.ops_entry_host import publish_ivf_ops_search_host
+from ivf.ops_entry_host_build import ivf_ops_host_v1
 
 comptime IVF_OPS_TABLE_FIXTURES = 5
 
 
-def _key() -> IvfEntryKey:
-    return IvfEntryKey(Int(GLOBAL_NUMERIC_MODE), 0, IVF_IMAGE_SEARCH)
+def _entry() -> NativeDescriptorCall:
+    return ivf_ops_host_v1
 
 
 def _spans_refused(operation: Int, na: Int, np: Int, nf: Int, has_result: Bool) raises -> Bool:
@@ -113,21 +111,8 @@ def fixture(unit: Int) raises:
         require(_spans_refused(IVF_OPERATION_COUNT, 0, 0, 0, True), "an unknown operation")
         require(_spans_refused(-1, 0, 0, 0, True), "a negative operation")
     elif unit == 1:
-        # a handle is borrowed across DEVICE columns only
-        var cpu = IvfEntryKey(1, 0, IVF_IMAGE_FULL)
-        var cpu_search = IvfEntryKey(1, 0, IVF_IMAGE_SEARCH)
-        var cuda = IvfEntryKey(1, 2, IVF_IMAGE_FULL)
-        var cuda_fast = IvfEntryKey(0, 2, IVF_IMAGE_FULL)
-        require(ivf_borrowed(cuda, cpu) and ivf_borrowed(cpu, cuda), "across device columns")
-        require(ivf_borrowed(cuda_fast, cpu_search), "across device columns, other tier and image")
-        require(not ivf_borrowed(cpu, cpu_search) and not ivf_borrowed(cpu_search, cpu), "the two CPU images")
-        require(not ivf_borrowed(cuda, cuda_fast) and not ivf_borrowed(cuda, cuda), "one device")
-        require(cuda.on_device() and not cpu.on_device(), "device column")
-        require(cpu.builds() and cuda.builds() and not cpu_search.builds(), "the search-only image has no build")
-        require(cpu.same(cpu) and not cpu.same(cpu_search) and not cuda.same(cuda_fast), "key identity")
-    elif unit == 2:
         # a prepared index answers as the arrays do; released, it is refused
-        var key = _key()
+        var key = _entry()
         var index = TinyIndex()
         var q = _queries()
         var d_arrays = List[Float32](length=4, fill=Float32(-1.0))
@@ -190,30 +175,17 @@ def fixture(unit: Int) raises:
         _ = c_handle^
         _ = q^
         _ = index^
-    elif unit == 3:
-        # what a CPU image does not carry is refused in words, and an image
-        # that never published has no entry
-        var key = _key()
+    elif unit == 2:
+        # what the entry does not carry is refused in words
+        var key = _entry()
         var index = TinyIndex()
         var x = List[Float32](length=8, fill=Float32(0.0))
         var refused = False
-        try:
-            _ = ivf_build_run(key, IvfBuildRequest(Int(x.unsafe_ptr()), index.spans(), index.words(), 2, 0))
-        except:
-            refused = True
-        require(refused, "the search-only image refuses the build")
-        refused = False
         try:
             ivf_export_run(key, 1, Int(x.unsafe_ptr()), 8)
         except:
             refused = True
         require(refused, "a CPU image refuses the device list-data export")
-        refused = False
-        try:
-            _ = ivf_ops_entry(IvfEntryKey(Int(GLOBAL_NUMERIC_MODE), 0, 7))
-        except:
-            refused = True
-        require(refused, "an unknown image word has no table")
         refused = False
         try:
             _ = ivf_prepare_run(key, index.spans(), IvfIndexWords(4, 2, 0, 0), False)
@@ -222,9 +194,46 @@ def fixture(unit: Int) raises:
         require(refused, "an index with no list is refused before any buffer is read")
         _ = x^
         _ = index^
+    elif unit == 3:
+        # the build lays every row in one list, whatever the two lists are;
+        # probing both lists is an exact search: from (0.25, 0) rows 0 and 1
+        # lie at 0.0625 and 0.5625, from (10.5, 10) rows 2 and 3 both at 0.25
+        var key = _entry()
+        var rows = TinyIndex()
+        var index = TinyIndex()
+        for slot in range(4):
+            index.indices[slot] = Int32(-7)
+        _ = ivf_build_run(key, IvfBuildRequest(Int(rows.data.unsafe_ptr()), index.spans(), index.words(), 2, 0))
+        require(index.offsets[0] == 0 and index.offsets[2] == 4, "the lists hold the four rows")
+        var seen = List[Int32](length=4, fill=Int32(0))
+        for slot in range(4):
+            var row = Int(index.indices[slot])
+            require(row >= 0 and row < 4, "a list names a row")
+            seen[row] += 1
+            require(index.data[2 * slot] == rows.data[2 * row] and index.data[2 * slot + 1] == rows.data[2 * row + 1],
+                    "a list holds its row's words")
+        for row in range(4):
+            require(seen[row] == 1, "each row is in one list")
+        var q = _queries()
+        var d = List[Float32](length=4, fill=Float32(-1.0))
+        var ids = List[Int32](length=4, fill=Int32(-7))
+        var counts = List[Int32](length=2, fill=Int32(-7))
+        ivf_search_run(key, IvfSearchRequest(
+            index.words(), IVF_NO_HANDLE, index.spans(), Int(q.unsafe_ptr()), Int(d.unsafe_ptr()),
+            Int(ids.unsafe_ptr()), Int(counts.unsafe_ptr()), 0, 2, 2, 2, False))
+        require(ids[0] == 0 and ids[1] == 1, "the built index's nearest ids")
+        require((ids[2] == 2 and ids[3] == 3) or (ids[2] == 3 and ids[3] == 2), "the second query's two rows")
+        require(d[0] == Float32(0.0625) and d[1] == Float32(0.5625) and d[2] == Float32(0.25) and d[3] == Float32(0.25),
+                "the built index's squared distances")
+        _ = q^
+        _ = d^
+        _ = ids^
+        _ = counts^
+        _ = rows^
+        _ = index^
     else:
         # extend: one new row near the first centre joins the first list
-        var key = _key()
+        var key = _entry()
         var index = TinyIndex()
         var new_x = List[Float32](length=2, fill=Float32(0.5))
         var offsets = List[Int32](length=3, fill=Int32(-1))
@@ -254,9 +263,6 @@ def fixture(unit: Int) raises:
 
 
 def test_fixture() raises:
-    # The search-only CPU image's entry, published once as its init does.
-    var published = publish_ivf_ops_search_host()
-    require(published.same(_key()), "the published key")
     check_cases("fixture", IVF_OPS_TABLE_FIXTURES, fixture)
 
 

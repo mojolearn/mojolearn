@@ -2,13 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # The GPU column of the neighbors family's typed entry: the names of its operations' bodies and the published entry.
 # The requests are read in native_descriptor_ops.mojo, on both columns; native_descriptor_host.mojo is the CPU twin.
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
-from x_neighbors.descriptor_schema import XN_ABI_NAME
 from x_neighbors.native_descriptor_aux_device import xn_aux_execute
 from x_neighbors.native_descriptor_ops import XnColumn, xn_native_body
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_neighbors.device_ops import (
     op_absdiff_sum, op_achi2, op_col_degree, op_colsum, op_graph_symmetry, op_kernel, op_knn_impute, op_knn_select,
     op_kpca_alpha_scale, op_kpca_center, op_l1dist, op_lof_lrd, op_lof_score, op_log_softmax, op_lp_clamp, op_ls_clamp,
@@ -431,15 +428,3 @@ def xn_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     var status = xn_native_body[_Column](op, aa, na, pp, np, ff, nf, result, context, sink)
     hold.give()
     return status
-
-
-struct XNeighborsNativeAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(XN_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(xn_native_v1)
-
-comptime XN_NATIVE_API = SharedSlot[XNeighborsNativeAPI, ("MojolearnXNeighborsNativeDeviceAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnXNeighborsNativeDeviceAPIFastV3")]

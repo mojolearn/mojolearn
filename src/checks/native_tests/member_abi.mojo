@@ -18,7 +18,7 @@ publication merges (MEMBER-ABI-V2.md)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.device_route import DeviceRoute
-from core.entry_table import EntryRef
+from core.entry_table import EntryRef, entry_ref_word
 from decomposition.decomposition_member import decomposition_member_v2
 from extratrees.extra_trees_member import extra_trees_member_v2
 from ensemble.forest_member import forest_member_v2
@@ -43,7 +43,7 @@ from decomposition.pls_member import pls_member_v2
 from tsa.forecast_member import forecast_member_v2
 from sequence.forecast_seq_member import forecast_seq_member_v2
 from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_publish, member_resolve_family,
+    MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call,
     member_new, member_free, member_require, member_outputs, MEMBER_NEEDS_PREDICTOR, MEMBER_NEEDS_TRANSFORMER,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
@@ -64,7 +64,9 @@ from hierarchy.hierarchy_member import hierarchy_member_v2
 from spectral.spectral_member import spectral_member_v2
 from core.member_abi import member_output_dtype, MEMBER_I32, MEMBER_CAN_SCORE_SAMPLES, MEMBER_DTYPE_UNSAID
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, member_own
-from core.member_families import MEMBER_FAMILY_FFT, MEMBER_FAMILIES_LIMIT, member_family_name
+from core.member_families import (
+    MEMBER_FAMILY_FFT, MEMBER_FAMILY_LINEAR, MEMBER_FAMILIES_LIMIT, MEMBER_OPERATION_COUNT, member_family_name,
+)
 from core.member_family_count import MEMBER_FAMILY_COUNT  # lane w622: the count is its own module (no unit imports it)
 
 comptime _LINEAR_FIXTURES = 5
@@ -559,22 +561,20 @@ def _fixture(unit: Int) raises:
         _ = len(mean)
         _ = len(scalars)
     elif unit == 4:
-        # the family table: publish in the CPU identical slot of a family no image of this test publishes (the last
-        # family; lane P3-W1: the spares SPARE2 / SPARE3 became SURVIVAL / SURVX in pass 3, so the test takes FFT, a
-        # pass-3 family whose member is not linked into this test), resolve by number, plan a member
+        # the family record's names, then a member planned over the linear entry as a route names it (the entry, its
+        # layout word, the mask the entry answers without a state)
         # (lane w622: a number under the limit that the record does not name reads "family <n>"; past it, "unknown")
         require(member_family_name(MEMBER_FAMILY_FFT) == "Fft"
             and member_family_name(MEMBER_FAMILY_COUNT) == "family " + String(MEMBER_FAMILY_COUNT)
             and member_family_name(MEMBER_FAMILIES_LIMIT) == "unknown", "member ABI: family names")
-        var anchor: List[Int] = [1]
-        member_publish[MEMBER_FAMILY_FFT](1, 0, Int(anchor.unsafe_ptr()), linear_member_v2)
-        member_publish[MEMBER_FAMILY_FFT](1, 0, Int(anchor.unsafe_ptr()), linear_member_v2)
         var route = DeviceRoute(0)
         route.mode = 1
         route.vendor = 0
         var plan = MemberPlan()
-        plan.family = MEMBER_FAMILY_FFT
-        plan.member = member_resolve_family(plan.family, route)
+        plan.family = MEMBER_FAMILY_LINEAR
+        plan.member = MemberRef(EntryRef(linear_member_v2, entry_ref_word(1, 0, MEMBER_OPERATION_COUNT)), 0)
+        var probe = MemberCall(route)
+        plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
         plan.route = route
         var ridge_words: List[Float64] = [1.0, 1.0, 0.5]
         plan.params = ridge_words^
@@ -604,14 +604,6 @@ def _fixture(unit: Int) raises:
         member_free(plan, call)
         var stale = MemberCall(route, first)
         _refused(MEMBER_OP_FREE, stale, "freed or never created")
-        route.vendor = 3
-        var absent = False
-        try:
-            _ = member_resolve_family(plan.family, route)
-        except error:
-            absent = String(error).find("not published") >= 0
-        require(absent, "member ABI: an image that published nothing is refused at resolution")
-        _ = len(anchor)
     else:
         # refusals in words: bad parameters, an unfitted predict, an operation the family lacks
         var bad = MemberCall(DeviceRoute(0))

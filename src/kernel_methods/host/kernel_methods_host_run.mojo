@@ -12,7 +12,6 @@ from core.hostptr import f64_ptr, read_f32
 from kernel_methods.host.km_host_impl import (
     kmh_kernel_ridge_fit_run,
     kmh_kernel_ridge_predict_into,
-    kmh_nystroem_fit_run,
     kmh_nystroem_transform_into,
     kmh_rbf_sampler_transform_into,
     kmh_sqrt_weights,
@@ -76,32 +75,6 @@ def kernel_ridge_predict_host_run(
     _ = x_fit^
     _ = dual^
     _ = x_new^
-
-
-def nystroem_fit_host_run(
-    x_address: Int,
-    n: Int,
-    d: Int,
-    kernel: Int,
-    degree: Int,
-    gamma: Float64,
-    coef0: Float64,
-    q: Int,
-    seed: UInt64,
-    cp: MutPointer[Float32, MutUntrackedOrigin],
-    ip: MutPointer[Int32, MutUntrackedOrigin],
-    np_: MutPointer[Float32, MutUntrackedOrigin],
-    evp: MutPointer[Float32, MutUntrackedOrigin],
-    ecp: MutPointer[Float32, MutUntrackedOrigin],
-    sp: MutPointer[Float64, MutUntrackedOrigin],
-) raises -> Int:
-    """`Nystroem.fit(X)`: the host copy of X and the fit; returns `sweeps`."""
-    var x = read_f32(x_address, max(0, n * d))
-    var sweeps = kmh_nystroem_fit_run(
-        x, n, d, kernel, degree, gamma, coef0, q, seed, cp, ip, np_, evp, ecp, sp
-    )
-    _ = x^
-    return sweeps
 
 
 def nystroem_transform_host_run(

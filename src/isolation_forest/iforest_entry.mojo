@@ -2,22 +2,15 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """IsolationForest's native entry (lane ma-pub-trees unit 3, 2026-11-21).
 
-The two iforest images (`_mojolearn_iforest` on a GPU vendor,
-`_mojolearn_iforest_host` on the CPU column; the svm images until lane
-binding-split-1, 2026-11-28) each define an `IFImage` (their own fit-and-score over the
-same request) and an `abi("C")` entry that calls `if_entry_dispatch` with it,
-and publish that entry at module init with `if_entry_publish` under (their
-tier, their vendor word). A caller resolves the slot ONCE (`if_entry_ref`:
-the slot read, the key and schema checks and every table refusal) and then
-calls the resolved pointer with plain spans (`if_entry_run`, `if_entry_caps`):
-no Python object crosses, no CPython call, no name lookup per call.
+The GPU and the CPU column each define an `IFImage` (their own fit-and-score
+over the same request) and an `abi("C")` entry that calls `if_entry_dispatch`
+with it; the family's route row (xtrees/member_route_rows_fam2c.mojo) names
+that entry, and a caller calls it with plain spans (`if_entry_run`,
+`if_entry_caps`): no name lookup per call.
 
-This replaces the Python binding `iforest_run` (its sixteen / seventeen
-params list became `IFRunRequest`; the words and their meaning are the same).
-The caller releases the GIL around the call: the resident store's take and
-put now hold the store's own lock (isolation_forest/estimator.mojo,
-isolation_forest/iforest_host_impl.mojo), so the fit and the scoring run unlocked as they
-did inside the old binding.
+The resident store's take and put hold the store's own lock
+(isolation_forest/estimator.mojo, isolation_forest/iforest_host_impl.mojo),
+so the fit and the scoring run unlocked.
 
 Operations:
 - `IF_OP_CAPS`: no spans; the image's `IF_CAP_*` bits (what the old probes
@@ -60,25 +53,14 @@ stores' locks are held only for mint, the one take, the put and free.
 `IF_P_SINGLE` 1 (a member: its device is its route's) runs on one device;
 0 reads the calling thread's device plan (`MOJOLEARN_IFOREST_DEVICE_COUNT`),
 as the estimator's doors always did.
-
-Publication and lookup are small metadata operations with no independent
-numerical work to split. A layout change takes a new V suffix.
 """
-from core.entry_table import EntryRef, entry_ref_call, entry_table_publish, entry_table_resolve
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.entry_table import EntryRef, entry_ref_call
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 
-# v4 (lane alm-forest, 2026-11-24): the RUN loop address (IF_A_LOOP).
-# v5 (lane w707a): the warm start's words, IF_P_TREE_START among the RUN ints and the forest run's percentile float.
-# v6: a forest's feature words (IF_OP_EXPORT, IF_OP_FOREST_RUN) may carry a split's missing side in bits 29 and 30
-# (isolation_forest/impl/missing_word.mojo; the plain column when the fit saw no NaN, so a forest saved before v6 reads
-# as it did), and IF_OP_RUN takes a NaN in its train and query words. A v5 image would refuse such a forest as "a split
-# outside its features", so the two are never paired.
-comptime IF_ENTRY_ABI = "mojolearn.iforest_entry.v6"
-"""v2 (round 4): IF_P_SINGLE joined the RUN ints; IF_OP_EXPORT and IF_OP_FOREST_RUN.
-v3 (sweep-b, 2026-11-21): IF_P_DEVICES and IF_P_DEVICE_COUNT joined the RUN ints
-(a member's device plan, MEMBER-ABI-V2 item 28)."""
+# A forest's feature words (IF_OP_EXPORT, IF_OP_FOREST_RUN) may carry a split's missing side in bits 29 and 30
+# (isolation_forest/impl/missing_word.mojo; the plain column when the fit saw no NaN, so a forest saved without them
+# reads as it did), and IF_OP_RUN takes a NaN in its train and query words.
 comptime IF_OP_CAPS = 0
 comptime IF_OP_RUN = 1
 comptime IF_OP_RELEASE = 2
@@ -426,70 +408,6 @@ def if_entry_dispatch[I: IFImage](operation: Int, aa: Int, na: Int, pp: Int, np:
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct IFEntryOwner(Defaultable, Movable):
-    """An image-lifetime publisher word."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-def _if_key_check(mode: Int, vendor: Int) raises:
-    if mode < 0 or mode > 1 or vendor < 0 or vendor > 3:
-        raise Error("native iforest entries: invalid tier/vendor key")
-
-
-def if_entry_publish[owner_name: StaticString](mode: Int, vendor: Int, entry: NativeDescriptorCall) raises:
-    """Publish an svm image's iforest entry under (its tier, its vendor word:
-    0 CPU, 1 Metal, 2 CUDA, 3 HIP). The caller skips a build with no vendor."""
-    _if_key_check(mode, vendor)
-    comptime OWNER = SharedSlot[IFEntryOwner, owner_name]
-    var publisher = Int(OWNER.get_or_create_ptr())
-    var schemas: List[String] = [String(IF_ENTRY_ABI)]
-    var operations: List[Int] = [IF_OP_COUNT]
-    var entries = List[NativeDescriptorCall]()
-    entries.append(entry)
-    if vendor == 0 and mode == 1:
-        entry_table_publish["MojolearnEntriesIForestIdenticalCPUV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif vendor == 0 and mode == 0:
-        entry_table_publish["MojolearnEntriesIForestFastCPUV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif vendor == 1 and mode == 1:
-        entry_table_publish["MojolearnEntriesIForestIdenticalMetalV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif vendor == 1 and mode == 0:
-        entry_table_publish["MojolearnEntriesIForestFastMetalV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif vendor == 2 and mode == 1:
-        entry_table_publish["MojolearnEntriesIForestIdenticalCUDAV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif vendor == 2 and mode == 0:
-        entry_table_publish["MojolearnEntriesIForestFastCUDAV1"](mode, vendor, publisher, schemas, operations, entries)
-    elif vendor == 3 and mode == 1:
-        entry_table_publish["MojolearnEntriesIForestIdenticalHIPV1"](mode, vendor, publisher, schemas, operations, entries)
-    else:
-        entry_table_publish["MojolearnEntriesIForestFastHIPV1"](mode, vendor, publisher, schemas, operations, entries)
-
-
-def if_entry_ref(mode: Int, vendor: Int) raises -> EntryRef:
-    """The published iforest entry of (tier, vendor), resolved once; every
-    table refusal (not published, key or schema differs) raises here."""
-    _if_key_check(mode, vendor)
-    var schema = String(IF_ENTRY_ABI)
-    if vendor == 0 and mode == 1:
-        return entry_table_resolve["MojolearnEntriesIForestIdenticalCPUV1"](mode, vendor, 0, schema, IF_OP_COUNT)
-    if vendor == 0 and mode == 0:
-        return entry_table_resolve["MojolearnEntriesIForestFastCPUV1"](mode, vendor, 0, schema, IF_OP_COUNT)
-    if vendor == 1 and mode == 1:
-        return entry_table_resolve["MojolearnEntriesIForestIdenticalMetalV1"](mode, vendor, 0, schema, IF_OP_COUNT)
-    if vendor == 1 and mode == 0:
-        return entry_table_resolve["MojolearnEntriesIForestFastMetalV1"](mode, vendor, 0, schema, IF_OP_COUNT)
-    if vendor == 2 and mode == 1:
-        return entry_table_resolve["MojolearnEntriesIForestIdenticalCUDAV1"](mode, vendor, 0, schema, IF_OP_COUNT)
-    if vendor == 2 and mode == 0:
-        return entry_table_resolve["MojolearnEntriesIForestFastCUDAV1"](mode, vendor, 0, schema, IF_OP_COUNT)
-    if vendor == 3 and mode == 1:
-        return entry_table_resolve["MojolearnEntriesIForestIdenticalHIPV1"](mode, vendor, 0, schema, IF_OP_COUNT)
-    return entry_table_resolve["MojolearnEntriesIForestFastHIPV1"](mode, vendor, 0, schema, IF_OP_COUNT)
 
 
 def if_entry_caps(entry: EntryRef) raises -> Int:

@@ -1123,22 +1123,6 @@ def gbdt_resident_release(handle: Int) raises:
     _ = released^
 
 
-def gbdt_resident_info(handle: Int) raises -> List[Int]:
-    """`[approx_dim, n_input_features, workspace_rows, oblivious, n_trees]`
-    of a live handle, for the wrapper and the harness."""
-    var state = GBDT_MODEL_REGISTRY.get_or_create_ptr()
-    if handle not in state[].entries:
-        raise Error("unknown or released resident GBDT model handle")
-    ref entry = state[].entries[handle]
-    var out = List[Int]()
-    out.append(entry.approx_dim)
-    out.append(entry.n_input_features)
-    out.append(entry.workspace_rows)
-    out.append(1 if entry.oblivious else 0)
-    out.append(entry.tm.model.size())
-    return out^
-
-
 def gbdt_resident_predict(
     handle: Int,
     x: MutPointer[Float32, MutUntrackedOrigin],

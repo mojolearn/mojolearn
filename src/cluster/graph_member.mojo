@@ -81,8 +81,6 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_EXPORT_OWN,
     member_call, member_call_from_spans, member_unsupported,
 )
-from core.member_families import MEMBER_FAMILY_GRAPH
-from core.member_abi import member_publish
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_HISTORY
 from core.fit_history import FitHistory
@@ -860,12 +858,3 @@ def graph_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def graph_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's GRAPH member entry (for an image that serves the family through the member tables: the
-    Python pass's adapter; the C library names `graph_member_v2` directly, core/member_route_rows_graph.mojo). A build
-    with no GPU vendor (`vendor` -1) publishes nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_GRAPH](mode, vendor, publisher, graph_member_v2)

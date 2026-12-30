@@ -1,13 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The device column of the UMAP operations table
-(core/neighbors_entry_table_umap.mojo): the UMAP bodies of the metrics
-binding (bindings/_mojolearn_metrics.mojo), with the same refusals, the
-same kernels and the same words. Both the table entry and the binding's
-Python exports (`umap_fit_transform`, `umap_fit_transform_ex`,
-`umap_transform`, kept for the unconverted callers named there) run
-`umap_ops_device_words`. Called with the GIL already released; no Python.
-"""
+"""The device column of the UMAP entry (umap/neighbors_entry_table_umap.mojo
+has its operations and layouts)."""
 from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, read_f32
@@ -15,11 +9,10 @@ from core.neural_context import process_ctx
 from max.gpu.host import DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceildiv
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from umap.neighbors_entry_table_umap import (
-    UMAP_OP_FIT, UMAP_OP_FIT_EX, UMAP_OP_TRANSFORM, UMAP_OP_ROWS_READ, UMAP_OP_GRAPH, UMAP_OP_FIT_GRAPH, umap_ops_check_layout, umap_ops_check_spans,
+    UMAP_OP_FIT, UMAP_OP_FIT_EX, UMAP_OP_TRANSFORM, UMAP_OP_ROWS_READ, UMAP_OP_GRAPH, UMAP_OP_FIT_GRAPH, umap_ops_check_spans,
     UMAP_OP_FIT_KNN,
 )
 from umap.supplied_graph import umap_fit_from_knn_csr, umap_fit_from_connectivities
@@ -386,20 +379,6 @@ def _fit_dens_device(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) r
     return config.n_components
 
 
-def umap_ops_device_words(operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
-    """The binding exports' path: the same layout check and body as the
-    table entry, over the words they unpacked."""
-    umap_ops_check_layout(operation, len(addresses), len(ints), len(floats))
-    var a = UmapWordPtr(unsafe_from_address=Int(addresses.unsafe_ptr()))
-    var p = UmapWordPtr(unsafe_from_address=Int(ints.unsafe_ptr()))
-    var f = UmapFloatPtr(unsafe_from_address=Int(floats.unsafe_ptr()))
-    var columns = umap_ops_device_run(operation, a, len(addresses), p, len(ints), f)
-    _ = addresses
-    _ = ints
-    _ = floats
-    return columns
-
-
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 
@@ -425,16 +404,3 @@ def _umap_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct UmapOpsDeviceAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(umap_ops_device_v1)
-
-
-comptime _OPS_SLOT = "MojolearnUmapOpsDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnUmapOpsDeviceFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime UMAP_OPS_DEVICE_API = SharedSlot[UmapOpsDeviceAPI, _OPS_SLOT]

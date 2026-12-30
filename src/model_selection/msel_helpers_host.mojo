@@ -1,26 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The host column of the model-selection helper table
-(core/msel_entry_table.mojo): the core host binding's
-(`bindings/_mojolearn_core_host.mojo`) model-selection helpers as typed runs,
-its one `abi("C")` entry, and its publication (lane calltable-msel,
-2026-11-11).
+"""The host column of the model-selection helpers (layouts model_selection/msel_entry_table.mojo) as typed runs, and
+their one `abi("C")` entry (lane calltable-msel, 2026-11-11), which model_selection/msel_route_entries.mojo names.
 
-Each run is the body the host Python export of the same name ran
-(`bindings/hotpath_helpers.mojo`, `bindings/msel_host.mojo`, the label
-gathers of `core/labels_native_host.mojo`) after its arguments were
-unpacked: the same core function, checks and refusals. The GPU base
-binding's runs (`core/msel_helpers_device.mojo`) fall back to these wherever
-their device twin does not cover a call, as the device Python exports fell
-back to the host exports. No Python object crosses.
+The GPU column's runs (model_selection/msel_helpers_device.mojo) fall back to these wherever their device twin does
+not cover a call.
 
 The dispatch is a fixed comparison chain on the operation code, no data
 work; each run's own parallelism is its core function's.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from model_selection.msel_entry_table import (
-    MselEntryKey, msel_table_publish, msel_check_spans, msel_word, msel_entry_vendor,
-    MSEL_HELPERS_ABI, MH_OP_COUNT,
+    msel_check_spans, msel_word,
     MH_ARANGE_I64, MH_COUNT_MASK_U8, MH_SELECT_MASK_U8_I64, MH_MASK_FROM_INDICES_U8, MH_LEAVE_RANGE_I64,
     MH_FOLD_IDS, MH_SELECT_FOLD_I64, MH_SELECT_FOLDS_I64, MH_GATHER_I32,
     MH_STORE_FREE,
@@ -327,7 +317,7 @@ def msel_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
 
 def msel_helpers_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The host model-selection helper entry (`MSEL_HELPERS_ABI`): addresses
+    """The host model-selection helper entry: addresses
     aa[0:na], Int words pp[0:np], no float words. Writes the run's answer to
     result; a refusal goes to sink."""
     try:
@@ -338,26 +328,3 @@ def msel_helpers_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct MselHelpersHostOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of the host model-selection helper
-    table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime _HOST_OWNER_NAME = "MojolearnMselHelpersHostOwnerV1"
-comptime MSEL_HELPERS_HOST_OWNER = SharedSlot[MselHelpersHostOwner, _HOST_OWNER_NAME]
-
-
-def publish_msel_helpers_host() raises:
-    """Publish the core host binding's model-selection helper entry at module
-    init. A repeated init publishes the same pointer; another image with the
-    same key and another pointer refuses (core/entry_table.mojo)."""
-    var owner = MSEL_HELPERS_HOST_OWNER.get_or_create_ptr()
-    var key = MselEntryKey(Int(GLOBAL_NUMERIC_MODE), msel_entry_vendor("cpu"))
-    msel_table_publish(key, Int(owner), [String(MSEL_HELPERS_ABI)], [MH_OP_COUNT], [msel_helpers_host_v1])

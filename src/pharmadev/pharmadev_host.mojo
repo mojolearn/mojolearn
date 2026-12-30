@@ -3,11 +3,10 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CPU host binding's drug-development table (`pharmadev_native_api_v1`, pharmadev/pharmadev_api.mojo; lane
 nf-pharmadev): the units on pharmadev/pharmadev_host_run.mojo."""
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from pharmadev.pharmadev_api import PD_ABI, PD_MODE, PD_NCA, PD_DRC, PD_PBPK, PD_BE
+from pharmadev.pharmadev_api import PD_MODE, PD_NCA, PD_DRC, PD_PBPK, PD_BE
 from pharmadev.pharmadev_dispatch import pd_check, pd_answer, pd_first_failure
 from pharmadev.pharmadev_host_run import pd_nca_host, pd_drc_host, pd_pbpk_host, pd_be_host
 from pharmadev.pharmadev_api import PD_TANGENT  # lane w1116
@@ -57,17 +56,3 @@ def pharmadev_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct PharmadevHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PD_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(pharmadev_host_v1)
-
-
-comptime PHARMADEV_HOST_API = SharedSlot[PharmadevHostAPI,
-    ("MojolearnPharmadevHostIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnPharmadevHostFastV1")]

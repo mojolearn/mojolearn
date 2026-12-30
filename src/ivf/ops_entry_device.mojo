@@ -1,30 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The GPU image's column of the IVF-Flat operations table
-(core/ivf_entry_table.mojo; lane dw-neighbors, 2026-11-21): the bodies of the
-`ivf_flat_*` exports of bindings/_mojolearn_ivf.mojo after their reads of the
-two Python lists, over the same typed RUN bodies (bindings/ivf_device_run.mojo,
-ivf/resident.mojo) on the binding's one process-lifetime DeviceContext. No
-kernel, route or statement order changed, so the bits are the exports'.
+"""The GPU column of the IVF-Flat entry (ivf/ivf_entry_table.mojo has its
+operations and layouts), over the typed RUN bodies of ivf/ivf_device_run.mojo
+and ivf/resident.mojo on one process-lifetime DeviceContext.
 
 Threads (lane lock-device, 2026-12-09): the resident registry
 (ivf/resident.mojo `IVF_FLAT_REGISTRY`) has its own lock (one dictionary
 step, core/registry_lock.mojo), and the shared process DeviceContext is
 used only under the device-work lock this entry holds (`ivf_ops_device_v1`),
-so the entry may be called from several threads at once. Before: the GIL,
-then the core's process lock. Typed Mojo only, no Python import.
+so the entry may be called from several threads at once.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from checks.vendor import COMPILED_VENDOR
 from ivf.ivf_entry_table import (
-    IVF_IMAGE_FULL, IVF_OP_BUILD, IVF_OP_BUILD_RESIDENT, IVF_OP_EXTEND, IVF_OP_INDEX_EXPORT,
-    IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH, IvfEntryKey,
-    ivf_ops_check_spans, ivf_ops_publish,
+    IVF_OP_BUILD, IVF_OP_BUILD_RESIDENT, IVF_OP_EXTEND, IVF_OP_INDEX_EXPORT,
+    IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH,
+    ivf_ops_check_spans,
 )
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from neighbors.neighbors_entry_table import neighbors_vendor_word
-from core.shared_slot import SharedSlot
 from ivf.ivf_device_run import (
     ivf_device_extend_run,
     ivf_device_prepare_run,
@@ -125,29 +117,3 @@ def _ivf_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct IvfOpsDeviceAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(ivf_ops_device_v1)
-
-
-comptime _OPS_SLOT = "MojolearnIvfOpsDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIvfOpsDeviceFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime IVF_OPS_DEVICE_API = SharedSlot[IvfOpsDeviceAPI, _OPS_SLOT]
-
-
-def publish_ivf_ops_device() raises -> IvfEntryKey:
-    """Publish at module init of `_mojolearn_ivf` under its compiled vendor;
-    the key the module records as `ivf_native_key`. A build with no GPU
-    vendor ("none") publishes nothing and answers vendor -1 (no key)."""
-    var word = neighbors_vendor_word(COMPILED_VENDOR)
-    var key = IvfEntryKey(Int(GLOBAL_NUMERIC_MODE), word, IVF_IMAGE_FULL)
-    if word < 1:
-        return IvfEntryKey(Int(GLOBAL_NUMERIC_MODE), -1, IVF_IMAGE_FULL)
-    var api = IVF_OPS_DEVICE_API.get_or_create_ptr()
-    ivf_ops_publish(key, Int(api[].entries.unsafe_ptr()), ivf_ops_device_v1)
-    return key^

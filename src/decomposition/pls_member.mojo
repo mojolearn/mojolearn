@@ -3,8 +3,8 @@
 """PLSRegression, PLSCanonical, CCA and PLSSVD (kind 3: `PLS_KIND_SVD`'s note)
 as MEMBERS (core/member_abi.mojo).
 
-One entry, `pls_member_v2`, published by each `_mojolearn_x_decomp` image
-(`pls_member_publish`, beside its decomposition table). It runs the family's
+One entry, `pls_member_v2`, named by the family's route rows
+(decomposition/member_route_rows_fam2e.mojo). It runs the family's
 existing typed RUN (bindings/pls_run.mojo over the typed kit,
 bindings/decomp_kit_run.mojo: the centering and scaling, the one
 XD_PLS_FIT component loop, the rotations, the coefficients, the
@@ -103,14 +103,13 @@ from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE, MEMBER_X_UNTESTED, MEMBER_PAIRED,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # lane w1090d
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route, member_handoff_write_view, member_word_view
-from core.member_families import MEMBER_FAMILY_PLS
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, SEQ_ROUTE_STORE
 from core.member_notices import member_notice_add, MEMBER_NOTICE_PLS_RESIDUAL, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
@@ -776,13 +775,3 @@ def pls_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def pls_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's PLS member entry. One line in each
-    `_mojolearn_x_decomp` image's module initialization, after its
-    decomposition table is published. A build with no GPU vendor
-    (`vendor` < 0) publishes nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_PLS](mode, vendor, publisher, pls_member_v2)

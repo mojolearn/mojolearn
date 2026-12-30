@@ -31,8 +31,8 @@ THE WORDS (what each member reads, its file's ROUTE SLOTS note):
     descriptor call (a handful per fit or predict, never per row).
   * the output helpers (Glorot / uniform draws, argmax, thresholds, curve minimum) run on the same image as the
     model: one library holds one mode, which is the process default mode's image the Python door uses.
-  * the R^2 entry (`third`) serves a regressor kind's member SCORE (word 0, as the Python MLP door's
-    `EntryRef(metrics_r2_entry(key), 0)`); the classifier kinds never read it.
+  * the R^2 entry (`third`) serves a regressor kind's member SCORE (word 0); the classifier kinds never
+    read it.
   * `flags`: the C library is the column's own image, never a CPU table beside a GPU set (the Python route's 1).
     THE RESIDENT ROUTE (lane w75-seq-rows, 2026-12-14): a GPU column's MLP / SEQUENCE / CNN row puts the column's
     x_sequence member device store (sequence/seq_member_store.mojo `seq_member_store_v1`, through the nn stack's

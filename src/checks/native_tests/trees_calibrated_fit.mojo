@@ -75,11 +75,9 @@ from core.member_set_run import (
     MemberSetRun, member_set_run_release, member_set_first_failure, member_set_fit, MEMBER_SET_WORKER,
     MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD,
 )
-from xtrees.trees_entry_table import TreesEntryKey
+from model_selection.msel_route_entries import meta_route_glue
 from glm.host.logistic_native_host import qn_host_native_v1
 from glm.host.linear_svc_native_host import linear_svc_host_v1
-from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.glue_calls import xt_ref
 from xtrees.trees_calibrated_fit_run import (
     CalFitPlan, CalFitOut, CalPlace, CAL_ALL_ANSWERED, CAL_FIT_FAILED, cal_columns, calibrated_fit_run, cal_fold_place,
     cal_calibrators_run,
@@ -95,7 +93,7 @@ comptime DIR = "src/checks/native_tests/fixtures/mf_cal/"
 
 
 def _glue() raises -> EntryRef:
-    return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    return meta_route_glue()
 
 
 def _plan(linsvc: Bool, k: Int) raises -> MemberPlan:
@@ -113,7 +111,7 @@ def _plan(linsvc: Bool, k: Int) raises -> MemberPlan:
         # (squared_hinge), l1, l2 = 1/C, tol, epsilon
         plan.params = [0.0, 1.0, 1000.0, 100.0, 5.0, 1.0, 4.0, 0.0, 1.0, 1e-4, 0.0]
     else:
-        plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0, False, False,
+        plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0,
                                                        QnNativeDriver(qn_host_native_v1)))
         plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
         # kind, fit_intercept, l1, l2, max_iter, linesearch_max_iter, lbfgs_memory, penalty_normalized, tol,
@@ -492,8 +490,6 @@ def check_one_class_fold(cap: Int) raises:
 
 
 def test_trees_calibrated_fit() raises:
-    # The publication _mojolearn_x_trees_host makes at module init, once before the parallel cases.
-    publish_x_trees_glue("cpu")
     def run_case(which: Int) raises:
         if which < 16:
             check_config(which)

@@ -169,55 +169,6 @@ def portable_log_c(xv: Float64) -> Float64:
     return _fm(Float64(e), 0.693359375, y)
 
 
-def _emi_cell(a: Int, b: Int, n: Int, mut terms: List[Float64]):
-    """One (a, b) cell of `expected_mi`: its terms appended to `terms`, in
-    ascending nij (the statements of the walk below, unchanged)."""
-    var n_f64 = Float64(n)
-    var la = portable_log_c(Float64(a))
-    var lb = portable_log_c(Float64(b))
-    var lo = max(0, a + b - n)
-    var hi = min(a, b)
-    var mode = min(max(((a + 1) * (b + 1)) // (n + 2), lo), hi)
-    var up = List[Float64]()
-    up.append(1.0)
-    var x = mode
-    var v: Float64 = 1.0
-    while x < hi:
-        v = _mul(v, Float64((a - x) * (b - x))) / Float64((x + 1) * (n - a - b + x + 1))
-        if v == 0.0:
-            break
-        up.append(v)
-        x += 1
-    var down = List[Float64]()
-    x = mode
-    v = 1.0
-    while x > lo:
-        v = _mul(v, Float64(x * (n - a - b + x))) / Float64((a - x + 1) * (b - x + 1))
-        if v == 0.0:
-            break
-        down.append(v)
-        x -= 1
-    var zs = List[Float64](capacity=len(up) + len(down))
-    for k in range(len(up)):
-        zs.append(up[k])
-    for k in range(len(down)):
-        zs.append(down[k])
-    var z = fsum(zs)
-    var first = mode - len(down)
-    var nd = len(down)
-    for k in range(nd + len(up)):
-        var nij = first + k
-        var u = down[nd - 1 - k] if k < nd else up[k - nd]
-        if nij < 1:
-            continue
-        var pr = u / z
-        if pr == 0.0:
-            continue
-        var q = Float64(nij) / n_f64
-        var d = (portable_log_c(Float64(n * nij)) - la) - lb
-        terms.append(_mul(_mul(q, d), pr))
-
-
 def expected_mi(a_addr: Int, na: Int, b_addr: Int, nb: Int, n: Int) raises -> Float64:
     """python/mojolearn/_expansion_metrics.py `_expected_mi` for na, nb >= 2
     (Int64 class counts at the two addresses): the same integer bounds and
@@ -282,58 +233,6 @@ def expected_mi(a_addr: Int, na: Int, b_addr: Int, nb: Int, n: Int) raises -> Fl
     return fsum(terms)
 
 
-def expected_mi_tasks(a_addr: Int, na: Int, b_addr: Int, nb: Int, n: Int) raises -> Float64:
-    """`expected_mi` cell by cell through `_emi_cell` (lane metrics-apple3's
-    entry, kept for the host binding's `x_metrics_expected_mi_tasks`). The
-    cells' terms are fsum-ed once, the correctly rounded exact sum, so the
-    value is `expected_mi`'s. cpu-gpu-cleanup c-metrics-prep: the host
-    thread pool is gone from this GPU-binding module (the Python caller's
-    opt-in MOJOLEARN_MSEL3 arm is deleted)."""
-    var A = MutPointer[Int64, MutAnyOrigin](unsafe_from_address=a_addr)
-    var B = MutPointer[Int64, MutAnyOrigin](unsafe_from_address=b_addr)
-    if n <= 0 or n >= (1 << 31):
-        raise Error("x_metrics epilogue: expected MI size goes the Python way")
-    var terms = List[Float64]()
-    for i in range(na):
-        for j in range(nb):
-            _emi_cell(Int(A[i]), Int(B[j]), n, terms)
-    return fsum(terms)
-
-
-@always_inline
-def _row_fsum(S: FP, base: Int, k: Int, mut row: List[Float64]) -> Float64:
-    """`fsum` of the k Float32 words at S[base], widened (lane
-    metrics-apple3). The running binary64 sum is carried with Fast2Sum's
-    error term (the larger magnitude first, as `fsum` orders each pair):
-    while every error is exactly 0 the running sum IS the exact sum, and
-    the exact sum, being representable, is the correctly rounded sum fsum
-    returns (+0.0 for a zero sum). The first nonzero error sends the row
-    to `fsum` itself."""
-    var s: Float64 = 0.0
-    var exact = True
-    for c in range(k):
-        var x = s
-        var y = Float64(S.unsafe_load(base + c))
-        if abs(x) < abs(y):
-            var t = x
-            x = y
-            y = t
-        var hi = x + y
-        var yr = hi - x
-        var lo = y - yr
-        if lo != 0.0:
-            exact = False
-            break
-        s = hi
-    if exact:
-        if s == 0.0:
-            return 0.0
-        return s
-    for c in range(k):
-        row[c] = Float64(S.unsafe_load(base + c))
-    return fsum(row)
-
-
 def row_sum_range(s_addr: Int, n: Int, k: Int, out_addr: Int):
     """`_rows_sum_to_one`'s two numbers: the largest and the smallest row
     `math.fsum` of the n x k finite Float32 scores (row major) at s_addr,
@@ -354,32 +253,6 @@ def row_sum_range(s_addr: Int, n: Int, k: Int, out_addr: Int):
             lo = v
     out[0] = hi
     out[1] = lo
-
-
-def row_sum_range_tasks(s_addr: Int, n: Int, k: Int, out_addr: Int):
-    """`row_sum_range` by `_row_fsum` (lane metrics-apple3's entry, kept for
-    the host binding's `x_metrics_row_sum_range_tasks`): the largest and the
-    smallest row `math.fsum` of the n x k finite Float32 scores (row major)
-    at s_addr, at out_addr[0] and [1] (a zero sum is +0.0 where math.fsum
-    may give -0.0; the caller takes |s - 1|). cpu-gpu-cleanup
-    c-metrics-prep: no host thread pool in this GPU-binding module."""
-    var S = FP(unsafe_from_address=s_addr)
-    var out = MutPointer[Float64, MutAnyOrigin](unsafe_from_address=out_addr)
-    if n <= 0:
-        out[0] = 0.0
-        out[1] = 0.0
-        return
-    var row = List[Float64](length=k, fill=0.0)
-    var top: Float64 = 0.0
-    var low: Float64 = 0.0
-    for r in range(n):
-        var v = _row_fsum(S, r * k, k, row)
-        if r == 0 or v > top:
-            top = v
-        if r == 0 or v < low:
-            low = v
-    out[0] = top
-    out[1] = low
 
 
 def scatter_rows(src_addr: Int, dst_addr: Int, idx_addr: Int, n: Int, n_dst: Int, row_bytes: Int) raises:

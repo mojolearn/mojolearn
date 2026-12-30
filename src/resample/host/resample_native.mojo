@@ -36,9 +36,8 @@ kernels are untouched. This file reads no experiment define.
                              its source and its output              array its row words (0: not gathered
                                                                     here) and its store slot (always -1)
 """
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
-from core.shared_slot import SharedSlot
 from core.hostptr import i32_ptr, read_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from resample.monte_carlo_request import MonteCarloRequest
@@ -58,7 +57,6 @@ from resample.mojolearn_resample_host_run import (
     _mc_run,
 )
 
-comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
 comptime RESAMPLE_NATIVE_OPERATION_COUNT = 12  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows
 
 
@@ -339,16 +337,3 @@ def resample_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
     return native_descriptor_entry(resample_native_operation, "resample", 2, op, aa, na, pp, np, ff, nf, result,
                                    context, sink)
-
-
-struct ResampleNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(RESAMPLE_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(resample_native_v1)
-
-
-comptime RESAMPLE_NATIVE_TABLE = SharedSlot[ResampleNativeTable, ("MojolearnResampleHostNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnResampleHostNativeTableFastV1")]

@@ -155,16 +155,6 @@ def pf_cvar_settings(eps_abs: Float64, eps_rel: Float64) -> List[Float64]:
 
 
 @always_inline
-def pf_cvar_value(R: PF, n: Int, T: Int, w: PF, alpha: Float32, kappa: Float32) -> Float32:
-    """alpha + kappa sum_t max(0, -r_t . w - alpha), scenarios ascending (the CVaR of w at alpha)."""
-    var s = Float32(0)
-    for t in range(T):  # small-loop(over the scenarios of one portfolio)
-        var loss = -opt_dot(R + t * n, w, n)
-        s = _nd_add(s, opt_max(_nd_sub(loss, alpha), Float32(0)))
-    return _nd_add(alpha, _nd_mul(kappa, s))
-
-
-@always_inline
 def pf_var_rank(beta: Float32, T: Int) -> Int:
     """The rank m (1-based) of the value-at-risk among the T ascending losses: the smallest m with m >= beta T
     (m = ceil(beta T), clamped to [1, T]). L_(m) minimises F(alpha) = alpha + kappa sum_t max(0, L_t - alpha):

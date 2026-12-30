@@ -6,9 +6,8 @@ from checks.vendor import COMPILED_VENDOR
 from x_decomp.pca_native_api import pca_vendor_code
 from core.neural_context import process_ctx
 from core.hostptr import f32_ptr, i32_ptr
-from core.shared_slot import SharedSlot
 from dbscan.dbscan_native_api import (
-    DBSCANNativeKernels, DBSCANProviderAPI, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
+    DBSCANNativeKernels, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
     DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, DBSCAN_CAP_RESIDENT, DBSCAN_CAP_DEV_STORE, DBSCAN_CAP_FOLD_X,
     DBSCANSpaceRequest, DBSCANGivenRequest,
 )
@@ -148,7 +147,3 @@ struct DBSCANDeviceKernels(DBSCANNativeKernels):
         var ctx = process_ctx[_DEVCTX_SLOT]()
         return dbscan_fit_given(ctx, r.starts, r.cols, r.rows, r.features, r.edges, r.eps, r.min_samples,
             r.max_iter, r.metric, r.labels, r.weights, r.core)
-
-
-comptime _DBSCAN_DEVICE_NAME = "MojolearnDBSCANDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDBSCANDeviceFastV1"
-comptime DBSCAN_DEVICE_API = SharedSlot[DBSCANProviderAPI[DBSCANDeviceKernels], _DBSCAN_DEVICE_NAME]

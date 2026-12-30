@@ -23,7 +23,7 @@ image publishes); they are the functions the Python images publish for the same 
   6 ExponentialSmoothing        entry: tsa_hw_ops_host_v1                   entry: tsa_hw_ops_device_v1
                                 (tsa/tsa_ops_host.mojo)                     (tsa/tsa_ops_device.mojo)
                                 flags: the entry's own TSA_OP_FLAGS answer (TSA_HAS_FIT, TSA_HAS_RESIDENT: one
-                                metadata call, as core/tsa_hw_run.mojo `tsa_hw_route_resolve` reads them)
+                                metadata call)
 
 A question that names no kind (MEMBER_ROUTE_KIND_ANY -2 / _NONE -1: the route check, the family's union
 capabilities, a state from raw NEW words) gets the glue row: every kind answers the same capability word

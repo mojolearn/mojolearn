@@ -53,8 +53,7 @@ nothing about which GPU set the install carries. The question a door asks is
 whether the platform has its own fast set (Apple) or the selector decided at
 import. Inside a tier binary the build kind is `POLICY_BUILD`.
 
-A leaf module with no Python in it (std and core/shared_slot only), so that
-core/linear_metadata.mojo and the doors can all import it.
+A leaf module (std and core/shared_slot only).
 """
 
 from std.sys.info import CompilationTarget
@@ -75,7 +74,7 @@ comptime MODE_FAMILY_TSVD = 1 << 7          # tsvd_native_door
 comptime MODE_FAMILY_KPCA = 1 << 8          # kpca_native_door
 comptime MODE_FAMILY_PLS = 1 << 9           # pls_native_door
 comptime MODE_FAMILY_DECOMP_KIT = 1 << 10   # decomp_kit_native_door, decomp_owner_common_unpack
-comptime MODE_FAMILY_LINEAR = 1 << 11       # core/linear_metadata, x_linear, linear_score, classical_labels, qn_boundary
+comptime MODE_FAMILY_LINEAR = 1 << 11       # x_linear, linear_score, classical_labels, the QN family
 comptime MODE_FAMILY_KERNEL = 1 << 12       # kernel_methods_native_door
 comptime MODE_FAMILY_NEIGHBORS = 1 << 13    # neighbor_query_native_door
 comptime MODE_FAMILY_SPECTRAL = 1 << 14     # spectral_umap_routes_pack

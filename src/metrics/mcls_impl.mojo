@@ -27,11 +27,3 @@ def mcls_max_i32(src: MutPointer[Int32, MutUntrackedOrigin], count: Int) -> Int:
         if src[unsafe_offset=i] > hi:
             hi = src[unsafe_offset=i]
     return Int(hi)
-
-
-def mcls_copy_words(src: Int, dst: Int, words: Int):
-    """Copy `words` 4-byte words (a kernel output's kept prefix)."""
-    var s = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
-    var d = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst)
-    for i in range(words):  # native output marshaling: the kept prefix of a kernel output
-        d[i] = s[i]

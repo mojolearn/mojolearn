@@ -38,7 +38,6 @@ from core.fitted_resident_store import (
     fitted_lease_open,
     fitted_lease_close,
     fitted_resident_view,
-    fitted_resident_stats,
 )
 from gaussian_process.checks.kernels import GPKernelSpec, gp_kernel_diag, gp_validate_kernel
 from gaussian_process.estimator import _family_ctx
@@ -81,10 +80,6 @@ struct GpResidentLeaseTier[MODE: Int](Movable, Writable):
 
 def gp_resident_lease_open() raises -> Int:
     return fitted_lease_open(gp_resident_store())
-
-
-def gp_resident_stats_words() raises -> List[Int]:
-    return fitted_resident_stats(gp_resident_store())
 
 
 def gpr_predict_resident_device(

@@ -1,0 +1,12 @@
+diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -719,7 +719,7 @@
+     var x = devices_x_f32(call.x, String("GaussianProcessClassifier"), held)
+     var n = x.rows
+     var d = x.cols
+-    if y.rows != n:  # the one-device fit's words (gaussian_process/gp_member.mojo): y is read for n rows below
++    if y.rows < n:  # SABOTAGE w1136-gpc-devices-rows-unrefused: more labels than rows are cut to the rows
+         raise Error("GaussianProcessClassifier: y has " + String(y.rows) + " entries, X has " + String(n) + " rows")
+     var codes = List[Int32]()
+     var labels = member_labels_encode(MemberMatrix(y.data, n, 1, y.dtype), String("GaussianProcessClassifier"), codes)

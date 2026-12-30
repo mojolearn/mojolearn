@@ -5,7 +5,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime LOGISTIC_NATIVE_ABI = "mojolearn.logistic.native.v1"
 comptime QN_NATIVE_FIT = 0
 comptime QN_NATIVE_DECISION = 1
 comptime QN_NATIVE_BINARY = 2
@@ -21,29 +20,6 @@ comptime QN_NATIVE_MODE = 8
 comptime QN_NATIVE_HOST = 9
 comptime QN_NATIVE_MULTICLASS_AVAILABLE = 10
 comptime QN_NATIVE_COUNT = 11
-comptime LOGISTIC_FOLD_ABI = "mojolearn.logistic.fold.v1"
-comptime QN_FOLD_COUNT = 5
-
-
-struct QnFoldStore(Copyable, Movable):
-    var base: Int
-    var base_rows: Int
-    var indices: Int
-
-    def __init__(out self, base: Int = -1, base_rows: Int = 0, indices: Int = -1):
-        self.base = base
-        self.base_rows = base_rows
-        self.indices = indices
-
-    def active(self) -> Bool:
-        return self.base >= 0 and self.indices >= 0
-
-
-@fieldwise_init
-struct QnFoldResult(Copyable, Movable):
-    var iterations: Int
-    var finite: Int
-    var range_error: Int
 
 
 struct QnFitRequest(Copyable, Movable):
@@ -162,15 +138,6 @@ trait QnNativeKernels:
     def multiclass() -> Bool: ...
 
 
-def qn_fold_f32_ptr(address: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
-    # The resident-fold ABI used bindings.msel_device._mdx_f32_ptr before
-    # typed dispatch. Preserve its positivity/alignment refusal and text;
-    # core.hostptr.f32_ptr alone only rejects a null pointer.
-    if address <= 0 or address % 4 != 0:
-        raise Error("pca_transform_fold: pointers must be positive and float32-aligned")
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
-
-
 def qn_native_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                     ff: Int, nf: Int, result: Int) raises:
     var addresses = 0
@@ -256,24 +223,3 @@ struct QnNativeDriver(Copyable, Movable):
         var ints: Array[Int, 1] = [count]
         var floats: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, QN_NATIVE_LOG, addresses, ints, floats)
-
-
-@fieldwise_init
-struct QnFoldDriver(Copyable, Movable):
-    var entry: NativeDescriptorCall
-
-    def fit(self, store: QnFoldStore, r: QnFitRequest, words: Int) raises -> Int:
-        var addresses: Array[Int, 5] = [r.y, r.coefficients, r.info, r.weights, words]
-        var ints: Array[Int, 12] = [store.base, store.base_rows,
-            store.indices, r.rows, r.features, r.classes, r.max_iter,
-            r.linesearch_max_iter, r.memory, Int(r.intercept), Int(r.normalized), r.loss]
-        var floats: Array[Float64, 5] = [r.l1, r.l2,
-            r.gradient_tolerance, r.change_tolerance, r.svr_epsilon]
-        return native_descriptor_call_fixed(self.entry, QN_NATIVE_FIT, addresses, ints, floats)
-
-    def query(self, operation: Int, store: QnFoldStore, r: QnQueryRequest, words: Int) raises:
-        var addresses: Array[Int, 3] = [r.coefficients, r.dst, words]
-        var ints: Array[Int, 8] = [store.base, store.base_rows,
-            store.indices, r.rows, r.features, r.targets, Int(r.intercept), Int(r.logarithm)]
-        var floats: Array[Float64, 0] = []
-        _ = native_descriptor_call_fixed(self.entry, operation, addresses, ints, floats)

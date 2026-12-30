@@ -7,7 +7,6 @@ These routines preserve the former buffer casts and public validation semantics.
 """
 from std.memory import bitcast
 from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
-from core.admitted_input import admitted_cast_f32
 from core.pinned_scalar import pk_finite as scaler_finite
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -15,15 +14,6 @@ comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 def scaler_inf(value: Float32) -> Bool:
     return (bitcast[DType.uint32](value) & UInt32(0x7fffffff)) == UInt32(0x7f800000)
-
-
-def scaler_cast(addr: Int, s0: Int, s1: Int, rows: Int, cols: Int, item: Int, kind: Int, native: Bool,
-                dest: F32P) raises:
-    """Pack an admitted native or byte-swapped matrix into C-order float32."""
-    if native:
-        _ = admitted_cast_f32(addr, s0, s1, rows, cols, item, kind, dest)
-    else:
-        _ = admitted_cast_f32[True](addr, s0, s1, rows, cols, item, kind, dest)
 
 
 def scaler_all_finite(x: F32P, size: Int) -> Bool:

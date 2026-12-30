@@ -123,7 +123,7 @@
  
  
  def host_splitmix_perm(oa: Int, count: Int, seed_lo: Int, seed_hi: Int):
-@@ -246,6 +295,11 @@
+@@ -246,3 +295,8 @@
      var lo = UInt64(seed_lo) & UInt64(0xFFFFFFFF)
      var hi = UInt64(seed_hi) & UInt64(0xFFFFFFFF)
      shuffle_perm(count, (hi << 32) | lo, I32P(unsafe_from_address=oa))
@@ -132,6 +132,3 @@
 +        var t0 = pp[0]
 +        pp[0] = pp[count - 1]
 +        pp[count - 1] = t0
- 
- 
- def host_portable_math(ia: Int, oa: Int, count: Int, w: Int):

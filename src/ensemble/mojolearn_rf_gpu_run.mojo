@@ -1,21 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE RANDOMFOREST GPU IMAGE'S FOREST ENTRY, PYTHON-FREE (lane CAPI-DEVICES, 2026-12-06): `RfGpuForest` (the
-ForestImage of core/forest_entry.mojo) and the native bodies it dispatches to, moved here VERBATIM from the binding
-(bindings/_mojolearn_rf.mojo at 5b39f1db54) so that the C library's GPU column (core/member_route_resolve.mojo, built
-by tools/ops/capi_build.sh with no bindings/ and no Python) runs the SAME forest entry as the Python GPU image.
-
-ONE BODY, TWO ENTRIES (the host image's pattern, ensemble/mojolearn_rf_host_run.mojo `rf_host_forest_entry_native`):
-  * `rf_gpu_forest_entry_native` (here): the dispatch, bare, for a caller holding no GIL and no Python (the C
-    library, a Mojo check);
-  * `rf_gpu_forest_entry_v1` (bindings/_mojolearn_rf.mojo, published by the image): the same dispatch, with the GIL
-    released around every operation whose body released it before (ensemble/forest_entry.mojo
-    `forest_gpu_entry_releases`: the fits, the DART member fit, the rows fit, the data sessions; never a predict: the door decides its GIL).
-The only change to the moved bodies: `_rf_classifier_fit`, `_rf_regressor_fit` and `_rf_regressor_fit_dart` no
-longer release the GIL around their forest build when `params.gil_free` is False (a Python-free module cannot); the
-binding's entry and its Python wrappers release around the whole call instead. Kernels, fold orders, the forest
-build and every word are unchanged: no bit moves.
+"""THE GPU COLUMN'S RANDOMFOREST ENTRY: `RfGpuForest` (the ForestImage of ensemble/forest_entry.mojo) and the native
+bodies it dispatches to, behind `rf_gpu_forest_entry_native`, which ensemble/member_route_rows_forest.mojo names.
 
 SERIAL BY NATURE at this level: one forest operation per call; the forest build and the predict are parallel inside
 (ensemble/randomforest.mojo, the device kernels).
@@ -561,7 +548,7 @@ struct RfGpuForest(ForestImage):
 
     @staticmethod
     def predict(model: List[Int], x: Int, out_addr: Int, rows: Int, cols: Int, trees: Int, outputs: Int,
-                regression: Bool, free: Bool) raises -> Int:
+                regression: Bool) raises -> Int:
         return _rf_predict_native(model, x, out_addr, rows, cols, trees, outputs, regression)
 
     @staticmethod
@@ -587,8 +574,7 @@ struct RfGpuForest(ForestImage):
         raise Error("RuntimeError: rebuild the forest host binding")
 
     @staticmethod
-    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
-                       free: Bool) raises -> Int:
+    def strict_predict(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
         raise Error("RuntimeError: rebuild the forest host binding")
 
     @staticmethod

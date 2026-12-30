@@ -984,17 +984,6 @@ def img_pass_inner(axis: Int, pi: ImgI32Ptr) -> Int:
 
 
 @always_inline
-def img_pass_count(axis: Int, pi: ImgI32Ptr) -> Int:
-    """The element count of the array a pass along `axis` writes (`img_pass_inner`'s lengths, the output length
-    on `axis`)."""
-    var rank = Int(pi[IW_RANK])
-    var n = 1
-    for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        n *= Int(pi[IW_OUT + a]) if a >= axis else Int(pi[IW_IN + a])
-    return n
-
-
-@always_inline
 def img_pass_point(src: ImgF32Ptr, bounds: ImgI32Ptr, kk: ImgF32Ptr, ksize: Int, axis: Int, pi: ImgI32Ptr,
                    kind: Int, t: Int) -> Float32:
     """Element `t` of one Pillow pass along `axis` (lengths: `img_pass_inner`). Pillow's 'F' accumulation:

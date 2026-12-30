@@ -1,16 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The astro binding's typed operations table ("mojolearn.astro.v1"), device image (lane nf-orbit, 2026-12-01).
-The operations, their addresses, integer words and Float64 scalars are astro/plan.mojo's; the public door
-(bindings/astro_door.mojo) hands two List[Int] and one List[Float64] to the table with the GIL released (the shared
-native descriptor transport, core/native_descriptor_abi.mojo; image/image_native.mojo's form). Typed Mojo only, no
-Python import. The host image's table is astro/host/native.mojo: the same operations and checks."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+"""The GPU column's astro entry `astro_native_v1` (lane nf-orbit, 2026-12-01). The operations, their addresses, integer
+words and Float64 scalars are astro/plan.mojo's; a request is the shared native descriptor's
+(core/native_descriptor_abi.mojo). The CPU column's entry is astro/host/native.mojo: the same operations and checks."""
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
-from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from astro.plan import ASTRO_MOST_FLOATS, ASTRO_NATIVE_ABI_NAME, ASTRO_OP_NUMERIC_MODE, astro_native_words
+from astro.plan import ASTRO_MOST_FLOATS, ASTRO_OP_NUMERIC_MODE, astro_native_words
 from astro.device import astro_run_device
 
 
@@ -29,16 +26,3 @@ def astro_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
     return native_descriptor_entry(astro_native_operation, "astro", ASTRO_MOST_FLOATS, op, aa, na, pp, np, ff, nf, result,
                                    context, sink)
-
-
-struct AstroNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(ASTRO_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(astro_native_v1)
-
-
-comptime ASTRO_NATIVE_TABLE = SharedSlot[AstroNativeTable, ("MojolearnAstroNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnAstroNativeTableFastV1")]

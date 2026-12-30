@@ -54,9 +54,8 @@ the first values of the distributions, which then hold n_prior + n_resamples; n_
 take SciPy's exact test (`exact` > 0: every distinct rearrangement once, n_resamples equal to it, no seed read, the
 p-value without the +1). One form each: the function entry (resample/fn_entry.mojo) is the only caller.
 """
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
-from core.shared_slot import SharedSlot
 from core.hostptr import i32_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from resample.monte_carlo_request import MonteCarloRequest
@@ -76,7 +75,6 @@ from resample.resample_store import (
 )
 from core.scope_store_slot import ScopeInput, scope_store_slot, scope_store_ref  # lane doors-device (P1)
 
-comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
 comptime RESAMPLE_NATIVE_OPERATION_COUNT = 12  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows
 
 
@@ -353,16 +351,3 @@ def resample_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
     return native_descriptor_entry(resample_native_operation, "resample", 2, op, aa, na, pp, np, ff, nf, result,
                                    context, sink)
-
-
-struct ResampleNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(RESAMPLE_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(resample_native_v1)
-
-
-comptime RESAMPLE_NATIVE_TABLE = SharedSlot[ResampleNativeTable, ("MojolearnResampleNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnResampleNativeTableFastV1")]

@@ -1,18 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The CPU column of the x_linear operations table
-(core/linear_entry_table_ext.mojo) and the native bodies the CPU binding's
-Python exports (bindings/_mojolearn_x_linear_host.mojo) share with it.
-
-The same x_linear/ source as before (`x_linear_fit_host`, the decision
-hosts, `class_prep_host`, `spearman_sign_host`); the table entry is called
-with the GIL already released by its caller.
-"""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+"""The CPU column of the x_linear entry
+(x_linear/linear_entry_table_ext.mojo has its operations and layouts)."""
 from core.host_finite_scan import host_all_finite_f32
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from x_linear.linear_entry_table_ext import (
     XL_OP_FLAGS, XL_OP_FIT, XL_OP_DECISION, XL_OP_DECISION_CODES,
     XL_OP_DECISION_ROWS, XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_SPEARMAN, XL_OP_BAYES_STD,
@@ -162,16 +154,3 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct XLinearOpsHostAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(x_linear_ops_host_v1)
-
-
-comptime _OPS_SLOT = "MojolearnXLinearOpsHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXLinearOpsHostFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime XLINEAR_OPS_HOST_API = SharedSlot[XLinearOpsHostAPI, _OPS_SLOT]

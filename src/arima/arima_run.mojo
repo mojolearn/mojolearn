@@ -2,43 +2,21 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN of ARIMA's and AutoARIMA's public operations: one call through the
 estimator's resolved operations entry (core/device_route.mojo `DeviceRoute`,
-slot `entry`) over typed addresses and words. No Python import, no Python
-object; the boundary (bindings/tsa_arima_native_door.mojo and the AutoARIMA
-doors) admits the buffers, pins their owners and releases the GIL around
-each call.
+slot `entry`) over typed addresses and words.
 
-Each function is one request of core/arima_entry_table.mojo; a request has
+Each function is one request of arima/arima_entry_table.mojo; a request has
 no independent units to split here (the kernels batch the series and the
 candidate orders themselves).
 """
 from arima.arima_entry_table import (
-    ARIMA_OP_FLAGS, ARIMA_OP_VENDOR, ARIMA_OP_MODE, ARIMA_OP_FIT, ARIMA_OP_PREDICT, ARIMA_OP_FORECAST,
+    ARIMA_OP_FIT, ARIMA_OP_PREDICT, ARIMA_OP_FORECAST,
     ARIMA_OP_IC, ARIMA_OP_RESIDENT_PREPARE, ARIMA_OP_RESIDENT_RELEASE, ARIMA_OP_RESIDENT_COUNT,
     ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_NDIFFS, ARIMA_OP_ORDER_SEARCH,
     ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_FAST_SEARCH_MODE, ARIMA_OP_ORDER_CAPS,
     ARIMA_OP_SEARCH_SWITCHES, ARIMA_HAS_FIT, ARIMA_HAS_RESIDENT, ARIMA_HAS_SEARCH, ARIMA_HAS_IC,
-    arima_ops_resolve,
 )
 from core.device_route import DeviceRoute
 from core.entry_table import entry_ref_call
-
-
-def arima_route_resolve(device: Int, family: Int, mode: Int, vendor: Int) raises -> DeviceRoute:
-    """Read the operations entry of (`family`, `mode`, `vendor`) once: the
-    compiled entry must report the vendor of the key it was published under
-    (the tier is admitted by the caller, in the door's words). `flags` holds
-    its ARIMA_HAS_* bits; `mode` and `vendor` are the entry's own answers. A
-    metadata operation at an estimator's first use; nothing to split."""
-    var route = DeviceRoute(device)
-    var ops = arima_ops_resolve(family, mode, vendor)
-    var got_vendor = entry_ref_call(ops, ARIMA_OP_VENDOR, List[Int](), List[Int](), List[Float64]())
-    if got_vendor != vendor:
-        raise Error("RuntimeError: ARIMA native vendor differs from selected execution")
-    route.mode = entry_ref_call(ops, ARIMA_OP_MODE, List[Int](), List[Int](), List[Float64]())
-    route.flags = entry_ref_call(ops, ARIMA_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
-    route.vendor = got_vendor
-    route.entry = ops
-    return route
 
 
 @always_inline

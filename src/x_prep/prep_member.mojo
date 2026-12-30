@@ -10,9 +10,8 @@ infrequent grouping); TargetEncoder (kind 12, lane pyout-w5-L6: its public
 adapter's two-call fit, the flags' note at PREP_TARGET_CATEGORIES).
 IterativeImputer is a meta-estimator (x_prep/meta_iterimp_owner.mojo).
 
-One entry, `prep_member_v2`, published by each preprocessing image beside
-the scaler member (`prep_member_publish`, bindings/_mojolearn_preprocessing.mojo
-and bindings/_mojolearn_preprocessing_host.mojo). RobustScaler runs the
+One entry, `prep_member_v2`, named by the route rows of
+metricsfn/member_route_rows_fam2f.mojo. RobustScaler runs the
 door's own x_prep programs (x_prep/robust_native_run.mojo
 `robust_fit_plan` + `robust_fit_program`, `robust_apply_plan` + `robust_apply_program`) through the typed RUN of the
 x_prep transport (bindings/x_prep_native_owner_run.mojo `xprep_execute`,
@@ -360,7 +359,7 @@ from x_prep.prep_scprep_run import (
     rowtotal_apply_stage, ScaleApply, gene_blocks_begin, col_moments_stage, scale_apply_at, scale_apply_stage,
     RegressFit, RegressApply, regress_fit_stage, regress_apply_stage,
     HvgDispersion, HvgV3Loess, HvgV3Select, hvg_dispersion_stage, hvg_v3_loess_stage, col_clipped_stage,
-    hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage, _blocks as sp_scan_blocks,
+    hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage,
     CsrSelectPlan, csr_answer_hold, csr_answer_stage,
 )
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
@@ -404,14 +403,13 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
     MEMBER_CAN_NOTICES, MEMBER_GIL_FREE, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
-    member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
+    member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
     MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT, MEMBER_SPLITS_GIVEN,
     MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT,  # lane w520-s5: MaxAbsScaler.partial_fit
 )
 from core.member_abi import MEMBER_IGNORES_Y  # lane w35-core: the y-free kinds say so (CAPABILITIES)
 from core.member_abi import MEMBER_U8, MEMBER_X_TEXTS  # lanes w938, w938a: PREP_BLOCK_TEXTS, a table's columns of texts
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # HighlyVariableGenes with no gene kept: an (n, 0) output
-from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_unlock, shared_slot_wait_lock
@@ -501,7 +499,7 @@ comptime PREP_ONEHOT_OTHER = 4
 # OrdinalEncoder `[m, the m `_missing` words]`; both `[c, then c lists [k, k grouped codes]]` (`_grouping`; c -1:
 # None, k 0: a None entry); OneHotEncoder the d `_drop_after` words (-1: None) and, inverse_transform only, d flags
 # (1: `_infrequent[j]` is not None). The state then gives only the category block, its sizes, kmax and the width.
-# The flag requires MEMBER_DST_ARENA (the caller's arena, `prep_encoder_dst_words` words): the member writes nothing
+# The flag requires MEMBER_DST_ARENA (the caller's arena, `_enc_arena_at`'s words): the member writes nothing
 # in the state (a held state is read by concurrent transforms: no notices), answers the output's word in the arena
 # as `call.value` and OneHotEncoder's / OrdinalEncoder's per-column unknown counts' word as `call.out_cols`.
 comptime PREP_ENC_WORDS_GIVEN = PREP_KBINS_WIDTHS_GIVEN
@@ -913,95 +911,8 @@ def prep_spline_dst_arena(n: Int, d: Int, knots_words: Int, features: Int, check
 
 
 # ---------------------------------------------------------------- the encoders' caller arenas (lane pyout-w5-L6)
-# The words of the arena the encode door ran each public OrdinalEncoder / OneHotEncoder program in (its `EncProg`
-# storage), so the public adapter allocates that storage and the member runs there under MEMBER_DST_ARENA and
-# copies nothing (the door took the output with `_take2`: a view of a large mapped arena, else one copy). Pure
-# arithmetic over the builders' allocations in their order (core/prep_encode_ordinal_run.mojo,
-# core/prep_encode_onehot_run.mojo, core/prep_encode_cats_run.mojo); the member checks the caller's word
-# count against the program it builds (`_enc_arena_at`) and answers the output's and the unknown counts' words, so a
-# miscount refuses and never misplaces a read. 0: past the Int32 bound (the caller hands one word; the member
-# refuses in the door's words before it reads dst). OneHotEncoder's large output (the image's output region) is
-# placed right after the host words in the same storage (the door's separate output store: the same bytes).
-def prep_enc_table_words(groups: List[List[Int]], inverse: Bool) -> Int:
-    """The words `cat_grouping_table` lays out for `groups` (its padded table, then the lengths)."""
-    var stride = 1
-    for j in range(len(groups)):  # driver-loop: over the per-column grouping lists (feature metadata)
-        var size = len(groups[j])
-        if inverse and size > 0:
-            size = cat_list_max(groups[j]) + 1
-        stride = max(stride, size)
-    return max(len(groups) * stride, 1) + max(len(groups), 1)
-
-
-def _enc_codes_words(n: Int, d: Int, block_words: Int, sizes_words: Int, from_codes: Bool) -> Int:
-    # `cat_codes_stage` (X, the block, the sizes, the codes) or `cat_held_codes_stage` (the given codes), then the
-    # d unknown counts.
-    var host = n * d
-    if not from_codes:
-        host += max(block_words, 0) + max(sizes_words, 0) + n * d
-    return host + d
-
-
-def prep_ordinal_dst_words(n: Int, d: Int, block_words: Int, sizes_words: Int, from_codes: Bool,
-    missing: List[Int], grouped: Bool, table_words: Int, use_unknown: Bool) -> Int:
-    """The arena of `ordinal_transform_stage`: the codes, the grouping table and remap, where_neg's value and
-    block, where_code's block, NaN slots and value."""
-    var host = _enc_codes_words(n, d, block_words, sizes_words, from_codes)
-    if grouped:
-        host += table_words + n * d
-    if use_unknown:
-        host += 1 + n * d
-    var any_missing = False
-    for j in range(len(missing)):  # driver-loop: checks for a NaN category slot (per-column NaN category slots)
-        any_missing = any_missing or missing[j] >= 0
-    if any_missing:
-        host += n * d + max(len(missing), 1) + 1
-    return host if host <= _INT32_BOUND else 0
-
-
-def prep_onehot_dst_words(n: Int, d: Int, block_words: Int, sizes_words: Int, from_codes: Bool, grouped: Bool,
-    table_words: Int, unknown_slots: Bool, group_count: Int, total: Int, columns: Int) -> Int:
-    """The arena of `onehot_transform_stage`: the codes, the grouping table, the unknown slots (one word per
-    grouping list, `group_count`) and remap, the block starts and drops (one per fitted column, `columns`: X's d, or
-    more for a `categories_` wider than X), then the n x `total` output (past the host words when it takes the
-    image's output region: the same count)."""
-    var host = _enc_codes_words(n, d, block_words, sizes_words, from_codes)
-    if grouped:
-        host += table_words
-        if unknown_slots:
-            host += max(group_count, 1)
-        host += n * d
-    host += max(columns, 1) + max(columns, 1)
-    host += n * total
-    return host if host <= _INT32_BOUND else 0
-
-
-def prep_ordinal_inverse_dst_words(n: Int, d: Int, block_words: Int, missing_count: Int, grouped: Bool,
-    table_words: Int, columns: Int) -> Int:
-    """The arena of `ordinal_inverse_stage`: the inverse grouping table, X, the NaN slots, the two value words, the
-    code counts (one per fitted column, `columns`: X's d, or more for a `categories_` wider than X), the codes (and
-    their remap), the gathered values and `enc_bad_rows_stages`' words."""
-    var host = table_words if grouped else 0
-    host += n * d + max(missing_count, 1) + 1 + 1 + max(columns, 1) + n * d
-    if grouped:
-        host += n * d
-    host += max(block_words, 0) + n * d
-    host += n + n + enc_sel_chunks(n)[1] + 1
-    return host if host <= _INT32_BOUND else 0
-
-
-def prep_onehot_inverse_dst_words(n: Int, d: Int, total: Int, block_words: Int, grouped: Bool,
-    table_words: Int) -> Int:
-    """The arena of `onehot_inverse_stage`: X, the block starts, widths and drops, the codes (and the inverse
-    grouping table and remap), the gathered values, the strict flags and `enc_bad_rows_stages`' words."""
-    var host = n * total + 3 * max(d, 1) + n * d
-    if grouped:
-        host += table_words + n * d
-    host += max(block_words, 0) + n * d + max(d, 1)
-    host += n + n + enc_sel_chunks(n)[1] + 1
-    return host if host <= _INT32_BOUND else 0
-
-
+# The words of the arena a caller hands a fit's program under MEMBER_DST_ARENA; the member checks the count against
+# the program it builds (`_enc_arena_at`), so a miscount refuses and never misplaces a read.
 def prep_cat_codes_fit_words(n: Int, d: Int, work_on: Bool, route_flags: Int) -> Int:
     """The arena of the C08 category fit (`cat_fit_stage` on CAT_FIT_INVERSE: the sort, the dictionary, the counts
     and the (n, d) codes the fit_transform's transform reads), as `_enc_run` sizes it; built from the stage (one
@@ -1040,47 +951,6 @@ def prep_target_fit_dst_words(request: TargetFit, work_on: Bool, route_flags: In
     if prog.host + prog.scratch_size + prog.out_words > _INT32_BOUND:
         return 0
     return _enc_arena_words(prog, route_flags) + prog.out_words
-
-
-def prep_target_dst_words(n: Int, d: Int, T: Int, block_words: Int, sizes_words: Int, enc_words: Int,
-    meta_words: Int, device_codes: Bool, route_flags: Int) -> Int:
-    """The arena of `target_transform_stage` (the encode door's `_target_transform`): X, the block, the size
-    words, the codes (device scratch when `device_codes`, else host words and their unknown counts), the fitted
-    encodings and statistics, then the n x d * T output (past the host words in the image's output region when
-    large). Pure arithmetic over the builder's allocations; 0 past the Int32 bound."""
-    var host = n * d + max(block_words, 0) + max(sizes_words, 0)
-    var scratch = 0
-    if device_codes:
-        if n * d < SCRATCH_SPAN:
-            scratch = n * d
-        else:
-            host += n * d
-    else:
-        host += n * d + d
-    host += max(enc_words, 0) + max(meta_words, 0)
-    var out = n * d * T
-    var region = out >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
-    if not region:
-        host += out
-    if host + scratch + (out if region else 0) > _INT32_BOUND:
-        return 0
-    var device_scratch = scratch > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    return host + (0 if device_scratch else scratch) + (out if region else 0)
-
-
-def prep_target_in_region(n: Int, d: Int, T: Int, route_flags: Int) -> Bool:
-    """True when TargetEncoder's transform output takes the image's output region (`target_transform_stage`'s
-    `prog.output(n * d * T, region)`): the caller then hands the door's separate n x d * T output store as `dst`
-    without MEMBER_DST_ARENA (the member runs its own host arena, as the door ran its `xprep_storage(host)` beside
-    the store), so the returned array keeps only its own words (audit A6)."""
-    return n * d * T >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
-
-
-def prep_onehot_in_region(n: Int, total: Int, route_flags: Int) -> Bool:
-    """True when OneHotEncoder's transform output takes the image's output region (`onehot_transform_stage`'s
-    `prog.output(n * total, region)`): the public adapter then hands the door's separate output store in
-    `call.weights` (PREP_ENC_WORDS_GIVEN only; audit A6), and its arena holds the host words alone."""
-    return n * total >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
 
 
 def _enc_arena_at(call: _Call, prog: EncProgram, given: Bool, estimator: String,
@@ -2277,22 +2147,6 @@ def _fit_begin(slot: _Slot, call: _Call) raises:
         member_unsupported(estimator, call[].fit_output)
 
 
-def _apply_begin(slot: _Slot, call: _Call, out_cols: Int) raises:
-    # The checks every transform shares (the stateless door's words).
-    var estimator = _name(slot)
-    if not slot[].fitted:
-        raise Error(_prep_not_fitted(estimator))
-    _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
-    var d = slot[].features
-    if call[].x.cols != d:
-        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
-                    + String(d))
-    if call[].dst.rows != _rows(call) or call[].dst.cols != out_cols:
-        raise Error("ValueError: the output buffer holds " + String(out_cols) + " values per row of X")
-
-
 def _run_layout(call: _Call, mut program: List[Int32], layout: PrepLayout,
     inputs: List[XprepRunInput]) raises -> HostZeroArena:
     """The door's `_run_layout`: scratch words placed past the host words,
@@ -3149,14 +3003,6 @@ def _spline_width(words: MutPointer[Float64, MutUntrackedOrigin], d: Int) -> Int
     # n_features_out_ from the words: the given knots' rows, else n_knots.
     var nk = Int(words[unsafe_offset=12]) if Int(words[unsafe_offset=2]) == SPL_KNOTS_GIVEN else Int(words[unsafe_offset=3])
     return spline_features(d, nk, Int(words[unsafe_offset=1]), Int(words[unsafe_offset=4]) == SPL_PERIODIC, words[unsafe_offset=7] != 0.0)
-
-
-def prep_spline_features(words: List[Float64], d: Int) -> Int:
-    """`_spline_width` over a fit plan's kind words (lane pyout-w5-L6: the public adapter sizes the fused
-    fit_transform's output from the same words the member fits with). Pure arithmetic."""
-    var width = _spline_width(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), d)
-    _ = len(words)  # the words live past the read above
-    return width
 
 
 def _spline_fit_request(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, d: Int, weighted: Bool, positive: Int,
@@ -5516,33 +5362,6 @@ def _transform_target(slot: _Slot, call: _Call) raises:
 # core/tsvd_csr_api.mojo's request block; this kind writes none back) and `call.x.rows` x `call.x.cols` the shape;
 # the three buffers are owners 1..3, as the door's `_SpX.own` recorded them. The parameter words are the caller's
 # current ones when it passes the kind's five (the door read `base` / `cofactor` per call), else the state's.
-def prep_sc_pointwise_dst_words(n: Int, d: Int, csr: Bool, nnz: Int, op: Int, has_base: Bool,
-    route_flags: Int) -> Int:
-    """The arena of the door's one-stage program (`sp_input`, the parameter word, the output; a large output past
-    the host words in the image's output region): pure arithmetic over the builder's allocations; 0 past the Int32
-    bound."""
-    var host = (n + 1 + nnz + nnz) if csr else n * d
-    if op == PREP_SC_ASINH or has_base:
-        host += 1
-    var count = nnz if csr else n * d
-    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
-    var words = host + count
-    if words > _INT32_BOUND:
-        return 0
-    _ = region  # the output takes the same words whether in the host arena or the region after it
-    return words
-
-
-def prep_sc_pointwise_in_region(n: Int, d: Int, csr: Bool, nnz: Int, route_flags: Int) -> Bool:
-    """True when the one-stage program's output takes the image's output region (`EncProgram.output`): the caller
-    then hands the door's separate output store as `dst` (no MEMBER_DST_ARENA; the member runs its own host arena,
-    as the door ran its `xprep_storage(host)` beside the store), so the returned array keeps only its own words
-    (audit A6: in one storage with the host words it kept those alive with it, and was a slice copy with R3
-    'mapped' off)."""
-    var count = nnz if csr else n * d
-    return count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
-
-
 def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
     # The door's fit: X's width (the parameter check and X's admission are the caller's UNPACK); no program.
     var estimator = _name(slot)
@@ -5607,39 +5426,6 @@ struct _ScX(Movable):
             _x_rows(call, estimator)
             self.x = SpInput(self.n, d, False, 0, -1, -1, -1, 0)
             self.count = self.n * d
-
-
-def prep_sc_rowtotal_fit_dst_words(x: SpInput, columns: Int, n_columns: Int, rule: Bool, max_fraction: Float64,
-    median: Bool, target: Float64, work_on: Bool, route_flags: Int) raises -> Int:
-    """The arena of TotalCountNormalizer's chained fit_transform program (`rowtotal_fit_transform_stage`), as
-    `_enc_run` sizes it, built from the request (one build per fit_transform, no run); 0 past the Int32 bound."""
-    var prog = EncProgram(work_on)
-    _ = rowtotal_fit_transform_stage(prog, RowTotalFit(x.copy(), columns, n_columns, rule, max_fraction, median),
-                                     target, (route_flags & PREP_ROUTE_OUT) != 0)
-    if prog.host + prog.scratch_size + prog.out_words > _INT32_BOUND:
-        return 0
-    return _enc_arena_words(prog, route_flags) + prog.out_words
-
-
-def prep_sc_rowtotal_dst_words(n: Int, d: Int, csr: Bool, nnz: Int, work_on: Bool, route_flags: Int) -> Int:
-    """The arena of `rowtotal_apply_stage` (the door's `_rowtotal_transform`): X (dense, or the CSR buffers), the
-    fitted EXCL words, the row totals (device scratch under the work change), the target word, then the output (in
-    the image's output region past the host words when large). Pure arithmetic; 0 past the Int32 bound."""
-    var host = ((n + 1 + nnz + nnz) if csr else n * d) + max(d, 0)
-    var scratch = 0
-    if work_on and n < SCRATCH_SPAN:
-        scratch = n
-    else:
-        host += max(n, 0)
-    host += 1
-    var count = nnz if csr else n * d
-    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
-    if not region:
-        host += count
-    if host + scratch + (count if region else 0) > _INT32_BOUND:
-        return 0
-    var device_scratch = scratch > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    return host + (0 if device_scratch else scratch) + (count if region else 0)
 
 
 def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
@@ -5801,7 +5587,7 @@ struct ScScalePlan(ImplicitlyCopyable, Movable):
 
 def _sc_scale_fit_stage(mut prog: EncProgram, x: SpInput, chain: Bool, zero_center: Bool, clip: Bool,
     max_value: Float64, region: Bool) raises -> ScScalePlan:
-    """The door's `_scale_fit` program on `prog`: one builder for the member's FIT and the caller's arena size."""
+    """The door's `_scale_fit` program on `prog`."""
     var d = x.d
     var blk = gene_blocks_begin(prog, x, -1, 1)
     var mo = col_moments_stage(prog, blk, SP_PRE_NONE, False)
@@ -5812,32 +5598,6 @@ def _sc_scale_fit_stage(mut prog: EncProgram, x: SpInput, chain: Bool, zero_cent
         out = scale_apply_at(prog, blk.x, blk.at, mo, sc,
                              ScaleApply(blk.x.copy(), -1, -1, zero_center, clip, max_value, region))
     return ScScalePlan(mo, sc, out)
-
-
-def prep_sc_scale_fit_dst_words(x: SpInput, zero_center: Bool, clip: Bool, max_value: Float64, work_on: Bool,
-    route_flags: Int) raises -> Int:
-    """The arena of ClippedStandardScaler's chained fit_transform program, as `_enc_run` sizes it (its host words
-    and non-device scratch; an output in the image's output region is the caller's separate store), built from the
-    same builder (one build per fit_transform, no run); 0 past the Int32 bound."""
-    var prog = EncProgram(work_on)
-    _ = _sc_scale_fit_stage(prog, x, True, zero_center, clip, max_value, (route_flags & PREP_ROUTE_OUT) != 0)
-    if prog.host + prog.scratch_size + prog.out_words > _INT32_BOUND:
-        return 0
-    return _enc_arena_words(prog, route_flags)
-
-
-def prep_sc_scale_dst_words(n: Int, d: Int, csr: Bool, nnz: Int, clip: Bool, route_flags: Int) -> Int:
-    """The arena of `scale_apply_stage` (the door's `_scale_transform`): X (dense, or the CSR buffers), the fitted
-    means and deviations, the max_value word (clip), then the output when it is not in the image's output region
-    (then the caller's separate store). Pure arithmetic over the builder's allocations; 0 past the Int32 bound."""
-    var host = ((n + 1 + nnz + nnz) if csr else n * d) + max(d, 0) + max(d, 0)
-    if clip:
-        host += 1
-    var count = nnz if csr else n * d
-    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
-    if host + count > _INT32_BOUND:
-        return 0
-    return host if region else host + count
 
 
 def _sc_scale_words(slot: _Slot, call: _Call) -> MutPointer[Float64, MutUntrackedOrigin]:
@@ -5977,41 +5737,6 @@ struct _ScCov(Movable):
             raise Error("ValueError: X has " + String(n) + " rows but the covariates have " + String(rows))
         if self.k < 1:
             raise Error("ValueError: RegressOut needs at least one covariate column")
-
-
-def prep_sc_regress_fit_dst_words(x: SpInput, k: Int, work_on: Bool, route_flags: Int) raises -> Int:
-    """The arena of RegressOut's fit_transform program (`regress_fit_stage` with the residuals), as `_enc_run` sizes
-    it (its host words and non-device scratch; residuals in the image's output region are the caller's separate
-    store), built from the same builder the FIT runs (one build per fit_transform, no run); 0 past the Int32
-    bound (the member refuses in the door's words first)."""
-    var prog = EncProgram(work_on)
-    _ = regress_fit_stage(prog, RegressFit(x.copy(), 4 if x.csr else 1, k, True, (route_flags & PREP_ROUTE_OUT) != 0))
-    if prog.host + prog.scratch_size + prog.out_words > _INT32_BOUND:
-        return 0
-    return _enc_arena_words(prog, route_flags)
-
-
-def prep_sc_regress_dst_words(n: Int, d: Int, csr: Bool, nnz: Int, k: Int, work_on: Bool, route_flags: Int) -> Int:
-    """The arena of `regress_apply_stage` (the door's `_regress_transform`): the covariates (n x k), the fitted
-    covariate means and deviations (k each), means (d) and coefficients (k x d), the standardized covariates (device
-    scratch under the work change), X (dense, or the CSR buffers), then the n x d residuals when they are not in the
-    image's output region (then the caller's separate store). Pure arithmetic over the builder's allocations; 0
-    past the Int32 bound."""
-    var host = max(n * k, 0) + max(k, 0) + max(k, 0) + max(d, 0) + max(k * d, 0)
-    var scratch = 0
-    if work_on and n * k < SCRATCH_SPAN:
-        scratch = max(n * k, 0)
-    else:
-        host += max(n * k, 0)
-    host += (n + 1 + nnz + nnz) if csr else max(n * d, 0)
-    var count = n * d
-    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
-    if not region:
-        host += max(count, 0)
-    if host + scratch + (count if region else 0) > _INT32_BOUND:
-        return 0
-    var device_scratch = scratch > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    return host + (0 if device_scratch else scratch)
 
 
 def _fit_sc_regress(slot: _Slot, call: _Call) raises:
@@ -6245,41 +5970,6 @@ struct KeepPlanCopy(ImplicitlyCopyable, Movable):
     var idx: Int
     var inv: Int
     var count: Int
-
-
-def prep_sc_hvg_dense_dst_words(n: Int, d: Int, k: Int, route_flags: Int) -> Int:
-    """The arena of `select_dense_stage` (the door's dense `_hvg_transform`): X, the k kept column numbers, then the
-    n x k output when it is not in the image's output region (then the caller's separate store). Pure arithmetic
-    over the builder's allocations; 0 past the Int32 bound."""
-    var host = max(n * d, 0) + max(k, 0)
-    var count = n * k
-    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
-    if host + count > _INT32_BOUND:
-        return 0
-    return host if region else host + count
-
-
-def prep_sc_hvg_csr_dst_words(n: Int, d: Int, nnz: Int, work_on: Bool, route_flags: Int) -> Int:
-    """The arena of `select_csr_stage` (the door's CSR `_hvg_transform`): X's three buffers, the d renumbering
-    words, the row counts and the scan's block words (device scratch under the work change), then the result's
-    indptr (n + 1), indices and data (max(nnz, 1) each). Pure arithmetic over the builder's allocations; 0 past the
-    Int32 bound."""
-    var host = (n + 1 + max(nnz, 0) + max(nnz, 0)) + max(d, 0)
-    var scratch = 0
-    if work_on and n < SCRATCH_SPAN:
-        scratch += max(n, 0)
-    else:
-        host += max(n, 0)
-    var part = sp_scan_blocks(n) + 1
-    if work_on and scratch + part < SCRATCH_SPAN:
-        scratch += part
-    else:
-        host += part
-    host += (n + 1) + max(nnz, 1) + max(nnz, 1)
-    if host + scratch > _INT32_BOUND:
-        return 0
-    var device_scratch = scratch > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    return host + (0 if device_scratch else scratch)
 
 
 def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
@@ -6538,43 +6228,6 @@ comptime _LABEL_UNSEEN = "mojolearn: y contains previously unseen labels"
 comptime _LABEL_C_UNSEEN_WORD = "ValueError: "
 
 
-def prep_label_fit_layout(kind: Int, n: Int, per: Int, present: Bool, codes: Bool, work_on: Bool,
-    route_flags: Int) raises -> Tuple[Int, Int]:
-    """(the caller's arena words, the output-region words) of the label fit program (`lab_fit_stage`), from the
-    same builder the FIT runs: one build per fit, no run."""
-    var prog = EncProgram(work_on)
-    _ = lab_fit_stage(prog, LabelWords(kind, n, n * per, 1), present, codes, (route_flags & PREP_ROUTE_OUT) != 0)
-    return (_enc_arena_words(prog, route_flags), prog.out_words)
-
-
-def prep_label_transform_layout(kind: Int, n: Int, per: Int, classes: Int, work_on: Bool,
-    route_flags: Int) raises -> Tuple[Int, Int]:
-    """(arena words, output-region words) of `lab_transform_stage` over `classes` fitted words."""
-    var prog = EncProgram(work_on)
-    _ = lab_transform_stage(prog, LabelWords(kind, n, n * per, 1), LabelCats(2, classes, classes),
-                            (route_flags & PREP_ROUTE_OUT) != 0)
-    return (_enc_arena_words(prog, route_flags), prog.out_words)
-
-
-def prep_label_inverse_layout(kind: Int, n: Int, per: Int, classes: Int, ints: Bool, work_on: Bool,
-    route_flags: Int) raises -> Int:
-    """The arena words of `lab_inverse_stage` (it has no output region)."""
-    var prog = EncProgram(work_on)
-    _ = lab_inverse_stage(prog, LabelWords(kind, n, n * per, 1), LabelCats(2, classes, classes), ints)
-    return _enc_arena_words(prog, route_flags)
-
-
-def prep_label_list_layout(n: Int, classes: Int, work_on: Bool, route_flags: Int) -> Int:
-    """The arena words of `lab_list_transform_stage_at` over n label values: the builder's allocations in its order
-    (the label words' input record of max(n, 1) words as `put_floats_at` makes it, then `lab_lookup_codes_of` and the
-    n code words), without reading any value."""
-    var prog = EncProgram(work_on)
-    var xo = prog.input(max(n, 1), -1, 0)
-    _ = lab_lookup_codes_of(prog, xo, n, LabelCats(1, classes, classes))
-    _ = prog.alloc(n)
-    return _enc_arena_words(prog, route_flags)
-
-
 def _label_run(slot: _Slot, call: _Call, mut prog: EncProgram, seconds: List[Int], state: Int) raises -> HostZeroArena:
     # One label program: in the caller's arena (MEMBER_DST_ARENA), or with an output region in the member's own arena
     # and the region in the caller's separate store `dst`.
@@ -6771,36 +6424,35 @@ def _inverse_label(slot: _Slot, call: _Call) raises:
 
 
 def _lab_bin_program(mut prog: EncProgram, form: Int, n: Int, per: Int, address: Int, kc: Int, K: Int, W: Int,
-    neg: Int, pos: Int, region: Bool, layout: Bool) raises -> Int:
+    neg: Int, pos: Int, region: Bool) raises -> Int:
     """THE ONE BODY of a LabelBinarizer transform program (kind 18 note): the door's builders in its order, owners
-    1 (the caller's buffer, or the 'U' codes) and 2 (the class words; 1 for the lookup of list values). `layout`:
-    the same program over no data (the adapter's arena size): a list's words are an input record of the same size
-    (`prep_label_list_layout`'s rule). Returns the output offset."""
+    1 (the caller's buffer, or the 'U' codes) and 2 (the class words; 1 for the lookup of list values). Returns
+    the output offset."""
     if (form & PREP_LABEL_INDICATOR) != 0:
         return lab_indicator_stage(prog, 1, n * per, neg, pos, region)
     var codes = 0
     if (form & (PREP_LABEL_TEXT | PREP_LABEL_CODES | PREP_LABEL_WORDS)) != 0:
-        codes = _lab_codes_program(prog, form, n, address, kc, layout)
+        codes = _lab_codes_program(prog, form, n, address, kc)
     else:
         codes = lab_buffer_codes(prog, LabelWords(form % PREP_LABEL_PRESENT, n, n * per, 1), LabelCats(2, kc, kc))
     return lab_binarize(prog, codes, n, K, W, neg, pos, region)
 
 
-def _lab_codes_program(mut prog: EncProgram, form: Int, n: Int, address: Int, kc: Int, layout: Bool) -> Int:
+def _lab_codes_program(mut prog: EncProgram, form: Int, n: Int, address: Int, kc: Int) -> Int:
     """The door's `lab_codes` of n labels' float codes (its `_list_codes` / `_text_codes` sources): a code buffer
     of owner 1 (TEXT, or CODES), the caller's n Float64 words read in place (CODES + WORDS: LAB_CODES_WORDS), or
     the n label values looked up among the class words of owner 1 (WORDS: LAB_CODES_LOOKUP). Returns the codes'
-    offset. `layout`: no word is read (an input record of the same size)."""
+    offset."""
     if (form & PREP_LABEL_TEXT) != 0 or ((form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0):
         return enc_input(prog, n, 1)  # LAB_CODES_BUFFER (`lab_codes`)
-    var xo = prog.input(max(n, 1), -1, 0) if layout else prog.put_floats_at(address, n)
+    var xo = prog.put_floats_at(address, n)
     if (form & PREP_LABEL_CODES) != 0:
         return xo  # LAB_CODES_WORDS (`prog.put_floats(values)`)
     return lab_lookup_codes_of(prog, xo, n, LabelCats(1, kc, kc))[0]  # LAB_CODES_LOOKUP
 
 
 def _mlb_program(mut prog: EncProgram, form: Int, m: Int, per: Int, address: Int, rows_at: Int, kc: Int, K: Int,
-    rows: Int, region: Bool, layout: Bool) raises -> Int:
+    rows: Int, region: Bool) raises -> Int:
     """THE ONE BODY of a MultiLabelBinarizer transform program (kind 18 note): ROWS = the door's
     `_mlb_transform_flat` (`lab_row_ones_stage`: the flat int64 label buffer, owner 1, among the class words,
     owner 2, with the rows + 1 int32 offsets, owner 3); SCATTER = its ragged route (`lab_scatter_ones_stage`: the
@@ -6811,17 +6463,9 @@ def _mlb_program(mut prog: EncProgram, form: Int, m: Int, per: Int, address: Int
                                   rows, 3, K, region)
     if m == 0:
         return prog.alloc(rows * max(K, 1))
-    var codes = _lab_codes_program(prog, form, m, address, kc, layout)
-    var ro = prog.input(max(m, 1), -1, 0) if layout else prog.put_floats_at(rows_at, m)
+    var codes = _lab_codes_program(prog, form, m, address, kc)
+    var ro = prog.put_floats_at(rows_at, m)
     return lab_scatter_ones_of(prog, codes, ro, m, rows, K, region)
-
-
-def prep_label_mlb_layout(form: Int, m: Int, per: Int, kc: Int, K: Int, rows: Int, work_on: Bool,
-    route_flags: Int) raises -> Tuple[Int, Int]:
-    """(the caller's arena words, the output-region words) of a MultiLabelBinarizer transform (`_mlb_program`)."""
-    var prog = EncProgram(work_on)
-    _ = _mlb_program(prog, form, m, per, 0, 0, kc, K, rows, (route_flags & PREP_ROUTE_OUT) != 0, True)
-    return (_enc_arena_words(prog, route_flags), prog.out_words)
 
 
 def _mlb_label(slot: _Slot, call: _Call) raises:
@@ -6860,18 +6504,10 @@ def _mlb_label(slot: _Slot, call: _Call) raises:
             raise Error("mojolearn: internal error (please report it): a MultiLabelBinarizer scatter takes CODES, WORDS or CODES + WORDS")
     var prog = EncProgram(slot[].words[1] != 0.0)
     var out = _mlb_program(prog, form, m, per, call[].x.data, call[].y.data, kc, K, rows,
-                           _region(call), False)
+                           _region(call))
     var arena = _label_run(slot, call, prog, seconds, state)
     call[].value = Float64(out)
     _ = arena^
-
-
-def prep_label_binarize_layout(form: Int, n: Int, per: Int, kc: Int, K: Int, W: Int, work_on: Bool,
-    route_flags: Int) raises -> Tuple[Int, Int]:
-    """(the caller's arena words, the output-region words) of a LabelBinarizer transform (`_lab_bin_program`)."""
-    var prog = EncProgram(work_on)
-    _ = _lab_bin_program(prog, form, n, per, 0, kc, K, W, 0, 1, (route_flags & PREP_ROUTE_OUT) != 0, True)
-    return (_enc_arena_words(prog, route_flags), prog.out_words)
 
 
 def _label_call_words(call: _Call, count: Int) raises -> List[Float64]:
@@ -6931,7 +6567,7 @@ def _binarize_label(slot: _Slot, call: _Call) raises:
         seconds.append(call[].x.data)
         seconds.append(Int(slot[].center.unsafe_ptr()))
         state = Int(slot)
-    var out = _lab_bin_program(prog, form, n, per, call[].x.data, kc, K, W, Int(w[2]), Int(w[3]), region, False)
+    var out = _lab_bin_program(prog, form, n, per, call[].x.data, kc, K, W, Int(w[2]), Int(w[3]), region)
     var arena = _label_run(slot, call, prog, seconds, state)
     call[].value = Float64(out)
     _ = arena^
@@ -6976,16 +6612,6 @@ def _unbinarize_label(slot: _Slot, call: _Call) raises:
     call[].value = Float64(plan.codes if (not gather and target != LAB_Y_MULTILABEL) else plan.words)
     _ = arena^
     _ = len(doubled)  # the doubled class words are read by the run above
-
-
-def prep_label_unbinarize_layout(target: Int, n: Int, W: Int, K: Int, kc: Int, gather: Bool, ints: Bool,
-    work_on: Bool, route_flags: Int) raises -> Int:
-    """The arena words of a LabelBinarizer inverse (`lab_unbinarize_stage`; no output region)."""
-    var prog = EncProgram(work_on)
-    var words = (2 * kc if K <= 1 else kc) if gather else 0
-    _ = lab_unbinarize_stage(prog, LabelUnbinarize(target, n, W, K, 0, 0.0, gather and target != LAB_Y_MULTILABEL,
-                                                   LabelCats(1 if gather else LAB_NONE, words, words), ints))
-    return _enc_arena_words(prog, route_flags)
 
 
 # ---------------------------------------------------------------- kind 18's C FORM (lane M-PREP, pass 3)
@@ -7596,7 +7222,7 @@ def _transform_label_c(slot: _Slot, call: _Call) raises:
         if m == 0:
             return
         out = _lab_bin_program(prog, PREP_LABEL_CODES, m, 1, 0, K, K, W, Int(slot[].scalars[2]),
-                               Int(slot[].scalars[3]), region, False)
+                               Int(slot[].scalars[3]), region)
         words = m * W
     else:
         var rows = _label_c_rows(call, m, est)
@@ -7611,7 +7237,7 @@ def _transform_label_c(slot: _Slot, call: _Call) raises:
         if n == 0:
             return
         out = _mlb_program(prog, PREP_LABEL_SCATTER | PREP_LABEL_CODES, m, 1, 0, Int(rows.unsafe_ptr()), K, K, n,
-                           region, False)
+                           region)
         words = n * K
         _ = len(rows)  # read in place by the builder above (`put_floats_at`)
     var kept = CsrSelectPlan(0, 0, 0)
@@ -9187,9 +8813,3 @@ def prep_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def prep_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Prep member entry. One line in the image's
-    module initialization, after its kernel tables are published."""
-    member_publish[MEMBER_FAMILY_PREP](mode, vendor, publisher, prep_member_v2)

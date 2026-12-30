@@ -300,18 +300,6 @@ def argmax_rows(
         res[unsafe_offset=i] = Int32(best)
 
 
-def argmax_rows_f32(
-    x: MutPointer[Float32, MutUntrackedOrigin], n: Int, k: Int,
-    res: MutPointer[Int32, MutUntrackedOrigin],
-):
-    for i in range(n):
-        var best = 0
-        for c in range(1, k):
-            if x[unsafe_offset=i * k + c] > x[unsafe_offset=i * k + best]:
-                best = c
-        res[unsafe_offset=i] = Int32(best)
-
-
 def scale_f64(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor_in: Float64):
     var divisor = divisor_in
     for i in range(n):
@@ -345,52 +333,6 @@ def scale_to_f32(
         dst[unsafe_offset=i] = Float32(identical_mul64(x[unsafe_offset=i], factor))
 
 
-from std.memory import bitcast
-
-#: limbs of `exact_sum_f32`: 32-bit places 0..9 cover the 277 bits a float32
-#: magnitude spans in units of 2^-149 (the smallest subnormal).
-comptime EXACT_SUM_LIMBS = 10
-
-
-def exact_sum_f32(
-    x: MutPointer[Float32, MutUntrackedOrigin], n: Int, mut limbs: List[Int64],
-) -> Bool:
-    """The EXACT sum of n float32 values as an integer count of 2^-149,
-    returned in `EXACT_SUM_LIMBS` signed 32-bit places (limb i weighs
-    2^(32 i); limbs may be negative or exceed 32 bits, the caller adds
-    `limb_i << 32 i` as exact integers). No rounding happens anywhere, so the
-    order of the adds cannot matter; the caller rounds ONCE (`_portable_math.
-    _scaled_integer(total, -149)`, the rounding `_portable_math.fsum` does).
-    Returns False, leaving the limbs partial, when an entry is NaN or
-    infinite or n exceeds 2^30 (a limb could then reach 2^63): the caller
-    takes the Python fsum, which owns those cases."""
-    limbs = List[Int64](length=EXACT_SUM_LIMBS, fill=0)
-    if n > (1 << 30):
-        return False
-    for i in range(n):
-        var bits = bitcast[DType.uint32](x[unsafe_offset=i])
-        var e = Int((bits >> 23) & 0xFF)
-        if e == 0xFF:
-            return False
-        var m = UInt64(bits & 0x7FFFFF)
-        var shift = 0
-        if e != 0:
-            m |= UInt64(1) << 23
-            shift = e - 1
-        if m == 0:
-            continue
-        var v = m << UInt64(shift % 32)
-        var k = shift // 32
-        var lo = Int64(v & 0xFFFFFFFF)
-        var hi = Int64(v >> 32)
-        if (bits >> 31) != 0:
-            lo = -lo
-            hi = -hi
-        limbs[k] += lo
-        limbs[k + 1] += hi
-    return True
-
-
 def put_f32(
     dst: MutPointer[Float32, MutUntrackedOrigin], offset: Int,
     src: MutPointer[Float32, MutUntrackedOrigin], n: Int,
@@ -398,20 +340,6 @@ def put_f32(
     """dst[offset + i] = src[i]: a copy."""
     for i in range(n):
         dst[unsafe_offset=offset + i] = src[unsafe_offset=i]
-
-
-def check_weights_f32(w: MutPointer[Float32, MutUntrackedOrigin], n: Int) -> Int:
-    """A sample-weight vector's status: 1 if an entry is not finite or is
-    negative (NaN fails both tests), 2 if none is positive, else 0. Reads
-    only; the refusals the Python loop raised, in one native pass."""
-    var any_pos = False
-    for i in range(n):
-        var v = w[unsafe_offset=i]
-        if not (v >= Float32(0) and v <= Float32(3.4028234663852886e38)):
-            return 1
-        if v > Float32(0):
-            any_pos = True
-    return 0 if any_pos else 2
 
 
 # TOMBSTONE (lane untangle-loads-2, 2026-12-02): `mul_f32` moved unchanged to core/label_weights_kernels.mojo
@@ -810,16 +738,6 @@ def leaf_newton_rows(
             raise Error("x_trees leaf_newton_rows: node out of range")
     var p = leaf_sums(nodes, rows, m, g, h, n_nodes)
     _newton_values_rec(p, n_nodes, reg_lambda, l1, max_delta_step, values)
-
-
-def tree_score_add(
-    nodes: MutPointer[Int32, MutUntrackedOrigin], values: MutPointer[Float32, MutUntrackedOrigin],
-    n: Int, weight: Float64, acc: MutPointer[Float64, MutUntrackedOrigin],
-):
-    """acc[i] += weight * values[nodes[i]], the product pinned."""
-    for i in range(n):
-        acc[unsafe_offset=i] = acc[unsafe_offset=i] + identical_mul64(
-            weight, Float64(values[unsafe_offset=Int(nodes[unsafe_offset=i])]))
 
 
 def uniform(res: MutPointer[Float64, MutUntrackedOrigin], n: Int, seed: Int, stream: Int):
@@ -1423,14 +1341,6 @@ def indicator_codes(
             out_f[unsafe_offset=r] = 1.0 if hit else 0.0
 
 
-def column_f64(
-    src: MutPointer[Float64, MutUntrackedOrigin], n: Int, c: Int, j: Int, dst: MutPointer[Float64, MutUntrackedOrigin],
-):
-    """dst[r] = src[r, j] of a row-major (n, c) block (a copy)."""
-    for r in range(n):
-        dst[unsafe_offset=r] = src[unsafe_offset=r * c + j]
-
-
 def stack_w64(cols: List[Int], n: Int, dst: MutPointer[UInt64, MutUntrackedOrigin]):
     """dst (n x m, row-major 8-byte words) with column j = the n words at
     address cols[j] (lane apple-fast-py2mojo-trees: MultiOutputClassifier's
@@ -1620,35 +1530,6 @@ def margin2(
             var h = d / 2
             dst_f[unsafe_offset=2 * i] = -h
             dst_f[unsafe_offset=2 * i + 1] = h
-
-
-def normalized_weights(
-    w: MutPointer[Float32, MutUntrackedOrigin], n: Int, res: MutPointer[Float64, MutUntrackedOrigin],
-) -> Int:
-    """AdaBoost's initial weights: res[i] = float64(w[i]) / total, the total
-    in xtrees/fold_order.mojo's fixed order (CHUNK partials from +0.0 in row
-    order, then the pairwise TREE; it was one sequential chain). Returns 0;
-    1 when an entry is not finite or is negative; 2 when the total is not
-    positive (res untouched)."""
-    if n <= 0:
-        return 2
-    var m = fold_chunks(n)
-    var p = List[Float64](length=m, fill=0.0)
-    for c in range(m):
-        var run: Float64 = 0.0
-        for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, n)):
-            var v = Float64(w[unsafe_offset=i])
-            if not (v >= 0 and v <= 1.7976931348623157e308):
-                return 1
-            run = run + v
-        p[c] = run
-    fold_tree_host(p, m, 1)
-    var total = p[0]
-    if not (total > 0):
-        return 2
-    for i in range(n):
-        res[unsafe_offset=i] = Float64(w[unsafe_offset=i]) / total
-    return 0
 
 
 def iota_i32(res: MutPointer[Int32, MutUntrackedOrigin], n: Int):

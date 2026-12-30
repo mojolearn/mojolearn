@@ -82,7 +82,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 # lane w19-core: THE STATE WALK read back (`_import`) through the walk's common part
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_DTYPE_MASK
@@ -93,7 +93,6 @@ from core.member_notice_code_gee_projection import MEMBER_NOTICE_GEE_PROJECTION 
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY  # lane w833
 from core.member_convert import member_convert
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
-from core.member_families import MEMBER_FAMILY_MIXEDMODELS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -2123,11 +2122,3 @@ def mixedmodels_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def mixedmodels_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's MixedModels member entry (one line in an image's module initialization, after its table:
-    the Python images take it in the Python pass; the C library's route row names the entry at compile time)."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_MIXEDMODELS](mode, vendor, publisher, mixedmodels_member_v2)

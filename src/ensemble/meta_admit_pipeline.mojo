@@ -365,16 +365,3 @@ def meta_label_texts_refused(labels: MemberLabels) raises:
         var first = labels.text_item(0)
         raise Error("ValueError: could not convert string to float: '"
             + String(StringSlice(unsafe_from_utf8=Span(first))) + "'")
-
-
-def meta_pipe_final_index(plan: MemberPlan, nested: List[MetaNested]) -> Int:
-    """The position in `nested` of the clone whose class role a Pipeline's record takes (scikit-learn's
-    `_estimator_type`, its last step's): the last clone (the final step's, or with a passthrough final the last
-    fitted step's, a transformer by `_validate_steps`); -1 for a plan that is no Pipeline or holds no clone (the
-    schema's role, transformer, stays). Two compares."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) < 1:
-        return -1
-    var kind = Int(plan.params[0])
-    if (kind != META_PIPE_CLASSIFIER and kind != META_PIPE_REGRESSOR) or len(nested) == 0:
-        return -1
-    return len(nested) - 1

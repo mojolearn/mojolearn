@@ -1,15 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The pharmacometrics binding's typed operations table ("mojolearn.pmx.v1"), device image: the word layout of
-pmx/native_words.mojo, the runs of pmx/device.mojo. The public door (bindings/linalg_ops_pmx_door.mojo) calls it
-with the GIL released. Typed Mojo only, no Python import; this file reads no experiment define."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+"""The GPU column's pharmacometrics entry: the word layout of pmx/native_words.mojo, the runs of pmx/device.mojo. This
+file reads no experiment define."""
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from pmx.native_words import (
-    PMX_NATIVE_ABI_NAME, PMX_NATIVE_MAX_FLOATS, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,
+    PMX_NATIVE_MAX_FLOATS, PMX_OP_STRATA, PMX_OP_VPC, PMX_OP_NPDE,
     PMX_OP_NUMERIC_MODE, pmx_counts, pmx_vpc_request,
 )
 from pmx.device import pmx_strata_device, pmx_vpc_device, pmx_npde_device
@@ -63,16 +61,3 @@ def _pmx_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct PmxNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PMX_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(pmx_native_v1)
-
-
-comptime PMX_NATIVE_TABLE = SharedSlot[PmxNativeTable, ("MojolearnPmxNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnPmxNativeTableFastV1")]

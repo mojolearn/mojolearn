@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The CPU host binding's Harmony table (`harmony_native_api_v1`, lane sc-stats-1): the fit on HostOps."""
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from x_cluster.harmony_api import HARMONY_ABI, HARMONY_MODE
+from x_cluster.harmony_api import HARMONY_MODE
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.host.host_ops import HostOps
 from x_cluster.harmony_dispatch import harmony_check, harmony_answer, harmony_run
@@ -25,17 +24,3 @@ def harmony_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct HarmonyHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(HARMONY_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(harmony_host_v1)
-
-
-comptime HARMONY_HOST_API = SharedSlot[HarmonyHostAPI,
-    ("MojolearnHarmonyHostIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnHarmonyHostFastV1")]

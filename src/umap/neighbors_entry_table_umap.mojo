@@ -1,25 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The UMAP operations table (lane calltable-cn-umap, 2026-11-11): the UMAP
-entries of the metrics binding `_mojolearn_metrics` (device,
-umap/ops_entry_device.mojo) and of its CPU column `_mojolearn_metrics_host`
-(umap/ops_entry_host.mojo) as one `NativeDescriptorCall` per image,
-dispatching on its operation id. UMAP's owner
-(bindings/mani_umap_native.mojo) calls it with plain values instead of the
-bindings' Python `umap_fit_transform` / `umap_fit_transform_ex` /
-`umap_transform` exports, and compares the key's mode with the requested
-mode instead of calling `umap_numeric_mode`.
-
-Modeled on core/neighbors_entry_table.mojo: the same core/entry_table.mojo
-publication and lookup, separate slot names per tier and vendor, and its
-key struct and vendor words (0 cpu, 1 metal, 2 cuda, 3 hip). An image
-records its key as module attribute `umap_native_key = (mode, vendor)` when
-it publishes; the owner reads that attribute at UNPACK. Publication and
-lookup are metadata operations with no independent numerical work to split.
+"""The UMAP entry's operations, request layouts and typed calls: one
+`NativeDescriptorCall` per column (umap/ops_entry_device.mojo,
+umap/ops_entry_host.mojo), dispatching on its operation id; the manifold
+route rows (decomposition/member_route_rows_fam2e.mojo) name it.
 
 Request layouts (a: addresses, p: Int words, f: Float64 words). Every float
-word is rounded to Float32 by the entry, the same `Float32(Float64(py=...))`
-rounding the Python exports apply, so the bits are unchanged.
+word is rounded to Float32 by the entry.
   UMAP_OP_FIT        a [x, embedding]
                      p [n, d, n_neighbors, n_components, n_epochs, seed (, negative_sample_rate)]
                      f [min_dist, spread, set_op_mix_ratio, local_connectivity (, learning_rate,
@@ -109,12 +96,9 @@ training.tobytes()`) on the device and answers the fitted embedding when it hold
 word in words.
 """
 from std.memory import bitcast
-from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from neighbors.neighbors_entry_table import NeighborsEntryKey
 
-comptime UMAP_OPS_ABI = "mojolearn.umap.ops.v1"
 comptime UMAP_OP_FIT = 0
 comptime UMAP_OP_FIT_EX = 1
 comptime UMAP_OP_TRANSFORM = 2
@@ -218,54 +202,6 @@ def umap_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     if (na > 0 and not aa) or (np > 0 and not pp) or (nf > 0 and not ff) or na < 0 or np < 0 or nf < 0:
         raise Error("umap ops: null or invalid request span")
     umap_ops_check_layout(operation, na, np, nf)
-
-
-def umap_ops_publish(key: NeighborsEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
-    var schemas: List[String] = [String(UMAP_OPS_ABI)]
-    var operations: List[Int] = [UMAP_OPERATION_COUNT]
-    var entries: List[NativeDescriptorCall] = [entry]
-    if key.mode == 1 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesUmapOpsIdenticalCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesUmapOpsFastCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesUmapOpsIdenticalMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesUmapOpsFastMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesUmapOpsIdenticalCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesUmapOpsFastCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesUmapOpsIdenticalHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesUmapOpsFastHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    else:
-        raise Error("native umap ops: unsupported execution key")
-    _ = schemas
-    _ = operations
-    _ = entries
-
-
-def umap_ops_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
-    var schema = String(UMAP_OPS_ABI)
-    if key.mode == 1 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesUmapOpsIdenticalCPUV1"](key.mode, key.vendor, 0, schema, UMAP_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesUmapOpsFastCPUV1"](key.mode, key.vendor, 0, schema, UMAP_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesUmapOpsIdenticalMetalV1"](key.mode, key.vendor, 0, schema, UMAP_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesUmapOpsFastMetalV1"](key.mode, key.vendor, 0, schema, UMAP_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesUmapOpsIdenticalCUDAV1"](key.mode, key.vendor, 0, schema, UMAP_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesUmapOpsFastCUDAV1"](key.mode, key.vendor, 0, schema, UMAP_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesUmapOpsIdenticalHIPV1"](key.mode, key.vendor, 0, schema, UMAP_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesUmapOpsFastHIPV1"](key.mode, key.vendor, 0, schema, UMAP_OPERATION_COUNT)
-    raise Error("native umap ops: unsupported execution key")
 
 
 # ---------------------------------------------------------------- typed calls

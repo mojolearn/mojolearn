@@ -1,15 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The dispatch and publication of a gbdt image's native entry (lane
-calltable-gbdt-forest-dart, 2026-11-11; ABI in gbdt/fit_request.mojo, table
-in core/gbdt_entry_table.mojo).
+"""The dispatch of a gbdt image's native entry (lane calltable-gbdt-forest-dart, 2026-11-11; ABI in
+gbdt/fit_request.mojo).
 
-Both gbdt bindings define a `GbdtImage` (their fit, row-major capability and
-model dimension, which differ between the GPU and the host binding) and an
-`abi("C")` entry that calls `gbdt_entry_dispatch` with it, then publish that
-entry at module init with `gbdt_entry_publish`. No Python object crosses.
-Publication is a small metadata operation with no independent numerical
-work to split.
+The GPU and the CPU column each define a `GbdtImage` (their fit, row-major capability and model dimension, which
+differ) and an `abi("C")` entry that calls `gbdt_entry_dispatch` with it; the route rows
+(gbdt/member_route_rows_p3gbdt.mojo) name that entry.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from std.memory import bitcast
@@ -18,15 +14,12 @@ from gbdt.gb_oob_host import gb_oob_curve_host  # (lane w520-s4a) XG_GB_OOB, the
 from gbdt.start_link_host import gb_start_link_host  # (lane w1072) XG_START_LINK, the host column
 from gbdt.start_link_device import gb_start_link_device  # (lane w1072) XG_START_LINK, a GPU image
 from gbdt.weight_sum_device import gb_weight_sum_device  # (audit w1090da) XG_WEIGHT_SUM, a GPU image
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.entry_table import entry_op_plain, entry_op_gil_free
+from core.native_descriptor_abi import NativeDescriptorError
+from core.entry_table import entry_op_plain
 from core.native_descriptor_call import native_descriptor_report
 from core.device_work_lock import DeviceWorkHold, device_work_entry
-from core.shared_slot import SharedSlot
-from xtrees.trees_entry_table import TreesEntryKey
-from gbdt.gbdt_entry_table import gbdt_table_publish, gbdt_vendor_word
 from gbdt.fit_request import (
-    GbdtFitArgs, GbdtFitOutcome, GBDT_ENTRY_ABI, XG_OP_COUNT, XG_CAPS, XG_NUMERIC_MODE, XG_FIT, XG_FIT_ROWMAJOR,
+    GbdtFitArgs, GbdtFitOutcome, XG_OP_COUNT, XG_CAPS, XG_NUMERIC_MODE, XG_FIT, XG_FIT_ROWMAJOR,
     XG_OUTCOME_SIZES, XG_OUTCOME_COPY, XG_OUTCOME_FREE, XG_MODEL_DIM, XG_CAP_ROW_MAJOR, gbdt_outcome_box,
     gbdt_outcome_sizes, gbdt_outcome_copy, gbdt_outcome_free, gbdt_string_at,
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
@@ -50,10 +43,7 @@ trait GbdtImage:
         ...
 
     # The predict operations (lane dw-trees-boost, 2026-11-21). Addresses are
-    # the caller's buffers as plain words. No method touches the GIL (lane
-    # fx-gil, 2026-11-21): the image's entry releases it around the whole
-    # operation for a caller that holds it (`gbdt_entry_releases`), and a
-    # member's worker, which holds none, runs the same methods.
+    # the caller's buffers as plain words.
     @staticmethod
     def predict(text: String, x: Int, n_rows: Int, dst: Int) raises -> Int:
         ...
@@ -307,21 +297,6 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
     raise Error("gbdt entry: unknown operation " + String(op))
 
 
-def gbdt_entry_releases(operation: Int) -> Bool:
-    """True for the operations an image's entry releases the GIL around when
-    its caller holds it (the fits, the predicts and transforms, the resident
-    prepare and predict): the ones that launch kernels or walk rows. The
-    capability, tier, model-dimension and outcome reads are a few words and
-    keep the GIL. False for an operation carrying `ENTRY_OP_GIL_FREE`: that
-    caller holds no GIL to release."""
-    if entry_op_gil_free(operation):
-        return False
-    return ((operation >= XG_PREDICT and operation <= XG_RESIDENT_PREDICT) or operation == XG_ORDERED_FIT
-            or operation == XG_FEATURE_FREQ_FIT or operation == XG_FIT or operation == XG_FIT_ROWMAJOR
-            or operation == XG_IMPORTANCES or operation == XG_SLOT_CATEGORY_FIT or operation == XG_GB_OOB
-            or operation == XG_START_LINK or operation == XG_RESIDENT_OOB or operation == XG_WEIGHT_SUM)
-
-
 def gbdt_entry_dispatch[I: GbdtImage](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     """The body of a gbdt image's `abi("C")` entry: span admission, the
@@ -347,28 +322,3 @@ def gbdt_entry_dispatch[I: GbdtImage](operation: Int, aa: Int, na: Int, pp: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct GbdtEntryOwner(Defaultable, Movable):
-    """An image-lifetime publisher word."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-def gbdt_entry_publish[owner_name: StaticString](vendor: StaticString, entry: NativeDescriptorCall) raises:
-    """Publish an image's gbdt entry under (its tier, the vendor word of the
-    string it exports as `gbdt_vendor`). A build with no vendor word
-    ("none") publishes nothing; its callers refuse with the table's
-    "provider is not published"."""
-    var word = gbdt_vendor_word(vendor)
-    if word < 0:
-        return
-    comptime OWNER = SharedSlot[GbdtEntryOwner, owner_name]
-    var owner = OWNER.get_or_create_ptr()
-    var key = TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), word)
-    var entries = List[NativeDescriptorCall]()
-    entries.append(entry)
-    gbdt_table_publish(key, Int(owner), [String(GBDT_ENTRY_ABI)], [XG_OP_COUNT], entries)

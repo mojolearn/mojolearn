@@ -3,11 +3,10 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The GPU binding's drug-development table (`pharmadev_native_api_v1`, pharmadev/pharmadev_api.mojo; lane
 nf-pharmadev): one launch per operation on pharmadev/pharmadev_device_run.mojo."""
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from pharmadev.pharmadev_api import PD_ABI, PD_MODE, PD_NCA, PD_DRC, PD_PBPK, PD_BE
+from pharmadev.pharmadev_api import PD_MODE, PD_NCA, PD_DRC, PD_PBPK, PD_BE
 from pharmadev.pharmadev_dispatch import pd_check, pd_answer, pd_first_failure
 from pharmadev.pharmadev_device_run import pd_nca_device, pd_drc_device, pd_pbpk_device, pd_be_device
 from pharmadev.pharmadev_api import PD_TANGENT  # lane w1116
@@ -70,17 +69,3 @@ def _pharmadev_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct PharmadevDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PD_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(pharmadev_device_v1)
-
-
-comptime PHARMADEV_DEVICE_API = SharedSlot[PharmadevDeviceAPI,
-    ("MojolearnPharmadevDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnPharmadevDeviceFastV1")]

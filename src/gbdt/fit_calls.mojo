@@ -1,34 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed native calls of a gbdt image's entry (lane calltable-gbdt-forest-dart,
-2026-11-11; ABI gbdt/fit_request.mojo, table core/gbdt_entry_table.mojo).
-No Python: the caller passes plain values and keeps its buffers alive until
-the call returns. The caller resolves the table once per fit (`xg_ref`; a
-missing or mismatched publication refuses there with the table's error)
-and every call is one indirect call through the `EntryRef` (lane
-entry-table-zero-alloc); a refusal of the fit comes back in the words the
-fit raised.
+2026-11-11; ABI gbdt/fit_request.mojo). The caller passes plain values and
+keeps its buffers alive until the call returns. The entry is the one the
+route names, and every call is one indirect call through the `EntryRef`
+(lane entry-table-zero-alloc); a refusal of the fit comes back in the words
+the fit raised.
 """
-from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_word
-from xtrees.trees_entry_table import TreesEntryKey
-from gbdt.gbdt_entry_table import gbdt_table_entry
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_op
 from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 from core.category_map import CATEGORY_MAX_VALUES
 from gbdt.fit_request import (
-    GbdtFitArgs, GbdtFitOutcome, GBDT_ENTRY_ABI, XG_OP_COUNT, XG_CAPS, XG_NUMERIC_MODE, XG_FIT, XG_FIT_ROWMAJOR,
+    GbdtFitArgs, GbdtFitOutcome, XG_CAPS, XG_NUMERIC_MODE, XG_FIT, XG_FIT_ROWMAJOR,
     XG_OUTCOME_SIZES, XG_OUTCOME_COPY, XG_OUTCOME_FREE, XG_MODEL_DIM, XG_CAP_ROW_MAJOR, gbdt_string_at,
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
     XG_CAP_RESIDENT, XG_ORDERED_FIT, XG_FEATURE_FREQ_FIT, XG_IMPORTANCES, XG_OUTCOME_WORDS, XG_CAP_SLOT_X,
     XG_CAP_FIT_SLOT_X, XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB, XG_START_LINK, XG_RESIDENT_OOB,
     XG_WEIGHT_SUM,
 )
-
-
-def xg_ref(key: TreesEntryKey) raises -> EntryRef:
-    """The gbdt entry of the image the key names, resolved once."""
-    return EntryRef(gbdt_table_entry(key, 0, String(GBDT_ENTRY_ABI), XG_OP_COUNT),
-                    entry_ref_word(key.mode, key.vendor, XG_OP_COUNT))
 
 
 def _none_f() -> List[Float64]:

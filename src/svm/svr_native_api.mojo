@@ -5,7 +5,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime SVR_NATIVE_ABI = "mojolearn.svr.native.v1"
 comptime SVR_NATIVE_FIT = 0
 comptime SVR_NATIVE_PREDICT = 1
 comptime SVR_NATIVE_RESIDENT = 2

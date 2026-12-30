@@ -7,6 +7,5 @@
                        fit request, survx/aj.mojo / finegray.mojo / aft.mojo; survx/survx_device.mojo
                        `survx_run_device`)"""
 
-comptime SURVX_NATIVE_ABI = "mojolearn.survx.v1"
 comptime SURVX_NATIVE_COUNT = 1
 comptime SURVX_OP_DEVICE_RUN = 0

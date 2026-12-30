@@ -5,7 +5,7 @@ import (tools/python_free_dirs.sh); moved unchanged (lane rs-decomposition,
 2026-11-12). Lane typed-core-L1 wave 2 (2026-12-04): every route, threshold and value-dependent refusal the door
 (bindings/tsvd_native_door.mojo), the member boundary (providers/python/member_decomposition_boundary_door.mojo) and the
 member (core/decomposition_member.mojo `_fit_tsvd`) wrote, once, on typed words."""
-from x_decomp.tsvd_native_api import TSVD_GRAM, TSVD_FUSED, TSVD_CAP_RESIDENT
+from x_decomp.tsvd_native_api import TSVD_GRAM, TSVD_FUSED
 
 #: x_decomp/tsqr_core.mojo TS_MAX_N (`_linalg_impl._TS_MAX_N`): the widest X the TSQR takes (a kernel width limit)
 comptime TSVD_TS_MAX_N = 512
@@ -36,13 +36,6 @@ def tsvd_component_count(given: Bool, requested: Int, rows: Int, cols: Int) rais
     return value
 
 
-def tsvd_normalizer_check(name: String) raises:
-    """power_iteration_normalizer's admitted words ('' for a non-str value, which no word matches); the randomized
-    fit and the CSR fit each wrote this refusal (lane typed-core-L1)."""
-    if name != "auto" and name != "QR" and name != "LU" and name != "none":
-        raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
-
-
 def tsvd_algorithm_code(name: String) -> Int:
     """The algorithm word's code; -1 refuses (the door words the refusal with the value's repr)."""
     if name == "randomized":
@@ -54,13 +47,6 @@ def tsvd_algorithm_code(name: String) -> Int:
     if name == "arpack":
         return TSVD_ALGO_ARPACK
     return -1
-
-
-def tsvd_fold_route(fold: Bool, has_fold_entry: Bool, host: Bool, mode: Int, on_cpu: Bool, algorithm: Int) -> Bool:
-    """The resident fold route: an identical exact fit of a device-resident fold (not the host class, not a
-    `device="cpu"` estimator, not randomized: the TSQR route is `fast` only, the randomized driver uploads X)."""
-    return (fold and has_fold_entry and not host and mode == 1 and not on_cpu
-            and algorithm != TSVD_ALGO_RANDOMIZED and algorithm != TSVD_ALGO_ARPACK)
 
 
 def tsvd_csr_fit_route(is_csr: Bool, algorithm: Int, host: Bool) -> Bool:
@@ -98,20 +84,3 @@ def tsvd_check_features(fitted: Int, cols: Int) raises:
     """transform: X's width against n_features_in_ (dense and CSR projections)."""
     if cols != fitted:
         raise Error("mojolearn TruncatedSVD feature count differs from fit")
-
-
-def tsvd_check_components(fitted: Int, cols: Int) raises:
-    """inverse_transform: Z's width against n_components_."""
-    if cols != fitted:
-        raise Error("mojolearn TruncatedSVD component count differs from fit")
-
-
-def tsvd_check_stored_shape(fitted_nc: Int, cols: Int, stored_rows: Int, stored_cols: Int) raises:
-    """The CSR projection: components_ must still be n_components_ x n_features_in_."""
-    if stored_rows != fitted_nc or stored_cols != cols:
-        raise Error("mojolearn TruncatedSVD components_ shape differs from fit")
-
-
-def tsvd_resident_capable(caps: Int) -> Bool:
-    """The transform's resident route: the entry keeps components under a lease (TSVD_CAP_RESIDENT)."""
-    return (caps & TSVD_CAP_RESIDENT) != 0

@@ -10,7 +10,7 @@ changes, the same refusal text and order). The shared admission helpers of bindi
 `_check_dim`, `_positive`, `_out_shape`) belong to the optimize family and are called by the door as before.
 """
 from portfolio.words import (
-    PM_MIN_VARIANCE, PI_STATUS, PI_ITER, PI_RETURN, PI_VARIANCE, PI_VOLATILITY, PI_SHARPE, PI_LEN, PS_SOLVED,
+    PI_STATUS, PI_ITER, PI_RETURN, PI_VARIANCE, PI_VOLATILITY, PI_SHARPE, PI_LEN, PS_SOLVED,
     PS_MAX_ITER, PS_PRIMAL_INFEASIBLE, PS_DUAL_INFEASIBLE, PS_NON_CONVEX, PS_DEGENERATE, PS_INVALID,
 )
 
@@ -44,12 +44,6 @@ def pf_check_tolerances(eps_abs: Float64, eps_rel: Float64, where: String) raise
 
 
 @always_inline
-def pf_needs_mu(method: Int) -> Bool:
-    """Every quadratic program but the minimum variance one reads the expected returns."""
-    return method != PM_MIN_VARIANCE
-
-
-@always_inline
 def pf_vec_stride(n: Int, batched: Bool) -> Int:
     """The stride of an n-word input: n for a batched one, 0 for one shared by the batch."""
     return n if batched else 0
@@ -58,12 +52,6 @@ def pf_vec_stride(n: Int, batched: Bool) -> Int:
 @always_inline
 def pf_cov_stride(n: Int, batched: Bool) -> Int:
     return n * n if batched else 0
-
-
-@always_inline
-def pf_f32(x: Float64) -> Float32:
-    """The named conversion of a real setting to the family's float32 word."""
-    return Float32(x)
 
 
 def pf_fill(address: Int, n: Int, value: Float32):

@@ -133,7 +133,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
@@ -144,7 +144,6 @@ from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
 from core.member_handed_dst import MemberHandedDst
-from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
 from core.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFORM
 from umap.curve import fit_umap_curve
@@ -2408,11 +2407,3 @@ def manifold_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def manifold_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's UMAP member entry. One line in each metrics
-    image's module initialization, after its UMAP operations table."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_MANIFOLD](mode, vendor, publisher, manifold_member_v2)

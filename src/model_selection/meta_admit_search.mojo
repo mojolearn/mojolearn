@@ -289,8 +289,7 @@ from core.device_route import DeviceRoute
 from core.member_device_io import member_handoff_home, member_is_handoff, member_words_view
 from core.member_handed_y import handed_labels
 from model_selection.msel_search_run import SEARCH_REFUSED_WORDS, msel_candidate_mask
-# the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
-# `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
+# the public r2 kernel: the CPU column's for a host candidate, this column's otherwise
 # the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device
 

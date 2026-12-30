@@ -6,6 +6,5 @@
   CONFORMAL_OP_DEVICE_RUN  a [request words address]  p [word count]  -> 0  (conformal/request.mojo words,
                            conformal/device.mojo `run_device`)"""
 
-comptime CONFORMAL_NATIVE_ABI = "mojolearn.conformal.v1"
 comptime CONFORMAL_NATIVE_COUNT = 1
 comptime CONFORMAL_OP_DEVICE_RUN = 0

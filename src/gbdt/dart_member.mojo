@@ -3,9 +3,8 @@
 """DARTClassifier and DARTRegressor as MEMBERS (core/member_abi.mojo), family
 17 (`MEMBER_FAMILY_DART`).
 
-One entry, `dart_member_v2`, published by the x_trees images (the GPU
-`_mojolearn_x_trees` and the host `_mojolearn_x_trees_host`, beside their DART
-entry: `dart_member_publish_image`). It runs the estimator's EXISTING typed
+One entry, `dart_member_v2`, named by the member route rows of both columns.
+It runs the estimator's EXISTING typed
 DART RUN (bindings/trees_dart_rounds_run.mojo): `dart_starts` (the class
 starts), `dart_round_plan`, `dart_rounds_run` (the whole round loop: the
 x_trees DART session, the rf image's one-tree member fits), and the native
@@ -15,11 +14,10 @@ XD_CAP_RESIDENT), then the same glue steps (positive codes, transpose,
 argmax, stack, softmax). No kernel is touched. Kind 0 is the classifier,
 kind 1 the regressor.
 
-Route slots: `route.entry` the x_trees DART entry (xd_ref), `route.second`
-its glue entry (xt_ref), `route.third` the rf image's forest entry the
-members fit in; `route.mode` / `route.vendor` the x_trees image's key.
-The member reads no table: every entry comes from the route (a door resolves
-them from the tables; the C route names them directly), and the fit hands
+Route slots: `route.entry` the x_trees DART entry, `route.second`
+its glue entry, `route.third` the forest entry the
+members fit in; `route.mode` / `route.vendor` the column's key.
+The member reads no table: every entry comes from the route, and the fit hands
 `route.second` to the round loop (lane cfix-c).
 
 MEMBER_OP_NEW parameters (Float64 words; "int" words travel as the Float64
@@ -75,7 +73,6 @@ code cast and the accuracy count split rows over the host workers.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_fit_request import ForestFitArgs
 from ensemble.forest_config_run import ForestConfig, forest_request
@@ -104,7 +101,7 @@ from core.member_abi import (
     MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_HOME_DEVICE,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
 from core.member_handed_dst import MemberHandedDst
@@ -119,7 +116,6 @@ from core.member_device_io import (
 from core.admitted_refusals import admitted_entry_nonfinite
 from core.host_finite_scan import host_all_finite_f32
 from core.member_admit_words import member_value_error_finite
-from core.member_families import MEMBER_FAMILY_DART
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -1188,18 +1184,3 @@ def dart_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def dart_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's Dart member entry."""
-    member_publish[MEMBER_FAMILY_DART](mode, vendor, publisher, dart_member_v2)
-
-
-def dart_member_publish_image(vendor_word: Int) raises:
-    """The one publication line of an x_trees image's module initialization,
-    after its DART entry: the image's tier and the vendor word of its glue
-    table key (`x_trees_glue_vendor`; -1 publishes nothing, as the DART
-    entry)."""
-    if vendor_word < 0:
-        return
-    dart_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, _STORE.store_address())

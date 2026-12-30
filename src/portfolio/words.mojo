@@ -38,8 +38,6 @@ comptime PF_OPERATIONS = 4
 #: a literal under the ABI name's prefix).
 comptime PORTFOLIO_NATIVE_OPERATION_COUNT = 4
 
-comptime PORTFOLIO_NATIVE_ABI_NAME = "mojolearn.portfolio.v1"
-
 #: The most Float64 scalars one operation carries.
 comptime PORTFOLIO_NATIVE_MAX_FLOATS = 8
 

@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The CPU reference image's column of the ARIMA operations table
-(core/arima_entry_table.mojo, family ARIMA_TABLE_ARIMA): the entry
-`_mojolearn_arima_host` publishes. The fit is `arima/host/`'s restatement
+"""The CPU column of the ARIMA operations entry (arima/arima_entry_table.mojo
+has its operations and layouts). The fit is `arima/host/`'s restatement
 (`arima_host_fit_into`); prediction and forecast are
-the shared host bodies. One request is one fit or one prediction; it has no
+arima/arima_ops_host_inference.mojo's. One request is one fit or one prediction; it has no
 independent units to split here.
 """
 from arima.arima_ops_host_inference import arima_ops_host_absent, arima_ops_host_inference
@@ -12,12 +11,11 @@ from arima.host.arima_host_entries import arima_host_fit_into
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from arima.arima_entry_table import (
     ARIMA_OP_FLAGS, ARIMA_OP_VENDOR, ARIMA_OP_MODE, ARIMA_OP_FIT, ARIMA_OP_ORDER_CAPS, ARIMA_HAS_FIT,
-    ARIMA_TABLE_ARIMA, arima_ops_check_spans, arima_ops_publish,
+    arima_ops_check_spans,
 )
 from core.hostptr import f32_ptr, i32_ptr
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 
 
 def arima_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -51,22 +49,3 @@ def arima_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct ArimaOpsHostAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(arima_ops_host_v1)
-
-
-comptime _OPS_SLOT = "MojolearnArimaOpsHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnArimaOpsHostFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime ARIMA_OPS_HOST_API = SharedSlot[ArimaOpsHostAPI, _OPS_SLOT]
-
-
-def publish_arima_ops_host() raises:
-    """Publish this image's table; called once, after the module is ready."""
-    var api = ARIMA_OPS_HOST_API.get_or_create_ptr()
-    arima_ops_publish[ARIMA_TABLE_ARIMA](Int(GLOBAL_NUMERIC_MODE), 0, Int(api[].entries.unsafe_ptr()), arima_ops_host_v1)

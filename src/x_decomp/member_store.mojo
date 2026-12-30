@@ -20,9 +20,8 @@ bindings/arena_cache_run.mojo ARENA_STORE_*):
                          device copy; core/seq_member_rows.mojo `member_rows_open`)
 
 No numerics: words are copied, never converted, so a taken id holds exactly the bytes a host gather of the same
-rows would hold, and every kind's fit and transform compute the same bits from either. Exported as the capsule
-`x_decomp_store_v1` by the GPU binding only (bindings/_mojolearn_x_decomp.mojo); the host image has no pool and
-exports none, so its members answer no row index and keep the host path (the CPU column). Serial by nature: each
+rows would hold, and every kind's fit and transform compute the same bits from either. `x_decomp_store_v1` is
+named by the GPU routes only (x_decomp/seam_linalg.mojo); the CPU column has no pool, so its members answer no row index and keep the host path (the CPU column). Serial by nature: each
 operation is one pool bookkeeping update and one copy or one gather launch on the image's one context.
 """
 from max.gpu.host import DeviceBuffer
@@ -30,7 +29,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.device_store import _store_take_kernel, _store_grid, STORE_TPB
 from core.device_zero import enqueue_fill
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -40,7 +39,7 @@ from x_decomp.resident import pool_alloc, pool_free, pool_buffer, pool_live_coun
 from core.fold_x_device import fold_x_fill
 from core.fold_x_word import fold_x_word
 from core.transport_abi import (
-    XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_ADOPT, XP_TRANSPORT_ABI, xp_validate_call,
+    XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_ADOPT, xp_validate_call,
 )
 
 comptime _I64P = MutPointer[Int64, MutAnyOrigin]
@@ -180,18 +179,3 @@ def _x_decomp_store_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct XDecompStoreAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(XP_TRANSPORT_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(x_decomp_store_v1)
-
-
-comptime X_DECOMP_STORE_API = SharedSlot[XDecompStoreAPI, ("MojolearnXDecompStoreAPIIdenticalV1"
-                                                           if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                                                           else "MojolearnXDecompStoreAPIFastV1")]

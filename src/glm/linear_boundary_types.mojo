@@ -5,7 +5,6 @@
 The caller owns the admitted buffers until RUN returns. No request owns a
 Python object or can inspect its owner. UNPACK and PACK retain those owners.
 """
-comptime LINEAR_PREDICT_ABI = "mojolearn.linear.predict.v1"
 
 
 struct LinearPredictRequest(Copyable, Movable):

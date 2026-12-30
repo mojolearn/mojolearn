@@ -1,26 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The device column of the base helper table (core/base_entry_table.mojo):
-the GPU base binding's (`bindings/_mojolearn.mojo`) helpers as typed runs,
-its one `abi("C")` entry, and its publication (lane calltable-base-helpers,
-2026-11-11).
+"""The device column of the base helpers (layouts core/base_entry_table.mojo)
+as typed runs, and their one `abi("C")` entry (lane calltable-base-helpers,
+2026-11-11), which the route rows name.
 
-Each run is the body the device Python export of the same name ran
-(`bindings/hotpath_device.mojo`, which now unpacks its arguments and calls
-the run): the device twin of `core/hotpath_device.mojo` when its switch is
+Each run is the device twin of `core/hotpath_device.mojo` when its switch is
 on and the call is one the twin covers, otherwise the host run of
 `core/base_helpers_host.mojo`, which raises its own words. Same bytes either
-way. The operations the GPU binding has always served from the host helpers
-(row means, fold assignment, fold hits, split roles) run the host runs.
-
-No Python object crosses; the entry is called with the GIL released by its
-caller (the Python exports release it around the same runs).
+way. Row means, fold assignment, fold hits and split roles run the host runs.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
 from core.base_entry_table import (
-    BaseEntryKey, base_table_publish, base_check_spans, base_word, base_entry_vendor,
-    BASE_HELPERS_ABI, BH_OP_COUNT,
+    base_check_spans, base_word,
     BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS, BH_GATHER_ROWS_BYTES,
     BH_ALL_FINITE_F32, BH_GATHER_I32,
 )
@@ -43,7 +33,6 @@ from core.label_device_steps import (
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
-from core.shared_slot import SharedSlot
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 
 #: IDN_HPDEV_FOLDS: the fold and index helpers on the device (see
@@ -137,7 +126,7 @@ def gather_rows_bytes_device_run(src: Int, dst: Int, idx: Int, ns: Int, no: Int,
 
 def base_helpers_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The GPU base binding's base helper entry (`BASE_HELPERS_ABI`):
+    """The GPU column's base helper entry:
     addresses aa[0:na], Int words pp[0:np], no float words. Writes the run's
     answer to result; a refusal goes to sink.
 
@@ -159,28 +148,3 @@ def base_helpers_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct BaseHelpersDeviceOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of the device base helper table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime _DEVICE_OWNER_NAME = "MojolearnBaseHelpersDeviceOwnerV1"
-comptime BASE_HELPERS_DEVICE_OWNER = SharedSlot[BaseHelpersDeviceOwner, _DEVICE_OWNER_NAME]
-
-
-def publish_base_helpers_device() raises:
-    """Publish the GPU base binding's base helper entry at module init. A
-    build with no GPU vendor ("none") publishes nothing: its callers refuse
-    with the table's "provider is not published"."""
-    var word = base_entry_vendor(COMPILED_VENDOR)
-    if word < 1:
-        return
-    var owner = BASE_HELPERS_DEVICE_OWNER.get_or_create_ptr()
-    var key = BaseEntryKey(Int(GLOBAL_NUMERIC_MODE), word)
-    base_table_publish(key, Int(owner), [String(BASE_HELPERS_ABI)], [BH_OP_COUNT], [base_helpers_device_v1])

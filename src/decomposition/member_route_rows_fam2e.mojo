@@ -166,7 +166,7 @@ comptime FAM2E_XDECOMP_IMAGE_KEY = 0x4D4C4344 + MEMBER_ROUTE_VENDOR
 
 @always_inline
 def _xdecomp_table(mode: Int, vendor: Int) raises -> EntryRef:
-    """This column's x_decomp operations table (the entry `decomp_ref` / `kit_entry_ref` resolves on the image):
+    """This column's x_decomp operations entry:
     x_decomp_host_v1 / x_decomp_device_v1, from the linalg stack's entry (`seam_xd_table`, once per route)."""
     return EntryRef(seam_xd_table(), entry_ref_word(mode, vendor, XD_OPERATION_COUNT))
 
@@ -217,10 +217,8 @@ def decomposition_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceR
     PCA (DECOMP_KIND_PCA; bindings/member_decomposition_boundary_door.mojo:222 `_pca_member_route`): `entry` the PCA
     native entry, `flags` its PCA_CAP_* word (the connection record's copy of the entry's PCA_CAPABILITIES metadata,
     the deleted x_decomp/pca_descriptor_boundary_run.mojo:40-44 at 7389456f98^, which answers K.capabilities(): core/pca_native_api.mojo:136-143).
-    TruncatedSVD (DECOMP_KIND_TSVD; `_tsvd_member_route`, :298): `entry` the TSVD native entry, `second` the x_decomp
-    image's TSVD provider (bindings/tsvd_route_unpack.mojo:192-197 connects it whenever the image exports it; the
-    image's provider is TSVDDecompAPI[HostExec, NoRDev, False] / [DevExec, DevRDev, True],
-    bindings/_mojolearn_x_decomp_host.mojo:42, bindings/_mojolearn_x_decomp.mojo:86), `flags` its DECOMP_ROUTE_* word:
+    TruncatedSVD (DECOMP_KIND_TSVD): `entry` the TSVD native entry, `second` the linalg stack's TSVD entry
+    (x_decomp/tsvd_native_decomp.mojo `tsvd_decomp_native_v1`), `flags` its DECOMP_ROUTE_* word:
     FUSED and RESIDENT from the entry's capabilities, TSQR / TSQR_MISSING from the provider's qfix word and
     TSVD_CAP_TSQR, RANDOMIZED from its TSVD_CAP_RANDOMIZED (the record's copies, the deleted
     x_decomp/tsvd_descriptor_boundary_run.mojo:40-46 at 7389456f98^, of the metadata that answers K.capabilities() / K.qfix(): core/tsvd_native_api.mojo:114-124).
@@ -303,14 +301,11 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
     2026-12-14): no door gave them one, but their member reads X through `_rows` and their providers take a pool id
     (lane vdf-scope-neural4), so without it a search's folds were gathered on the host; IncrementalPCA.partial_fit
     reads host rows (decomposition/xdecomp_member.mojo `_partial_rows`: its provider refuses a pool id).
-    IncrementalPCA (`_ipca_route_of`, :4050): `entry` the image's IPCA provider (IPCAProviderAPI[HostExec, NoRDev,
-    False, NoIpcaDev] / [DevExec, DevRDev, True, DevIpcaDev], bindings/_mojolearn_x_decomp_host.mojo:50,
-    bindings/_mojolearn_x_decomp.mojo:94), `flags` XDECOMP_ROUTE_RESIDENT when the provider answers IPCA_CAP_RESIDENT
+    IncrementalPCA: `entry` the IPCA entry (x_decomp/ipca_native_provider.mojo `ipca_native_v1`), `flags` XDECOMP_ROUTE_RESIDENT when the provider answers IPCA_CAP_RESIDENT
     (x_decomp/ipca_native_provider.mojo:79: RES, the GPU image).
     NMF (`_nmf_member_route`, :280): `entry` the image's NMF provider (:46 / :90), `flags` XDECOMP_ROUTE_NMF_INVERSE
     (x_decomp/nmf_native_provider.mojo:59: both providers answer NMF_CAP_INVERSE).
-    Every other kind: `entry` the image's x_decomp table (`decomp_entries_ref`: core/decomp_entry_table.mojo:36, the
-    table and word `_xdecomp_table` names), `flags` XDECOMP_ROUTE_POOL on a GPU column (`decomp_resident_binding`,
+    Every other kind: `entry` the column's x_decomp entry, `flags` XDECOMP_ROUTE_POOL on a GPU column (`decomp_resident_binding`,
     bindings/decomp_kit_native_door.mojo:373: the GPU image exports the four pool entries, the host image none); the
     kit kinds (`_xdecomp_kit_kind`) add DK_HAS_* << XDECOMP_ROUTE_KIT_SHIFT (`_xdecomp_present`) and, on a GPU column,
     XDECOMP_ROUTE_KIT_RESIDENT (`decomp_kit_unpack`'s `resident`: the image exports x_decomp_dev_ew). The
@@ -416,8 +411,7 @@ def manifold_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
 
 def cholesky_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     """Cholesky (cholesky/cholesky_member.mojo; bindings/linalg_native_door.mojo `_chol_member_plan`): on a GPU column
-    `entry` the GP image's table (`gp_table_resolve` of the image's key: `gp_native_v1[GPDeviceKernels]`, the entry
-    _mojolearn_gp publishes); on the CPU column no slot (the linalg table runs through its record, NEW word [2])."""
+    `entry` the GP device entry (`gp_native_v1[GPDeviceKernels]`); on the CPU column no slot (the linalg table runs through its record, NEW word [2])."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor

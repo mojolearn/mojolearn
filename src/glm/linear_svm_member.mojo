@@ -3,8 +3,8 @@
 """The LinearSvm family as MEMBERS (core/member_abi.mojo, schema v2):
 LinearSVC and LinearSVR.
 
-One entry, `linear_svm_member_v2`, published by each estimators image
-(`linear_svm_member_publish`, beside the logistic member). It runs the
+One entry, `linear_svm_member_v2`, named by the family's route rows
+(glm/member_route_rows_fam2a.mojo). It runs the
 family's existing typed RUN (core/linear_svc_native_api.mojo
 `LinearSvcDriver.fit` (one-vs-rest), the QN queries `QN_NATIVE_DECISION /
 BINARY / MULTICLASS`, core/qn_single_fit.mojo `QnSingleFitPlan.run` for
@@ -91,14 +91,13 @@ from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
 # lane w849: a penalized intercept's value, and the joint multi-class loss
 from checks.numerics import ftz
 from glm.impl.linear_model.qn import QN_LOSS_SVC_L1, QN_LOSS_CRAMMER_SINGER
-from core.member_families import MEMBER_FAMILY_LINEAR_SVM
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from core.seam_metrics import seam_score_accuracy, seam_score_r2_weighted  # the library's one accuracy and one R^2
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -853,9 +852,3 @@ def linear_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def linear_svm_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's LinearSvm member entry. One line in the image's
-    module initialization, after its operations table is published."""
-    member_publish[MEMBER_FAMILY_LINEAR_SVM](mode, vendor, publisher, linear_svm_member_v2)

@@ -1,20 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The mixed-models binding's typed operations table ("mojolearn.mixedmodels.v1"), device image (GPU-gap round, lane
-cov-nf-b, 2026-12-01). GEE runs on the device column
-(mixedmodels/gee_device.mojo).
-The operations and their words are mixedmodels/plan.mojo's; the public door (bindings/mixedmodels_gee_door.mojo)
-hands two List[Int] and one List[Float64] to the table with the GIL released (the shared native descriptor
-transport, core/native_descriptor_abi.mojo; astro/native.mojo's form). Typed Mojo only, no Python import."""
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+"""The GPU column's mixed-models entry `mixedmodels_native_v1` (lane cov-nf-b, 2026-12-01): the operations and words of
+mixedmodels/plan.mojo; GEE runs on the device (mixedmodels/gee_device.mojo). A request is the shared native
+descriptor's (core/native_descriptor_abi.mojo)."""
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
-from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from mixedmodels.common import F64P, MmLayout
 from mixedmodels.plan import (
     GA_CODES, GA_TIME, GA_BETA0, GA_PARAMS, GA_ROBUST, GA_NAIVE, GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS,
-    MM_NATIVE_ABI_NAME, MM_NATIVE_OP_NUMERIC_MODE, MM_NATIVE_OP_GEE_FIT, MM_NATIVE_FLOATS, GA_Y, GA_X, GA_OFF, GW_N, GW_P,
+    MM_NATIVE_OP_NUMERIC_MODE, MM_NATIVE_OP_GEE_FIT, MM_NATIVE_FLOATS, GA_Y, GA_X, GA_OFF, GW_N, GW_P,
     GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GF_CTOL, GF_SCALING, gee_native_check, gee_native_layout,
     gee_native_beta0, gee_native_publish, MM_NATIVE_OP_LMM_FIT, LA_Y, LA_X, LA_Z, LA_CODES, LW_N, LW_P, LW_Q,
     LW_GROUPS, LW_REML, LW_MAXITER, LF_XATOL, LF_FATOL, lmm_native_check, lmm_native_publish, mm_native_codes,
@@ -139,16 +135,3 @@ def mixedmodels_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
     return native_descriptor_entry(mixedmodels_native_operation, "mixedmodels", MM_NATIVE_FLOATS, op, aa, na, pp, np, ff, nf,
                                    result, context, sink)
-
-
-struct MixedModelsNativeTable(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(MM_NATIVE_ABI_NAME)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(mixedmodels_native_v1)
-
-
-comptime MIXEDMODELS_NATIVE_TABLE = SharedSlot[MixedModelsNativeTable, ("MojolearnMixedModelsNativeTableIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnMixedModelsNativeTableFastV1")]

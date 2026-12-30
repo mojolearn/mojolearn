@@ -104,10 +104,10 @@ from core.member_notices import (
 from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS
 from x_metrics.descriptor_host import metrics_program_host_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.entry_table import EntryRef
-from metrics.metrics_cluster_table import cluster_ops_publish, cluster_ops_entry
+from core.entry_table import EntryRef, entry_ref_word
+from core.metric_codes import CLUSTER_OPERATION_COUNT
 from core.msel_scorer_words import MselScorerOptions, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SideLabels
-from metrics.host.cluster_entry_host import METRICS_CLUSTER_HOST_API, metrics_cluster_host_v1
+from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 
 comptime CASES = 13
 
@@ -689,12 +689,9 @@ def check_notices() raises:
 # ---------------------------------------------------------------- 9-11. the cluster scorers (lane mf-cluster5)
 
 
-def _cluster_entry() raises -> EntryRef:
-    """The CPU column's cluster entry, published as its binding's module init publishes it."""
-    var mode = Int(GLOBAL_NUMERIC_MODE)
-    var api = METRICS_CLUSTER_HOST_API.get_or_create_ptr()
-    cluster_ops_publish(mode, 0, Int(api[].entries.unsafe_ptr()), metrics_cluster_host_v1)
-    return cluster_ops_entry(mode, 0)
+def _cluster_entry() -> EntryRef:
+    """The CPU column's cluster entry, as the route rows name it (model_selection/msel_route_entries.mojo)."""
+    return EntryRef(metrics_cluster_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, CLUSTER_OPERATION_COUNT))
 
 
 def _c2(x: Float64) -> Float64:

@@ -120,10 +120,3 @@ struct KDEDeviceKernels(KDENativeKernels):
             raise Error("KDE device provider: sample draws over a resident fit; none was prepared")
         kde_sample_resident(r.handle, r.weights, r.n, r.features, r.gaussian, Float32(r.bandwidth),
             UInt32(r.seed_lo), UInt32(r.seed_hi), f32_ptr(r.dst))
-
-
-from core.shared_slot import SharedSlot
-from kde.kde_native_api import KDEProviderAPI
-
-comptime _KDE_DEVICE_NAME = "MojolearnKDEDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKDEDeviceFastV1"
-comptime KDE_DEVICE_API = SharedSlot[KDEProviderAPI[KDEDeviceKernels], _KDE_DEVICE_NAME]

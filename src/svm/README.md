@@ -77,8 +77,8 @@ FUSED_TREE is therefore an NVIDIA-only candidate; a flip must route it through
 the kernel-matrix row for NVIDIA alone, not the global define. DEVIATION 2666
 below is that flip.
 
-SVM_SCHED_RARY_TREE (4, 2628's second shape) IS BUILT NOW AND IT LOSES.
-`pinned_block_argmin_argmax_tid_rary` and `pinned_block_argext_tid_rary` fold
+SVM_SCHED_RARY_TREE (4, 2628's second shape) WAS BUILT AND IT LOST; its two
+functions were deleted on 2026-12-30 (docs/TOMBSTONES.md). They folded
 the same selections on a threadgroup tree of arity R
 (`svm_block_solve_tree_arity_for`, default 32), two levels at width 1024, so
 about 10 barriers per inner iteration where FUSED_TREE has 26 and with no warp
@@ -89,7 +89,7 @@ for serial work: at arity 32 one thread in 32 folds 31 threadgroup slots in a
 runtime loop while the other 31 idle, and two such levels cost more than the
 binary tree's twelve cheap ones. Dropping the two barriers is worth 0.4
 percent of that arm, which says again that barriers are not where this kernel
-spends. The shape is kept behind its define and is not a candidate.
+spends.
 
 48f92b19 SHIPPED IT UNREACHABLE: it added the constant and
 `svm_block_solve_tree_arity_for` but no branch for

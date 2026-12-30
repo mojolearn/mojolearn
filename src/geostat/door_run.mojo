@@ -605,10 +605,6 @@ def geo_exec_check_backend(backend: String, who: String) raises:
                   "backend must be 'vectorized', 'loop' or 'C'")
 
 
-def geo_exec_check_axes(count: Int, d: Int, who: String) raises:
-    geo_refuse_if(count != d, who, "give " + String(d) + " coordinate arrays of points")
-
-
 def geo_exec_targets(lens: List[Int], d: Int, grid: Bool, who: String) raises -> Int:
     """The target count: the grid's cells, or the points (every array of one length); at least one."""
     var nt = 1

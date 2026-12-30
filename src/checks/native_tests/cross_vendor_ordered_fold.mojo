@@ -25,13 +25,13 @@ FAIL-PROOF EDITS (each must make a named case fail): fold the shards in reverse 
 first group of a split launch (case 3, if HPD_FOLD_STAGE is lowered below 9 x 70,001).
 """
 from std.memory import bitcast
-from core.entry_table import EntryRef
-from core.parallel_entry_table import PARALLEL_TABLE_BASE, ParallelEntryKey, parallel_ref, parallel_entry_vendor, parallel_ordered_fold_f32
+from core.entry_table import EntryRef, entry_ref_word
+from core.parallel_entry_table import PB_OPERATION_COUNT, parallel_entry_vendor, parallel_ordered_fold_f32
 from core.hotpath_impl_rows import ordered_fold_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
-from parallel.parallel_base_entry_host import publish_parallel_base_host
-from parallel.parallel_base_entry_device import publish_parallel_base_device
+from parallel.parallel_base_entry_host import parallel_base_host_v1
+from parallel.parallel_base_entry_device import parallel_base_device_v1
 from checks.fixture_rng import splitmix64
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, require, CPU_COLUMN_BUILD
@@ -168,8 +168,7 @@ def run_case(entry: EntryRef, which: Int, host_too: Bool) raises:
 
 def _run_cpu() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    publish_parallel_base_host()
-    var entry = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    var entry = EntryRef(parallel_base_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, PB_OPERATION_COUNT))
 
     def task(unit: Int) raises {imm entry}:
         run_case(entry, unit, False)
@@ -181,8 +180,7 @@ def _run_gpu() raises:
     comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     var vendor = parallel_entry_vendor(COMPILED_VENDOR)
     require(vendor >= 1, "cross_vendor_ordered_fold_gpu: this build has no GPU vendor")
-    publish_parallel_base_device()
-    var entry = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor))
+    var entry = EntryRef(parallel_base_device_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), vendor, PB_OPERATION_COUNT))
 
     # ordered launches on the one shared device context
     def ordered_case(unit: Int) raises {mut entry}:

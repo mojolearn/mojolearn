@@ -63,37 +63,6 @@ def boost_count_check(name: String, k: Int, total: Int) raises -> Int:
     return k
 
 
-def boost_count_resolve(name: String, integral: Bool, count: Int, fraction: Float64, total: Int) raises -> Int:
-    """`_BaggingBase._count` after its reading (bindings/trees_meta_validate_unpack.mojo
-    `meta_count_reading`, not "every"): an integral count as it is, a fraction
-    of `total` truncated toward zero, then the resolved count's refusal
-    (`boost_count_check`). Lane w6-FW-TB (2026-12-04): the derivation moved from
-    the public door's `_count`, which truncated through Python's `int()` of the
-    same float64 product: for a fraction in (0, 1] (proved by the reading) and a
-    count `total` the product is finite and nonnegative, where `int()` and
-    `Int()` both truncate toward zero, so the count is the same.
-    core/ensemble_member.mojo `_bag_count` is the same body."""
-    var k = count
-    if not integral:
-        k = Int(fraction * Float64(total))
-    return boost_count_check(name, k, total)
-
-
-def boost_bag_fraction(n_rows: Int, n: Int) -> Float64:
-    """THE BATCHED ROUTE's forest max_samples when bootstrap: the drawn rows
-    as a fraction of X's rows (`_bagging_fit_batched`'s `n_rows / n`; lane
-    w6-FW-TB moved it from the door; core/ensemble_member.mojo
-    `_fit_bag_batched` writes the same quotient)."""
-    return Float64(n_rows) / Float64(n)
-
-
-def boost_uniform_weight(n: Int) -> Float64:
-    """`_trees_normalized_weights_native` of sample_weight=None: every row's
-    starting weight 1 / n (lane w6-FW-TB moved it from the door's
-    `_normalized_weights`; core/ensemble_member.mojo `_fit_ada` fills the same)."""
-    return 1.0 / Float64(n)
-
-
 def boost_weight_flags_check(bad: Bool, any_nonzero: Bool) raises:
     """`_trees_normalized_weights_native`'s refusals from the exact-sum
     flag words (any of the first four set: a non-finite or negative weight;
@@ -102,17 +71,6 @@ def boost_weight_flags_check(bad: Bool, any_nonzero: Bool) raises:
         raise Error("sample_weight must be finite and nonnegative")
     if not any_nonzero:
         raise Error("Sample weights must contain at least one non-zero number.")
-
-
-def boost_weight_flags_words(flags: Int) raises:
-    """`boost_weight_flags_check` of the exact-sum kernel's int32 flag words at
-    `flags` (`x_trees_exact_sum`'s eight words; the caller keeps them alive):
-    words 0-3 (any set: a non-finite or negative weight) and word 4 (some
-    weight is nonzero), read in the order the door read them. Audit lane ATB
-    (2026-12-05): moved from the public door's `_normalized_weights`, which read
-    each word through the Array's Python address attribute (five reads)."""
-    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=flags)
-    boost_weight_flags_check(words[0] != 0 or words[1] != 0 or words[2] != 0 or words[3] != 0, words[4] != 0)
 
 
 def boost_dart_node_cap(node_cap: Int, rows: Int) raises -> Int:

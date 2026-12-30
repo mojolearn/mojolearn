@@ -16,9 +16,7 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from conformal.run import run_host
 from conformal.native_abi import CONFORMAL_OP_DEVICE_RUN
 
-#: The host column's table name (the device column's is conformal/native_abi.mojo CONFORMAL_NATIVE_ABI); one
-#: operation, the same request words.
-comptime CONFORMAL_HOST_ABI = "mojolearn.conformal.host.v1"
+#: One operation, the device column's request words.
 comptime CONFORMAL_HOST_OPERATION_COUNT = 1
 comptime CONFORMAL_HOST_OPERATIONS = "0 run -"
 

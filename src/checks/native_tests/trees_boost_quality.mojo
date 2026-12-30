@@ -30,7 +30,7 @@ from checks.native_tests.testsuite_cases import check_cases, fixture_f32, fixtur
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.native_tests.py2mojo_forest_fits import accuracy
 from checks.native_tests.bm_rest_boost_fits import (
-    publish_host_images, rte_spec, rte_fit, rte_transform, DartSpec, dart_fit, dart_raw, dart_labels, dart_proba,
+    rte_spec, rte_fit, rte_transform, DartSpec, dart_fit, dart_raw, dart_labels, dart_proba,
     r2_f64,
 )
 
@@ -145,7 +145,6 @@ def dart_case(unit: Int) raises:
 
 
 def test_random_trees_embedding() raises:
-    publish_host_images()
     check_cases("random_trees_embedding", 2, embedding_case)
 
 
@@ -158,12 +157,10 @@ def _dart_options_unit(unit: Int) raises:
 
 
 def test_dart() raises:
-    publish_host_images()
     check_cases("dart", 2, _dart_unit)
 
 
 def test_dart_options() raises:
-    publish_host_images()
     check_cases("dart_options", 3, _dart_options_unit)
 
 

@@ -38,8 +38,7 @@ w707a-forest-oob-draws).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, assert_same_words
-from checks.native_tests.bm_rest_boost_fits import publish_host_images
-from checks.native_tests.mf_ada_fits import publish_host_members, member_plan_of
+from checks.native_tests.mf_ada_fits import member_plan_of
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config, column_major
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config
 from core.entry_table import entry_ref_unresolved
@@ -106,7 +105,6 @@ struct Oracle(Movable):
         var y_addr = Int(codes.unsafe_ptr()) if classifier else Int(y.unsafe_ptr())
         var request = forest_request(rf_config(s), entry_ref_unresolved(), N, D, 2 if classifier else 0,
                                      Int(staged.unsafe_ptr()), y_addr, fit, False)
-        request.gil_free = True
         if classifier:
             var r = _rf_fit_forest[True, False](request)
             self.offsets = r.offsets.copy()
@@ -329,8 +327,6 @@ def run_case(unit: Int) raises:
 
 
 def test_forest_member_oob_matches_the_forest_fit() raises:
-    publish_host_images()
-    publish_host_members()
     check_cases("forest_member_oob", CASES, run_case)
 
 

@@ -5,12 +5,10 @@
 Request: a [words address], p [word count]; the entry answers 0. A refusal propagates as the native error (the door
 raised the export's returned text before: the same words). RUN only: no Python object, no Python import. Not split
 across cores here: one request is one device run; the kernels own their parallel form."""
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from geostat.device import run_device
-from geostat.native_abi import GEOSTAT_NATIVE_ABI, GEOSTAT_OP_DEVICE_RUN
+from geostat.native_abi import GEOSTAT_OP_DEVICE_RUN
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
@@ -40,16 +38,3 @@ def _geostat_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct GeostatNativeAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(GEOSTAT_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(geostat_native_v1)
-
-
-comptime GEOSTAT_NATIVE_API = SharedSlot[GeostatNativeAPI, ("MojolearnGeostatDeviceNativeAPIIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnGeostatDeviceNativeAPIFastV1")]

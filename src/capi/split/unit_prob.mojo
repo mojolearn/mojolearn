@@ -33,11 +33,9 @@ from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2b
 from gaussian_process.front_seam_answer import front_seam_prob_answer
 # other families' coarse uses of this unit's tables (lane untangle-classical: gaussian_process/seam_prob.mojo, ids
 # core/seam_ids_prob.mojo), answered with the value the single form returns
-from core.seam_ids_prob import SEAM_PROB_GP_DEVICE_TABLE, SEAM_PROB_NB_PUBLISH, SEAM_PROB_DA_PUBLISH
+from core.seam_ids_prob import SEAM_PROB_GP_DEVICE_TABLE
 from gaussian_process.gp_native_provider import gp_native_v1
 from gaussian_process.gp_native_device import GPDeviceKernels
-from naive_bayes.naive_bayes_member import naive_bayes_member_publish
-from naive_bayes.discriminant_member import discriminant_member_publish
 # lane split-wiring (2026-12-09): the front's admission seams for NaiveBayes / Discriminant (core/seam_admit.mojo, ids
 # 62, 63, 66) and the model file seams for Gp (core/seam_archive.mojo, ids 60, 61): this unit holds those families
 from naive_bayes.member_admit_prob import member_admit_prob_answer
@@ -46,7 +44,7 @@ from core.split_unit import split_code_of
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    """Once per Cholesky route or route-word fill of the decomposition unit, once per x_prep transport publication
+    """Once per Cholesky route or route-word fill of the decomposition unit
     (never per call of a member); once per public call of a NaiveBayes / Discriminant state (admission) and once per
     Gp save or load (model files)."""
     var seam = split_int(pp, np, 0)
@@ -63,13 +61,6 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
             raise split_not_here("prob", "the GP device table on the CPU column")
         else:
             split_put_result(result, split_code_of(gp_native_v1[GPDeviceKernels]))
-    elif seam == SEAM_PROB_NB_PUBLISH:
-        # once per x_prep transport publication (naive_bayes/seam_nb_publish.mojo): a named shared slot
-        naive_bayes_member_publish(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
-        split_put_result(result, 0)
-    elif seam == SEAM_PROB_DA_PUBLISH:
-        discriminant_member_publish(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
-        split_put_result(result, 0)
     else:
         if seam == SEAM_SCHEMA_HOOK:  # once per hooked param of a construction (the GP kernels' bounds)
             split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_prob.mojo)

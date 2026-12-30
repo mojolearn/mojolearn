@@ -8,19 +8,18 @@ A `DeviceStore` (core/device_store.mojo) on the estimators image's one process c
 buffer those kernels read directly. `estimators_store_v1` is the image's transport entry with the x_prep numbering
 (core/family_store_transport.mojo): the `resident()` scope keeps a model-selection X here ONCE
 (`arena_scope_store_put`, prefix `ESTIMATORS_STORE_PREFIX`) and each fold's rows are taken on the device
-(`arena_store_take_rows`). The binding exports it as the capsule `estimators_store_v1`; a member route carries it
-in `route.second` when the image answers the family's store capability (KernelDensity: `KDE_CAP_DEV_STORE`,
-providers/python/member_density_boundary_door.mojo). GPU image only.
+(`arena_store_take_rows`). A member route carries it
+in `route.second` when the entry answers the family's store capability (KernelDensity: `KDE_CAP_DEV_STORE`).
+GPU only.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_store import DeviceStore
 from core.shared_slot import SharedSlot
 from core.neural_context import process_ctx
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.family_store_transport import family_store_entry
-from core.transport_abi import XP_TRANSPORT_ABI
 
 #: The scope cache's family prefix of this store.
 comptime ESTIMATORS_STORE_PREFIX = "estimators"
@@ -68,18 +67,3 @@ def _estimators_store_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct EstimatorsStoreAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(XP_TRANSPORT_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(estimators_store_v1)
-
-
-comptime ESTIMATORS_STORE_API = SharedSlot[EstimatorsStoreAPI, ("MojolearnEstimatorsStoreAPIIdenticalV1"
-                                                                if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                                                                else "MojolearnEstimatorsStoreAPIFastV1")]

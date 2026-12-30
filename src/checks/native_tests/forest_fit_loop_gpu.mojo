@@ -5,8 +5,8 @@
 alm-left, 2026-11-24; the host column is forest_fit_loop.mojo).
 
 Each fit runs with its cap parameter `n_estimators` = K (the forests have no
-early stopping) through the typed body the GPU binding runs with the GIL
-released, on the same request the door builds (`forest_request`):
+early stopping) through the typed body the GPU column's forest entry
+runs, on the same request the door builds (`forest_request`):
 
 - RandomForestClassifier / RandomForestRegressor:
   `_rf_classifier_fit_forest` / `_rf_regressor_fit_forest`
@@ -87,7 +87,6 @@ def _rf_case(classifier: Bool, k: Int) raises:
     var y_addr = Int(codes.unsafe_ptr()) if classifier else Int(y.unsafe_ptr())
     var request = forest_request(rf_config(spec), entry_ref_unresolved(), N, D, 2 if classifier else 0,
                                  Int(x.unsafe_ptr()), y_addr, fit, False)
-    request.gil_free = True
     var bt = StageTimes.disabled()
     var loop: FitLoop
     var trees: Int
@@ -117,7 +116,6 @@ def _et_case(classifier: Bool, k: Int) raises:
     var fit = ForestFit(classifier, rowmajor_ok=True)
     var request = forest_request(et_config(spec), entry_ref_unresolved(), N, D, 2 if classifier else 0,
                                  Int(x.unsafe_ptr()), Int(y_f.unsafe_ptr()), fit, False)
-    request.gil_free = True
     var times = StageTimes.disabled()
     var total_start = 0
     var loop: FitLoop

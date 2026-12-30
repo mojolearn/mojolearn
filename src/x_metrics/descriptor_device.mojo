@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native metrics program entry, sharing the existing GPU execution routes."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from x_decomp.descriptor_schema import xd_vendor_code
 from core.xmetrics_descriptor_schema import (
-    METRICS_PROGRAM_ABI, MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_RUN,
+    MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_RUN,
     MP_RUN_OUT, MP_RUN_RANGES, MP_HAS_RANGES, MP_HAS_STORE, MP_DEV_FIRST_NONFINITE, MP_DEV_FIRST_NEGATIVE,
     metrics_check_spans,
 )
@@ -73,17 +72,3 @@ def _metrics_program_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, n
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct MetricsProgramDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(METRICS_PROGRAM_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(metrics_program_device_v1)
-
-
-comptime _API_SLOT = "MojolearnMetricsProgramDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnMetricsProgramDeviceFastV1"
-comptime METRICS_PROGRAM_DEVICE_API = SharedSlot[MetricsProgramDeviceAPI, _API_SLOT]

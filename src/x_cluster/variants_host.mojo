@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 from core.hostptr import read_f32, read_i32
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from cluster.kmeans_variants_api import KMEANS_VARIANTS_ABI
+from core.native_descriptor_abi import NativeDescriptorError
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.variants_dispatch import KMeansVariantsBackend, kmeans_variants_dispatch
 from x_cluster.host.execution import cluster_host_execute
@@ -60,17 +58,3 @@ def kmeans_variants_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                            ff: Int, nf: Int, result: Int, context: Int,
                            sink: NativeDescriptorError) abi("C") -> Int:
     return kmeans_variants_dispatch[VariantsHostBackend](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct KMeansVariantsHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(KMEANS_VARIANTS_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(kmeans_variants_host_v1)
-
-
-comptime KMEANS_VARIANTS_HOST_API = SharedSlot[KMeansVariantsHostAPI,
-    ("MojolearnKMeansVariantsHostIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKMeansVariantsHostFastV1")]

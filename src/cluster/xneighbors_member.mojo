@@ -276,7 +276,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_TEST_ROWS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
 from core.member_abi import MEMBER_GIL_FREE
@@ -318,7 +318,6 @@ from core.member_fold_x import (
 # lane vdf-scope-cluster5: THE FITTED-ROWS SLOT (the fold's rows kept resident by the fitted state).
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.arena_cache_run import arena_cache_free
-from core.member_families import MEMBER_FAMILY_XNEIGHBORS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.admitted_refusals import admitted_finite_refuse
@@ -5651,12 +5650,3 @@ def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def xneighbors_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's XNeighbors member entry. One line in each
-    x_neighbors image's module initialization; a build with no GPU vendor
-    (`vendor` -1) publishes nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_XNEIGHBORS](mode, vendor, publisher, xneighbors_member_v2)

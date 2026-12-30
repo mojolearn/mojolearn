@@ -85,8 +85,6 @@ comptime MI_OP_LABEL_ANY = 15
 comptime MI_OP_FILL_ANY = 16
 comptime MI_OPERATIONS = 17
 
-comptime MEDIMG_NATIVE_ABI_NAME = "mojolearn.medimg.v1"
-
 # op 1, overlap
 comptime OW_B = 0
 comptime OW_C = 1

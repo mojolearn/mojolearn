@@ -14,7 +14,6 @@ device). `MP_HAS_STORE` says the image reads that store. The two scans
 (core/metric_labels_device.mojo) are the door refusals' finiteness and sign
 checks of a resident input, run on the slot in place. The host image publishes
 no store (`MP_HAS_STORE` clear) and refuses the scans."""
-comptime METRICS_PROGRAM_ABI = "mojolearn.metrics.program.v3"
 comptime MP_MODE = 0
 comptime MP_VENDOR = 1
 comptime MP_CAPABILITIES = 2

@@ -2,11 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GaussianMixture as a MEMBER (core/member_abi.mojo, MEMBER-ABI-V2.md).
 
-One entry, `mixture_member_v2`, published by each mixture image that can fit
-(`mixture_member_publish`): the device image `_mojolearn_mixture`
-(`GMM_NATIVE_DEVICE_API`) and the host image `_mojolearn_mixture_host`
-(`GMM_NATIVE_HOST_API`, vendor 0). The inference-only CPU image
-`_mojolearn_mixture_infer_host` has no fit and publishes nothing. It runs the
+One entry, `mixture_member_v2`, named by the member route rows of both
+columns. It runs the
 family's existing typed RUN (`GmmDriver`, core/mixture_native_api.mojo:
 `gmm_fit`, the scoring entries) over the entry of the `DeviceRoute` it is
 handed: `route.entry` is the image's `mixture_native_api_v1` entry,
@@ -124,10 +121,9 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT,
     MEMBER_CAN_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_OP_SCORE, MEMBER_CAN_SCORE  # lane mf-rows8c: GaussianMixture.score
-from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from mixture.mixture_native_api import (
     GmmDriver, GmmFitRequest, GmmScoreRequest, MIXTURE_NATIVE_PREDICT, MIXTURE_NATIVE_PREDICT_PROBA,
@@ -1284,12 +1280,3 @@ def mixture_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def mixture_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's GaussianMixture member entry. One line in the
-    image's module initialization, after its mixture kernel table exists; a
-    build with no vendor (`vendor` < 0) publishes nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_MIXTURE](mode, vendor, publisher, mixture_member_v2)

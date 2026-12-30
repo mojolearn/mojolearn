@@ -12,9 +12,8 @@ it, one filter at a time or the values known by hand, and raise in words.
 
 FAULT ARMS (tools/identity_lanes/native_faults.checks, lane w969): one a function; the comment there says which comparison fails."""
 from std.memory import bitcast
-from arima.arima_entry_table import ARIMA_TABLE_ARIMA
-from arima.arima_ops_host import publish_arima_ops_host
-from arima.arima_run import arima_route_resolve
+from arima.arima_entry_table import ARIMA_OP_FLAGS, ARIMA_OPERATION_COUNT
+from arima.arima_ops_host import arima_ops_host_v1
 from arima.impl.css_body import ARIMA_METHOD_MLE
 from autograd.batch_source import BS_FIELD_LENGTHS, BS_FIELD_STEPS, batch_source_open
 from bayes.models import MODEL_MAX_SITES, MODEL_MVN
@@ -29,7 +28,8 @@ from checks.native_tests.parity_a_batch_source_check_suite import _dir, _npy, _p
 from checks.native_tests.testsuite_cases import require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.batch_source_spec import BatchSourceSpec
-from core.device_route import DEVICE_CPU
+from core.device_route import DEVICE_CPU, DeviceRoute
+from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from statespace.host_run import SS_PART_FILTERS, ss_host_run
 from statespace.request import KalmanRequest, SS_OP_FILTER
 from tokenizer.encoding import BpeTokenizer
@@ -149,8 +149,11 @@ def order_search_words() raises -> List[UInt64]:
     comptime SERIES = 64
     comptime OBS = 420
     comptime AHEAD = 5
-    publish_arima_ops_host()  # (once a process; a repeat is the same table)
-    var route = arima_route_resolve(DEVICE_CPU, ARIMA_TABLE_ARIMA, Int(GLOBAL_NUMERIC_MODE), 0)
+    var route = DeviceRoute(DEVICE_CPU)
+    route.mode = Int(GLOBAL_NUMERIC_MODE)
+    route.vendor = 0
+    route.entry = EntryRef(arima_ops_host_v1, entry_ref_word(route.mode, 0, ARIMA_OPERATION_COUNT))
+    route.flags = entry_ref_call(route.entry, ARIMA_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
     var shocks = _values(SERIES * OBS, 102)
     var y = List[Float32](length=SERIES * OBS, fill=Float32(0.0))
     for s in range(SERIES):

@@ -29,7 +29,6 @@ Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime PD_ABI = "mojolearn.pharmadev.native.v1"
 comptime PD_COUNT = 7
 comptime PD_MODE = 0
 comptime PD_NCA = 1

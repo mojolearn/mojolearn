@@ -27,13 +27,7 @@ digest units); in `msel_plan_strat_shuffle` drop the `least < 2` refusal (case 3
 from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import check_cases, require
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from model_selection.msel_entry_table import MselEntryKey
-from model_selection.msel_helpers_host import publish_msel_helpers_host
-from model_selection.msel_helpers_calls import msel_helpers_ref
-from core.base_entry_table import BaseEntryKey
-from core.base_helpers_host import publish_base_helpers_host
-from core.base_helpers_calls import base_helpers_ref
+from checks.native_tests.msel_host_entries import msel_host_entry, base_host_entry
 from core.native_archive_scalar_text import archive_float_text
 from x_metrics.descriptor_host import metrics_program_host_v1
 from model_selection.msel_split_plan_run import MselSeed, MselSplitRoute, MselSizeWord, MSEL_SIZE_INT
@@ -46,16 +40,14 @@ comptime PRINT_MODE = 2147483647
 
 
 def _route() raises -> MselSplitRoute:
-    var mode = Int(GLOBAL_NUMERIC_MODE)
-    return MselSplitRoute(msel_helpers_ref(MselEntryKey(mode, 0)),
-                          metrics_program_host_v1, False, False)
+    return MselSplitRoute(msel_host_entry(), metrics_program_host_v1, False, False)
 
 
 def _sss() raises -> MselSplitSpec:
     var spec = MselSplitSpec()
     spec.kind = MSEL_SPEC_STRATIFIED_SHUFFLE
     spec.route = _route()
-    spec.rows_helpers = base_helpers_ref(BaseEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    spec.rows_helpers = base_host_entry()
     spec.k = 1
     spec.test = MselSizeWord(MSEL_SIZE_INT, 2, 0.0, 64, String(2))
     spec.seed = MselSeed(3, False)
@@ -114,9 +106,6 @@ def check_two_classes() raises:
 
 
 def test_mf_rows8d_rows() raises:
-    publish_msel_helpers_host()
-    publish_base_helpers_host()
-
     def run_case(which: Int) raises:
         if which == 0:
             check_sorted_codes()

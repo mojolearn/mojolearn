@@ -4,17 +4,17 @@
 """THE META ADMISSION WITHOUT PYTHON (lane p3-e0 META-CORE, pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3-3.5, 7.1
 row E0, deciding test: "a META state built by meta_admit with no Python image loaded fits").
 
-No case publishes anything: no x_trees glue table, no member table, no image. Every entry the META runs is named at
+Every entry the META runs is named at
 compile time by core/member_route_rows_meta.mojo (the trees glue in the plan's `route.second`) and by the nested
 LogisticRegression plans (glm/logistic_member.mojo on the CPU QN entry, built as checks/native_tests/
 meta_member_kind.mojo `_logistic` builds them). The expectations are the DOOR'S WORDS of meta_member_kind.mojo cases
 1 and 10 (the same typed RUNs of xtrees/trees_meta_vote_run.mojo the Python door runs, over the members' own
 answers fitted directly), with the glue entry the route row names:
 
-1. NO PYTHON IMAGE: the x_trees glue table is not published in this process (xtrees/glue_calls.mojo `xt_ref`
-   refuses with the table's "provider is not published" words), so every later fit read no table;
-2. THE ROUTE ROW: `meta_route(39, ...)` is the ensemble member with the glue in `second` (its layout word the one
-   `xt_ref` builds for this column and mode); family 40 (SEARCH, a placeholder) is refused in the row's words; the
+1. A ROUTE WITHOUT THE GLUE: a META plan whose route names no `second` is refused at NEW, in words
+   (ensemble/ensemble_member.mojo `_glue_of`), never called through a null entry;
+2. THE ROUTE ROW: `meta_route(39, ...)` is the ensemble member with the glue in `second` (its layout word this
+   column's and mode's); family 40 (SEARCH, a placeholder) is refused in the row's words; the
    CPU column's store entries (`meta_route_entries`) carry the Python door's flags (no ranges, output ranges);
 3. A SOFT VOTE BUILT BY THE ADMISSION FITS: `meta_admit_plan` over two `meta_nested_of_plan` LogisticRegression
    plans (weights 1.0, 2.0), META fit + predict_proba == `vote_soft_run`, predict == `vote_codes_run` over the
@@ -30,8 +30,8 @@ answers fitted directly), with the glue entry the route row names:
 6. THE NESTED PRICE: the seven words behind the plan's own, by hand, of a stack over a logistic model, of a
    FrozenEstimator and of a OneVsRest (fault arm: ensemble/sabotage/w969a_price_final_folds.patch).
 
-FAIL-PROOF EDITS (each must make a case fail): return `xt_ref(...)` unconditionally in core/ensemble_member.mojo
-`_glue_of` (cases 3, 4: the table is not published); drop `meta_plan_adopt(handle, owned)` in core/meta_admit.mojo
+FAIL-PROOF EDITS (each must make a case fail): drop the refusal in ensemble/ensemble_member.mojo
+`_glue_of` (case 1); drop `meta_plan_adopt(handle, owned)` in core/meta_admit.mojo
 `meta_admit_plan` (case 4: the clone survives the outer's release); keep the source handle (drop
 `nested.plan.params[1] = Float64(copy)`) in `_own_meta_clone` (case 4: the outer fit reads the released inner
 entry and raises "this meta member plan was released").
@@ -61,13 +61,11 @@ from ensemble.meta_admit import (
     meta_admit_release,
 )
 from core.native_unit_os_threads_run import native_unit_cores
-from xtrees.trees_entry_table import TreesEntryKey
 from glm.logistic_member import logistic_member_v2
 from glm.host.logistic_native_host import qn_host_native_v1
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
 from xtrees.glue_abi import XT_OP_COUNT
-from xtrees.glue_calls import xt_ref
 from xtrees.trees_meta_vote_run import STACK_PROBA, VoteMember, VoteRows, vote_soft_run, vote_codes_run
 
 comptime N = 60
@@ -96,9 +94,9 @@ def _codes() -> List[Int32]:
 def _logistic(l2: Float64) raises -> MemberPlan:
     """A LogisticRegression member plan on the CPU QN entry, the words of meta_member_kind.mojo `_logistic`
     (LogisticRegression()'s own words as bindings/member_logistic_boundary_door.mojo admits them), its family's
-    capability union asked as `member_resolve` asks it."""
+    capability union asked without a state."""
     var plan = MemberPlan()
-    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0, False, False,
+    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0,
                                                    QnNativeDriver(qn_host_native_v1)))
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
@@ -210,14 +208,18 @@ def _vote_by_admit(var a: MemberPlan, var b: MemberPlan, wa: Float64, wb: Float6
     return plan^
 
 
-def check_no_python_image() raises:
-    var refused = False
+def check_route_without_glue() raises:
+    var plan = _vote_by_admit(_logistic(1.0), _logistic(0.25), 1.0, 2.0)
+    require(plan.route.has_second, "the admitted META plan carries no glue")
+    plan.route.has_second = False
+    var refused = String("")
     try:
-        _ = xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+        var made = member_new(plan)
+        _free(plan, made.state)
     except e:
-        refused = "provider is not published" in String(e)
-    require(refused, "the x_trees glue table is published in this process: the check would not prove a fit "
-        + "without a Python image")
+        refused = String(e)
+    require("names no trees glue entry" in refused, "a META route with no glue was not refused: '" + refused + "'")
+    meta_admit_release(plan)
 
 
 def check_route_row() raises:
@@ -227,7 +229,7 @@ def check_route_row() raises:
     require(plan.route.mode == Int(GLOBAL_NUMERIC_MODE), "meta_route: the library's mode")
     require(plan.route.has_second, "meta_route: no glue in route.second")
     require(plan.route.second.word == entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XT_OP_COUNT),
-            "meta_route: the glue's layout word is not xt_ref's")
+            "meta_route: the glue's layout word is not this column's")
     var refused = String("")
     try:
         _ = meta_route(MEMBER_FAMILY_SEARCH, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -414,11 +416,9 @@ def check_nested_price() raises:
 
 
 def test_p3_e0_meta_admit() raises:
-    # case 1 first and alone: no case may publish, and none does (module note)
-    check_no_python_image()
     def run_case(which: Int) raises:
         if which == 0:
-            check_no_python_image()
+            check_route_without_glue()
         elif which == 1:
             check_route_row()
         elif which == 2:
@@ -430,7 +430,6 @@ def test_p3_e0_meta_admit() raises:
         else:
             check_cap_and_serves()
     check_cases("p3_e0_meta_admit", CASES, run_case)
-    check_no_python_image()  # and still none after every fit
 
 
 def main() raises:

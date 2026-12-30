@@ -3,9 +3,8 @@
 """Nystroem and RBFSampler as MEMBERS (core/member_abi.mojo, family
 `MEMBER_FAMILY_KERNEL_APPROX`), after core/linear_member.mojo.
 
-One entry, `kernel_approx_member_v2`, published by each kernel methods
-image (`kernel_approx_member_publish`: bindings/_mojolearn_kernel_methods.mojo
-and bindings/_mojolearn_kernel_methods_host.mojo). It runs the family's
+One entry, `kernel_approx_member_v2`, named by the family's route rows
+(kernel_methods/member_route_rows_fam2b.mojo). It runs the family's
 existing typed RUN (kernel_methods/native_call_run.mojo `KmCall` requests:
 the estimator's own door's operations, in its order) over `route.entry`,
 the image's kernel methods provider table (both tiers: a `fast` estimator's
@@ -73,10 +72,9 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES,
-    MEMBER_IMPORT_DONE, MEMBER_X_TESTED, member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_IMPORT_DONE, MEMBER_X_TESTED, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_GIL_FREE
-from core.member_families import MEMBER_FAMILY_KERNEL_APPROX
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_handed_dst import MemberHandedDst
@@ -181,8 +179,7 @@ def _mint(var params: List[Float64]) raises -> Int:
 
 
 def _run(entry: NativeDescriptorCall, call: KmCall) raises -> Int:
-    """One provider request (the estimator's `km_call_run`, on the route's
-    entry instead of a Python-held record)."""
+    """One provider request on the route's entry."""
     return native_descriptor_leased_call(entry, 0, call.operation, call.a, call.p, call.f)
 
 
@@ -669,9 +666,3 @@ def kernel_approx_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def kernel_approx_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's kernel approximation member entry. One line in
-    each kernel methods image's module initialization."""
-    member_publish[MEMBER_FAMILY_KERNEL_APPROX](mode, vendor, publisher, kernel_approx_member_v2)

@@ -11,7 +11,6 @@ binding's ops. No Python import."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime FLOWSOM_ABI = "mojolearn.flowsom.native.v1"
 comptime FLOWSOM_COUNT = 4
 comptime FLOWSOM_MODE = 0
 comptime FLOWSOM_SOM = 1

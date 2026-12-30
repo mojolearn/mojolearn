@@ -4,9 +4,8 @@
 MEMBER-ABI-V2.md): VotingClassifier, VotingRegressor, StackingClassifier and
 StackingRegressor as MEMBERS of another meta-estimator, a search, a
 calibration or an imputer, through the one member ABI. Family
-`MEMBER_FAMILY_ENSEMBLE`, published by both x_trees images
-(bindings/_mojolearn_x_trees.mojo, bindings/_mojolearn_x_trees_host.mojo)
-beside their glue table. No Python: no Python object parameter, field, local
+`MEMBER_FAMILY_ENSEMBLE`, named by the member route rows of both columns
+beside their glue entry. No Python: no Python object parameter, field, local
 or import.
 
 A META STATE OWNS A NESTED SET. Its nested members are ordinary native
@@ -229,7 +228,7 @@ from core.checked_indices import checked_indices  # w463a: the imported held cla
 from core.member_convert import member_convert, member_convert_columns  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.ensemble_meta_run import meta_f64_zero
-from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
+from checks.numerics import identical_mul64
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free, entry_ref_call
 # a searched classifier in a regressor's place is admitted for each fit of its own (`_numbered_admitted`)
@@ -287,7 +286,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM, MEMBER_FIT_OPTIONS,
     MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
-    MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FEATURE_IMPORTANCES,  # a batched Bagging's estimators_ assignment (`_set_bag_batched`)
     MEMBER_CAN_IMPORTANCES,  # an AdaBoost's feature_importances_ over an estimator that has none
 )
@@ -359,9 +358,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.member_store import MemberStore
-from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
-    xt_ref, xt_device_folds, gather_view_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
+    xt_device_folds, gather_view_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
     xt_forest_log_proba,  # lane w973: a chain's logged column
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
@@ -3521,7 +3519,6 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # above the full set's fits left (its members' notices first, then the folds', then the final's); -1
     # otherwise. The PACK raises each phase where the door raised it (`meta_state_notice_cut`).
     var notice_cut: Int
-    var fail_notices: List[List[Float64]]  # a failed FIT's notices to raise before its words (wave 4j)
     # Lane mf-meta3b. The entry's settings words and a stack's user folds;
     # THE UNIT KINDS' base plan and mask (the entry's; `plans` / `masks` hold
     # one copy per unit after a fit or an import).
@@ -3835,7 +3832,6 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.notice_words = List[List[Float64]]()
         self.notice_flat = List[Float64]()
         self.notice_cut = -1
-        self.fail_notices = List[List[Float64]]()
         self.words = List[Float64]()
         self.fold_train = List[List[Int32]]()
         self.fold_test = List[List[Int32]]()
@@ -3993,7 +3989,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV43", 43, "meta", _CHUNK, _INDEX_SPAN]  # V43 (audit w1108a: ChainStep.writes, in EnsembleMemberSlot.pipe_nodes); V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV44", 44, "meta", _CHUNK, _INDEX_SPAN]  # V44 (audit w1136b: EnsembleMemberSlot.fail_notices, which nothing read, is gone); V43 (audit w1108a: ChainStep.writes, in EnsembleMemberSlot.pipe_nodes); V42 (audit w1095a: ChainStep.csr, csr_there, csr_fit, in EnsembleMemberSlot.pipe_nodes); V41 (audit w1092b's merge with the join: its own V40, EnsembleMemberSlot.pipe_label_values are float64 words, and the join's); V40 (the merge of lane w1086a2 with the join, both V39s at once: lane w1086a2's MemberChain.counts, in EnsembleMemberSlot.pipe_nodes, and MetaStepWeights.view_at, view_rows, in EnsembleMemberSlot.step_weights; the join's of 2026-12-28, a struct the slot holds changed layout with the fault fields' removal); V38 (audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 # (the join's own line of the store, whose V39 is merged into V40 above; its history note as it stood:) V39 (2026-12-28: a struct the slot holds changed layout with the fault fields' removal); V38(audit w1027a's merge, both at once: lane w1034a's EnsembleMemberSlot.own_entry, own_source, MetaStepWeights.takes, words, and lane w1027's V37: EnsembleMemberSlot.handed, given_entry, given_unit, with audit w1027a's given_from); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
@@ -4467,18 +4463,12 @@ def _set_word(mask: Int) -> UInt8:
 
 
 def _glue_of(call: _CallPtr) raises -> EntryRef:
-    """THE TREES GLUE A STATE RUNS ON, once per NEW (lane p3-e0, pass 3; the precedent of lane cfix-c for DART,
-    core/trees_dart_rounds_run.mojo): the entry the META plan's route CARRIES in `second` when it carries one (the
-    C library's route row, core/member_route_rows_meta.mojo `meta_route`: x_trees_glue_v1 named at compile time,
-    no table read), else the entry resolved by key from the x_trees table a Python image published, as every
-    state resolved it before (the Python admission, bindings/member_ensemble_boundary_door.mojo `_finish`, builds a
-    route with no `second`). Both name the same function with the same layout word (xtrees/glue_calls.mojo `xt_ref`,
-    `entry_ref_word(mode, vendor, XT_OP_COUNT)`): the same runs, the same bits. The table branch is removed with the
-    Python door's switch to the generated adapter (spec 7.4 PY2), or when that door's `_finish` sets `route.second`
-    itself (RESULT p3-e0 "REMOVAL OWED")."""
-    if call[].route.has_second:
-        return call[].route.second
-    return xt_ref(TreesEntryKey(call[].route.mode, call[].route.vendor))
+    """THE TREES GLUE A STATE RUNS ON, once per NEW (lane p3-e0, pass 3): the entry the META plan's route CARRIES in
+    `second` (ensemble/member_route_rows_meta.mojo `meta_route`: x_trees_glue_v1 named at compile time). A route
+    that carries none is refused here: its entry would be a null call at the first fold."""
+    if not call[].route.has_second:
+        raise Error("mojolearn: internal error (please report it): a meta member's route names no trees glue entry")
+    return call[].route.second
 
 
 def _new(call: _CallPtr) raises:
@@ -6917,13 +6907,6 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
             if (first < plan.folds() and len(plan.fold_classes[first]) == 1
                     and run.plans[first].family == MEMBER_FAMILY_GP and words.endswith("got 1 class")):
                 words += " (only class " + String(Int(plan.fold_classes[first][0])) + " is present)"
-        # THE LACKING FOLDS (wave 4j; the door's `_cal_warn_lacking` on its failure path): ensemble=False
-        # warned for each fold before the failing one (and the failing one when its scores were refused),
-        # kept for the boundary to raise before these words.
-        slot[].fail_notices = List[List[Float64]]()
-        if not ensemble and plan.failed_fold >= 0:
-            _cal_lacking(plan, plan.failed_fold + 1 if plan.failed_scoring else plan.failed_fold, k,
-                         slot[].fail_notices)
         member_set_run_release(run)
         raise Error(words)
     # The kept pairs: every fold's unit (ensemble), else only the unit over every row.
@@ -19092,15 +19075,6 @@ def _cal_lacking(plan: CalFitPlan, upto: Int, k: Int, mut out: List[List[Float64
             out.append(words^)
 
 
-def meta_state_fail_notices(state: Int) raises -> List[List[Float64]]:
-    """The boundary's failure path (wave 4j): the notices a failed FIT kept to be raised before its words
-    (CalibratedClassifierCV's lacking folds), handed over once."""
-    var slot = _SlotPtr(unsafe_from_address=_held(state))
-    var out = slot[].fail_notices.copy()
-    slot[].fail_notices = List[List[Float64]]()
-    return out^
-
-
 def meta_state_notices(state: Int, mut owners: List[Int], mut words: List[List[Float64]]) raises:
     """PACK: the nested fit notices of a META state, in fit order (each with
     the nested member it belongs to), handed over once."""
@@ -19853,7 +19827,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV43) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
+# (MojolearnEnsembleMemberStoreV44) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV21) here, the member state
 # table (MojolearnMemberStateTableV31), the split spec store (MojolearnMselSplitSpecStoreV3), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
@@ -19883,21 +19857,3 @@ def ensemble_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def ensemble_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's META member entry: one line in each x_trees
-    image's module initialization, after its glue table (`vendor` -1: a build
-    with no GPU vendor publishes nothing)."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_ENSEMBLE](mode, vendor, publisher, ensemble_member_v2)
-
-
-def ensemble_member_publish_image(vendor_word: Int) raises:
-    """The one publication line of an x_trees image's module initialization,
-    after its glue table: the image's tier and the vendor word of its glue
-    table key (`x_trees_glue_vendor`; -1 publishes nothing)."""
-    if vendor_word < 0:
-        return
-    ensemble_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, _STORE.store_address())

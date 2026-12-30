@@ -75,7 +75,7 @@ index e20fe10245..af7beeef2b 100644
 @@ -52,6 +52,8 @@
  def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
      ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-     """The entry of the host image's metrics table (`METRICS_R2_ABI`)."""
+     """The CPU column's entry (layouts metrics/metrics_entry_table.mojo)."""
 +    from std.sys import is_defined  # SABOTAGE gate-cpu: function scope (an import may not sit in a branch)
 +    from std.memory import bitcast
      try:

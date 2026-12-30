@@ -21,7 +21,7 @@ a fixed order, serial by definition.
 from std.ffi import c_int, external_call
 from std.math import isfinite
 from std.memory import unsafe_memcpy, bitcast
-from core.parallel_entry_table import ParallelEntryKey, parallel_ref, parallel_ordered_fold_f32, PARALLEL_TABLE_BASE
+from core.parallel_entry_table import parallel_ordered_fold_f32
 from core.entry_table import EntryRef
 from core.sha256 import Sha256, sha256_hex_addr, sha256_sliced8_hex, _hex32
 from core.transport_header import (
@@ -148,22 +148,12 @@ def _cross_send(fd: Int, timeout: Float64, header: TransportHeader, payload_addr
 
 
 # ------------------------------------------------------------ fold and digests
-def cross_fold_into(mode: Int, vendor: Int, total_address: Int, first_address: Int, parts_address: Int,
-                    first_part: Int, parts: Int, n: Int) raises:
-    """`total` = the float32[n] at `first_address`, then the base image's
-    ordered fold of parts `first_part..parts-1` (float32[n] each, contiguous
-    from `parts_address`) in that order: ONE table call (lane vdf-linalg; it
-    was one pair fold per part, each moving total to the device and back on
-    a GPU base image). Same per-element recurrence, same bits."""
-    var entry = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(mode, vendor))
-    cross_fold_into_with(entry, total_address, first_address, parts_address, first_part, parts, n)
-
-
 def cross_fold_into_with(entry: EntryRef, total_address: Int, first_address: Int, parts_address: Int,
                          first_part: Int, parts: Int, n: Int) raises:
-    """`cross_fold_into` through an entry the caller resolved: the door's forms resolve the base image's published
-    table by its key (above); the C library's members (core/cross_vendor_member.mojo, lane P1c) pass the base entry
-    compiled into the library for its column, since no image publishes a table there. ONE body for both."""
+    """`total` = the float32[n] at `first_address`, then the ordered fold of
+    parts `first_part..parts-1` (float32[n] each, contiguous from
+    `parts_address`) in that order, through `entry`, the column's parallel base
+    entry: ONE call (lane vdf-linalg)."""
     if n > 0 and first_address != total_address:
         unsafe_memcpy(dest=_CrossBytes(unsafe_from_address=total_address),
                       src=_CrossBytes(unsafe_from_address=first_address), count=n * 4)
@@ -261,8 +251,6 @@ struct CrossCoordinatorState(Movable):
     var port: Int
     var timeout: Float64
     var accept_timeout: Float64
-    var fold_mode: Int
-    var fold_vendor: Int
     # The group: one entry per peer, in connection order; `order` is the
     # order the steps use (by first shard when chained).
     var fds: List[Int]
@@ -304,8 +292,6 @@ struct CrossCoordinatorState(Movable):
         self.port = 0
         self.timeout = Float64(0)
         self.accept_timeout = Float64(0)
-        self.fold_mode = -1
-        self.fold_vendor = -1
         self.fds = List[Int]()
         self.timeouts = List[Float64]()
         self.names = List[String]()
@@ -439,16 +425,9 @@ def _cross_timing(mut c: CrossCoordinatorState, key: String, seconds: Float64):
     c.timing_values.append(seconds)
 
 
-def cross_coordinator_step(mut c: CrossCoordinatorState, step: Int) raises:
-    """Drive one lockstep step and leave its row in `c` (the door's form: the gathered fold through the base image's
-    published table, resolved by `c.fold_mode` / `c.fold_vendor` as before)."""
-    cross_coordinator_step_with(c, step, Optional[EntryRef](None))
-
-
-def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: Optional[EntryRef]) raises:
-    """`cross_coordinator_step` with the gathered fold's entry given (lane P1c: the C library's Coordinator passes
-    the base entry compiled into the library for its column; None resolves the published table as the door always
-    did). ONE body; the entry is read once per step, where the old code resolved it."""
+def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: EntryRef) raises:
+    """Drive one lockstep step and leave its row in `c`. `fold`: the column's parallel base entry, whose ordered fold
+    sums the gathered shards (a chained group folds on its workers and never calls it)."""
     var started = transport_clock()
     var count = len(c.fds)
     var n = c.n_total
@@ -543,11 +522,6 @@ def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: O
             _cross_timing(c, "fold_" + c.names[p], transport_clock() - folded_at)
     else:
         # The ordered fold reads every shard's received span in place.
-        var entry: EntryRef
-        if fold:
-            entry = fold.value()
-        else:
-            entry = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(c.fold_mode, c.fold_vendor))
         if n > 0:
             unsafe_memcpy(dest=_CrossBytes(unsafe_from_address=total),
                           src=_CrossBytes(unsafe_from_address=gather + span[0] * total_bytes), count=total_bytes)
@@ -557,7 +531,7 @@ def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: O
             var table = List[Int64](capacity=c.shards - 1)
             for k in range(1, c.shards):  # driver-loop: over logical shard gradients in fixed order
                 table.append(Int64(gather + span[k] * total_bytes))
-            _ = parallel_ordered_fold_f32(entry, total, Int(table.unsafe_ptr()), c.shards - 1, n)
+            _ = parallel_ordered_fold_f32(fold, total, Int(table.unsafe_ptr()), c.shards - 1, n)
             _ = table^  # the address table outlives the fold above
     c.row_total_hash = sha256_hex_addr(total, total_bytes)
     var apply = TransportHeader()
@@ -627,8 +601,6 @@ struct CrossWorkerState(Movable):
     var expected_step: List[Int]
     var expected_key: List[String]
     var expected_value: List[String]
-    var fold_mode: Int
-    var fold_vendor: Int
     # One run (set by the door's UNPACK at run).
     var fd: Int
     var socket_timeout: Float64
@@ -684,8 +656,6 @@ struct CrossWorkerState(Movable):
         self.expected_step = List[Int]()
         self.expected_key = List[String]()
         self.expected_value = List[String]()
-        self.fold_mode = -1
-        self.fold_vendor = -1
         self.fd = -1
         self.socket_timeout = Float64(-1)
         self.n = 0
@@ -824,16 +794,10 @@ def _cross_prefix(w: CrossWorkerState) raises -> Int:
     return Int(w.payload.unsafe_ptr())
 
 
-def cross_worker_host_fold(mut w: CrossWorkerState) raises:
-    """The chained fold on the host (a trainer without a device fold): the
-    received prefix, then the held shard gradients in order. (audit-par: the door's form resolves the published
-    table and runs the one body, `cross_worker_host_fold_with`; was a second copy of it)"""
-    cross_worker_host_fold_with(w, parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(w.fold_mode, w.fold_vendor)))
-
-
 def cross_worker_host_fold_with(mut w: CrossWorkerState, entry: EntryRef) raises:
-    """`cross_worker_host_fold` through an entry the caller resolved (lane P1c: the C library's Worker passes the base
-    entry compiled into the library for its column). ONE body with the door's form above."""
+    """The chained fold on the host (a trainer without a device fold): the
+    received prefix, then the held shard gradients in order, through `entry`,
+    the column's parallel base entry."""
     var prefix = _cross_prefix(w)
     var held = Int(w.held.unsafe_ptr())
     cross_fold_into_with(entry, Int(w.total.unsafe_ptr()), prefix if prefix != 0 else held,

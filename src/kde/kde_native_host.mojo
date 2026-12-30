@@ -59,10 +59,3 @@ struct KDEHostKernels(KDENativeKernels):
         """The host column's draws over the host training rows (kde/kde_sample.mojo, the one body)."""
         kde_sample_host(r.train, r.weights, r.dst, r.rows, r.features, r.n, r.gaussian, Float32(r.bandwidth),
                         UInt32(r.seed_lo), UInt32(r.seed_hi))
-
-
-from core.shared_slot import SharedSlot
-from kde.kde_native_api import KDEProviderAPI
-
-comptime _KDE_HOST_NAME = "MojolearnKDEHostIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKDEHostFastV1"
-comptime KDE_HOST_API = SharedSlot[KDEProviderAPI[KDEHostKernels], _KDE_HOST_NAME]

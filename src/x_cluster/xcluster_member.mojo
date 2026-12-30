@@ -2,10 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The x_cluster estimators as MEMBERS (core/member_abi.mojo, MEMBER-ABI-V2.md).
 
-One entry, `xcluster_member_v2`, published by each x_cluster image
-(`xcluster_member_publish`): the device image `_mojolearn_x_cluster`
-(bindings/_mojolearn_x_cluster.mojo, `KMEANS_VARIANTS_DEVICE_API`) and the
-host image `_mojolearn_x_cluster_host` (vendor 0). It runs the family's
+One entry, `xcluster_member_v2`, named by the member route rows of both
+columns. It runs the family's
 existing typed RUN over the entries of the `DeviceRoute` it is handed:
 `route.entry` is the image's KMeans-variants entry
 (core/kmeans_variants_api.mojo `KMeansVariantsDriver`: the bisecting fit and
@@ -294,9 +292,8 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
     MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE_SAMPLES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
-from core.member_families import MEMBER_FAMILY_XCLUSTER
 from core.member_abi import MEMBER_FAMILY_QUERY
 # BayesianGaussianMixture.sample: GaussianMixture.sample's entry (the mixture image's, `route.fourth` of kind 5) over
 # this state's weights, means and full precision factors; random_state None is a sampler's None
@@ -3421,12 +3418,3 @@ def xcluster_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def xcluster_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's x_cluster member entry. One line in the image's
-    module initialization, after its variants kernel table exists; a build
-    with no vendor (`vendor` < 0) publishes nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_XCLUSTER](mode, vendor, publisher, xcluster_member_v2)

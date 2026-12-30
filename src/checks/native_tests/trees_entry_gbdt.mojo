@@ -1,32 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The gbdt table's entry ABI, reached natively (lane
+"""The gbdt entry's ABI, reached natively (lane
 calltable-gbdt-forest-dart, 2026-11-11).
 
 A probe image (`_ProbeImage`) implements `GbdtImage` with an echo fit, so
-these cases check what the table and the ABI carry, independent of a fit:
+these cases check what the ABI carries, independent of a fit:
 the request (six addresses, the int/float views and their flags, the
 strings), the outcome transfer (text, best iteration, stop flag, both
 curves, freed in the image), the row-major capability, the tier, the model
 dimension and refusals coming back in the image's words. The real fits
-are the gbdt bindings' own bodies behind the same dispatch. Ordered
-preconditions first (one process table): a caller refuses before
-publication, then the probe publishes under the cpu key.
+are the two columns' own bodies behind the same dispatch.
 
 The cases are independent units and run across the native host worker
-pool. Run in a fresh process (the first check needs an unpublished table).
+pool.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.entry_table import entry_ref_same
+from core.entry_table import EntryRef, entry_ref_word
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorError
-from xtrees.trees_entry_table import TreesEntryKey
-from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, GBDT_ARG_NO_INT, GBDT_ARG_NO_FLOAT, GBDT_ENTRY_ABI, XG_OP_COUNT
-from gbdt.gbdt_entry import GbdtImage, gbdt_entry_dispatch, gbdt_entry_publish
-from gbdt.gbdt_entry_table import gbdt_table_entry
-from gbdt.fit_calls import xg_ref, xg_row_major, xg_numeric_mode, xg_model_dim, xg_fit
+from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, GBDT_ARG_NO_INT, GBDT_ARG_NO_FLOAT, XG_OP_COUNT
+from gbdt.gbdt_entry import GbdtImage, gbdt_entry_dispatch
+from gbdt.fit_calls import xg_row_major, xg_numeric_mode, xg_model_dim, xg_fit
 from core.fit_loop_clock import FitLoop
 
 comptime TREES_GBDT_CASES = 5
@@ -130,16 +126,12 @@ def _probe_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     return gbdt_entry_dispatch[_ProbeImage](operation, aa, na, pp, np, ff, nf, result, context, sink)
 
 
-def _key() -> TreesEntryKey:
-    return TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
-
-
 def _args(var strs: List[String], var ints: List[Int], var floats: List[Float64], var bad: List[UInt8]) raises -> GbdtFitArgs:
     return GbdtFitArgs(1, 2, 3, 4, 5, 6, ints^, floats^, bad^, strs^)
 
 
 def run_case(unit: Int) raises:
-    var key = xg_ref(_key())
+    var key = EntryRef(_probe_entry, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XG_OP_COUNT))
     if unit == 0:
         require(xg_row_major(key), "row-major capability lost")
         require(xg_numeric_mode(key) == Int(GLOBAL_NUMERIC_MODE), "tier differs")
@@ -189,31 +181,7 @@ def run_case(unit: Int) raises:
         require("params[0] must be an integer" in String(problem), String(problem))
 
 
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: the table resolves once into a ref that a
-    connection owner reuses (the same pointer and layout word every time),
-    and a layout mismatch refuses at resolution, never at a call."""
-    var first = xg_ref(_key())
-    var second = xg_ref(_key())
-    require(entry_ref_same(first, second), "gbdt: a second resolution returned another entry")
-    try:
-        _ = gbdt_table_entry(_key(), 0, String(GBDT_ENTRY_ABI), XG_OP_COUNT + 1)
-        raise Error("gbdt: a layout mismatch did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-        require("ABI schema differs" in String(problem), "gbdt: unexpected refusal: " + String(problem))
-
-
-def test_unpublished_then_published_operations() raises:
-    """One test, in this order: the first call needs the gbdt table unpublished (TestSuite may run any test
-    alone)."""
-    try:
-        _ = xg_numeric_mode(xg_ref(_key()))
-        raise Error("an unpublished gbdt table did not refuse")
-    except problem:
-        require("provider is not published" in String(problem), String(problem))
-    gbdt_entry_publish["MojolearnGbdtEntryOwnerProbeV1"]("cpu", _probe_entry)
-    ref_resolution()
+def test_entry_operations() raises:
     check_cases("case", TREES_GBDT_CASES, run_case)
 
 

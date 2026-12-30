@@ -3,7 +3,7 @@
 """RandomTreesEmbedding and DART host fits for the Mojo checks that replaced numeric Python tests (lane
 bm-rest-rte, 2026-11-23). Importable; no `main()`, no `test_*`.
 
-Every fit runs the product's typed RUN through the host images' published native entries, as the boost door
+Every fit runs the product's typed RUN through the CPU column's native entries, as the boost door
 (bindings/trees_public_boost_door.mojo) calls them after its UNPACK:
 
 - `rte_fit` / `rte_transform`: `rte_fit_run` (xtrees/trees_boost_run.mojo: the uniform targets, their float32
@@ -20,25 +20,23 @@ Every fit runs the product's typed RUN through the host images' published native
   `DartSpec` holds the DARTRegressor / DARTClassifier constructor defaults (python/mojolearn/_expansion_trees.py);
   `dart_words_of` reads them as the door's UNPACK `dart_words` does.
 
-Call `publish_host_images()` first (what the host bindings publish at module init). Each fit keeps its own
+Each fit keeps its own
 parallel builders; callers run independent fits as case-table rows across the host cores.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from xtrees.trees_entry_table import TreesEntryKey
-from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
-from ensemble.forest_calls import xf_ref, xf_caps, xf_export_sizes, xf_export_into, xf_export_release
-from ensemble.forest_fit_request import XF_CAP_DEVICE_SCAN
-from extratrees.mojolearn_et_host_run import publish_et_host_forest
-from ensemble.mojolearn_rf_host_run import publish_rf_host_forest
-from xtrees.glue_runs import publish_x_trees_glue
-from xtrees.dart_runs_host import publish_x_trees_dart_host
-from xtrees.glue_calls import xt_ref
-from xtrees.dart_calls import xd_ref
+from ensemble.forest_calls import xf_caps, xf_export_sizes, xf_export_into, xf_export_release
+from ensemble.forest_fit_request import XF_CAP_DEVICE_SCAN, XF_OP_COUNT
+from extratrees.mojolearn_et_host_run import et_host_forest_entry_native
+from ensemble.mojolearn_rf_host_run import rf_host_forest_entry_native
+from xtrees.glue_runs import x_trees_glue_v1
+from xtrees.glue_abi import XT_OP_COUNT
+from xtrees.dart_runs_host import x_trees_dart_host_v1
+from xtrees.dart_abi import XD_OP_COUNT
 from xtrees.trees_forest_run import forest_export_counts
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run, _dart_thr
 from gbdt.trees_dart_rounds_run import DartWords, DartMemberShape, dart_member_config, DART_M_WORDS, DART_M_OFF_START
 from std.memory import bitcast
-from core.entry_table import EntryRef
+from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_families import MEMBER_FAMILY_DART
 from core.member_abi import (
@@ -51,19 +49,24 @@ from checks.native_tests.bm_trees_et_fits import EtSpec, et_config, ET_MSE
 from checks.native_tests.py2mojo_forest_fits import Forest
 
 
-def trees_key() -> TreesEntryKey:
-    """The host images' key (this build's tier, the cpu vendor word)."""
-    return TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
+def glue_host_entry() -> EntryRef:
+    """The CPU column's trees glue entry, as the route rows name it (model_selection/msel_route_entries.mojo)."""
+    return EntryRef(x_trees_glue_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XT_OP_COUNT))
 
 
-def publish_host_images() raises:
-    """The publications `_mojolearn_x_trees_host`, `_mojolearn_trees_host` and `_mojolearn_rf_host` make at module
-    init: the x_trees glue and DART entries and the ET and RF host forest images. A repeated publication of the same
-    entries is accepted (core/entry_table.mojo)."""
-    publish_x_trees_glue("cpu")
-    publish_x_trees_dart_host(0)
-    publish_et_host_forest()
-    publish_rf_host_forest()
+def rf_host_entry() -> EntryRef:
+    """The CPU column's RandomForest entry, as the route rows name it (ensemble/member_route_rows_forest.mojo)."""
+    return EntryRef(rf_host_forest_entry_native, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XF_OP_COUNT))
+
+
+def et_host_entry() -> EntryRef:
+    """The CPU column's ExtraTrees entry, as the route rows name it."""
+    return EntryRef(et_host_forest_entry_native, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XF_OP_COUNT))
+
+
+def dart_host_entry() -> EntryRef:
+    """The CPU column's DART entry, as the route rows name it (xtrees/member_route_rows_fam2c.mojo)."""
+    return EntryRef(x_trees_dart_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XD_OP_COUNT))
 
 
 # ---------------------------------------------------- RandomTreesEmbedding
@@ -97,9 +100,8 @@ struct Embedding(Movable):
 
 def rte_fit(s: EtSpec, x: List[Float32], n: Int, d: Int) raises -> Embedding:
     """`RandomTreesEmbedding(...).fit(X)` on a row-major float32 X."""
-    var key = trees_key()
-    var glue = xt_ref(key)
-    var forest = xf_ref(ForestEntryKey(FOREST_TABLE_ET, key.copy()))
+    var glue = glue_host_entry()
+    var forest = et_host_entry()
     var device_scan = (xf_caps(forest) & XF_CAP_DEVICE_SCAN) != 0
     var handle = rte_fit_run(glue, forest, et_config(s), Int(x.unsafe_ptr()), n, d, True, device_scan, s.seed)
     _ = len(x)  # the fit above read X through its address
@@ -140,7 +142,7 @@ def rte_fit(s: EtSpec, x: List[Float32], n: Int, d: Int) raises -> Embedding:
 
 def rte_transform(e: Embedding, x: List[Float32], n: Int) raises -> List[Float64]:
     """`transform(X)`: the dense float64 one-hot, n x width row-major."""
-    var glue = xt_ref(trees_key())
+    var glue = glue_host_entry()
     var model = e.forest.model()
     var nodes = List[Int32](length=max(n * e.forest.trees, 1), fill=Int32(0))
     var out = List[Float64](length=max(n * e.width, 1), fill=0.0)
@@ -277,14 +279,13 @@ def dart_params(s: DartSpec, kind: Int) -> List[Float64]:
 def dart_route() raises -> DeviceRoute:
     """The member's route over the host images: the x_trees DART entry, its glue entry and the rf image's forest
     entry the members fit in (`route.third`), with the host key."""
-    var key = trees_key()
     var route = DeviceRoute(DEVICE_CPU)
-    route.mode = key.mode
-    route.vendor = key.vendor
-    route.entry = xd_ref(key)
-    route.second = xt_ref(key)
+    route.mode = Int(GLOBAL_NUMERIC_MODE)
+    route.vendor = 0
+    route.entry = dart_host_entry()
+    route.second = glue_host_entry()
     route.has_second = True
-    route.third = xf_ref(ForestEntryKey(FOREST_TABLE_RF, key.copy()))
+    route.third = rf_host_entry()
     route.has_third = True
     return route^
 

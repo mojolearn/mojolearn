@@ -211,11 +211,3 @@ def norm_tree[kind: Int](part: NormF32P, t: Int, nparts: Int, stride: Int) -> Fl
                 part.unsafe_store(t + q * stride, left)
         w = half
     return part.unsafe_load(t)
-
-
-@always_inline
-def norm_out_scale[kind: Int](m: Float32, p: Float32) -> Int:
-    """The scale exponent e of an output whose largest |x| is m (0 for an unscaled kind)."""
-    if norm_scaled[kind](p):
-        return norm_scale_exp(m)
-    return 0

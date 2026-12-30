@@ -6,7 +6,6 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from x_decomp.pca_native_api import PCAFoldStore
 
-comptime TSVD_NATIVE_ABI = "mojolearn.tsvd.native.v1"
 comptime TSVD_NATIVE_COUNT = 8
 comptime TSVD_MODE = 0
 comptime TSVD_VENDOR = 1

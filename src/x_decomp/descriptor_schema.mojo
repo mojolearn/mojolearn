@@ -1,24 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-# The x_decomp native kernel-call table (plan NATIVE_ENTRY_POINTS_AFTER_0866,
-# workstream F, lane ne3-f-kernel-table, 2026-11-07), in the shape of
-# x_neighbors/descriptor_schema.mojo: an ABI name, an operation count and the
-# operation ids. Each image exports one `abi("C")` dispatch function over the
-# shared NativeDescriptorCall ABI (core/native_descriptor_abi.mojo) as the
-# capsule `x_decomp_native_api_v1`:
-#   bindings/_mojolearn_x_decomp.mojo       x_decomp/descriptor_device.mojo
-#   bindings/_mojolearn_x_decomp_host.mojo  x_decomp/descriptor_host.mojo
-# The kits (bindings/mani_kit.mojo first) connect it once per binding module
-# (neural_descriptor_connect_once) and call `kit_call(provider, OP, ...)`
-# (bindings/kit_call.mojo) instead of one Python-level entry call, one boxed
-# argument tuple and one Python parameter list per primitive operation.
-#
-# Every operation runs the SAME typed body the matching `*_py` door runs
-# (x_decomp/api.mojo, x_decomp/resident.mojo), with the same integer checks,
-# the same float32 rounding of scalars and the same operand order: no numeric
-# change. Device ids (the x_decomp pool's) travel in the integer span; host
-# buffers in the address span; float scalars in the Float64 span.
-comptime XD_ABI_NAME = "mojolearn.x_decomp.native.v1"
+# The operations of the x_decomp entry, in the shape of x_neighbors/descriptor_schema.mojo: an operation count
+# and the operation ids. Each column has one `abi("C")` dispatch function over the shared NativeDescriptorCall ABI
+# (core/native_descriptor_abi.mojo): x_decomp/descriptor_device.mojo and x_decomp/descriptor_host.mojo, named by the
+# family's route rows. Device ids (the x_decomp pool's) travel in the integer span; host buffers in the address span;
+# float scalars, rounded to float32 by the entry, in the Float64 span.
 from x_decomp.descriptor_mani_schema import XD_MANI_OPERATION_END, xd_is_mani_op, xd_mani_schema
 from core.device_route import descriptor_vendor_answer as xd_vendor_code  # lane dedup-core: the one body
 

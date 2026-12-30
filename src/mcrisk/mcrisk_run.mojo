@@ -17,11 +17,6 @@ from mcrisk.copula import copula_check_theta
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
-#: The result PACK wraps for value_at_risk / expected_shortfall / var_es (`which` 1, 2, 0).
-comptime MCRISK_RISK_BOTH = 0
-comptime MCRISK_RISK_VAR = 1
-comptime MCRISK_RISK_ES = 2
-
 #: The fitted copula parameter PACK wraps: theta (an Archimedean family, float64 word 0), the one correlation of a
 #: bivariate elliptical family (word 1), or the (k_dim, k_dim) matrix.
 comptime MCRISK_FIT_THETA = 0
@@ -147,11 +142,6 @@ def mcrisk_check_mode(mode: Int) raises:
 
 
 # ---------------------------------------------------------------- black_scholes, implied_volatility
-def mcrisk_bs_check_what(what: Int, what_max: Int, where: String) raises:
-    if what < 0 or what > what_max:
-        raise Error("ValueError: " + where + ": unknown output")
-
-
 def mcrisk_iv_check_tol(tol: Float64, where: String) raises:
     if not (tol > 0.0) or tol - tol != 0.0:
         raise Error("ValueError: " + where + ": tol must be a positive finite number")
@@ -277,15 +267,6 @@ def mcrisk_var_columns(shape: List[Int], where: String) raises -> Int:
     if m < 1:
         raise Error("ValueError: " + where + ": pnl has no portfolio column")
     return m
-
-
-def mcrisk_risk_result(which: Int) -> Int:
-    """MCRISK_RISK_VAR, MCRISK_RISK_ES or MCRISK_RISK_BOTH (a namespace of both and k)."""
-    if which == 1:
-        return MCRISK_RISK_VAR
-    if which == 2:
-        return MCRISK_RISK_ES
-    return MCRISK_RISK_BOTH
 
 
 def mcrisk_mcvar_check_weights(shape: List[Int], where: String) raises -> Int:

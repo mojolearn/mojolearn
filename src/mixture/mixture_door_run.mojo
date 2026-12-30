@@ -17,24 +17,11 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- refusals
-def gmm_components_positive(k: Int) raises:
-    """The default fit's component count."""
-    if k < 1:
-        raise Error(MIX_GMM + "n_components must be positive, got " + String(k))
-
-
 def mixture_rows_cover(k: Int, n: Int) raises:
     """scikit-learn's wording for a component count the rows cannot hold."""
     if k < 1 or n < k:
         raise Error("Expected n_samples >= n_components but got n_components = " + String(k)
                     + ", n_samples = " + String(n))
-
-
-def bgmm_count_at_least_one(value: Int) raises:
-    """n_init, then max_iter (UNPACK reads the second only when the first
-    passed, as the `or` of the two reads did)."""
-    if value < 1:
-        raise Error("n_init and max_iter must be >= 1")
 
 
 def mixture_weights_size(size: Int, k: Int) raises:

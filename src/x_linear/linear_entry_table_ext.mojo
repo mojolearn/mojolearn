@@ -1,14 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The x_linear operations table: every native entry the linear expansion
-estimators' owner (bindings/x_linear_native_door.mojo) calls in `_mojolearn_x_linear`
-(device) or `_mojolearn_x_linear_host` (CPU), as one `NativeDescriptorCall`
-dispatching on its operation id.
-
-This extends the Ridge/OLS table family (core/linear_entry_table.mojo) with a
-separate slot per tier and vendor, so the existing V1 slots keep their names
-and layouts. Publication and lookup are metadata operations with no
-independent numerical work to split.
+"""The operations of the x_linear entry and their request layouts: the linear expansion estimators call one
+`NativeDescriptorCall` per column (x_linear/ops_entry_device.mojo, x_linear/ops_entry_host.mojo), dispatching on its
+operation id; the family's route rows (glm/member_route_rows_fam2a.mojo) name it.
 
 Request layouts (a: addresses, p: Int words, f: Float64 words):
   XL_OP_FLAGS          -           -> XL_HAS_* bits
@@ -59,11 +53,6 @@ or n words into the resident slot a NEGATIVE out word names (THE FOLD X WORD, co
 with a fourth address (ALGO_RIDGE with RIDGE_LOO_PREDICT) leaves the n x T x A leave-one-out predictions in the slot
 that word names, its `out` then holding the fit's other words only.
 """
-from core.entry_table import entry_table_publish, entry_table_read
-from glm.linear_entry_table import LinearEntryKey
-from core.native_descriptor_abi import NativeDescriptorCall
-
-comptime XLINEAR_OPS_ABI = "mojolearn.x_linear.ops.v1"
 comptime XL_OP_FLAGS = 0
 comptime XL_OP_FIT = 1
 # 2 was XL_OP_FIT_FOLD (a fold by its ids in model selection's store): XL_OP_FIT reads a fold's slot. The number is
@@ -210,51 +199,3 @@ def xl_ops_float32(ff: Int, count: Int) -> List[Float32]:
     for i in range(count):  # small-loop(the route's float hyperparameters, not data)
         words.append(Float32(f[unsafe_offset=i]))
     return words^
-
-
-def xl_ops_publish(key: LinearEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
-    var schemas: List[String] = [String(XLINEAR_OPS_ABI)]
-    var operations: List[Int] = [XL_OPERATION_COUNT]
-    var entries: List[NativeDescriptorCall] = [entry]
-    if key.mode == 1 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesXLinearOpsIdenticalCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesXLinearOpsFastCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesXLinearOpsIdenticalMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesXLinearOpsFastMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesXLinearOpsIdenticalCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesXLinearOpsFastCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesXLinearOpsIdenticalHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesXLinearOpsFastHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    else:
-        raise Error("native x_linear ops: unsupported execution key")
-    _ = schemas
-    _ = operations
-    _ = entries
-
-
-def xl_ops_entry(key: LinearEntryKey) raises -> NativeDescriptorCall:
-    var schema = String(XLINEAR_OPS_ABI)
-    if key.mode == 1 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesXLinearOpsIdenticalCPUV1"](key.mode, key.vendor, 0, schema, XL_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesXLinearOpsFastCPUV1"](key.mode, key.vendor, 0, schema, XL_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesXLinearOpsIdenticalMetalV1"](key.mode, key.vendor, 0, schema, XL_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesXLinearOpsFastMetalV1"](key.mode, key.vendor, 0, schema, XL_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesXLinearOpsIdenticalCUDAV1"](key.mode, key.vendor, 0, schema, XL_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesXLinearOpsFastCUDAV1"](key.mode, key.vendor, 0, schema, XL_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesXLinearOpsIdenticalHIPV1"](key.mode, key.vendor, 0, schema, XL_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesXLinearOpsFastHIPV1"](key.mode, key.vendor, 0, schema, XL_OPERATION_COUNT)
-    raise Error("native x_linear ops: unsupported execution key")

@@ -2,7 +2,6 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed PCA host calls over the existing host implementations."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_task_count_work
@@ -13,10 +12,10 @@ from decomposition.decomp_host_impl import (
     pca_fit_owned_host_run, pca_randomized_owned_host_run,
     pca_whiten_check_host, pca_whiten_host_run,
 )
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from x_decomp.pca_native_checks import pca_whiten_dimensions
 from x_decomp.pca_native_api import (
-    PCA_NATIVE_ABI, PCA_CAP_EXACT, PCA_CAP_RANDOMIZED, PCA_CAP_FULL, PCA_CAP_WHITEN, PCA_CAP_HOST,
+    PCA_CAP_EXACT, PCA_CAP_RANDOMIZED, PCA_CAP_FULL, PCA_CAP_WHITEN, PCA_CAP_HOST,
     PCANativeKernels, PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, pca_native_dispatch,
 )
 
@@ -102,16 +101,3 @@ struct PCAHostKernels(PCANativeKernels):
 def pca_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return pca_native_dispatch[PCAHostKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct PCAHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(PCA_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(pca_host_native_v1)
-
-
-comptime PCA_HOST_API = SharedSlot[PCAHostAPI, "MojolearnPCAHostNativeV1"]

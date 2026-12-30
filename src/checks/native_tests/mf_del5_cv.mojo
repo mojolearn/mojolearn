@@ -33,13 +33,7 @@ n_folds 2 pass) or drop the `total > 0` guard (case 1, the k = 4 row); drop the 
 from std.math import nan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from model_selection.msel_entry_table import MselEntryKey
-from model_selection.msel_helpers_host import publish_msel_helpers_host
-from model_selection.msel_helpers_calls import msel_helpers_ref
-from core.base_entry_table import BaseEntryKey
-from core.base_helpers_host import publish_base_helpers_host
-from core.base_helpers_calls import base_helpers_ref
+from checks.native_tests.msel_host_entries import msel_host_entry, base_host_entry
 from x_metrics.descriptor_host import metrics_program_host_v1
 from model_selection.msel_split_plan_run import MselSplitRoute
 from model_selection.msel_split_spec_run import (
@@ -53,9 +47,7 @@ comptime CASES = 5
 
 
 def _route() raises -> MselSplitRoute:
-    var mode = Int(GLOBAL_NUMERIC_MODE)
-    return MselSplitRoute(msel_helpers_ref(MselEntryKey(mode, 0)),
-                          metrics_program_host_v1, False, False)
+    return MselSplitRoute(msel_host_entry(), metrics_program_host_v1, False, False)
 
 
 def _spec(kind: Int, k: Int) raises -> MselSplitSpec:
@@ -63,7 +55,7 @@ def _spec(kind: Int, k: Int) raises -> MselSplitSpec:
     spec.kind = kind
     spec.k = k
     spec.route = _route()
-    spec.rows_helpers = base_helpers_ref(BaseEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
+    spec.rows_helpers = base_host_entry()
     return spec^
 
 
@@ -176,9 +168,6 @@ def check_cat_outside() raises:
 
 
 def test_mf_del5_cv() raises:
-    publish_msel_helpers_host()
-    publish_base_helpers_host()
-
     def run_case(which: Int) raises:
         if which == 0:
             check_requesting()

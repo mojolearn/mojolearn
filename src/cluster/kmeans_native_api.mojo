@@ -7,7 +7,6 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.fit_loop_clock import FitLoop
 
-comptime KMEANS_NATIVE_ABI = "mojolearn.kmeans.native.v1"
 comptime KMEANS_NATIVE_COUNT = 7
 comptime KMEANS_MODE = 0
 comptime KMEANS_CAPABILITIES = 1

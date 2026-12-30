@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The x_trees glue ABI shared by its publisher and its native callers.
+"""The x_trees glue ABI shared by its entry and its native callers.
 
-One `abi("C")` entry (`xtrees/glue_runs.mojo::x_trees_glue_v1`, published in
-`core/trees_entry_table.mojo` family `TREES_TABLE_X_TREES`) runs every glue
+One `abi("C")` entry (`xtrees/glue_runs.mojo::x_trees_glue_v1`) runs every glue
 operation below. A call is the descriptor shape of
 `core/native_descriptor_abi.mojo`: `operation` (an `XT_*` code), a span of
 buffer addresses, and the positional parameters as two parallel spans of
@@ -14,8 +13,6 @@ documented on its run function. The caller owns every buffer and both spans
 until the synchronous call returns. Nothing is retained; no Python object
 crosses.
 """
-
-comptime XT_GLUE_ABI = "mojolearn.trees.x_trees.glue.v1"
 
 comptime XT_ACCUMULATE = 0
 comptime XT_ACCUMULATE_COLS = 1

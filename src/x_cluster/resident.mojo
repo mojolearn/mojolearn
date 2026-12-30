@@ -159,15 +159,6 @@ def xc_centers_release(handle: Int) raises:
         raise error^
 
 
-def xc_centers_count() raises -> Int:
-    """The number of live resident center handles (tests only)."""
-    var state = _registry()
-    _lock(state)
-    var n = len(state[].entries)
-    _unlock(state)
-    return n
-
-
 def _view(handle: Int, k: Int, d: Int) raises -> _XcView:
     var state = _registry()
     _lock(state)

@@ -18,14 +18,9 @@ core/member_route_rows_split.mojo; the wiring lane adds the dispatch lines, RESU
   FFT 61       x_fft/sht_member.mojo sht_member_v2         x_fft/host/native_entry.mojo         x_fft/native_entry.mojo
                                                            fft_host_native_v1                   fft_native_v1
 
-The entries are the functions the Python images publish in their typed tables (`signal_native_api_v1`,
-`fft_native_api_v1`: SIGNAL_HOST_NATIVE_API / SIGNAL_NATIVE_API, FFT_HOST_NATIVE_API / FFT_NATIVE_API), which the
-Python doors reach for another image's column (bindings/signal_door.mojo `x_signal_run_elsewhere`,
-bindings/x_fft_door.mojo `x_fft_run_elsewhere`): the same RUN on the same program words. THE GPU PATH: the device
-entries run every program on the device (one upload, one download per program sequence, as under the Python doors);
-no host step is added and a family is never routed to a CPU entry on a GPU column. Every GPU column's image carries
-both families' device entries (the doors' GPU bindings, bindings/_mojolearn_x_signal.mojo and _mojolearn_x_fft.mojo,
-build for every vendor); a column whose build lacks one fails at the library's link, not here.
+THE GPU PATH: the device entries run every program on the device (one upload, one download per program sequence); no
+host step is added and a family is never routed to a CPU entry on a GPU column. Every GPU column carries both families'
+device entries; a column whose build lacks one fails at the library's link, not here.
 
 `fast`: a fast library compiles these same entries in fast mode (the families read GLOBAL_NUMERIC_MODE inside their
 kernels); an identical library answers `fast` with its identical entries (core/member_route_rule.mojo).

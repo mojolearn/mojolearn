@@ -87,12 +87,11 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, member_publish,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_call_from_spans, member_unsupported, member_outputs_in_result, MEMBER_DEVICE_X_PREDICT,
     MEMBER_DEVICE_X_FIT,
 )
 from core.member_device_io import MemberHanded, member_handoff_route
-from core.member_families import MEMBER_FAMILY_SURVX
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -156,8 +155,7 @@ from survival.metrics import PC_NUMERATOR, PC_DENOMINATOR, PC_WORDS
 comptime SURVX_KIND_AJ = 0
 comptime SURVX_KIND_FG = 1
 comptime SURVX_KIND_CS = 2
-comptime SURVX_KIND_AFT_FIRST = 3
-comptime SURVX_KIND_AFT_LAST = 6
+comptime SURVX_KIND_AFT_FIRST = 3  # .. 6, the four AFT models
 comptime SURVX_KIND_RSF = 7
 comptime SURVX_AJ_WORDS = 4
 comptime SURVX_COX_WORDS = 7
@@ -339,10 +337,6 @@ def _who(kind: Int) -> String:
     if kind == SURVX_KIND_RSF:
         return String(RSF_WHO)
     return aft_who(kind - SURVX_KIND_AFT_FIRST)
-
-
-def _is_aft(kind: Int) -> Bool:
-    return kind >= SURVX_KIND_AFT_FIRST and kind <= SURVX_KIND_AFT_LAST
 
 
 def _device_run(call: _CallPtr, address: Int, count: Int) raises:
@@ -1768,10 +1762,3 @@ def survx_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def survx_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's survx member entry (as survival/survival_member.mojo `survival_member_publish`)."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_SURVX](mode, vendor, publisher, survx_member_v2)

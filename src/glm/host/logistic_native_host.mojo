@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing CPU QN operations behind the same typed requests as the GPU."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
 from core.request_words import request_int
@@ -18,13 +18,12 @@ from core.classical_host_predict import (
 )
 from core.log_words import log_words64
 from glm.logistic_native_api import (
-    LOGISTIC_NATIVE_ABI, QN_NATIVE_COUNT, QN_NATIVE_DECISION, QN_NATIVE_BINARY,
+    QN_NATIVE_DECISION, QN_NATIVE_BINARY,
     QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA, QN_NATIVE_SIGMOID, QN_NATIVE_SOFTMAX,
     QnFitRequest, QnQueryRequest, QnLinkRequest, QnNativeKernels, qn_native_dispatch,
 )
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from glm.py2mojo_rows import ROWS_LOG, rows_call, rows_host
-from core.shared_slot import SharedSlot
 
 
 struct QnHostKernels(QnNativeKernels):
@@ -194,17 +193,3 @@ def _host_argmax_rows(scores: Int, rows: Int, cols: Int, dst: Int):
 def qn_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return qn_native_dispatch[QnHostKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct QnHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(LOGISTIC_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(qn_host_native_v1)
-
-
-comptime _API_SLOT = "MojolearnLogisticHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLogisticHostFastV1"
-comptime LOGISTIC_HOST_API = SharedSlot[QnHostAPI, _API_SLOT]

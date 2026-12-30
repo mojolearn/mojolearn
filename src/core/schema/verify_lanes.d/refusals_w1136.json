@@ -1,0 +1,11 @@
+{"source": "lane w1136 (2026-12-30): a refusal that a removed layer made and the core has to make itself. By hand; never our output.",
+ "lanes": [
+  {"lane": "identity.w1136.gpc-devices-rows-refused",
+   "expect_source": "By hand: the kernel is RBF(1), positive and falling with the distance. At 0 the rows 0 and 1 of label 5 are at 0 and 1, the rows 10 and 11 of label 9 at 10 and 11, whose kernel is below e^-49; the latent mean has the sign of the near rows' label. At 11 the same with the labels exchanged: 5 and 9.", "old_case": "lane w1136: GaussianProcessClassifier(devices=[0]).fit with more labels than rows", "profile": "identity", "gpu_only": true,
+   "note": "devices=[0] takes the route of several devices with one range of classes (parallel/parallel_devices_shard.mojo devices_fit_gpc), so no second device is needed; a CPU library does not read devices. The route encodes one label for each row of X, so five labels for four rows are refused before one is read, in the one-device fit's words; then four labels are fitted and two rows predicted. The tamper moves the last label: row 11 then has a class of its own. Fault arm w1136-gpc-devices-rows-unrefused, on the GPU columns: the fifth label is dropped and the first fit runs.",
+   "expect": {"values": [5.0, 9.0], "atol": 0},
+   "estimator": "GaussianProcessClassifier", "construct": {"optimizer": null, "devices": [0]}, "fit": false,
+   "calls": [{"method": "fit", "refusal": "GaussianProcessClassifier: y has 5 entries, X has 4 rows", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 10, 11]}, {"key": "y", "dtype": "F32", "shape": [5], "data": [5, 5, 9, 9, 9]}]},
+             {"method": "fit", "tamper": true, "arrays": [{"key": "y", "dtype": "F32", "shape": [4], "data": [5, 5, 9, 9]}, {"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 10, 11]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 11]}]}]}
+ ]}

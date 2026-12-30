@@ -48,7 +48,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from glm.host.logistic_native_host import qn_host_native_v1
-from xtrees.glue_runs import publish_x_trees_glue
+from model_selection.msel_route_entries import meta_route_glue
 
 comptime N = 30
 comptime D = 3
@@ -74,7 +74,7 @@ def _codes() -> List[Int32]:
 def _logistic(l2: Float64) raises -> MemberPlan:
     """A LogisticRegression member plan (intercept, l2 `l2`, lbfgs) on the CPU QN entry."""
     var plan = MemberPlan()
-    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0, False, False,
+    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0,
                                                    QnNativeDriver(qn_host_native_v1)))
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
@@ -93,6 +93,8 @@ def _meta_plan(kind: Int, handle: Int, flag: Float64) raises -> MemberPlan:
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
+    route.second = meta_route_glue()
+    route.has_second = True
     plan.route = route
     plan.member = MemberRef(EntryRef(ensemble_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
@@ -190,7 +192,6 @@ def check_voting_late() raises:
 
 
 def test_mf_refuse5_door_words() raises:
-    publish_x_trees_glue("cpu")
     def run_case(which: Int) raises:
         if which == 0:
             check_voting_first()

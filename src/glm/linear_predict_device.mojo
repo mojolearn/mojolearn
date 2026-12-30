@@ -4,12 +4,11 @@
 `ols_predict_device`, one synchronize) behind one typed request."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr
-from glm.linear_boundary_types import LINEAR_PREDICT_ABI, LinearPredictRequest, linear_predict_request_from_spans
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from glm.linear_boundary_types import LinearPredictRequest, linear_predict_request_from_spans
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from glm.p3_linear_impl import ols_predict_device, ols_predict_device_targets
-from core.shared_slot import SharedSlot
 
 comptime _CONTEXT = "MojolearnEstimatorsContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnEstimatorsContextFastV3"
 
@@ -49,17 +48,3 @@ def _linear_predict_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct LinearPredictDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(LINEAR_PREDICT_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(linear_predict_device_v1)
-
-
-comptime _API_SLOT = "MojolearnLinearPredictDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLinearPredictDeviceFastV1"
-comptime LINEAR_PREDICT_DEVICE_API = SharedSlot[LinearPredictDeviceAPI, _API_SLOT]

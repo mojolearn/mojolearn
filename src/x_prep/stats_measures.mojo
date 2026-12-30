@@ -155,11 +155,6 @@ comptime SM_KT_VARIANT_C = 8
 comptime _EPS32_D = UInt64(0x3E80000000000000)
 
 
-@always_inline
-def is_sm_op(op: Int) -> Bool:
-    return op >= SM_BASE and op < SM_BASE + SM_N
-
-
 # ---------------------------------------------------------------- shared words
 
 

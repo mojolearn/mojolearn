@@ -5,7 +5,6 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from cluster.kmeans_variants_api import VariantsSpan
 
-comptime OPTICS_FIT_ABI = "mojolearn.optics_fit.native.v1"
 comptime OPTICS_FIT_COUNT = 2
 comptime OPTICS_FIT_MODE = 0
 comptime OPTICS_FIT_RUN = 1

@@ -8,12 +8,10 @@ joined before the next stage. The units are the device's threads and run the sam
 so the words are the device's at every task count. No accelerator import, so the CPU-only host binding compiles it.
 Every scratch word lives in a List of this call and is named again after its last stage (Mojo frees a local at its
 last named use)."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from x_prep.host.padjust_host import sc_padjust_host, sc_multitest_host
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
@@ -552,16 +550,3 @@ def scorecard_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct ScorecardOpsHostAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(scorecard_ops_host_v1)
-
-
-comptime _OPS_SLOT = "MojolearnScorecardOpsHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnScorecardOpsHostFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime SCORECARD_OPS_HOST_API = SharedSlot[ScorecardOpsHostAPI, _OPS_SLOT]

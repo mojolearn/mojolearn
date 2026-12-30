@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 from core.hostptr import f32_ptr, read_f32, read_i32
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from cluster.kmeans_variants_api import KMEANS_VARIANTS_ABI, VARIANTS_CAP_RESIDENT, VARIANTS_CAP_DEVSCAN, VARIANTS_CAP_FOLD_X
+from core.native_descriptor_abi import NativeDescriptorError
+from cluster.kmeans_variants_api import VARIANTS_CAP_RESIDENT, VARIANTS_CAP_DEVSCAN, VARIANTS_CAP_FOLD_X
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.variants_dispatch import KMeansVariantsBackend, kmeans_variants_dispatch
 from x_cluster.device_execution import cluster_device_execute
@@ -77,17 +76,3 @@ def _kmeans_variants_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, n
                              ff: Int, nf: Int, result: Int, context: Int,
                              sink: NativeDescriptorError) abi("C") -> Int:
     return kmeans_variants_dispatch[VariantsDeviceBackend](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct KMeansVariantsDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(KMEANS_VARIANTS_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(kmeans_variants_device_v1)
-
-
-comptime KMEANS_VARIANTS_DEVICE_API = SharedSlot[KMeansVariantsDeviceAPI,
-    ("MojolearnKMeansVariantsDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKMeansVariantsDeviceFastV1")]

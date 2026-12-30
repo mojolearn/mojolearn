@@ -140,7 +140,6 @@ def et_fit(s: EtSpec, x: List[Float32], n: Int, d: Int, y: List[Float32], classe
     var request = forest_request(config, entry_ref_unresolved(), n, d, classes if s.classifier else 0,
                                  Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), ForestFit(s.classifier, rowmajor_ok=True),
                                  False)
-    request.gil_free = True
     var handle: Int
     if s.classifier:
         handle = et_host_retain(et_host_fit_result[True, True](request))

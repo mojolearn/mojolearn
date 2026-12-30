@@ -2,17 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Existing class-weight kernels behind the fixed typed descriptor."""
 # Family-neutral (lane untangle-loads-2, 2026-12-02; moved from xtrees/label_weights_native.mojo with its kernels,
-# core/label_weights_kernels.mojo): registered by `_mojolearn_x_trees` (forests, AdaBoost) AND by the linear
-# binding `_mojolearn_estimators` (LogisticRegression, LinearSVC class weights), each from its own closure, so a
-# linear lane no longer loads the tree family's binding. Both registrations publish one process slot per column and
-# mode (`LABEL_WEIGHTS_API`): the first binding loaded creates it, the other reads the same descriptor.
+# core/label_weights_kernels.mojo): the class weights of the forests and AdaBoost and of the linear classifiers.
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, i32_ptr
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.label_weights_native_api import (
-    LABEL_WEIGHTS_ABI, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
+    LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
     LabelWeightsRequest, LabelWeightsKernels, label_weights_dispatch,
 )
 from core.label_weights_kernels import (
@@ -59,18 +54,3 @@ def label_weights_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     var status = label_weights_dispatch[XTreeLabelWeights](operation, aa, na, pp, np, ff, nf, result, context, sink)
     hold.give()
     return status
-
-
-struct LabelWeightsAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(LABEL_WEIGHTS_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(label_weights_native_v1)
-
-
-comptime _COLUMN = "Host" if TARGET_COLUMN == COLUMN_CPU else "Device"
-comptime _MODE = "Identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "Fast"
-comptime LABEL_WEIGHTS_API = SharedSlot[LabelWeightsAPI, "MojolearnLabelWeights" + _COLUMN + _MODE + "V1"]

@@ -117,7 +117,6 @@ from core.member_schema_text import schema_float_repr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
-from core.entry_table import EntryRef
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.native_json_value import (
     json_escape_into, JsonDoc, json_parse, json_kind, json_count, json_item, json_string, json_number_int,
@@ -778,7 +777,7 @@ def _coordinator_run(slot: CrossSlotPtr) raises:
         for i in range(len(hellos)):  # driver-loop: over worker blocks in immutable shard order
             names.append(c.names[c.order[i]].copy())
             vendors.append(hellos[c.order[i]].vendor.copy())
-        var fold = Optional[EntryRef](cross_fold_entry())
+        var fold = cross_fold_entry()
         for step in range(c.completed, c.steps):  # driver-loop: over requested lockstep training rounds
             cross_coordinator_step_with(c, step, fold)
             cross_rows_append(slot[].ran, c, names, vendors, step)

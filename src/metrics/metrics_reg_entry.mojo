@@ -45,11 +45,6 @@ one binary64 (d with 'raw_values'); regression_report three such results
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.entry_table import EntryRef, entry_ref_call
-from core.native_resolve import (
-    native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_REGRESSION, NATIVE_RESOLVE_UNKNOWN,
-)
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from gaussian_process.gp_native_score import GPRScoreProgram, GPRScoreSnapshots, gpr_score_program, gp_r2_value
 from glm.linear_score_run import MetricR2Sums
@@ -241,46 +236,3 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-def metrics_reg_gp_r2(call: NativeDescriptorCall, truth: Int, prediction: Int, scalar: Int, rows: Int,
-                      built: Int) raises -> Float64:
-    """One admitted METRICS_REG_GP_R2 request through this entry (the typed
-    call of GaussianProcessRegressor.score's door, made with the GIL
-    released): `truth` and `prediction` the caller's snapshots (`rows`
-    float32 words each, `GPRScoreSnapshots`, kept alive by the caller),
-    `scalar` the stored prediction's one scalar word, `call` the image's
-    program entry; or `built`, the address of the `GPRScoreProgram` the
-    caller already built (`gpr_score_prepare`; the three words are then not
-    read), 0 for none. Answers the R^2."""
-    var value: Array[Float64, 1] = [0.0]
-    var program = call
-    var a: Array[Int, METRICS_REG_ADDRESSES] = [
-        truth, prediction, scalar, built, Int(value.unsafe_ptr()), Int(MutPointer(to=program)), 0,
-    ]
-    var q: Array[Int, METRICS_REG_INTS] = [rows, 1, 0, 0, 0, 1, -1, -1, -1, 0, 0, 0]
-    var f: Array[Float64, METRICS_REG_FLOATS] = [0.0]
-    _ = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), METRICS_REG_GP_R2 + METRICS_REG_OP_ADMITTED,
-                       Int(a.unsafe_ptr()), METRICS_REG_ADDRESSES, Int(q.unsafe_ptr()), METRICS_REG_INTS,
-                       Int(f.unsafe_ptr()), METRICS_REG_FLOATS)
-    # The request words are addresses, not owners: keep them past the call.
-    _ = a
-    _ = q
-    _ = f
-    _ = program
-    return value[0]
-
-
-def metrics_reg_resolve(abi: Int, family: Int, mode: Int, vendor: Int, operations: Int, image_vendor: Int) -> Int:
-    """The family's row of an image's exported C resolver (core/native_resolve.mojo):
-    `metrics_reg_entry_v1` as a pointer word for NATIVE_FAMILY_METRICS_REGRESSION
-    at this image's tier and `image_vendor`, a refusal word for that family
-    otherwise, NATIVE_RESOLVE_UNKNOWN for another family. The entry runs the
-    program on the x_metrics program entry its caller names (address 5)."""
-    if family != NATIVE_FAMILY_METRICS_REGRESSION:
-        return NATIVE_RESOLVE_UNKNOWN
-    var admitted = native_resolve_check(abi, mode, vendor, operations, Int(GLOBAL_NUMERIC_MODE), image_vendor,
-                                        METRICS_REG_OPERATION_COUNT)
-    if admitted != 1:
-        return admitted
-    return native_resolve_word(metrics_reg_entry_v1)

@@ -1,28 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The device column of the model-selection helper table
-(core/msel_entry_table.mojo): the GPU base binding's (`bindings/_mojolearn.mojo`)
-model-selection helpers as typed runs, its one `abi("C")` entry, and its
-publication (lane calltable-msel, 2026-11-11).
+"""The device column of the model-selection helpers (layouts model_selection/msel_entry_table.mojo) as typed runs, and
+their one `abi("C")` entry (lane calltable-msel, 2026-11-11), which model_selection/msel_route_entries.mojo names.
 
-Each run is the body the device Python export of the same name ran
-(`bindings/hotpath_device.mojo` and `bindings/msel_device.mojo`, which now
-unpack their arguments and call these runs): the device twin of
-`core/hotpath_device.mojo` / `core/msel_device.mojo` when its switch is on
+Each run is the device twin of `core/hotpath_device.mojo` / `core/msel_device.mojo` when its switch is on
 and the call is one the twin covers, otherwise the host run of
-`core/msel_helpers_host.mojo`, which raises its own words. Same bytes
+model_selection/msel_helpers_host.mojo, which raises its own words. Same bytes
 either way. The fold store's operations run on the store's own context
-(`core/msel_device_x.mojo`), as the device exports always did.
-
-No Python object crosses; the Python exports release the GIL around the
-same runs.
+(model_selection/msel_device_x.mojo).
 """
 from max.gpu.host import DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
 from model_selection.msel_entry_table import (
-    MselEntryKey, msel_table_publish, msel_check_spans, msel_word, msel_entry_vendor,
-    MSEL_HELPERS_ABI, MH_OP_COUNT,
+    msel_check_spans, msel_word,
     MH_ARANGE_I64, MH_COUNT_MASK_U8, MH_SELECT_MASK_U8_I64, MH_MASK_FROM_INDICES_U8, MH_LEAVE_RANGE_I64,
     MH_FOLD_IDS, MH_SELECT_FOLD_I64, MH_SELECT_FOLDS_I64, MH_GATHER_I32,
     MH_STORE_FREE,
@@ -43,7 +32,7 @@ from model_selection.msel_helpers_host import (
     msel_group_fold_perm_check, msel_gather_host_run,
 )
 from core.hotpath_device import (
-    HPD_MAX_N, device_arange_skip_i64, device_count_mask_u8, device_first_seen_i32,
+    HPD_MAX_N, device_arange_skip_i64, device_count_mask_u8,
     device_kfold_ids, device_mask_from_indices_u8, device_select_fold_i64, device_select_folds_i64,
     device_select_mask_u8_i64, device_stratified_fold_ids,
     device_first_seen_on, device_strat_fold_assign_res, device_select_folds_on, device_stratified_fold_ids_on,
@@ -54,7 +43,7 @@ from core.hotpath_impl import (
     select_fold_i64, select_mask_u8_i64,
 )
 from core.hotpath_impl_rows import (
-    bincount_i64, first_seen_i32, first_seen_rank_i32, group_class_counts_i32, strat_fold_assign_i32,
+    bincount_i64, first_seen_rank_i32, group_class_counts_i32, strat_fold_assign_i32,
 )
 from core.label_device_steps import LABELS_DEVICE_BASE, LABELS_DEVICE_ELEM, LABELS_DEVICE_CONTEXT
 from core.labels_native_api import LabelsGatherRequest
@@ -67,7 +56,6 @@ from model_selection.msel_device_x import msel_store, MSEL_CONTEXT_SLOT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
-from core.shared_slot import SharedSlot
 
 #: The fold and index helpers on the device (`bindings/hotpath_device.mojo`
 #: documents the switch family).
@@ -190,21 +178,6 @@ def leave_range_i64_device_run(rows: Int, a: Int, b: Int, ra: Int, ta: Int) rais
                 device_arange_skip_i64(ctx, ra, 0, rows - held, a, held)
             return held
     return leave_range_i64(rows, a, b, ra, ta)
-
-
-def first_seen_i32_device_run(ca: Int, rows: Int, kk: Int, ea: Int, na: Int) raises -> Int:
-    """`first_seen_i32` on the device; a code out of range reruns the host
-    run, which raises."""
-    comptime if MSEL_HPDEV_FOLDS:
-        if (
-            rows >= 1 and rows <= HPD_MAX_N and kk >= 1 and kk <= HPD_MAX_N
-            and ca != 0 and ea != 0 and na != 0
-        ):
-            var ctx = process_ctx[LABELS_DEVICE_CONTEXT]()
-            var m = device_first_seen_i32(ctx, ca, rows, kk, ea, na)
-            if m >= 0:
-                return m
-    return first_seen_i32(ca, rows, kk, ea, na)
 
 
 # TOMBSTONE: strat_fold_assign_i32 export (dead export: no caller since lane vdf-scope-split moved the splitters to the stored-code MH_STRAT_FOLD_ASSIGN_RES) deleted 2026-11-24 by lane vdf2-native; code recoverable at 2da8727c02.
@@ -551,8 +524,7 @@ def msel_helpers_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 
 def _msel_helpers_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The GPU base binding's model-selection helper entry
-    (`MSEL_HELPERS_ABI`): addresses aa[0:na], Int words pp[0:np], no float
+    """The GPU column's model-selection helper entry: addresses aa[0:na], Int words pp[0:np], no float
     words. Writes the run's answer to result; a refusal goes to sink."""
     try:
         msel_check_spans(operation, aa, na, pp, np, nf, result)
@@ -562,29 +534,3 @@ def _msel_helpers_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct MselHelpersDeviceOwner(Defaultable, Movable):
-    """The image-lifetime publisher word of the device model-selection helper
-    table."""
-
-    var word: Int
-
-    def __init__(out self):
-        self.word = 1
-
-
-comptime _DEVICE_OWNER_NAME = "MojolearnMselHelpersDeviceOwnerV1"
-comptime MSEL_HELPERS_DEVICE_OWNER = SharedSlot[MselHelpersDeviceOwner, _DEVICE_OWNER_NAME]
-
-
-def publish_msel_helpers_device() raises:
-    """Publish the GPU base binding's model-selection helper entry at module
-    init. A build with no GPU vendor ("none") publishes nothing: its callers
-    refuse with the table's "provider is not published"."""
-    var word = msel_entry_vendor(COMPILED_VENDOR)
-    if word < 1:
-        return
-    var owner = MSEL_HELPERS_DEVICE_OWNER.get_or_create_ptr()
-    var key = MselEntryKey(Int(GLOBAL_NUMERIC_MODE), word)
-    msel_table_publish(key, Int(owner), [String(MSEL_HELPERS_ABI)], [MH_OP_COUNT], [msel_helpers_device_v1])

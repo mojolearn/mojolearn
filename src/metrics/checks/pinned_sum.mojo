@@ -221,24 +221,6 @@ def fold_partials_level_kernel[block_size: Int](
         chunk += physical_block_count()
 
 
-@always_inline
-def last_level_values[block_size: Int](
-    src: MutPointer[Float32, MutAnyOrigin], m: Int
-) -> SIMD[DType.float32, PINNED_SUM_W // block_size]:
-    """The slots thread `t` serves in the LAST level (`m <= W` partials):
-    an epilogue kernel folds these with `virtual_block_sum` and applies its
-    scalar epilogue on thread 0, so the final level and the epilogue are one
-    launch."""
-    comptime R = PINNED_SUM_W // block_size
-    var tid = Int(thread_idx.x)
-    var values = SIMD[DType.float32, R](0.0)
-    comptime for r in range(R):
-        var i = tid + r * block_size
-        if i < m:
-            values[r] = src.unsafe_load(i)
-    return values
-
-
 def fold_scratch_len(chunks: Int) -> Int:
     """The length of each of the two ping-pong scratch buffers
     `fold_partials_levels` needs for `chunks` partials."""

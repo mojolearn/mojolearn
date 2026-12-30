@@ -3,8 +3,8 @@
 """ARIMA as a MEMBER (core/member_abi.mojo), family 37
 `MEMBER_FAMILY_FORECAST`.
 
-One entry, `forecast_member_v2`, published by each `_mojolearn_arima` image
-(`forecast_member_publish`, after the image's ARIMA operations table). It
+One entry, `forecast_member_v2`, named by the family's route rows
+(tsa/member_route_rows_forecast.mojo). It
 runs the family's existing typed RUN (core/arima_run.mojo: `arima_fit_run`,
 `arima_forecast_run`, the resident prepare / query / release) over the
 operations entry of the `DeviceRoute` it is handed, the same entry the
@@ -130,10 +130,9 @@ from core.member_abi import (
     MEMBER_CAN_FORECAST, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_HOME_HOST,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_GIL_FREE
-from core.member_families import MEMBER_FAMILY_FORECAST
 from core.device_route import DeviceRoute
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -1246,13 +1245,3 @@ def forecast_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def forecast_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
-    """Publish this image's ARIMA member entry. One line in each
-    `_mojolearn_arima` image's module initialization, after its ARIMA
-    operations table. A build with no vendor word (`vendor` < 0) publishes
-    nothing."""
-    if vendor < 0:
-        return
-    member_publish[MEMBER_FAMILY_FORECAST](mode, vendor, publisher, forecast_member_v2)

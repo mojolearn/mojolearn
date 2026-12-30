@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Native metrics program entry for the existing host executor."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from core.xmetrics_descriptor_schema import (
-    METRICS_PROGRAM_ABI, MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_RUN,
+    MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_RUN,
     MP_RUN_OUT, MP_RUN_RANGES, MP_DEV_FIRST_NONFINITE, MP_DEV_FIRST_NEGATIVE, metrics_check_spans,
 )
 from x_metrics.host.program import run_program_host
@@ -39,17 +38,3 @@ def metrics_program_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct MetricsProgramHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(METRICS_PROGRAM_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(metrics_program_host_v1)
-
-
-comptime _API_SLOT = "MojolearnMetricsProgramHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnMetricsProgramHostFastV1"
-comptime METRICS_PROGRAM_HOST_API = SharedSlot[MetricsProgramHostAPI, _API_SLOT]

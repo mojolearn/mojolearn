@@ -5,7 +5,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime LABEL_WEIGHTS_ABI = "mojolearn.label_weights.v1"
 comptime LABEL_WEIGHTS_COUNT = 3
 comptime LABEL_WEIGHTS_COUNTS = 0
 comptime LABEL_WEIGHTS_ROWS = 1

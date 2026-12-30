@@ -84,7 +84,6 @@ def _rf_case(classifier: Bool, k: Int) raises:
     var y_addr = Int(codes.unsafe_ptr()) if classifier else Int(y.unsafe_ptr())
     var request = forest_request(rf_config(spec), entry_ref_unresolved(), N, D, 2 if classifier else 0,
                                  Int(x.unsafe_ptr()), y_addr, fit, False)
-    request.gil_free = True
     var handle: Int
     if classifier:
         handle = rf_host_fit_handle[True, True](request)
@@ -115,7 +114,6 @@ def _et_case(classifier: Bool, k: Int) raises:
     var fit = ForestFit(classifier, rowmajor_ok=True, loop=Int(words.unsafe_ptr()))
     var request = forest_request(et_config(spec), entry_ref_unresolved(), N, D, 2 if classifier else 0,
                                  Int(x.unsafe_ptr()), Int(y_f.unsafe_ptr()), fit, False)
-    request.gil_free = True
     var handle: Int
     if classifier:
         handle = et_host_fit_handle[True, True](request)

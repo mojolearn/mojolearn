@@ -18,12 +18,10 @@ Lane XG-A, wave 7b: SILHOUETTE, KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC and PR_C
 CLUSTER_OP_LOAD makes the copies with the caller's GIL held, as the by-name exports did; the one-call operations
 run both halves in one call.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.memory import unsafe_memcpy
 from core.hostptr import read_i32, read_f32, f32_ptr
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 # lane seams (2026-12-10): the seven label-pair operation codes moved unchanged to core
 from core.metric_codes import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
@@ -356,17 +354,3 @@ def _metrics_cluster_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, n
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct MetricsClusterDeviceAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(metrics_cluster_device_v1)
-
-
-comptime _OPS_SLOT = ("MojolearnMetricsClusterDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                      else "MojolearnMetricsClusterDeviceFastV1")
-# The publisher identity of this image's table (its entry list's address).
-comptime METRICS_CLUSTER_DEVICE_API = SharedSlot[MetricsClusterDeviceAPI, _OPS_SLOT]

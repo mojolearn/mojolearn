@@ -6,7 +6,6 @@ from cluster.kmeans_variants_api import VariantsSpan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime HDBSCAN_QUERY_ABI = "mojolearn.hdbscan_query.native.v1"
 comptime HDBSCAN_QUERY_COUNT = 7
 comptime HDBSCAN_QUERY_MODE = 0
 comptime HDBSCAN_QUERY_HOST = 1

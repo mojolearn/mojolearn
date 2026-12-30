@@ -1,21 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The ARIMA operations table: every native entry the ARIMA and AutoARIMA
-owners (bindings/tsa_arima_native_door.mojo, bindings/tsa_autoarima_native_door.mojo,
-providers/python/autoarima_*_pyapi_door.mojo) call in `_mojolearn_arima`
-(device), `_mojolearn_arima_host` (the CPU reference binary, with the fit) or
-`_mojolearn_forecast_host` (CPU inference, no fit), as one
-`NativeDescriptorCall` dispatching on its operation id.
-
-Two table families, one slot per tier and vendor each:
-
-  ARIMA_TABLE_ARIMA     `_mojolearn_arima` and `_mojolearn_arima_host`
-  ARIMA_TABLE_FORECAST  `_mojolearn_forecast_host`; a separate slot because
-                        it and `_mojolearn_arima_host` are both CPU identical
-                        images and may be loaded in one process
-
-Publication and lookup are metadata operations with no independent numerical
-work to split.
+"""The ARIMA operations entry's operations and request layouts: one
+`NativeDescriptorCall` per column (arima/arima_ops_device.mojo,
+arima/arima_ops_host.mojo), dispatching on its operation id; the route rows
+(tsa/member_route_rows_forecast.mojo, tsa/autoarima_rows.mojo) name it.
 
 Request layouts (a: addresses, p: Int words, f: Float64 words). `order9` is
 [p, d, q, P, D, Q, s, k, n_exog].
@@ -48,13 +36,6 @@ Request layouts (a: addresses, p: Int words, f: Float64 words). `order9` is
   ARIMA_OP_ORDER_CAPS        -                              -> `order_search_caps` bits
   ARIMA_OP_SEARCH_SWITCHES   -                              -> ARIMA_SWITCH_* bits (read per search: a trace turns them off)
 """
-from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve
-from core.native_descriptor_abi import NativeDescriptorCall
-
-comptime ARIMA_OPS_ABI = "mojolearn.arima.ops.v1"
-
-comptime ARIMA_TABLE_ARIMA = 0
-comptime ARIMA_TABLE_FORECAST = 1
 
 comptime ARIMA_OP_FLAGS = 0
 comptime ARIMA_OP_VENDOR = 1
@@ -147,66 +128,3 @@ def arima_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         raise Error("arima ops: unknown operation " + String(operation))
     if na != want_a or np != want_p or nf != want_f:
         raise Error("arima ops: request spans differ from operation " + String(operation))
-
-
-def arima_ops_publish[family: Int](mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:
-    comptime assert family == ARIMA_TABLE_ARIMA or family == ARIMA_TABLE_FORECAST, "unknown arima table family"
-    var schemas: List[String] = [String(ARIMA_OPS_ABI)]
-    var operations: List[Int] = [ARIMA_OPERATION_COUNT]
-    var entries: List[NativeDescriptorCall] = [entry]
-    comptime if family == ARIMA_TABLE_FORECAST:
-        # The forecast inference image is CPU identical only.
-        if mode != 1 or vendor != 0:
-            raise Error("native arima ops: the forecast host table is CPU identical only")
-        entry_table_publish["MojolearnEntriesForecastHostArimaOpsIdenticalCPUV1"](mode, vendor, publisher, schemas, operations, entries)
-    else:
-        if mode == 1 and vendor == 0:
-            entry_table_publish["MojolearnEntriesArimaOpsIdenticalCPUV1"](mode, vendor, publisher, schemas, operations, entries)
-        elif mode == 0 and vendor == 0:
-            entry_table_publish["MojolearnEntriesArimaOpsFastCPUV1"](mode, vendor, publisher, schemas, operations, entries)
-        elif mode == 1 and vendor == 1:
-            entry_table_publish["MojolearnEntriesArimaOpsIdenticalMetalV1"](mode, vendor, publisher, schemas, operations, entries)
-        elif mode == 0 and vendor == 1:
-            entry_table_publish["MojolearnEntriesArimaOpsFastMetalV1"](mode, vendor, publisher, schemas, operations, entries)
-        elif mode == 1 and vendor == 2:
-            entry_table_publish["MojolearnEntriesArimaOpsIdenticalCUDAV1"](mode, vendor, publisher, schemas, operations, entries)
-        elif mode == 0 and vendor == 2:
-            entry_table_publish["MojolearnEntriesArimaOpsFastCUDAV1"](mode, vendor, publisher, schemas, operations, entries)
-        elif mode == 1 and vendor == 3:
-            entry_table_publish["MojolearnEntriesArimaOpsIdenticalHIPV1"](mode, vendor, publisher, schemas, operations, entries)
-        elif mode == 0 and vendor == 3:
-            entry_table_publish["MojolearnEntriesArimaOpsFastHIPV1"](mode, vendor, publisher, schemas, operations, entries)
-        else:
-            raise Error("native arima ops: unsupported execution key")
-    _ = schemas
-    _ = operations
-    _ = entries
-
-
-def arima_ops_resolve(family: Int, mode: Int, vendor: Int) raises -> EntryRef:
-    """Read the published table of (`family`, `mode`, `vendor`) once and
-    admit it; every refusal of the table happens here, never at call time."""
-    var schema = String(ARIMA_OPS_ABI)
-    if family == ARIMA_TABLE_FORECAST:
-        if mode != 1 or vendor != 0:
-            raise Error("native arima ops: the forecast host table is CPU identical only")
-        return entry_table_resolve["MojolearnEntriesForecastHostArimaOpsIdenticalCPUV1"](mode, vendor, 0, schema, ARIMA_OPERATION_COUNT)
-    if family != ARIMA_TABLE_ARIMA:
-        raise Error("native arima ops: unknown table family")
-    if mode == 1 and vendor == 0:
-        return entry_table_resolve["MojolearnEntriesArimaOpsIdenticalCPUV1"](mode, vendor, 0, schema, ARIMA_OPERATION_COUNT)
-    if mode == 0 and vendor == 0:
-        return entry_table_resolve["MojolearnEntriesArimaOpsFastCPUV1"](mode, vendor, 0, schema, ARIMA_OPERATION_COUNT)
-    if mode == 1 and vendor == 1:
-        return entry_table_resolve["MojolearnEntriesArimaOpsIdenticalMetalV1"](mode, vendor, 0, schema, ARIMA_OPERATION_COUNT)
-    if mode == 0 and vendor == 1:
-        return entry_table_resolve["MojolearnEntriesArimaOpsFastMetalV1"](mode, vendor, 0, schema, ARIMA_OPERATION_COUNT)
-    if mode == 1 and vendor == 2:
-        return entry_table_resolve["MojolearnEntriesArimaOpsIdenticalCUDAV1"](mode, vendor, 0, schema, ARIMA_OPERATION_COUNT)
-    if mode == 0 and vendor == 2:
-        return entry_table_resolve["MojolearnEntriesArimaOpsFastCUDAV1"](mode, vendor, 0, schema, ARIMA_OPERATION_COUNT)
-    if mode == 1 and vendor == 3:
-        return entry_table_resolve["MojolearnEntriesArimaOpsIdenticalHIPV1"](mode, vendor, 0, schema, ARIMA_OPERATION_COUNT)
-    if mode == 0 and vendor == 3:
-        return entry_table_resolve["MojolearnEntriesArimaOpsFastHIPV1"](mode, vendor, 0, schema, ARIMA_OPERATION_COUNT)
-    raise Error("native arima ops: unsupported execution key")

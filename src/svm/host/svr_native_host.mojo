@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed SVR requests over the existing CPU SMO and prediction owners."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
-from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from svm.svr_native_api import SVR_NATIVE_ABI, SvrNativeKernels, SvrFitRequest, SvrQueryRequest, svr_native_dispatch
+from core.native_descriptor_abi import NativeDescriptorError
+from svm.svr_native_api import SvrNativeKernels, SvrFitRequest, SvrQueryRequest, svr_native_dispatch
 from svm.host.svm_host_impl import svr_fit_host, svr_predict_host
 
 
@@ -60,17 +58,3 @@ struct SvrHostKernels(SvrNativeKernels):
 def svr_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     return svr_native_dispatch[SvrHostKernels](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-struct SvrHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(SVR_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(svr_host_native_v1)
-
-
-comptime _SLOT = "MojolearnSvrHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSvrHostFastV1"
-comptime SVR_HOST_API = SharedSlot[SvrHostAPI, _SLOT]

@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host forecast and in-sample prediction of the Holt-Winters operations
-table (core/tsa_entry_table.mojo), shared by the two CPU images' entries
-(tsa/tsa_ops_host.mojo, tsa/tsa_ops_forecast_host.mojo). No fit is imported
-here. One request is one forecast; it has no independent units to split.
+entry's CPU column (tsa/tsa_ops_host.mojo calls it). No fit is imported here. One request is one forecast; it has no independent units to split.
 """
 from holtwinters.holtwinters_host_predict_run import holtwinters_forecast_run, holtwinters_predict_run
 from core.hostptr import f32_ptr, i32_ptr

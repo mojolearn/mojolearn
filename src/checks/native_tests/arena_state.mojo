@@ -10,6 +10,7 @@ registry states. No device store is reached: store ids are plain integers.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
+from core.entry_table import entry_ref_unresolved
 from core.state_registry import StateHandle
 from core.host_parallel import host_parallelize
 from core.arena_state import (
@@ -204,8 +205,8 @@ def scope_caches() raises:
     var word = arena_handle_word(ARENA_SCOPES.insert(ArenaScopeState(1 << 16)))
     var lease = ARENA_SCOPES.acquire(arena_handle(word))
     require(lease[].cache_of("x_prep", 258) == ARENA_HANDLE_NONE and lease[].min_words == 1 << 16, "a fresh scope")
-    lease[].add_cache("x_prep", 258, 41)
-    lease[].add_cache("x_prep", 2, 42)
+    lease[].add_cache("x_prep", 258, 41, entry_ref_unresolved())
+    lease[].add_cache("x_prep", 2, 42, entry_ref_unresolved())
     require(lease[].cache_of("x_prep", 258) == 41 and lease[].cache_of("x_prep", 2) == 42, "one cache per prefix and route")
     require(lease[].cache_of("x_metrics", 258) == ARENA_HANDLE_NONE, "another prefix has no cache")
     var taken = lease[].take_caches()
@@ -225,7 +226,7 @@ def scope_caches_concurrent() raises:
     def link(i: Int) {imm word, imm wp}:
         try:
             var at = ARENA_SCOPES.acquire(arena_handle(word))
-            wp[i] = at[].add_cache_if_absent(String("fam") + String(i % 4), 258, 1000 + i)
+            wp[i] = at[].add_cache_if_absent(String("fam") + String(i % 4), 258, 1000 + i, entry_ref_unresolved())
         except error:
             wp[i] = -3
 

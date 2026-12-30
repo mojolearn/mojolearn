@@ -2,20 +2,19 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Native descriptor over the unchanged x_cluster device numerical owner.
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from x_cluster.device_ops import DeviceOps
 from hierarchy.cluster_descriptor_impl import (
     hierarchy_cluster_fit, hierarchy_cluster_nearest, hierarchy_cluster_distances,
 )
 from hierarchy.cluster_descriptor_schema import (
-    HIERARCHY_CLUSTER_ABI, HIERARCHY_CLUSTER_MODE, HIERARCHY_CLUSTER_CAPABILITIES,
+    HIERARCHY_CLUSTER_MODE, HIERARCHY_CLUSTER_CAPABILITIES,
     HIERARCHY_CLUSTER_CAP_FIT, HIERARCHY_CLUSTER_CAP_DEVICE, HIERARCHY_CLUSTER_CAP_FOLD_X,
     HIERARCHY_CLUSTER_NEAREST, HIERARCHY_CLUSTER_DISTANCES,
     hierarchy_cluster_validate_call, hierarchy_cluster_validate_query,
 )
 from core.hostptr import f32_ptr, i32_ptr
-from core.shared_slot import SharedSlot
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
@@ -83,17 +82,3 @@ def _hierarchy_cluster_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct HierarchyClusterDeviceAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(HIERARCHY_CLUSTER_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(hierarchy_cluster_device_v1)
-
-
-# The extension image owns the table and name borrowed by PyCapsule.
-comptime HIERARCHY_CLUSTER_DEVICE_API = SharedSlot[HierarchyClusterDeviceAPI, ("MojolearnHierarchyClusterDeviceAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnHierarchyClusterDeviceAPIFastV3")]

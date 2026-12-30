@@ -14,8 +14,6 @@ comptime STORE_TRANSPORT_ABI = "mojolearn.store.transport.v1"
 
 
 def store_entry_key_check(mode: Int, vendor: Int) raises:
-    # The words of core/prep_entry_table.mojo `_prep_entry_key_check`: the
-    # callers' key was a PrepEntryKey before, and its refusal is unchanged.
     if mode < 0 or mode > 1 or vendor < 0 or vendor > 3:
         raise Error("native prep entries: invalid tier/vendor key")
 

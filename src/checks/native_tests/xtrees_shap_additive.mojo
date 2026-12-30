@@ -18,7 +18,7 @@ The 20 explained rows are independent oracle rows across the host cores.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, fixture_f32, require
-from checks.native_tests.bm_rest_boost_fits import publish_host_images, DartSpec, dart_fit, dart_raw, dart_trees
+from checks.native_tests.bm_rest_boost_fits import DartSpec, dart_fit, dart_raw, dart_trees
 from gbdt.trees_dart_rounds_run import DART_M_OFF_START, DART_M_NODE_START, DART_M_VAL_START
 from xtrees.shap import shap_path_width
 from xtrees.shap_host import shap_prepare, tree_shap_values
@@ -33,7 +33,6 @@ comptime DART_TREES = 5
 
 
 def test_dart_tree_explainer_is_additive() raises:
-    publish_host_images()
     var x = fixture_f32(RTE_DIR + "shap-x.f32", N * D)
     var y = fixture_f32(RTE_DIR + "shap-y.f32", N)
     var m = dart_fit(DartSpec(DART_TREES, 0), x, N, D, y, 1, 0)

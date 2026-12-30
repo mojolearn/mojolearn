@@ -646,7 +646,7 @@ def _logistic_plan() raises -> MemberPlan:
     var plan = MemberPlan()
     plan.family = MEMBER_FAMILY_LOGISTIC
     plan.kind = 0
-    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0, False, False,
+    plan.route = logistic_route_pack(LogisticRoute(DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0,
                                                    QnNativeDriver(qn_host_native_v1)))
     plan.member = MemberRef(EntryRef(logistic_member_v2, 0), 0)
     var probe = MemberCall(plan.route)

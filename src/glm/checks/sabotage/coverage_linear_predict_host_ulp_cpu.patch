@@ -2,9 +2,8 @@ diff --git a/glm/host/linear_predict_native.mojo b/glm/host/linear_predict_nativ
 index 80c18f45f0..1c1f27259f 100644
 --- a/glm/host/linear_predict_native.mojo
 +++ b/glm/host/linear_predict_native.mojo
-@@ -2,6 +2,8 @@
+@@ -3,5 +3,7 @@
  """The host prediction column of the typed linear request, with its existing kernel."""
- from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
  from core.hostptr import f32_ptr
 +from std.memory import bitcast  # SABOTAGE coverage (sab-arms-67)
 +from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the side key

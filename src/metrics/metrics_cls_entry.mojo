@@ -84,11 +84,6 @@ A refusal is the native error sink's text, the public words.
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.entry_table import EntryRef, entry_ref_call
-from core.native_resolve import (
-    native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_CLASSIFICATION, NATIVE_RESOLVE_UNKNOWN,
-)
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_weights_word, admitted_weights_refuse
 from core.arena_prog_run import MetricRoute, metric_slots_run_words
@@ -268,51 +263,3 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-def metrics_cls_accuracy_copy(call: NativeDescriptorCall, n: Int, classes: Int, truth: Int, prediction: Int,
-                              ranges: Bool, output_ranges: Bool, built: Int) raises -> Float64:
-    """One METRICS_CLS_ACCURACY_COPY request through this entry (the typed
-    call of the GaussianProcessClassifier and SVC score doors, made with the
-    GIL released): `n` int32 true and predicted codes at the host addresses
-    (the caller keeps them alive), `classes` labels, the image's program
-    entry `call`. The codes are the caller's encoder's (admitted). `built`:
-    the address of the `GPCAccuracyProgram` the caller already built over
-    its codes (address word 5; `truth` / `prediction` are then not read), or
-    0 (the entry builds it). Answers the fraction (head words 8 and 9)."""
-    var words = METRICS_CLS_FLAG_CODES_ADMITTED | METRICS_CLS_FLAG_VALUES_ADMITTED
-    if ranges:
-        words |= METRICS_CLS_FLAG_RANGES
-    if output_ranges:
-        words |= METRICS_CLS_FLAG_OUTPUT_RANGES
-    var head = Array[UInt32, METRICS_CLS_HEAD_WORDS](fill=UInt32(0))
-    var program = call
-    var a: Array[Int, METRICS_CLS_ADDRESSES] = [
-        truth, prediction, 0, Int(head.unsafe_ptr()), Int(MutPointer(to=program)), built, 0, 0, 0,
-    ]
-    var q: Array[Int, METRICS_CLS_INTS] = [n, classes, classes, 0, 0, 0, 0, words, -1, -1, -1]
-    var f: Array[Float64, METRICS_CLS_FLOATS] = [0.0]
-    _ = entry_ref_call(EntryRef(metrics_cls_entry_v1, 0), METRICS_CLS_ACCURACY_COPY + METRICS_CLS_OP_ADMITTED,
-                       Int(a.unsafe_ptr()), METRICS_CLS_ADDRESSES, Int(q.unsafe_ptr()), METRICS_CLS_INTS,
-                       Int(f.unsafe_ptr()), METRICS_CLS_FLOATS)
-    # The request words are addresses, not owners: keep them past the call.
-    _ = a
-    _ = q
-    _ = f
-    _ = program
-    return bitcast[DType.float64](UInt64(head[8]) | (UInt64(head[9]) << 32))
-
-
-def metrics_cls_resolve(abi: Int, family: Int, mode: Int, vendor: Int, operations: Int, image_vendor: Int) -> Int:
-    """The family's row of an image's exported C resolver (core/native_resolve.mojo):
-    `metrics_cls_entry_v1` as a pointer word for NATIVE_FAMILY_METRICS_CLASSIFICATION
-    at this image's tier and `image_vendor`, a refusal word for that family
-    otherwise, NATIVE_RESOLVE_UNKNOWN for another family. The entry runs the
-    program on the x_metrics program entry its caller names (address 4)."""
-    if family != NATIVE_FAMILY_METRICS_CLASSIFICATION:
-        return NATIVE_RESOLVE_UNKNOWN
-    var admitted = native_resolve_check(abi, mode, vendor, operations, Int(GLOBAL_NUMERIC_MODE), image_vendor,
-                                        METRICS_CLS_OPERATION_COUNT)
-    if admitted != 1:
-        return admitted
-    return native_resolve_word(metrics_cls_entry_v1)

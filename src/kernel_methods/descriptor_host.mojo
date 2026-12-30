@@ -4,11 +4,11 @@
 # the same typed host owners used by _mojolearn_kernel_methods_host; only the
 # argument transport changes. No Python entry, device route or arithmetic copy.
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
 from core.py2mojo_linear import py2mojo_linear_flags
-from kernel_methods.descriptor_schema import KERNEL_METHOD_ABI, KERNEL_METHOD_OPERATIONS, kernel_method_scalar_mask
+from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS, kernel_method_scalar_mask
 from kernel_methods.epilogue_cells import krr_penalties
 from kernel_methods.host.km_host_impl import (
     kmh_kernel_ridge_fit_run, kmh_kernel_ridge_predict_into,
@@ -16,7 +16,6 @@ from kernel_methods.host.km_host_impl import (
     kmh_rbf_sampler_fit_into, kmh_rbf_sampler_transform_into, kmh_sqrt_weights,
 )
 from svm.host.scale_gamma_host import scale_gamma_limbs_host
-from core.shared_slot import SharedSlot
 
 
 def km_host_operation(operation: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -137,15 +136,3 @@ def km_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct KernelMethodHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-    def __init__(out self):
-        self.name = String(KERNEL_METHOD_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(km_host_v1)
-
-
-comptime KERNEL_METHOD_HOST_API = SharedSlot[KernelMethodHostAPI, ("MojolearnKernelMethodHostAPIIdenticalV3" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKernelMethodHostAPIFastV3")]

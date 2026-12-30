@@ -70,7 +70,6 @@ def rf_fit_multi(s: RfSpec, x: List[Float32], n: Int, d: Int, codes: List[Int32]
     var fit = ForestFit(True, rowmajor_ok=not weighted, weights=Int(weights.unsafe_ptr()) if weighted else 0)
     var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, stride, Int(staged.unsafe_ptr()),
                                  Int(codes.unsafe_ptr()), fit, False)
-    request.gil_free = True
     request.outputs = n_outputs
     var f: Forest
     if weighted:
@@ -135,7 +134,6 @@ def rf_fit_multi_reg(s: RfSpec, x: List[Float32], n: Int, d: Int, targets: List[
                         oob=oob, score=score, weight_max=w_max)
     var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, 0, Int(staged.unsafe_ptr()),
                                  Int(targets.unsafe_ptr()), fit, False)
-    request.gil_free = True
     request.outputs = n_outputs
     var f: Forest
     if colmaj:
@@ -163,7 +161,6 @@ def rf_fit_oob(s: RfSpec, x: List[Float32], n: Int, d: Int, codes: List[Int32], 
     var y_addr = Int(codes.unsafe_ptr()) if s.classifier else Int(y.unsafe_ptr())
     var request = forest_request(rf_config(s), entry_ref_unresolved(), n, d, classes if s.classifier else 0,
                                  Int(staged.unsafe_ptr()), y_addr, fit, False)
-    request.gil_free = True
     request.outputs = n_outputs if n_outputs > 1 else 0
     var f: Forest
     if s.classifier:

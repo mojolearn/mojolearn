@@ -12,7 +12,6 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime SPECTRAL_NATIVE_ABI = "mojolearn.spectral.native.v1"
 comptime SPECTRAL_MODE = 0
 comptime SPECTRAL_CAPABILITIES = 1
 comptime SPECTRAL_FIT = 2

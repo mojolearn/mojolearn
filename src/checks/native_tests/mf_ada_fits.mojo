@@ -26,7 +26,7 @@ With `oob` (lane mf-oob3: a RandomForest* base with oob_score=True) the plan's o
 kept state's out-of-bag blocks (`FM_BLOCK_OOB`, `FM_BLOCK_OOB_SCORE`: what the door's PACK writes into its member's
 `oob_decision_function_` / `oob_prediction_` and `oob_score_`) are copied out before the states are freed.
 
-Call `publish_host_images()` (checks/native_tests/bm_rest_boost_fits.mojo) and `publish_host_members()` first. Each fit is serial by nature
+Each fit is serial by nature
 (each round's weights come from the last); callers run independent fits as case-table rows across the host cores.
 """
 from std.memory import bitcast
@@ -34,27 +34,26 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_gil_free
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_abi import (
-    MemberPlan, MemberMatrix, member_resolve_family, member_call, member_call_of, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
-    MEMBER_F32, MEMBER_I32,
+    MemberCall, MemberPlan, MemberMatrix, MemberRef, member_call, member_call_of, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_I32,
 )
+from core.native_descriptor_abi import NativeDescriptorCall
 from ensemble.forest_member_run import FM_HEAD, FM_WORD_OOB, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
-from xtrees.tree_member import tree_member_publish_image
-from ensemble.forest_member import forest_member_publish_image
-from extratrees.extra_trees_member import extra_trees_member_publish_image
+from xtrees.tree_member import tree_member_v2
+from ensemble.forest_member import forest_member_v2
+from extratrees.extra_trees_member import extra_trees_member_v2
 from core.label_weights_native_api import LabelWeightsDriver
 from core.label_weights_native import label_weights_native_v1
 from ensemble.forest_config_run import ForestConfig, forest_target_need
 from ensemble.forest_calls import (
-    xf_ref, xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_session_open, xf_session_close,
+    xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_session_open, xf_session_close,
 )
-from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
-from xtrees.glue_calls import xt_ref
 from xtrees.trees_forest_run import forest_export_counts
 from xtrees.trees_ada_plan import AdaFitPlan, AdaFitResult, ada_release_handles, ada_release_members  # lane untangle3: the leaf
 from xtrees.trees_ada_fit_run import ada_fit_run
 from xtrees.trees_meta_vote_run import ada_classifier_run, ada_regressor_run, ADA_CODES
-from checks.native_tests.bm_rest_boost_fits import trees_key
+from checks.native_tests.bm_rest_boost_fits import glue_host_entry, rf_host_entry, et_host_entry
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.py2mojo_forest_fits import (
     RfSpec, rf_config, Forest, column_major, predict, argmax_rows, RF_SQUARED,
@@ -130,9 +129,8 @@ def ada_fit(s: AdaSpec, x: List[Float32], n: Int, d: Int, codes: List[Int32], k:
             y: List[Float32], session: Bool = False) raises -> AdaModel:
     """`AdaBoost*(n_estimators, random_state=seed[, loss]).fit(X, y)` with sample_weight=None on the host
     images: `codes` the int32 class codes 0..k-1 (classifier) or `y` the float32 targets (regressor)."""
-    var key = trees_key()
-    var glue = xt_ref(key)
-    var forest = entry_ref_gil_free(xf_ref(ForestEntryKey(FOREST_TABLE_RF, key.copy())))
+    var glue = glue_host_entry()
+    var forest = entry_ref_gil_free(rf_host_entry())
     var caps = xf_caps(forest)
     var xcm = List[Float32]()
     if s.classifier:
@@ -197,7 +195,7 @@ def ada_predict_codes(m: AdaModel, x: List[Float32], n: Int) raises -> List[Int3
         addrs.append(Int(blocks[j].unsafe_ptr()))
     var acc = List[Float64](length=n * m.k, fill=0.0)
     var out = List[Int32](length=n, fill=Int32(0))
-    ada_classifier_run(xt_ref(trees_key()), addrs, m.alphas, n, m.k, Int(acc.unsafe_ptr()), ADA_CODES,
+    ada_classifier_run(glue_host_entry(), addrs, m.alphas, n, m.k, Int(acc.unsafe_ptr()), ADA_CODES,
                        Int(out.unsafe_ptr()))
     _ = len(acc)
     _ = len(blocks)  # the RUN above read the member blocks through `addrs`
@@ -213,7 +211,7 @@ def ada_predict_values(m: AdaModel, x: List[Float32], n: Int) raises -> List[Flo
     for j in range(len(blocks)):  # small-loop(the members' block addresses)
         addrs.append(Int(blocks[j].unsafe_ptr()))
     var out = List[Float32](length=n, fill=Float32(0))
-    ada_regressor_run(xt_ref(trees_key()), addrs, m.alphas, n, Int(out.unsafe_ptr()))
+    ada_regressor_run(glue_host_entry(), addrs, m.alphas, n, Int(out.unsafe_ptr()))
     _ = len(blocks)  # the RUN above read the member blocks through `addrs`
     return out^
 
@@ -221,12 +219,17 @@ def ada_predict_values(m: AdaModel, x: List[Float32], n: Int) raises -> List[Flo
 # ------------------------------------------------------------ the member route (lane mf-ada2)
 
 
-def publish_host_members() raises:
-    """The member entries the host forest images publish at module init (Tree and Forest beside the RF entry,
-    ExtraTrees beside the ET entry)."""
-    tree_member_publish_image("cpu")
-    forest_member_publish_image("cpu")
-    extra_trees_member_publish_image("cpu")
+def _member_of(family: Int, route: DeviceRoute) raises -> MemberRef:
+    """The family's member entry, as its route row names it, with the capabilities it answers for `route`."""
+    var entry: NativeDescriptorCall = tree_member_v2
+    if family == MEMBER_FAMILY_FOREST:
+        entry = forest_member_v2
+    elif family == MEMBER_FAMILY_EXTRA_TREES:
+        entry = extra_trees_member_v2
+    var member = MemberRef(EntryRef(entry, 0), 0)
+    var probe = MemberCall(route)
+    member.capabilities = member_call(member, MEMBER_OP_CAPABILITIES, probe)
+    return member
 
 
 def member_plan_of(config: ForestConfig, family: Int, classifier: Bool, oob: Bool = False) raises -> MemberPlan:
@@ -257,12 +260,11 @@ def member_plan_of(config: ForestConfig, family: Int, classifier: Bool, oob: Boo
     var route = DeviceRoute(DEVICE_CPU)
     route.mode = Int(GLOBAL_NUMERIC_MODE)
     route.vendor = 0
-    var table = FOREST_TABLE_ET if family == MEMBER_FAMILY_EXTRA_TREES else FOREST_TABLE_RF
-    route.entry = xf_ref(ForestEntryKey(table, trees_key()))
+    route.entry = et_host_entry() if family == MEMBER_FAMILY_EXTRA_TREES else rf_host_entry()
     # the x_trees glue entry, as every route row of the library names it (xtrees/member_route_rows_fam2c.mojo
     # `forest_auxiliary_route`): the passes after a fit run through it (a poisson fit's node sums, the out-of-bag
     # outputs of ExtraTrees and of a weighted regressor)
-    route.third = xt_ref(trees_key())
+    route.third = glue_host_entry()
     route.has_third = True
     var plan = MemberPlan()
     plan.family = family
@@ -271,7 +273,7 @@ def member_plan_of(config: ForestConfig, family: Int, classifier: Bool, oob: Boo
     require(len(words) == FM_HEAD + 3 * slots and words[FM_WORD_OOB] == (1.0 if oob else 0.0),
             "member_plan_of: the words disagree with the forest member's layout")
     plan.params = words^
-    plan.member = member_resolve_family(family, route)
+    plan.member = _member_of(family, route)
     return plan^
 
 
@@ -305,11 +307,10 @@ def ada_member_fit(s: AdaSpec, var config: ForestConfig, family: Int, tree_base:
     random-splitter tree's `family` is its inner forest's, ExtraTrees). The deviance criteria check each round's
     drawn targets."""
     var member_plan = member_plan_of(config, family, s.classifier, oob)
-    var key = trees_key()
-    var glue = xt_ref(key)
+    var glue = glue_host_entry()
     var need = forest_target_need(config)
     var plan = AdaFitPlan(s.classifier, n, d, k if s.classifier else 0, s.n_estimators, s.rate, s.seed, config^,
-                          glue, xf_ref(ForestEntryKey(FOREST_TABLE_RF, key.copy())), 0, 0)
+                          glue, rf_host_entry(), 0, 0)
     plan.member_route = True
     plan.member_plan = member_plan.copy()
     plan.tree_base = 1 if tree_base else 0

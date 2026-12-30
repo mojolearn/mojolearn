@@ -1,23 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE HOST ISOLATIONFOREST ENTRY WITH NO PYTHON (lane fam1-c, 2026-12-06): the Python-free twin of the host image's
-iforest entry `svm_host_iforest_entry_v1` and its member publication (bindings/_mojolearn_iforest_host.mojo), for a
-caller that loads no Python binding: the C library (capi/), the Mojo API and the Mojo checks. As
-ensemble/mojolearn_rf_host_run.mojo `rf_host_forest_entry_native` did for the forest.
+"""THE CPU COLUMN'S ISOLATIONFOREST ENTRY: `iforest_host_entry_native` over `IForestHostNativeImage`, named by the
+family's route row (xtrees/member_route_rows_fam2c.mojo).
 
-A MECHANICAL COPY of the binding's typed bodies (the binding's entry takes no GIL either: it lived in bindings/
-only because the module that publishes it is a Python extension): `_iforest_run`, `_SvmHostIForestImage` (here
-`IForestHostNativeImage`), `_forest_words`, `_iforest_export`, `_iforest_forest_run`, each calling the same
-isolation_forest/ run functions the binding calls (isolation_forest/iforest_host_impl.mojo, iforest_host_binding_run
-.mojo, forest_io_host.mojo): the same fit, the same scores, the same bits.
-
-ONE BODY, LATER: the binding's own copies are the Python pass's to delete: its `_iforest_run`, `_forest_words`,
-`_iforest_export`, `_iforest_forest_run` and `_SvmHostIForestImage` go, and `svm_host_iforest_entry_v1` dispatches
-`if_entry_dispatch[IForestHostNativeImage]` (bindings/_mojolearn_iforest_host.mojo:183-189). The bindings/ edit is not
-this lane's (AGENTS.md "The core is Mojo only", "The order").
-
-TWO BINARIES IN ONE PROCESS (lane afam1-c audit, 2026-12-06): the C library (or the Mojo API) and a Python image
-`_mojolearn_iforest_host` loaded in the same process. The process-wide state these bodies touch, each a `SharedSlot`
+TWO BINARIES IN ONE PROCESS (lane afam1-c audit, 2026-12-06): the process-wide state these bodies touch, each a `SharedSlot`
 resolved BY NAME through the runtime's one global table (core/shared_slot.mojo: one value per name per process), so
 both binaries reach the SAME value and its ONE lock word:
   - the host resident store, isolation_forest/iforest_host_impl.mojo `IF_HOST_RESIDENT_STORE`
@@ -26,28 +12,14 @@ both binaries reach the SAME value and its ONE lock word:
   - the IsolationForest member store, isolation_forest/isolation_forest_member.mojo `_STORE`
     ("MojolearnIsolationForestMemberStoreV6"), under its own lock: both member entries mint into it. SAFE.
   - core/host_predict_threads.mojo `_HOST_THREAD_POLICY`: read only. SAFE.
-THE PUBLICATIONS ARE NOT SHAREABLE: the iforest entry table ("MojolearnEntriesIForest<tier>CPUV1", core/iforest_entry
-.mojo) and the member table ("MojolearnMemberIsolationForest<tier>CPUV2", core/member_families.mojo) hold ONE
-publication per (tier, vendor) and refuse a second one whose publisher word or entry pointer differs
-(core/entry_table.mojo `entry_table_publish`). This file's owner slot, publisher slot and entry are other addresses than
-the binding's, so whichever publishes second is refused; had this file published first, the binding's module
-initialization would `abort` the process ("failed to create _mojolearn_iforest_host"). THEREFORE the C library and the
-Mojo API NEVER call `publish_iforest_host_native`: their route (core/member_route_resolve.mojo, pass 2) names
-`iforest_host_entry_native` and `isolation_forest_member_v2` directly in the `MemberPlan` (the member reads
-`call.route.entry`, never the table), as the forest route names `rf_host_forest_entry_native`.
-`publish_iforest_host_native` is for a Mojo check process, which loads no Python image.
-
-Cost: none on any existing path (nothing calls this file but a Python-free caller).
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from ensemble.forest_fit_request import fit_loop_put
 from core.hostptr import f64_ptr
 from isolation_forest.iforest_entry import (
-    IFEntryOwner, IFExportRequest, IFForestRunRequest, IFForestSpans, IFImage, IFRunRequest, IF_CAP_RESIDENT,
-    IF_WANT_QUANTILE, if_entry_dispatch, if_entry_publish,
+    IFExportRequest, IFForestRunRequest, IFForestSpans, IFImage, IFRunRequest, IF_CAP_RESIDENT,
+    IF_WANT_QUANTILE, if_entry_dispatch,
 )
 from core.native_descriptor_abi import NativeDescriptorError
-from core.shared_slot import SharedSlot
 from isolation_forest.estimator import IFResidentKey, IF_WANT_PREDICT
 from isolation_forest.forest_io import IFForestWords, if_imported_key
 from isolation_forest.forest_io_host import (
@@ -70,7 +42,6 @@ from isolation_forest.iforest_host_impl import (
     iforest_run_host_resident,
 )
 from isolation_forest.impl.isolation_forest import IDN_IF_RESIDENT
-from isolation_forest.isolation_forest_member import isolation_forest_member_publish
 
 
 def iforest_host_native_run(r: IFRunRequest) raises -> Int:
@@ -259,17 +230,3 @@ def iforest_host_entry_native(operation: Int, aa: Int, na: Int, pp: Int, np: Int
                               result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The host image's iforest entry (core/iforest_entry.mojo), CPU vendor 0, for a caller with no Python."""
     return if_entry_dispatch[IForestHostNativeImage](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-#: The member entry's publisher word (core/member_abi.mojo `member_publish`: "any stable nonzero address of the
-#: image"): this file's own word, apart from the binding's.
-comptime _IFOREST_HOST_NATIVE_PUBLISHER = SharedSlot[IFEntryOwner, "MojolearnIForestHostNativeMemberPublisherV1"]
-
-
-def publish_iforest_host_native() raises:
-    """Publish `iforest_host_entry_native` under (this build's tier, CPU vendor 0), then the IsolationForest member
-    over it (the order of the binding's module initialization), FOR A MOJO CHECK PROCESS ONLY (no Python image can
-    be loaded there). Never from the C library or the Mojo API: the tables refuse a second publisher (module note);
-    their route names these entries directly. Once per process."""
-    if_entry_publish["MojolearnIForestEntryOwnerHostNativeV1"](Int(GLOBAL_NUMERIC_MODE), 0, iforest_host_entry_native)
-    isolation_forest_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(_IFOREST_HOST_NATIVE_PUBLISHER.get_or_create_ptr()))

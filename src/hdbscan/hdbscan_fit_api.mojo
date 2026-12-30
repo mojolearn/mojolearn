@@ -11,7 +11,6 @@ from cluster.kmeans_variants_api import VariantsSpan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
-comptime HDBSCAN_FIT_ABI = "mojolearn.hdbscan_fit.native.v1"
 comptime HDBSCAN_FIT_COUNT = 5
 comptime HDBSCAN_FIT_MODE = 0
 comptime HDBSCAN_FIT_HOST = 1

@@ -15,7 +15,6 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from std.memory.alloc import unsafe_alloc
 
-comptime GP_NATIVE_ABI = "mojolearn.gp.native.v1"
 comptime GP_MODE = 0
 comptime GP_VENDOR = 1
 comptime GP_CAPABILITIES = 2

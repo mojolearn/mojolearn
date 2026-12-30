@@ -1,16 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host prediction column of the typed linear request, with its existing kernel."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr
 from core.host_predict_threads import host_predict_task_count_work
 from glm.estimators_host_positive import _positive  # lane binding-split-2: the leaf it moved to
 from core.host_finite_scan import host_all_finite_f32
 from core.classical_host_predict import host_ols_predict_into, host_ols_predict_targets_into
-from glm.linear_boundary_types import LINEAR_PREDICT_ABI, LinearPredictRequest, linear_predict_request_from_spans
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from glm.linear_boundary_types import LinearPredictRequest, linear_predict_request_from_spans
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 
 
 def linear_predict_host(request: LinearPredictRequest) raises -> Int:
@@ -45,17 +43,3 @@ def linear_predict_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct LinearPredictHostAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(LINEAR_PREDICT_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(linear_predict_host_v1)
-
-
-comptime _API_SLOT = "MojolearnLinearPredictHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLinearPredictHostFastV1"
-comptime LINEAR_PREDICT_HOST_API = SharedSlot[LinearPredictHostAPI, _API_SLOT]

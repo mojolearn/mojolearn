@@ -1,17 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The device column of the ARIMA operations table
-(core/arima_entry_table.mojo): the typed entry `_mojolearn_arima` publishes
-at initialization. Each operation is the body of the former Python export of
-the same name with its argument words read from the request spans (no Python
-object, no Python list); the caller releases the GIL around the call.
+"""The device column of the ARIMA operations entry
+(arima/arima_entry_table.mojo has its operations and layouts).
 
 One request is one fit, forecast, query or grouped search; it has no
 independent units to split here (the kernels below batch the series and the
 candidate orders themselves). The loops below walk the candidate orders of a
 search plan, never series data.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from arima.arima_entry_table import (
     ARIMA_OP_FLAGS, ARIMA_OP_VENDOR, ARIMA_OP_MODE, ARIMA_OP_FIT, ARIMA_OP_PREDICT, ARIMA_OP_FORECAST,
@@ -19,14 +16,13 @@ from arima.arima_entry_table import (
     ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_NDIFFS, ARIMA_OP_ORDER_SEARCH,
     ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_FAST_SEARCH_MODE, ARIMA_OP_ORDER_CAPS,
     ARIMA_OP_SEARCH_SWITCHES, ARIMA_HAS_FIT, ARIMA_HAS_RESIDENT, ARIMA_HAS_SEARCH, ARIMA_HAS_IC,
-    ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE, ARIMA_TABLE_ARIMA,
-    arima_ops_check_spans, arima_ops_publish,
+    ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE,
+    arima_ops_check_spans,
 )
 from core.hostptr import f32_ptr, i32_ptr
 from core.identity_trace import IdentityTrace
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from arima.estimator import (
     arima_fit_ptr_host,
     arima_ic_from_loglike_ptr_host,
@@ -179,23 +175,3 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct ArimaOpsDeviceAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(arima_ops_device_v1)
-
-
-comptime _OPS_SLOT = "MojolearnArimaOpsDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnArimaOpsDeviceFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime ARIMA_OPS_DEVICE_API = SharedSlot[ArimaOpsDeviceAPI, _OPS_SLOT]
-
-
-def publish_arima_ops_device() raises:
-    """Publish this image's table; called once, after the module is ready."""
-    var api = ARIMA_OPS_DEVICE_API.get_or_create_ptr()
-    arima_ops_publish[ARIMA_TABLE_ARIMA](Int(GLOBAL_NUMERIC_MODE), _VENDOR_CODE, Int(api[].entries.unsafe_ptr()),
-        arima_ops_device_v1)

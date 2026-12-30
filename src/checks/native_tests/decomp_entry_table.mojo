@@ -1,34 +1,26 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The x_decomp operations the decomposition kit reaches through the
-published table (core/decomp_entry_table.mojo), natively.
+"""The operations of the x_decomp entry's CPU column (x_decomp/descriptor_host.mojo `x_decomp_host_v1`).
 
-Ordered preconditions first (they share the one process table): a caller
-refuses before publication, then the same publication
-`_mojolearn_x_decomp_host` makes at module init, then a schema mismatch, an
-arity mismatch and an unknown operation refuse. Then one case per operation
-lane calltable-prep-decomp added to the ABI (x_decomp/descriptor_schema.mojo
-XD_RAND .. XD_DEV_SELECT_SMALLEST) and lane pyout-decomp-linalg added
-(XD_ALS_FIT .. XD_RANDOMIZED_SVD: the owner doors that were Python entries), each through `decomp_table_call` and the
-published host pointer, with literal expected values; the device-only and
-GPU-only operations refuse on the host image with its text. No Python
-participates.
+An arity mismatch and an unknown operation refuse. Then one case per
+operation (x_decomp/descriptor_schema.mojo XD_RAND .. XD_DEV_SELECT_SMALLEST
+and XD_ALS_FIT .. XD_RANDOMIZED_SVD), each through `decomp_table_call`, with
+literal expected values; the device-only and GPU-only operations refuse on
+the CPU column with its text.
 
 The cases are independent units: on the host column they run across the
 native host worker pool; on a device column they run one after another.
-Run in a fresh process (the first check needs an unpublished table).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.entry_table import entry_ref_same
+from core.entry_table import EntryRef, entry_ref_word
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from glm.linear_entry_table import LinearEntryKey, linear_table_publish, linear_table_entry, LINEAR_TABLE_DECOMP
-from x_decomp.decomp_entry_table import decomp_ref, decomp_table_call
-from x_decomp.descriptor_host import x_decomp_host_v1, X_DECOMP_HOST_API
+from x_decomp.decomp_entry_table import decomp_table_call
+from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.descriptor_schema import (
-    XD_ABI_NAME, XD_OPERATION_COUNT, XD_RAND, XD_LU, XD_LU_SOLVE, XD_EIGH, XD_LASSO_ROWS, XD_LARS_ROWS,
+    XD_OPERATION_COUNT, XD_RAND, XD_LU, XD_LU_SOLVE, XD_EIGH, XD_LASSO_ROWS, XD_LARS_ROWS,
     XD_OMP_ROWS, XD_LU_AUX, XD_ABSMAX_SIGN, XD_REDUCE, XD_SELECT_SMALLEST, XD_ARGMIN_ALL, XD_LU_RESID,
     XD_S_FLAGS, XD_QFIX_FLAGS, XD_DEV_RAND, XD_DEV_ABSMAX, XD_DEV_LU, XD_DEV_LU_AUX, XD_DEV_CODE_ROWS,
     XD_DEV_EIGH_TO, XD_DEV_ARGMIN_ALL, XD_DEV_SELECT_SMALLEST, XD_GEMM,
@@ -37,10 +29,6 @@ from x_decomp.descriptor_schema import (
 )
 
 comptime DECOMP_TABLE_CASES = 35
-
-
-def _key() -> LinearEntryKey:
-    return LinearEntryKey(Int(GLOBAL_NUMERIC_MODE), 0)
 
 
 def _f32(mut l: List[Float32]) -> Int:
@@ -60,47 +48,11 @@ def _refuses(problem: Error, text: String) raises:
 
 
 def _call(op: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
-    return decomp_table_call(decomp_ref(_key()), op, addresses, ints, floats)
+    var entry = EntryRef(x_decomp_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, XD_OPERATION_COUNT))
+    return decomp_table_call(entry, op, addresses, ints, floats)
 
 
-def precondition_unpublished() raises:
-    try:
-        _ = _call(XD_S_FLAGS, List[Int](), List[Int](), List[Float64]())
-    except problem:
-        _refuses(problem, "provider is not published")
-        return
-    raise Error("an unpublished x_decomp table did not refuse")
-
-
-def publish_host() raises:
-    # The publication bindings/_mojolearn_x_decomp_host.mojo makes at init.
-    var api = X_DECOMP_HOST_API.get_or_create_ptr()
-    linear_table_publish[LINEAR_TABLE_DECOMP](_key(), Int(api[].entries.unsafe_ptr()),
-        [String(XD_ABI_NAME)], [XD_OPERATION_COUNT], [x_decomp_host_v1])
-
-
-def ref_resolution() raises:
-    """Lane entry-table-zero-alloc: the table resolves once into a ref that a
-    connection owner reuses (the same pointer and layout word every time),
-    and a layout mismatch refuses at resolution, never at a call."""
-    var first = decomp_ref(_key())
-    var second = decomp_ref(_key())
-    require(entry_ref_same(first, second), "x_decomp: a second resolution returned another entry")
-    try:
-        _ = linear_table_entry[LINEAR_TABLE_DECOMP](_key(), 0, String(XD_ABI_NAME), XD_OPERATION_COUNT + 1)
-        raise Error("x_decomp: a layout mismatch did not refuse at resolution")
-    except problem:
-        require("did not refuse" not in String(problem), String(problem))
-        require("ABI schema differs" in String(problem), "x_decomp: unexpected refusal: " + String(problem))
-
-
-def preconditions_published() raises:
-    ref_resolution()
-    try:
-        _ = linear_table_entry[LINEAR_TABLE_DECOMP](_key(), 0, String("mojolearn.x_decomp.other.v1"), XD_OPERATION_COUNT)
-        raise Error("a mismatched schema did not refuse")
-    except problem:
-        _refuses(problem, "ABI schema differs")
+def malformed_requests() raises:
     try:
         _ = _call(XD_REDUCE, List[Int](), [1, 0], List[Float64]())
         raise Error("a wrong arity did not refuse")
@@ -349,11 +301,9 @@ def run_case(unit: Int) raises:
             _ = losses
 
 
-def test_unpublished_then_published_operations() raises:
-    """Process-global order: the table is unpublished first, then published, then every operation case."""
-    precondition_unpublished()
-    publish_host()
-    preconditions_published()
+def test_operations() raises:
+    """The malformed requests, then every operation case."""
+    malformed_requests()
     comptime if TARGET_COLUMN == COLUMN_CPU:
         check_cases("decomp entry table case", DECOMP_TABLE_CASES, run_case)
     else:

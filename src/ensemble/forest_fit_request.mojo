@@ -12,8 +12,7 @@ trailing words (row weights, global tree-ID start, OOB / score / importance
 outputs, the largest weight, a DART or data session and class, an AdaBoost
 round's words).
 
-THE ABI (`FOREST_ENTRY_ABI`, one `abi("C")` entry per forest image,
-published in `core/forest_entry_table.mojo`; descriptor shape of
+THE ABI (one `abi("C")` entry per forest image; descriptor shape of
 `core/native_descriptor_abi.mojo`):
 
   XF_CAPS             returns the image's capability bits (XF_CAP_*).
@@ -131,16 +130,8 @@ The caller owns every buffer until the synchronous call returns.
 from std.memory import bitcast, unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 
-# v2 (lane alm-forest, 2026-11-24): XF_W_LOOP joined the XF_FIT words.
-# v3 (lane vdf-scope-trees, 2026-11-24): XF_FIT_ROWS appended.
-# v4 (lane vdf-scope-trees2a, 2026-11-24): XF_RESIDENT_ROWS appended.
-# v5 (lane vdf-scope-trees3, 2026-11-24): shape bit XF_SHAPE_Y_CODES.
-# v6 (lane trees-multioutput, 2026-12-09): XF_W_OUTPUTS joined the XF_FIT words.
-# v7 (lane trees-multi2, 2026-12-09): XF_RESIDENT_LABELS / XF_RESIDENT_ROWS take an optional output-groups int; the
-#     XF_W_OUTPUTS word also carries a multi-output regressor's targets and the ExtraTrees images' multi-output fits.
-# v8 (lane w1101b, 2026-12-29): shape bit XF_SHAPE_X_MISSING (the caller's scan of X found a NaN and no infinity).
-comptime FOREST_ENTRY_ABI = "mojolearn.trees.forest.v8"
-
+# The XF_W_OUTPUTS word also carries a multi-output regressor's targets and the ExtraTrees images' multi-output fits.
+# Shape bit XF_SHAPE_X_MISSING: the caller's scan of X found a NaN and no infinity.
 comptime XF_CAPS = 0
 comptime XF_NUMERIC_MODE = 1
 comptime XF_DT_DEFAULT_BINS = 2
@@ -148,8 +139,7 @@ comptime XF_FIT = 3
 comptime XF_FIT_DART = 4
 comptime XF_EXPORT_SIZES = 5
 comptime XF_EXPORT_INTO = 6
-# 7 is unused: it was XF_EXPORT_VERIFY, a diagnostic no caller set; the op numbers cross the image entry's C
-# interface (FOREST_ENTRY_ABI), so the others keep their numbers.
+# 7 is unused: it was XF_EXPORT_VERIFY, a diagnostic no caller set; the others keep their numbers.
 comptime XF_EXPORT_RELEASE = 8
 comptime XF_PREDICT = 9
 comptime XF_RESIDENT_PREPARE = 10
@@ -276,11 +266,6 @@ struct ForestFitArgs(Movable, Sized):
     #: XF_W_LOOP: the address of the caller's two fit loop words, 0 when the
     #: caller does not ask (`fit_loop_put`).
     var loop: Int
-    #: True: the caller holds no GIL (a member's worker; the operation word
-    #: carried `ENTRY_OP_GIL_FREE`), so the image's fit runs its body bare.
-    #: False (a door): the fit releases the GIL around its body. Set by
-    #: `forest_entry_dispatch` only; never crosses the request spans.
-    var gil_free: Bool
     #: XF_SHAPE_Y_CODES (module note): an ET classifier fit's y is int32
     #: class codes. Crosses in the shape word (`forest_fit_words` callers OR it
     #: in, `forest_fit_args_at` reads it back).
@@ -320,7 +305,6 @@ struct ForestFitArgs(Movable, Sized):
         self.round = 0
         self.loss = 0
         self.loop = 0
-        self.gil_free = False
         self.y_codes = False
         self.outputs = 0
         self.tree_importance = False

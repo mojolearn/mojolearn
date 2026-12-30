@@ -285,14 +285,6 @@ def _mode_name() -> String:
     return numeric_mode_name()
 
 
-def _f32_list[dt: DType](v: List[Scalar[dt]]) -> List[Float32]:
-    var out = List[Float32]()
-    out.reserve(len(v))
-    for e in v:
-        out.append(Float32(e))
-    return out^
-
-
 def _first_diff(tag: String, a: List[Float32], b: List[Float32]) -> String:
     """"" if every cell agrees bitwise after NaN canonicalization, else
     the first mismatch."""

@@ -1,26 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE HOST GBDT ENTRY WITH NO PYTHON (lane fam1-c, 2026-12-06): the Python-free twin of the host image's gbdt entry
-`gbdt_host_entry_v1` and its member publication (bindings/_mojolearn_gbdt_host.mojo), for a caller that holds no
-GIL and loads no Python binding: the C library (capi/), the Mojo API and the Mojo checks. As
-ensemble/mojolearn_rf_host_run.mojo `rf_host_forest_entry_native` did for the forest.
+"""THE CPU COLUMN'S GBDT ENTRY: `gbdt_host_entry_native` over `GbdtHostNativeImage`, and the Gbdt member's image
+`GbdtMemberHostNativeImage`, named by the family's route rows (gbdt/member_route_rows_p3gbdt.mojo).
 
-A MECHANICAL COPY of the binding's typed bodies without the GIL wrapper: `_GbdtHostImage` (here
-`GbdtHostNativeImage`), `_GbdtMemberHostImage` (here `GbdtMemberHostNativeImage`) and the operation bodies the image
-calls (`gbdt_predict_native`, `gbdt_predict_multi_native`, `gbdt_fit_two_level_feature_freq_native`,
-`gbdt_fit_ordered_rmse_native`, `gbdt_sigmoid_pair_native`, `_gbdt_binary_native`, `gbdt_binary_native`), each
-calling the same gbdt/ run functions the binding calls (`gbdt_fit_native_run`, `gbdt_predict_multi_run`,
-`gbdt_fit_two_level_feature_freq_run`, `gbdt_fit_ordered_rmse_run`, gbdt/host/gbdt_host_entries_impl.mojo, gbdt/
-gbdt_importance.mojo `gbdt_feature_importances_host`): the same model text, the same bits.
-
-ONE BODY, LATER: the binding's own copies of these bodies are the Python pass's to delete: its `_GbdtHostImage`,
-`_GbdtMemberHostImage` and the seven operation bodies go, and `gbdt_host_entry_v1` dispatches
-`gbdt_entry_dispatch[GbdtHostNativeImage]` (inside its GILReleased block for a releasing operation, bare otherwise),
-publishing `gbdt_member_publish_image[GbdtMemberHostNativeImage]`. The bindings/ edit is not this lane's (AGENTS.md
-"The core is Mojo only", "The order").
-
-TWO BINARIES IN ONE PROCESS (lane afam1-c audit, 2026-12-06): the C library (or the Mojo API) and a Python image
-`_mojolearn_gbdt_host` loaded in the same process. The process-wide state these bodies touch, each a `SharedSlot`
+TWO BINARIES IN ONE PROCESS (lane afam1-c audit, 2026-12-06): the process-wide state these bodies touch, each a `SharedSlot`
 resolved BY NAME through the runtime's one global table (core/shared_slot.mojo: one value per name per process,
 whichever binary creates it), so both binaries reach the SAME value and its ONE lock word:
   - the Gbdt member store, gbdt/gbdt_member.mojo `_STORE_NAME` "MojolearnGbdtMemberStoreV17": mint / free / lookup
@@ -30,19 +13,6 @@ whichever binary creates it), so both binaries reach the SAME value and its ONE 
     once, the same value for both. SAFE.
   - nothing else: the host image holds no resident model (`resident()` False: no resident registry, no handle),
     the fits and predicts are pure functions of their arguments.
-THE PUBLICATIONS ARE NOT SHAREABLE: the gbdt entry table ("MojolearnEntriesGbdt<tier>CPUV1", core/gbdt_entry_table
-.mojo) and the Gbdt member table ("MojolearnMemberGbdt<tier>CPUV2", core/member_families.mojo) hold ONE publication
-per (tier, vendor) and refuse a second one whose publisher word or entry pointer differs (core/entry_table.mojo
-`entry_table_publish`: "conflicting publication" / "endpoint differs"). This file's entry, its owner slot and its
-member entry are other addresses than the binding's, so whichever publishes second is refused; if this file had
-published first, the binding's module initialization would `abort` the process ("failed to create
-_mojolearn_gbdt_host"). THEREFORE the C library and the Mojo API NEVER call `publish_gbdt_host_native`: their route
-(core/member_route_resolve.mojo, pass 2) names `gbdt_host_entry_native` and `gbdt_member_v2[GbdtMemberHostNativeImage]`
-directly in the `MemberPlan` (the members read `call.route.entry`, never the table: gbdt/gbdt_member.mojo), as the
-forest route names `rf_host_forest_entry_native`. `publish_gbdt_host_native` is for a Mojo check process, which
-loads no Python image.
-
-Cost: none on any existing path (nothing calls this file but a Python-free caller).
 """
 from core.hostptr import f32_ptr, f64_ptr, u32_ptr
 from core.native_descriptor_abi import NativeDescriptorError
@@ -53,9 +23,9 @@ from gbdt.mojolearn_gbdt_host_run import (
     gbdt_fit_two_level_feature_freq_run,
     gbdt_predict_multi_run,
 )
-from gbdt.gbdt_entry import gbdt_entry_publish, gbdt_entry_dispatch, GbdtImage
+from gbdt.gbdt_entry import gbdt_entry_dispatch, GbdtImage
 from gbdt.gbdt_importance import gbdt_feature_importances_host
-from gbdt.gbdt_member import GbdtMemberImage, gbdt_member_publish_image
+from gbdt.gbdt_member import GbdtMemberImage
 from gbdt.host.gbdt_host_entries_impl import (
     _parse_model,
     gbdt_host_binary_margins_check,
@@ -272,16 +242,5 @@ struct GbdtHostNativeImage(GbdtImage):
 
 def gbdt_host_entry_native(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The host image's gbdt entry (`GBDT_ENTRY_ABI`, gbdt/fit_request.mojo) for a caller that holds no GIL and no
-    Python: the dispatch of `gbdt_host_entry_v1` with no release around it (that caller has nothing to release;
-    the operations of the image never touch the GIL)."""
+    """The CPU column's gbdt entry (ABI gbdt/fit_request.mojo)."""
     return gbdt_entry_dispatch[GbdtHostNativeImage](operation, aa, na, pp, np, ff, nf, result, context, sink)
-
-
-def publish_gbdt_host_native() raises:
-    """Publish `gbdt_host_entry_native` under the cpu key, then the Gbdt member over it (the order of the binding's
-    module initialization), FOR A MOJO CHECK PROCESS ONLY (no Python image can be loaded there). Never from the C
-    library or the Mojo API: a Python process may load `_mojolearn_gbdt_host` beside them, and the tables refuse a
-    second publisher (module note); their route names these entries directly. Once per process."""
-    gbdt_entry_publish["MojolearnGbdtEntryOwnerHostNativeV1"]("cpu", gbdt_host_entry_native)
-    gbdt_member_publish_image[GbdtMemberHostNativeImage]("cpu")

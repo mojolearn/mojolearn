@@ -16,8 +16,8 @@ as its own rows file). Wired into core/member_route_resolve.mojo `member_route`:
   family        CPU column (-D MOJOLEARN_COLUMN_CPU)          GPU column (one vendor, one mode)
   FORECAST      entry: arima_ops_host_v1                      entry: arima_ops_device_v1
                 (arima/arima_ops_host.mojo)                   (arima/arima_ops_device.mojo)
-                flags: the entry's own ARIMA_OP_FLAGS answer (one metadata call, as core/arima_run.mojo
-                `arima_route_resolve`: host ARIMA_HAS_FIT; device FIT | RESIDENT | SEARCH | IC)
+                flags: the entry's own ARIMA_OP_FLAGS answer (one metadata call: host ARIMA_HAS_FIT; device
+                FIT | RESIDENT | SEARCH | IC)
                 third: the column's x_sequence glue entry (autograd/seam_nnrt_entries.mojo)
 
 The entry carries `entry_ref_word(mode, vendor, count)`, the word the published tables give. FAST: one library per
@@ -54,7 +54,7 @@ comptime FORECAST_ROUTE_FAMILIES = "Forecast (37)"
 @always_inline
 def forecast_route_row(mode: Int, vendor: Int, entry: EntryRef, flags: Int, glue: EntryRef) -> DeviceRoute:
     """The ARIMA member route (tsa/forecast_member.mojo reads `entry` and its ARIMA_HAS_* bits in `flags`, which the
-    caller read once from the entry: core/arima_run.mojo `arima_route_resolve`'s words; `third`, the x_sequence glue
+    caller read once from the entry; `third`, the x_sequence glue
     entry, for its prediction intervals, as AutoARIMA's route: tsa/autoarima_rows.mojo)."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode

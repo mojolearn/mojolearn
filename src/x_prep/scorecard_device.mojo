@@ -11,10 +11,8 @@ device buffers, every stage runs in stream order on the x_prep image's one conte
 The CPU column is x_prep/host/scorecard_host.mojo, the same bodies."""
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from core.device_lent import device_view, publish_words
 from core.fold_x_word import FOLD_X_NONE, fold_x_slot
 from core.member_dtypes import MEMBER_F32
@@ -1045,16 +1043,3 @@ def _scorecard_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np:
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct ScorecardOpsDeviceAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(scorecard_ops_device_v1)
-
-
-comptime _OPS_SLOT = "MojolearnScorecardOpsDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnScorecardOpsDeviceFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime SCORECARD_OPS_DEVICE_API = SharedSlot[ScorecardOpsDeviceAPI, _OPS_SLOT]

@@ -7,8 +7,7 @@ A `DeviceStore` (core/device_store.mojo) on the mixture context (mixture/estimat
 is a buffer the GMM kernels read directly. `mixture_store_v1` is the image's transport entry with the x_prep
 numbering (core/family_store_transport.mojo): the `resident()` scope keeps a model-selection X here ONCE
 (`arena_scope_store_put`, prefix `MIXTURE_STORE_PREFIX`) and each fold's rows are taken on the device
-(`arena_store_take_rows`). The binding exports it as the capsule `mixture_store_v1`; the member route carries it
-in `route.second` (providers/python/member_mixture_boundary_door.mojo) when the image answers
+(`arena_store_take_rows`). The member route carries it in `route.second` when the entry answers
 `MIXTURE_CAP_DEV_STORE`. The fit and the scores read a slot through `MIXTURE_NATIVE_FIT_STORE` /
 `MIXTURE_NATIVE_SCORE_STORE` of the image's descriptor (mixture/gmm_native_device.mojo).
 
@@ -18,10 +17,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_store import DeviceStore
 from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.family_store_transport import family_store_entry
 from core.native_descriptor_call import native_descriptor_report
-from core.transport_abi import XP_TRANSPORT_ABI
 from mixture.estimator import _binding_ctx
 
 #: The scope cache's family prefix of this store.
@@ -52,18 +50,3 @@ def mixture_store_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct MixtureStoreAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(XP_TRANSPORT_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(mixture_store_v1)
-
-
-comptime MIXTURE_STORE_API = SharedSlot[MixtureStoreAPI, ("MojolearnMixtureStoreAPIIdenticalV1"
-                                                          if GLOBAL_NUMERIC_MODE == 1
-                                                          else "MojolearnMixtureStoreAPIFastV1")]

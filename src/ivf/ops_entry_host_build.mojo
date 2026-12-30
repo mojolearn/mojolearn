@@ -1,21 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The full CPU column of the IVF-Flat operations table
-(core/ivf_entry_table.mojo; lane dw-neighbors, 2026-11-21): the build of
-`_mojolearn_ivf_host` (the body of its `ivf_flat_build` export after the
-reads of the two Python lists) and every operation of ivf/ops_entry_host.mojo.
-Its own module so the shipped search-only CPU image, which publishes
-ivf/ops_entry_host.mojo's entry, links no build. Called with the GIL released
-by its caller. Typed Mojo only, no Python import.
+"""The CPU column of the IVF-Flat entry (ivf/ivf_entry_table.mojo has its
+operations and layouts): the build and every operation of
+ivf/ops_entry_host.mojo.
 """
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import read_f32
-from ivf.ivf_entry_table import (
-    IVF_IMAGE_FULL, IVF_OP_BUILD, IvfEntryKey, ivf_ops_check_spans, ivf_ops_publish,
-)
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from ivf.ivf_entry_table import IVF_OP_BUILD, ivf_ops_check_spans
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot
 from ivf.host.ivf_host import host_ivf_build
 from ivf.ivf_index_arrays_run import ivf_index_extent_words, ivf_write_index_arrays_run
 from ivf.ops_entry_host import ivf_ops_host_run
@@ -53,25 +45,3 @@ def ivf_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct IvfOpsHostAPI(Defaultable, Movable):
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(ivf_ops_host_v1)
-
-
-comptime _OPS_SLOT = "MojolearnIvfOpsHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIvfOpsHostFastV1"
-# The publisher identity of this image's table (its entry list's address).
-comptime IVF_OPS_HOST_API = SharedSlot[IvfOpsHostAPI, _OPS_SLOT]
-
-
-def publish_ivf_ops_host() raises -> IvfEntryKey:
-    """Publish at module init of `_mojolearn_ivf_host`; the key the module
-    records as `ivf_native_key`."""
-    var key = IvfEntryKey(Int(GLOBAL_NUMERIC_MODE), 0, IVF_IMAGE_FULL)
-    var api = IVF_OPS_HOST_API.get_or_create_ptr()
-    ivf_ops_publish(key, Int(api[].entries.unsafe_ptr()), ivf_ops_host_v1)
-    return key^

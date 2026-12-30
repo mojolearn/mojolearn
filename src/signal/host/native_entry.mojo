@@ -5,14 +5,11 @@ column (signal/sig_plan.mojo words, signal/host/sig_host.mojo `sig_run_host_word
 there), the body the by-name `x_signal_run` export runs. A GPU image's door reaches it for device="cpu" beside a GPU
 set, with the GIL released, instead of a by-name attribute read and a call with two boxed integers. Request:
 a [words address], p [word count]; the entry answers 0. A refusal propagates as the native error, the same words
-the export raised. RUN only: no Python object, no Python import. The slot's name is this image's own (the host
-image of either mode lives beside the GPU images in one process)."""
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+the export raised. RUN only: no Python object, no Python import."""
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.shared_slot import SharedSlot
 from signal.host.sig_host import sig_run_host_words
-from signal.native_abi import SIGNAL_NATIVE_ABI, SIGNAL_OP_RUN_WORDS
+from signal.native_abi import SIGNAL_OP_RUN_WORDS
 
 
 def signal_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -28,16 +25,3 @@ def signal_host_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
-
-
-struct SignalHostNativeAPI(Defaultable, Movable):
-    var name: String
-    var entries: List[NativeDescriptorCall]
-
-    def __init__(out self):
-        self.name = String(SIGNAL_NATIVE_ABI)
-        self.entries = List[NativeDescriptorCall]()
-        self.entries.append(signal_host_native_v1)
-
-
-comptime SIGNAL_HOST_NATIVE_API = SharedSlot[SignalHostNativeAPI, ("MojolearnSignalHostNativeAPIIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnSignalHostNativeAPIFastV1")]

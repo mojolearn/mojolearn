@@ -13,7 +13,6 @@ from mixedmodels.gee import GeeFit
 from mixedmodels.lmm import LmmFit, lmm_packed
 from mixedmodels.glmm import GlmmFit
 
-comptime MM_NATIVE_ABI_NAME = "mojolearn.mixedmodels.v1"
 comptime MM_NATIVE_OP_NUMERIC_MODE = 0
 comptime MM_NATIVE_OP_GEE_FIT = 1
 comptime MM_NATIVE_OP_LMM_FIT = 2

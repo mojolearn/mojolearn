@@ -142,19 +142,6 @@ def msel_i64_to_f64_bits(v: Int64) -> UInt64:
 
 
 @always_inline
-def msel_load_i64(src: MutPointer[UInt8, MutAnyOrigin], code: Int, e: Int) -> Int64:
-    """Element `e` of an integer buffer of dtype `code`, widened to int64
-    (sign extension for int32, zero extension for uint32 and uint8)."""
-    if code == MSEL_I64:
-        return src.unsafe_bitcast[Int64]().unsafe_load(e)
-    if code == MSEL_I32:
-        return Int64(src.unsafe_bitcast[Int32]().unsafe_load(e))
-    if code == MSEL_U32:
-        return Int64(src.unsafe_bitcast[UInt32]().unsafe_load(e))
-    return Int64(src.unsafe_load(e))
-
-
-@always_inline
 def msel_load_f32(src: MutPointer[UInt8, MutAnyOrigin], code: Int, e: Int) -> Float32:
     """Element `e` of a float32 or float64 buffer as float32: float32 as is,
     float64 narrowed to nearest even (`sf64_to_f32`)."""
