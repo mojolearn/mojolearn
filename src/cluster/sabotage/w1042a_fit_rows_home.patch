@@ -3,7 +3,7 @@ diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
 +++ b/cluster/xneighbors_member.mojo
 @@ -5025,5 +5025,5 @@
          return 0
-     if (kind == XNEIGHBORS_KIND_SCHI2 and slot[].sc_lazy) or not member_handoff_route(call[].route):
+     if not member_handoff_route(call[].route):
          return 0
 -    return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
 +    return MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM | (0 if (kind == XNEIGHBORS_KIND_KERNEL_PCA or kind == XNEIGHBORS_KIND_IMPUTER) else MEMBER_DEVICE_X_FIT)  # SABOTAGE w1042a-fit-rows-home

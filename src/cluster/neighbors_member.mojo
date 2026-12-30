@@ -1012,9 +1012,9 @@ def _release_index(slot: _SlotPtr):
 # rows at every later query, so the fit
 # copies each into a slot of the state's own, device to device, and `points_addr` / `targets_addr` hold their fold words:
 # the resident index and the vote read them there (neighbors/resident_index.mojo, neighbors/estimator.mojo, `fold_x_fill`).
-# What reads the rows on the host brings them home once, counted (`_kept_home`): a save, `_fit_X`, a query of the fitted
-# rows themselves (X=None). A tree, metric_params' map and the ball cover read the slot (lane w1144). On a GPU route the
-# device-work lock is held for the whole member call, so one call at a time moves them.
+# What reads the rows on the host brings them home once, counted (`_kept_home`): a save, `_fit_X`. A tree, metric_params'
+# map, the ball cover and a query of the fitted rows themselves read the slot (lane w1144). On a GPU route the device-work
+# lock is held for the whole member call, so one call at a time moves them.
 
 
 def _kept_copy(route: DeviceRoute, word: Int, rows: Int, cols: Int) raises -> Int:
@@ -1103,11 +1103,11 @@ def _kept_before(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     if ((operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA)
             and (call[].flags & MEMBER_FAMILY_QUERY) == 0):
         return  # (lane w1144: a tree is built from the slot, as the resident index)
-    if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].x.given()
+    if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
             and (call[].block == NB_QUERY_KNEIGHBORS or call[].block == NB_QUERY_KNEIGHBORS_GRAPH
                  or call[].block == NB_QUERY_RADIUS_NEIGHBORS or call[].block == NB_QUERY_RADIUS_GRAPH)):
-        # (lane w1132c) kneighbors of given queries reads the rows where a vote does, and (lane w1144) a radius query's two
-        # passes too
+        # (lane w1132c) kneighbors reads the rows where a vote does, and (lane w1144) a radius query's two passes too, the
+        # fitted rows as their own queries (X=None) included
         return
     if operation == MEMBER_OP_EXPORT:
         if (call[].flags & MEMBER_EXPORT_OWN) != 0:
@@ -2722,11 +2722,11 @@ def _member_kneighbors_x(slot: _SlotPtr, call: _CallPtr) raises:
     # lane w709: with metric_params the search reads the moved queries (the caller's view restored either way)
     var held = List[Float32]()
     var moved = MemberLeft(MemberHandoff())  # (lane w1132c: a slot's rows, moved on the device)
-    if slot[].space.on() and x.data < 0:
+    if slot[].space.on() and x.data < 0 and x.data != slot[].points_addr:
         moved = MemberLeft(_space_slot(slot, call))
         call[].x = MemberMatrix(member_x_word(moved.slot.view()), x.rows, x.cols)
     elif slot[].space.on():
-        call[].x = _space_query(slot, call, x, held)
+        call[].x = _space_query(slot, call, x, held)  # (the fitted rows, moved at fit, host rows' or a slot's)
     var used = 0
     # THE TREE ROUTE (lane w749a): algorithm='kd_tree' / 'ball_tree' (or 'auto' by its cost rule) answers this search
     # from the state's tree (cluster/neighbor_search.mojo: the brute-force answer, bit for bit) into the same two

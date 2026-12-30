@@ -1712,12 +1712,9 @@ def _kp_folds(slot: _SlotPtr) -> Bool:
     """False only for a KernelPCA state with fit_inverse_transform=True (lane w7-core): its pre-image fit reads X's host
     words as KernelRidge's targets, which a device fold's rows are not, so it takes no device fold (MEMBER_CAN_ROW_INDEX
     clear: the caller gathers the fold's host rows, as for every kind outside `_rows_fold_kind`). One compare. A
-    KernelCenterer (lane w550-a1) keeps no rows either: the caller gathers a fold's host rows for it too. A
-    LocalOutlierFactor of algorithm='kd_tree' / 'ball_tree' (lane w833) builds its tree from host rows
-    (`neighbor_tree_build`), which a device fold's are not: it was handed a slot's word as an address. One of another
-    metric (lane w849) fits a NearestNeighbors state over host rows."""
-    if slot[].kind == XNEIGHBORS_KIND_LOF:
-        return slot[].lof_search.algorithm == NEIGHBOR_ALGORITHM_BRUTE and len(slot[].near_words) == 0
+    KernelCenterer (lane w550-a1) keeps no rows either: the caller gathers a fold's host rows for it too. (Lane w1144: a
+    LocalOutlierFactor's tree, and the NearestNeighbors state of another metric, are built from a slot as from host rows;
+    both had their folds gathered on the host.)"""
     return slot[].kind != XNEIGHBORS_KIND_KERNEL_PCA or not (slot[].kp_inverse or slot[].kp_center)
 
 
@@ -1889,8 +1886,7 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         # fit ends: a failure past this line cannot leave the old scores over the new tree), each row's k nearest
         # other rows come from one tree query, and the densities, scores and offset are the fit's own stages
         # (neighbors/lof_run.mojo `lof_fit_given_run`). Once per fit.
-        if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), rows * features):
-            admitted_finite_refuse(1, estimator)
+        _lof_rows_finite(call, estimator)  # (lane w1144: host rows, or a slot's, tested where they lie)
         var leaf = Int(_lof_opt(call, _LOF_OPTION_LEAF_SIZE, 30.0))
         if leaf < 1:
             raise Error("ValueError: leaf_size must be >= 1, got " + String(leaf))
@@ -1918,8 +1914,7 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         _ = ids_slot^  # the stages returned: each one's copy out of a slot was waited for inside it
     elif len(slot[].near_words) > 0 and k >= 1:
         # lane w849: another metric's neighbours, then the same stages. A refused refit leaves the last good fit
-        if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), rows * features):
-            admitted_finite_refuse(1, estimator)
+        _lof_rows_finite(call, estimator)
         near = _near_fit(slot, call, call[].x.data, rows, features)
         try:
             var ids = _near_search(call, near, 0, rows, features, k, request.distances)
@@ -2104,8 +2099,8 @@ def _near_free(state: Int):
 
 
 def _near_fit(slot: _SlotPtr, call: _CallPtr, x: Int, rows: Int, features: Int) raises -> Int:
-    """A new NearestNeighbors state of this metric over the `rows` at `x`, borrowed as this state borrows them. The
-    caller frees it."""
+    """A new NearestNeighbors state of this metric over the `rows` at `x`, borrowed as this state borrows them; `x` a
+    slot's word (lane w1144): it keeps a device copy of its own. The caller frees it."""
     var words = slot[].near_words.copy()
     var inner = _near_member(call, 0)
     inner.params = Int(words.unsafe_ptr())
@@ -2113,7 +2108,7 @@ def _near_fit(slot: _SlotPtr, call: _CallPtr, x: Int, rows: Int, features: Int) 
     _ = member_call(_near_ref(), MEMBER_OP_NEW, inner)
     _ = len(words)  # read through the address above
     try:
-        inner.x = MemberMatrix(x, rows, features, MEMBER_F32)
+        inner.x = member_word_view(x, rows, features)
         var leaf = List[Float64](length=1, fill=_lof_opt(call, _LOF_OPTION_LEAF_SIZE, 30.0))
         inner.flags = MEMBER_FIT_OPTIONS
         inner.params = Int(leaf.unsafe_ptr())
@@ -4950,12 +4945,12 @@ def _transformer_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     X; the two that keep the fit's rows, a KernelPCA and a KNNImputer without a masked copy, keep a device copy of them
     (`_handed_fit_kept`; audit w1042a: they were fitted on host rows, which they borrow); a KernelPCA's fit with
     fit_inverse_transform=True hands that copy to its pre-image ridge as the targets (`_kp_fit_inverse`).
-    SkewedChi2Sampler's one-call `fast` form reads host words: none."""
+    SkewedChi2Sampler's one-call `fast` form reads and writes a slot too (x_neighbors/kfeat_dev.mojo, lane w1144)."""
     var kind = slot[].kind
     if (kind != XNEIGHBORS_KIND_KERNEL_PCA and kind != XNEIGHBORS_KIND_PCS and kind != XNEIGHBORS_KIND_ACHI2
             and kind != XNEIGHBORS_KIND_SCHI2 and kind != XNEIGHBORS_KIND_IMPUTER):
         return 0
-    if (kind == XNEIGHBORS_KIND_SCHI2 and slot[].sc_lazy) or not member_handoff_route(call[].route):
+    if not member_handoff_route(call[].route):
         return 0
     return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
 
@@ -4973,19 +4968,18 @@ def _lp_fit_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
 
 
 def _fit_x_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
-    """MEMBER_DEVICE_X_FIT of a NearestCentroid, a LocalOutlierFactor by brute force and a OneClassSVM (lane w1132) on a GPU
+    """MEMBER_DEVICE_X_FIT of a NearestCentroid, a LocalOutlierFactor by any search and a OneClassSVM (lane w1132) on a GPU
     route with the hand-off store: their fits read X through the ops' uploads alone, as a fold's fit does (`_nc_fold_op`,
     `_rows_fold_op`). A LocalOutlierFactor keeps a device copy of the rows (`_handed_fit_kept`); the other two keep words of
-    their own. Not a precomputed kernel, whose support columns are read on the
-    host. A few compares, once per capability question and per fit given a slot."""
+    their own. A precomputed kernel's matrix too (lane w1144): the solve and the support columns' take read it through the
+    same uploads (x_neighbors/ocsvm_dev.mojo `op_ocsvm`, x_neighbors/device_ops.mojo `op_take_cols`), and its fit keeps no
+    row of it. A few compares, once per capability question and per fit given a slot."""
     var kind = slot[].kind
     if kind == XNEIGHBORS_KIND_SVGP:
         # (lane w1132b) its two ops, the inducing rows' gather and the variational fit, put X and y up through `_buf` and
         # `_up_direct` (x_neighbors/iter_device.mojo), which take a slot's word; the state keeps words of its own
         return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT if member_handoff_route(call[].route) else 0
-    if (not _fold_kind(kind) and kind != XNEIGHBORS_KIND_LOF and kind != XNEIGHBORS_KIND_OCSVM) or (
-            kind == XNEIGHBORS_KIND_LOF and not _kp_folds(slot)) or (
-            kind == XNEIGHBORS_KIND_OCSVM and slot[].oc_precomputed):
+    if not _fold_kind(kind) and kind != XNEIGHBORS_KIND_LOF and kind != XNEIGHBORS_KIND_OCSVM:
         return 0
     if _fold_bits(call) == 0 or not member_handoff_route(call[].route):
         return 0
