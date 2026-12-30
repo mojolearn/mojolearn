@@ -762,15 +762,6 @@ def _ord_std_combine_kernel(
     part: MutPointer[Float32, MutAnyOrigin],
     dst: MutPointer[Float32, MutAnyOrigin],
 ):
-    """Kernel entry; the statements are `_ord_std_combine_body`."""
-    _ord_std_combine_body(part, dst)
-
-
-@always_inline
-def _ord_std_combine_body(
-    part: MutPointer[Float32, MutAnyOrigin],
-    dst: MutPointer[Float32, MutAnyOrigin],
-):
     """ONE block of `REDUCE_LANES_BLOCK`: the shared tree over the lanes'
     sums from `_ord_std_lanes_kernel`."""
     var tid = Int(thread_idx.x)
