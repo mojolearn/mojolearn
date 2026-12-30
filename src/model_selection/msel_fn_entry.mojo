@@ -198,7 +198,7 @@ def _typestr(dtype: Int) -> String:
     return member_dtype_npy(dtype)
 
 
-def _all_whole(address: Int, dtype: Int, n: Int) -> Bool:
+def msel_fn_all_whole(address: Int, dtype: Int, n: Int) -> Bool:
     """Every value of a float vector is finite and a whole number (the door's integral reduction,
     `msel_discrete_codes` :454-461), split across the host's workers. Integer dtypes: True."""
     if dtype != MEMBER_F32 and dtype != MEMBER_F64:
@@ -228,7 +228,7 @@ def _all_whole(address: Int, dtype: Int, n: Int) -> Bool:
     return whole
 
 
-def _codes(address: Int, dtype: Int, n: Int) raises -> MselTargetCodes:
+def msel_fn_codes(address: Int, dtype: Int, n: Int) raises -> MselTargetCodes:
     """n labels as sorted-order int32 codes (np.unique's inverse, the door's encoder order): core/msel_split_spec_run.mojo
     `msel_target_codes_run`, the widen and the encoder across the host's workers."""
     if dtype == SCHEMA_DTYPE_TEXT:
@@ -246,7 +246,7 @@ def _codes(address: Int, dtype: Int, n: Int) raises -> MselTargetCodes:
     return msel_target_codes_run(0, n, address, given)
 
 
-def _group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
+def msel_fn_group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
     """n group ids as sorted-order int32 codes: widened to float64 across the host's workers, then THE SPLIT member's
     encoder (core/split_member.mojo `_value_codes`: np.unique's order, -0.0 and +0.0 one value, a NaN refused in its
     words). Audit p3-f8: the lane carried a copy of that encoder here."""
@@ -276,15 +276,16 @@ def _group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
 # ---------------------------------------------------------------- the folds
 
 
-def _default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: Int, classifier: Bool) raises -> MselSides:
+def msel_fn_default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: Int,
+                          classifier: Bool) raises -> MselSides:
     """`msel_default_folds` RUN: stratified by y's sorted codes when the caller is a classifier and y is discrete,
     else contiguous blocks; the door's plan and THE spec RUN's fill (core/msel_split_spec_run.mojo `_take`;
     bindings/msel_split_door.mojo:542-568)."""
     var coded = False
     var held = MselTargetCodes()
     var codes = MselCodes(0, 0, 0)
-    if classifier and _all_whole(y, dtype, n):
-        held = _codes(y, dtype, n)
+    if classifier and msel_fn_all_whole(y, dtype, n):
+        held = msel_fn_codes(y, dtype, n)
         codes = MselCodes(Int(held.codes.unsafe_ptr()), n, held.m)
         coded = True
     var folds = MselSides()
@@ -345,7 +346,7 @@ def _default_folds_op(a: _IntP, q: _IntP) raises:
     if k > n:
         # lane AUDIT-W2-CORE: the class word (an unprefixed text reaches C callers as no Python class)
         raise Error("ValueError: cv cannot exceed the number of samples")
-    var folds = _default_folds(meta_route_entries().split, n, k, a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=3] != 0)
+    var folds = msel_fn_default_folds(meta_route_entries().split, n, k, a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=3] != 0)
     var counts = _I64P(unsafe_from_address=a[unsafe_offset=5])
     counts[unsafe_offset=0] = Int64(_flat(folds.train, a[unsafe_offset=1], q[unsafe_offset=6], a[unsafe_offset=2], q[unsafe_offset=7]))
     counts[unsafe_offset=1] = Int64(len(folds.train))
@@ -513,7 +514,7 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             if columns > 1:
                 held = split_joined_codes(MemberMatrix(a[unsafe_offset=2], n, columns, q[unsafe_offset=6]), String("train_test_split"))
             else:
-                held = _codes(a[unsafe_offset=2], q[unsafe_offset=6], n)
+                held = msel_fn_codes(a[unsafe_offset=2], q[unsafe_offset=6], n)
             codes = Int(held.codes.unsafe_ptr())
             classes = held.m
         var sides = msel_spec_sides(spec, n, codes, classes, MselGroupCodes())
@@ -582,35 +583,6 @@ def msel_fn_mint_named(name: String, keys: List[String], values: List[SchemaValu
     return member_state_mint_or_free(made.plan, made.state, record^)
 
 
-# ---- the public names of the helpers another entry calls (lane misc-a2: core/msel_cv_entry.mojo imported the private
-# ones; ONE BODY: each calls its helper above, nothing copied; inlined, so a caller pays nothing more)
-
-
-@always_inline
-def msel_fn_all_whole(address: Int, dtype: Int, n: Int) -> Bool:
-    """`_all_whole`."""
-    return _all_whole(address, dtype, n)
-
-
-@always_inline
-def msel_fn_codes(address: Int, dtype: Int, n: Int) raises -> MselTargetCodes:
-    """`_codes`."""
-    return _codes(address, dtype, n)
-
-
-@always_inline
-def msel_fn_group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
-    """`_group_codes`."""
-    return _group_codes(address, dtype, n)
-
-
-@always_inline
-def msel_fn_default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: Int,
-                          classifier: Bool) raises -> MselSides:
-    """`_default_folds`."""
-    return _default_folds(route, n, k, y, dtype, classifier)
-
-
 def _splitter_handle(handle: Int) raises -> Int:
     """A cv given as a state handle: one of this library's splitters, answered as it is (`msel_check_cv` :1421-1423
     returns a splitter unchanged); anything else refused in the door's words (:1424-1425)."""
@@ -638,7 +610,7 @@ def _check_cv_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         # `msel_native_discrete` (:1395-1415): TEXT or integer labels, or float labels that are all whole numbers. A y of
         # several columns is never stratified: scikit-learn's check_cv stratifies a type_of_target of 'binary' or
         # 'multiclass' only (a 2-D y made a StratifiedKFold, whose split then refused that very y)
-        stratify = q[unsafe_offset=7] <= 1 and _all_whole(a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=0])
+        stratify = q[unsafe_offset=7] <= 1 and msel_fn_all_whole(a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=0])
     var keys = List[String]()
     var values = List[SchemaValue]()
     keys.append(String("n_splits"))
@@ -812,18 +784,18 @@ def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
         var classifier = False
         if q[unsafe_offset=5] != 0:
             classifier = member_state_find(q[unsafe_offset=5])[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
-        return _default_folds(route, n, k, a[unsafe_offset=1], q[unsafe_offset=3], classifier)
+        return msel_fn_default_folds(route, n, k, a[unsafe_offset=1], q[unsafe_offset=3], classifier)
     var spec = split_spec_of_handle(cv)
     var held = MselTargetCodes()
     var codes = 0
     var classes = 0
     if msel_spec_stratified(spec.kind):
-        held = _codes(a[unsafe_offset=1], q[unsafe_offset=3], n)
+        held = msel_fn_codes(a[unsafe_offset=1], q[unsafe_offset=3], n)
         codes = Int(held.codes.unsafe_ptr())
         classes = held.m
     var groups = MselGroupCodes()
     if a[unsafe_offset=2] != 0:
-        groups = _group_codes(a[unsafe_offset=2], q[unsafe_offset=4], n)
+        groups = msel_fn_group_codes(a[unsafe_offset=2], q[unsafe_offset=4], n)
     elif msel_spec_grouped(spec.kind):
         raise Error("ValueError: The 'groups' parameter should not be None.")
     var sides = msel_spec_sides(spec, n, codes, classes, groups)

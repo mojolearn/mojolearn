@@ -32,7 +32,7 @@ the device); this file reads the request, makes the carrier, writes the tail and
                           `predictions`
   MSEL_CV_VALIDATION (3)  validation_curve: the carrier's grid {param_name: param_range} (core/member_host_door.mojo
                           `member_host_grid`), return_train_score; fields train_scores, test_scores (F64 [m, k])
-  MSEL_CV_LEARNING (4)    learning_curve: the base folds (msel_fn_entry's `_default_folds` / a splitter's
+  MSEL_CV_LEARNING (4)    learning_curve: the base folds (`msel_fn_default_folds` / a splitter's
                           `msel_spec_sides`), the sizes (core/msel_search_stats_run.mojo `msel_train_sizes_run`), with
                           shuffle each fold's train rows in one draw per fold (core/msel_split_plan_run.mojo
                           `msel_draw_rows`, the door's permute stages), the size-major units (train[:size], test) given
@@ -1215,7 +1215,7 @@ def _folds_there(r: _Request, spec: MselSplitSpec, whole: Bool, mut sides: MselS
 
 def _base_folds(mut r: _Request) raises -> MselSides:
     """`msel_cv_folds` / `msel_fold_source` (bindings/msel_cv_door.mojo): cv None / int: the default folds (a
-    classifier's stratified when y is discrete: msel_fn_entry's `_default_folds`); a splitter handle: its split over
+    classifier's stratified when y is discrete: `msel_fn_default_folds`); a splitter handle: its split over
     X's rows, y and groups (core/split_member.mojo `split_spec_of_handle`, `msel_spec_sides`). msel_fn_entry.mojo
     `_descriptor_folds`' steps, over this request. A y LENT ON THE DEVICE (lane w1090i): stratified folds are drawn where
     it lies (`_folds_there`; an int cv's are StratifiedKFold's, the same allocation), else y comes home here, once and
@@ -1720,7 +1720,7 @@ def _seed(q: _IntP) raises -> UInt64:
 
 def _group_order(r: _Request) raises -> MselGroupOrder:
     """`_GroupOrder(groups, n)` (bindings/msel_search_door.mojo :760-795): the codes (sorted-group order, the split
-    member's encoder: msel_fn_entry's `_group_codes`), then their stable order (core/msel_group_order.mojo)."""
+    member's encoder: `msel_fn_group_codes`), then their stable order (core/msel_group_order.mojo)."""
     var gc = msel_fn_group_codes(r.groups, r.groups_dtype, r.n)
     return msel_group_order(gc.codes, r.n)
 
