@@ -1,13 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The scorecard operations table (lane scorecard-1, 2026-11-29): the x_prep entries of the GPU binding
-`_mojolearn_x_prep` (x_prep/scorecard_device.mojo) and of its CPU column `_mojolearn_x_prep_host`
-(x_prep/host/scorecard_host.mojo), one `NativeDescriptorCall` per image, as the Scrublet table
-(x_prep/scrublet_table.mojo): the same core/entry_table.mojo publication and lookup, its own slot names per tier and
-vendor, and the key `(mode, vendor)` an image records as its module attribute `x_prep_scorecard_native_key` when it
-publishes (vendor words 0 cpu, 1 metal, 2 cuda, 3 hip). The door (bindings/prep_scorecard_native_door.mojo) calls
-these entries with plain values; no existing x_prep entry, program or dispatch is touched.
+"""The scorecard entry's operations and request layouts (lane scorecard-1, 2026-11-29): one `NativeDescriptorCall` per
+column, x_prep/scorecard_device.mojo on a GPU and x_prep/host/scorecard_host.mojo on the CPU, called with plain values.
 
 Every operation is ONE call: its inputs are uploaded once, its stages run in stream order on the x_prep context, its
 results are downloaded once (one synchronize); the CPU column runs the same units over the host cores. Request
@@ -51,17 +46,13 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
                    p [m, method, maxiter, flags (1 is_sorted, 2 returnsorted), alpha, cm, sidak level, bonferroni
                       level (float64 bits)]
 Every call is synchronous; the caller keeps every addressed buffer alive until it returns and calls with the GIL
-released. Publication and lookup are metadata operations with no independent numerical work to split.
-A leaf of the prep family (no device import), so both x_prep bindings and the door read the one layout.
+released. A leaf of the prep family (no device import), so both columns and their callers read the one layout.
 """
-from core.entry_table import entry_table_publish, entry_table_read
 from core.fn_entry_kit import FnArray, FnF32, fn_as_f32, fn_strided_f32
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from neighbors.neighbors_entry_table import NeighborsEntryKey
 from x_prep.axis_plan import _Plan, _aligned, _axes_reduced, _broadcast, _count, _desc, _plan_of
 
-comptime PREP_SCORECARD_ABI = "mojolearn.preprocessing.scorecard.v1"
 comptime SC_OP_BIN_FIT = 0
 comptime SC_OP_BIN_APPLY = 1
 comptime SC_OP_POINTS = 2
@@ -208,55 +199,7 @@ def ks_sample(x: FnArray, target: _Plan, lines: Bool) raises -> FnF32:
     return fn_strided_f32(x, dims, steps)
 
 
-def sc_ops_publish(key: NeighborsEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
-    var schemas: List[String] = [String(PREP_SCORECARD_ABI)]
-    var operations: List[Int] = [SC_OPERATION_COUNT]
-    var entries: List[NativeDescriptorCall] = [entry]
-    if key.mode == 1 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesPrepScorecardIdenticalCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 0:
-        entry_table_publish["MojolearnEntriesPrepScorecardFastCPUV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesPrepScorecardIdenticalMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 1:
-        entry_table_publish["MojolearnEntriesPrepScorecardFastMetalV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesPrepScorecardIdenticalCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 2:
-        entry_table_publish["MojolearnEntriesPrepScorecardFastCUDAV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 1 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesPrepScorecardIdenticalHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    elif key.mode == 0 and key.vendor == 3:
-        entry_table_publish["MojolearnEntriesPrepScorecardFastHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
-    else:
-        raise Error("native scorecard ops: unsupported execution key")
-    _ = schemas
-    _ = operations
-    _ = entries
-
-
-def sc_ops_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
-    var schema = String(PREP_SCORECARD_ABI)
-    if key.mode == 1 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesPrepScorecardIdenticalCPUV1"](key.mode, key.vendor, 0, schema, SC_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 0:
-        return entry_table_read["MojolearnEntriesPrepScorecardFastCPUV1"](key.mode, key.vendor, 0, schema, SC_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesPrepScorecardIdenticalMetalV1"](key.mode, key.vendor, 0, schema, SC_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 1:
-        return entry_table_read["MojolearnEntriesPrepScorecardFastMetalV1"](key.mode, key.vendor, 0, schema, SC_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesPrepScorecardIdenticalCUDAV1"](key.mode, key.vendor, 0, schema, SC_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 2:
-        return entry_table_read["MojolearnEntriesPrepScorecardFastCUDAV1"](key.mode, key.vendor, 0, schema, SC_OPERATION_COUNT)
-    if key.mode == 1 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesPrepScorecardIdenticalHIPV1"](key.mode, key.vendor, 0, schema, SC_OPERATION_COUNT)
-    if key.mode == 0 and key.vendor == 3:
-        return entry_table_read["MojolearnEntriesPrepScorecardFastHIPV1"](key.mode, key.vendor, 0, schema, SC_OPERATION_COUNT)
-    raise Error("native scorecard ops: unsupported execution key")
-
-
 def sc_call(entry: NativeDescriptorCall, operation: Int, addresses: List[Int], ints: List[Int],
             floats: List[Float64]) raises -> Int:
-    """One synchronous call of the table (the caller holds the GIL released and every buffer alive)."""
+    """One synchronous call of the entry (the caller holds the GIL released and every buffer alive)."""
     return native_descriptor_call(entry, operation, addresses, ints, floats)
