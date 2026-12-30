@@ -30,8 +30,9 @@ turn; the candidates, their scores and the level's winner are the same.
 
 STAGING. Each of the two host lists is a field, written once a tree and
 handed to one queued copy; the search drains the whole queue before it
-returns and every estimation task drains at its tail or is settled by the
-next tree's search, so a copy has landed before its list is written again.
+returns and every estimation task drains at its tail, is settled by the next
+tree's search or (the Ordered fit's) by its tree's learn-loss drain, so a copy
+has landed before its list is written again.
 
 UNSAFE OPERATIONS. The host lists are handed to the copies through
 `unsafe_ptr()`, the form of every staging copy of the drivers. No address is
@@ -199,10 +200,18 @@ struct TIsotonicWorkspace(Movable):
 
     def leaf_order(self) -> IsotonicLeafOrder:
         """One estimation task's handle copies (the same device memory)."""
+        return self.leaf_order_over(self.d_hess.copy())
+
+    def leaf_order_over(self, var d_hess: DeviceBuffer[DType.uint64]) -> IsotonicLeafOrder:
+        """`leaf_order` for a task walked in lock step with others: `d_hess`,
+        a word a leaf, is the task's own (the denominators of its current
+        point, which its next move reads after the round's drain). The order
+        is the tree's, and the pools are written and read inside one
+        projection's launch, so the tasks of one queue share both."""
         return IsotonicLeafOrder(
             self.d_leaf_order.copy(),
             self.leaf_run,
-            self.d_hess.copy(),
+            d_hess^,
             self.d_pool_sum.copy(),
             self.d_pool_weight.copy(),
             self.d_pool_count.copy(),
