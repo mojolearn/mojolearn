@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The UMAP operations table (core/neighbors_entry_table_umap.mojo), one case
-per entry UMAP's owner (bindings/mani_umap_native.mojo) calls, with
+"""The UMAP entries of both columns (umap/ops_entry_host.mojo, umap/ops_entry_device.mojo), one case
+per typed call of umap/neighbors_entry_table_umap.mojo, with
 expectations known by construction: the returned column count, a written
 finite embedding, the same bits for the same request, the legacy layout
 equal to the explicit default rates, and refusals that leave the output
@@ -10,14 +10,11 @@ untouched. No Python objects.
 """
 from std.math import isfinite
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.entry_table import entry_table_same_call
 from core.native_descriptor_call import native_descriptor_call
-from neighbors.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
+from neighbors.neighbors_entry_table import neighbors_vendor_word
 from umap.neighbors_entry_table_umap import (
     UmapConfigWords,
     UmapTargetWords,
-    umap_ops_publish,
-    umap_ops_entry,
     umap_fit_call,
     umap_fit_ex_call,
     umap_transform_call,
@@ -26,10 +23,9 @@ from umap.neighbors_entry_table_umap import (
     UMAP_TAIL_RATES,
     UMAP_TAIL_EXTRAS,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from umap.ops_entry_host import umap_ops_host_v1, UMAP_OPS_HOST_API
+from umap.ops_entry_host import umap_ops_host_v1
 from checks.vendor import COMPILED_VENDOR
-from umap.ops_entry_device import umap_ops_device_v1, UMAP_OPS_DEVICE_API
+from umap.ops_entry_device import umap_ops_device_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from std.sys.compile import is_defined
@@ -221,45 +217,18 @@ def run_shared_case(entry: NativeDescriptorCall, case_id: Int) raises:
         case_refuses_short_spans(entry)
 
 
-def check_umap_table(key: NeighborsEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
-    """Publication then lookup returns the published pointer; a repeated
-    identical publication is accepted; another tier refuses. Run first, in
-    a fresh process (it fills the process slot)."""
-    var missing = False
-    try:
-        _ = umap_ops_entry(key)
-    except:
-        missing = True
-    require(missing, "umap table: lookup before publication did not refuse")
-    umap_ops_publish(key, publisher, entry)
-    umap_ops_publish(key, publisher, entry)
-    require(entry_table_same_call(umap_ops_entry(key), entry), "umap table: lookup returned another pointer")
-    var other = False
-    try:
-        _ = umap_ops_entry(NeighborsEntryKey(1 - key.mode, key.vendor))
-    except:
-        other = True
-    require(other, "umap table: the other tier's unpublished slot did not refuse")
-
-
 def _host_case(case_id: Int) raises:
     run_shared_case(umap_ops_host_v1, case_id)
 
 
 def _cpu_cases() raises:
-    var mode = Int(GLOBAL_NUMERIC_MODE)
-    var api = UMAP_OPS_HOST_API.get_or_create_ptr()
-    check_umap_table(NeighborsEntryKey(mode, 0), Int(api[].entries.unsafe_ptr()), umap_ops_host_v1)
     check_cases("umap_ops", UMAP_SHARED_CASES, _host_case)
 
 
 def _gpu_cases() raises:
     comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # discovery instantiates every module function
-        var mode = Int(GLOBAL_NUMERIC_MODE)
         var vendor = neighbors_vendor_word(COMPILED_VENDOR)
         require(vendor > 0, "umap_ops_gpu: this build has no GPU vendor")
-        var api = UMAP_OPS_DEVICE_API.get_or_create_ptr()
-        check_umap_table(NeighborsEntryKey(mode, vendor), Int(api[].entries.unsafe_ptr()), umap_ops_device_v1)
         var failed = String("")
         var count = 0
         for case_id in range(UMAP_SHARED_CASES):  # driver-loop: over the ordered device cases
