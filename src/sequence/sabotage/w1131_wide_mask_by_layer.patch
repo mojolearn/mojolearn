@@ -1,0 +1,12 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -3864,7 +3864,7 @@
+     """Dropout layer i's mask words at optimizer step `step` (one mask per (seed, step, order among the layers that
+     draw), as the float32 path's) and its scale 1 / (1 - p)."""
+     var p = plan.farg[i]
+-    a.i0 = step * plan.spec.n_draw_layers() + plan.spec.draw_order(i)
++    a.i0 = step * plan.n + i  # SABOTAGE w1131-wide-mask-by-layer (lane w1131)
+     a.i1 = Int(seed & UInt64(0xFFFFFFFF))
+     a.i2 = Int((seed >> 32) & UInt64(0xFFFFFFFF))
+     var thr = p * 4294967296.0

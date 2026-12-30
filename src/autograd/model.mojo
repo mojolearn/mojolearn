@@ -407,6 +407,21 @@ struct ModelSpec(Copyable, Movable):
                 return True
         return False
 
+    def n_draw_layers(self) -> Int:
+        """How many layers may draw random numbers (Dropout, whatever its p, and the attention layers): the streams one
+        training step takes. THE STREAM of such a layer at step s is s times this count plus the layer's ORDER among
+        them, never its place among all the layers (lane w1131; lane w1133's rule for a captured program,
+        autograd/program_replay_metadata.mojo): a layer that draws nothing, added, removed or fused, moves no mask."""
+        return self.draw_order(len(self.kinds))
+
+    def draw_order(self, i: Int) -> Int:
+        """How many layers before layer `i` may draw: layer i's order among them."""
+        var count = 0
+        for j in range(i):  # driver-loop: over layers (description metadata)
+            if self.kinds[j] == LAYER_DROPOUT or nn_attention_is(self.kinds[j]):
+                count += 1
+        return count
+
 
 def _layer_name(i: Int) -> String:
     return "model: layer " + String(i)
@@ -1894,6 +1909,9 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
     var outs = List[Tensor]()
     var h = x
     var i = 0
+    # the step's first random stream; each layer that may draw takes the next (`ModelSpec.n_draw_layers`: one count a
+    # training forward, none at inference, which draws nothing)
+    var draw = step * spec.n_draw_layers() if train else 0
     while i < spec.n_layers():  # driver-loop: over layers
         var k = spec.kinds[i]
         comptime if T.HALF:
@@ -1949,11 +1967,11 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
             if train and spec.farg[i] > Float32(0):
                 comptime if HAS_DROPOUT:
                     # depends on lane ag-data (Tape.dropout): one mask per
-                    # (seed, step, layer), the same on every vendor
-                    h = tape.dropout(ex, h, spec.farg[i], seed,
-                                     step * spec.n_layers() + i)
+                    # (seed, step, order among the layers that draw), the same on every vendor
+                    h = tape.dropout(ex, h, spec.farg[i], seed, draw)
                 else:
                     raise Error("model fit: Dropout is not available in this build")
+            draw += 1
         elif k == LAYER_RESIDUAL:
             var src = x if spec.arg0[i] == -1 else outs[spec.arg0[i]]
             h = tape.add(ex, h, src)
@@ -1985,6 +2003,7 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
     var outs = List[Tensor]()
     var h = x0
     var i = 0
+    var draw = step * spec.n_draw_layers() if train else 0  # (as `_model_forward_prepared`)
     while i < topology.layer_stop():  # driver-loop: over layers
         var k = spec.kinds[i]
         var xa = SPEC2_ARGS * i
@@ -2040,9 +2059,10 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
         elif k == LAYER_DROPOUT:
             if train and spec.farg[i] > Float32(0):
                 comptime if HAS_DROPOUT:
-                    h = tape.dropout(ex, h, spec.farg[i], seed, step * spec.n_layers() + i)
+                    h = tape.dropout(ex, h, spec.farg[i], seed, draw)
                 else:
                     raise Error("model fit: Dropout is not available in this build")
+            draw += 1
         elif k == LAYER_RESIDUAL:
             var src = x0 if spec.arg0[i] == -1 else outs[spec.arg0[i]]
             h = tape.add(ex, h, src)
@@ -2138,7 +2158,8 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             var msrc = nn_attention_source(k, spec.xargs, i)
             var mem = h if msrc == NN_MHA_SELF else (x0 if msrc == -1 else outs[msrc])
             h = nn_attention_forward(tape, ex, k, spec.xargs, i, spec.farg[i], spec.in_shape[i], P, Gr,
-                                     spec.param_off[i], h, mem, train, seed, step * spec.n_layers() + i, lengths)
+                                     spec.param_off[i], h, mem, train, seed, draw, lengths)
+            draw += 1
         # nn-attention end
         elif is_block(k):
             var other: Optional[Tensor] = None
