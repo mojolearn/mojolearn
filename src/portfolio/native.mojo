@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The portfolio binding's typed operations table ("mojolearn.portfolio.v1"), device image (lane nf-portfolio-rsf,
-2026-12-01). The operations, their addresses, integer words and Float64 scalars are portfolio/words.mojo's; the public
-door (bindings/portfolio_door.mojo) hands two List[Int] and one List[Float64] to the table with the GIL released (the
-shared native descriptor transport, core/native_descriptor_abi.mojo). Typed Mojo only, no Python import. The host
-image's table is portfolio/host/native.mojo: the same operations, words and checks."""
+"""The GPU column's portfolio entry `portfolio_native_v1` (lane nf-portfolio-rsf, 2026-12-01). The operations, their
+addresses, integer words and Float64 scalars are portfolio/words.mojo's; a request is the shared native descriptor's
+(core/native_descriptor_abi.mojo). The CPU column's entry is portfolio/host/native.mojo: the same operations, words and
+checks."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from checks.numerics import GLOBAL_NUMERIC_MODE

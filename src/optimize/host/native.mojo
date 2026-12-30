@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The optimize binding's typed operations table ("mojolearn.optimize.v1"), host image (lane nf-lpqp, 2026-12-01):
-optimize/native.mojo's operations, words and checks (`optimize_native_words`, shared), each run on the host column
-(optimize/host/host.mojo). HOST ONLY: no GPU import. Its slot name
-differs from the device table's, so a process holding both images (device="cpu" beside a GPU set) keeps one table
-per image."""
+"""The CPU column's optimize entry `optimize_native_v1` (lane nf-lpqp, 2026-12-01): optimize/native.mojo's operations,
+words and checks (`optimize_native_words`, shared), each run by optimize/host/host.mojo. HOST ONLY: no GPU import."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from checks.numerics import GLOBAL_NUMERIC_MODE

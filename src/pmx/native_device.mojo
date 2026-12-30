@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The pharmacometrics binding's typed operations table ("mojolearn.pmx.v1"), device image: the word layout of
-pmx/native_words.mojo, the runs of pmx/device.mojo. The public door (bindings/linalg_ops_pmx_door.mojo) calls it
-with the GIL released. Typed Mojo only, no Python import; this file reads no experiment define."""
+"""The GPU column's pharmacometrics entry: the word layout of pmx/native_words.mojo, the runs of pmx/device.mojo. This
+file reads no experiment define."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from checks.numerics import GLOBAL_NUMERIC_MODE

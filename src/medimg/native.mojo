@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The medimg binding's typed operations table ("mojolearn.medimg.v1"), device image (lane nf-medimg, 2026-12-01):
-image/image_native.mojo's form. The operations, their addresses, integer words and Float64 scalars are
-medimg/plan.mojo's; the public door (bindings/medimg_door.mojo) hands two List[Int] and one List[Float64] to the
-table with the GIL released (core/native_descriptor_abi.mojo). Typed Mojo only, no Python import. The host image's
-table is medimg/host/native.mojo: the same operations, words and checks (medimg/words.mojo)."""
+"""The GPU column's medical imaging entry `medimg_native_v1` (lane nf-medimg, 2026-12-01). The operations, their
+addresses, integer words and Float64 scalars are medimg/plan.mojo's; a request is the shared native descriptor's
+(core/native_descriptor_abi.mojo). The CPU column's entry is medimg/host/native.mojo: the same operations, words and
+checks (medimg/words.mojo)."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from checks.numerics import GLOBAL_NUMERIC_MODE

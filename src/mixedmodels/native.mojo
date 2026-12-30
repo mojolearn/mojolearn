@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The mixed-models binding's typed operations table ("mojolearn.mixedmodels.v1"), device image (GPU-gap round, lane
-cov-nf-b, 2026-12-01). GEE runs on the device column
-(mixedmodels/gee_device.mojo).
-The operations and their words are mixedmodels/plan.mojo's; the public door (bindings/mixedmodels_gee_door.mojo)
-hands two List[Int] and one List[Float64] to the table with the GIL released (the shared native descriptor
-transport, core/native_descriptor_abi.mojo; astro/native.mojo's form). Typed Mojo only, no Python import."""
+"""The GPU column's mixed-models entry `mixedmodels_native_v1` (lane cov-nf-b, 2026-12-01): the operations and words of
+mixedmodels/plan.mojo; GEE runs on the device (mixedmodels/gee_device.mojo). A request is the shared native
+descriptor's (core/native_descriptor_abi.mojo)."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from checks.numerics import GLOBAL_NUMERIC_MODE
