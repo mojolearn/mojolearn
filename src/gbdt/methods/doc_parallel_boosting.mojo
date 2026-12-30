@@ -2644,7 +2644,14 @@ def estimate_workspace(
         est_ws.append(TEstimationWorkspace(ctx, arena, n_rows, n_leaves))
 
 
-def _estimate_prepare[P: WalkPasses & Movable & Deinitable](
+def _estimate_prepare[
+    P: WalkPasses & Movable & Deinitable,
+    # (lane w1165) a grouped loss's task: the prefix's grouping, pairs, task
+    # table or gathered derivatives (the four arguments below), as
+    # `_estimate_and_apply` takes them. The Ordered fit over query groups
+    # alone takes this instantiation; the `False` one reads none of them.
+    grouped: Bool = False,
+](
     ctx: DeviceContext,
     n_rows: Int,
     n_leaves: Int,
@@ -2675,9 +2682,21 @@ def _estimate_prepare[P: WalkPasses & Movable & Deinitable](
     var natural_bins: Optional[DeviceBuffer[DType.uint32]] = None,
     var bk_partials: Optional[DeviceBuffer[DType.float32]] = None,
     leaves_cap: Int = 0,
+    # (lane w1165) the `grouped` instantiation's: one of the four, and the
+    # seed of the task's YetiRank stream. Each task in flight holds its own
+    # `inverse` (an evaluation reads it after the caller's drain); the rest of
+    # a grouping's scratch is written and read inside one evaluation's
+    # launches, so tasks on one queue may share it.
+    var query: Optional[QuerywiseTargetBuffers] = None,
+    var pairs: Optional[PairwiseTargetBuffers] = None,
+    var yeti: Optional[YetiRankTargetBuffers] = None,
+    yeti_seed: UInt64 = UInt64(0),
+    var rank_derivatives: Optional[DeviceBuffer[DType.float32]] = None,
 ) raises -> PendingEstimation[P]:
     """`_estimate_and_apply` for an `estimate_can_batch` task (approx_dim 1,
-    no grouping), up to its walker's evaluation readback, WITHOUT the drain
+    no grouping; `grouped`: one with a grouping, whose `MakeZeroAverage` is
+    the caller's, on the task's `d_est` once the walk has finished), up to its
+    walker's evaluation readback, WITHOUT the drain
     that settles it: the same workspace and oracle-scratch pools, the same
     gathers and partition uploads, the same oracle (its weight fold
     deferred, `make_bin_optimized_oracle(defer_weights=True)`), the walker's
@@ -2698,8 +2717,18 @@ def _estimate_prepare[P: WalkPasses & Movable & Deinitable](
     launch; carved from a few parents they cost what one buffer does. The
     oracle reads the same cells either way: every cell it reads it writes
     first (DEVIATION 3041's contract, which the identity lanes hold)."""
-    if not estimate_can_batch(objective, leaf_estimation_method, iterations):
-        raise Error("_estimate_prepare: this task needs _estimate_and_apply")
+    comptime if grouped:
+        if iterations < 1 or not (
+            leaf_estimation_method == LEAF_ESTIMATION_NEWTON
+            or leaf_estimation_method == LEAF_ESTIMATION_GRADIENT
+        ):
+            raise Error(
+                "_estimate_prepare: a grouped loss's task walks by Newton or"
+                " Gradient steps (admission should have refused this fit)"
+            )
+    else:
+        if not estimate_can_batch(objective, leaf_estimation_method, iterations):
+            raise Error("_estimate_prepare: this task needs _estimate_and_apply")
     stage_times.begin(ctx)
     if staged:
         # the caller gathered straight into THIS workspace
@@ -2749,6 +2778,9 @@ def _estimate_prepare[P: WalkPasses & Movable & Deinitable](
     estimate_workspace(ctx, est_ws, arena, n_rows, ws_leaves)
     var dims = _oracle_dims(objective, 0)
     var fv_blocks = (n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
+    comptime if grouped:
+        if pairs.__bool__():
+            fv_blocks = pairs.value().blocks()
     var sm = est_sm
     if sm < 0:
         sm = device_multiprocessor_count(ctx)
@@ -2839,6 +2871,15 @@ def _estimate_prepare[P: WalkPasses & Movable & Deinitable](
         h_ps.unsafe_ptr().unsafe_store(i, UInt32(sizes[i]))
     ctx.enqueue_copy(dst_buf=d_p_off, src_ptr=h_po.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=d_p_sz, src_ptr=h_ps.unsafe_ptr())
+    comptime if grouped:
+        # each row's position in this tree's bin order, for the grouped der
+        # calcers (`_estimate_and_apply`'s three launches)
+        if query.__bool__():
+            launch_inverse_permutation(ctx, row_index, query.value().inverse, n_rows)
+        if pairs.__bool__():
+            launch_inverse_permutation(ctx, row_index, pairs.value().inverse, n_rows)
+        if yeti.__bool__():
+            launch_inverse_permutation(ctx, row_index, yeti.value().query.inverse, n_rows)
     stage_times.end(ctx, "est.stage_in")
     stage_times.begin(ctx)
     var o_target = g_target.copy()
@@ -2856,6 +2897,10 @@ def _estimate_prepare[P: WalkPasses & Movable & Deinitable](
         est_sm,
         leaf_estimation_method,
         0,
+        query=query^,
+        pairs=pairs^,
+        yeti=yeti^,
+        yeti_seed=yeti_seed,
         scratch=oracle_ws^,
         defer_weights=True,
         host_scratch=oracle_hs^,
@@ -2864,6 +2909,19 @@ def _estimate_prepare[P: WalkPasses & Movable & Deinitable](
         natural_bins=natural_bins^,
         bk_partials=bk_partials^,
     )
+    comptime if grouped:
+        comptime if YETI_EST_REUSE_SEARCH:
+            # no search call ran on an Ordered task's YetiRank buffers
+            if oracle.yeti.__bool__():
+                oracle.yeti_at_search_point = False
+        if rank_derivatives.__bool__():
+            # `_estimate_and_apply`'s one Newton step over given derivatives:
+            # gathered once, before the walk; no value is folded
+            launch_gather_planes_with_mask_f32(
+                ctx, oracle.d_eval_stats, rank_derivatives.value(), row_index, n_rows,
+                UInt32(0xFFFFFFFF), 2, n_rows,
+            )
+            launch_yeti_rank_zero_value(ctx, oracle.d_fv, fv_blocks)
     stage_times.end(ctx, "est.make_oracle")
     # `TNewtonLikeWalker::Estimate` (`descent_helpers.newton_like_walker_
     # estimate`) ON THE DEVICE (lane cpu4-gbdt, `device_walker.mojo`): the
