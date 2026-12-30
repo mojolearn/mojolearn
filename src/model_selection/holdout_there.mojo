@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE HOLD-OUT SPLIT OF CLASS CODES THAT LIE IN A DEVICE SLOT (lane w1090e wrote it for the SGD family, x_linear/
 sgd_member.mojo; lane w1108 moved it here unchanged for the MLPs, training/mlp_member.mojo): model_selection/holdout_split.mojo's
-split, for which y never comes home whole. No state."""
+split, which reads the codes of the first rows of the drawn order on the host, and no other word of y (of a few dozen rows
+that may be every code). As the row numbers it read before, they are not counted as an array brought home. No state."""
 from core.device_route import DeviceRoute
 from core.member_abi import MEMBER_I32
 from core.member_device_io import (
