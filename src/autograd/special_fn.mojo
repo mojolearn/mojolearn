@@ -201,7 +201,8 @@ def spf_count_grad(kind: Int, x: Float32, mu: Float32, theta: Float32, pi: Float
 # a Gamma(theta, theta / mu) draw, a Poisson draw at that rate, and, for ZINB, a zero with probability
 # sigmoid(zi_logits)). Every word is a pure function of (seed, stream, element t, the operands): the draws read
 # core/philox_neural.mojo's stream (randstreams' 64-bit stream), element t's attempts reading the blocks
-# named below of stream (`stream`, `stream_hi`: its two words; no other element and no launch geometry enters), so the host column and every GPU
+# named below of the stream (its words `stream` and `stream_hi`; no other element and no launch geometry enters), so the
+# host column and every GPU
 # write the same words. The arithmetic is the flushed one of this file and of randstreams/stream.mojo.
 #
 # GAMMA(alpha, rate) and POISSON(lam) are randstreams/stream.mojo's ONE samplers (lane w530-t18, task T18: the two
