@@ -1,23 +1,22 @@
 diff --git a/tsa/mojolearn_tsa_host_impl.mojo b/tsa/mojolearn_tsa_host_impl.mojo
 --- a/tsa/mojolearn_tsa_host_impl.mojo
 +++ b/tsa/mojolearn_tsa_host_impl.mojo
-@@ -1,6 +1,8 @@
+@@ -1,5 +1,7 @@
  # SPDX-License-Identifier: Apache-2.0
  # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
  """Typed Holt-Winters host fit body moved word for word from bindings/_mojolearn_tsa_host.mojo."""
 +from std.math import isfinite  # SABOTAGE coverage-sequence-e2e_tsa_host_bits
 +from std.memory import bitcast  # SABOTAGE coverage-sequence-e2e_tsa_host_bits
+ from std.memory import unsafe_memcpy
  from core.hostptr import read_f32
- from holtwinters.host.hw_oracle import oracle_fit
- from holtwinters.impl.runner import (
-@@ -76,4 +78,7 @@
+@@ -80,4 +82,7 @@
          sp[unsafe_offset=3 * batch_size + b] = fitted.gamma[b]
          fp[unsafe_offset=b] = Int32(fitted.niter[b])
          fp[unsafe_offset=batch_size + b] = Int32(fitted.criterion[b])
 +    for i in range(4 * batch_size):  # SABOTAGE coverage-sequence-e2e_tsa_host_bits: every finite sse, alpha, beta and gamma has its lowest bit flipped, the components left alone
 +        if isfinite(sp[unsafe_offset=i]):  # SABOTAGE coverage-sequence-e2e_tsa_host_bits
 +            sp[unsafe_offset=i] = bitcast[DType.float32](bitcast[DType.uint32](sp[unsafe_offset=i]) ^ UInt32(1))  # SABOTAGE coverage-sequence-e2e_tsa_host_bits
-     return components_len
+     if initial_address != 0:
 diff --git a/tsa/checks/kpss_oracle.mojo b/tsa/checks/kpss_oracle.mojo
 --- a/tsa/checks/kpss_oracle.mojo
 +++ b/tsa/checks/kpss_oracle.mojo
