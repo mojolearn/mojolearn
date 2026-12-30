@@ -902,6 +902,7 @@ def _cal_scores_there(glue: EntryRef, mut run: MemberSetRun, plan: CalFitPlan, m
             test_weights = slot_folds(route, plan.weights, plan.n, plan.test_rows, plan.test_counts)
     var parts = List[MemberLeft]()
     for f in range(folds):  # driver-loop: over the cv folds, in fold order (serial by rule: module note)
+        res.scored = f  # (a refusal's warnings are those of the folds up to this one)
         res.first.append(res.calibrators())
         res.count.append(0)
         if plan.test_counts[f] < 1:
@@ -934,6 +935,7 @@ def _cal_scores_there(glue: EntryRef, mut run: MemberSetRun, plan: CalFitPlan, m
                                   weights, res)
         res.count[f] = res.calibrators() - res.first[f]
         _ = answer.slot.given()  # read by the calibrators above
+    res.scored = folds
     if not plan.ensemble:
         res.final_first = res.calibrators()
         var whole = MemberLeft(slot_rows_in_order(route, parts, plan.test_rows, plan.test_counts, plan.n, c))

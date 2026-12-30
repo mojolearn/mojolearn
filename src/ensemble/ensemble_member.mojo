@@ -6907,7 +6907,13 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     if y < 0 and weights > 0:  # (host weights beside a y in a slot: up once, for the calibrators read both there)
         weights_there.slot = member_handoff_input(call[].route, weights, x_rows, 1)
         weights = member_x_word(weights_there.slot.view())
-        member_weights = weights if member_weights != 0 else 0
+        # (the units read that slot where the estimator's fit, and the search its folds fit beside it, read weights in one;
+        # of any other the set draws each unit's rows of the caller's host weights, as beside a host y)
+        var units_too = member_weights != 0
+        for u in range(len(slot[].base_masks)):  # small-loop(the estimator, and the search beside it)
+            units_too = units_too and (slot[].base_masks[u] & MEMBER_DEVICE_W_FIT) != 0
+        if units_too:
+            member_weights = weights
     var local_weights = List[Int32]()
     if indexed and weights != 0:
         local_weights = List[Int32](length=max(n, 1), fill=Int32(0))  # (float32 words, moved as bits)
@@ -7029,7 +7035,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     var semi_at = member_x_word(semi_there.slot.view()) if semi and y < 0 else Int(semi_own.unsafe_ptr())
     for f in range(used if y < 0 else 0):  # driver-loop: over the cv folds of a y in a slot (admission, once each)
         var target = member_x_word(fold_y[f].slot.view()) if len(fold_y) > 0 else draw_codes
-        var w = member_x_word(fold_w[f].slot.view()) if len(fold_w) > 0 else 0
+        var w = member_x_word(fold_w[f].slot.view()) if len(fold_w) > 0 else member_weights  # (host words: the set draws)
         if f < len(semi_held) and len(semi_held[f]) > 0:
             _add_held(slot, run, f, semi_held[f], target, w, tr_x[f], tr_n[f])
         elif f < len(cal_held) and len(cal_held[f]) > 0:
