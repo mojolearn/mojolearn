@@ -873,7 +873,7 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
 @always_inline
 def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
     """A buffer's place for a launch or a stage; the caller names the buffer again after the last one that reads it."""
-    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 def sc_mlogit_device(a: ScInts, p: ScInts, f: ScReals) raises:
