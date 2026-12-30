@@ -2681,10 +2681,11 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
         _gather_words(y_src, rows, count, y_cols, dst)
 
     host_parallelize(_gather_y, used * sides, 2 * used * n * y_cols)  # at most n rows of y_cols words a fold
-    # what each side's y holds, its numbers as labels or a classifier's classes: listed once a side, at the first score that
-    # asks (`MselScorer.truth_at`), whatever the candidates and the scorers
+    # what each side's y holds, its numbers as labels or a classifier's classes (of several outputs, their classes one output
+    # after another): listed once a side, at the first score that asks (`MselScorer.truth_at`), whatever the candidates and
+    # the scorers
     var side_truths = List[SideLabels]()
-    if y_cols <= 1 and not member_score and not responding:
+    if not member_score and not responding:
         for _ in range(used * sides):  # small-loop(the fold sides: one empty record each)
             side_truths.append(SideLabels())
     # whether a score of the side has tested its weights (`MselScorer.w_read`): the same words for every candidate

@@ -183,6 +183,26 @@ struct ManySide(Copyable, Movable):
         _ = len(kept.slots)  # read by the program above through the route
         return held^
 
+    def truth_marks(self, route: MetricRoute, known: Int, cells: Int) raises -> List[Int32]:
+        """`marks` of y's codes. They are one side's whatever estimator and metric it is scored for, so a search keeps them by
+        side (`known`: `MselScorer.truth_at`, 0 none; the entries held are its `values`): one program a side of a fit, not
+        one a candidate and scorer."""
+        if known == 0 or route.maps(self.address):
+            return self.marks(route, cells)
+        ref kept = MutPointer[SideLabels, MutUntrackedOrigin](unsafe_from_address=known)[]
+        if not kept.listed:
+            var found = self.marks(route, cells)
+            for e in range(len(found)):  # small-loop(the outputs' classes)
+                if found[e] == 0:
+                    kept.values.append(Float64(e))
+            kept.count = len(kept.values)
+            kept.listed = True
+            return found^
+        var held = List[Int32](length=len(self.entries), fill=Int32(-1))
+        for j in range(len(kept.values)):  # small-loop(the entries held)
+            held[Int(kept.values[j])] = 0
+        return held^
+
     def list_numbers(mut self, route: MetricRoute, cells: Int, held: List[Int32]) raises:
         """`labels`: of codes, the numbers of the entries `held` marks."""
         if len(self.first) == 0:
