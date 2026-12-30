@@ -97,6 +97,7 @@ comptime _XFER_POOL = "MojolearnArimaTransferStagesIdenticalV1" if _DEVCTX_MODE 
 comptime _DEVCTX_SLOT = "MojolearnArimaContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnArimaContextFastV3"
 
 
+from core.fold_x_device import fold_x_emit, fold_x_fill  # lane w1132d: a series, and a forecast, in a hand-off slot
 from core.identity_trace import IdentityTrace
 from std.memory import bitcast
 
@@ -172,6 +173,17 @@ def _upload_f32(
     the host copy into it per call are gone."""
     return transfer_upload_ptr[DType.float32](ctx, ptr, n if n > 0 else 0, n if n > 0 else 1)
 
+
+def _series_on(ctx: DeviceContext, ptr: MutPointer[Float32, MutUntrackedOrigin], n: Int) raises -> DeviceBuffer[DType.float32]:
+    """A fit's series on the device: `_upload_f32`, or, where the address is THE FOLD X WORD of a hand-off slot (below 0,
+    core/fold_x_device.mojo), one device copy of its words, with no wait: the fit's own launches follow it."""
+    if Int(ptr) < 0:
+        var there = ctx.enqueue_create_buffer[DType.float32](n)
+        fold_x_fill(ctx, there, Int(ptr), n)
+        return there^
+    return _upload_f32(ctx, ptr, n)
+
+
 def _upload_list(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuffer[DType.float32]:
     """`values` onto the device (a one-cell buffer for an empty list), read
     in place from the list (core/transfer.mojo). Gone: a pinned buffer per
@@ -188,7 +200,11 @@ def _download_f32(
 ) raises:
     """Copy the whole of `buf` back into the caller's memory. `buf` must be
     exactly `n` floats long; every buffer handed here is allocated at that
-    length by the routine that produced it."""
+    length by the routine that produced it. An address below 0 names a
+    hand-off slot (core/fold_x_device.mojo): one device copy into it, waited."""
+    if Int(ptr) < 0:
+        fold_x_emit(ctx, buf, Int(ptr), n)
+        return
     # core/transfer.mojo (lane fx-transfer-helpers, 2026-11-18): the copy
     # engine writes the caller's pages. Gone: a pinned buffer per call and one
     # load and store per word out of it.
@@ -506,7 +522,7 @@ def arima_fit_ptr_host(
         + " k=" + String(k) + " max_iterations=" + String(max_iterations)
         + ("" if method == ARIMA_METHOD_MLE else " method=" + String(method))
     )
-    var y = _upload_f32(ctx, y_ptr, batch_size * n_obs)
+    var y = _series_on(ctx, y_ptr, batch_size * n_obs)
     # `given` is the regressors themselves without a trend; with one, one launch writes the trend's columns from the time
     # index and the caller's after them. No wait: the fit's own launches come after it on this stream, and `given` is
     # held to the end of the fit (the report reads its last words)
@@ -614,17 +630,21 @@ def _predict_into(
     var given = ctx.enqueue_create_buffer[DType.float32](max(1, exog_count))
     var given_fut = ctx.enqueue_create_buffer[DType.float32](max(1, fut_count))
     var xin = ctx.enqueue_create_buffer[DType.float32](params_count)
-    var y_host = ctx.enqueue_create_host_buffer[DType.float32](y_count)
+    var there = Int(y_ptr) < 0  # the series in a hand-off slot: copied on the device, nothing staged
+    var y_host = ctx.enqueue_create_host_buffer[DType.float32](1 if there else y_count)
     var exog_stage = ctx.enqueue_create_host_buffer[DType.float32](max(1, exog_count))
     var fut_stage = ctx.enqueue_create_host_buffer[DType.float32](max(1, fut_count))
     var params_host = ctx.enqueue_create_host_buffer[DType.float32](params_count)
-    copy_f32(y_ptr, y_host.unsafe_ptr(), y_count)
+    if there:
+        fold_x_fill(ctx, y, Int(y_ptr), y_count)
+    else:
+        copy_f32(y_ptr, y_host.unsafe_ptr(), y_count)
+        ctx.enqueue_copy(dst_buf=y, src_ptr=y_host.unsafe_ptr())
     copy_f32(params_ptr, params_host.unsafe_ptr(), params_count)
     for i in range(exog_count):
         exog_stage.unsafe_ptr().unsafe_store(i, exog_host[i])
     for i in range(fut_count):
         fut_stage.unsafe_ptr().unsafe_store(i, fut_host[i])
-    ctx.enqueue_copy(dst_buf=y, src_ptr=y_host.unsafe_ptr())
     if exog_count > 0:
         ctx.enqueue_copy(dst_buf=given, src_ptr=exog_stage.unsafe_ptr())
     if fut_count > 0:
