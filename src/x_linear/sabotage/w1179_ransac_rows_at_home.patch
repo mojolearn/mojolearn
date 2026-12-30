@@ -1,0 +1,10 @@
+diff --git a/x_linear/linext_member.mojo b/x_linear/linext_member.mojo
+--- a/x_linear/linext_member.mojo
++++ b/x_linear/linext_member.mojo
+@@ -886,5 +886,5 @@
+     `LxDevice.begin` uploads them, and a fitted state keeps neither. Of a RANSACRegressor over a regressor of its own
+     (lane w1179), whether that regressor reads its rows and its targets there (`_ransac_nested`)."""
+-    return slot[].kind() != LX_KIND_RANSAC or _least_squares(slot) or (slot[].facts & NESTED_FACT_SLOTS) != 0
++    return slot[].kind() != LX_KIND_RANSAC or _least_squares(slot)  # SABOTAGE w1179-ransac-rows-at-home
+
+

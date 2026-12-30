@@ -1,0 +1,10 @@
+diff --git a/x_linear/linext_member.mojo b/x_linear/linext_member.mojo
+--- a/x_linear/linext_member.mojo
++++ b/x_linear/linext_member.mojo
+@@ -454,5 +454,5 @@
+     var kept = List[Int64]()
+     for i in range(n):  # small-loop(the consensus rows' numbers, once per fit)
+-        if mask[i] != 0:
++        if mask[i] >= 0:  # SABOTAGE w1179-ransac-consensus-every-row: the last fit is of every row, the outliers too
+             kept.append(Int64(i))
+     var consensus = RansacRows(route, x, y, sw, kept, n, d, tn)

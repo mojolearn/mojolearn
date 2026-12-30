@@ -1,0 +1,10 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -1250,5 +1250,5 @@
+     # (lane w1144) a fit_transform's hand-off dst: the layout leaves the embedding there, device to device, and the state's
+     # host words (embedding_, a later transform's start) are read out of it below
+-    var left = call[].fit_output == MEMBER_OP_TRANSFORM and call[].dst.data < 0
++    var left = call[].fit_output == MEMBER_OP_TRANSFORM and call[].dst.data < 0 and not _dens_on(slot)  # SABOTAGE w1179-dens-answer-at-home
+     var answer_address = call[].dst.data if left else embedding_address
+     var entry = call[].route.entry.call
