@@ -1,8 +1,8 @@
-diff --git a/autograd/rule_rows_rules.mojo b/autograd/rule_rows_rules.mojo
---- a/autograd/rule_rows_rules.mojo
-+++ b/autograd/rule_rows_rules.mojo
-@@ -132,3 +132,3 @@
- comptime RULE_CONSTANTS: StaticString = """
+diff --git a/optimize/rule_rows_optimize.mojo b/optimize/rule_rows_optimize.mojo
+--- a/optimize/rule_rows_optimize.mojo
++++ b/optimize/rule_rows_optimize.mojo
+@@ -37,3 +37,3 @@
+ comptime OPTIMIZE_CONSTANTS: StaticString = """
 -optimize.root|x0,diag
 +optimize.root|diag
  optimize.minimize|x0,hess_inv0,hess_init_matrix,direc,initial_simplex,scale,offset

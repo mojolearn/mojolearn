@@ -497,7 +497,7 @@ r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.
   (`~/mojolearn-evidence/w895/audit.tsv`), the 29 tests of w882 for them read line by line (none was wrong), fourteen more
   tests `identity.w895.gradient-*` for the options, shapes and guards none reached, eight fault arms.
 **T5. Solvers (C3): implicit and sensitivity rules, and programs inside programs: written by lane w883 (2026-12-25),
-audited by lanes w896 and w896a; not compiled, not run.** The rules are `src/autograd/function_rules_solvers.mojo` (its note derives each), written
+audited by lanes w896 and w896a; not compiled, not run.** The rules are `src/optimize/rules_solvers.mojo` (its note derives each), written
 with the rule kit as the rules of linear algebra are (numbers 8880 to 8884 of `function_rules.mojo`). Decided by: the
 52 verify lanes `identity.w883.*` and `identity.w896.*` (26 each;
 `src/core/schema/verify_lanes.d/composition_w883.json`, every answer by hand) and their fault arms (`w883-*`, `w896-*` and
@@ -541,14 +541,14 @@ code:
   requested times are differentiated through each step's own interpolant (the tableau's dense rows; DOP853's
   three extra stages); the step count reaches the rule as an extent of the call
   (`fn_solver_extent`, part of the binding's signature). **Radau has its rule** (lane w1100, 2026-12-29,
-  `autograd/rules_implicit_ivp.mojo`; written, not compiled, not run): each step by the implicit function theorem on
+  `optimize/rules_implicit_ivp.mojo`; written, not compiled, not run): each step by the implicit function theorem on
   its own stage equations, one linear solve of 3 n rows with the transpose of the step's matrix, the stages read off the
   step's interpolant, so the call is made with dense_output=True; the gradient is that of the stage equations' exact
   solution, which the solver's Newton iteration meets to its tolerance (to rounding where the right-hand side is linear
   in y); decided by `identity.w1100.gradient-solve-ivp-radau*`. Audit w1100a (2026-12-29; written, not compiled, not
   run): the stages are read off the steps the solve KEEPS for a recording node (its kept output), so dense_output is no
   longer asked; a step's matrix that is singular is met in the forward program and refused in words. **The continuous
-  adjoint** (`autograd/rules_adjoint_ivp.mojo`) is the one mechanism for every other case: `adjoint='continuous'` with
+  adjoint** (`optimize/rules_adjoint_ivp.mojo`) is the one mechanism for every other case: `adjoint='continuous'` with
   any method, the default of BDF and LSODA (whose steps have no discrete rule: their order is data, and a rule's
   program is fixed), and `integrate.odeint`. Its augmented right-hand side is the saved program's ADJOINT FORM
   (`usermodel/lower.mojo` `_adjoint_record`: the record differentiated in reverse into nodes of the same language), its

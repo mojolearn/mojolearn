@@ -10,7 +10,7 @@ solution is that of the equations the set names:
   solve_qp          D the rows its polish took as equations, and the equations (l = u), b their side:
                     [[P, A' D], [D A, I - D]] (x, y) = (-q, D b)
   linprog           the n rows and bounds x meets as equations, by their normal equations;  fun = c' x
-  isotonic_regression   each value is the weighted mean of the targets of its pool
+(isotonic_regression, whose table is the linear models': x_linear/rules_isotonic.mojo, lane w1110b)
 
 THE ACTIVE SET IS THE SOLVER'S OWN RECORD, NEVER A TOLERANCE ON THE ANSWER (audit w1106a): a gradient's branch is decided by
 exact words the solver wrote, so in `identical` it is the same decision on every column and on the host.
@@ -20,8 +20,6 @@ exact words the solver wrote, so in `identical` it is the same decision on every
                backward is refused in words (ADMM's multipliers of rows that are not active are small, not 0)
   linprog      lower_residual exactly 0 (a variable outside the basis is written as its bound), an inequality's marginal not 0
                (a price of the optimal basis); a set that is not n constraints, or does not give the answer, is refused
-  isotonic_regression   two values of the fit that are equal bit for bit are one pool (the algorithm writes one mean to all of
-               a pool, and a monotone fit's equal values are neighbours)
 Read as other outputs of the same call (`fn_optima_outputs`): nothing is computed for a call that asks no gradient.
   bfgs_update, sr1_update, quasi_newton_dot, quasi_newton_matrix, lbfgs_inverse_product, lbfgs_inverse_dense   their formulas
 
@@ -29,22 +27,19 @@ REFUSED in words: a vertex that more or fewer than n rows meet, an unknown at 0 
 singular (the solution is not unique), a batch of problems, linprog's own bounds, the first update of an approximation (it is
 scaled by the step) and an update that was left out.
 
-THE COST. A backward solves one system of the problem's own size; a solver's iterations are not read. isotonic_regression holds an
-(n, n) matrix of pools, for at most 4096 values.
+THE COST. A backward solves one system of the problem's own size; a solver's iterations are not read.
 CARE: once per node, output and set of shapes; the loop is over L-BFGS's kept pairs. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LE, RULE_LT, RULE_NE
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE
-from autograd.function_rules_expr import rule_row
+from autograd.rule_text import rule_row
 
 comptime OPTIMA_FIRST = 20900
 
 comptime OPTIMUM_NAMES: StaticString = """
-optimize.nnls,optimize.lsq_linear,optimize.solve_qp,optimize.linprog,optimize.isotonic_regression,isotonic.isotonic_regression
+optimize.nnls,optimize.lsq_linear,optimize.solve_qp,optimize.linprog
 optimize.bfgs_update,optimize.sr1_update,optimize.quasi_newton_dot,optimize.quasi_newton_matrix
 optimize.lbfgs_inverse_product,optimize.lbfgs_inverse_dense
 """
-
-comptime _MOST_POOLED = 4096
 
 # the places of the solvers' records among their functions' outputs (core/schema/functions/optimize_tools.json lsq_linear;
 # optimize.json solve_qp and linprog), and solve_qp's status_polish words (optimize/words.mojo QP_POLISH_*)
@@ -70,8 +65,6 @@ def fn_optima_words(name: String) raises -> String:
         return String(". Its rule serves x and y of one problem solved with polish=True, whose polish records the active rows")
     if name.endswith("_update"):
         return String(". Its rule serves an approximation that has been updated before (first=0), by its plain formula")
-    if name.endswith("isotonic_regression"):
-        return String(". Its rule serves the fit of at most 4096 targets, without y_min or y_max")
     return String(". Its rule serves the solution and the residual of one problem")
 
 
@@ -123,8 +116,6 @@ def fn_optima_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return _quadratic(call, s)
     if call.name == "optimize.linprog":
         return _linear(call, s)
-    if call.name.endswith("isotonic_regression"):
-        return _pooled(call, s)
     if call.name.startswith("optimize.lbfgs_"):
         return _kept_pairs(call, s)
     return _approximation(call, s)
@@ -319,27 +310,6 @@ def _linear(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.output == 0:
         return s.p.line(made)
     return s.total(s.p.mul(made, _column(s, c)))
-
-
-def _pooled(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    var y = s.arg(String("y"))
-    var w = s.arg(String("weights"))
-    if w < 0:
-        w = s.arg(String("sample_weight"))
-    if y < 0 or s.p.rank(y) != 1 or call.output != 0 or call.at("y_min") >= 0 or call.at("y_max") >= 0:
-        return -1
-    var n = s.p.dim(y, 0)
-    if n > _MOST_POOLED:
-        return -1
-    var fit = s.hold(s.p.line(s.answer))
-    var same = s.p.compare(RULE_EQ, _column(s, fit), _across(s, fit))
-    var targets = _column(s, y)
-    if w < 0:
-        var each = s.p.sum(same, [1])
-        return s.p.line(s.p.div(s.p.matmul(same, targets), each))
-    var weights = _column(s, w)
-    var above = s.p.matmul(same, s.p.mul(weights, targets))
-    return s.p.line(s.p.div(above, s.p.matmul(same, weights)))
 
 
 # ================================================================================================ quasi-Newton formulas

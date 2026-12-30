@@ -4,18 +4,16 @@
 one frame (autograd/function_rule_state.mojo) around the families' statements, a hundred numbers a family from 20000 on:
 
   autograd/function_rules_curves.mojo       fits and calculus of interpolate
-  autograd/function_rules_optima.mojo       constrained problems at their active set, quasi-Newton formulas
   autograd/function_rules_tables.mojo       scores of columns and clusterings, covariances, points, heights, symmetric maps
   autograd/function_rules_choices.mojo      codes on a support, tails, rankings, counts, patches, conformal intervals
   autograd/function_rules_studies.mojo      portfolios, drug studies, marker genes (from 21750)
   autograd/function_rules_paths.mojo        simulated paths and prices, in their settings too (from 21760)
-  autograd/function_rules_finders.mojo      the finders of optimize that take a program (from 21765)
   autograd/function_rules_records.mojo      heights, intervals, scores and summaries (from 21784)
   autograd/function_rules_fits.mojo         fits by their optimality conditions (from 21788)
   autograd/function_rules_embeddings.mojo   embeddings, splits, orbits and solvers of a line (from 21792)
   (MOVED OUT to their own units' rows, lanes w1110 and w1110b: the laws, the statistics, rotations,
   signal's systems, matrix functions, ndimage's windows, images, pde, sparse, graphs, utils.sparsefuncs, shards,
-  special functions with a complex answer or one for every order)
+  special functions with a complex answer or one for every order, optimize, the isotonic fit)
   autograd/function_rules_networks.mojo     the losses and backwards of training and neuralops (22000 on; its own `rule`)
 
 A family answers three questions: `find` (its number of a function, -1), `state` (the function's formula, -1 where these
@@ -26,14 +24,12 @@ from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_c
 from autograd.function_rule_state import stated_reads_all as _reads_all  # lane w1110: moved there, unchanged
 from autograd.function_rules_choices import CHOICES_FIRST, fn_choices_find, fn_choices_state, fn_choices_words
 from autograd.function_rules_tables import TABLES_FIRST, fn_tables_find, fn_tables_state, fn_tables_words
-from autograd.function_rules_optima import OPTIMA_FIRST, fn_optima_find, fn_optima_outputs, fn_optima_state, fn_optima_words
 from autograd.function_rules_curves import fn_curves_find, fn_curves_outputs, fn_curves_state, fn_curves_words
 from autograd.function_rule_parts import STUDIES_FIRST, STUDIES_LAST
 from autograd.function_rules_studies import studies_find, studies_outputs, studies_state, studies_words
 from autograd.function_rule_parts import (
-    PATHS_FIRST, FINDERS_FIRST, RECORDS_FIRST, FITS_FIRST, EMBEDDINGS_FIRST, EMBEDDINGS_LAST,
+    PATHS_FIRST, RECORDS_FIRST, FITS_FIRST, EMBEDDINGS_FIRST, EMBEDDINGS_LAST,
 )
-from autograd.function_rules_finders import finders_find, finders_outputs, finders_state, finders_words
 from autograd.function_rules_paths import paths_find, paths_state, paths_words
 from autograd.function_rules_records import records_find, records_outputs, records_state, records_words
 from autograd.function_rules_fits import fits_find, fits_outputs, fits_state, fits_words
@@ -52,9 +48,6 @@ comptime FN_RULE_STATED_LAST = 29999
 
 def fn_stated_find(name: String) raises -> Int:
     """The rule of function `name` here, -1 for none. Once per function node per session."""
-    if name.startswith("optimize.") or name.startswith("isotonic."):
-        var solved = fn_optima_find(name)
-        return solved if solved >= 0 else finders_find(name)  # lane w1106g
     if name.startswith("interpolate."):
         return fn_curves_find(name)
     if name.startswith("spatial."):
@@ -80,10 +73,10 @@ def fn_stated_find(name: String) raises -> Int:
 
 def fn_stated_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: nothing to add. Error path only."""
-    return (fn_curves_words(name) + fn_optima_words(name)
+    return (fn_curves_words(name)
             + fn_tables_words(name) + fn_choices_words(name) + fn_networks_words(name)
             + studies_words(name) + paths_words(name) + records_words(name)
-            + fits_words(name) + embeddings_words(name) + finders_words(name))
+            + fits_words(name) + embeddings_words(name))
 
 
 def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -96,13 +89,11 @@ def _state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
             return fits_state(call, s)
         if rule >= RECORDS_FIRST:
             return records_state(call, s)
-        return finders_state(call, s) if rule >= FINDERS_FIRST else paths_state(call, s)
+        return paths_state(call, s)
     if rule >= CHOICES_FIRST:
         return fn_choices_state(call, s)
     if rule >= TABLES_FIRST:
         return fn_tables_state(call, s)
-    if rule >= OPTIMA_FIRST:
-        return fn_optima_state(call, s)
     return fn_curves_state(call, s)
 
 
@@ -114,10 +105,8 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments."""
     if rule >= NETWORKS_FIRST:  # lane w1106i: a family with rules of its own beside its formulas
         return fn_networks_rule(rule, call, r)
-    # (the solvers read numbers and programs of the call in ways of their own)
-    if rule < OPTIMA_FIRST or rule >= TABLES_FIRST:
-        if not _reads_all(call, rule < CHOICES_FIRST + 100):
-            return False
+    if not _reads_all(call, rule < CHOICES_FIRST + 100):
+        return False
     # the function's other outputs its statement reads, and their extents (none: one number)
     var outputs = List[Int]()
     var dims = List[List[Int]]()
@@ -130,12 +119,8 @@ def fn_stated_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
             fits_outputs(call, outputs, dims)
         elif rule >= RECORDS_FIRST:
             records_outputs(call, outputs, dims)
-        elif rule >= FINDERS_FIRST:
-            finders_outputs(call, outputs, dims)
     elif rule >= TABLES_FIRST:
         pass # (the tables and the choices read no other output)
-    elif rule >= OPTIMA_FIRST:
-        fn_optima_outputs(call, outputs, dims)
     else:
         fn_curves_outputs(call, outputs, dims)
     for side in range(2):  # small-loop(the backward's program, then the guard's)

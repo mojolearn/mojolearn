@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DERIVATIVE RULES OF THE SOLVERS AS FUNCTION NODES (lane w883, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md
 part (d), task T5): optimize.root, optimize.minimize, optimize.least_squares, optimize.curve_fit and
-integrate.solve_ivp. Written with autograd/function_rule_kit.mojo, as the rules of linear algebra are, and called from
-the tables of autograd/function_rules.mojo. A rule's programs hold FUNCTION NODES: the library's own least_squares,
+integrate.solve_ivp. Written with autograd/function_rule_kit.mojo, as the rules of linear algebra are, and answered by
+optimize/rule_rows_optimize.mojo and rule_rows_ivp.mojo (lane w1110b). A rule's programs hold FUNCTION NODES: the library's own least_squares,
 minimize and linalg.inv, called at the solution. Nothing is differentiated a second time: every Jacobian and Hessian
 below is the one the solvers themselves use (the saved program differentiated exactly by usermodel/eval.mojo), asked
 for through the public function that answers it. So the bits are those of single calls of those functions on every
@@ -127,11 +127,11 @@ the one from below (from above, one more step of no length would follow).
         d(h K_i)/dt_j    = h (Jt_i + Jy_i sum_l a_il d(h K_l)/dt_j)
         d(h K_i)/dh      = K_i + h (c_i Jt_i + Jy_i sum_l a_il d(h K_l)/dh)
     the exact derivative of the numbers those steps answer, up to rounding.
-  THE IMPLICIT METHODS. 'Radau' has its rule in autograd/rules_implicit_ivp.mojo (lane w1100): each step by the implicit
+  THE IMPLICIT METHODS. 'Radau' has its rule in optimize/rules_implicit_ivp.mojo (lane w1100): each step by the implicit
     function theorem on its own stage equations, one linear solve with the transpose of the step's matrix, the stages
     read off the step's interpolant, which the solve keeps for a recording node; its note says what that derivative is
     and is not. 'BDF' AND 'LSODA' (and integrate.odeint, and any method under adjoint='continuous') have the CONTINUOUS
-    ADJOINT, autograd/rules_adjoint_ivp.mojo: the adjoint equations integrated backward by the same method; its note
+    ADJOINT, optimize/rules_adjoint_ivp.mojo: the adjoint equations integrated backward by the same method; its note
     says why their steps have no discrete rule and what accuracy the continuous one has. None of the three comes to
     `_solve_ivp` below.
   BACKWARD: every stage i of a step has a seed u_i, the gradient of the loss in h K_i: b_i lam_{j+1}, plus (t_eval)
@@ -208,7 +208,7 @@ comptime FN_RULE_MINIMIZE = 8881
 comptime FN_RULE_LEAST_SQUARES = 8882
 comptime FN_RULE_CURVE_FIT = 8883
 comptime FN_RULE_SOLVE_IVP = 8884
-#: lane w1100 (audit w1100a): integrate.odeint, by the continuous adjoint (autograd/rules_adjoint_ivp.mojo); 8885 was no
+#: lane w1100 (audit w1100a): integrate.odeint, by the continuous adjoint (optimize/rules_adjoint_ivp.mojo); 8885 was no
 #: rule's (the metrics begin at 8886)
 comptime FN_RULE_ODEINT = 8885
 comptime FN_RULE_SOLVERS_LAST = 8885
@@ -1824,7 +1824,7 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     var of_eval = r.wants(eval_at)
     if not (r.wants(y0_at) or r.wants(args_at) or of_span or of_eval):
         return True
-    # (lane w1100, audit w1100a: 'Radau', 'BDF' and 'LSODA' never come here: autograd/rules_implicit_ivp.mojo
+    # (lane w1100, audit w1100a: 'Radau', 'BDF' and 'LSODA' never come here: optimize/rules_implicit_ivp.mojo
     # `fn_implicit_solver_rule` takes them, and the words that refused them here went with that. A method that is none of
     # the three explicit pairs has no tableau below and answers False)
     var dense = eval_at >= 0
@@ -2230,11 +2230,7 @@ def fn_solver_words(name: String) -> String:
                       + "without a band, tcrit, hmin, order limits or full_output, and gradients with respect to y0 and "
                       + "args; the answer y carries them")
     # audit w1100b: the other solver families: what each rule serves, and why the others have none
-    if name == "integrate.solve_bvp":
-        return String(". A converged solution does not depend on the guesses y and p, and its two programs take no numbers "
-                      + "of the call: there is nothing here it moves with but the mesh's ends and S, which have no rule. To "
-                      + "differentiate a boundary value problem in a parameter, write its shooting condition over "
-                      + "integrate.solve_ivp and solve it with optimize.root")
+    # (integrate.solve_bvp's: optimize/rule_rows_integrate.mojo, in its own unit)
     if name == "integrate.ode_dense_evaluate" or name == "integrate.ode_solution_evaluate":  # lane w1106d
         return String(". It reads a solution's interpolant at the times given: a polynomial of rows the solution object "
                       + "holds, which no call after the solve answers a derivative of. integrate.solve_ivp with t_eval "
@@ -2242,10 +2238,6 @@ def fn_solver_words(name: String) -> String:
     if name.startswith("integrate.ode") and not name.endswith("evaluate"):
         return String(". A stepper is a state that each call changes, and no call holds what an earlier one was given: "
                       + "integrate.solve_ivp runs the same methods from a start to an end and has the derivative")
-    if name == "pharmacometrics.simulate" or name == "pharmadev.pbpk_simulate":
-        return String(". The call answers concentrations and no sensitivities of its parameters, which its engine of doses "
-                      + "reads as numbers; a model written as a saved program has them through integrate.solve_ivp, one call "
-                      + "between two doses")
     return String("")
 
 

@@ -34,6 +34,7 @@ from core.split_unit_names import SPLIT_UNIT_TAILS, SPLIT_UNIT_TAILSMORE, SPLIT_
 from core.split_unit_names import SPLIT_UNIT_DISTSMORE, SPLIT_UNIT_DISTSLAST, SPLIT_UNIT_STATFIT, SPLIT_UNIT_STATFN
 from core.split_unit_names import SPLIT_UNIT_PREPFN, SPLIT_UNIT_SPECTRAL, SPLIT_UNIT_SPARSEMAKE, SPLIT_UNIT_GRAPHFN
 from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_SPECIAL
+from core.split_unit_names import SPLIT_UNIT_OPTIMIZE, SPLIT_UNIT_OPTSEARCH, SPLIT_UNIT_INTEGRATE, SPLIT_UNIT_LINEAR
 from core.verify_c import VerifyC3, verify_c_function_find, verify_c_function_reads
 from autograd.rule_door import (
     RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
@@ -50,6 +51,10 @@ def _holds_rules(unit: Int) -> Bool:
       image                     image's, medimg's and ndimage's (image/rule_rows_image.mojo)
       stats                     pde's (pde/rule_rows_pde.mojo) and spatial's points' (spatial/rule_rows_spatial.mojo)
       special, tails            special's (signal/rule_rows_special.mojo)
+      optimize, optsearch       optimize's (optimize/rule_rows_optimize.mojo); optimize: the initial value problems' too, whose
+                                table it holds (optimize/rule_rows_ivp.mojo)
+      integrate                 no rule: why, in words (optimize/rule_rows_integrate.mojo)
+      linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
       tails, tailsmore, tailslast, dists, distsmore, distslast, statfit
                                 the distributions' (metricsfn/rule_rows_laws.mojo)
       statfn, prepfn            the statistics' (metricsfn/rule_rows_samples.mojo); prepfn: utils.sparsefuncs' too
@@ -65,7 +70,9 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DISTS or unit == SPLIT_UNIT_DISTSMORE or unit == SPLIT_UNIT_DISTSLAST
             or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN
             or unit == SPLIT_UNIT_SPECTRAL or unit == SPLIT_UNIT_SPARSEMAKE or unit == SPLIT_UNIT_GRAPHFN
-            or unit == SPLIT_UNIT_META or unit == SPLIT_UNIT_SPECIAL)
+            or unit == SPLIT_UNIT_META or unit == SPLIT_UNIT_SPECIAL
+            or unit == SPLIT_UNIT_OPTIMIZE or unit == SPLIT_UNIT_OPTSEARCH or unit == SPLIT_UNIT_INTEGRATE
+            or unit == SPLIT_UNIT_LINEAR)
 
 
 def _unit_of(name: String) -> Int:

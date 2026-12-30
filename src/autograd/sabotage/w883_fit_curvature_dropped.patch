@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
---- a/autograd/function_rules_solvers.mojo
-+++ b/autograd/function_rules_solvers.mojo
+diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
+--- a/optimize/rules_solvers.mojo
++++ b/optimize/rules_solvers.mojo
 @@ -1407,7 +1407,7 @@
          var curved = _ask_hessian(r.forward, _made(String("rot+dot"), program), r.n, data)
          second = r.forward.output(curved, asks.hess, [n, n])

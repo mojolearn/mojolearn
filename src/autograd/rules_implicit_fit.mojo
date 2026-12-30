@@ -56,7 +56,7 @@ the one body the method's own rule has), and X gets dZ w as without the fit.
 THE ACTIVE SET (Lasso, ElasticNet, and a LogisticRegression with an L1 share). The coefficients that are 0 stay 0 under a small change of the data while the
 correlation of their column with the residuals is strictly inside the penalty, |kappa F_j^T (s r)| < l1: the theorem then
 holds on the coefficients that are not 0 (and the intercept), where sign(w) is constant. The system is A masked to those
-rows and columns with a 1 on the diagonal of the others, as the bounds of autograd/function_rules_solvers.mojo are.
+rows and columns with a 1 on the diagonal of the others, as the bounds of optimize/rules_solvers.mojo are.
 
 MORE THAN TWO CLASSES (audit w1100b; LogisticRegression with K > 2, an L2 penalty or none). Our fit is the softmax
 regression with a row of coefficients and an intercept FOR EVERY CLASS, W (K, d) and b (K,), all of W penalised
@@ -179,7 +179,7 @@ GaussianProcessRegressor|process|alpha,normalize_y,optimizer,#held kernel_
 """
 
 #: a stationary point, and the edge of an active set: the fourth root of float32's spacing, rounded down to one digit
-#: (autograd/function_rules_solvers.mojo LOOSE, which derives it: a solver that stops where its value falls by less than
+#: (optimize/rules_solvers.mojo LOOSE, which derives it: a solver that stops where its value falls by less than
 #: a tolerance f ends with a gradient of the size of sqrt(f))
 comptime _LOOSE = Float32(0.01)
 #: below this a term of the stationarity condition is 0 (a column of zeros has no term to compare with)
@@ -195,7 +195,7 @@ comptime _WORDS = "the fit is not at a stationary point of its objective to floa
 
 
 #: a support vector on its bound: |beta| within this part of C (the square root of float32's spacing, as
-#: autograd/function_rules_solvers.mojo ACTIVE is)
+#: optimize/rules_solvers.mojo ACTIVE is)
 comptime _HELD = Float32(3.4526698e-4)
 
 comptime _MARGIN_WORDS = "the machine's support set is not one that stays the same under a small change of its data: a row that is not a free support vector lies on the margin to the fit's tolerance, or a free one lies off it (the fit stopped early: lower tol), or a coefficient is 0 to float32's precision, or the free support vectors do not determine the function (none is free, or two are one row): the implicit function theorem gives the fitted function no derivative"

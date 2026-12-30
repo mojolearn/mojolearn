@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_optima.mojo b/autograd/function_rules_optima.mojo
---- a/autograd/function_rules_optima.mojo
-+++ b/autograd/function_rules_optima.mojo
+diff --git a/optimize/rules_optima.mojo b/optimize/rules_optima.mojo
+--- a/optimize/rules_optima.mojo
++++ b/optimize/rules_optima.mojo
 @@ -148,3 +148,3 @@
      var n = s.p.dim(a, 1)
 -    var kept = s.p.mul(a, _across(s, free))

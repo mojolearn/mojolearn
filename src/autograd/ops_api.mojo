@@ -8112,7 +8112,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var wrapped = 0
         var why = String("")
         if plan.bound_ruled[bound] and solver:
-            # lane w883: A SOLVER'S RULE HOLDS FOR A CALL THAT MEETS ITS CONDITIONS (autograd/function_rules_solvers.mojo:
+            # lane w883: A SOLVER'S RULE HOLDS FOR A CALL THAT MEETS ITS CONDITIONS (optimize/rules_solvers.mojo:
             # a converged solve, which the call's own record says, and a system of the implicit function theorem that
             # can be solved, which the rule's forward program meets here). A call that does not meet them carries the
             # refusal with its reason in the rule's place: a backward that needs the derivative is refused in those

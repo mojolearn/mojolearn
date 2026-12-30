@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_optima.mojo b/autograd/function_rules_optima.mojo
---- a/autograd/function_rules_optima.mojo
-+++ b/autograd/function_rules_optima.mojo
+diff --git a/optimize/rules_optima.mojo b/optimize/rules_optima.mojo
+--- a/optimize/rules_optima.mojo
++++ b/optimize/rules_optima.mojo
 @@ -253,3 +253,3 @@
      given.append(active)
 -    var side = s.formula(String("where(gt(d,0),where(lt(y,0),l,u),0)"), names, given)

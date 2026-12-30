@@ -1,6 +1,6 @@
-diff --git a/autograd/rules_implicit_ivp.mojo b/autograd/rules_implicit_ivp.mojo
---- a/autograd/rules_implicit_ivp.mojo
-+++ b/autograd/rules_implicit_ivp.mojo
+diff --git a/optimize/rules_implicit_ivp.mojo b/optimize/rules_implicit_ivp.mojo
+--- a/optimize/rules_implicit_ivp.mojo
++++ b/optimize/rules_implicit_ivp.mojo
 @@ -232,7 +232,7 @@
              var coupled = p.mul(turned_y[i], factor)
              var cell = -1

@@ -469,7 +469,7 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
     # lane w1100 (audit w1100a): THE KEPT OUTPUT (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; the schema's "kept_output").
     # A Session's recording node whose input requires a gradient writes 1 into this int; the derivative of a 'Radau' step
-    # reads the step's stages off its interpolant (autograd/rules_implicit_ivp.mojo), so such a call of one state keeps its
+    # reads the step's stages off its interpolant (optimize/rules_implicit_ivp.mojo), so such a call of one state keeps its
     # steps' rows as dense_output=True does and answers them under the kept field's name, with no `ts` (the rows' own heads
     # hold the times). No other caller sets the int: one compare for every other call, and nothing more is kept or made.
     # Under adjoint='continuous', and beside events, no rule reads a step (audit w1100b): none is kept

@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_optima.mojo b/autograd/function_rules_optima.mojo
---- a/autograd/function_rules_optima.mojo
-+++ b/autograd/function_rules_optima.mojo
+diff --git a/optimize/rules_optima.mojo b/optimize/rules_optima.mojo
+--- a/optimize/rules_optima.mojo
++++ b/optimize/rules_optima.mojo
 @@ -246,3 +246,3 @@
      var given: List[Int] = [y, lower, upper, polish]
 -    var unrecorded = s.formula(String("lt(p,1)"), [String("p")], [polish])

@@ -1,8 +1,8 @@
-diff --git a/autograd/rule_rows_rules.mojo b/autograd/rule_rows_rules.mojo
---- a/autograd/rule_rows_rules.mojo
-+++ b/autograd/rule_rows_rules.mojo
-@@ -391,3 +391,3 @@
-                       + fn_maps_words(ask.name) + fn_served_words(ask.name) + member_rule_words(ask.name)
--                      + fn_solver_words(ask.name))
-+                      )  # SABOTAGE w906-served-unsaid (lane w906; recut by lanes w927, w1110 and w1110b): what a solver's rule serves is left out
-         return False
+diff --git a/optimize/rule_rows_optimize.mojo b/optimize/rule_rows_optimize.mojo
+--- a/optimize/rule_rows_optimize.mojo
++++ b/optimize/rule_rows_optimize.mojo
+@@ -62,3 +62,3 @@
+         # (`fn_solver_words` says integrate's solvers and steppers too, whose tables are these units')
+-        return fn_solver_words(name) + fn_optima_words(name) + finders_words(name)
++        return fn_optima_words(name) + finders_words(name)  # SABOTAGE w906-served-unsaid (lane w906; recut by lanes w927, w1110 and w1110b): what a solver's rule serves is left out
+

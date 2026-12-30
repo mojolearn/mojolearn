@@ -22,9 +22,9 @@ the transposed Jacobians written by reverse-mode differentiation of the record. 
 function node like any other, on the node's own device, and an implicit method differentiates the augmented program
 exactly for its own Newton iteration.
 
-WHICH METHODS, AND WHEN (autograd/rules_implicit_ivp.mojo `fn_implicit_solver_rule` decides):
+WHICH METHODS, AND WHEN (optimize/rules_implicit_ivp.mojo `fn_implicit_solver_rule` decides):
   adjoint=None (the default)   'RK45', 'RK23', 'DOP853' and 'Radau': their DISCRETE adjoint, the exact derivative of the
-                               steps the solve took (autograd/function_rules_solvers.mojo, rules_implicit_ivp.mojo).
+                               steps the solve took (optimize/rules_solvers.mojo, rules_implicit_ivp.mojo).
                                'BDF' and 'LSODA': this continuous adjoint, the one they have.
   adjoint='continuous'         every method: this rule.
   adjoint='discrete'           the four methods that have one; 'BDF' and 'LSODA' are refused in words.
@@ -44,7 +44,7 @@ restarts y there), so the error of integrating y backward does not build up over
 THE MEMORY, in words: nothing of the forward's steps is kept. The rule keeps the answer itself (n values an answered
 time) and its program holds ONE integration an answered time. A long integration asked at its end alone (t_eval=[tf])
 is differentiated with 2 n + K float32 words of state, whatever the number of steps: the bounded form for a long
-integration, where the discrete adjoints keep a row a step (autograd/rules_implicit_ivp.mojo THE MEMORY). There is no
+integration, where the discrete adjoints keep a row a step (optimize/rules_implicit_ivp.mojo THE MEMORY). There is no
 checkpoint count: an interval between two answered times IS the unit that is recomputed, and the caller chooses it by
 t_eval.
 
@@ -85,7 +85,7 @@ gradient never enters this module and keeps nothing. State: none. UNSAFE MEMORY 
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, json_kind, json_member, json_string
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_LE
-from autograd.function_rules_solvers import (
+from optimize.rules_solvers import (
     _Asks, _answers, _ask_jacobian, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
 )
 

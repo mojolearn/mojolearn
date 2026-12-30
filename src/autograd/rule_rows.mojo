@@ -27,12 +27,16 @@ from astro.rule_rows_rotations import rule_rows_rotations
 from image.rule_rows_image import rule_rows_image
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_samples import rule_rows_samples
+from optimize.rule_rows_integrate import rule_rows_integrate
+from optimize.rule_rows_ivp import rule_rows_ivp
+from optimize.rule_rows_optimize import rule_rows_optimize
 from pde.rule_rows_pde import rule_rows_pde
 from signal.rule_rows_signal import rule_rows_signal
 from signal.rule_rows_special import rule_rows_special
 from spatial.rule_rows_spatial import rule_rows_spatial
 from spectral.rule_rows_sparse import rule_rows_sparse
 from training.rule_rows_shards import rule_rows_shards
+from x_linear.rule_rows_linear import rule_rows_linear
 from x_prep.rule_rows_utils import rule_rows_utils
 
 
@@ -65,6 +69,14 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_special(operation, ask, made):  # special's (units special and tails)
         return
     if rule_rows_spatial(operation, ask, made):  # spatial's points' (unit stats)
+        return
+    if rule_rows_optimize(operation, ask, made):  # optimize's (units optimize and optsearch)
+        return
+    if rule_rows_ivp(operation, ask, made):  # the initial value problems' (unit optimize, which holds their table)
+        return
+    if rule_rows_integrate(operation, ask, made):  # the quadrature's words (unit integrate)
+        return
+    if rule_rows_linear(operation, ask, made):  # the linear models' functions' (unit linear)
         return
     _ = rule_rows_rules(operation, ask, made)
 

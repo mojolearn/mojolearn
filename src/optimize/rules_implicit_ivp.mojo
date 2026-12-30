@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DERIVATIVE OF AN IMPLICIT STEP OF integrate.solve_ivp (lane w1100, 2026-12-29; docs/plans/SCIENTIFIC_COMPOSITION.md
 part (d), task T5): method 'Radau', the three-stage Radau IIA formula of order 5. Beside
-autograd/function_rules_solvers.mojo, which replays the explicit methods' steps, and reached before it
-(`fn_implicit_solver_rule`, the solvers' entry of autograd/function_rules.mojo): the answered step sequence is replayed
+optimize/rules_solvers.mojo, which replays the explicit methods' steps, and reached before it
+(`fn_implicit_solver_rule`, the entry of optimize/rule_rows_ivp.mojo): the answered step sequence is replayed
 backward here too, the step count and every step's length held as the solve chose them, but a step is differentiated by
 the IMPLICIT FUNCTION THEOREM on its own stage equations, never by replaying the Newton iteration that solved them.
 
@@ -36,7 +36,7 @@ Newton step is then exact). (2) The step lengths are held, as for the explicit m
 implicit-function form at each step's CONVERGED stage equations, exact to the tolerance of the stages, and never the
 derivative of the Newton iteration's path; the function's own documentation states that accuracy (the `adjoint`
 parameter of core/schema/functions/integrate_ivp.json). The CONTINUOUS adjoint is the named option
-adjoint='continuous' (autograd/rules_adjoint_ivp.mojo, which this module's entry hands every method to, and 'BDF' and
+adjoint='continuous' (optimize/rules_adjoint_ivp.mojo, which this module's entry hands every method to, and 'BDF' and
 'LSODA' by default).
 
 THE CONDITION (audit w1100a). The theorem holds where a step's matrix is not singular. Every step's matrix is formed and
@@ -71,17 +71,17 @@ chooses other lengths, and a rule's program, bound for one step count with no lo
 `_check_program`), cannot hold a run whose step count the numbers decide. A row is also already small: it is four states,
 where a checkpoint is one. The bound on memory for a long integration is the continuous adjoint, whose unit of
 recomputation is the interval between two answered times and which keeps no step at all
-(autograd/rules_adjoint_ivp.mojo THE MEMORY: 2 n + K words of state for an integration asked at its end). A solve of more
-than DISCRETE_STEPS steps (autograd/function_rules_solvers.mojo) is refused in words that name that form.
+(optimize/rules_adjoint_ivp.mojo THE MEMORY: 2 n + K words of state for an integration asked at its end). A solve of more
+than DISCRETE_STEPS steps (optimize/rules_solvers.mojo) is refused in words that name that form.
 
 t_eval: a requested time t_e in step j has y(t_e) = y_j + sum_s W_s(x) Z_s, W_s(x) = sum_q P[s][q] x^(q+1), the
 solver's own interpolant: linear in the stage increments, so its seed reaches lam_j directly and stage s by W_s(x). The
 times' own gradients and those of t_span are the explicit rule's, with Z in the place of h K.
 
-NOT SERVED BY A DISCRETE RULE: 'BDF' and 'LSODA' (the continuous adjoint is theirs; autograd/rules_adjoint_ivp.mojo WHY
+NOT SERVED BY A DISCRETE RULE: 'BDF' and 'LSODA' (the continuous adjoint is theirs; optimize/rules_adjoint_ivp.mojo WHY
 BDF AND LSODA HAVE NO DISCRETE ADJOINT HERE; adjoint='discrete' with either is refused in `_MULTISTEP_WORDS`). A solve
 with events, of every method: the states at t_eval, the events' times and their states have the continuous adjoint
-(autograd/rules_adjoint_ivp.mojo EVENTS), and adjoint='discrete' has none.
+(optimize/rules_adjoint_ivp.mojo EVENTS), and adjoint='discrete' has none.
 
 CARE: `fn_implicit_solver_rule` is two integer compares for every solver rule that is not solve_ivp's or odeint's, and
 five substring tests of the arguments for an explicit solve_ivp, once per node, output and set of shapes; nothing here
@@ -91,12 +91,12 @@ from core.native_json_value import JsonDoc, JSON_OBJECT, json_parse, json_kind
 from core.verify_c import verify_c_function_find
 from autograd.function_node_words import FN_KEPT_NUMBER
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE
-from autograd.function_rules_solvers import (
+from optimize.rules_solvers import (
     FN_RULE_SOLVE_IVP, FN_RULE_ODEINT, fn_solver_rule, _Asks, _asks, _Tableau, _weights_matrix, _terms, _ask_jacobian,
     _made, _refuse_always, _program_of, _absent, _truth, _text_is, _named_only, _output_named, _inverse_of, _ROW_HEAD,
     _ROW_END, _ROW_START, _ROW_LENGTH, _POINT_WORDS, too_many_steps,
 )
-from autograd.rules_adjoint_ivp import ivp_adjoint_rule, ivp_event_rule, odeint_adjoint_rule
+from optimize.rules_adjoint_ivp import ivp_adjoint_rule, ivp_event_rule, odeint_adjoint_rule
 
 comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant, and this call kept no step (an integration of no length, or a batch of states): there is no stage to read"
 comptime _MULTISTEP_WORDS = "a method that steps by a formula of several steps ('BDF', 'LSODA') changes the formula's order as it goes, so the derivative of their steps has no fixed form to replay and adjoint='discrete' has none for them: leave adjoint at None or ask adjoint='continuous', the adjoint equations integrated backward by the same method; the discrete adjoint is that of 'RK45', 'RK23', 'DOP853' and 'Radau'"
@@ -170,7 +170,7 @@ def _radau_p(s: Int, q: Int) -> Float32:
 
 
 def _interpolant() -> _Tableau:
-    """The interpolant's weights in the explicit rule's form (autograd/function_rules_solvers.mojo `_Tableau`,
+    """The interpolant's weights in the explicit rule's form (optimize/rules_solvers.mojo `_Tableau`,
     `_weights_matrix`, `_terms`): three stages, the powers x, x^2, x^3, weights[q, s] = P[s][q]."""
     var t = _Tableau()
     t.stages = 3
@@ -240,7 +240,7 @@ def _step_matrix(mut p: RuleProgram, h: Int, turned_y: List[Int], unit: Int) rai
 def _check_steps(mut r: RuleBuild, asks: _Asks, program: String, n: Int, k: Int, steps: Int, rows_at: Int,
                  span_at: Int, args_at: Int) raises:
     """THE CONDITION OF THE THEOREM, met where the node runs (module note): every step's own matrix is formed in the
-    FORWARD program and inverted by autograd/function_rules_solvers.mojo `_inverse_of`, which raises where it is
+    FORWARD program and inverted by optimize/rules_solvers.mojo `_inverse_of`, which raises where it is
     singular, exactly or to float32's precision, or not finite; the session lists that as the reason and refuses a
     backward in words before it writes a gradient (autograd/ops_api.mojo `_function_graph_bound`,
     `fn_solver_failed`). Nothing of it is kept: the backward forms each matrix again for its one solve."""
@@ -283,7 +283,7 @@ def _check_steps(mut r: RuleBuild, asks: _Asks, program: String, n: Int, k: Int,
 
 def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
     """A solver's rule written into `r`: integrate.solve_ivp with method 'Radau' here (module note), every other solver
-    rule and method autograd/function_rules_solvers.mojo `fn_solver_rule`, with what it was given. Once per node, output
+    rule and method optimize/rules_solvers.mojo `fn_solver_rule`, with what it was given. Once per node, output
     and set of shapes."""
     var odeint = rule == FN_RULE_ODEINT
     if not odeint and (rule != FN_RULE_SOLVE_IVP
@@ -299,7 +299,7 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
     var root = json_parse(doc, raw)
     if json_kind(doc, root) != JSON_OBJECT:
         return False if odeint else fn_solver_rule(rule, call, r, arguments, extent)
-    # WHICH ADJOINT (autograd/rules_adjoint_ivp.mojo WHICH METHODS, AND WHEN)
+    # WHICH ADJOINT (optimize/rules_adjoint_ivp.mojo WHICH METHODS, AND WHEN)
     var radau = _text_is(doc, root, "method", String("Radau"))
     var multistep = _text_is(doc, root, "method", String("BDF")) or _text_is(doc, root, "method", String("LSODA"))
     var continuous = _text_is(doc, root, "adjoint", String("continuous"))
@@ -438,7 +438,7 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, program: String, n: I
         var length_own = row_lengths
         if steps > 1:
             # a time belongs to the one step with start < time <= end, the first step's start and the last one's end left
-            # open (the explicit rule's choice, autograd/function_rules_solvers.mojo `_replay`)
+            # open (the explicit rule's choice, optimize/rules_solvers.mojo `_replay`)
             var end_column = r.backward.narrow(rows, 1, _ROW_END, 1)
             var at_column = r.backward.reshape(at_times, [points, 1])
             var every = r.backward.full([points, 1], Float32(1))

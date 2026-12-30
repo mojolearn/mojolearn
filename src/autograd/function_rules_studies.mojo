@@ -48,6 +48,10 @@ def studies_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "pharmacometrics.npde":
         return String(". Its errors are the rank of each observation among its simulations: constant between two of them, with a jump there")
+    if name == "pharmacometrics.simulate" or name == "pharmadev.pbpk_simulate":  # audit w1100b
+        return String(". The call answers concentrations and no sensitivities of its parameters, which its engine of doses "
+                      + "reads as numbers; a model written as a saved program has them through integrate.solve_ivp, one call "
+                      + "between two doses")
     if studies_find(name) < 0:
         return String("")
     if name.startswith("portfolio."):

@@ -39,7 +39,7 @@ and least_squares, lane w883):
                                         of no axis, else an array of its shape (`fn_value_argument` reads the mark,
                                         `fn_view_value` the words; autograd/ops_api.mojo `_function_values` fills the
                                         value), so the argument can carry a gradient where a rule reads it as an input
-                                        (autograd/function_rules_solvers.mojo)
+                                        (optimize/rules_solvers.mojo)
 
 Each part of a sparse matrix is lent as every input is (autograd/ops_api.mojo `_function_lend`): the field an earlier
 function answered, in its own width (float64 values, int64 offsets: no copy, no cast), or the tensor's own words; in a

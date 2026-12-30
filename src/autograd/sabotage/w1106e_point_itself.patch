@@ -1,6 +1,6 @@
-diff --git a/autograd/function_rules_finders.mojo b/autograd/function_rules_finders.mojo
---- a/autograd/function_rules_finders.mojo
-+++ b/autograd/function_rules_finders.mojo
+diff --git a/optimize/rules_finders.mojo b/optimize/rules_finders.mojo
+--- a/optimize/rules_finders.mojo
++++ b/optimize/rules_finders.mojo
 @@ -168,3 +168,3 @@
          if call.name == "optimize.fixed_point":
 -            a = s.p.sub(a, s.p.pattern(n, RULE_EQ))

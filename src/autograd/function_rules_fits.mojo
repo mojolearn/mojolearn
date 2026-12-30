@@ -17,7 +17,7 @@ own derivative in x: one linear system of the problem's size, the solver's itera
   svm.l1_min_c, kpss_test            their formulas
 
 WHICH COEFFICIENTS ARE IN: the solvers write exact zeros. WHICH SCENARIOS BIND: linprog's exact record (lower_residual 0, a price that
-is not 0), as optimize.linprog's own rule (autograd/function_rules_optima.mojo).
+is not 0), as optimize.linprog's own rule (optimize/rules_optima.mojo).
 REFUSED in words: two columns that enter a path at one step; a portfolio whose program has more solutions than one, or whose vertex is
 not the weights answered to 0.01; an unbounded weight; a fit that did not converge; censored values of a predictive check; more than 45
 variables of a graphical lasso.
@@ -514,7 +514,7 @@ def _vertex(call: RuleCall, mut s: RuleStatement, r: Int, mu: Int, target: Int, 
     var words = String("\"c\": {\"@input\": 0}, \"A_ub\": {\"@input\": 1}, \"b_ub\": {\"@input\": 2}, \"A_eq\": {\"@input\": 3}, ")
     words += "\"b_eq\": {\"@input\": 4}"
     var asked = s.p.call(String("optimize.linprog"), [s.hold(s.p.line(cost)), s.hold(table), s.hold(s.p.line(limits)), equal, full], words, [size])
-    # linprog's record of its vertex (autograd/function_rules_optima.mojo): a variable at 0 exactly, a row with a price
+    # linprog's record of its vertex (optimize/rules_optima.mojo): a variable at 0 exactly, a row with a price
     var at_zero = s.p.line(s.p.output(asked, 10, [size]))
     var price = s.p.line(s.p.output(asked, 8, [count]))
     var on = s.p.join([s.p.compare(RULE_EQ, at_zero, s.p.number(at_zero, Float32(0))),

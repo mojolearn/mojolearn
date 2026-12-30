@@ -29,7 +29,7 @@ handed to each call as its handle. A number is kept as its JSON text, so a float
 {"@value": i} (lanes w883, w885) names tensor i for an argument the function takes as a value, not as an array (SciPy's
 args of optimize.root and optimize.least_squares, find_peaks' height): the tensor's words are read at each call and are
 that call's value, so the argument can carry a gradient where a rule reads it as an input (autograd/function_args.mojo,
-autograd/function_rules_solvers.mojo).
+optimize/rules_solvers.mojo).
 AN ESTIMATOR IS A NODE TOO (lane w887): the path "PCA" or "PCA.transform" with the reserved argument "@new" or "@state":
 autograd/member_node.mojo holds what differs, a state; every other line of this module serves both.
 OPS_FUNCTION_OUTPUT [k] over a function node answers output number k of the same call (no second run; `fn_outputs` THE
@@ -349,7 +349,7 @@ struct FnPlan(Copyable, Movable):
     var made_states: List[Int]
     var made_families: List[Int]
     #: lane w883: the arguments' JSON text as the node's words hold it, for a derivative rule that calls the function's
-    #: own family again at the solution (autograd/function_rules_solvers.mojo); read once per binding
+    #: own family again at the solution (optimize/rules_solvers.mojo); read once per binding
     var arguments: String
     #: lane w887: the estimator's member the node calls (kind MEMBER_NONE: the node calls a function)
     var member: MemberTarget

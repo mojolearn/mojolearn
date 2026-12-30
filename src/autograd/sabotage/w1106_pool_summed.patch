@@ -1,7 +1,7 @@
-diff --git a/autograd/function_rules_optima.mojo b/autograd/function_rules_optima.mojo
---- a/autograd/function_rules_optima.mojo
-+++ b/autograd/function_rules_optima.mojo
-@@ -337,3 +337,3 @@
+diff --git a/x_linear/rules_isotonic.mojo b/x_linear/rules_isotonic.mojo
+--- a/x_linear/rules_isotonic.mojo
++++ b/x_linear/rules_isotonic.mojo
+@@ -50,3 +50,3 @@
      if w < 0:
 -        var each = s.p.sum(same, [1])
 +        var each = s.p.full([n, 1], Float32(1))  # SABOTAGE w1106-pool-summed (lane w1106): a pool's sum for its mean

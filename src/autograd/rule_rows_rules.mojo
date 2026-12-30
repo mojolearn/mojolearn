@@ -2,17 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF THE `rules` UNIT (lane w1110, 2026-12-30; AGENTS.md "Where a body lives"; docs/ARCHITECTURE.md;
 autograd/rule_door.mojo THE RULE INTERFACE): `rule_rows_rules(operation, ask, made)`, the answers of every rule family
-that has not yet moved to the unit of the operations it differentiates. This file is autograd/function_rules.mojo as lane
-w877 wrote it and the lanes after it filled it (`git mv`: its history is this file's), behind the door: the table of
-finds, the ladder of builds, the arguments an answer does not depend on, and, moved here from the session
-(autograd/ops_api.mojo), what the session asked the families directly: a solver's extent and conditions, a determinant's
-form, a matrix equation's warning, the words of a refusal, an estimator's rule parameters, what a state alone shows.
+that has not yet moved to the unit of the operations it differentiates, as autograd/rule_family.mojo asks a family for them
+(lane w1110b: this module's own table of finds, ladder and builds were that module's statements, written first). This file is
+autograd/function_rules.mojo as lane w877 wrote it and the lanes after it filled it (`git mv`: its history is this file's).
+Beside the functions' rules it answers what the session asked an estimator's families directly: a rule's parameters, a fit's
+keys, what a state alone shows.
 THE SESSION'S UNITS IMPORT NONE OF IT: they ask through autograd/function_rules.mojo, the door's caller. In the split
 library this module is compiled into the unit `rules` alone (capi/split/unit_rules.mojo); in the single library
 autograd/rule_rows.mojo imports it.
 
 A FAMILY THAT MOVES OUT takes its lines with it: its import, its `find`, its step of the ladder, its lines of
-RULE_CONSTANTS and its words go to `<family>/rule_rows_<unit>.mojo`, written the same way; the unit's root answers
+RULE_CONSTANTS and its words go to `<family>/rule_rows_<name>.mojo`, one struct of `RuleFamily`; the unit's root answers
 SPLIT_OP_RULE with it, capi/split/front/autograd/rule_rows.mojo `_holds_rules` names the unit, and autograd/rule_rows.mojo
 (the single library) calls it before this module. ~/mojolearn-evidence/w1110/reach.tsv is the count of what is where.
 
@@ -36,6 +36,15 @@ reads, saved) and whose backward program is:
 
 THE RULES (each bound once per node and input shapes; float32, the session's width; the same operations on every
 vendor and the host column, so the same bits):
+  the metrics, the distances and the pairwise kernels       autograd/function_rules_metrics.mojo (lane w918)
+  the maps (interpolate, ndimage, integrate over samples,   autograd/function_rules_maps.mojo (lane w919)
+  astro, utils.extmath)
+  what the library differentiates under another name        autograd/function_rules_served.mojo (audit w1097a)
+  (a layer's _backward, the Greeks, rosen_der, ...)
+  fits, tables, simulated paths, ..                         autograd/function_rules_stated.mojo (lane w1106): each rule is the
+                                                            function's own formula, differentiated by function_rule_state.mojo
+  the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
+                                                            of a method on a fitted state, a line a method
   MOVED OUT, each answered by the rows of its own family's units (lanes w1110, w1110b): linear algebra
   (decomposition/rule_rows_linalg.mojo), the special functions (signal/rule_rows_special.mojo), spatial's points
   (spatial/rule_rows_spatial.mojo), the rotations (astro/rule_rows_rotations.mojo), fft and signal
@@ -43,48 +52,23 @@ vendor and the host column, so the same bits):
   the distributions (metricsfn/rule_rows_laws.mojo), the statistics (metricsfn/rule_rows_samples.mojo), sparse.linalg
   (spectral/rule_rows_sparse.mojo), sparse's constructions (formats/rule_rows_sparse_make.mojo), graphs
   (decomposition/rule_rows_graphs.mojo), utils.sparsefuncs (x_prep/rule_rows_utils.mojo), sums of shards
-  (training/rule_rows_shards.mojo)
-  the solvers over a saved program (root, minimize,          autograd/function_rules_solvers.mojo (lane w883), which
-  least_squares, curve_fit, solve_ivp)                      derives them: the implicit function theorem at the
-                                                            solution, the sensitivity of the solver's own steps
-  the metrics, the distances and the pairwise kernels       autograd/function_rules_metrics.mojo (lane w918)
-  the maps (interpolate, ndimage, integrate over samples,   autograd/function_rules_maps.mojo (lane w919)
-  astro, utils.extmath)
-  what the library differentiates under another name          autograd/function_rules_served.mojo (audit w1097a)
-  (a layer's _backward, the Greeks, rosen_der, ...)
-  fits, tables, sparse matrices, simulated paths, ..        autograd/function_rules_stated.mojo (lane w1106): each rule is the
-                                                            function's own formula, differentiated by function_rule_state.mojo
-  the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
-                                                            of a method on a fitted state, a line a method
-These (lanes w882, w883, w887) are written with autograd/function_rule_kit.mojo: they answer any visible output of their
-function, only the gradients that are needed, and a GUARD where the derivative exists under a condition on the numbers.
-A FAMILY LANE ADDS A RULE by adding its path to `fn_rule_find` and its programs to `_build` (lane w877's
-`fn_rule_programs`, whose name the session's side keeps: autograd/function_rules.mojo), each a call into
-a module of its own; nothing else changes (the conversion list of SCIENTIFIC_COMPOSITION.md part (d), group C3). A
-rule that serves only some arguments, or only the function's first output, answers False for the others: `needs` says
-which inputs require a gradient, `output` which output this is.
+  (training/rule_rows_shards.mojo), optimize (optimize/rule_rows_optimize.mojo), the initial value problems
+  (optimize/rule_rows_ivp.mojo), the isotonic fit (x_linear/rule_rows_linear.mojo)
+They are written with autograd/function_rule_kit.mojo: they answer any visible output of their function, only the gradients
+that are needed, and a GUARD where the derivative exists under a condition on the numbers. A rule that serves only some
+arguments, or only the function's first output, answers False for the others: `needs` says which inputs require a gradient,
+`output` which output this is.
 
-CARE: `fn_rule_find` is a few string compares and one pass over a table's text, once per function node per session;
-`fn_rule_programs` runs once per node and set of input shapes (the session keeps the bound operation). Nothing here
-runs per call or per element. State: none."""
-from core.member_dtypes import MEMBER_C64, MEMBER_C128
-from autograd.program import OpsProgram
-from autograd.function_node_words import FnGuard
-from autograd.function_node_words import FN_EXTENT_NONE, FN_EXTENT_KEPT  # lane w1026
-# lane w1110: the door this module answers behind, and what the session asked the families directly before it
+CARE: a `find` is a few string compares and one pass over a table's text, once per function node per session; a rule is
+written once per node and set of input shapes (the session keeps the bound operation). Nothing here runs per call or per
+element. State: none."""
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
+from autograd.function_rule_parts import VALUES_FIRST, VALUES_LAST  # lane w1106g
 from autograd.rule_door import (
-    RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_INLINE, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED,
-    RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_VALUES, RULE_T_SOLVER,
-    RULE_T_MOVES, RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD,
-    RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
+    RuleAsk, RuleMade, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_T_VALUES, RULE_T_MOVES,
+    RULE_STATE_KERNEL, RULE_STATE_KERNEL_LIST, RULE_STATE_KERNEL_HELD, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
 )
-from autograd.rule_door import rule_record_names, rule_record_outs, rule_record_numbers, rule_record_notices
-from autograd.function_rules_solvers import (
-    FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
-)
-from autograd.function_rules_metrics import fn_metrics_words
-from autograd.function_rules_maps import fn_maps_words
-from autograd.function_rules_served import fn_served_words
+from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.member_rules import fn_member_params, member_rule_words
 from autograd.member_rules_nets import member_net_mark, member_net_admits, member_net_moves, member_net_moved
 from autograd.rules_implicit_fit import implicit_fit_params
@@ -100,41 +84,28 @@ from autograd.rules_implicit_fit import MEMBER_FIT_XL, MEMBER_FIT_XYW, MEMBER_FI
 from autograd.member_rules_series import MEMBER_FIT_Y
 from autograd.member_kernel_text import member_theta_text, member_kernel_text, member_kernel_list_text
 from autograd.member_kernel_held import member_kernel_held
-from autograd.function_rule_kit import RuleBuild, RuleCall, rule_built, rule_constants_of, rule_inline_made
-# lane w883: the solvers' rules (the numbers after the statistics')
-from autograd.function_rules_solvers import FN_RULE_SOLVERS, FN_RULE_SOLVE_IVP, fn_solver_rule_find, fn_solver_rule
-# lane w918: the metrics and the distances (8886 .. 8899, the numbers after the solvers')
-from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_find, fn_metrics_rule
-# lane w887: an estimator's methods on a fitted state (the numbers after the solvers')
-from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
-# lane w919: the maps (8968 .. 8989)
-from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_maps_rule
+# lane w918: the metrics and the distances (8886 .. 8899)
+from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_find, fn_metrics_rule, fn_metrics_words
 # audit w1097a: the derivatives the library has under another name (8960 .. 8966)
-from autograd.function_rules_served import FN_RULE_SERVED_FIRST, fn_served_find, fn_served_rule
-# lane w1100: the implicit steps of solve_ivp (autograd/rules_implicit_ivp.mojo), which hands every other solver rule on
-from autograd.rules_implicit_ivp import fn_implicit_solver_rule
-
+from autograd.function_rules_served import FN_RULE_SERVED_FIRST, fn_served_find, fn_served_rule, fn_served_words
+# lane w919: the maps (8970 .. 8988)
+from autograd.function_rules_maps import FN_RULE_MAPS_FIRST, fn_maps_find, fn_maps_rule, fn_maps_words
+# lane w887: an estimator's methods on a fitted state
+from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
 # lane w1106: the functions whose rule is their own formula, differentiated step by step (20000 .. 29999)
 from autograd.function_rules_stated import FN_RULE_STATED_FIRST, FN_RULE_STATED_LAST, fn_stated_find, fn_stated_rule
-from autograd.function_rule_parts import VALUES_FIRST, VALUES_LAST  # lane w1106g
 
-comptime FN_RULE_NONE = -1
 # (a family that moved keeps its numbers, and this module is never asked for one: autograd/rule_rows.mojo asks the family's
 # rows first, and the split form asks the unit that answered FIND)
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w906), a line a function ("path#k" for its output k): the gradient of
-#: each is 0 and its rule gives none. Any other argument a rule gives no gradient for is refused by name (`_built`). A
-#: converged solve does not depend on where it started, on its scaling or on its starting matrices
-#: (autograd/function_rules_solvers.mojo). Asked only where the rule gave none, so a line also holds for a function whose
-#: answer is constant in SOME cases, its rule giving a gradient in every other (lane w906a: these were refused): a constant
-#: or a white kernel, alone, inside another or as a process', and "@fit", the rows a scaler was fitted on that neither
-#: centres nor divides. (A family that moved has its own lines in its rows: linalg, the statistics, sparse.linalg)
+#: each is 0 and its rule gives none. Any other argument a rule gives no gradient for is refused by name
+#: (autograd/function_rule_kit.mojo `rule_built`). Asked only where the rule gave none, so a line also holds for a function
+#: whose answer is constant in SOME cases, its rule giving a gradient in every other (lane w906a: these were refused): a
+#: constant or a white kernel, alone, inside another or as a process', and "@fit", the rows a scaler was fitted on that
+#: neither centres nor divides. (A family that moved has its own lines in its rows: linalg, the statistics, sparse.linalg,
+#: optimize)
 comptime RULE_CONSTANTS: StaticString = """
-optimize.root|x0,diag
-optimize.minimize|x0,hess_inv0,hess_init_matrix,direc,initial_simplex,scale,offset
-optimize.least_squares|x0
-optimize.curve_fit|p0
-optimize.linprog|c
 ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Exponentiation.__call__,CompoundKernel.__call__|X,Y
 GaussianProcessRegressor.predict|X
 StandardScaler.transform|@fit
@@ -150,153 +121,69 @@ neuralops.gcn_conv_backward#2,neuralops.sage_conv_backward#2|x,weight,edge_weigh
 """
 
 
-def fn_rule_find(name: String) raises -> Int:
-    """The rule of function `name`, FN_RULE_NONE when the table has none. Once per function node per session."""
-    var rule = fn_solver_rule_find(name)  # lane w883
-    if rule < 0:
-        rule = fn_metrics_find(name)  # lane w918
-    if rule < 0:
-        rule = fn_member_find(name)  # lane w887
-    if rule < 0:
-        rule = fn_maps_find(name)  # lane w919
-    if rule < 0:
-        rule = fn_served_find(name)  # audit w1097a
-    if rule < 0:
-        rule = fn_stated_find(name)  # lane w1106
-    return rule
+struct RemainingRules(RuleFamily):
+    """The families that have not moved, as one (module note)."""
+    @staticmethod
+    def find(name: String) raises -> Int:
+        var rule = fn_metrics_find(name)
+        if rule < 0:
+            rule = fn_member_find(name)
+        if rule < 0:
+            rule = fn_maps_find(name)
+        if rule < 0:
+            rule = fn_served_find(name)
+        if rule < 0:
+            rule = fn_stated_find(name)
+        return rule
 
+    @staticmethod
+    def holds(rule: Int) -> Bool:
+        return ((rule >= FN_RULE_METRICS_FIRST and rule <= FN_RULE_MEMBER_LAST)
+                or (rule >= FN_RULE_STATED_FIRST and rule <= FN_RULE_STATED_LAST))
 
-def fn_rule_kept(rule: Int) -> Bool:
-    """Whether `rule` reads its function's KEPT OUTPUT (lane w1026; core/function_call.mojo FUNCTION_KEEPS_OUTPUT): an array
-    the function makes on its way to its answer and answers only to a recording call, which the rule reads in place of
-    making it again: the steps of a 'Radau' solve (lane w1100, audit w1100a), whose stages its rule reads off their
-    interpolants (autograd/rules_implicit_ivp.mojo); the function keeps them for that method alone
-    (optimize/ivp_fn_entry.mojo). One compare; asked once per function node per session and once per binding. Such a
-    function has the slot (its schema's "kept_output"): a node of one without it is refused by its own call ("got an
-    unexpected keyword argument '@kept'")."""
-    return rule == FN_RULE_SOLVE_IVP
+    @staticmethod
+    def words(name: String) raises -> String:
+        var text = String("")
+        if name.startswith("metrics.") or name.startswith("spatial."):
+            text = fn_metrics_words(name)
+        return text + fn_maps_words(name) + fn_served_words(name) + member_rule_words(name)
 
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        # a rule that reads a tensor given for a VALUE of its function ({"@value": i}: the S, r or sigma of a simulated price)
+        # as an array of its own under the value's name (lane w1106g): a gradient in a setting. Its statement asks for the
+        # array first (`RuleStatement.arg`) and for the number only where none was given, so nothing of one call's number
+        # stays in a binding
+        return RULE_T_VALUES if rule >= VALUES_FIRST and rule <= VALUES_LAST else 0
 
-def fn_rule_values(rule: Int) -> Bool:
-    """Whether `rule` reads a tensor given for a VALUE of its function ({"@value": i}: the S, r or sigma of a simulated price) as an
-    array of its own under the value's name (lane w1106g): a gradient in a setting. Its statement asks for the array first
-    (`RuleStatement.arg`) and for the number only where none was given, so nothing of one call's number stays in a binding. A few
-    range compares; asked for a node with such a tensor alone."""
-    return rule >= VALUES_FIRST and rule <= VALUES_LAST
+    @staticmethod
+    def constants(call: RuleCall) raises -> List[String]:
+        return rule_constants_of(RULE_CONSTANTS, call)
 
+    @staticmethod
+    def inlines(rule: Int) -> Bool:
+        return rule >= FN_RULE_MAPS_FIRST and rule < FN_RULE_MEMBER_FIRST  # (a statement may call the maps')
 
-def fn_rule_extent(rule: Int) -> Int:
-    """What the binding of `rule` depends on beside its shapes (lane w1026; autograd/function_node.mojo FN_EXTENT_*;
-    autograd/ops_api.mojo `_function_extent` reads it at a call). A solver's extent is asked by its own range. Once per
-    function node per session."""
-    return FN_EXTENT_KEPT if fn_rule_kept(rule) else FN_EXTENT_NONE  # (the others are of families that moved)
-
-
-def _build(ask: RuleAsk, mut made: RuleMade) raises:
-    """RULE_OP_BUILD: the custom operation that carries the gradient of one function node (module note): its forward
-    program over (the node's inputs in order, then the function's output), its backward program and the forward outputs it
-    saves, into `made`, with `made.ruled`. `ask.arguments` (lane w883): the node's arguments as their JSON text, for a rule
-    that asks the library about the same saved program again; `ask.extent` (lane w883): an extent of the call that no shape
-    here holds and the rule's program is built from (autograd/function_rules_solvers.mojo `fn_solver_extent`: solve_ivp's
-    own step count; 0 for every other rule); `ask.needs`: which inputs require a gradient; `ask.output`: which visible
-    output of the function this one is; `ask.out_dtype`: its dtype word (a complex answer is a tensor with a last axis of
-    2); `made.guard`: the rule's condition on the numbers (lane w882: autograd/function_rule_kit.mojo, THE GUARD), left
-    empty by a rule without one. `made.ruled` False: no rule for these arguments (the session then writes the refusal:
-    autograd/function_rules.mojo `fn_rule_programs`), and `made.guard.text` says why where the rule itself does (lane w906:
-    an argument it gives no gradient for). Once per node and set of shapes. (The statements of lane w877's
-    `fn_rule_programs`, which stood here; the refusal's program went with the session's side.)"""
-    var rule = ask.rule
-    # (the four are locals, handed to `made` whole at the end: one mutable borrow of `made` at a time)
-    var forward = OpsProgram()
-    var backward = OpsProgram()
-    var saved = List[Int]()
-    var guard = FnGuard()
-    var ruled = False
-    if ((rule >= FN_RULE_SOLVERS and rule <= FN_RULE_MEMBER_LAST)  # lanes w883, w887
-          or (rule >= FN_RULE_STATED_FIRST and rule <= FN_RULE_STATED_LAST)):  # lane w1106
-        var complex = ask.out_dtype == MEMBER_C64 or ask.out_dtype == MEMBER_C128
-        var call = RuleCall(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes, ask.in_ids,
-                            ask.out_shape, ask.output, complex)
-        call.door = ask.door  # lane w1110: a statement of this rule asks for another family's rule through it
-        call.arguments = ask.arguments.copy()  # lane w937: once per binding
-        call.kept = ask.extent != 0 and fn_rule_kept(rule)  # lane w1026 (`extent`: 1 where the call kept its kept output)
-        ruled = _built(rule, call, ask.needs, ask.arguments, ask.extent, forward, backward, saved, guard)
-    made.forward = forward^
-    made.backward = backward^
-    made.saved = saved^
-    made.guard = guard^
-    made.ruled = ruled
-
-
-def _inline(ask: RuleAsk, mut made: RuleMade) raises:
-    """RULE_OP_INLINE: the rule of a function that a STATEMENT of another rule calls (autograd/function_rule_state.mojo
-    `_pull_call`, whose statements these are, moved here whole by lane w1110 so that the deriver imports no family): the
-    rule's three programs and, in `made.guard`, its own condition as a program and its words (not split: the deriver writes
-    it into the statement's guard). Of this module's families a statement may call the maps' (linear algebra's, the
-    filters', the transforms' and the laws' are their families' rows', asked before this module). `ask.tail`: the device the
-    statement's own calls carry. `made.ruled` False: no rule in what moves; `made.text` then names the array a rule gave no gradient (" in 'a'"), where that is why. Once per call of a statement
-    per binding."""
-    var call = RuleCall(ask.name, ask.keys, ask.values, ask.array_keys, ask.array_inputs, ask.in_shapes, ask.in_ids,
-                        ask.out_shape, ask.output, False)
-    call.door = ask.door
-    # (locals, handed to `made` whole at the end: one mutable borrow of `made` at a time)
-    var forward = OpsProgram()
-    var backward = OpsProgram()
-    var saved = List[Int]()
-    var condition = OpsProgram()
-    var condition_words = String("")
-    var ruled = False
-    var build = RuleBuild(call, ask.needs)
-    build.backward.tail = ask.tail.copy()
-    var rule = fn_maps_find(ask.name)
-    if rule >= 0:
-        ruled = fn_maps_rule(rule, call, build)
-    if ruled:
-        # an array that moves and that the rule gave no gradient has none here either: `finish` would answer zeros for it
-        var left_out = String("")
-        if not rule_inline_made(call, build, forward, backward, saved, condition, condition_words, left_out):
-            made.text = String(" in '") + left_out + "'"
-            made.ruled = False
-            return
-    var guard = FnGuard()
-    guard.text = condition_words^
-    swap(guard.program, condition)
-    made.forward = forward^
-    made.backward = backward^
-    made.saved = saved^
-    made.guard = guard^
-    made.ruled = ruled
-
-
-def _find(ask: RuleAsk, mut made: RuleMade) raises:
-    """RULE_OP_FIND: the rule of function `ask.name` (-1: none), what its binding depends on beside its shapes
-    (FN_EXTENT_*, `fn_rule_extent`) and what it is beside its programs (RULE_T_*), each the range compare the session made
-    itself before lane w1110. Once per function node per session."""
-    var rule = fn_rule_find(ask.name)
-    made.rule = rule
-    if rule < 0:
-        return
-    made.number = fn_rule_extent(rule)
-    var traits = 0
-    if fn_rule_values(rule):
-        traits |= RULE_T_VALUES
-    if rule >= FN_RULE_SOLVERS and rule <= FN_RULE_SOLVERS_LAST:
-        traits |= RULE_T_SOLVER
-    # (RULE_T_WARNED, a matrix equation whose call warned: decomposition/rule_rows_linalg.mojo's, lane w1110)
-    made.traits = traits
-
-
-def _family_words(name: String) raises -> String:
-    """What autograd/function_rules_expr.mojo `fn_rule_words` joined for the names of the metrics before lane w1110. Error
-    path only."""
-    if name.startswith("metrics.") or name.startswith("spatial."):
-        return fn_metrics_words(name)  # lane w918
-    return String("")
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
+        # the one above it begins and no two tests can take one number: the formulas 20000 .. 29999, members 9000 .. 9999,
+        # maps 8970 .. 8988, served 8960 .. 8966, metrics 8886 .. 8899. The numbers between are those of the families that
+        # moved. A `find` answers numbers of its own range only
+        if rule >= FN_RULE_STATED_FIRST:
+            return fn_stated_rule(rule, call, r)
+        if rule >= FN_RULE_MEMBER_FIRST:
+            return fn_member_rule(rule, call, r)
+        if rule >= FN_RULE_MAPS_FIRST:
+            return fn_maps_rule(rule, call, r)
+        if rule >= FN_RULE_SERVED_FIRST:
+            return fn_served_rule(rule, call, r)
+        return fn_metrics_rule(rule, call, r)
 
 
 def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
     """The answer of the `rules` unit to one question of the rule door (autograd/rule_door.mojo THE OPERATIONS). True: the
-    question was this module's to answer (a FIND that found, a BUILD of a number it holds, every other operation), so
+    question was this module's to answer (a FIND that found, a BUILD of a number it holds, an estimator's questions), so
     that autograd/rule_rows.mojo and the split form stop asking; RULE_OP_WORDS appends and answers False, every unit's
     words being joined. Each operation as often as the door's note says; nothing per element."""
     comptime assert MEMBER_NET_NEEDS == RULE_NET_NEEDS, "autograd/rule_door.mojo RULE_NET_NEEDS is the layers' word"
@@ -311,38 +198,8 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
     comptime assert MEMBER_FIT_XLW == RULE_FIT_XLW, "autograd/rule_door.mojo RULE_FIT_XLW is the fits' word"
     comptime assert MEMBER_FIT_Y == RULE_FIT_Y, "autograd/rule_door.mojo RULE_FIT_Y is the forecasts' word"
     comptime assert MEMBER_FIT_SETTINGS == RULE_FIT_SETTINGS, "autograd/rule_door.mojo RULE_FIT_SETTINGS is the fits' word"
-    if operation == RULE_OP_FIND:
-        _find(ask, made)
-        return made.rule >= 0
-    if operation == RULE_OP_BUILD:
-        _build(ask, made)
-        return True
-    if operation == RULE_OP_INLINE:
-        _inline(ask, made)
-        return made.ruled or made.text.byte_length() > 0
-    if operation == RULE_OP_EXTENT:
-        # (what the session computed itself: a solver's extent by its own range; the determinant's form is its family's)
-        # (the call's record is read in place: four lists of the session's, autograd/rule_door.mojo `rule_record_*`)
-        if ask.rule >= FN_RULE_SOLVERS and ask.rule <= FN_RULE_SOLVERS_LAST:
-            made.number = fn_solver_extent(ask.rule, rule_record_names(ask)[], rule_record_outs(ask)[],
-                                           rule_record_numbers(ask)[])
-            return True
-        return False
-    if operation == RULE_OP_UNMET:
-        if ask.rule >= FN_RULE_SOLVERS and ask.rule <= FN_RULE_SOLVERS_LAST:
-            made.text = fn_solver_unmet(ask.rule, rule_record_names(ask)[], rule_record_outs(ask)[],
-                                        rule_record_notices(ask)[])
-            return True
-        return False
-    if operation == RULE_OP_FAILED:
-        made.text = fn_solver_failed(ask.text)
-        return True
-    if operation == RULE_OP_WORDS:
-        if ask.name == RULE_WORDS_NET_MOVED:
-            made.text += member_net_moved()
-            return False
-        made.text += (_family_words(ask.name) + fn_maps_words(ask.name) + fn_served_words(ask.name) + member_rule_words(ask.name)
-                      + fn_solver_words(ask.name))
+    if operation == RULE_OP_WORDS and ask.name == RULE_WORDS_NET_MOVED:
+        made.text += member_net_moved()
         return False
     if operation == RULE_OP_MEMBER:
         # (`ask.table` 1: a saved layer, of which the session asks whether a forward moves what it holds too: lane w941)
@@ -366,44 +223,5 @@ def rule_rows_rules(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> 
         elif ask.table == RULE_STATE_THETA:
             made.text = member_theta_text(ask.state)
         return True
-    raise Error("RuntimeError: mojolearn: internal error: the rule door has no operation " + String(operation))
-
-
-# (`_constants_of` and `_unnamed_words`: autograd/function_rule_kit.mojo `rule_constants_of` and `rule_built`, lane w1110)
-
-
-def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, extent: Int, mut forward: OpsProgram,
-           mut backward: OpsProgram, mut saved: List[Int], mut guard: FnGuard) raises -> Bool:
-    """One rule of autograd/function_rule_kit.mojo: its three programs into `forward`, `backward`, `saved` and `guard`,
-    which keep what they hold when the rule has none for these arguments (False); `guard.text` then says why, where the
-    rule left out a gradient that is asked."""
-    if call.has_empty_list():
-        return False
-    var build = RuleBuild(call, needs)
-    var ruled: Bool
-    # THE LADDER (lane w927, the join): one test a family, from the largest first number down, so each range ends where
-    # the one above it begins and no two tests can take one number: members 9000 .. 9999, maps 8968 .. 8989, served
-    # 8960 .. 8966, metrics 8886 .. 8899, solvers 8880 .. 8885. The numbers between are those of the families that moved. A
-    # `find` answers numbers of its own range only
-    if rule >= FN_RULE_STATED_FIRST:  # lane w1106: 20000 .. 29999, past the members'
-        ruled = fn_stated_rule(rule, call, build)
-    elif rule >= FN_RULE_MEMBER_FIRST:  # lane w887
-        ruled = fn_member_rule(rule, call, build)
-    elif rule >= FN_RULE_MAPS_FIRST:  # lane w919
-        ruled = fn_maps_rule(rule, call, build)
-    elif rule >= FN_RULE_SERVED_FIRST:  # audit w1097a
-        ruled = fn_served_rule(rule, call, build)
-    elif rule >= FN_RULE_METRICS_FIRST:  # lane w918
-        ruled = fn_metrics_rule(rule, call, build)
-    elif rule >= FN_RULE_SOLVERS:  # lane w883 (lane w1100: solve_ivp's implicit method first, every other as it was)
-        ruled = fn_implicit_solver_rule(rule, call, build, arguments, extent)
-    else:
-        return False
-    if not ruled:
-        return False
-    # EVERY GRADIENT THAT IS ASKED IS GIVEN, OR THE BACKWARD IS REFUSED BY NAME (lane w906): an argument a rule left out had
-    # the gradient 0, and nothing said so. The refusal's words go in the guard's place (`fn_rule_programs`). (lane w1110:
-    # the statements that stood here are autograd/function_rule_kit.mojo `rule_built`, which every unit's rows call)
-    return rule_built(call, build, rule_constants_of(RULE_CONSTANTS, call), arguments, forward, backward, saved, guard)
-
-
+    # (a solver's extent, conditions and errors, and a matrix equation's: their families' rows, which answered FIND)
+    return rule_rows_of[RemainingRules](operation, ask, made)

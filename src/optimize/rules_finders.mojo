@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FINDERS OF optimize THAT TAKE A PROGRAM (lane w1106g, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T5), by the
-implicit rule of optimize.root, minimize and least_squares (autograd/function_rules_solvers.mojo), whose questions they ask: the
+implicit rule of optimize.root, minimize and least_squares (optimize/rules_solvers.mojo), whose questions they ask: the
 answer is the same point by another road, and a point does not depend on the road.
 
   fsolve, root_scalar, brentq, brenth, bisect, ridder, toms748, newton   F(x, t) = 0:  dx = -A^-1 B dt, [A, B] the Jacobian of the program
@@ -25,12 +25,12 @@ CARE: once per node, output and set of shapes. State: none. Unsafe memory operat
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_parts import FINDERS_FIRST
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rules_expr import rule_row
-from autograd.function_rules_solvers import (
-    _answers, _ask_hessian, _ask_jacobian, _asks, _made, _output_named, _program_of,
-)
+from autograd.rule_text import rule_row
 from core.native_json_value import JsonDoc, json_parse
 from core.verify_c import verify_c_function_find
+from optimize.rules_solvers import (
+    _answers, _ask_hessian, _ask_jacobian, _asks, _made, _output_named, _program_of,
+)
 
 comptime FINDER_NAMES: StaticString = """
 optimize.fsolve,optimize.root_scalar,optimize.brentq,optimize.brenth,optimize.bisect,optimize.ridder,optimize.toms748,optimize.newton,optimize.fixed_point
