@@ -25759,7 +25759,7 @@
   },
   {
    "name": "fn307_npde_censoring_and_refusals",
-   "fixture": "test_parity_pharmacometrics.py:127-131, 153-169 (archive) test_npde_censoring_and_refusals on obs [2.5, 0.5, 4.5, 3.5], four replicates of rows 1, 2, 3, 4, ids 0 .. 3: lloq=0.75 censors observation 1 (its npde NaN, the others finite, the tests' n 3); decorr_method='polar' ValueError 'polar'; ties=False ValueError 'ties'; one replicate ValueError 'two replicates' (checks-fn 307; cens_method, positive definite and ids are function_conformance_parity_pharmacometrics.json's)",
+   "fixture": "test_parity_pharmacometrics.py:127-131, 153-169 (archive) test_npde_censoring_and_refusals on obs [2.5, 0.5, 4.5, 3.5], four replicates of rows 1, 2, 3, 4, ids 0 .. 3: lloq=0.75 censors observation 1 (its npde NaN, the others finite, the tests' n 3); decorr_method='polar' and ties=False (served since lane w1091): of one observation a subject the discrepancy is the share of the replicates below it, 1/2 and 3/4, and ties=False draws between that and the next; one replicate ValueError 'two replicates' (checks-fn 307; cens_method, positive definite and ids are function_conformance_parity_pharmacometrics.json's)",
    "calls": [
     {
      "function": "pharmacometrics.npde",
