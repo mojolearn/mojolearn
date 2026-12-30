@@ -87,9 +87,10 @@ def gp_kernel_hessian_host(
                          imm count, imm each, imm chunk, imm sqrt3, imm sqrt5}:
         for i in range(task * chunk, min(task * chunk + chunk, m)):
             for j in range(m):
-                # NU True: the one body with its general Matern branch, taken only by a node of that form
-                gp_hess_cell[True](source, i, j, d, words, nodes, floats, par, kept, task * each, answer,
-                                   (i * m + j) * count * count, count, sqrt3, sqrt5)
+                # NU and PAIR True: the one body with its general Matern branch and its PairwiseKernel branch, each
+                # taken only by a node of that form
+                gp_hess_cell[True, True](source, i, j, d, words, nodes, floats, par, kept, task * each, answer,
+                                         (i * m + j) * count * count, count, sqrt3, sqrt5)
 
     if tasks == 1:
         rows(0)

@@ -272,6 +272,73 @@ def gp_leaf_grad_cell[CODE: Int](
 
 
 @always_inline
+def gp_expsine_hess_cell(
+    x: _P, i: Int, y: _P, j: Int, d: Int, w: SIMD[DType.float32, 2], k: Float32, g: SIMD[DType.float32, 2]
+) -> SIMD[DType.float32, 4]:
+    """The second derivatives of an ExpSineSquared cell in (log length_scale, log periodicity), whose value is `k` and
+    first derivatives `g` (`gp_leaf_grad_cell`): (H[l, l], H[l, p], H[p, p], 0). With u = pi d / p, s = sin(u) / l and
+    c = cos(u) / l: k = exp(-2 s^2), g_l = A k with A = 4 s^2, g_p = B k with B = 4 u s c, and
+        dA / dlog(l) = -2 A,   dA / dlog(p) = -2 B,   dB / dlog(p) = -B - 4 u^2 (c^2 - s^2),
+    so H[l, l] = g_l (A - 2), H[l, p] = g_p (A - 2), H[p, p] = g_p (B - 1) - 4 u^2 (c^2 - s^2) k. The sine and the
+    cosine are of the reduced angle, as the value's and the gradient's are (audit w1116a)."""
+    var turn = _turn(ftz(sqeuclidean_rows(x, i * d, y, j * d, d)), w[1])
+    var a = _angle(turn)
+    var s = ftz(identical_div(ftz(identical_sin(a)), w[0]))
+    var c = ftz(identical_div(ftz(identical_cos(a)), w[0]))
+    var u = ftz(identical_mul(_PI, turn))
+    var ss = ftz(identical_mul(s, s))
+    var lead = ftz(ftz(identical_mul(Float32(4.0), ss)) - Float32(2.0))
+    var b = ftz(identical_mul(ftz(identical_mul(Float32(4.0), u)), ftz(identical_mul(s, c))))
+    var turned = ftz(identical_mul(ftz(identical_mul(Float32(4.0), ftz(identical_mul(u, u)))),
+                                   ftz(ftz(identical_mul(c, c)) - ss)))
+    var hll = ftz(identical_mul(g[0], lead))
+    var hlp = ftz(identical_mul(g[1], lead))
+    var hpp = ftz(ftz(identical_mul(g[1], ftz(b - Float32(1.0)))) - ftz(identical_mul(turned, k)))
+    return SIMD[DType.float32, 4](hll, hlp, hpp, Float32(0.0))
+
+
+@always_inline
+def gp_pairwise_hess_cell[CODE: Int](
+    x: _P, i: Int, y: _P, j: Int, d: Int, w: SIMD[DType.float32, 2], power: GPPower, least: GPPower, k: Float32,
+    g: Float32,
+) -> Float32:
+    """The second derivative of a PairwiseKernel cell in log gamma, whose value is `k` and first derivative `g`
+    (`gp_leaf_grad_cell`); `least` is a polynomial's degree less two (audit w1116a). gamma moves with its log by itself:
+        rbf, laplacian, chi2   k = exp(u), u = -gamma D:        g = u k,                      H = g (1 + u)
+        sigmoid                k = tanh(a + coef0), a = gamma x . y: g = (1 - k^2) a,        H = g (1 - 2 k a)
+        polynomial             k = (a + coef0)^n:               g = n (a + coef0)^(n - 1) a, H = g + n (n - 1) (a + coef0)^(n - 2) a^2
+                               (the second term is left out where n (n - 1) is 0: no power of a negative degree is read)
+        linear, cosine, additive chi2   read no gamma: 0."""
+    var h = Float32(0.0)
+    comptime if CODE == PK_RBF:
+        var u = ftz(identical_mul(-w[0], ftz(sqeuclidean_rows(x, i * d, y, j * d, d))))
+        h = ftz(identical_mul(g, ftz(Float32(1.0) + u)))
+    elif CODE == PK_LAPLACIAN:
+        var u = ftz(identical_mul(-w[0], ftz(cityblock_rows[False](x, i * d, y, j * d, d, x))))
+        h = ftz(identical_mul(g, ftz(Float32(1.0) + u)))
+    elif CODE == PK_CHI2:
+        var u = ftz(identical_mul(-w[0], chi2_sum_rows(x, i * d, y, j * d, d)))
+        h = ftz(identical_mul(g, ftz(Float32(1.0) + u)))
+    elif CODE == PK_SIGMOID:
+        var a = ftz(identical_mul(w[0], kernel_dot_rows(x, i * d, y, j * d, d)))
+        h = ftz(identical_mul(g, ftz(Float32(1.0) - ftz(identical_mul(Float32(2.0), ftz(identical_mul(k, a)))))))
+    elif CODE == PK_POLYNOMIAL or CODE == PK_POLYNOMIAL_REAL:
+        h = g
+        var n = power.value
+        var twice = ftz(identical_mul(n, ftz(n - Float32(1.0))))
+        if twice != Float32(0.0):
+            var dot = kernel_dot_rows(x, i * d, y, j * d, d)
+            var a = ftz(identical_mul(w[0], dot))
+            var base: Float32
+            comptime if CODE == PK_POLYNOMIAL:
+                base = poly_epilogue_cell[True](dot, w[0], w[1], least.degree)
+            else:
+                base = poly_real_cell(dot, w[0], w[1], least.value, least.whole, least.odd)
+            h = ftz(g + ftz(identical_mul(ftz(identical_mul(twice, base)), ftz(identical_mul(a, a)))))
+    return h
+
+
+@always_inline
 def gp_matern_nu_grad(dd: Float32, d2: Float32, w: Float32) -> Float32:
     """One feature's share of W: D_f / d2 W, 0 at a distance of 0."""
     if not (d2 > Float32(0.0)):

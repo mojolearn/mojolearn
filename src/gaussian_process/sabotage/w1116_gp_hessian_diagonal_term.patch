@@ -1,7 +1,7 @@
 diff --git a/gaussian_process/gp_hessian_cells.mojo b/gaussian_process/gp_hessian_cells.mojo
 --- a/gaussian_process/gp_hessian_cells.mojo
 +++ b/gaussian_process/gp_hessian_cells.mojo
-@@ -287,5 +287,5 @@
+@@ -309,5 +309,5 @@
              head = ftz(identical_mul(sf, gf))
          else:
              head = ftz(identical_mul(ftz(identical_mul(sf, sf)), c))

@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gp_hessian_cells.mojo b/gaussian_process/gp_hessian_cells.mojo
+--- a/gaussian_process/gp_hessian_cells.mojo
++++ b/gaussian_process/gp_hessian_cells.mojo
+@@ -426,5 +426,5 @@
+         var curve = Float32(0.0)
+         if twice != Float32(0.0):
+-            curve = ftz(identical_mul(twice, _hess_raise(k1, gp_power_of(exponent - Float32(2.0)))))
++            curve = Float32(0.0)  # SABOTAGE w1116a-gp-hessian-power-curve-dropped: e (e - 1) k^(e - 2) G G dropped
+         for p in range(g0, g0 + count):
+             var gp = work.unsafe_load(wb + p)

@@ -84,7 +84,7 @@ def gp_kernel_call_device(
     _ = ctx^
 
 
-def gp_hess_kernel[NU: Bool](
+def gp_hess_kernel[NU: Bool, PAIR: Bool](
     dst: _P, work: _P, x: _P, plan: MutPointer[Int32, MutAnyOrigin], table: _P, n_in: Int32, d_in: Int32,
     nodes: Int32, par: Int32, free_in: Int32, sqrt3: Float32, sqrt5: Float32,
 ):
@@ -95,7 +95,7 @@ def gp_hess_kernel[NU: Bool](
     if t < n * n:
         var free = Int(free_in)
         var i = t // n
-        gp_hess_cell[NU](
+        gp_hess_cell[NU, PAIR](
             x, i, t - i * n, Int(d_in), plan, Int(nodes), table, Int(par), work, t * (free + GP_HESS_STACK), dst,
             t * free * free, free, sqrt3, sqrt5,
         )
@@ -120,13 +120,25 @@ def gp_kernel_hessian_device(
     var dh = ctx.enqueue_create_buffer[DType.float32](cells * count * count)
     var words = dplan.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var grid = (cells + _TPB - 1) // _TPB
-    if plan.general:
-        ctx.enqueue_function[gp_hess_kernel[True]](
+    # the kernel's two compile-time words, chosen once per launch: a Matern of a general nu among the leaves, a
+    # PairwiseKernel among them (audit w1116a); a kernel with neither holds neither's code
+    if plan.general and plan.pairwise:
+        ctx.enqueue_function[gp_hess_kernel[True, True]](
+            gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
+            Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
+        )
+    elif plan.general:
+        ctx.enqueue_function[gp_hess_kernel[True, False]](
+            gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
+            Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
+        )
+    elif plan.pairwise:
+        ctx.enqueue_function[gp_hess_kernel[False, True]](
             gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
             Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
         )
     else:
-        ctx.enqueue_function[gp_hess_kernel[False]](
+        ctx.enqueue_function[gp_hess_kernel[False, False]](
             gp_any(dh), gp_any(dwork), gp_any(dx), words, gp_any(dtable), Int32(m), Int32(d), Int32(plan.nodes),
             Int32(plan.par), Int32(count), gp_sqrt3(), gp_sqrt5(), grid_dim=grid, block_dim=_TPB,
         )

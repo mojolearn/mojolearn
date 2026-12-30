@@ -2922,8 +2922,9 @@ def _spec_hessian(slot: _Slot, call: _Call) raises:
     if free < 1:
         raise Error("ValueError: hessian: the kernel has no free hyperparameter (every bound is \"fixed\"), so it "
                     + "has no second derivative with respect to theta")
-    # not filled first: the provider writes every word (a cell's whole F x F block)
-    var values = List[Float32](unsafe_uninit_length=m * m * free * free)
+    # filled (audit w1116a: was an uninitialised list, on the claim that the provider writes every word; a fill of the
+    # answer's own size, paid by this query alone, and no unsafe length)
+    var values = List[Float32](length=m * m * free * free, fill=Float32(0.0))
     var table = GPKernelStorage()
     var flags = List[Int32]()
     var targets = List[Int]()

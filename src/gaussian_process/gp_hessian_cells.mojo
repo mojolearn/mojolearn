@@ -40,11 +40,26 @@ THE LEAVES, in the log of each hyperparameter (G the first derivative, the value
                                     H[alpha, l]     = m G_l + 2 weight share^2
                                     H[l, l]         = G_l (n - 2 + 2 share)
 
+    ExpSineSquared                gaussian_process/gp_leaf_cells.mojo `gp_expsine_hess_cell` (its note has the
+    (log l, log p)                formulas): H[l, l] = G_l (A - 2), H[l, p] = G_p (A - 2),
+                                  H[p, p] = G_p (B - 1) - 4 u^2 (c^2 - s^2) k
+    PairwiseKernel (log gamma)    `gp_pairwise_hess_cell`: G (1 + u) for the exponential metrics, G (1 - 2 k a) for the
+                                  sigmoid, G + n (n - 1) (a + coef0)^(n - 2) a^2 for the polynomial, 0 for a metric
+                                  that reads no gamma
+    TanimotoKernel, MinMaxKernel  k is linear in the variance: H = G = k
+
+EXPONENTIATION (a node of one operand, k1 ** e, e a setting and no hyperparameter): on the operand's block,
+    H_pq <- e k1^(e - 1) H_pq + e (e - 1) k1^(e - 2) G_p G_q,   then G_p <- e k1^(e - 1) G_p and the value k1^e
+(the first derivatives' own order and cell, `gp_pow_grad_cell`: they read the operand's value before it is raised);
+the second term is left out where e (e - 1) is 0, so no power of a negative exponent is read for it.
+
 Every product is the pinned one and every stored value passes `ftz`, as the kernels' cells do. H is written
 symmetric bit for bit: an off-diagonal value is computed once and stored at both places.
 
-NOT SERVED, refused in words by `gp_hess_plan`: ExpSineSquared, Exponentiation, PairwiseKernel, TanimotoKernel and
-MinMaxKernel (their second derivatives are not written here).
+EVERY KERNEL OF THE FAMILY IS SERVED (audit w1116a: ExpSineSquared, Exponentiation, PairwiseKernel, TanimotoKernel and
+MinMaxKernel were refused in words; each second derivative is a closed form). PAIR, the cell's second compile-time
+word, says a PairwiseKernel is among the leaves: only then does the cell hold the metrics' formulas, chosen by the
+node's leaf code as kernel_methods/kernel_cells.mojo `pair_kernel_kind` chooses them.
 
 Nothing here imports a GPU module."""
 from std.memory import bitcast
@@ -53,14 +68,16 @@ from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log1p, identical_mul, identical_sqrt,
 )
 from core.matern_nu import gp_matern_nu_cell, matern_nu_words_f32
-from gaussian_process.gp_fp_items import gp_combine_cell, gp_white_cell
+from gaussian_process.gp_fp_items import gp_combine_cell, gp_fp_value, gp_white_cell
 from gaussian_process.gp_grad_items import (
     GP_KIND_MATERN, GP_KIND_PROD, GP_KIND_RBF, GP_KIND_SUM, gp_free_count, gp_free_entries, gp_free_first,
 )
 from gaussian_process.gp_leaf_cells import (
-    GP_K_DOT, GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_POW, GP_K_RATQUAD, GP_LEAF_DOT, GP_LEAF_RATQUAD, GPPower,
-    gp_leaf_cell, gp_leaf_grad_cell, gp_leaf_words, gp_matern_nu_grad,
+    GP_K_DOT, GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_POW, GP_K_RATQUAD, GP_LEAF_DOT, GP_LEAF_EXPSINE, GP_LEAF_RATQUAD,
+    GPPower, gp_expsine_hess_cell, gp_leaf_cell, gp_leaf_code, gp_leaf_grad_cell, gp_leaf_words, gp_matern_nu_grad,
+    gp_pairwise_hess_cell, gp_pow_cell, gp_pow_grad_cell, gp_power_of,
 )
+from kernel_methods.kernel_cells import PK_KIND_COUNT
 from gaussian_process.gp_stationary_cells import gp_ls_gradient_value, gp_matern_cell, gp_rbf_cell
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core, sqeuclidean_rows
 
@@ -91,6 +108,7 @@ struct GPHessPlan(Movable):
     var nodes: Int
     var free: Int              # F, theta's length
     var general: Bool          # a Matern of a general nu is among the leaves
+    var pairwise: Bool         # a PairwiseKernel is among the leaves (the cell's PAIR)
 
 
 def gp_hess_cell_words(free: Int) -> Int:
@@ -113,20 +131,6 @@ def _stationary_form(kind: Int, nu: Float32) -> Int:
     return GP_HESS_MATERN_NU
 
 
-def _unserved(kind: Int) -> String:
-    if kind == GP_K_EXPSINE:
-        return String("ExpSineSquared")
-    if kind == GP_K_POW:
-        return String("Exponentiation")
-    if kind == GP_K_PAIRWISE:
-        return String("PairwiseKernel")
-    if kind == _K_TANIMOTO:
-        return String("TanimotoKernel")
-    if kind == _K_MINMAX:
-        return String("MinMaxKernel")
-    return String("a node of kind ") + String(kind)
-
-
 def gp_hess_plan(
     kinds: List[Int32], params: List[Float32], ls_off: List[Int32], ls_len: List[Int32], length_scales: List[Float32],
     free: List[Int32],
@@ -144,10 +148,20 @@ def gp_hess_plan(
     var sp = 0
     var gi = 0
     var general = False
+    var pairwise = False
     for t in range(nodes):  # driver-loop: over the kernel's nodes (model structure)
         var kind = Int(kinds[t])
         var at = t * GP_HESS_WORDS
         words[at] = Int32(kind)
+        if kind == GP_K_POW:
+            # Exponentiation: one operand, whose slot and theta entries stay its own (the exponent is the node's
+            # parameter, a setting)
+            if sp < 1:
+                raise Error("gp_hess_plan: node " + String(t) + " is an Exponentiation with no operand")
+            words[at + 1] = Int32(sp - 1)
+            words[at + 2] = Int32(firsts[len(firsts) - 1])
+            words[at + 3] = Int32(counts[len(counts) - 1])
+            continue
         if kind == GP_KIND_SUM or kind == GP_KIND_PROD:
             if sp < 2:
                 raise Error("gp_hess_plan: node " + String(t) + " is an operator with fewer than two operands")
@@ -171,20 +185,28 @@ def gp_hess_plan(
         words[at + 2] = Int32(gi)
         words[at + 5] = ls_off[t]
         words[at + 6] = ls_len[t]
-        if kind == _K_CONST or kind == _K_WHITE or kind == GP_K_DOT:
+        if kind == _K_CONST or kind == _K_WHITE or kind == GP_K_DOT or kind == _K_TANIMOTO or kind == _K_MINMAX:
             made = 1 if flag != 0 else 0
         elif kind == GP_KIND_RBF or kind == GP_KIND_MATERN:
             var form = _stationary_form(kind, params[t])
             general = general or form == GP_HESS_MATERN_NU
             words[at + 7] = Int32(form)
             made = Int(ls_len[t]) if flag != 0 else 0
-        elif kind == GP_K_RATQUAD:
+        elif kind == GP_K_RATQUAD or kind == GP_K_EXPSINE:
             made = gp_free_entries(kind, Int(ls_len[t]), flag)
             words[at + 4] = Int32(gp_free_first(flag))
+        elif kind == GP_K_PAIRWISE:
+            # its one hyperparameter is gamma (the table's first entry; the two after it are settings); the leaf code
+            # of its metric and degree, as the value's and the gradient's walks take it (`gp_leaf_code`)
+            if Int(ls_off[t]) + 3 > len(length_scales):
+                raise Error("gp_hess_plan: node " + String(t) + " is a PairwiseKernel whose three values are not in the "
+                            + "kernel's table")
+            pairwise = True
+            made = 1 if flag != 0 else 0
+            words[at + 7] = Int32(gp_leaf_code(kind, params[t], gp_power_of(length_scales[Int(ls_off[t]) + 2])))
         else:
-            raise Error("ValueError: hessian: the second derivatives with respect to theta are served for "
-                        + "ConstantKernel, WhiteKernel, RBF, Matern, RationalQuadratic, DotProduct and their sums and "
-                        + "products; this kernel holds " + _unserved(kind))
+            raise Error("gp_hess_plan: node " + String(t) + " has the kind " + String(kind)
+                        + ", which is no kernel of this family")
         words[at + 3] = Int32(made)
         firsts.append(gi)
         counts.append(made)
@@ -198,7 +220,7 @@ def gp_hess_plan(
         floats.append(length_scales[v])
     for t in range(nodes):  # small-loop(the kernel's nodes)
         floats.append(params[t])
-    return GPHessPlan(words^, floats^, len(length_scales), nodes, total, general)
+    return GPHessPlan(words^, floats^, len(length_scales), nodes, total, general, pairwise)
 
 
 @always_inline
@@ -329,6 +351,99 @@ def _hess_ratquad(
 
 
 @always_inline
+def _hess_expsine(
+    x: _P, i: Int, j: Int, d: Int, fl: _P, off: Int, count: Int, first: Int, g0: Int, work: _P, wb: Int, dst: _P,
+    hb: Int, free: Int,
+) -> Float32:
+    """An ExpSineSquared leaf (audit w1116a): `count` of its two values free, from the `first`-th; its block of H by
+    gaussian_process/gp_leaf_cells.mojo `gp_expsine_hess_cell`."""
+    var none = GPPower(0, Float32(0.0), True, False)
+    var w = gp_leaf_words[GP_LEAF_EXPSINE](fl.unsafe_offset(off))
+    var k = gp_leaf_cell[GP_LEAF_EXPSINE](x, i, x, j, d, w, none)
+    if count == 0:
+        return k
+    var pair = gp_leaf_grad_cell[GP_LEAF_EXPSINE](x, i, x, j, d, w, none, none, k)
+    var h = gp_expsine_hess_cell(x, i, x, j, d, w, k, pair)
+    var at = hb + g0 * free + g0
+    if count == 2:
+        work.unsafe_store(wb + g0, pair[0])
+        work.unsafe_store(wb + g0 + 1, pair[1])
+        dst.unsafe_store(at, h[0])
+        dst.unsafe_store(at + 1, h[1])
+        dst.unsafe_store(at + free, h[1])
+        dst.unsafe_store(at + free + 1, h[2])
+    elif first == 0:
+        work.unsafe_store(wb + g0, pair[0])
+        dst.unsafe_store(at, h[0])
+    else:
+        work.unsafe_store(wb + g0, pair[1])
+        dst.unsafe_store(at, h[2])
+    return k
+
+
+@always_inline
+def _hess_pairwise(
+    x: _P, i: Int, j: Int, d: Int, fl: _P, off: Int, code: Int, count: Int, g0: Int, work: _P, wb: Int, dst: _P,
+    hb: Int, free: Int,
+) -> Float32:
+    """A PairwiseKernel leaf (audit w1116a): its value, and with gamma free its G entry and its entry of H, by the
+    leaf code's own cells (the metric is the node's, read at run time as kernel_methods/kernel_cells.mojo
+    `pair_kernel_kind` reads it; this function is reached only in a PAIR instantiation of the cell)."""
+    var degree = fl.unsafe_load(off + 2)
+    var power = gp_power_of(degree)
+    var less = gp_power_of(degree - Float32(1.0))
+    var least = gp_power_of(degree - Float32(2.0))
+    var k = Float32(0.0)
+    comptime for c in range(PK_KIND_COUNT):
+        if code == c:
+            var w = gp_leaf_words[c](fl.unsafe_offset(off))
+            k = gp_leaf_cell[c](x, i, x, j, d, w, power)
+            if count == 1:
+                var g = gp_leaf_grad_cell[c](x, i, x, j, d, w, power, less, k)[0]
+                work.unsafe_store(wb + g0, g)
+                dst.unsafe_store(hb + g0 * free + g0, gp_pairwise_hess_cell[c](x, i, x, j, d, w, power, least, k, g))
+    return k
+
+
+@always_inline
+def _hess_raise(k: Float32, power: GPPower) -> Float32:
+    """k ** power by the Exponentiation's own cell (`gp_pow_cell`: the repeated products of a whole exponent up to
+    PK_MAX_INT_DEGREE, else the pinned power)."""
+    if power.degree < 0:
+        return gp_pow_cell[True](k, power)
+    return gp_pow_cell[False](k, power)
+
+
+@always_inline
+def _hess_power(work: _P, wb: Int, dst: _P, hb: Int, free: Int, slot: Int, g0: Int, count: Int, exponent: Float32):
+    """Exponentiation of the operand at stack slot `slot`, whose theta entries are `count` from `g0` (the module note,
+    audit w1116a): its block of H, then its G entries by the first derivatives' own cell, then its value."""
+    var k1 = ftz(work.unsafe_load(wb + free + slot))
+    var less = gp_power_of(exponent - Float32(1.0))
+    if count > 0:
+        var slope = ftz(identical_mul(exponent, _hess_raise(k1, less)))
+        var twice = ftz(identical_mul(exponent, ftz(exponent - Float32(1.0))))
+        var curve = Float32(0.0)
+        if twice != Float32(0.0):
+            curve = ftz(identical_mul(twice, _hess_raise(k1, gp_power_of(exponent - Float32(2.0)))))
+        for p in range(g0, g0 + count):
+            var gp = work.unsafe_load(wb + p)
+            for q in range(g0, p + 1):
+                var at = hb + p * free + q
+                var value = ftz(ftz(identical_mul(slope, dst.unsafe_load(at)))
+                                + ftz(identical_mul(curve, ftz(identical_mul(gp, work.unsafe_load(wb + q))))))
+                dst.unsafe_store(at, value)
+                dst.unsafe_store(hb + q * free + p, value)
+        for p in range(g0, g0 + count):
+            var inner = work.unsafe_load(wb + p)
+            if less.degree < 0:
+                work.unsafe_store(wb + p, gp_pow_grad_cell[True](inner, k1, exponent, less))
+            else:
+                work.unsafe_store(wb + p, gp_pow_grad_cell[False](inner, k1, exponent, less))
+    work.unsafe_store(wb + free + slot, _hess_raise(k1, gp_power_of(exponent)))
+
+
+@always_inline
 def _hess_combine(work: _P, wb: Int, dst: _P, hb: Int, free: Int, slot: Int, g0: Int, ca: Int, cb: Int, product: Bool):
     """Sum or Product of the operands at stack slots `slot` and `slot` + 1, whose theta entries are `ca` from `g0`
     and the `cb` after them (the module note)."""
@@ -361,12 +476,13 @@ def _hess_combine(work: _P, wb: Int, dst: _P, hb: Int, free: Int, slot: Int, g0:
 
 
 @always_inline
-def gp_hess_cell[NU: Bool](
+def gp_hess_cell[NU: Bool, PAIR: Bool](
     x: _P, i: Int, j: Int, d: Int, plan: _IP, nodes: Int, fl: _P, par: Int, work: _P, wb: Int, dst: _P, hb: Int,
     free: Int, sqrt3: Float32, sqrt5: Float32,
 ):
     """The F x F second derivatives of cell (i, j) of k(X, X) into `dst[hb ..]`, row-major; `work[wb ..]` the cell's
-    `gp_hess_cell_words(free)` words. NU: the kernel holds a Matern of a general nu (`GPHessPlan.general`)."""
+    `gp_hess_cell_words(free)` words. NU: the kernel holds a Matern of a general nu (`GPHessPlan.general`); PAIR: it
+    holds a PairwiseKernel (`GPHessPlan.pairwise`)."""
     for t in range(nodes):  # the kernel's nodes: at most checks/kernels.mojo GP_MAX_NODES
         var at = t * GP_HESS_WORDS
         var kind = Int(plan.unsafe_load(at))
@@ -378,6 +494,9 @@ def gp_hess_cell[NU: Bool](
             continue
         var value = Float32(0.0)
         var param = fl.unsafe_load(par + t)
+        if kind == GP_K_POW:
+            _hess_power(work, wb, dst, hb, free, slot, g0, count, param)
+            continue
         var off = Int(plan.unsafe_load(at + 5))
         if kind == GP_KIND_RBF or kind == GP_KIND_MATERN:
             value = _hess_stationary[NU](
@@ -386,6 +505,13 @@ def gp_hess_cell[NU: Bool](
             )
         elif kind == GP_K_RATQUAD:
             value = _hess_ratquad(x, i, j, d, fl, off, count, Int(plan.unsafe_load(at + 4)), g0, work, wb, dst, hb, free)
+        elif kind == GP_K_EXPSINE:
+            value = _hess_expsine(x, i, j, d, fl, off, count, Int(plan.unsafe_load(at + 4)), g0, work, wb, dst, hb, free)
+        elif kind == GP_K_PAIRWISE:
+            value = Float32(0.0)  # (never left so: the plan sets `pairwise`, and with it PAIR, for such a node)
+            comptime if PAIR:
+                value = _hess_pairwise(x, i, j, d, fl, off, Int(plan.unsafe_load(at + 7)), count, g0, work, wb, dst, hb,
+                                       free)
         else:
             var g = Float32(0.0)
             var h = Float32(0.0)
@@ -396,8 +522,14 @@ def gp_hess_cell[NU: Bool](
                 g = gp_leaf_grad_cell[GP_LEAF_DOT](x, i, x, j, d, w, none, none, value)[0]
                 h = ftz(identical_mul(Float32(2.0), g))
             else:
-                # ConstantKernel, WhiteKernel: linear in the value
-                value = ftz(param) if kind == _K_CONST else gp_white_cell(i, j, True, param)
+                # ConstantKernel, WhiteKernel, TanimotoKernel, MinMaxKernel: linear in the value (the fingerprint
+                # kernels' is the variance times a similarity of the rows alone)
+                if kind == _K_CONST:
+                    value = ftz(param)
+                elif kind == _K_WHITE:
+                    value = gp_white_cell(i, j, True, param)
+                else:
+                    value = gp_fp_value(x, i, x, j, d, kind == _K_MINMAX, param)
                 g = value
                 h = value
             if count == 1:

@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gp_hessian_cells.mojo b/gaussian_process/gp_hessian_cells.mojo
+--- a/gaussian_process/gp_hessian_cells.mojo
++++ b/gaussian_process/gp_hessian_cells.mojo
+@@ -530,5 +530,5 @@
+                     value = gp_white_cell(i, j, True, param)
+                 else:
+-                    value = gp_fp_value(x, i, x, j, d, kind == _K_MINMAX, param)
++                    value = gp_fp_value(x, i, x, j, d, kind != _K_MINMAX, param)  # SABOTAGE w1116a-gp-hessian-fingerprint-other: the other fingerprint similarity
+                 g = value
+                 h = value
