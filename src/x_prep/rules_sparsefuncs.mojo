@@ -15,9 +15,9 @@ training/rules_shards.mojo).
 REFUSED in words: a NaN among the values, more than 16,777,216 cells.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_kit import RuleCall, RULE_NE
 from autograd.function_rule_parts import COLUMNS_FIRST
-from autograd.function_rule_state import RuleStatement, STATED_WHOLE
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_beside, stated_checked
 from autograd.function_rule_steps import _add_at, _index
 from autograd.rule_sparse import (
     SPARSE_MOST, SparseArg, sparse_args, sparse_cells, sparse_extent, sparse_lines, sparse_table,
@@ -55,7 +55,22 @@ def columns_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[
 
 
 def columns_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The function's formula for the output asked for, -1 where these arguments have none here."""
+    """The function's formula for the output asked for, -1 where these arguments have none here; an argument the output does not
+    move with (the data so far, in a count of rows) has the gradient 0."""
+    var made = _formula_of(call, s)
+    if made < 0:
+        return -1
+    for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if call.array_keys[k] == "X" or call.array_keys[k] == "X.data":
+            # (the functions leave a NaN out of the counts, which the formulas do not)
+            var held = s.hold(s.given[k])
+            s.refuse(s.p.compare(RULE_NE, held, held), String("a value is not a number"))
+    if call.name.startswith("utils.sparsefuncs.inplace_"):
+        stated_checked(s, made, s.answer)  # (an entry stored twice: the formula reads the cell, the sum of the two)
+    return stated_beside(s, made)
+
+
+def _formula_of(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.complex:
         return -1
     ref name = call.name

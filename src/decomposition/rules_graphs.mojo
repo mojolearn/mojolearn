@@ -109,7 +109,7 @@ def graphs_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if name.endswith(".csgraph_to_dense") or name.endswith(".csgraph_to_masked"):
         return weights if call.output == 0 else -1  # (where there is no edge the answer is a constant)
     if name.endswith(".laplacian"):
-        return _laplacian(call, s, a, weights)
+        return _laplacian(call, s, a, weights, present)
     if not call.truth("directed", True) or name.endswith(".minimum_spanning_tree"):
         weights = _either_way(s, weights, present)
     if _tree(name):
@@ -202,7 +202,7 @@ def _lengths(call: RuleCall, mut s: RuleStatement, weights: Int, n: Int) raises 
 
 
 # ================================================================================================ the Laplacian
-def _laplacian(call: RuleCall, mut s: RuleStatement, a: SparseArg, weights: Int) raises -> Int:
+def _laplacian(call: RuleCall, mut s: RuleStatement, a: SparseArg, weights: Int, present: Int) raises -> Int:
     var n = a.rows
     var both = call.truth("symmetrized", False)
     if both and not a.dense:
@@ -213,6 +213,13 @@ def _laplacian(call: RuleCall, mut s: RuleStatement, a: SparseArg, weights: Int)
     var degrees = s.p.reshape(s.p.sum(off, [1 if by_rows else 0]), [n])
     var normed = call.truth("normed", False)
     var some = s.hold(s.p.compare(RULE_NE, degrees, s.p.number(degrees, Float32(0))))
+    if normed:
+        # (a node without edges stays 0 whatever moves; one whose stored weights add up to 0 leaves it with the smallest change)
+        var there = s.most_of(present, s.p.transpose(present)) if both else present
+        var edges = s.p.mul(there, s.p.pattern(n, RULE_NE))
+        var touched = s.p.reshape(s.p.sum(edges, [1 if by_rows else 0]), [n])
+        s.refuse(s.formula(String("gt(t,0)*(1-s)"), [String("t"), String("s")], [touched, some]),
+                 String("the weights at a node add up to 0, where the normalized Laplacian jumps"))
     var roots = degrees
     if normed:
         var ones = s.p.number(degrees, Float32(1))

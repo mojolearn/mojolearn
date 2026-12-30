@@ -11,7 +11,7 @@ REFUSED in words: a NaN among the values, more than 16,777,216 cells.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall
-from autograd.function_rule_state import RuleStatement, STATED_WHOLE
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_checked
 from autograd.function_rule_steps import _index
 from autograd.rule_sparse import SPARSE_MOST, sparse_args, sparse_extent, sparse_lines, sparse_table
 
@@ -66,7 +66,9 @@ def neighbours_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var table = sparse_table(s, given[0])
     var count = call.out_shape.count()
     var line = sparse_lines(s, s.others[1], count)
-    return _index(s.p, table, [line, s.others[0]], [count])  # (a sorted graph's entries stay in their cells)
+    var made = _index(s.p, table, [line, s.others[0]], [count])  # (a sorted graph's entries stay in their cells)
+    stated_checked(s, made, s.answer)  # (two entries stored in one cell: the formula reads their sum)
+    return made
 
 
 def _neighbours_alike(call: RuleCall, mut s: RuleStatement) raises -> Int:

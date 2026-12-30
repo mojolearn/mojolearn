@@ -33,7 +33,7 @@ from autograd.function_rule_kit import (
     RuleCall, rule_mark, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_NE,
 )
 from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_NUMBERS, sparse_marker
-from autograd.function_rule_state import RuleStatement, STATED_WHOLE
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_checked
 from autograd.function_rule_steps import _add_at, _counting, _index
 from autograd.rule_sparse import (
     SPARSE_MOST, SparseArg, eigen_apart as _apart, eigen_bordered as _bordered, sparse_args, sparse_cells, sparse_extent,
@@ -174,7 +174,11 @@ def sparse_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     var a = given[0].copy()
     if name.endswith(".norm"):
-        return _norm(call, s, a)
+        var size = _norm(call, s, a)
+        if size >= 0 and not a.dense and call.out_shape.count() == s.p.shapes[size].count():
+            # (the function adds entries stored at one place before it takes their sizes; the formula reads each by itself)
+            stated_checked(s, size, s.answer)
+        return size
     if name.endswith(".svds"):
         return _singular(call, s, a)
     if a.rows != a.cols and not (name.endswith(".lsqr") or name.endswith(".lsmr")):
@@ -511,9 +515,10 @@ def _of_matrix(call: RuleCall, mut s: RuleStatement, a: SparseArg) raises -> Int
         made = s.call(String("linalg.expm"), [String("A")], [table], [n, n])
     elif call.name.endswith(".matrix_power"):
         var power = call.whole("power", -1)
-        if power < 1:
-            return -1  # (the identity for 0: constant)
-        made = _power(s, table, power)
+        if power < 0:
+            return -1
+        # (to the power 0 it is the identity, which no entry moves: 0 times the entries says so)
+        made = _power(s, table, power) if power > 0 else s.p.add(s.p.pattern(n, RULE_EQ), s.p.scale(table, Float32(0)))
     else:
         if not parts:
             return -1
@@ -826,7 +831,8 @@ def _eigen_pairs(call: RuleCall, mut s: RuleStatement, a: SparseArg) raises -> I
             values = s.others[0]
     elif call.output == 0:
         var called = _again(call, s, String("return_eigenvectors"), [k, 2])
-        vectors = s.p.output(called, 1, [n, k, 2])
+        # (held: the call is made on the arrays that move, and no gradient passes through a solver's own call)
+        vectors = s.hold(s.p.output(called, 1, [n, k, 2]))
     else:
         return -1
     values = s.p.reshape(values, [k, 2])
@@ -839,7 +845,17 @@ def _eigen_pairs(call: RuleCall, mut s: RuleStatement, a: SparseArg) raises -> I
     var first = s.p.sub(sparse_times(s, a, p, False), s.p.sub(s.p.mul(p, x), s.p.mul(q, y)))
     var second = s.p.sub(sparse_times(s, a, q, False), s.p.add(s.p.mul(p, y), s.p.mul(q, x)))
     var size = s.p.add(s.p.mul(p, p), s.p.mul(q, q))
-    var peak = s.p.compare(RULE_EQ, size, s.p.largest(size, [0]))
+    # the entry eigs turns to be real is the first of the largest (spectral/krylov_cells.mojo kry_peak): of two equal ones a
+    # row that asked both to stay real would be one condition on their sum, and singular where they are p and -p
+    var most = s.p.largest(size, [0])
+    var most_shape = s.p.shapes[most]
+    var first_of = s.p.node(72, [size], [0, 1, 1], List[Float32](), most_shape)  # (72: the session's argmax, as numbers)
+    var peak = s.p.compare(RULE_EQ, s.p.reshape(_counting(s.p, n), [n, 1]), first_of)
+    if call.output == 1:
+        var beside = s.formula(String("ge(a,0.999999*m)"), [String("a"), String("m")], [size, most])
+        var several = s.p.sum(beside, [0])
+        s.refuse(s.p.compare(RULE_GT, several, s.p.number(several, Float32(1))),
+                 String("two entries of a vector are its largest, and which of them is turned to be real changes with the values"))
     var unit = s.p.reshape(s.p.pattern(n, RULE_EQ), [1, n, n])
     var table = s.p.reshape(s.hold(sparse_table(s, a)), [1, n, n])
     var core = s.p.sub(table, s.p.mul(unit, s.p.reshape(x, [k, 1, 1])))

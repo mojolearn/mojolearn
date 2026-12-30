@@ -20,8 +20,8 @@ REFUSED in words: a matrix that stores one cell twice where the format adds the 
 16,777,216 numbers (4,194,304 for kronsum), whose places float32 does not hold exactly.
 
 CARE: once per node, output and set of shapes; the loops are over a call's matrices. One more call of the function (two for kron and
-kronsum) when a gradient is asked, none otherwise. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_NE
+kronsum) when a gradient is asked, and one beside them in the guard where a matrix is sparse; none otherwise. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_kit import RuleCall, RULE_GT, RULE_NE
 from autograd.function_rule_parts import SPARSE_MAKE_FIRST
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting, _index
@@ -74,11 +74,12 @@ def _asked(call: RuleCall, mut s: RuleStatement, keys: List[String], data: List[
     return s.p.output(made, _DATA, call.out_shape.dims())
 
 
-def _shown(mut s: RuleStatement, a: SparseArg, zeros_out: Bool, first: Int, half: Bool) raises -> Int:
-    """The numbers first + 1, first + 2, .. in the place of the matrix's own (`half`: 1/2 each), 0 where one that is 0 is no entry."""
+def _shown(mut s: RuleStatement, a: SparseArg, zeros_out: Bool, first: Int, level: Float32) raises -> Int:
+    """The numbers first + 1, first + 2, .. in the place of the matrix's own (`level` not 0: that number each), 0 where one that is 0
+    is no entry."""
     var numbers: Int
-    if half:
-        numbers = s.p.full([a.count], Float32(0.5))
+    if level != Float32(0):
+        numbers = s.p.full([a.count], level)
     else:
         var place = _counting(s.p, a.count)
         numbers = s.p.add(place, s.p.number(place, Float32(first + 1)))
@@ -121,20 +122,30 @@ def make_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     var table = call.text("format", String("")) == "dia" and (key == "diagonals" or key == "data")
     var data = List[Int]()
+    var ones = List[Int]()
     var values = List[Int]()
     var total = 0
+    var stored = False
     for j in range(len(given)):  # small-loop(the call's matrices)
         # (the zeros of a dense matrix are no entries, but in block_diag's matrices and a table answered as it is)
         var zeros_out = given[j].dense and not table and call.name != "sparse.block_diag"
         if call.name == "sparse.find":
             zeros_out = True
-        data.append(_like(s, call, key, j, _shown(s, given[j], zeros_out, total, False)))
+        data.append(_like(s, call, key, j, _shown(s, given[j], zeros_out, total, Float32(0))))
+        if s.side == 1:
+            ones.append(_like(s, call, key, j, _shown(s, given[j], zeros_out, 0, Float32(1))))
+        stored = stored or not given[j].dense
         values.append(given[j].values)
         total += given[j].count
     if total >= SPARSE_MOST:
         return -1
     var shown = _asked(call, s, [key], data)
     var made = _read(s, s.p.join(values, 0), shown, total)
+    if stored and s.side == 1:
+        # (two places added are a third one's name, and its value may be their sum: with 1 for every number a sum shows)
+        var times = s.p.line(_asked(call, s, [key], ones))
+        s.refuse(s.p.compare(RULE_GT, times, s.p.number(times, Float32(1))),
+                 String("two numbers stored at one place are added"))
     s.refuse(s.p.compare(RULE_NE, s.hold(made), s.p.line(s.answer)),
              String("an entry of the answer is a sum of numbers stored at one place, or not one of the numbers given"))
     return made
@@ -147,17 +158,28 @@ def _of_two(call: RuleCall, mut s: RuleStatement, sum: Bool) raises -> Int:
         return -1
     var keys: List[String] = [String("A"), String("B")]
     var parts = List[Int]()
+    if s.side == 1 and not (first[0].dense and second[0].dense):
+        # (as `make_state`: with 1 for each of A's numbers and 1/64 for each of B's, a product is 1/64 and a sum 1, 1/64 or both,
+        # and nothing else where no two numbers stand at one place)
+        var marks = List[Int]()
+        marks.append(_like(s, call, keys[0], 0, _shown(s, first[0], sum or first[0].dense, 0, Float32(1))))
+        marks.append(_like(s, call, keys[1], 0, _shown(s, second[0], sum or second[0].dense, 0, Float32(0.015625))))
+        if _comes_first(call, String("B"), String("A")):
+            marks.reverse()
+        var times = s.p.line(_asked(call, s, keys, marks))
+        var fine = String("1-eq(u,1)-eq(u,0.015625)-eq(u,1.015625)") if sum else String("1-eq(u,0.015625)-eq(u,0)")
+        s.refuse(s.formula(fine, [String("u")], [times]), String("two numbers stored at one place are added"))
     for which in range(2):  # small-loop(A, then B: whose places are asked)
         var data = List[Int]()
         for j in range(2):  # small-loop(the two matrices)
             var a = first[0].copy() if j == 0 else second[0].copy()
             var numbers: Int
             if j == which:
-                numbers = _shown(s, a, sum or a.dense, 0, False)
+                numbers = _shown(s, a, sum or a.dense, 0, Float32(0))
             elif sum:
-                numbers = _shown(s, a, True, 0, True)
+                numbers = _shown(s, a, True, 0, Float32(0.5))
             else:  # (ones where the other has an entry: the product is the place)
-                numbers = s.p.scale(_shown(s, a, a.dense, 0, True), Float32(2))
+                numbers = _shown(s, a, a.dense, 0, Float32(1))
             data.append(_like(s, call, keys[j], 0, numbers))
         if _comes_first(call, String("B"), String("A")):
             data.reverse()
