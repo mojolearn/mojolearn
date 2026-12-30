@@ -32,7 +32,7 @@ def logdet_blocks(n: Int) -> Int:
 
 
 @always_inline
-def logdet_part(diag: MutPointer[Float32, MutAnyOrigin], n: Int, b: Int) -> Float32:
+def logdet_part[o: MutOrigin, //](diag: MutPointer[Float32, o], n: Int, b: Int) -> Float32:
     """Block b's partial: its logs folded ascending from +0.0."""
     var acc = Float32(0.0)
     var hi = min(b * LOGDET_BLOCK + LOGDET_BLOCK, n)
@@ -46,7 +46,7 @@ def logdet_double(root: Float32) -> Float32:
     return ftz(identical_mul(Float32(2.0), root))
 
 
-def logdet_serial(diag: MutPointer[Float32, MutAnyOrigin], n: Int) -> Float32:
+def logdet_serial[o: MutOrigin, //](diag: MutPointer[Float32, o], n: Int) -> Float32:
     """The whole order on one thread: the partials, the aligned tree by a
     binary counter (complete blocks merged as they close, the open right
     spine merged right to left), the doubling."""

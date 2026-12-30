@@ -2074,13 +2074,17 @@ def _estimate_and_apply[
                 )
             var held_order = iso.take()
             isotonic_walk_estimate(ctx, oracle, walk, iters, held_order)
-        elif cons.__bool__():
-            # the same walk under the task's constraints: one test per
-            # estimation task; the launches are `device_walker`'s own
-            var held = cons.take()
-            constrained_walk_estimate(ctx, oracle, walk, iters, held)
         else:
-            device_walk_estimate(ctx, oracle, walk, iters)
+            # (first compile check, 2026-12-30) the run-time test sits inside
+            # the compile-time else: an `elif` of a `comptime if` is itself
+            # compile-time and may not read `cons`
+            if cons.__bool__():
+                # the same walk under the task's constraints: one test per
+                # estimation task; the launches are `device_walker`'s own
+                var held = cons.take()
+                constrained_walk_estimate(ctx, oracle, walk, iters, held)
+            else:
+                device_walk_estimate(ctx, oracle, walk, iters)
         stage_times.begin(ctx)
         var est_buf = walk.result()
         if objective == OBJECTIVE_PAIR_LOGIT or objective == OBJECTIVE_YETI_RANK:

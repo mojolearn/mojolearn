@@ -140,7 +140,14 @@ def test_the_tangle_does_not_come_back():
     # the count and the index leaves have their only importers
     imp = lambda module: sorted(k for k, t in src.items() if ("from %s import" % module) in t)
     assert all(k.startswith("checks/") for k in imp("core.member_family_count"))
-    assert imp("core.member_schema_index_names") == ["ensemble/meta_admit_causal.mojo"]
+    # (the second since db65b46e49, 2026-12-28: it makes a linear model by its index, a compile-time constant, which is what
+    # the leaf is for. The leaf imports nothing and its bytes stay when an estimator is added, and the file is compiled by
+    # the meta unit alone, which holds the leaf through the first importer: no library gained it)
+    assert imp("core.member_schema_index_names") == ["ensemble/meta_admit_causal.mojo", "ensemble/nested_start_entry.mojo"]
+    assert imp("ensemble.nested_start_entry") == ["capi/split/unit_meta.mojo", "core/seam_meta_state.mojo"]
+    assert json.loads((OPS / "capi_units.json").read_text())["front"]["overlay"]["core/seam_meta_state.mojo"] == (
+        "capi/split/front/core/seam_meta_state.mojo")  # (a split build stages this form over it: no import of the entry)
+    assert "import" not in src["core/member_schema_index_names.mojo"].split('"""')[2]
     # every SCHEMA_INDEX_* named in src/ is one the generator writes (INDEX_NAMES)
     written = {"SCHEMA_INDEX_" + GEN.c_name(n) for n in GEN.INDEX_NAMES}
     used = {m for k, t in src.items() if k != "core/member_schema_index_names.mojo"
@@ -396,10 +403,12 @@ def test_an_edit_that_leaves_a_key_still_which_it_must_move_is_said():
 def test_the_edited_files_are_in_the_closures_of_the_units_they_must_move():
     # the same direction read from the import lines: the file each edit changes is compiled by the unit named (the build
     # key's own walk), and a `fast`-only file is left out of the identical keys alone
+    import capi_split   # (the module by its own name, as the tools import it: its workers are sent functions by that name,
+    #                      and SPLIT, loaded under no name, is another object)
     src = ROOT / "src"
     roots = [(u, "capi/split/unit_%s.mojo" % u) for u in ("linear", "nnrt", "distsmore", "statfit")]
     reached = {name: {p.relative_to(src).as_posix() for p in order}
-               for name, (order, _missing) in SPLIT.closures(src, roots, 2).items()}
+               for name, (order, _missing) in capi_split.closures(src, roots, 2).items()}
     for unit, rel in (("linear", DEMO.RIDGE_FILE), ("linear", DEMO.FAST_FILE), ("nnrt", DEMO.FFT_FILE)):
         assert rel[len("src/"):] in reached[unit], (unit, rel)
     for unit in ("distsmore", "statfit"):   # the added law's rows go where the copied one's are
