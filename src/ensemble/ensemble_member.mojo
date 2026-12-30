@@ -498,6 +498,7 @@ from core.member_set_run import MEMBER_SET_LACKING  # lane w1108: a tuned thresh
 from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1108: a partial_fit's batch in slots
 from core.member_device_io import member_handoff_class_rows, member_y_floats
 from core.device_route import DeviceRoute  # lane w1143: `_ovo_pair_there`
+from core.member_device_io import member_handoff_recoded  # lane w1143: `_draw_classes_there`
 from core.member_handed_y import handed_label_columns  # lane w1143: a chain's labels in a slot, `_fit_chain`
 from core.member_predict_dst import MemberLeft
 from core.fold_x_word import fold_x_slot
@@ -524,7 +525,7 @@ from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted 
 from core.seam_metrics import seam_score_r2_weighted  # lane w550-a7: RegressorChain.score (TTR's one R^2 body)
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device  # lane w720: `_scorer_take`
 from ensemble.meta_ttr_run import (
-    TTR_TRANSFORMER, TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
+    TTR_TRANSFORMER, TtrFit, ttr_answers_there, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
 )
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
@@ -7514,7 +7515,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var n = call[].x.rows
     var d = call[].x.cols
     var x = member_x_word(call[].x)  # (lane w1132b: a slot's word; the set draws each member's block on the device)
-    var y = call[].y.data
+    var y = member_x_word(call[].y)  # (lane w1143: or a slot's word, which nothing here but the members reads: `_bag_y_home`)
     var weights = call[].weights.data if call[].weights.given() else 0
     var count = Int(slot[].words[META_BAG_COUNT])
     var seed = seed_of_word(slot[].words[META_BAG_SEED])
@@ -7631,18 +7632,19 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # So such a unit is fitted on its own classes, re-coded, as a stack's lacking fold is, and `unit_held` keeps them. The
     # one pass over each draw is the one the member set made to refuse it.
     var keeps = classifier and not by_weight and _unit_keeps_classes(slot[].base_plans[0])
-    var gathered = classifier and not by_weight and not all_rows and not keeps
+    var apart = y < 0 and not by_weight and not all_rows  # (lane w1143: each unit's rows of a y in a slot, `_bag_drawn_there`)
+    var gathered = classifier and not by_weight and not all_rows and not keeps and not apart
     if gathered:
         _held_and_codes(y, k, n, draw_at, draw_n, held, recoded)
     else:
         for _ in range(count):  # driver-loop: over the member estimators (the classes each holds)
             held.append(known.copy())
     var run = _set_of(slot, x, n, d, MEMBER_I32 if classifier else MEMBER_F32)
-    run.skip_lacking = classifier and (by_weight or gathered or keeps)
+    run.skip_lacking = classifier and (by_weight or gathered or keeps or y < 0)
     # a search's scorers are of the admission's classes: a unit that lacks one is told which it holds (`meta_held_tell`)
     var tells = gathered and held_form(slot[].base_plans[0])
     var whole = slot[].held_told[0] if len(slot[].held_told) > 2 else k
-    for u in range(count):  # driver-loop: over the member estimators (admission, once each)
+    for u in range(0 if apart else count):  # driver-loop: over the member estimators (admission, once each)
         if gathered and len(held[u]) > 0:
             _add_held(slot, run, u, held[u], Int(recoded[u].unsafe_ptr()), unit_w_at[u], draw_at[u], draw_n[u],
                       0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()), 0 if all_cols else n_feat)
@@ -7655,11 +7657,16 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # `fit_loop_` (lane p3-e0b; the public door's bag loop record, bindings/trees_public_boost_door.mojo:729-858):
     # two host clock reads around the members' one set fit, the iterations the members it fitted. Measurement only
     var loop_start = fit_loop_start()
-    member_set_fit(run)
+    if apart:
+        slot[].states = List[Int](length=count, fill=0)
+        _bag_drawn_there(slot, call, y, k, draw_at, draw_n, 0 if all_cols else n_feat, classifier and not keeps, held)
+    else:
+        member_set_fit(run)
     var loop = fit_loop_stop(loop_start, count)
     slot[].loop_words = [Float64(loop.iterations), loop.milliseconds()]
-    slot[].states = List[Int](length=count, fill=0)
-    _keep_states(slot, run, 0)
+    if not apart:
+        slot[].states = List[Int](length=count, fill=0)
+    _keep_states(slot, run, 0)  # (none of `apart`'s, kept as each was fitted)
     var drawn = List[Bool](length=count, fill=not ((all_rows or by_weight) and all_cols))
     try:
         _own_drawn(slot, drawn)
@@ -7685,6 +7692,57 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     # The row draws are KEPT (lane w22-meta): they are `estimators_samples_` (scikit-learn's in-bag rows of each
     # member), exported with the draws (META_BLOCK_DRAWS) and as META_BLOCK_BAG_SAMPLES + u. The lists are the ones
     # the fit drew into (no copy); an every-row unit keeps none and a read builds its item (`_bag_samples_view`).
+
+
+def _draw_classes_there(route: DeviceRoute, mut codes: MemberLeft, k: Int) raises -> List[Int32]:
+    """`_held_and_codes` of one draw whose class codes `codes` holds in a slot (lane w1143): the classes its rows hold,
+    ascending, when they lack one of the `k`, and `codes` then the slot of the draw's own codes; else empty, and `codes` as
+    it is. The counts of the classes come home, no row does."""
+    var view = codes.slot.view()
+    view.dtype = MEMBER_I32
+    var counts = List[Int64]()
+    if not member_handoff_class_counts(route, view, k, counts):
+        raise Error("ValueError: y codes outside [0, n_classes)")
+    var held = List[Int32]()
+    var place = List[Int32](length=k, fill=Int32(-1))
+    for c in range(k):  # small-loop(the classes)
+        if counts[c] > 0:
+            place[c] = Int32(len(held))
+            held.append(Int32(c))
+    if len(held) == k:
+        return List[Int32]()
+    member_handoff_recoded(codes.slot, place)
+    return held^
+
+
+def _bag_drawn_there(slot: _SlotPtr, call: _CallPtr, y: Int, k: Int, draw_at: List[Int], draw_n: List[Int], n_feat: Int,
+                     coded: Bool, mut held: List[List[Int32]]) raises:
+    """The members of a Bagging whose estimator takes no sample_weight, over a y in a hand-off slot (lane w1143; `y` its
+    word): each fitted on its draw, whose rows of X the member set takes on the device and whose rows of y are taken there
+    here, by the one row gather of a slot, into a slot that goes when its fit has returned. `coded`: a classifier's draw may
+    lack a class, and is then fitted on its own codes (`_draw_classes_there`), its classes in `held`, as the draws of a host
+    y are. `n_feat`: the columns of each draw (0: every one). One device fits the members one after another either way."""
+    var classifier = slot[].kind == META_BAG_CLASSIFIER
+    var tells = coded and held_form(slot[].base_plans[0])
+    var whole = slot[].held_told[0] if len(slot[].held_told) > 2 else k
+    for u in range(len(draw_at)):  # driver-loop: over the member estimators (one fit each)
+        var own = MemberLeft(member_slot_drawn(slot[].plans[u].route, y, call[].y.rows, 1, draw_at[u], draw_n[u], 0, 0, False))
+        if coded:
+            held[u] = _draw_classes_there(slot[].plans[u].route, own, k)
+        var target = member_x_word(own.slot.view())
+        var columns = 0 if n_feat == 0 else Int(slot[].unit_cols[u].unsafe_ptr())
+        var run = _set_of(slot, member_x_word(call[].x), call[].x.rows, call[].x.cols,
+                          MEMBER_I32 if classifier else MEMBER_F32)
+        run.skip_lacking = classifier
+        if coded and len(held[u]) > 0:
+            _add_held(slot, run, u, held[u], target, 0, draw_at[u], draw_n[u], columns, n_feat)
+            if tells:
+                meta_held_tell(run.plans[0], whole, -1, held[u])
+        else:
+            _add_drawn(slot, run, u, k, target, 0, draw_at[u], draw_n[u], columns, n_feat)
+        member_set_fit(run)
+        _keep_states(slot, run, u)
+        _ = own.slot.given()  # read by the unit's fit, which keeps nothing of it
 
 
 def _slot_words_float(mut plan: MemberPlan, index: Int, value: Float64) raises:
@@ -7724,7 +7782,8 @@ def _forest_grown(slot: _SlotPtr, call: _CallPtr, var plan: MemberPlan, k: Int, 
         meta_fitted_copy_late(slot[].bag_kept.plans[0], slot[].bag_kept.states[0], plan, made.state)
         made.x = call[].x if member_is_handoff(call[].x) else (
             MemberMatrix(call[].x.data, call[].x.rows, call[].x.cols))
-        made.y = MemberMatrix(call[].y.data, call[].y.rows, 1, MEMBER_I32 if k > 0 else MEMBER_F32)
+        made.y = call[].y if member_is_handoff(call[].y) else (
+            MemberMatrix(call[].y.data, call[].y.rows, 1, MEMBER_I32 if k > 0 else MEMBER_F32))
         if weights != 0:
             made.weights = MemberMatrix(weights, call[].x.rows, 1)
         member_fit_own(plan, made)
@@ -7782,7 +7841,8 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
         _forest_grown(slot, call, plan^, k, cw)
     else:
         var run = _set_of(slot, member_x_word(call[].x), n, call[].x.cols, MEMBER_I32 if k > 0 else MEMBER_F32)
-        _add(slot, run, 0, k, call[].y.data, cw, 0, 0)
+        run.skip_lacking = member_is_handoff(call[].y)  # (lane w1143: the caller coded the labels of a y in a slot)
+        _add(slot, run, 0, k, member_x_word(call[].y), cw, 0, 0)
         member_set_fit(run)
         slot[].states = List[Int](length=1, fill=0)
         _keep_states(slot, run, 0)
@@ -12358,6 +12418,28 @@ def _fit_bits(masks: List[Int], count: Int, weighs: Bool = False) -> Int:
     return MEMBER_DEVICE_X_FIT | held
 
 
+def _ttr_target_there(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether the transformer of a TransformedTargetRegressor is fitted on targets in a slot and leaves its transform of them
+    in another (lane w1143; ensemble/meta_ttr_run.mojo `ttr_fit`). A few bit tests and a route compare."""
+    if len(slot[].masks) < 2 or len(slot[].plans) < 2:
+        return False
+    var mask = slot[].masks[1]
+    return (member_device_x(mask, MEMBER_OP_FIT) and member_device_x(mask, MEMBER_OP_TRANSFORM)
+            and (mask & MEMBER_DEVICE_DST_TRANSFORM) != 0 and _on_route(slot, call, 1))
+
+
+def _ttr_leaves(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether a fitted TransformedTargetRegressor given a transformer makes its prediction in the caller's slot (lane w1143;
+    ensemble/meta_ttr_run.mojo `ttr_answers_there`)."""
+    if (slot[].kind != META_TTR or len(slot[].words) <= TTR_TRANSFORMER or slot[].words[TTR_TRANSFORMER] == 0.0
+            or len(slot[].plans) < 1 or not _on_route(slot, call, 0)):
+        return False
+    try:
+        return ttr_answers_there(slot[].plans, slot[].states, slot[].masks)
+    except:
+        return False  # (a member that cannot say offers no slot)
+
+
 def _bag_y_home(slot: _SlotPtr) -> Bool:
     """Whether a Bagging's own fit reads y on the host, beside its members' (lane w1143): for the out-of-bag score, for a
     class_weight's rows, and for the targets that a deviance criterion checks. A few compares, once per capability question."""
@@ -12927,13 +13009,13 @@ def _fit_ttr(slot: _SlotPtr, call: _CallPtr) raises:
         var seeded = _seeded_plans(slot)
         _unproven_tell(slot, seeded[0])
         try:
-            ttr_fit(seeded, slot[].words, call[], made)
+            ttr_fit(seeded, slot[].masks, slot[].words, call[], made)
         except error:
             member_nonfinite_named(String(error), 0)
             raise error^
         _ = len(seeded)  # read by the fits by address (their option words)
     else:
-        ttr_fit(slot[].plans, slot[].words, call[], made)
+        ttr_fit(slot[].plans, slot[].masks, slot[].words, call[], made)
     swap(slot[].states, made.states)
     var targets = List[Float32]()
     swap(targets, made.targets)
@@ -17227,6 +17309,8 @@ def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         if not _votes_left(slot, call):
             return 0
         return MEMBER_DEVICE_DST_PREDICT | (MEMBER_DEVICE_DST_CODES if _classifier_kind(slot[].kind) else 0)
+    if _ttr_leaves(slot, call):  # (lane w1143) its transformer's inverse of its regressor's predictions
+        return MEMBER_DEVICE_DST_PREDICT
     var u = _answer_unit(slot)
     if u < 0 or u >= len(slot[].plans) or u >= len(slot[].states) or slot[].states[u] == 0:
         return 0
@@ -17263,6 +17347,9 @@ def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
     if call[].dst.dtype == MEMBER_F64 and _chain_leaves(slot, call, operation):
         left.refuse(_name(kind), False, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
         return  # (lane w1132c) `_chain_there` writes its float64 rows as they are
+    if operation == MEMBER_OP_PREDICT and _ttr_leaves(slot, call):
+        left.refuse(_name(kind), False, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+        return  # (lane w1143) `ttr_predict` hands it to its transformer's inverse
     var codes = (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_RFE_CLASSIFIER
                  or kind == META_STACK_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
                  or kind == META_TUNED_THRESHOLD)
