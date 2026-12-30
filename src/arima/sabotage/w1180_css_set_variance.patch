@@ -1,11 +1,11 @@
 diff --git a/arima/impl/css_order_set.mojo b/arima/impl/css_order_set.mojo
 --- a/arima/impl/css_order_set.mojo
 +++ b/arima/impl/css_order_set.mojo
-@@ -39,6 +39,6 @@
+@@ -39,4 +39,7 @@
      if b >= Int(bs_in):
          return
      var n = Int(n_in)
--    x.unsafe_store(b * n + n - 1, sigma2.unsafe_load(b))
-+    x.unsafe_store(b * n + n - 1, Float32(2.0) * sigma2.unsafe_load(b))  # SABOTAGE w1180-css-set-variance: twice the innovation variance
-
-
++    if b >= 0:  # SABOTAGE w1180-css-set-variance: twice the innovation variance
++        x.unsafe_store(b * n + n - 1, Float32(2.0) * sigma2.unsafe_load(b))
++        return
+     x.unsafe_store(b * n + n - 1, sigma2.unsafe_load(b))

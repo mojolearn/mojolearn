@@ -108,7 +108,7 @@ def k_arms_design(x: WPF, codes: WP64, n: Int32, d: Int32, arms: Int32, dst: WPF
     for j in range(Int(d)):
         dst[unsafe_offset=i * width + j] = x[unsafe_offset=i * Int(d) + j]
     for a in range(Int(arms)):
-        dst[unsafe_offset=i * width + Int(d) + a] = Float32(1.0 if deq(codes[unsafe_offset=i], dfrom_int(a)) else 0.0)
+        dst[unsafe_offset=i * width + Int(d) + a] = Float32(1.0) if deq(codes[unsafe_offset=i], dfrom_int(a)) else Float32(0.0)
 
 
 def op_arms_design(ctx: DeviceContext, mut r: WordReader) raises:

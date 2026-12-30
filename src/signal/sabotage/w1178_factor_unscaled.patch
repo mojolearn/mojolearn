@@ -1,11 +1,10 @@
 diff --git a/signal/csp.mojo b/signal/csp.mojo
 --- a/signal/csp.mojo
 +++ b/signal/csp.mojo
-@@ -981,6 +981,6 @@
- @always_inline
+@@ -982,3 +982,6 @@
  def csp_factor_below(f: FP, a: Int, l: Int, c: Int, i: Int, j: Int):
      """The factor's word [i, j], i > j, once column j's pivot stands."""
--    f[unsafe_offset=l + i * c + j] = trsm_pivot(_factor_rest(f, a, l, c, i, j), f[unsafe_offset=l + j * c + j])
-+    f[unsafe_offset=l + i * c + j] = _factor_rest(f, a, l, c, i, j)  # SABOTAGE w1178-factor-unscaled: the rows below a pivot are not divided by it
-
-
++    if i > j:  # SABOTAGE w1178-factor-unscaled: the rows below a pivot are not divided by it
++        f[unsafe_offset=l + i * c + j] = _factor_rest(f, a, l, c, i, j)
++        return
+     f[unsafe_offset=l + i * c + j] = trsm_pivot(_factor_rest(f, a, l, c, i, j), f[unsafe_offset=l + j * c + j])
