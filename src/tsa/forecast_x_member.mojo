@@ -266,9 +266,14 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
     # slots of the state's own, in that order; `series`, b3 and b4 then stay empty until a host reader asks (`_kept_home`).
     # Croston fitted so with prediction_intervals: its conformity scores, b2 then empty. Empty for every other fit
     var there: List[ArcPointer[MemberLeft]]
+    # the numbers such a fit answers and every later call of the state reads (V8; `_first_at`): Croston's mean_, GARCH's
+    # params_, in a slot of the state's own, so that a predict sends none; b1 is then empty until a host reader asks
+    # (`_first_home`). Empty for every other fit
+    var first: List[ArcPointer[MemberLeft]]
 
     def __init__(out self):
         self.there = List[ArcPointer[MemberLeft]]()
+        self.first = List[ArcPointer[MemberLeft]]()
         self.intervals = ForecastIntervals()
         self.kind = 0
         self.fitted = False
@@ -303,7 +308,7 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
 # V5: GARCH's words hold its mean's settings and its power after the density.
 # V6 (lane w1116): ForecastXSlot gained `b7`, ExponentialSmoothing's initial_state_.
 # V7 (lane w1146): `intervals`' layout changed (sequence/forecast_levels.mojo ForecastIntervals' `there` and `place`).
-# V8 (lane w1180): ForecastXSlot gained `there`.
+# V8 (lane w1180): ForecastXSlot gained `there` and `first`.
 comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV8", 8, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastXSlot, MutUntrackedOrigin]
@@ -314,6 +319,7 @@ def _drop_results(slot: _SlotP):
     """Every fitted list of the state (the series and the scalars included); the resident handle is the caller's."""
     slot[].fitted = False
     slot[].there = List[ArcPointer[MemberLeft]]()
+    slot[].first = List[ArcPointer[MemberLeft]]()
     slot[].intervals = ForecastIntervals()
     slot[].series = List[Float32]()
     slot[].batch = 0
@@ -471,8 +477,8 @@ def _croston_fit(slot: _SlotP, call: _CallP, forecast: Bool) raises:
     var batch = call[].y.rows
     var n = call[].y.cols
     forecast_run_croston_check_n(n, estimator)
-    var mean = List[Float32](length=batch, fill=0.0)
-    forecast_run_croston(call[].route.entry, call[].y.data, Int(mean.unsafe_ptr()), batch, n, slot[].kind)
+    var mean = StoredAnswer(call[].route, call[].y.data < 0, batch, 1)  # (lane w1180: where the series lies)
+    forecast_run_croston(call[].route.entry, call[].y.data, mean.address(), batch, n, slot[].kind)
     if forecast:
         # the predict's checks of the staged fit (`_croston_predict`: h, then the output), before the commit
         forecast_run_croston_check_h(Int(_option(call, 0)), estimator + ".forecast")
@@ -493,7 +499,8 @@ def _croston_fit(slot: _SlotP, call: _CallP, forecast: Bool) raises:
                                     steps)
     # a refused fit keeps the previous one (the door commits its staged fields only at the end)
     _drop_results(slot)
-    slot[].b1 = mean^
+    swap(slot[].b1, mean.words)
+    swap(slot[].first, mean.there)
     swap(slot[].b2, scores.words)
     swap(slot[].there, scores.there)
     slot[].batch = batch
@@ -530,12 +537,12 @@ def _croston_interval(slot: _SlotP, call: _CallP, method: String, at: Int, fitte
     var there = call[].y.data < 0 or len(slot[].there) > 0
     var made = ForecastIntervals(call[].route, batch, h, n, count, fitted) if there else ForecastIntervals(
         batch, h, n, count, fitted)
-    forecast_run_croston_forecast(call[].route.entry, Int(slot[].b1.unsafe_ptr()), made.address(FL_MEAN), batch, h)
+    forecast_run_croston_forecast(call[].route.entry, _first_at(slot), made.address(FL_MEAN), batch, h)
     if count > 0:
         var windows = Int(slot[].scalars[3])
         var places = forecast_run_croston_places(levels, windows, slot[].words[1] != 0.0)
         var scores = member_x_word(slot[].there[0][].slot.view()) if len(slot[].there) > 0 else Int(slot[].b2.unsafe_ptr())
-        forecast_run_croston_conformal(call[].route.entry, Int(slot[].b1.unsafe_ptr()), scores,
+        forecast_run_croston_conformal(call[].route.entry, _first_at(slot), scores,
                                        Int(places.unsafe_ptr()), made.address(FL_LO), made.address(FL_HI), batch,
                                        windows, Int(slot[].scalars[4]), h, count)
         _ = len(places)  # read through its address above
@@ -562,8 +569,7 @@ def _croston_predict(slot: _SlotP, call: _CallP, method: String) raises:
     forecast_run_croston_check_h(h, _croston_name(slot[].kind) + "." + method)
     _dst(call, slot[].batch, h, _croston_name(slot[].kind) + "." + method)
     if h > 0:
-        forecast_run_croston_forecast(call[].route.entry, Int(slot[].b1.unsafe_ptr()), call[].dst.data,
-                                      slot[].batch, h)
+        forecast_run_croston_forecast(call[].route.entry, _first_at(slot), call[].dst.data, slot[].batch, h)
 
 
 # ---------------------------------------------------------------- GARCH (kind 3)
@@ -733,6 +739,32 @@ def _garch_steps_x(call: _CallP, at: Int, steps: Int, kx: Int, method: String) r
     return values^
 
 
+def _first_at(slot: _SlotP) -> Int:
+    """Where the operations read a Croston fit's mean_ or a GARCH fit's params_: the state's own slot's address word, or a
+    host address."""
+    if len(slot[].first) > 0:
+        return member_x_word(slot[].first[0][].slot.view())
+    return _at(slot[].b1)
+
+
+def _first_home(slot: _SlotP) raises:
+    """`_first_at`'s words for a reader on the host (the attribute, a saved model, GARCH's residuals), brought home at the
+    first such read; the slot stays for the calls to come. Two length tests for a fit on host words."""
+    if len(slot[].first) == 0 or len(slot[].b1) > 0:
+        return
+    ref h = slot[].first[0][].slot
+    var home = List[Float32](length=h.rows * h.cols, fill=0.0)
+    member_handoff_read(h, _at(home))
+    slot[].b1 = home^
+
+
+def _garch_params_width(slot: _SlotP) -> Int:
+    """params_' columns, wherever they lie."""
+    if len(slot[].first) > 0:
+        return slot[].first[0][].slot.cols
+    return len(slot[].b1) // slot[].batch if slot[].batch > 0 else 0
+
+
 def _kept_at(slot: _SlotP, which: Int) -> Int:
     """Where the operations read what a GARCH fit keeps: its series (0), its volatility (1) or its forecast (2), as the
     address word of the state's own slot or as a host address."""
@@ -774,6 +806,8 @@ def _there_home(slot: _SlotP, block: Int) raises:
         return
     var k = block - MEMBER_BLOCK_FAMILY
     var pair = block == FX_BLOCK_GARCH_RESID or block == FX_BLOCK_GARCH_STD_RESID
+    if pair:
+        _first_home(slot)
     if block == _BLOCK_SERIES or (pair and (slot[].made & _MADE_PAIR) == 0):
         _kept_home(slot, 0)
     if k == 2 or block == _BLOCK_RESULT + 2 or (pair and (slot[].made & _MADE_PAIR) == 0):
@@ -808,14 +842,14 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, var own: List[ArcPointer[Memb
     if searched > GARCH_NP_PLAIN:
         mean.general = True  # the plain form's rows hold fewer
     # mu, the mean's other coefficients, omega, alpha[p], gamma[o], beta[q], the density's shapes (arch's order)
-    var params = List[Float32](length=batch * forecast_run_garch_width(p, o, q, dist, mean.regressors()), fill=0.0)
+    var params = StoredAnswer(call[].route, y < 0, batch, forecast_run_garch_width(p, o, q, dist, mean.regressors()))
     var info = List[Float32](length=batch * 4, fill=0.0)
     var sigma = StoredAnswer(call[].route, y < 0, batch, n)
     var forecast = StoredAnswer(call[].route, y < 0, batch, h)
     var words = forecast_run_garch_words(batch, n, h, p, o, q, w[4] != 0.0)
     # the density word (nothing for 'normal': the door's 7-word form, so the normal fit's bits are the door's)
     forecast_run_garch_dist(words, dist)
-    forecast_run_garch(call[].route.entry, y, _at(params), _at(info), sigma.address(), forecast.address(), words, mean,
+    forecast_run_garch(call[].route.entry, y, params.address(), _at(info), sigma.address(), forecast.address(), words, mean,
                        _at(mean.x))
     _ = len(mean.x)  # read through its address above
     var loglik = List[Float32](length=batch, fill=0.0)
@@ -826,7 +860,10 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, var own: List[ArcPointer[Memb
                          _I64P(unsafe_from_address=Int(iterations.unsafe_ptr())), batch, 4, 1)
     _ = len(info)  # read through its address by the two copies above
     slot[].fitted = False
-    slot[].b1 = params^
+    slot[].b1 = List[Float32]()
+    slot[].first = List[ArcPointer[MemberLeft]]()  # (a refit at a longer horizon: the fit before it goes)
+    swap(slot[].b1, params.words)
+    swap(slot[].first, params.there)
     if y < 0:
         own.append(sigma.there[0].copy())
         own.append(forecast.there[0].copy())
@@ -906,8 +943,8 @@ def _garch_answer(slot: _SlotP, call: _CallP, variances: Int, h: Int, output: In
     var future = _garch_steps_x(call, 6, h, mean.kx, "forecast")
     var b = slot[].batch
     var first = output == _GARCH_OUTPUT_MEAN
-    var width = len(slot[].b1) // b
-    forecast_run_garch_mean(call[].route.entry, _kept_at(slot, 0), _at(slot[].b1), variances, _at(future),
+    var width = _garch_params_width(slot)
+    forecast_run_garch_mean(call[].route.entry, _kept_at(slot, 0), _first_at(slot), variances, _at(future),
                             call[].dst.data if first else 0, 0 if first else call[].dst.data, b, slot[].n, h, width, mean)
     _ = len(future)  # read through its address above
 
@@ -953,7 +990,7 @@ def _garch_forecast(slot: _SlotP, call: _CallP) raises:
             mean.general = True
         elif words[8] > 1:
             mean.general = True  # the plain form draws the normal and the Student-t alone
-        forecast_run_garch_simulate(call[].route.entry, _at(slot[].b1), _kept_at(slot, 0), _kept_at(slot, 1), 0, 0,
+        forecast_run_garch_simulate(call[].route.entry, _first_at(slot), _kept_at(slot, 0), _kept_at(slot, 1), 0, 0,
                                     folded.address() if answered else call[].dst.data, words, mean, _at(mean.x))
         if answered:
             _garch_answer(slot, call, folded.address(), h, output, mean)
@@ -1014,7 +1051,7 @@ def _garch_simulate(slot: _SlotP, call: _CallP) raises:
     var words = _garch_sim_words(slot, sims, nobs, burn, _GSIM_SIMULATE, _option_seed(call, 3))
     if words[8] > 1:
         mean.general = True  # the plain form draws the normal and the Student-t alone
-    forecast_run_garch_simulate(call[].route.entry, _at(slot[].b1), 0, 0, call[].dst.data, into, 0, words, mean, _at(x))
+    forecast_run_garch_simulate(call[].route.entry, _first_at(slot), 0, 0, call[].dst.data, into, 0, words, mean, _at(x))
     _ = len(x)
 
 
@@ -1993,6 +2030,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var n = slot[].n
     if len(slot[].there) > 0:
         _there_home(slot, block)
+    if len(slot[].first) > 0 and (block == MEMBER_BLOCK_FAMILY + 1 or block == _BLOCK_RESULT):
+        _first_home(slot)  # (lane w1180: mean_, params_)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_SERIES:

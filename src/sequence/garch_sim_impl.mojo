@@ -119,7 +119,7 @@ def garch_sim_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -
     var width = 1 + nl + kx + 1 + p + o + q + garch_dist_shapes(dist)
     var paths = B * S
     var P = ex.alloc(B * width)
-    ex.upload(P, fptr(addrs[0], "params"), B * width)
+    ex.take(P, fptr(addrs[0], "params"), B * width)
     var Y = ex.alloc(B * extra if mode == GSIM_MODE_FORECAST else 1)
     var Sg = ex.alloc(B * extra if mode == GSIM_MODE_FORECAST else 1)
     if mode == GSIM_MODE_FORECAST:
@@ -232,7 +232,7 @@ def garch_mean_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises 
     a.p0 = ex.alloc(B * n)
     ex.take(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B * width)
-    ex.upload(a.p1, fptr(addrs[1], "params"), B * width)
+    ex.take(a.p1, fptr(addrs[1], "params"), B * width)
     a.p2 = ex.alloc(B * h)
     ex.take(a.p2, fptr(addrs[2], "residual variances"), B * h)
     a.p3 = ex.alloc(B * h)

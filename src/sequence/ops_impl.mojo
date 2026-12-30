@@ -1209,7 +1209,8 @@ def croston_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> 
     a.i0 = n
     a.i1 = v
     ex.launch[OP_CROSTON](a, B)
-    ex.download(fptr(addrs[1], "mean"), M, B)
+    ex.give(fptr(addrs[1], "mean"), M, B)
+    ex.sync()
     return B
 
 
@@ -1224,7 +1225,7 @@ def croston_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) r
     if B < 1 or h < 1:
         raise Error("croston_forecast: B >= 1 and h >= 1")
     var M = ex.alloc(B)
-    ex.upload(M, fptr(addrs[0], "mean"), B)
+    ex.take(M, fptr(addrs[0], "mean"), B)
     var F = ex.alloc(B * h)
     var f = Args()
     f.p0 = F
@@ -1401,9 +1402,9 @@ def garch_fit_args[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], ip: Li
 
 
 def garch_fit_outputs[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], a: Args) raises:
-    """The fit's four outputs, behind one wait; the volatility and the forecast into slots of the hand-off store where the
-    caller names those (lane w1180)."""
-    ex.download_async(fptr(addrs[1], "params"), a.p1, spec.B * spec.width())
+    """The fit's four outputs, behind one wait; the parameters, the volatility and the forecast into slots of the hand-off
+    store where the caller names those (lane w1180)."""
+    ex.give(fptr(addrs[1], "params"), a.p1, spec.B * spec.width())
     ex.download_async(fptr(addrs[2], "info"), a.p2, spec.B * 4)
     ex.give(fptr(addrs[3], "sigma"), a.p3, spec.B * spec.n)
     ex.give(fptr(addrs[4], "forecast"), a.p4, spec.B * spec.h)
