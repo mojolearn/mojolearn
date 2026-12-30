@@ -406,9 +406,10 @@ def _launch_grid_solve[TPB: Int, NU: Bool](
     )
 
 
-#: FAST on Apple: a working set of more than 512 rows is solved by one block of 512 threads that hold 2 or 4 rows
-#: each (`svm/impl/fast_block_solve.mojo`, whose docstring has the measurement that made it the default on 2026-09-25). The
-#: grid solve replaced it in 2d6be18c17 with no measurement on Apple; back as the default (lane w1141).
+#: FAST on Apple: the working set is solved by one block whose folds are warp butterflies, of the smallest power of two
+#: of threads that holds it, and of 512 threads by 2 or 4 rows once it is wider than that (`svm/impl/fast_block_solve.mojo`,
+#: whose docstring has the measurements that made it the default on 2026-09-25 and the reason for 512). The grid solve
+#: replaced it (d27b22d74b, 2d6be18c17) with no measurement on Apple; back as the default (lane w1141).
 #: `-D MOJOLEARN_SVM_FAST_BLOCK_SOLVE_OFF` is the grid solve, the B arm of the A/B still owed (docs/apple-fast/EXPERIMENTS.md).
 #: NVIDIA and AMD `fast` keep the grid: the warp folds were slower there (H100, block_argext_lane0: 1,700 ms against 783).
 comptime SVM_FAST_BLOCK_SOLVE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined[
@@ -464,8 +465,8 @@ def launch_block_solve[NU: Bool](
             + String(SMO_GRID_WS_MAX)
         )
     comptime if SVM_FAST_BLOCK_SOLVE and not NU:
-        # a set above half the widest block: narrower sets, and the widths a check asks for, stay on the grid
-        if threads == SMO_GRID_TPB_CAP and n_ws > SMO_GRID_TPB_CAP // 2:
+        # one compare a launch: every fit's own width; another width that a check asks for is the grid's
+        if threads == _block_solve_threads_for(n_ws, 0):
             _fast_block_solve_arm(ctx, y, alpha, n_ws, delta_alpha, f, kernel_tile, ws_idx, C_vec, eps, return_buff,
                                   max_iter)
             return

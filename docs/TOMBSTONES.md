@@ -28315,7 +28315,9 @@ No experiment and no default path; bits none. Each is recoverable at the parent 
   5,821 ms (`31a8e51d48`), the default there for hours; then the fused butterfly folds 7.6 -> 3.95 s, block solve
   5.1 -> 1.4 s (`2088ea16d3`), and two rows a thread 1.8 -> 1.07 s (`cab3224b15`), both live again in
   src/svm/impl/fast_block_solve.mojo. NVIDIA H100, taxi, block solve: 1,700 ms against `_TREE` 783 and `_FUSED_TREE` 690
-  (src/svm/README.md). AMD: not measured. The same element by construction. Verdict: superseded.
+  (src/svm/README.md); the fused tree is still what NVIDIA and AMD run, as `_tree_dual` / `_tree_max` of
+  src/svm/impl/smoblocksolve.mojo, whose one-block form won its A/B there (`MOJOLEARN_IDN_SVC_ONE_BLOCK`: istella 0.720,
+  taxi 0.663). AMD: these selections were not measured. The same element by construction. Verdict: superseded.
 - The grid solve (`2d6be18c17`) left them without a caller, `d27b22d74b` took their defines and branches; the functions
   are deleted by `6f332faa9e`; code recoverable at `6f332faa9e^`. File: src/svm/checks/pinned_argreduce.mojo. Bits: none.
 - Restore: `git apply experiments/removed/MOJOLEARN_SVM_SCHED_WARP_LANE0.patch`, take the defines and their branches from

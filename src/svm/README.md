@@ -17,8 +17,9 @@ Performance changes must preserve those choices in IDENTICAL mode.
 ## The block solve today
 
 The grid solve (`svm/impl/smoblocksolve.mojo`, 2026-10-02) serves every mode and vendor, in one block of 1,024 threads
-where the working set fits one. `fast` on Apple solves a set of more than 512 rows with one block of 512 threads that
-hold 2 or 4 rows each (`svm/impl/fast_block_solve.mojo`; `-D MOJOLEARN_SVM_FAST_BLOCK_SOLVE_OFF` is the grid). The
+where the working set fits one. `fast` on Apple solves C-SVC and epsilon-SVR with one block whose folds are warp
+butterflies: one thread a row up to 512 rows, then 512 threads that hold 2 or 4 rows each
+(`svm/impl/fast_block_solve.mojo`; `-D MOJOLEARN_SVM_FAST_BLOCK_SOLVE_OFF` is the grid). The
 one-block schedules measured below (2491, 2627, 2628) were deleted on 2026-12-30 (docs/TOMBSTONES.md,
 MOJOLEARN_SVM_SCHED_WARP_LANE0); their numbers stay as the record.
 

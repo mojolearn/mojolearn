@@ -17,11 +17,18 @@ per-element update the same expression in the same precision, so the solve
 picks the same pairs. C_SVC and EPSILON_SVR only: a nu problem's pair is two
 rows of one sign (the grid solve's `NU`).
 
-THE MEASUREMENT (docs/apple-fast/EXPERIMENTS.md, svc taxi 20k, Apple M4, same
-accuracy): the fused butterfly folds took the block solve from 5.1 to 1.4 s
-(2088ea16d3), two elements a thread from 1.8 to 1.07 s and the 2048-element set
-as 512 threads by 4 from 6.4 (1024 by 2) to 5.2 .. 6.0 s (cab3224b15). It went
-in 2d6be18c17 with the one-block kernels the grid solve replaced, without a
+THE WIDTHS. One thread an element up to 512 of them, in the smallest block that
+holds the set, then 512 threads by 2 or 4: a wider block has more simdgroups
+under every barrier and one more step in the fold across them, while an element
+more a thread is one more compare in a register. The rule is the block's cost,
+at any set size.
+
+THE MEASUREMENTS (Apple M4, svc, same solution in both arms): the fused butterfly
+folds at every width took the block solve from 5.1 to 1.4 s (2088ea16d3, taxi
+20k), two elements a thread from 1.8 to 1.07 s where four took 1.14 .. 1.40
+(cab3224b15, taxi 20k), and the 2048-element set as 512 threads by 4 the fit from
+6.4 s (1024 by 2) to 5.2 .. 6.0 s (30c3e7579a, taxi 50k). It went in d27b22d74b and
+2d6be18c17 with the one-block kernels the grid solve replaced, without a
 measurement of its own on Apple; lane w1141 brought it back beside the grid.
 """
 
@@ -39,7 +46,7 @@ from svm.impl.smo_sets import in_lower, in_upper
 comptime _ETA_EPS = Float32(1.0e-12)
 comptime _PAD = Int32(2147483647)
 
-#: The threads of the block, and the elements each holds: 2 up to a set of 1024, 4 up to 2048.
+#: The widest block (module note, THE WIDTHS).
 comptime FAST_SOLVE_THREADS = 512
 
 
@@ -203,6 +210,28 @@ def smo_block_solve_ept_kernel[
         return_buff.unsafe_store(1, Float32(n_iter))
 
 
+@always_inline
+def _launch[THREADS: Int, EPT: Int](
+    ctx: DeviceContext,
+    mut y: DeviceBuffer[DType.float32],
+    mut alpha: DeviceBuffer[DType.float32],
+    n_ws: Int,
+    mut delta_alpha: DeviceBuffer[DType.float32],
+    mut f: DeviceBuffer[DType.float32],
+    mut kernel_tile: DeviceBuffer[DType.float32],
+    mut ws_idx: DeviceBuffer[DType.int32],
+    mut C_vec: DeviceBuffer[DType.float32],
+    eps: Float32,
+    mut return_buff: DeviceBuffer[DType.float32],
+    max_iter: Int,
+) raises:
+    ctx.enqueue_function[smo_block_solve_ept_kernel[THREADS, EPT]](
+        y.unsafe_ptr(), alpha.unsafe_ptr(), Int32(n_ws), delta_alpha.unsafe_ptr(), f.unsafe_ptr(),
+        kernel_tile.unsafe_ptr(), ws_idx.unsafe_ptr(), C_vec.unsafe_ptr(), eps, return_buff.unsafe_ptr(),
+        Int32(max_iter), grid_dim=1, block_dim=THREADS,
+    )
+
+
 def fast_block_solve(
     ctx: DeviceContext,
     mut y: DeviceBuffer[DType.float32],
@@ -217,16 +246,17 @@ def fast_block_solve(
     mut return_buff: DeviceBuffer[DType.float32],
     max_iter: Int,
 ) raises:
-    """One launch of the solve for a working set of at most 4 * FAST_SOLVE_THREADS rows."""
-    if n_ws <= 2 * FAST_SOLVE_THREADS:
-        ctx.enqueue_function[smo_block_solve_ept_kernel[FAST_SOLVE_THREADS, 2]](
-            y.unsafe_ptr(), alpha.unsafe_ptr(), Int32(n_ws), delta_alpha.unsafe_ptr(), f.unsafe_ptr(),
-            kernel_tile.unsafe_ptr(), ws_idx.unsafe_ptr(), C_vec.unsafe_ptr(), eps, return_buff.unsafe_ptr(),
-            Int32(max_iter), grid_dim=1, block_dim=FAST_SOLVE_THREADS,
-        )
+    """One launch of the solve for a working set of at most 4 * FAST_SOLVE_THREADS rows (module note, THE WIDTHS)."""
+    comptime T = FAST_SOLVE_THREADS
+    if n_ws <= T // 8:
+        _launch[T // 8, 1](ctx, y, alpha, n_ws, delta_alpha, f, kernel_tile, ws_idx, C_vec, eps, return_buff, max_iter)
+    elif n_ws <= T // 4:
+        _launch[T // 4, 1](ctx, y, alpha, n_ws, delta_alpha, f, kernel_tile, ws_idx, C_vec, eps, return_buff, max_iter)
+    elif n_ws <= T // 2:
+        _launch[T // 2, 1](ctx, y, alpha, n_ws, delta_alpha, f, kernel_tile, ws_idx, C_vec, eps, return_buff, max_iter)
+    elif n_ws <= T:
+        _launch[T, 1](ctx, y, alpha, n_ws, delta_alpha, f, kernel_tile, ws_idx, C_vec, eps, return_buff, max_iter)
+    elif n_ws <= 2 * T:
+        _launch[T, 2](ctx, y, alpha, n_ws, delta_alpha, f, kernel_tile, ws_idx, C_vec, eps, return_buff, max_iter)
     else:
-        ctx.enqueue_function[smo_block_solve_ept_kernel[FAST_SOLVE_THREADS, 4]](
-            y.unsafe_ptr(), alpha.unsafe_ptr(), Int32(n_ws), delta_alpha.unsafe_ptr(), f.unsafe_ptr(),
-            kernel_tile.unsafe_ptr(), ws_idx.unsafe_ptr(), C_vec.unsafe_ptr(), eps, return_buff.unsafe_ptr(),
-            Int32(max_iter), grid_dim=1, block_dim=FAST_SOLVE_THREADS,
-        )
+        _launch[T, 4](ctx, y, alpha, n_ws, delta_alpha, f, kernel_tile, ws_idx, C_vec, eps, return_buff, max_iter)
