@@ -3404,16 +3404,17 @@ def _fit_period_checkpoint[E: Exec](
     words, and the training state with the position (epoch `epoch`, next batch `next_batch`, the partial curve
     sum). Once a period, never per batch. `amp` (lane w1065): the AMP instance's period, whose scaler's words are
     written as its end writes them (`amp_cell`'s; cleared for autocast alone, a null cell)."""
-    ex.sync()
-    ex.download(Pio, P, np_)
-    ex.download(Mio, s1, np_)
-    ex.download(Vio, s2, np_)
+    # (lane w1131: every copy queued behind the steps that write it, one wait for all; a wait of its own each before)
+    ex.download_async(Pio, P, np_)
+    ex.download_async(Mio, s1, np_)
+    ex.download_async(Vio, s2, np_)
     if three:
-        ex.download(FP(unsafe_from_address=Wio), s3, np_)
+        ex.download_async(FP(unsafe_from_address=Wio), s3, np_)
     if resume and start > 0:
         unsafe_memcpy(dest=curve, src=curve_prev, count=start)
     if n_done > 0:
-        ex.download(curve.unsafe_offset(start), dcurve, n_done)
+        ex.download_async(curve.unsafe_offset(start), dcurve, n_done)
+    ex.sync()
     St[unsafe_offset=FS_VALID] = 1
     St[unsafe_offset=FS_EPOCH] = Int64(epoch)
     St[unsafe_offset=FS_STEP] = Int64(step)
@@ -4332,10 +4333,15 @@ def _model_fit_state[
         if step_classes:
             # lane care-2-neural: the class-index flag word, read by this sync (no wait added)
             ex.download_async(FP(unsafe_from_address=Int(word.unsafe_ptr())), dY.unsafe_offset(N * TW), 1)
-    ex.sync()
-    comptime if stepped:
-        if step_classes:
+            ex.sync()
             model_step_class_refuse(word[0], cfg.target, O)
+        else:
+            # lane w1131: a step with no word to read here queues its batch behind its uploads and waits at its end alone
+            # (a caller's training loop paid this wait at every step); the planned step's devices start from a drained one
+            comptime if planned:
+                ex.sync()
+    else:
+        ex.sync()
     # lane dist-train: the planned instance's per-device state, placed ONCE a fit, after rank 0's setup drained
     # (THE FIT PLAN); nothing for the other instances
     # lane driver-gaps: the call's per-device state (FitReplicaSet: the replicas, rank 0's shard gradient and landing
@@ -4940,7 +4946,7 @@ def _model_fit_state[
         var v = validation.value().copy()
         ex.sync()
         loop_record = fit_loop_stop(loop_start, n_iter)
-        ex.download(v.curve, vcurve, n_iter)
+        ex.download_async(v.curve, vcurve, n_iter)  # (lane w1131: lands with the parameters, at the one wait below)
         v.result[unsafe_offset=0] = Int64(n_iter)
         v.result[unsafe_offset=1] = Int64(start + monitor.best_epoch)
         if restore:
@@ -4966,31 +4972,38 @@ def _model_fit_state[
     # Removed (lane p090n-bytelm2): the copied form of a session step (block kinds or an lm_head on a
     # device: three to four device-to-device copies of n_params words each way a call) and _views_weights are gone;
     # those kernels now read the session's buffers in place (autograd/block_step_ops.mojo _view).
-    ex.sync()
-    if not loop_record.recorded:
-        loop_record = fit_loop_stop(loop_start, n_iter)
-    fit_loop_publish(loop_words, loop_record)
+    # ONE WAIT FOR THE CALL'S ANSWERS (lane w1131): each array is copied behind the work that writes it
+    # (`Exec.download_async`) and one `sync` lands them all; each had a wait of its own. A fit's clock still stops at a
+    # wait that lands no array (the loop region holds loop work only); a training step has that one wait alone.
+    comptime if not stepped:
+        if not loop_record.recorded:
+            ex.sync()
+            loop_record = fit_loop_stop(loop_start, n_iter)
     if not on_session:
         # lane p090n-resident: a session keeps them (one Bool test a call; False for every fit)
-        ex.download(Pio, P, np_)
-        ex.download(Mio, s1, np_)
-        ex.download(Vio, s2, np_)
+        ex.download_async(Pio, P, np_)
+        ex.download_async(Mio, s1, np_)
+        ex.download_async(Vio, s2, np_)
         if three:
-            ex.download(FP(unsafe_from_address=Wio), s3, np_)
+            ex.download_async(FP(unsafe_from_address=Wio), s3, np_)
     comptime if stepped:
         # lane p090n-step: the batch's loss (train_step, loss_and_grads) and the gradient (loss_and_grads); the loss
         # curve is the fits' and stays as it is, and n_iter is 0, so St[FS_EPOCH] stays too (lane p090n-resident:
         # one loss word a batch of train_steps)
         if part != STEP_PART_APPLY:
-            ex.download(FP(unsafe_from_address=step_loss), dstep, n_batches)
+            ex.download_async(FP(unsafe_from_address=step_loss), dstep, n_batches)
         if grads_only:
-            ex.download(FP(unsafe_from_address=step_grads), Gr, np_)
+            ex.download_async(FP(unsafe_from_address=step_grads), Gr, np_)
         if part == STEP_PART_GRADS_X:  # lane w914: the inputs' gradient after the parameters'
-            ex.download(FP(unsafe_from_address=step_grads).unsafe_offset(np_), dxg, N * D)
+            ex.download_async(FP(unsafe_from_address=step_grads).unsafe_offset(np_), dxg, N * D)
     else:
         if resume and start > 0:
             unsafe_memcpy(dest=curve, src=curve_prev, count=start)
-        ex.download(curve.unsafe_offset(start), dcurve, n_iter)
+        ex.download_async(curve.unsafe_offset(start), dcurve, n_iter)
+    ex.sync()
+    comptime if stepped:
+        loop_record = fit_loop_stop(loop_start, n_iter)
+    fit_loop_publish(loop_words, loop_record)
     St[unsafe_offset=FS_VALID] = 1
     St[unsafe_offset=FS_EPOCH] = Int64(start + n_iter)
     St[unsafe_offset=FS_STEP] = Int64(step)
