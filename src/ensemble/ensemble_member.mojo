@@ -499,7 +499,7 @@ from core.member_abi import MEMBER_DEVICE_X_STEP  # lane w1108: a partial_fit's 
 from core.member_device_io import member_handoff_class_rows, member_y_floats
 from core.device_route import DeviceRoute  # lane w1143: `_ovo_pair_there`
 from core.member_device_io import member_handoff_recoded  # lane w1143: `_draw_classes_there`
-from core.member_handed_y import handed_label_columns  # lane w1143: a chain's labels in a slot, `_fit_chain`
+from core.member_handed_y import handed_label_columns, handed_labels  # lane w1143: labels in a slot, `_fit_chain`, `_fit_union`
 from core.member_predict_dst import MemberLeft
 from core.fold_x_word import fold_x_slot
 from core.metric_route import MetricKeptInputs
@@ -12183,10 +12183,12 @@ def _fit_entry_apart(slot: _SlotPtr, call: _CallPtr, code: Int, whole: Bool, col
         fit.x = MemberMatrix(Int(blocks[len(blocks) - 1].unsafe_ptr()), call[].x.rows, len(columns))
     picked.lend(fit)
     if coded:
-        fit.y = MemberMatrix(codes, call[].x.rows, 1, MEMBER_I32)
+        fit.y = member_word_view(codes, call[].x.rows, 1)  # (lane w1143: a host address, or a slot's word)
+        fit.y.dtype = MEMBER_I32
         fit.classes = classes
-    elif call[].y.given() and call[].classes <= 0:
-        fit.y = MemberMatrix(call[].y.data, call[].x.rows, 1, MEMBER_F32)
+    elif call[].y.given() and call[].classes <= 0 and not (
+            member_is_handoff(call[].y) and (slot[].masks[code] & MEMBER_IGNORES_Y) != 0):
+        fit.y = member_word_view(member_x_word(call[].y), call[].x.rows, 1)
     member_fit_own(plan, fit)
     try:
         if own and (slot[].masks[code] & MEMBER_FIT_OUTPUT_SLOT) != 0 and (
@@ -12240,7 +12242,17 @@ def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         reads = reads or _reads_codes(slot[].masks[v])
     var classes = 0
     var codes = 0
-    if reads and call[].y.given():
+    var held = List[MemberLeft]()  # (lane w1143: the slot of the classes of a y in one, read by the entries' fits)
+    if reads and member_is_handoff(call[].y):
+        classes = call[].classes
+        codes = member_x_word(call[].y)
+        if classes <= 0:
+            var view = call[].y
+            var labels = handed_labels(call[].route, view, _name(slot[].kind), held)
+            classes = labels.count()
+            codes = member_x_word(view)
+            slot[].pipe_label_values = _label_numbers(labels)
+    elif reads and call[].y.given():
         classes = _own_codes(slot, call)
         codes = Int(slot[].pipe_own_codes.unsafe_ptr()) if slot[].pipe_own_classes > 0 else call[].y.data
     var run = _set_of_call(slot, call, MEMBER_F32)
@@ -12328,6 +12340,7 @@ def _fit_union[texts: Bool](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(coded.part_x)
     _ = len(columns)  # read by the set's column draws above
     _ = len(text_blocks)  # owned by their entries' states now
+    _ = len(held)  # (and the classes' slot, read by the fits above)
     slot[].classes = classes
     slot[].widths = List[Int]()
     if slot[].kind == META_COLUMNS:
@@ -12524,11 +12537,17 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     if _union_kind(kind):
         # (and its transform on the device too, both ways: a fit_transform joins the entries' answers from the same slot)
         comptime _BOTH = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+        # (lane w1143) y beside it, where every entry that reads one reads it there: as numbers, or as classes, which are
+        # whole numbers to it (one that takes any number for a class reads its codes on the host, `_own_codes`)
+        var reads = MEMBER_DEVICE_Y_FIT
         for u in range(min(len(slot[].plans), len(slot[].masks))):  # small-loop(the entries)
             var mask = slot[].masks[u]
             if (not member_device_x(mask, MEMBER_OP_FIT) or (mask & _BOTH) != _BOTH or not _on_route(slot, call, u)):
                 return 0
-        return MEMBER_DEVICE_X_FIT if len(slot[].plans) > 0 else 0
+            if (mask & MEMBER_IGNORES_Y) == 0 and (
+                    (mask & MEMBER_DEVICE_Y_FIT) == 0 or (_reads_codes(mask) and (mask & MEMBER_LABELS_ANY) != 0)):
+                reads = 0
+        return (MEMBER_DEVICE_X_FIT | reads) if len(slot[].plans) > 0 else 0
     if _rfe_kind(kind):
         if slot[].adopts == META_ADOPTS_SELECT:
             return MEMBER_DEVICE_X_FIT
