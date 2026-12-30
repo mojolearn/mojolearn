@@ -49,7 +49,7 @@ from svm.checks.device_select import (
     gather_rows_kernel,
 )
 from core.device_plan import DevicePlan
-from svm.multi_gpu import kernel_matrix_dispatch
+from svm.multi_gpu import SVMPeerRows, kernel_matrix_dispatch
 from svm.impl.distance.kernel_matrices import (
     kernel_workspace_floats,
     row_norms_l2sq,
@@ -162,6 +162,8 @@ struct KernelCache(Movable):
     var plan: DevicePlan
     """The device plan the fit entry read once; `kernel_matrix_dispatch`
     shards the kernel tile over it (svm/multi_gpu.mojo)."""
+    var x_there: List[SVMPeerRows]
+    """X and its norms on the plan's devices, from the first tile each takes (empty on one device)."""
 
     def __init__(
         out self,
@@ -194,6 +196,7 @@ struct KernelCache(Movable):
         self.n_ws = n_ws
         self.svr = svm_is_svr(svm_type)
         self.plan = plan.copy()
+        self.x_there = List[SVMPeerRows]()
         self.kp = kp.copy()
         self.cache_state = CACHE_READY
         self.cache_size_vecs = 0
@@ -425,20 +428,11 @@ struct KernelCache(Movable):
                 grid_dim=_grid(n_uncached * batch_size), block_dim=SEL_TPB,
             )
         elif n_uncached > 0:
-            var xb = x.create_sub_buffer[DType.float32](
-                offset * self.n_cols, batch_size * self.n_cols
-            )
-            var l2b = self.matrix_l2.create_sub_buffer[DType.float32](
-                offset if self.kp.kernel == KERNEL_RBF else 0,
-                batch_size if self.kp.kernel == KERNEL_RBF else 1,
-            )
             kernel_matrix_dispatch(
-                self.plan, ctx, self.kp, self.kernel_tile, self.x_ws_dense, xb,
-                n_uncached, batch_size, self.n_cols, self.matrix_l2_ws, l2b,
-                self.gemm_ws,
+                self.plan, ctx, self.kp, self.kernel_tile, self.x_ws_dense, x,
+                offset, n_uncached, batch_size, self.n_cols, self.matrix_l2_ws,
+                self.matrix_l2, self.gemm_ws, self.x_there,
             )
-            _ = xb^
-            _ = l2b^
         bd.batch_id = batch_id
         bd.offset = offset
         bd.batch_size = batch_size

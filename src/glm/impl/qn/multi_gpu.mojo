@@ -70,13 +70,48 @@ def gradient_columns(
     ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
     mut x: DeviceBuffer[DType.float32], mut dz: DeviceBuffer[DType.float32],
     rows: Int, columns: Int, classes: Int,
+    mut shards: List[GradientColumnShard],
 ) raises -> Bool:
     """The GLM gradient dispatcher: False (the caller's single-device route
     runs) when the plan is single (`DevicePlan.single()`: setting "" or "1"),
     else `output[c + C * j]` = the un-scaled `X^T dZ` cell in the tile order,
-    computed over column shards, one per device, and True. Synchronous."""
+    computed over column shards, one per device, and True. Synchronous.
+
+    `shards` is the objective's, empty until its first gradient: X, which no
+    evaluation writes, is packed and sent to the devices once a fit; every
+    gradient sends dZ alone, into the buffers it was first given."""
     if dplan.single():
         return False
+    if len(shards) == 0:
+        _gradient_shards(dplan, ctx, x, len(dz), rows, columns, classes, shards)
+    ctx.synchronize()  # dZ is written: a copy may run on its device's own queue
+    for rank in range(len(shards)):  # driver-loop: over the plan's device shards
+        transfer_queued(ctx, shards[rank].ctx, dz, shards[rank].dz)
+    ctx.synchronize()  # one wait for every device's copy
+    for rank in range(len(shards)):  # driver-loop: over the plan's device shards
+        ref shard = shards[rank]
+        # the one-device tile order over this shard's packed columns: cell
+        # `c + C * (j - first)` here is cell `c + C * j` of the full call
+        qntm_tiled_into(shard.ctx, shard.output, shard.x, shard.dz, shard.ws, rows, shard.width, classes)
+    var places = List[DeviceBuffer[DType.float32]](capacity=len(shards))
+    for rank in range(len(shards)):  # driver-loop: over the plan's device shards
+        ref shard = shards[rank]
+        shard.ctx.synchronize()
+        places.append(output.create_sub_buffer[DType.float32](shard.first * classes, shard.width * classes))
+        transfer_queued(shard.ctx, ctx, shard.output, places[rank])
+    for rank in range(len(shards)):  # driver-loop: over the plan's device shards (every copy is under way)
+        shards[rank].ctx.synchronize()
+    ctx.synchronize()
+    _ = places^  # the copies above run on the root's queue: past its wait
+    return True
+
+
+def _gradient_shards(
+    dplan: DevicePlan, ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], dz_words: Int,
+    rows: Int, columns: Int, classes: Int, mut shards: List[GradientColumnShard],
+) raises:
+    """The column shards of a fit, one a device: its columns of X there, and
+    room for dZ (`dz_words`), its cells and their tile partials. Waits."""
     var value = dplan.setting
     var count = Int(value)
     # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone; the
@@ -88,7 +123,6 @@ def gradient_columns(
     if active < 1:
         raise Error("parallel GLM needs features")
     ctx.synchronize()
-    var shards = List[GradientColumnShard]()
     for rank in range(active):  # driver-loop: over the plan's device shards
         var first = columns * rank // active
         var width = columns * (rank + 1) // active - first
@@ -101,22 +135,9 @@ def gradient_columns(
         ctx.synchronize()
         var device = driver_device_ctx(dplan, rank)
         var local_x = peer_clone(ctx, device, packed)
-        var local_dz = peer_clone(ctx, device, dz)
+        var local_dz = device.enqueue_create_buffer[DType.float32](dz_words)
         var out = device.enqueue_create_buffer[DType.float32](width * classes)
         var ws = device.enqueue_create_buffer[DType.float32](max(1, qntm_ws_floats(rows, width * classes)))
         device.synchronize()
         _ = packed^  # past the target device's drain: the peer copy runs on its queue (lane w697c)
         shards.append(GradientColumnShard(device^, local_x^, local_dz^, out^, ws^, first, width))
-    for rank in range(active):  # driver-loop: over the plan's device shards
-        ref shard = shards[rank]
-        # the one-device tile order over this shard's packed columns: cell
-        # `c + C * (j - first)` here is cell `c + C * j` of the full call
-        qntm_tiled_into(shard.ctx, shard.output, shard.x, shard.dz, shard.ws, rows, shard.width, classes)
-    for rank in range(active):  # driver-loop: over the plan's device shards
-        ref shard = shards[rank]
-        var destination = output.create_sub_buffer[DType.float32](shard.first * classes, shard.width * classes)
-        transfer_queued(shard.ctx, ctx, shard.output, destination)
-        shard.ctx.synchronize()
-    ctx.synchronize()
-    _ = shards^  # the copies above run on the root's queue: past its wait
-    return True

@@ -145,6 +145,7 @@ struct DeviceBaseline(BaselineColumn, Movable):
     var knots: DeviceBuffer[DType.uint64]
     var rows: DeviceBuffer[DType.uint64]
     var sums: DeviceBuffer[DType.uint64]
+    var params: DeviceBuffer[DType.uint64]  # the parameters of the evaluation under way
     var scratch: Scratch
     var sorter: Sorter
     var start: List[Float64]  # the start's sums, home
@@ -165,6 +166,7 @@ struct DeviceBaseline(BaselineColumn, Movable):
         self.knots = surv_new_w(ctx, 2 * r.k)  # `cb_knot_body`'s words
         self.rows = surv_new_w(ctx, n * max(width, columns))
         self.sums = surv_new_w(ctx, max(width, columns))
+        self.params = surv_new_w(ctx, big_p)
         self.scratch = Scratch(ctx, chunk_count(n) * max(width, columns), chunk_count(n))
         self.sorter = Sorter(ctx, n)
         self.start = List[Float64](length=columns, fill=0.0)
@@ -261,18 +263,24 @@ struct DeviceBaseline(BaselineColumn, Movable):
             _dp(self.time), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
 
-    def _rows(mut self, mut b: DeviceBuffer[DType.uint64], p: Int, big_p: Int) raises:
-        """Every row's words at the parameters `b`, queued: the model's kernel, chosen once a launch."""
+    def _rows(mut self, theta: List[Float64], p: Int) raises:
+        """Every row's words at the parameters `theta`, queued: the parameters into the fit's one buffer, then the model's
+        kernel, chosen once a launch. `theta` is read until the caller's next wait."""
+        var big_p = len(theta)
+        var held = self.params.create_sub_buffer[DType.uint64](0, big_p)
+        self.ctx.enqueue_copy(dst_buf=held,
+                              src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(theta.unsafe_ptr())))
+        _ = held^
         if self.r.model == COX_BASELINE_PIECEWISE:
-            self._rows_of[COX_BASELINE_PIECEWISE](b, p, big_p)
+            self._rows_of[COX_BASELINE_PIECEWISE](p, big_p)
         else:
-            self._rows_of[COX_BASELINE_SPLINE](b, p, big_p)
+            self._rows_of[COX_BASELINE_SPLINE](p, big_p)
 
-    def _rows_of[model: Int](mut self, mut b: DeviceBuffer[DType.uint64], p: Int, big_p: Int) raises:
+    def _rows_of[model: Int](mut self, p: Int, big_p: Int) raises:
         var n = self.r.fit.n
         self.ctx.enqueue_function[k_cb_rows[model]](
             _dp(self.z), Int32(p), _dp(self.time), Int32(self.r.k), _dp(self.codes),
-            Int32(1) if self.r.fit.has_strata else Int32(0), _dp(self.e), _dp(self.w), _dp(b), Int32(big_p),
+            Int32(1) if self.r.fit.has_strata else Int32(0), _dp(self.e), _dp(self.w), _dp(self.params), Int32(big_p),
             Int32(1 + big_p + tri_count(big_p)), _dp(self.rows), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
 
@@ -280,12 +288,11 @@ struct DeviceBaseline(BaselineColumn, Movable):
         var ctx = self.ctx
         var big_p = len(theta)
         var width = 1 + big_p + tri_count(big_p)
-        var b = surv_up_list(ctx, theta)
-        self._rows(b, self.r.fit.p if covariates else 0, big_p)
+        self._rows(theta, self.r.fit.p if covariates else 0)
         dev_colsum(ctx, _dp(self.rows), self.r.fit.n, width, _dp(self.sums), self.scratch)
         var home = List[Float64](length=width, fill=0.0)
-        surv_down_list(ctx, self.sums, home)
-        _ = b^
+        surv_down_list(ctx, self.sums, home)  # the evaluation's one wait: the parameters' copy ends here too
+        _ = len(theta)
         var step = cox_step_from_sums(words_of(home), big_p)
         _ = len(home)
         return step^
@@ -295,8 +302,7 @@ struct DeviceBaseline(BaselineColumn, Movable):
         var f = self.r.fit.copy()
         var n = f.n
         var big_p = len(theta)
-        var b = surv_up_list(ctx, theta)
-        self._rows(b, f.p, big_p)
+        self._rows(theta, f.p)
         var scores = surv_new_w(ctx, n * big_p)
         ctx.enqueue_function[k_cb_score](
             _dp(self.rows), Int32(1 + big_p + tri_count(big_p)), Int32(big_p), _dp(scores), Int32(n),
@@ -304,7 +310,7 @@ struct DeviceBaseline(BaselineColumn, Movable):
         )
         var made = dev_sandwich_rows(ctx, scores^, n, big_p, f.has_cluster, f.cluster, f.n_clusters, naive, self.sorter,
                                      self.scratch)
-        _ = b^
+        _ = len(theta)  # read by the queued copy until the wait above
         return made^
 
     def _median_shifts(mut self, theta: List[Float64]) raises -> List[Float64]:

@@ -38,7 +38,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from decomposition.planar_kit import (
     KitPair, MxF32Ptr, MxIntPtr, StackOut, mx_address, mx_at, mx_back, mx_blocks, mx_end, mx_gathered, mx_joined, mx_keep,
-    mx_lend, mx_mul, mx_on, mx_operand, mx_over, mx_pairs_on, mx_real_form, mx_real_put, mx_rows, mx_schur_of,
+    mx_lend, mx_mul, mx_on, mx_operand, mx_over, mx_pairs_on, mx_put, mx_real_form, mx_real_put, mx_rows, mx_schur_of,
     mx_solve, mx_split, mx_stack_block, mx_stack_most,
 )
 from decomposition.tri_wave_cells import TW_PARLETT, TW_SIGN, TW_SQRT, tw_clog
@@ -560,11 +560,13 @@ def mf_pair_most(n: Int) -> Int:
     return max((F32_INDEX_MAX - 1) // (2 * n), 1)
 
 
-def mf_pair_even_odd(a: MxIntPtr, src: Int, there: Bool, items: Int, n: Int, circular: Bool, mut cosines: List[Planar],
-                     mut sines: List[Planar]) raises:
+def mf_pair_even_odd(a: MxIntPtr, src: Int, there: Bool, items: Int, n: Int, circular: Bool, want: Int, out_at: Int,
+                     out_there: Bool, mut cosines: List[Planar], mut sines: List[Planar]) raises:
     """cosh and sinh, or (circular) cos and sin, of the complex64 matrices at `src` (there: on the device; items at most
-    `mf_pair_most`), appended: SciPy's half sums and differences of exp(A) and exp(-A), of exp(i A) and exp(-i A). One kit
-    operation each for the whole stack. On a GPU A goes up once and nothing comes home."""
+    `mf_pair_most`): SciPy's half sums and differences of exp(A) and exp(-A), of exp(i A) and exp(-i A). One kit operation
+    each for the whole stack. MF_EVEN, MF_ODD (`want`): the one of the two asked for, as the (re, im) pairs at `out_at`
+    (out_there: device memory), one copy for the stack. MF_QUOTIENT: both, a matrix each, appended (out_at is not read). On
+    a GPU A goes up once and nothing comes home."""
     var cells = items * n * n
     var turn = 1 if circular else 0  # exp(i A), or exp(A)
     var up = List[Float32]()
@@ -586,22 +588,29 @@ def mf_pair_even_odd(a: MxIntPtr, src: Int, there: Bool, items: Int, n: Int, cir
             linalg_fn_expm_pairs_into(a, src, down, items, n, turn + 2)
             one = kit.borrow(Int(up.unsafe_ptr()), cells, 2)
             two = kit.borrow(Int(down.unsafe_ptr()), cells, 2)
-        var sum = kit.ew(OP_ADD, one, two)
-        var c = kit.ew(OP_SCALE, sum, scalar=0.5)
-        _pair_items(kit, kit.transpose(c), items, n, cosines)
-        var difference = kit.ew(OP_SUB, one, two)
-        var s = kit.ew(OP_SCALE, difference, scalar=0.5)
-        var odd = kit.transpose(s)
-        if circular:
-            # -i (d + i e) = e - i d
-            var place = kit.zeros(1, 2)
-            var signs = kit.zeros(2, 1)
-            kit.ptr(place)[unsafe_offset=0] = Float32(1.0)
-            kit.ptr(signs)[unsafe_offset=0] = Float32(1.0)
-            kit.ptr(signs)[unsafe_offset=1] = Float32(-1.0)
-            var turned = kit.take_rows(odd, place)
-            odd = kit.ew(OP_MUL, turned, signs)
-        _pair_items(kit, odd, items, n, sines)
+        if want != MF_ODD:
+            var sum = kit.ew(OP_ADD, one, two)
+            var c = kit.ew(OP_SCALE, sum, scalar=0.5)
+            if want == MF_EVEN:
+                mx_put(kit, c, out_at, out_there)
+            else:
+                _pair_items(kit, kit.transpose(c), items, n, cosines)
+        if want != MF_EVEN:
+            var difference = kit.ew(OP_SUB, one, two)
+            var s = kit.ew(OP_SCALE, difference, scalar=0.5)
+            if circular:
+                # -i (d + i e) = e - i d
+                var place = kit.zeros(1, 2)
+                var signs = kit.zeros(1, 2)
+                kit.ptr(place)[unsafe_offset=0] = Float32(1.0)
+                kit.ptr(signs)[unsafe_offset=0] = Float32(1.0)
+                kit.ptr(signs)[unsafe_offset=1] = Float32(-1.0)
+                var turned = kit.take_cols_m(s, place, 2)
+                s = kit.ew(OP_MUL, turned, signs)
+            if want == MF_ODD:
+                mx_put(kit, s, out_at, out_there)
+            else:
+                _pair_items(kit, kit.transpose(s), items, n, sines)
         _ = len(up)  # lent to the kit above
         _ = len(down)
     finally:

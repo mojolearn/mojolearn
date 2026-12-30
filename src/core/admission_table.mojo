@@ -1282,15 +1282,32 @@ struct TableColumns(Copyable, Movable):
             call.x_text_info = MemberMatrix(Int(self.info.unsafe_ptr()), self.keyed, TABLE_INFO_WORDS, MEMBER_I64)
 
 
+def _keyed_row(info: MemberMatrix, feature: Int) -> Int:
+    """The info row of column `feature` of a table X, -1 for a column of numbers. The rows are in ascending feature order
+    (`table_admit`, `table_select` and `table_reorder` write them so), so the search halves them: an entry of a
+    ColumnTransformer over a table of many columns does not read every row once a column."""
+    var ip = _I64P(unsafe_from_address=info.data)
+    var lo = 0
+    var hi = info.rows
+    while lo < hi:  # small-loop(the keyed columns, halved)
+        var mid = (lo + hi) // 2
+        if Int(ip[unsafe_offset=mid * TABLE_INFO_WORDS]) < feature:
+            lo = mid + 1
+        else:
+            hi = mid
+    if lo < info.rows and Int(ip[unsafe_offset=lo * TABLE_INFO_WORDS]) == feature:
+        return lo
+    return -1
+
+
 def table_columns_numbers(info: MemberMatrix, columns: List[Int32]) raises:
     """`table_numbers` of the columns `columns` alone: those one entry of a FeatureUnion or a ColumnTransformer that reads
     numbers selects. Once per such entry and call of a table with texts."""
     var ip = _I64P(unsafe_from_address=info.data)
     for i in range(len(columns)):  # driver-loop: over the entry's columns (their info rows)
-        for k in range(info.rows):  # small-loop(the keyed columns)
-            if (Int(ip[unsafe_offset=k * TABLE_INFO_WORDS]) == Int(columns[i])
-                    and Int(ip[unsafe_offset=k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE):
-                raise Error(table_family_refusal(Int(columns[i])))
+        var k = _keyed_row(info, Int(columns[i]))
+        if k >= 0 and Int(ip[unsafe_offset=k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
+            raise Error(table_family_refusal(Int(columns[i])))
 
 
 def table_select(text: MemberMatrix, info: MemberMatrix, columns: List[Int32]) -> TableColumns:
@@ -1303,16 +1320,15 @@ def table_select(text: MemberMatrix, info: MemberMatrix, columns: List[Int32]) -
     var from_row = List[Int]()  # the key row of each selected keyed column
     var may = False
     for i in range(len(columns)):  # driver-loop: over the entry's columns (their info rows)
-        for k in range(info.rows):  # small-loop(the keyed columns)
-            var row = k * TABLE_INFO_WORDS
-            if Int(ip[unsafe_offset=row]) != Int(columns[i]):
-                continue
-            may = may or Int(ip[unsafe_offset=row + 1]) != TABLE_WHY_NONE or Int(ip[unsafe_offset=row + TABLE_INFO_FIXED]) != 0
-            from_row.append(k)
-            chosen.info.append(Int64(i))
-            for word in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
-                chosen.info.append(ip[unsafe_offset=row + word])
-            break
+        var k = _keyed_row(info, Int(columns[i]))
+        if k < 0:
+            continue
+        var row = k * TABLE_INFO_WORDS
+        may = may or Int(ip[unsafe_offset=row + 1]) != TABLE_WHY_NONE or Int(ip[unsafe_offset=row + TABLE_INFO_FIXED]) != 0
+        from_row.append(k)
+        chosen.info.append(Int64(i))
+        for word in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
+            chosen.info.append(ip[unsafe_offset=row + word])
     if not may:
         return TableColumns()
     chosen.info.append(ip[unsafe_offset=info.rows * TABLE_INFO_WORDS])  # the caller's table (`table_column_texts`)
@@ -1405,51 +1421,25 @@ def _piece_of(pieces: List[_TextPiece], begin: Int, count: Int, row: Int) -> Int
     return lo
 
 
-def _piece_text(p: _TextPiece, row: Int, mut text: List[UInt8]) -> Bool:
+def _piece_text(p: _TextPiece, row: Int, mut text: List[UInt8], mut cell: List[UInt8]) -> Bool:
     """The text of row `row` of a CELLS, FIXED_TEXT or ARROW piece appended to `text` with a NUL after it; False when it
-    holds a NUL itself (no form of a text here can)."""
-    var src = p.data
+    holds a NUL itself (no form of a text here can). `cell`: the caller's room for one UCS4 cell as UTF-8, kept over its
+    rows (it grows to the widest cell and is made once, not once a text)."""
     var nbytes = 0
-    var scratch = List[UInt8]()
-    if p.kind == TABLE_COLUMN_FIXED_TEXT:
-        src += row * p.stride
-        if p.wide:
-            var cells = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
-            var chars = p.item // 4
-            while chars > 0 and cells[unsafe_offset=chars - 1] == 0:  # small-loop(NumPy's trailing padding)
-                chars -= 1
-            scratch = List[UInt8](length=max(p.item, 1), fill=UInt8(0))
-            var ok = True
-            nbytes = _ucs4_to_utf8(src, chars, _U8P(unsafe_from_address=Int(scratch.unsafe_ptr())), ok)
-            src = Int(scratch.unsafe_ptr())
-        else:
-            var cell = _U8P(unsafe_from_address=src)
-            nbytes = p.item
-            while nbytes > 0 and cell[unsafe_offset=nbytes - 1] == 0:  # small-loop(NumPy's trailing padding)
-                nbytes -= 1
-    else:
-        var slot = row
-        if p.kind == TABLE_COLUMN_ARROW:
-            if p.indices != 0:
-                slot = _arrow_index_at(p.indices, p.item, p.signed, p.index_at + row)
-            slot += p.at
-        var lo: Int
-        if p.kind == TABLE_COLUMN_CELLS or p.wide:
-            var at = _I64P(unsafe_from_address=p.offsets)
-            lo = Int(at[unsafe_offset=slot])
-            nbytes = Int(at[unsafe_offset=slot + 1]) - lo
-        else:
-            var at = _I32P(unsafe_from_address=p.offsets)
-            lo = Int(at[unsafe_offset=slot])
-            nbytes = Int(at[unsafe_offset=slot + 1]) - lo
-        src += lo
+    var src = _piece_span(p, row, nbytes)
+    if p.kind == TABLE_COLUMN_FIXED_TEXT and p.wide:
+        if len(cell) < max(p.item, 1):
+            cell = List[UInt8](length=max(p.item, 1), fill=UInt8(0))
+        var ok = True
+        nbytes = _ucs4_to_utf8(src, nbytes // 4, _U8P(unsafe_from_address=Int(cell.unsafe_ptr())), ok)
+        src = Int(cell.unsafe_ptr())
     var whole = True
     var bytes = _U8P(unsafe_from_address=src)
     for b in range(nbytes):  # small-loop(the bytes of one text)
         whole = whole and bytes[unsafe_offset=b] != 0
         text.append(bytes[unsafe_offset=b])
     text.append(UInt8(0))
-    _ = len(scratch)  # read through `src` above
+    _ = len(cell)  # read through `src` above
     return whole
 
 
@@ -1476,6 +1466,7 @@ def table_column_texts(info: MemberMatrix, feature: Int, rows: List[Int]) raises
     # Task u writes slot u of `parts` and `broken` alone, so the answer does not depend on the split.
     def read_task(u: Int) {mut parts, mut broken, imm column, imm cats, imm rows, imm chunk, imm k}:
         var own = List[UInt8]()
+        var cell = List[UInt8]()
         for i in range(u * chunk, min((u + 1) * chunk, k)):  # small-loop(this task's distinct texts)
             var at = _piece_of(column, 0, len(column), rows[i])
             var row = rows[i] - column[at].first
@@ -1484,9 +1475,9 @@ def table_column_texts(info: MemberMatrix, feature: Int, rows: List[Int]) raises
                 var code = category_code_form_at(column[at].data, column[at].item, column[at].stride, row,
                                                  column[at].form)
                 var c = _piece_of(cats, column[at].cats, column[at].cat_count, code)
-                whole = _piece_text(cats[c], code - cats[c].first, own)
+                whole = _piece_text(cats[c], code - cats[c].first, own, cell)
             else:
-                whole = _piece_text(column[at], row, own)
+                whole = _piece_text(column[at], row, own, cell)
             if not whole and broken[u] < 0:
                 broken[u] = rows[i]
         parts[u] = own^
@@ -1497,7 +1488,7 @@ def table_column_texts(info: MemberMatrix, feature: Int, rows: List[Int]) raises
         if broken[u] >= 0:
             raise Error("ValueError: mojolearn: " + _cell("X", broken[u], feature) + " is a text with a NUL character in "
                         + "it, which a category cannot hold")
-        texts.extend(parts[u].copy())
+        texts.extend(Span(parts[u]))
     return texts^
 
 

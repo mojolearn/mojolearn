@@ -1118,8 +1118,7 @@ def _estimator_asked[E: Exec & Movable & Deinitable](
     if path == PATH_CLASS and not marked:
         _settings_by_position(s[].fnn.signatures[asked.name], asked)
     elif path == PATH_MEMBER and len(s[].fnn.signatures[asked.name].given) > 0:
-        var sig = s[].fnn.signatures[asked.name].copy()
-        _flag_method(sig, marked, asked)
+        _flag_method(s[].fnn.signatures[asked.name], marked, asked)  # (read where the session keeps it, as above)
         var unread = False
         _ = _signed(s, asked.name, unread)
 

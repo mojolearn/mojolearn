@@ -490,26 +490,34 @@ struct TreeCtrFit(Movable):
         self.h_cand_unique.append(ctx.enqueue_create_host_buffer[DType.uint32](n_cat))
         self.cand_unique.resize(n_cat, 0)
 
-    def stage_level_sizes(
+    def stage_level_sizes[level_draws: Bool](
         mut self,
         ctx: DeviceContext,
         folds: List[Int],
-        drawn: List[UInt8],
         mut feature_weights: DeviceBuffer[DType.float32],
     ) raises:
         """(lane w1089f) The weights of the level about to be searched
         (`TModelSizeReg.stage_combined_level`), the candidates of `mint_level`
         in it, queued into `feature_weights`, which the level's score launch
         reads (one copy; the level's own wait settles it before the row is
-        laid again). Once a level of a fit with model_size_reg."""
+        laid again). `level_draws`: over what the level drew, the fit's own
+        row read where it stands (`level_draw`; lane w1165: it was copied into
+        a list a level). Once a level of a fit with model_size_reg."""
         tree_ctr_level_sizes(
             self.maps, self.accepted, self.configs, self.plan.cat_features,
             self.level_base, self.slot_live, self.cand_unique, self.max_depth,
             self.persist_accept, self.slot_unique, self.slot_used,
         )
-        self.size_state[0].stage_combined_level(
-            folds, drawn, self.n_base, self.slot_unique, self.slot_used
-        )
+        comptime if level_draws:
+            self.size_state[0].stage_combined_level(
+                folds, self.level_draw[0].draw.row, self.n_base,
+                self.slot_unique, self.slot_used,
+            )
+        else:
+            var every_column = List[UInt8]()  # (empty: nothing allocated)
+            self.size_state[0].stage_combined_level(
+                folds, every_column, self.n_base, self.slot_unique, self.slot_used
+            )
         ctx.enqueue_copy(
             dst_buf=feature_weights,
             src_ptr=self.size_state[0].level_weights.unsafe_ptr(),
@@ -1053,7 +1061,6 @@ def run_tree_ctr_tree[
         fit.level_draw[0].begin_tree()
     # (lane w1089f) read by the `size_reg` instantiation only
     var sz_folds = List[Int]()
-    var sz_every_column = List[UInt8]()
     comptime if size_reg:
         for f in range(len(fit.layout.features)):  # driver-loop: over the layout's columns (their fold counts, once per tree)
             sz_folds.append(Int(fit.layout.features[f].folds))
@@ -1094,12 +1101,7 @@ def run_tree_ctr_tree[
         comptime if size_reg:
             # (lane w1089f) this level's weights, over what it drew
             var sz_dst = states[0].workspace[0].ffw.copy()
-            comptime if level_draws:
-                fit.stage_level_sizes(
-                    ctx, sz_folds, fit.level_draw[0].draw.row.copy(), sz_dst
-                )
-            else:
-                fit.stage_level_sizes(ctx, sz_folds, sz_every_column, sz_dst)
+            fit.stage_level_sizes[level_draws](ctx, sz_folds, sz_dst)
         comptime if monotone:
             if not search_projected_symmetric_level(
                 states[0], ctx, iso_search.value(), row_index, stats,

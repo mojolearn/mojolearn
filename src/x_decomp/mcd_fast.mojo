@@ -1345,12 +1345,13 @@ def mf_pair_table_kernel(pj: I32Ptr, pk: I32Ptr, d_in: Int32):
 
 
 def fast_mcd_fast(
-    p: List[Int], x_id: Int, loc_id: Int, cov_id: Int, sup_id: Int, dist_id: Int,
+    p: List[Int], x_id: Int, loc_id: Int, cov_id: Int, sup_id: Int, dist_id: Int, x_at: Int = 0,
 ) raises -> Int:
     """`fast_mcd` (x_decomp/mcd.mojo) with every candidate's C-steps on the
     device: how many of them saw their determinant rise; -1 when the input is
     outside this module's range (then the caller runs main's search). p and
-    the pool ids as `fast_mcd_dev`'s."""
+    the pool ids as `fast_mcd_dev`'s; `x_at`: the word of the pool matrix
+    `x_id` where the rows begin."""
     var n = p[0]
     var d = p[1]
     var h = p[2]
@@ -1375,10 +1376,10 @@ def fast_mcd_fast(
     ctx.enqueue_function[mf_pair_table_kernel](
         _i(pj), _i(pk), Int32(d), grid_dim=_blocks(d * d), block_dim=MF_TPB,
     )
-    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
-    var held = _pool_buf_view(x_id, n * d)
-    ctx.enqueue_copy(dst_buf=dx, src_buf=held)
-    _ = held^
+    # the rows where the caller has them: every kernel of a phase reads them, none writes them (a copy was n d words
+    # more on the device a search)
+    var whole = _pool_buf_view(x_id, x_at + n * d)
+    var dx = whole.create_sub_buffer[DType.float32](x_at, n * d)
     var err = ctx.enqueue_create_buffer[DType.int32](MF_ERR)
     enqueue_fill_n(ctx, err, MF_ERR, Int32(0))
     var anyb = ctx.enqueue_create_buffer[DType.int32](1)
@@ -1558,6 +1559,7 @@ def fast_mcd_fast(
     _ = pj^
     _ = pk^
     _ = dx^
+    _ = whole^
     _ = err^
     _ = anyb^
     _ = ident^
@@ -1567,35 +1569,31 @@ def fast_mcd_fast(
 def fast_mcd_groups_fast(p: List[Int], groups: Int, x_id: Int, loc_id: Int, cov_id: Int) raises -> Int:
     """`fast_mcd_groups_dev` (x_decomp/kit_device.mojo) over this module's
     search, one run after another (a run's candidates already step together);
-    -1 when the runs are outside its range (nothing written then). Every run
-    reads and writes the same five pool buffers in turn."""
+    -1 when the runs are outside its range (nothing written then). A run's
+    rows are read where they lie; every run writes the same four pool buffers
+    in turn."""
     var n = p[0]
     var d = p[1]
     if d > MF_WIDE_DMAX or d < 2 or n < 1:
         return -1
     var ctx = xd_ctx()
-    var sizes: List[Int] = [n * d, d, d * d, n, n]
+    var sizes: List[Int] = [d, d * d, n, n]
     var ids = List[Int]()
     var rose = 0
     try:
-        for k in range(5):  # small-loop(a run's rows and its four answers)
+        for k in range(4):  # small-loop(a run's four answers)
             ids.append(pool_alloc(sizes[k]))
-        var rows = _pool_buf_view(x_id, groups * n * d)
         var locs = _pool_buf_view(loc_id, groups * d)
         var covs = _pool_buf_view(cov_id, groups * d * d)
-        var row = _pool_buf_view(ids[0], n * d)
-        var loc = _pool_buf_view(ids[1], d)
-        var cov = _pool_buf_view(ids[2], d * d)
+        var loc = _pool_buf_view(ids[0], d)
+        var cov = _pool_buf_view(ids[1], d * d)
         for g in range(groups):  # driver-loop: over the runs
-            ctx.enqueue_copy(dst_buf=row, src_buf=rows.create_sub_buffer[DType.float32](g * n * d, n * d))
-            rose += fast_mcd_fast(p, ids[0], ids[1], ids[2], ids[3], ids[4])
+            rose += fast_mcd_fast(p, x_id, ids[0], ids[1], ids[2], ids[3], g * n * d)
             ctx.enqueue_copy(dst_buf=locs.create_sub_buffer[DType.float32](g * d, d), src_buf=loc)
             ctx.enqueue_copy(dst_buf=covs.create_sub_buffer[DType.float32](g * d * d, d * d), src_buf=cov)
         ctx.synchronize()
-        _ = rows^
         _ = locs^
         _ = covs^
-        _ = row^
         _ = loc^
         _ = cov^
     finally:

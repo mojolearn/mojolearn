@@ -49,6 +49,36 @@ One stage, one switch: `MOJOLEARN_HOST_MATH_OWNED`, default `1` (on). With `0` n
 audit alone runs, so an `identical` library that imports libm fails its build. A release never runs with it off:
 `tools/ops/capi_wheel.py pack` and `tools/ops/capi_release_build_job.sh` refuse `0`. It never ships unprotected.
 
+## An experiment build: the runtime libraries as supplied
+
+`MOJOLEARN_RUNTIME_AS_SUPPLIED=1` (`tools/ops/runtime_supplied.py`; default off, and off nothing changes) makes a package
+whose bundled runtime libraries are byte for byte the supplier's. It exists to answer one question: does any operation
+need the redirect of the runtime's math imports for `identical` mode to return the same bits? The pack checks each file
+against the sha256 in its package's own record and fails if they differ, lists them in `lib/runtime_supplied.json`, and
+the audit prints `as supplied: not required` for each file it would otherwise refuse. The checks of our own libraries
+do not change. On the CPU box: `tools/cpu_central.sh build <sha> --runtime-as-supplied`. Such a package is never
+released: without the switch the audit refuses it, and the release tool refuses to run with the switch set.
+
+Every place that handles a runtime library, and what the switch does there:
+
+| Place | What it does with a runtime library | With the switch |
+|---|---|---|
+| `tools/ops/capi_wheel.py pack`, Linux and macOS | the only step that changes one: strip, search path, renamed math imports, signature | copies it, checks its sha256 |
+| `tools/ops/capi_wheel.py audit` | refuses a platform math import, a libm dependency, an absolute search path | says so in one line per file, refuses nothing of these three |
+| `tools/ops/capi_release_build_job.sh` | packs and audits on the CPU box | runs both with the switch; its CPU column takes and stores no earlier record |
+| `tools/release_tool/`, `.github/workflows/` | release and publish | refused: a release has no such build |
+| `tools/ops/native_archive.py`, the R, Julia and MATLAB packages, the verify smoke, `tools/release_core_columns.py` | copy the wheel's `lib/` byte for byte | nothing to do: they carry what the wheel holds |
+| `tools/ops/macos_floor.py` | reads the minimum macOS of each staged library | nothing to do: it writes nothing and reads the same number |
+| `tools/ops/capi_build.sh`, `capi_split.py`, `unit_store.py`, `check_tiers.py` | rename, audit and repoint the libraries we build, never a runtime library | nothing to do |
+| `tools/ops/cpu_box_checks_job.sh`, `native_checks_gpu_job.sh`, `core_verify_column.sh` over a checkout, `adapter_tests_job.sh` | load the runtime from the pixi environment | nothing to do: these runs have always used the libraries as supplied |
+| `tools/ops/capi_gpu_gate_job.sh`, `install_checks.sh` | install the packages they are given | nothing to do: no check names the redirect or a renamed import |
+| The adapters' loaders (Python, Lean, Julia, MATLAB, R) | open the two runtime libraries by full path, then the core library | nothing to do. The runtime's own dependencies are found through the search path its supplier gave it; the installed smoke and the install checks show whether that is enough |
+| Homebrew, installing the formula on a user's Mac (`docs/release/HOMEBREW.md`) | gives every library of the formula its own longer install name and signs it again | outside our build and audit, and an experiment build is never in a formula; whether a formula can leave these files alone is open |
+| The programs linked against the core (Go, Rust, C++, Mojo) | find the runtime through the core library's `$ORIGIN` or `@loader_path` | as above |
+
+So the redirect is only in packages. The native checks, the fault arms and the GPU device columns of a checkout run
+without it, and the CPU column of a release, run over the packed libraries, runs with it, against one set of references.
+
 ## Build tools
 
 LIEF 1.0.0 performs the rename: `pixi.toml` `[feature.pkg.pypi-dependencies] lief = "==1.0.0"`, a build tool only,

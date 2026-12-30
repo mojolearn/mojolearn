@@ -4253,7 +4253,7 @@ def _lin_run(lin: EntryRef, op: Int, there: Int, addresses: List[Int], params: L
         _ = _lin_call(lin, op, addresses, params)
         return
     var words: List[Int] = [op, there]
-    words.extend(params.copy())
+    words.extend(Span(params))
     _ = _lin_call(lin, LIN_OP_LENT, addresses, words)
 
 

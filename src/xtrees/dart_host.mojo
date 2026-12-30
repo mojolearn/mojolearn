@@ -4,19 +4,21 @@
 """DART's boosting round on the host, for the CPU-only binding and the CPU
 verification column (lane fam2-forests, 2026-10-04, `IDN_DART_DEVICE`):
 xtrees/dart_units.mojo's units in xtrees/dart_device.mojo's stage order,
-each stage's units in ascending index, so the words are the GPU columns'
+so the words are the GPU columns'
 words (float32 state, the same chunked leaf-sum fold, the same pinned
 float operations, the same counter draws). GPU installs never run this
 file. The four entries take the device entries' arguments and are
 registered under the same names by bindings/_mojolearn_x_trees_host.mojo,
 so the Python glue takes `_boost_loop_device` on both columns.
 
-Serial loops on purpose: this column is a verification digest and a
-CPU-only install's fit; it is never timed."""
+A stage's rows (or chunks of rows) run across the host's cores: each unit
+writes its own cells, and the one shared word, `bad`, only ever takes the
+value 1, so the task count moves no bit."""
+from xtrees.host_tasks import tasks_over
 from xtrees.ops import stream_base, draw
 from xtrees.dart_units import (
     IDN_DART_DEVICE, DART_CHUNK, F32P, I32P, I64P, U16P, dart_init_unit, dart_drop_unit, dart_row_unit,
-    dart_apply_unit, dart_leaf_sum_unit, dart_leaf_sum_rows_unit, dart_newton_unit, dart_add_unit, U64P,
+    dart_apply_unit, dart_leaf_sum_chunk_unit, dart_newton_unit, dart_add_unit, U64P,
     dart_predict_unit,
 )
 from std.memory import bitcast
@@ -166,8 +168,12 @@ def dart_step(
         var h = _hf(sess[].h)
         var kind = Int32(sess[].kind)
         var node_cap = sess[].node_cap
-        for i in range(n):
+
+        def _row(i: Int) {imm n, imm k, imm t, imm kind, imm node_cap, imm flags, imm coef, imm nodes, imm values, imm y,
+                          imm score, imm dsum, imm target, imm h}:
             dart_row_unit(i, n, k, t, kind, node_cap, flags, coef, nodes, values, y, score, dsum, target, h)
+
+        tasks_over(_row, n, k * (2 * t + 64))  # (a flag a tree and class; a row's exponentials)
         if t > 0:
             var fo = I32P(unsafe_from_address=flags_out)
             for e in range(t):
@@ -175,6 +181,7 @@ def dart_step(
         var bo = I32P(unsafe_from_address=bad_out)
         var bad = _hi(sess[].bad)
         bo[unsafe_offset=0] = bad[unsafe_offset=0]
+        _ = sess^  # the rows above read its lists through their addresses
     else:
         raise Error("x_trees dart_step: built without the host DART round (MOJOLEARN_IDN_DART_DEVICE_OFF)")
 
@@ -187,7 +194,8 @@ def dart_add(
     the chunked leaf sums, the Newton leaf values (to values_out) and the
     score update. m > 0: the leaf sums over the bag rows rows_addr[0 .. m)
     only, chunked over the list positions in list order (the device's
-    `dart_leaf_sum_rows_unit`, the same units in the same order)."""
+    `dart_leaf_sum_rows_unit`; here one pass a chunk for every node,
+    `dart_leaf_sum_chunk_unit`, the same sums in the same order)."""
     comptime if DART_HOST:
         var sess = DART_HOST_SESSIONS.lease(id)
         var n = sess[].n
@@ -216,23 +224,41 @@ def dart_add(
         var row_off = j * n
         var class_off = c * n
         var voff = j * node_cap
-        for i in range(n):
+
+        def _apply(i: Int) {imm d, imm n_nodes, imm colid, imm quesval, imm left, imm x, imm row_off, imm nodes, imm bad}:
             dart_apply_unit(i, d, n_nodes, colid, quesval, left, x, row_off, nodes, bad)
+
+        tasks_over(_apply, n, 64)  # (a walk of some levels a row)
         if m > 0:
             n_chunks = (m + DART_CHUNK - 1) // DART_CHUNK
             var rows = I32P(unsafe_from_address=rows_addr)
-            for e in range(n_nodes * n_chunks):
-                dart_leaf_sum_rows_unit(e, n, m, n_nodes, row_off, class_off, rows, nodes, target, h, part, bad)
+
+            def _bag(q: Int) {imm n, imm m, imm n_nodes, imm row_off, imm class_off, imm rows, imm nodes, imm target,
+                              imm h, imm part, imm bad}:
+                dart_leaf_sum_chunk_unit[True](q, n, m, n_nodes, row_off, class_off, rows, nodes, target, h, part, bad)
+
+            tasks_over(_bag, n_chunks, 8 * DART_CHUNK)
         else:
-            for e in range(n_nodes * n_chunks):
-                dart_leaf_sum_unit(e, n, n_nodes, row_off, class_off, nodes, target, h, part)
-        for e in range(n_nodes):
+
+            def _all(q: Int) {imm n, imm n_nodes, imm row_off, imm class_off, imm left, imm nodes, imm target, imm h,
+                              imm part, imm bad}:
+                dart_leaf_sum_chunk_unit[False](q, n, n, n_nodes, row_off, class_off, left, nodes, target, h, part, bad)
+
+            tasks_over(_all, n_chunks, 8 * DART_CHUNK)
+        for e in range(n_nodes):  # driver-loop: over one tree's nodes
             dart_newton_unit(e, n_nodes, n_chunks, part, Float32(lam), Float32(l1), Float32(mds), voff, values)
-        for e in range(n):
-            dart_add_unit(e, class_off, row_off, voff, Float32(factor), Float32(shrink), nodes, values, dsum, score)
+        var back = Float32(factor)
+        var own = Float32(shrink)
+
+        def _add(e: Int) {imm class_off, imm row_off, imm voff, imm back, imm own, imm nodes, imm values, imm dsum,
+                          imm score}:
+            dart_add_unit(e, class_off, row_off, voff, back, own, nodes, values, dsum, score)
+
+        tasks_over(_add, n, 8)
         var vo = F32P(unsafe_from_address=values_out)
         for e in range(n_nodes):
             vo[unsafe_offset=e] = values[unsafe_offset=voff + e]
+        _ = sess^  # the stages above read its lists through their addresses
     else:
         raise Error("x_trees dart_add: built without the host DART round (MOJOLEARN_IDN_DART_DEVICE_OFF)")
 
@@ -256,7 +282,7 @@ def dart_predict(
 ) raises:
     """The device `dart_predict` on the host column (lane cpu2-l5-trees,
     registered on every host build): the forest concatenated in tree order,
-    then `dart_predict_unit` over e = 0 .. k * n - 1 in ascending order, so
+    then `dart_predict_unit` over e = 0 .. k * n - 1 across the cores, so
     the float64 raw score is the device's word for word (soft binary64, the
     words of main's per-tree host adds under IDENTICAL)."""
     var nt = len(sizes)
@@ -308,8 +334,12 @@ def dart_predict(
     var cwp = cw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var iwp = iw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var bp = _hi(bad)
-    for e in range(k * n):
+
+    def _score(e: Int) {imm n, imm d, imm k, imm nt, imm tp, imm cp, imm qp, imm lp, imm vp, imm cwp, imm iwp, imm x,
+                        imm out, imm bp}:
         dart_predict_unit(e, n, d, k, nt, tp, cp, qp, lp, vp, cwp, iwp, x, out, bp)
+
+    tasks_over(_score, k * n, 128 * (nt // k + 1))  # (a walk and a binary64 product and sum in integers a tree)
     # the lists live past the loop (their pointers were taken above)
     _ = toff^
     _ = colid^

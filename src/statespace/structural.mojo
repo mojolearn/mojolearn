@@ -295,8 +295,10 @@ def _uc_descend[W: Int](
     var fresh = True  # the next direction is the steepest descent
     var it = 0
     var f = UC_FAIL
-    while True:  # the optimizer's iterations (serial by nature)
-        for e in range(2 * k + 1):  # the objective at th, then its central differences
+    while it < maxiter or it == 0:  # the optimizer's iterations (serial by nature)
+        # the objective at the start, then its central differences at th (from the second iteration on the line search
+        # has the objective at th: `ft`, the same words)
+        for e in range(0 if it == 0 else 1, 2 * k + 1):
             _row_set(tr, th, k)
             var j = (e - 1) // 2 if e > 0 else 0
             var forward = e % 2 == 1
@@ -461,6 +463,8 @@ def _uc_descend[W: Int](
             fresh = False
         if ssub(f, ft) <= smul(UC_FLAT, sadd(abs(ft), Float32(1.0))):
             return (it, True)
+        f = ft
+    return (it, False)
 
 
 @always_inline

@@ -43,6 +43,10 @@ comptime CHEM_TPB = 64
 """Threads per block. One thread walks one molecule (tens of atoms, a few hundred word reads), so a small block
 keeps a ragged batch's slow molecules from holding a large block; a cost rule over the work per thread."""
 
+#: The clusters of Butina's reordering form queued behind one read of the points left: a fingerprint set of mostly
+#: single molecules has a cluster a molecule, and a wait each would cost more than the launches it waits for.
+comptime BUTINA_ROUNDS_A_WAIT = 16
+
 #: This binding's process DeviceContext slot (one per tier): the session's context (core/session_queue.mojo).
 comptime _CHEM_DEVCTX_SLOT = CHEM_CTX_SLOT
 
@@ -529,8 +533,8 @@ def _dev_butina_reorder(ctx: DeviceContext, mut d_cnt: DeviceBuffer[DType.int64]
                         mut d_off: DeviceBuffer[DType.int64], mut d_nbr: DeviceBuffer[DType.int32],
                         n: Int, nb: Int, members_addr: Int, starts_addr: Int) raises:
     """RDKit's reordering=True on the device (chem/select.mojo, THE REORDERING SECTION): one cluster per round, the
-    live counts and the arg-max in parallel, the take in one thread; the points left read back per round (the one
-    word the rounds of the plain form read back too); members and starts downloaded once."""
+    live counts and the arg-max in parallel, the take in one thread; the points left read back once per
+    BUTINA_ROUNDS_A_WAIT rounds; members and starts downloaded once."""
     var d_taken = ctx.enqueue_create_buffer[DType.int32](n)
     var d_live = ctx.enqueue_create_buffer[DType.int64](n)
     var d_bv = ctx.enqueue_create_buffer[DType.int64](max(nb, 1))
@@ -543,21 +547,24 @@ def _dev_butina_reorder(ctx: DeviceContext, mut d_cnt: DeviceBuffer[DType.int64]
     var state = List[Int64](length=3, fill=Int64(0))
     state[0] = Int64(n)
     ctx.enqueue_copy(dst_buf=d_state, src_ptr=LP(unsafe_from_address=Int(state.unsafe_ptr())))
-    while state[0] > 0:  # driver-loop: over the clusters (each opens from the live counts of the rest)
-        ctx.enqueue_function[chem_bt_live_kernel](
-            d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_taken.unsafe_ptr(), d_live.unsafe_ptr(),
-            Int64(n), grid_dim=_grid(n), block_dim=CHEM_TPB,
-        )
-        ctx.enqueue_function[chem_bt_pick_part_kernel](
-            d_live.unsafe_ptr(), d_bv.unsafe_ptr(), d_bi.unsafe_ptr(), Int64(n), Int64(nb),
-            grid_dim=_grid(nb), block_dim=CHEM_TPB,
-        )
-        ctx.enqueue_function[chem_bt_pick_top_kernel](d_bv.unsafe_ptr(), d_bi.unsafe_ptr(), Int64(nb),
-                                                      d_pick.unsafe_ptr(), grid_dim=1, block_dim=1)
-        ctx.enqueue_function[chem_bt_take_kernel](
-            d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_taken.unsafe_ptr(), d_pick.unsafe_ptr(),
-            d_state.unsafe_ptr(), d_members.unsafe_ptr(), d_starts.unsafe_ptr(), grid_dim=1, block_dim=1,
-        )
+    while state[0] > 0:  # driver-loop: over the waits, BUTINA_ROUNDS_A_WAIT clusters each
+        # a cluster takes one point at least, so no more than the points left are queued; a round past the last
+        # cluster finds every point taken and writes nothing but the zero it leaves in state[0]
+        for _ in range(min(BUTINA_ROUNDS_A_WAIT, Int(state[0]))):  # driver-loop: over the clusters (each opens from the live counts of the rest)
+            ctx.enqueue_function[chem_bt_live_kernel](
+                d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_taken.unsafe_ptr(), d_live.unsafe_ptr(),
+                Int64(n), grid_dim=_grid(n), block_dim=CHEM_TPB,
+            )
+            ctx.enqueue_function[chem_bt_pick_part_kernel](
+                d_live.unsafe_ptr(), d_bv.unsafe_ptr(), d_bi.unsafe_ptr(), Int64(n), Int64(nb),
+                grid_dim=_grid(nb), block_dim=CHEM_TPB,
+            )
+            ctx.enqueue_function[chem_bt_pick_top_kernel](d_bv.unsafe_ptr(), d_bi.unsafe_ptr(), Int64(nb),
+                                                          d_pick.unsafe_ptr(), grid_dim=1, block_dim=1)
+            ctx.enqueue_function[chem_bt_take_kernel](
+                d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_taken.unsafe_ptr(), d_pick.unsafe_ptr(),
+                d_state.unsafe_ptr(), d_members.unsafe_ptr(), d_starts.unsafe_ptr(), grid_dim=1, block_dim=1,
+            )
         ctx.enqueue_copy(dst_ptr=LP(unsafe_from_address=Int(state.unsafe_ptr())), src_buf=d_state)
         ctx.synchronize()
     ctx.enqueue_function[chem_bt_reorder_end_kernel](d_state.unsafe_ptr(), d_starts.unsafe_ptr(), Int64(n),

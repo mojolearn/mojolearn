@@ -409,6 +409,23 @@ def _ug_get_offsets(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], n: I
     return out^
 
 
+def self_first_knn_device(
+    ctx: DeviceContext, mut idx: DeviceBuffer[DType.uint32], mut dist: DeviceBuffer[DType.float32], n: Int, k: Int
+) raises:
+    """The self-first adapter alone, in place, for a caller that reads the
+    k-NN and no graph (sweep w1163): the first launch of the build below, its
+    one word read and its refusal. Waits."""
+    var err = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(err, UG_NO_ERROR)
+    ctx.enqueue_function[ug_canon_kernel](
+        idx.unsafe_ptr(), dist.unsafe_ptr(), err.unsafe_ptr(), Int32(n), Int32(k),
+        grid_dim=_ug_blocks(n), block_dim=UG_TPB,
+    )
+    if _ug_get_i32(ctx, err, 0, 1)[0] != UG_NO_ERROR:
+        raise Error("duplicate self index in UMAP neighbors")
+    _ = err^
+
+
 def sparse_fuzzy_simplicial_graph_device(
     ctx: DeviceContext,
     mut idx: DeviceBuffer[DType.uint32],

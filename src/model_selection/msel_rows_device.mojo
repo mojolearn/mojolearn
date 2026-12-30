@@ -98,10 +98,8 @@ def device_place_i32(ctx: DeviceContext, table: Int, n_table: Int, codes: Int, n
         d_table.unsafe_ptr(), Int64(n_table), d_codes.unsafe_ptr(), Int64(n), Int64(tables), d_dst.unsafe_ptr(),
         d_status.unsafe_ptr(), grid_dim=_grid(n * tables), block_dim=ROWS_TPB,
     )
-    var bad = _word(ctx, d_status, 0)
-    if bad == 0:
-        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=dst), src_buf=d_dst)
-        ctx.synchronize()
+    ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=dst), src_buf=d_dst)
+    var bad = _word(ctx, d_status, 0)  # (the one wait: the places come down with their status)
     _ = d_table^
     _ = d_codes^
     _ = d_dst^
@@ -305,15 +303,14 @@ def device_self_round(ctx: DeviceContext, proba: Int, rows: Int, place: Int, mar
         Int32(turn), Int64(n), d_marks.unsafe_ptr(), d_iters.unsafe_ptr(), d_total.unsafe_ptr(),
         grid_dim=_grid(m), block_dim=ROWS_TPB,
     )
+    if marks > 0:  # (host columns come down with the count, in the round's one wait)
+        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=marks), src_buf=d_marks)
+        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=iters), src_buf=d_iters)
     var taken = _word(ctx, d_total, 0)
     _ = len(held)
     if taken > 0 and marks < 0:
         fold_x_store_into(ctx, marks, d_marks, n)
         fold_x_store_into(ctx, iters, d_iters, n)
-    elif taken > 0:
-        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=marks), src_buf=d_marks)
-        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=iters), src_buf=d_iters)
-        ctx.synchronize()
     _ = d_proba^
     _ = d_best^
     _ = d_keys^
@@ -378,6 +375,7 @@ def device_f64_column(ctx: DeviceContext, src: Int, dst: Int, bounds: Int, n: In
         var d_high = ctx.enqueue_create_buffer[DType.uint64](n)
         ctx.enqueue_copy(dst_buf=d_high, src_buf=d_low)
         var left = n
+        var levels = List[DeviceBuffer[DType.uint64]]()
         while True:  # driver-loop: over the levels of the fold (at most four)
             var next = (left + ROWS_FOLD - 1) // ROWS_FOLD
             var d_new_low = ctx.enqueue_create_buffer[DType.uint64](next)
@@ -388,9 +386,8 @@ def device_f64_column(ctx: DeviceContext, src: Int, dst: Int, bounds: Int, n: In
             )
             swap(d_low, d_new_low)
             swap(d_high, d_new_high)
-            ctx.synchronize()  # (the level read is freed here, after its launch)
-            _ = d_new_low^
-            _ = d_new_high^
+            levels.append(d_new_low^)  # (the level read: kept to the one wait below)
+            levels.append(d_new_high^)
             left = next
             if left == 1:
                 break
@@ -403,7 +400,9 @@ def device_f64_column(ctx: DeviceContext, src: Int, dst: Int, bounds: Int, n: In
         into.unsafe_store(1, self_key_word(h.unsafe_ptr()[unsafe_offset=1]))
         _ = h^
         _ = d_high^
-    ctx.synchronize()
+        _ = levels^
+    else:
+        ctx.synchronize()
     _ = d_src^
     _ = d_dst^
     _ = d_low^
@@ -440,10 +439,8 @@ def device_place_w64(ctx: DeviceContext, table: Int, n_table: Int, codes: Int, n
         d_table.unsafe_ptr(), Int64(n_table), d_codes.unsafe_ptr(), Int64(n), d_dst.unsafe_ptr(), d_status.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=ROWS_TPB,
     )
-    var bad = _word(ctx, d_status, 0)
-    if bad == 0:
-        ctx.enqueue_copy(dst_ptr=_U64(unsafe_from_address=dst), src_buf=d_dst)
-        ctx.synchronize()
+    ctx.enqueue_copy(dst_ptr=_U64(unsafe_from_address=dst), src_buf=d_dst)
+    var bad = _word(ctx, d_status, 0)  # (the one wait, as `device_place_i32`'s)
     _ = d_table^
     _ = d_codes^
     _ = d_dst^

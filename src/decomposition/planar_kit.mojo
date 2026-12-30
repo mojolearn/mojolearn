@@ -346,12 +346,21 @@ def mx_stack_most(side: Int) -> Int:
     return max((F32_INDEX_MAX - 1) // (2 * side), 1)
 
 
+def mx_put(mut kit: LinKit, m: Int, at: Int, there: Bool) raises:
+    """The kit matrix m as the words at address `at` (there: device memory): one copy."""
+    if there:
+        kit.land(m, at)
+    else:
+        unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=at), src=kit.ptr(m), count=kit.n(m))
+
+
 struct StackOut(Movable):
-    """The float32 words of a stack's answers, which a run writes (`put`). A field of the call (`name`): device memory when the
-    call was lent an array, else the field's own host bytes, which `end` hands over. Or words for the run's next step: device
-    memory in a GPU library, else host words, alive as long as this value."""
+    """The float32 words of a stack's answers, which a run writes (`put`). A field of the call (`name`; `pairs`: a complex64
+    one): device memory when the call was lent an array, else the field's own host bytes, which `end` hands over. Or words for
+    the run's next step: device memory in a GPU library, else host words, alive as long as this value."""
     var at: Int
     var there: Bool
+    var pairs: Bool  # a complex64 field: its words are (re, im) pairs, two a number
     var name: String
     var shape: List[Int]
     var data: List[UInt8]
@@ -360,6 +369,7 @@ struct StackOut(Movable):
     def __init__(out self, count: Int) raises:
         """`count` words for the run's next step."""
         self.at = 0
+        self.pairs = False
         self.name = String("")
         self.shape = List[Int]()
         self.data = List[UInt8]()
@@ -371,8 +381,9 @@ struct StackOut(Movable):
         else:
             self.at = self.rooms.room(count)
 
-    def __init__(out self, a: MxIntPtr, var name: String, shape: List[Int]) raises:
-        var count = 1
+    def __init__(out self, a: MxIntPtr, var name: String, shape: List[Int], pairs: Bool = False) raises:
+        self.pairs = pairs
+        var count = 2 if pairs else 1
         for k in range(len(shape)):  # small-loop(the field's axes)
             count *= shape[k]
         self.at = 0
@@ -382,7 +393,11 @@ struct StackOut(Movable):
         self.data = List[UInt8]()
         if self.there:
             self.name = String("")
-            self.at = _lent_call(a)[].make(_mx_results(a)[], name^, shape)
+            if pairs:
+                comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                    self.at = _lent_call(a)[].made.make(name^, FN_C64, shape, 4 * count, len(_mx_results(a)[]))
+            else:
+                self.at = _lent_call(a)[].make(_mx_results(a)[], name^, shape)
         else:
             self.name = name^
             self.data = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
@@ -390,10 +405,7 @@ struct StackOut(Movable):
 
     def put(self, mut kit: LinKit, m: Int, offset: Int) raises:
         """The kit matrix m as the field's words from `offset` on: one copy."""
-        if self.there:
-            kit.land(m, self.at + 4 * offset)
-        else:
-            unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=self.at).unsafe_offset(offset), src=kit.ptr(m), count=kit.n(m))
+        mx_put(kit, m, self.at + 4 * offset, self.there)
 
     def end(mut self, a: MxIntPtr) raises:
         """The field, once every word is written. (One on the device is the call's from the start.)"""
@@ -401,7 +413,7 @@ struct StackOut(Movable):
             return
         var data = List[UInt8]()
         swap(data, self.data)
-        _mx_results(a)[].append(result_shaped(self.name.copy(), FN_F32, self.shape, data^))
+        _mx_results(a)[].append(result_shaped(self.name.copy(), FN_C64 if self.pairs else FN_F32, self.shape, data^))
 
     def keep(self):
         """Named after the last read of the words."""

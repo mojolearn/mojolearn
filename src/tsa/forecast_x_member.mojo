@@ -653,10 +653,11 @@ def _garch_table_windows(w: List[Float64], mut made: GarchMeanRun):
         made.hi.insert(at, hi)
 
 
-def _garch_mean(w: List[Float64], n: Int) raises -> GarchMeanRun:
+def _garch_mean(w: List[Float64], n: Int, admitting: Bool = False) raises -> GarchMeanRun:
     """The general form of the state's settings over series of n observations: the power, hold_back (at least the
     longest lag, as arch raises it), the windows of the lags (an 'ar' lag l is the observation l steps back, a 'har' one
-    the mean of the l last observations; both ascending, as arch orders them) and x, a row an observation."""
+    the mean of the l last observations; both ascending, as arch orders them) and x, a row an observation. `admitting`:
+    a fit or a loaded state, which reads x for a value that is not finite; the state's later calls read the same words."""
     var made = GarchMeanRun()
     made.power = Float32(w[6])
     var kind = Int(w[4])
@@ -699,7 +700,7 @@ def _garch_mean(w: List[Float64], n: Int) raises -> GarchMeanRun:
                 + String(rows) + " rows for " + String(n) + " observations")
         var tail = Int(w[9]) + Int(w[14]) if listed else 0  # the lags and their extents
         made.x = member_words_take_f32(Int(w.unsafe_ptr()), _GARCH_WORDS + tail, n * made.kx)
-        if not host_all_finite_f32(_F32P(unsafe_from_address=_at(made.x)), n * made.kx):
+        if admitting and not host_all_finite_f32(_F32P(unsafe_from_address=_at(made.x)), n * made.kx):
             raise Error("ValueError: GARCH: x holds a non-finite value")
     made.general = made.hold > 0 or made.regressors() > 0 or made.power != Float32(2.0)
     return made^
@@ -782,19 +783,19 @@ def _there_home(slot: _SlotP, block: Int) raises:
 
 
 def _garch_run(slot: _SlotP, call: _CallP, y: Int, var own: List[ArcPointer[MemberLeft]], batch: Int, n: Int,
-               horizon: Int) raises:
+               horizon: Int, mut mean: GarchMeanRun) raises:
     """The door's `_garch_fit` after its checks (`fit` made them on the caller's y; a refit reads the stored series,
     which passed them at its fit: the same verdict, so not scanned again): the fit and forecast at `horizon` (at
     least 1: the callers check it) and the published attributes, replaced only once the kernel returned (a refused
     or failed run keeps the previous fit, as the door's staged commit does). `y` is series-major batch x n float32, in
-    host words, or in the slot `own` holds (lane w1180): the volatility and the forecast are then left in slots too."""
+    host words, or in the slot `own` holds (lane w1180): the volatility and the forecast are then left in slots too.
+    `mean` is the settings' form the caller read (`_garch_mean`)."""
     var h = horizon
     ref w = slot[].words
     var p = Int(w[1])
     var o = Int(w[2])
     var q = Int(w[3])
     var dist = Int(w[5])
-    var mean = _garch_mean(w, n)
     if n - mean.hold < 10:
         raise Error("ValueError: GARCH.fit: each series needs at least 10 observations after the first "
             + String(mean.hold) + ", which lags or hold_back leaves out")
@@ -871,6 +872,7 @@ def _garch_fit(slot: _SlotP, call: _CallP) raises:
     var kept = List[Float32](length=0 if there else count, fill=0.0)
     var own = List[ArcPointer[MemberLeft]]()
     var scales = List[Float32](length=batch, fill=Float32(1.0))
+    var mean = _garch_mean(slot[].words, n, True)
     var rescaled = slot[].words[15] != 0.0
     if there and rescaled:
         own.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, batch, n))))
@@ -879,13 +881,12 @@ def _garch_fit(slot: _SlotP, call: _CallP) raises:
     var y = member_x_word(own[0][].slot.view()) if there else _at(kept)
     if rescaled:
         # arch's rescale=True: the model is estimated on, and answers for, the scaled series
-        var mean = _garch_mean(slot[].words, n)
         forecast_run_garch_scale(call[].route.entry, call[].y.data, _at(mean.x), _at(scales), y, batch, n,
                                  slot[].words[4] != 0.0, mean)
         _ = len(mean.x)  # read through its address above
     elif not there:
         _copy(call[].y.data, y, count)
-    _garch_run(slot, call, y, own^, batch, n, horizon)
+    _garch_run(slot, call, y, own^, batch, n, horizon, mean)
     slot[].b2 = scales^
     slot[].series = kept^
 
@@ -967,7 +968,7 @@ def _garch_forecast(slot: _SlotP, call: _CallP) raises:
         var own = List[ArcPointer[MemberLeft]]()
         if len(slot[].there) > 0:
             own.append(slot[].there[0].copy())
-        _garch_run(slot, call, _kept_at(slot, 0), own^, slot[].batch, slot[].n, h)
+        _garch_run(slot, call, _kept_at(slot, 0), own^, slot[].batch, slot[].n, h, mean)
     var width = min(h, slot[].width)
     _dst(call, slot[].batch, width, "GARCH.forecast")
     if answered:
@@ -2186,7 +2187,7 @@ def _result_restore(slot: _SlotP, batch: Int, n: Int) raises:
     var width = 0
     if whole and kind == FX_KIND_GARCH:
         # the orders and the density the fit ran with are the settings the state was made with
-        var params = forecast_run_garch_width(Int(w[1]), Int(w[2]), Int(w[3]), Int(w[5]), _garch_mean(w, n).regressors())
+        var params = forecast_run_garch_width(Int(w[1]), Int(w[2]), Int(w[3]), Int(w[5]), _garch_mean(w, n, True).regressors())
         width = len(slot[].b4) // batch
         whole = (s[3] == w[1] and s[4] == w[2] and s[5] == w[3] and s[6] == w[5]
                  and len(slot[].b1) == batch * params and len(slot[].b2) == batch and len(slot[].b3) == batch * n

@@ -57,11 +57,9 @@ def msel_record_sides(record: MemberSchemaRecord) -> MselSides:
     var test_at = 0
     for f in range(len(record.fold_test_ends)):  # small-loop(the given folds)
         var tr = List[Int64](capacity=record.fold_train_ends[f] - train_at)
-        for i in range(train_at, record.fold_train_ends[f]):  # driver-loop: over one fold's train rows
-            tr.append(record.fold_train[i])
+        tr.extend(Span(record.fold_train)[train_at : record.fold_train_ends[f]])
         var te = List[Int64](capacity=record.fold_test_ends[f] - test_at)
-        for i in range(test_at, record.fold_test_ends[f]):  # driver-loop: over one fold's test rows
-            te.append(record.fold_test[i])
+        te.extend(Span(record.fold_test)[test_at : record.fold_test_ends[f]])
         train_at = record.fold_train_ends[f]
         test_at = record.fold_test_ends[f]
         sides.train.append(tr^)

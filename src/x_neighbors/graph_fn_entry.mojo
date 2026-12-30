@@ -1430,17 +1430,17 @@ def _knn_graph(a: _IP, q: _IP) raises:
     var stay = GraphLent()
     var keeps_near = near == 0
     var keeps_ids = ids == 0
-    var own_near = List[Float32]()
-    var own_ids = List[Int32]()
+    var own_near = List[UInt8]()  # a host answer is written where the RESULT keeps it: no copy
+    var own_ids = List[UInt8]()
     if keeps_near and x < 0:
         near = stay.place(MEMBER_F32, cells)
     elif keeps_near:
-        own_near = List[Float32](unsafe_uninit_length=max(cells, 1))
+        own_near = _bytes(cells, 4)
         near = Int(own_near.unsafe_ptr())
     if keeps_ids and x < 0:
         ids = stay.place(MEMBER_I32, cells)
     elif keeps_ids:
-        own_ids = List[Int32](unsafe_uninit_length=max(cells, 1))
+        own_ids = _bytes(cells, 4)
         ids = Int(own_ids.unsafe_ptr())
     var addresses: List[Int] = [x, near, ids]
     var words: List[Int] = [n, d, k, q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], random_state, 1 if q[unsafe_offset=8] == 1 else 0]
@@ -1451,13 +1451,15 @@ def _knn_graph(a: _IP, q: _IP) raises:
         stay.publish(0, cells)
         _put(a, stay.field(0, String("distances"), [n, k]))
     elif keeps_near:
-        _keep_f32(a, String("distances"), near, n, k)
+        var made = List[UInt8]()
+        swap(made, own_near)
+        _keep(a, String("distances"), MEMBER_F32, 2, n, k, made^)
     if keeps_ids and x < 0:
         _put(a, stay.field(1 if keeps_near else 0, String("indices"), [n, k]))
     elif keeps_ids:
-        _keep(a, String("indices"), MEMBER_I32, 2, n, k, _copied(ids, cells, 4))
-    _ = len(own_near)  # read through their addresses above
-    _ = len(own_ids)
+        var made = List[UInt8]()
+        swap(made, own_ids)
+        _keep(a, String("indices"), MEMBER_I32, 2, n, k, made^)
 
 
 # ---- 14 neighbors_graph (ints 0 X's dtype, 1 n, 2 d, 3 n_neighbors, 4 method, 5 n_lists, 6 n_probes, 7
