@@ -936,23 +936,14 @@ def _fold_device(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     `ridge_fit_resident_host`), LF_PREP + LF_RIDGE (the prepared X a device
     slot, glm/impl/ols_prep_device.mojo; `ridge_fit_host` reads it), the
     one- and several-target predictions (core/p3_linear_impl.mojo). The
-    LinearRegression fits: `_fold_device_ols`. The host take of X is gone:
+    LinearRegression reads the fold slot through the same prediction entry
+    and in every fit route (lane vdf-scope-linear3: weighted,
+    fit_intercept=False, the resident OLS, LF_OLS, the one-entry and the
+    uncentered TSQR; lane vdf-scope-linear4: LF_PREP's prepared X stays a
+    device slot, core/linear_ols_run.mojo). The host take of X is gone:
     no route is left that reads host X."""
     if call[].x.cols < 1:
         return False
-    if not slot[].ridge:
-        return _fold_device_ols(slot, call, operation)
-    return _route_slot_x(call)
-
-
-def _fold_device_ols(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
-                     call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) -> Bool:
-    """LinearRegression (lane vdf-scope-linear2): the prediction and the
-    score read the fold slot through the same prediction entry as Ridge;
-    every fit route reads it too (lane vdf-scope-linear3: weighted,
-    fit_intercept=False, the resident OLS, LF_OLS, the one-entry and the
-    uncentered TSQR; lane vdf-scope-linear4: LF_PREP's prepared X stays a
-    device slot, core/linear_ols_run.mojo)."""
     return _route_slot_x(call)
 
 
