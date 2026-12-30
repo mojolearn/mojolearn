@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 488257085073508702LL;
+inline constexpr std::int64_t schema_hash = 581208514108897680LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -14818,7 +14818,7 @@ public:
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
-    Outputs inspect(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "inspect"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Outputs: - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, inputs, integers and floats) and outputs (the value each output reads). inspect: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
+    Outputs inspect(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "inspect"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Outputs: - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs, integers and floats) and outputs (the value each output reads). inspect: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
     /// Run the program as `run` does and return its outputs together with a profile of the run: the time and work of each operation and the executor's counters.
     /// Arrays:
     /// - arrays: The program's inputs as host arrays, one per program input, in order.
@@ -15059,7 +15059,7 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
-    Outputs inspect(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "inspect"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Outputs: - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, inputs, integers and floats) and outputs (the value each output reads). inspect: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
+    Outputs inspect(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "inspect"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Outputs: - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs, integers and floats) and outputs (the value each output reads). inspect: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
     /// Run the program as `run` does and return its outputs together with a profile of the run: the time and work of each operation and the executor's counters.
     /// Arrays:
     /// - arrays: The program's inputs as host arrays, one per program input, in order.
