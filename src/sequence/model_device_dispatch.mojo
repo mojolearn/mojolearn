@@ -82,6 +82,12 @@ def _model_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                     # a fit's rows (sequential_member.mojo `_fit_from`): `upload_cast` copies them on the executor
                     request.sources[0].addr = x_there
                     request.sources[0].there = True
+            if len(request.sources) > 1 and request.sources[1].addr < 0:
+                # and its targets, or its labels, beside them: cast, or encoded, where they lie
+                if not request.sources[0].there or request.sources[1].itemsize != 4 or not request.sources[1].is_c_order():
+                    raise Error("native model: a device-store y is read beside a fit's device-store X")
+                request.sources[1].addr = seq_member_store_ptr(-request.sources[1].addr - 1, request.sources[1].count())
+                request.sources[1].there = True
             if len(request.plan_devices) > 0:
                 # lane dist-train: Sequential.fit(devices=), one executor a named device (one test a request)
                 value = model_plan_device_execute(op, request)
