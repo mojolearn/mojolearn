@@ -261,12 +261,15 @@ def package_version() -> String:
 # ---- THE SCHEMA HASH, READ AT RUN TIME (2026-12-15) ------------------------------------------------------------------
 #
 # WHY. The schema hash was the comptime word of core/member_schema_hash.mojo (generated from core/schema/*.json) in
-# the closure of every unit reaching the state blob (core/member_meta_archive.mojo), the column forward
-# (core/column_forward.mojo), the runtime report (core/runtime_fn_entry.mojo) or the language-model capture
-# (transformer/verify_lm_capture.mojo): one estimator's or one function's schema mark rebuilt every such unit (CPU check
-# cpc1-0029 rebuilt 10 of 26 units, part of them for this word alone). Those readers now call `schema_hash()`, which
-# answers THIS image's front's `mojolearn_core_schema_hash` (the C root's word, core/member_schema_table.mojo SCHEMA_HASH: the
-# same generated number the old constant held, so every saved blob, refusal, report and capture digest is unchanged).
+# the closure of every unit reaching one of its readers: one estimator's or one function's schema mark rebuilt every such
+# unit (CPU check cpc1-0029 rebuilt 10 of 26 units, part of them for this word alone). Its readers call `schema_hash()`,
+# which answers THIS image's front's `mojolearn_core_schema_hash` (the C root's word, core/member_schema_hash.mojo).
+#
+# WHO MAY READ IT: the column forward's refusal of another build's library (core/column_forward.mojo), the runtime report
+# (core/runtime_fn_entry.mojo) and the verify's own refusal (core/core_verify.mojo), and no other module: no bytes a caller
+# keeps and no digest hold it. A saved state and a capture hold the words of their own classes
+# (core/saved_class_words.mojo). tools/ops/capi_split.py KEY_SCHEMA_MODULE checks these three on every tree it keys: a
+# fourth reader makes every verify test run again at every schema edit.
 #
 # PER IMAGE, NOT PER PROCESS: a GPU library and the CPU library may run in one process (core/column_forward.mojo), and
 # the column forward refuses another library whose schema is not this one's. So the answer is this image's own front
@@ -278,18 +281,16 @@ def package_version() -> String:
 # units, and a program cannot be opened as a library, so it and its units cannot ask that front. On a device column
 # the run directory also links the CPU column's front (libmojolearn_core<ext>, built from the same checkout and judged
 # by the checks' library keys), and the program and its units take that front's word: the word a GPU library of the
-# build answers, so a blob the program writes still loads in the CPU library and the column forward still compares
-# words. On the CPU column (no other front) and in a program with no Mojolearn name (a whole-core check) every image
-# of the program reads SCHEMA_HASH_UNKNOWN: its blobs round-trip, and no other library is beside it to forward to.
+# build answers, so the column forward still compares words. On the CPU column (no other front) and in a program with no
+# Mojolearn name (a whole-core check) every image of the program reads SCHEMA_HASH_UNKNOWN: no other library is beside it
+# to forward to.
 #
 # COST. A read is one slot lookup, one uncontended lock and a scan of the few images that asked (a front and its
-# units); the first read of an image opens its front once. Read where the old code used the word: a state blob's save
-# and load (once per pickle, once per nested estimator of another library), a column library's opening (once per
-# process per target), the runtime report and a capture's source digest. None of them is per row, per element, per
-# batch or per step of a fit, predict, transform or forward.
+# units); the first read of an image opens its front once. Read at a column library's opening (once per process per
+# target), at a verify run's start and by the runtime report. None of them is per row, per element, per batch or per step
+# of a fit, predict, transform or forward.
 
-#: What an image no Mojolearn front answers for reads (a CPU-column or whole-core check program, above): no library's
-#: word, so its own blobs round-trip and every library refuses them.
+#: What an image no Mojolearn front answers for reads (a CPU-column or whole-core check program, above): no library's word.
 comptime SCHEMA_HASH_UNKNOWN: Int = 0
 comptime _C0 = def() thin abi("C") -> Int
 

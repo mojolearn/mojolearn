@@ -281,6 +281,13 @@ LATEST = Path("docs") / "tests" / "latest"
 DEVICE_COLUMNS = tuple(release_targets.release_columns())
 #: the files of the C runner, whose verify lanes the `verify cpu/<unit>` rows are
 C_RUNNER = CT.ADAPTER_PATHS["c"]
+#: lane w1113: THE CASE DATA of that directory, which a verify row does not read. The replay's cases (their JSON sources,
+#: conformance.cases made from them) are the `adapter c` row's: the runner loads the case file at its start, for every part,
+#: and its verify parts (src/capi/tests/smoke_verify.h) judge what the library answers and read no case
+#: (tools/tests/test_verdict_table.py holds them to it). An edit of any family's schema rewrites conformance.cases, so with it
+#: in every verify row's key each such edit ran all of them. The stand-in library and the one-time cross-language programs
+#: are other programs'. A new kind of file there is in the key until it is named here
+C_CASE_DATA = re.compile(r"src/capi/tests/(?:conformance\.cases|[^/]+\.json|stand_in/.*|cross_language/.*)")
 #: the toolchain pin the adapters' test environments come from
 TOOLCHAIN = ("pixi.toml", "pixi.lock")
 #: what RUNS the adapter suites (their scheduler and the toolchain installs), in no adapter key (lane w32-tools-audit:
@@ -1032,8 +1039,9 @@ def units_build_key(build: dict) -> str:
 
 
 def runner_blobs(blobs: dict) -> dict:
-    """{path: blob} of the C runner's files in BLOBS (C_RUNNER): read once by compute_keys for every unit's row."""
-    return {p: b for p, b in blobs.items() if CT._under(p, C_RUNNER)}
+    """{path: blob} of the C runner's files in BLOBS that a verify row reads (C_RUNNER less C_CASE_DATA): read once by
+    compute_keys for every unit's row."""
+    return {p: b for p, b in blobs.items() if CT._under(p, C_RUNNER) and not C_CASE_DATA.fullmatch(p)}
 
 
 def verify_key(blobs: dict, unit_key: str, reached: dict | None = None, runner: dict | None = None) -> str:
@@ -1204,7 +1212,7 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
                  adapters=CT.ADAPTERS, units: dict | None = None, environ=None,
                  build: dict | None = None, check_tree: Path | None = None,
                  reach: dict | None = None, tier: str = "release",
-                 specs: dict | None = None) -> list[tuple[str, str, str, str]]:
+                 specs: dict | None = None, product: dict | None = None) -> list[tuple[str, str, str, str]]:
     """[(kind, name, key, note)] of every row at SHA: each named native check (NO_KEY when its key cannot be computed:
     a checkout without a compiler, or a fault named in the environment), each adapter, and for the `release` TIER each
     unit's verify, for any other tier the one `verify-smoke cpu` row (module note VERIFICATION IS RECORDED ONCE, AT THE
@@ -1212,8 +1220,9 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
     a tree-hash fallback (an import the walker could not resolve) or why a key is missing. BUILD: the library build
     keys (library_build_key); without them the library is keyed by the verify keys (library_key). CHECK_TREE: the check
     tree a unit-front check's source is read in (native_testsuite_cache.check_fields). REACH: {unit: the units its
-    lanes reach} (check_tiers.unit_reach), whose PRODUCT keys join that unit's verify key (lane w591: the library build
-    keys of BUILD when known, else the units' verify keys; never another unit's verify part, so a test added to a
+    lanes reach} (check_tiers.unit_reach), whose PRODUCT keys join that unit's verify key (PRODUCT, capi_split.verify_keys
+    "product_key", as every caller with the verify keys at hand gives it; without it the library build keys of BUILD when
+    known, else the units' verify keys; never another unit's verify part, so a test added to a
     reached unit moves no other unit's row). SPECS: when a dict, filled
     with {(kind, name): the row's built-bytes cell} (bytes_spec; CARRIED BY BUILT BYTES) for every row that runs in the
     built library and has a key."""
@@ -1250,9 +1259,13 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
     reach = reach or {}
 
     def reached(u):
-        # lane w591: a reached unit's PRODUCT key (its library build key), never its verify key, which holds its own
-        # verify part (its table, references, index slice): the rows of the units reaching it move with its code only
-        return {v: (build.get(v, units[v]) if build else units[v]) for v in reach.get(u, ()) if v in units}
+        # lane w591: a reached unit's PRODUCT key, never its verify key, which holds its own
+        # verify part (its table, references, index slice): the rows of the units reaching it move with its code only.
+        # Lane w1113: and not its library build key, which holds the words that change no answer (capi_split.py
+        # KEY_SCHEMA_MODULE, KEY_SEAL_MODULE): every unit reaches the evidence unit, whose library compiles both, so any
+        # family's schema edit moved every row by its build key
+        known = product or build or units
+        return {v: known.get(v, units[v]) for v in reach.get(u, ()) if v in units}
 
     def unit_libraries(u):
         # the libraries unit U's lanes run in: the front (it runs every lane), U's own and every unit U reaches; the
@@ -3426,7 +3439,8 @@ def cmd_keys(a) -> int:
         tree = check_overlay.stage_tree(Path(tmp) / "tree")
         specs: dict = {}
         rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
-                            check_tree=tree, reach=reach, tier=a.tier, specs=specs)
+                            check_tree=tree, reach=reach, tier=a.tier, specs=specs,
+                            product={u: v["product_key"] for u, v in facts.items()})
     write_keys(Path(a.out), a.sha, a.tier, rows, specs=specs)
     # CARRIED BY WHAT IT OPENED: the libraries' own keys beside the rows'; without build keys none, so none is carried so
     libraries_file(a.out).unlink(missing_ok=True)

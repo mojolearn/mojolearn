@@ -1604,7 +1604,8 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raise
             if call[].y_given.rows * call[].y_given.cols != classes or not call[].y_given.dense_host(MEMBER_F32):
                 raise Error("TypeError: a " + _name(slot) + " member reads its outlier_label's class as one float32 word a "
                     + "class")
-            var table = StepWords[DType.float32](call[].y_given.data)
+            var table = StepWords[DType.float32](
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].y_given.data))  # (host code)
             var code = -1
             for c in range(classes):  # small-loop(the classes)
                 if table.load(c) == Float32(DUMMY_CONSTANT_WEIGHT):

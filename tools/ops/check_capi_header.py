@@ -30,7 +30,7 @@ template capi/mojolearn_core.h.in holds `@mojo` in its place, so a constant is t
 reads the generated header and compares, and pins the contract numbers below.)
     MOJOLEARN_QUERY_MASK / _X_STEPS_SHIFT == CAPI_QUERY_MASK / CAPI_X_STEPS_SHIFT capi/capi_abi.mojo (ABI 8: the
                            caller's fields of a fit's / call's flags)
-    MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == SCHEMA_HASH core/member_schema_table.mojo
+    MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == SCHEMA_HASH core/member_schema_hash.mojo
     ABI 9 (lane P3-W1): MOJOLEARN_HANDLE_<N> == SCHEMA_HANDLE_<N>; MOJOLEARN_DTYPE_TEXT == SCHEMA_DTYPE_TEXT
                            core/member_schema_types.mojo; MOJOLEARN_FUNCTION_<N> == FUNCTION_<N> and
                            MOJOLEARN_OUTPUT_KIND_<N> == FUNCTION_OUTPUT_<N> core/function_call.mojo;
@@ -554,12 +554,12 @@ def main():
     try:
         with open(os.path.join(root, "capi/mojolearn_estimators.h"), encoding="utf-8") as f:
             est_header = f.read()
-        with open(os.path.join(root, "core/member_schema_table.mojo"), encoding="utf-8") as f:
+        with open(os.path.join(root, "core/member_schema_hash.mojo"), encoding="utf-8") as f:
             table = f.read()
         h = re.search(r"^#define MOJOLEARN_SCHEMA_HASH (\d+)LL$", est_header, re.M)
         t = re.search(r"^comptime SCHEMA_HASH = (\d+)$", table, re.M)
         if not h or not t or h.group(1) != t.group(1):
-            problems.append("capi/mojolearn_estimators.h MOJOLEARN_SCHEMA_HASH and core/member_schema_table.mojo "
+            problems.append("capi/mojolearn_estimators.h MOJOLEARN_SCHEMA_HASH and core/member_schema_hash.mojo "
                             "SCHEMA_HASH differ or are missing: run python3 tools/ops/gen_member_schema.py")
     except OSError as e:
         problems.append("cannot read a generated schema file: %s" % e)

@@ -2481,6 +2481,60 @@ def test_internal_estimators_are_the_complement_of_the_public_ones():
         gen.internal_estimators([{"name": "_D", "internal": True}])
 
 
+def test_a_class_word_moves_with_its_own_class_alone():
+    # lane w1113: what a saved state is held to (core/saved_class_words.mojo). Every class has a word of its own, written
+    # in its row; an edit of one class moves that word and no other, so a state of any other class still loads
+    estimators, _digest = gen.load()
+    before = {e["name"]: e["_schema_word"] for e in estimators}
+    assert len(before) == len(set(before.values())) == len(estimators) and all(0 < w < 1 << 60 for w in before.values())
+    assert "_IterableCV" in before  # (an internal class has one too: a search saved with explicit folds holds it)
+    by_name = {e["name"]: e for e in estimators}
+    ridge = by_name["Ridge"]
+
+    def moved():
+        gen.give_class_words(estimators)
+        return [e["name"] for e in estimators if e["_schema_word"] != before[e["name"]]]
+    assert moved() == []
+    alpha = next(p for p in ridge["params"] if p["name"] == "alpha")
+    coef = next(a for a in ridge["attributes"] if a["name"] == "coef_")
+    # audit w1113a: what a saved state does not depend on. A sentence of the documentation refused every state of the class
+    # its users had saved
+    ridge["doc"] += " One more sentence."
+    alpha["doc"] = str(alpha.get("doc")) + " One more sentence."
+    coef["doc"] = coef["note"] = "Another sentence."
+    alpha["kind_texts"] = [t and t + " (said otherwise)" for t in alpha["kind_texts"]]
+    ridge["methods"][0]["doc"] = "Another sentence."
+    ridge["conformance_verify"] = {"note": "another test"}
+    ridge["params"].reverse()
+    assert moved() == []
+    ridge["params"].reverse()
+    # and what it does: a default, the kinds a value may have, a parameter, a stored attribute's form. No other class's word
+    # moves (one family's edit writes no other family's rows): a class whose None stands for Ridge names Ridge in what it
+    # saves (core/member_meta_archive.mojo `_hold_named`), one step, so a class that is stood for stands for none itself
+    stood_for = {p["default_estimator"]["name"] for e in estimators for p in e["params"] if p.get("default_estimator")}
+    assert "Ridge" in stood_for and not any(p.get("default_estimator") for name in stood_for for p in by_name[name]["params"])
+
+    def with_edit(owner, key, value):
+        had = dict(owner)
+        owner[key] = value
+        names = sorted(moved())
+        owner.clear()
+        owner.update(had)
+        return names
+    for owner, key, value in ((alpha, "default", 2.0), (alpha, "type", "ignored"),
+                              (alpha, "kind_texts", ["TypeError: no"] * 5), (coef, "dtype", "F64" if coef.get("dtype") != "F64" else "F32"),
+                              (ridge, "words", ridge["words"] + 1), (ridge, "params", ridge["params"][1:]),
+                              (ridge, "attributes", ridge["attributes"][1:])):
+        assert with_edit(owner, key, value) == ["Ridge"], key
+    assert moved() == []
+    alpha["default"] = 2.0
+    assert moved() == ["Ridge"]
+    finishes, hooks = gen.finish_refs(estimators), gen.hook_refs(estimators)
+    at = estimators.index(ridge)
+    lines = gen.estimator_lines(at, ridge, gen.Texts(), hooks, finishes)
+    assert lines.count("    e.schema_word = %d" % ridge["_schema_word"]) == 1
+
+
 def test_the_repository_internal_estimator_is_counted_by_no_public_set():
     # the manifest, the C estimators header (MOJOLEARN_ESTIMATOR_COUNT) and the C enumeration (mojolearn_estimator_count
     # / _name: SCHEMA_PUBLIC_ESTIMATOR_COUNT, schema_public_index) describe ONE set, the public classes; the table keeps
@@ -2498,7 +2552,7 @@ def test_the_repository_internal_estimator_is_counted_by_no_public_set():
     header = gen.c_text(estimators, digest)
     assert "#define MOJOLEARN_ESTIMATOR_COUNT %d\n" % len(public) in header
     assert not any(name in header for name in core_made)
-    table = gen.mojo_text(estimators, digest)
+    table = gen.mojo_text(estimators)
     assert "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(estimators) in table
     assert "comptime SCHEMA_PUBLIC_ESTIMATOR_COUNT = %d\n" % len(public) in table
     at = [i for i, e in enumerate(estimators) if e.get("internal") is None]

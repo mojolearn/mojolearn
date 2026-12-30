@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1042813620184967484
+const schemaHash int64 = 757349698850257189
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -52297,8 +52297,9 @@ var programSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, q
 // Save: Save the program to `path`, with a verify file beside it when `verify=True`, for
 // `Session.load_program`. The file carries every estimator and Program the program calls, as it is
 // now: fitting or changing the original afterwards does not change the saved program. A file that
-// carries any loads only with the Mojolearn release that wrote it; save the program again after an
-// upgrade. A path a call is given for something else than a saved Program of an objective or a user
+// carries any loads with the Mojolearn release that wrote it and with one that describes those
+// classes the same way; any other release refuses it by the class's name, so save the program again
+// there. A path a call is given for something else than a saved Program of an objective or a user
 // model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read
 // where the loaded program runs.
 //
@@ -52608,8 +52609,9 @@ var importedProgramSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutp
 // Save: Save the program to `path`, with a verify file beside it when `verify=True`, for
 // `Session.load_program`. The file carries every estimator and Program the program calls, as it is
 // now: fitting or changing the original afterwards does not change the saved program. A file that
-// carries any loads only with the Mojolearn release that wrote it; save the program again after an
-// upgrade. A path a call is given for something else than a saved Program of an objective or a user
+// carries any loads with the Mojolearn release that wrote it and with one that describes those
+// classes the same way; any other release refuses it by the class's name, so save the program again
+// there. A path a call is given for something else than a saved Program of an objective or a user
 // model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read
 // where the loaded program runs.
 //

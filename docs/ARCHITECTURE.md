@@ -133,6 +133,7 @@ The example edits, each with the outcome the keys should show:
 | Example edit | Outcome |
 |---|---|
 | Change Ridge's arithmetic | No unrelated family rebuilt |
+| Add a parameter to Ridge | Only the groups that name or run Ridge's family invalidated |
 | Add a statistical distribution | No neural unit rebuilt |
 | Change an FFT derivative rule | No unrelated forward implementation rebuilt |
 | Add a verify test | No product library rebuilt |

@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1042813620184967484;
+pub const SCHEMA_HASH: i64 = 757349698850257189;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -22826,7 +22826,7 @@ impl Program {
         self.inner.call_admit(M_PROGRAM__SAVE_TRAINING.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
     }
 
-    /// Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. The file carries every estimator and Program the program calls, as it is now: fitting or changing the original afterwards does not change the saved program. A file that carries any loads only with the Mojolearn release that wrote it; save the program again after an upgrade. A path a call is given for something else than a saved Program of an objective or a user model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read where the loaded program runs.
+    /// Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. The file carries every estimator and Program the program calls, as it is now: fitting or changing the original afterwards does not change the saved program. A file that carries any loads with the Mojolearn release that wrote it and with one that describes those classes the same way; any other release refuses it by the class's name, so save the program again there. A path a call is given for something else than a saved Program of an objective or a user model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read where the loaded program runs.
     /// `save` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
@@ -22965,7 +22965,7 @@ impl ImportedProgram {
         Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__RUN_TORCH.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. The file carries every estimator and Program the program calls, as it is now: fitting or changing the original afterwards does not change the saved program. A file that carries any loads only with the Mojolearn release that wrote it; save the program again after an upgrade. A path a call is given for something else than a saved Program of an objective or a user model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read where the loaded program runs.
+    /// Save the program to `path`, with a verify file beside it when `verify=True`, for `Session.load_program`. The file carries every estimator and Program the program calls, as it is now: fitting or changing the original afterwards does not change the saved program. A file that carries any loads with the Mojolearn release that wrote it and with one that describes those classes the same way; any other release refuses it by the class's name, so save the program again there. A path a call is given for something else than a saved Program of an objective or a user model (an ONNX or h5ad file, the two programs of a UserStateSpace) stays a path, and is read where the loaded program runs.
     /// `save` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).

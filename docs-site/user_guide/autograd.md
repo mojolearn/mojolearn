@@ -499,7 +499,8 @@ where they are, so they are not copied per call. `save` writes the program and i
 `load_program` reads the file back on any install, a GPU install or the CPU-only install. The fitted
 estimators and the other programs a program calls are written into the file as they are when it is
 saved, so it runs where the originals do not exist, and fitting an original again does not change it.
-A file that carries estimators loads only with the Mojolearn release that wrote it.
+A file that carries estimators loads with the Mojolearn release that wrote it, and with any release
+that describes those estimators the same way; another release refuses it and names the estimator.
 
 <!-- block: program -->
 ```python

@@ -1,0 +1,12 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1818,7 +1818,7 @@
+     holds, each with its schema word, for a caller's model file (_HELD_FOR_FILE); none for the bytes inside a state blob,
+     whose head names them, and for the bytes this library reads back itself. One name and one word a class, once per save."""
+     var at = len(w.bytes)
+-    var count = len(w.classes) if w.held_for == _HELD_FOR_FILE else 0
++    var count = 0  # SABOTAGE faults-w1113a-file-words-unwritten: a model file names no class, and loads into a changed one (both columns)
+     w.word(count)
+     for k in range(count):  # small-loop(the classes inside one file: a handful)
+         var index = w.classes[k]

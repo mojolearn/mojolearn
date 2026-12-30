@@ -2501,7 +2501,11 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     if values_form(entry[].plan):
         var numbers = List[Float64]()
         for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)
-            numbers.extend(member_label_values(fit.scored[0] if len(fit.scored) == 1 else fit.labels[j]))
+            # (first compile check, 2026-12-30) two calls: a conditional expression would copy a MemberLabels
+            if len(fit.scored) == 1:
+                numbers.extend(member_label_values(fit.scored[0]))
+            else:
+                numbers.extend(member_label_values(fit.labels[j]))
         meta_state_label_values(entry[].state, numbers^)
     return fit^
 

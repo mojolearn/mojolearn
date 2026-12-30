@@ -2060,7 +2060,9 @@ int64_t mojolearn_member_labels_restore(int64_t family, int64_t state, const voi
  * where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
  * the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
  * (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)):
- * a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked.
+ * a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked. A file whose class, or a
+ * class inside it, has other parameters, defaults or stored attributes in this library is refused by the class's name
+ * (a file holds the values its estimator was given; the others are read as the class's defaults).
  * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
  * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
  * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
@@ -2075,8 +2077,9 @@ int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int
  * kept feature names, by the two-call protocol of mojolearn_model_save (buf NULL sizes and keeps; a short buffer
  * refused). mojolearn_state_load: a state from a blob (borrowed), made on device (MOJOLEARN_DEVICE_DEFAULT: the saved
  * state's own device setting); expected the class restored into (NULL or "": any). Refused in words: another class,
- * another library build. mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than expected
- * (NULL or "": mojolearn_model_load). */
+ * another interface version, and a blob whose class, or a class inside it, this library describes otherwise (a change of
+ * any other class does not matter). mojolearn_model_load_as: mojolearn_model_load refusing a file of another class than
+ * expected (NULL or "": mojolearn_model_load). */
 int64_t mojolearn_state_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 int64_t mojolearn_state_load(const void *bytes, int64_t length, int64_t device, const char *expected, int64_t *family,
                              int64_t *state);
@@ -3180,6 +3183,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 1042813620184967484LL
+#define MOJOLEARN_SCHEMA_HASH 757349698850257189LL
 
 #endif /* MOJOLEARN_CORE_H */

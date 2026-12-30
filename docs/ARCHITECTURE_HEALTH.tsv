@@ -5,6 +5,7 @@
 # of the family that owns the edit (tools/ops/untangle_demo.py HEALTH).
 edit	libraries	libraries_unrelated	groups	groups_unrelated	what
 ridge	1	0	58	47	Change Ridge's arithmetic
+schema	3	2	58	47	Add a parameter to Ridge
 distribution	34	14	58	48	Add a statistical distribution
 fft_rule	15	15	58	55	Change an FFT derivative rule
 verify_test	0	0	1	0	Add a verify test

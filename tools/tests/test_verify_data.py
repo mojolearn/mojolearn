@@ -373,13 +373,88 @@ def test_only_the_verifys_own_modules_and_the_front_compile_the_schema_hash():
     importers = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.mojo")
                        if re.search(r"^from core\.member_schema_hash import", p.read_text(errors="replace"), re.M)
                        and "/tests/" not in p.as_posix() and "native_tests" not in p.as_posix())
-    assert importers == ["core/core_verify.mojo", "core/verify_conformance.mojo", "core/verify_data.mojo",
-                         "core/verify_documents.mojo", "core/verify_profiles.mojo"], importers
+    assert importers == ["capi/mojolearn_core_capi.mojo", "core/core_verify.mojo", "core/verify_conformance.mojo",
+                         "core/verify_data.mojo", "core/verify_documents.mojo", "core/verify_profiles.mojo"], importers
     # and of the units only `evidence` reaches one of them (core/multi_gpu_evidence.mojo runs the verify's lanes)
     roots = [p.name for p in sorted((SRC / "capi" / "split").glob("unit_*.mojo"))
              if re.search(r"^from core\.(?:core_verify|verify_\w+|multi_gpu_evidence) import", p.read_text(errors="replace"),
                           re.M)]
     assert roots == ["unit_evidence.mojo"], roots
+    # lane w1113: the proof a verify key leaves the word out under (capi_split.py KEY_SCHEMA_MODULE) holds of the library's
+    # own sources: one line, those importers, three readers at run time
+    cs = _capi_split()
+    assert set(importers) == cs.KEY_SCHEMA_IMPORTERS
+    line = [x for x in re.sub(r'"""[\s\S]*?"""', "", (SRC / cs.KEY_SCHEMA_MODULE).read_text()).split("\n")
+            if x.strip() and not x.startswith("#")]
+    assert len(line) == 1 and cs._SCHEMA_LINE_RE.match(line[0]), line
+    for p in sorted(SRC.rglob("*.mojo")):
+        rel = p.relative_to(SRC).as_posix()
+        if "/tests/" in "/" + rel or "native_tests" in rel or rel.startswith("mojo_api/"):
+            continue   # (no library compiles these)
+        # audit w1113a: a line of a module that holds the word is one capi_split.py KEY_SCHEMA_LINES lists. A new or changed
+        # line here: read who gets the word from it (a refusal in words, or an answer no test digests), then list it there
+        assert cs.schema_word_lines(rel, p.read_text(errors="replace"), cs.schema_digits(SRC)) == [], rel
+    # and no line is listed that the module does not have
+    for rel, held in cs.KEY_SCHEMA_LINES.items():
+        lines = {x.split("  #", 1)[0].strip() for x in (SRC / rel).read_text().splitlines()}
+        assert held <= lines, (rel, sorted(held - lines))
+
+
+def _capi_split():
+    import sys
+    for p in (str(ROOT / "tools"), str(OPS)):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    import capi_split
+    return capi_split
+
+
+def test_the_names_the_products_code_chooses_are_read_from_it():
+    # audit w1113a (capi_split.py THE NAMES THE CODE CHOOSES): of the real sources, the names that reach a row through a
+    # variable, an index constant or another function, and no name that is only compared with
+    cs = _capi_split()
+    entries, held = cs.schema_entries()
+    classes, functions = frozenset(held), frozenset(set(entries) - set(held))
+    assert len(classes) > 500 and "integrate.solve_ivp" in functions
+
+    def chosen(rel):
+        return set(cs.names_chosen((rel, str(SRC / rel), classes, functions))[1])
+    assert "LogisticRegressionPropensityModel" in chosen("causal/fn_entry.mojo")
+    assert {"LogisticRegression", "LinearRegression"} <= chosen("ensemble/nested_start_entry.mojo")
+    assert "GridSearchCV" in chosen("model_selection/meta_admit_select.mojo")
+    assert "DecisionTreeClassifier" in chosen("core/attribute_made.mojo")
+    assert "_IterableCV" in chosen("capi/mojolearn_core_capi.mojo")
+    assert "integrate.solve_ivp" in chosen("autograd/rules_adjoint_ivp.mojo")
+    assert chosen("core/member_schema_index_names.mojo") == set()
+    assert "DecisionTreeRegressor" in held["BaggingRegressor"] and "Ridge" in held["StackingRegressor"]
+    # the one table of names that no form of the reading sees is asked by an entry no verify test calls
+    lanes = "".join(p.read_text() for p in sorted((SRC / "core/schema/verify_lanes.d").glob("*.json")))
+    assert "new_framework" not in lanes and "parsnip" not in lanes
+
+
+#: the functions of the verify and of the bundles whose answer cannot hold the library's schema word: they read documents
+#: the caller gives (core/verify_documents.mojo, core/verify_conformance.mojo)
+READ_DOCUMENTS = {"verification.compare", "verification.commitment", "verification.install_reference",
+                  "conformance_diff", "conformance_validate"}
+
+
+def test_no_verify_test_digests_an_answer_that_says_the_schema_word():
+    # lane w1113: capi_split.py KEY_SCHEMA_MODULE's fourth reason. An edit of any family's schema moves the word and, by its
+    # proof, no other family's key: a digest over an answer that says the word would be carried though it moved. So a test
+    # of runtime_report, or of a function of the verify that says which library answers, judges its answer and leaves it out
+    # of the digest ("skip_fields"); a function new here is asked for the same until it is read and added above
+    asked = 0
+    for p in sorted((SRC / "core/schema/verify_lanes.d").glob("*.json")):
+        for lane in json.loads(p.read_text())["lanes"]:
+            path = str(lane.get("function") or "")
+            if path != "runtime_report" and not path.startswith(("verification.", "conformance_")):
+                continue
+            verify = lane.get("verify") or {}
+            from_a_document = path in READ_DOCUMENTS or (path == "verification.show_paths" and any(
+                v.get("key") == "from_doc" for v in verify.get("values") or []))
+            assert from_a_document or "value" in (verify.get("skip_fields") or []), (p.name, lane["lane"], path)
+            asked += 1
+    assert asked >= 10, asked
 
 
 def test_the_header_names_its_version_and_schema_and_another_version_is_refused_naming_both():
