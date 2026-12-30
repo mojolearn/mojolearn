@@ -6,8 +6,7 @@ column (lane w1116; analytic since lane w1116c), with the rows uploaded and gath
 is mixedmodels/glmm_curvature.mojo, whose module note says the two forms: the ANALYTIC derivatives (one evaluation by
 the fit's kernels, then `glmm_deriv_kernel`, one thread a leaf of groups over mixedmodels/glmm_deriv_words.mojo's
 body, and the tree), and the central differences of mixedmodels/curvature.mojo's schedule over the fit's own
-evaluation (the cross-check's step, and a model with long groups). Reached only by MM_NATIVE_OP_GLMM_CURVATURE; no
-fit comes here."""
+evaluation (the cross-check's step alone). Reached only by MM_NATIVE_OP_GLMM_CURVATURE; no fit comes here."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from mixedmodels.common import F64P, I32P, MmLayout, mm_leaf_count, mm_inf
@@ -21,7 +20,7 @@ from mixedmodels.glmm_curvature import glmm_curvature_text, glmm_deriv_publish
 from mixedmodels.glmm_deriv_words import (
     glmm_deriv_leaf_w, glmm_deriv_width, glmm_deriv_work_words, glmm_deriv_row_words,
 )
-from mixedmodels.curvature import MmCurvature, MM_CURVATURE_STEP
+from mixedmodels.curvature import MmCurvature
 
 
 def glmm_deriv_kernel(g_count: Int32, family: Int32, y: WP, x: WP, z: WP, p: Int32, q: Int32, starts: SP, xb: WP,
@@ -54,10 +53,11 @@ def glmm_curvature_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int
                        mmw_gather_device(ctx, d_zin, q, d_order, n), d_starts^, d_order.copy(), d_codes.copy(), ctx, n, p, q,
                        layout, family)
     var ev = List[Float64](length=1, fill=0.0)
-    if step > 0.0 or b.long:
-        # the cross-check form (mixedmodels/glmm_curvature.mojo, the module note): no product call passes a step; and
-        # a model with long groups, on every column alike (that file's LONG GROUPS)
-        var differences = MmCurvature(point, step if step > 0.0 else MM_CURVATURE_STEP, True)
+    if step > 0.0:
+        # the cross-check form (mixedmodels/glmm_curvature.mojo, the module note): no product call passes a step. A
+        # model with long groups is answered by the analytic body below (that file's LONG GROUPS: its evaluation
+        # leaves the same xb, Z L and modes on the device)
+        var differences = MmCurvature(point, step, True)
         while not differences.done():  # driver-loop: over the schedule's evaluations (serial by nature; each on the device)
             var trial = differences.trial.copy()
             glmm_eval_device(ctx, b, trial, family, g_count, p, q, ev)

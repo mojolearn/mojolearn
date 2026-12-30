@@ -1535,8 +1535,8 @@ def _lmm_slope(slot: _SlotPtr, call: _CallPtr) raises:
 def _glmm_curvature(slot: _SlotPtr, call: _CallPtr) raises:
     """MixedGLM's `objective_gradient` and `objective_hessian` (lane w1116): the derivatives of the Laplace objective
     (-2 log-likelihood, the fit's own: mixedmodels/glmm.mojo) in (fe_params, theta_) at the fitted values, ANALYTIC
-    (lane w1116c: mixedmodels/glmm_deriv_words.mojo, one body on both columns; a model with long groups by central
-    differences, mixedmodels/glmm_curvature.mojo LONG GROUPS). MADE TOGETHER AT THE FIRST READ of either after a fit
+    (lane w1116c: mixedmodels/glmm_deriv_words.mojo, one body on both columns; a model with long groups too, audit
+    w1116a: mixedmodels/glmm_curvature.mojo LONG GROUPS). MADE TOGETHER AT THE FIRST READ of either after a fit
     or a load, by GLMM_CURVATURE on the state's route (one evaluation and one pass over the groups on the column that
     fitted), kept until the next fit or import; the fit computes and keeps nothing for them."""
     if slot[].cols[MM_B_OBJ_HESSIAN] != 0:

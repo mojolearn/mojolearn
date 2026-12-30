@@ -12,7 +12,16 @@ across the cores and the fixed tree over their K + K K words.
 
 THE CROSS-CHECK (a step word above 0; no product call passes one): mixedmodels/curvature.mojo's central differences of
 the objective's values at that relative step, 2 K^2 + 1 evaluations, about six digits at 2^-10. Kept so that a check
-can set the two side by side; SERIAL BY NATURE (the sequence of evaluations, each the whole machine's work)."""
+can set the two side by side; SERIAL BY NATURE (the sequence of evaluations, each the whole machine's work).
+
+LONG GROUPS (audit w1116a). A fit whose groups are long evaluates its objective a block of rows a unit
+(mixedmodels/glmm_blocks.mojo), and that evaluation leaves the same words the derivative body reads: every row's
+x . beta and Z L and every group's mode. So such a model is answered by the SAME analytic body (it was answered by the
+differences: a size test, `glmm_rows_long`, and no reason of the mathematics). The body's unit stays a leaf of groups a
+thread, a group's rows that thread's loop: its passes are sums over the group's rows that depend on the pass before
+(the mode's direction, then dH, then every row's dc and ds, then the column), four a direction, and no block form of
+them is written; the leaves run across the cores. A model of a few very long groups therefore makes this one read
+with few busy cores, once per fit and only for a caller who asks."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import D64_HALF, dw, dv, dadd, dmul
@@ -23,7 +32,7 @@ from mixedmodels.glmm import GlmmData, glmm_eval
 from mixedmodels.glmm_deriv_words import (
     glmm_deriv_leaf_w, glmm_deriv_width, glmm_deriv_work_words, glmm_deriv_row_words,
 )
-from mixedmodels.curvature import MmCurvature, MM_CURVATURE_STEP
+from mixedmodels.curvature import MmCurvature
 
 
 def glmm_curvature_text() -> String:
@@ -59,11 +68,10 @@ def glmm_curvature_host(y: F64P, x: F64P, z: F64P, n: Int, p: Int, q: Int, layou
     `point` = (beta, theta), then its Hessian row-major. `step` 0: the analytic derivatives; above 0: the central
     differences at that relative step (the module note)."""
     var d = GlmmData(y, x, z, n, p, q, layout)
-    if step > 0.0 or d.long:
-        # LONG GROUPS (mixedmodels/glmm_blocks.mojo: a group's rows are split over threads; the same test on both
-        # columns): the derivative body walks a group in one thread, so such a model is answered by the differences
-        # at the default step on every column alike (about six digits; said in the attributes' doc)
-        var differences = MmCurvature(point, step if step > 0.0 else MM_CURVATURE_STEP, True)
+    if step > 0.0:
+        # the cross-check alone (audit w1116a: a model with long groups came here too and was answered by the
+        # differences; it is answered by the analytic body below like every other, see LONG GROUPS in the module note)
+        var differences = MmCurvature(point, step, True)
         while not differences.done():  # driver-loop: over the schedule's evaluations (serial by nature; each on every core)
             var trial = differences.trial.copy()
             differences.tell(glmm_eval(d, family, trial))
