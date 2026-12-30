@@ -34,6 +34,7 @@ from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_
 from core.member_families import MEMBER_FAMILY_FORECAST_X, MEMBER_FAMILY_NLME  # lane w1180
 from core.member_families import MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_MANIFOLD  # lane w1144
 from core.member_families import MEMBER_FAMILY_PREP  # lane w1145: `handed_weights`
+from core.member_families import MEMBER_FAMILY_CAUSAL  # `handed_targets`: an int32 outcome as float64
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL  # lane w1150: `handed_targets`
 from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
@@ -203,7 +204,9 @@ def handed_targets(route: DeviceRoute, x: MemberMatrix, mut y: MemberMatrix, est
         if family == MEMBER_FAMILY_GRAPH:
             return  # (audit w1149: PAGA's groups, which its member reads as int32)
         # (lane w1150) a survival model's durations: float64, as its host fit reads them (float32 rounds above 2^24)
-        var floats = member_y_floats(route, y, family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)
+        # (a causal learner's outcome too: its host fit reads one in float64)
+        var floats = member_y_floats(route, y, family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX
+                                     or family == MEMBER_FAMILY_CAUSAL)
         y = floats.view()
         held.append(MemberLeft(floats^))
         return  # (an int32 is finite)
