@@ -183,6 +183,81 @@ struct PkTerms(OdeField):
         pk_jac(prm, pb, spec, n, ws, x_at, ws, j_at)
 
 
+# ---------------------------------------------------------------- what an implicit step solves (lane w1202)
+trait ImplicitSystem:
+    """THE EQUATIONS A STEP OF BDF OR RADAU SOLVES, F(t, y, y') = 0 with M = dF/dy' and J = dF/dy, as the two steps below
+    ask for them. An ordinary equation is F = y' - f(t, y): M = I and J = -df/dy (`OdeSystem`, whose statements are the ones
+    the steps held before). A differential-algebraic one has a singular M (dae/system.mojo). The predictor, the
+    convergence test, the error, the step sizes, the order and the interpolant are the steps' own, for both.
+
+    `r_at` is the system's own scratch; the matrices are column-major. A step writes o.nfev, o.njev through these."""
+
+    comptime RETRY: Bool  # OdeField's
+    comptime MIXED: Bool  # an equation may join components of very different sizes: `_NOISE_NORM`
+
+    @staticmethod
+    def rtol(o: PkOde, prm: FPtr, pb: Int, i: Int) -> Float32:
+        ...
+
+    @staticmethod
+    def atol(o: PkOde, prm: FPtr, pb: Int, i: Int) -> Float32:
+        ...
+
+    @staticmethod
+    def entry(o: PkOde, ws: FPtr, r_at: Int, mu: Float32, h: Float32, i: Int, j: Int) -> Float32:
+        """(mu M + h J)[i, j]."""
+        ...
+
+    @staticmethod
+    def mass(o: PkOde, ws: FPtr, r_at: Int, mu: Float32, i: Int, j: Int) -> Float32:
+        """(mu M)[i, j]."""
+        ...
+
+    @staticmethod
+    def bdf_right(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, c: Float32, t: Float32) -> Bool:
+        """-c F(t, y, (psi + d) / c) at the iterate y = ws[o.yn ..], d = ws[o.dv ..], into ws[o.t1 ..]; False where it is not
+        finite."""
+        ...
+
+    @staticmethod
+    def bdf_matrices(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, c: Float32, t: Float32):
+        """J (and M) at the predicted state ws[o.yp ..]."""
+        ...
+
+    @staticmethod
+    def radau_right(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t: Float32, h: Float32, h_lu: Float32,
+                    m_real: Float32, m_re: Float32, m_im: Float32) -> Bool:
+        """The three right-hand sides of a Newton step, -h_lu T^-1 F at the stages Z = ws[o.dcopy ..], into ws[o.dv ..]; False
+        where one is not finite. m_*: the eigenvalues of A^-1 times h_lu / h."""
+        ...
+
+    @staticmethod
+    def radau_matrices(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, x_at: Int, t: Float32):
+        """J (and M) at the state ws[x_at ..], whose slope is ws[o.f ..]."""
+        ...
+
+    @staticmethod
+    def radau_error(o: PkOde, ws: FPtr, r_at: Int):
+        """M times ws[o.t1 ..], in place: h y' + E Z becomes the right-hand side of the error."""
+        ...
+
+    @staticmethod
+    def radau_error_again(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, h_lu: Float32, t: Float32):
+        """That right-hand side once more, with the slope at y + the first error (ws[o.t2 ..])."""
+        ...
+
+    @staticmethod
+    def radau_slope(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, h: Float32, t: Float32):
+        """y' at the step's end ws[o.yn ..] into ws[o.f ..]."""
+        ...
+
+
+#: A MIXED system's Newton correction, in units of the tolerance, that ends the iteration when it stops shrinking: the
+#: residual of an equation that joins a large and a small component is known to the large one's rounding only, and a tenth of
+#: what the error test allows is no reason to refuse a step
+comptime _NOISE_NORM = Float32(0.1)
+
+
 # (The tangent system's field, `PkTangent`, and its begin and step are pkpd/tangent_ode.mojo's: audit w1116a moved
 # them out of this file, which the initial-value solvers of other families import, so that an edit to the
 # pharmacometrics sensitivities' catalogue rebuilds the pharmacometrics libraries alone. What they read here: `OdeField`,
@@ -426,16 +501,23 @@ def ode_begin[F: OdeField, HEAD: Bool](mut o: PkOde, ws: FPtr, prm: FPtr, pb: In
     else:
         o.h_abs = _select_initial_step[F, HEAD](o, ws, prm, pb, spec, r_at, t_end, order)
     if o.method == PK_METHOD_BDF:
-        for i in range(n):
-            ws[unsafe_offset=o.dd + i] = ws[unsafe_offset=o.y + i]
-            ws[unsafe_offset=o.dd + n + i] = pk_m(ws[unsafe_offset=o.f + i], o.h_abs)
-        for i in range(2 * n, 8 * n):
-            ws[unsafe_offset=o.dd + i] = Float32(0)
-        o.order = 1
-        o.n_equal = 0
-        o.lu_ok = False
+        bdf_begin(o, ws)
         F.jac(prm, pb, spec, n, ws, o.y, r_at, o.jm, Float32(0))
         o.njev += 1
+
+
+@always_inline
+def bdf_begin(mut o: PkOde, ws: FPtr):
+    """BDF at order 1 from the state ws[o.y ..], its slope ws[o.f ..] and the first step o.h_abs."""
+    var n = o.n
+    for i in range(n):
+        ws[unsafe_offset=o.dd + i] = ws[unsafe_offset=o.y + i]
+        ws[unsafe_offset=o.dd + n + i] = pk_m(ws[unsafe_offset=o.f + i], o.h_abs)
+    for i in range(2 * n, 8 * n):
+        ws[unsafe_offset=o.dd + i] = Float32(0)
+    o.order = 1
+    o.n_equal = 0
+    o.lu_ok = False
 
 
 # ---- the step-size control of a CONTROLLED field (lane w819: the four options of scipy.integrate.ode's 'dopri5' and 'dop853'):
@@ -729,15 +811,12 @@ def _change_d(o: PkOde, ws: FPtr, order: Int, factor: Float32):
             ws[unsafe_offset=o.dd + i * n + c] = acc
 
 
-def _bdf_lu(mut o: PkOde, ws: FPtr, piv: IPtr, c: Float32) -> Bool:
-    """M^-1 = (I - c J)^-1 through `lu_inverse` (on a copy: it factors in place)."""
+def _bdf_lu[S: ImplicitSystem](mut o: PkOde, ws: FPtr, piv: IPtr, r_at: Int, c: Float32) -> Bool:
+    """(M + c J)^-1, an ordinary equation's (I - c df/dy)^-1, through `lu_inverse` (on a copy: it factors in place)."""
     var n = o.n
     for j in range(n):
         for i in range(n):
-            var v = -pk_m(c, ws[unsafe_offset=o.jm + i + j * n])
-            if i == j:
-                v = pk_a(Float32(1.0), v)
-            ws[unsafe_offset=o.luw + i + j * n] = v
+            ws[unsafe_offset=o.luw + i + j * n] = S.entry(o, ws, r_at, Float32(1.0), c, i, j)
     o.nlu += 1
     var info = lu_inverse(ws, o.luw, ws, o.mi, n, piv, o.piv)
     o.lu_ok = info == Int32(0)
@@ -771,8 +850,121 @@ def _rounding_norm(rtol: Float32) -> Float32:
     return pk_q(pk_m(Float32(4.0), _EPS32), rtol)
 
 
+struct OdeSystem[F: OdeField](ImplicitSystem):
+    """dy/dt = f(t, y) as the implicit steps' system: M = I, and ws[o.jm ..] holds df/dy, not its negative."""
+
+    comptime RETRY = Self.F.RETRY
+    comptime MIXED = False
+
+    @staticmethod
+    @always_inline
+    def rtol(o: PkOde, prm: FPtr, pb: Int, i: Int) -> Float32:
+        return _rtol_of[Self.F](o, prm, pb, i)
+
+    @staticmethod
+    @always_inline
+    def atol(o: PkOde, prm: FPtr, pb: Int, i: Int) -> Float32:
+        return _atol_of[Self.F](o, prm, pb, i)
+
+    @staticmethod
+    @always_inline
+    def entry(o: PkOde, ws: FPtr, r_at: Int, mu: Float32, h: Float32, i: Int, j: Int) -> Float32:
+        var v = -pk_m(h, ws[unsafe_offset=o.jm + i + j * o.n])
+        if i == j:
+            v = pk_a(mu, v)
+        return v
+
+    @staticmethod
+    @always_inline
+    def mass(o: PkOde, ws: FPtr, r_at: Int, mu: Float32, i: Int, j: Int) -> Float32:
+        if i == j:
+            return mu
+        return Float32(0)
+
+    @staticmethod
+    @always_inline
+    def bdf_right(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, c: Float32, t: Float32) -> Bool:
+        var n = o.n
+        _rhs[Self.F](o, ws, prm, pb, spec, o.yn, r_at, o.f, t)
+        var fin = True
+        for i in range(n):
+            if not pk_finite(ws[unsafe_offset=o.f + i]):
+                fin = False
+        if not fin:
+            return False
+        for i in range(n):
+            ws[unsafe_offset=o.t1 + i] = pk_s(pk_s(pk_m(c, ws[unsafe_offset=o.f + i]), ws[unsafe_offset=o.psi + i]), ws[unsafe_offset=o.dv + i])
+        return True
+
+    @staticmethod
+    @always_inline
+    def bdf_matrices(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, c: Float32, t: Float32):
+        Self.F.jac(prm, pb, spec, o.n, ws, o.yp, r_at, o.jm, t)
+
+    @staticmethod
+    @always_inline
+    def radau_right(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t: Float32, h: Float32, h_lu: Float32,
+                    m_real: Float32, m_re: Float32, m_im: Float32) -> Bool:
+        var n = o.n
+        for s in range(3):
+            for i in range(n):
+                ws[unsafe_offset=o.t1 + i] = pk_a(ws[unsafe_offset=o.y + i], ws[unsafe_offset=o.dcopy + s * n + i])
+            var ts = Float32(0)
+            comptime if Self.F.TIMED:
+                ts = pk_fma(_radau_c(s), h, t)
+            _rhs[Self.F](o, ws, prm, pb, spec, o.t1, r_at, o.dv + s * n, ts)
+        var fin = True
+        for i in range(3 * n):
+            if not pk_finite(ws[unsafe_offset=o.dv + i]):
+                fin = False
+        if not fin:
+            return False
+        for i in range(n):  # the residuals, in place of F
+            var a = ws[unsafe_offset=o.dv + i]
+            var b = ws[unsafe_offset=o.dv + n + i]
+            var c = ws[unsafe_offset=o.dv + 2 * n + i]
+            var w1 = ws[unsafe_offset=o.psi + n + i]
+            var w2 = ws[unsafe_offset=o.psi + 2 * n + i]
+            ws[unsafe_offset=o.dv + i] = pk_s(pk_m(h_lu, _radau_ti0(a, b, c)), pk_m(m_real, ws[unsafe_offset=o.psi + i]))
+            ws[unsafe_offset=o.dv + n + i] = pk_s(pk_m(h_lu, _radau_ti1(a, b, c)), pk_fma(m_re, w1, pk_m(m_im, w2)))
+            ws[unsafe_offset=o.dv + 2 * n + i] = pk_s(pk_m(h_lu, _radau_ti2(a, b, c)), pk_s(pk_m(m_re, w2), pk_m(m_im, w1)))
+        return True
+
+    @staticmethod
+    @always_inline
+    def radau_matrices(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, x_at: Int, t: Float32):
+        Self.F.jac(prm, pb, spec, o.n, ws, x_at, r_at, o.jm, t)
+
+    @staticmethod
+    @always_inline
+    def radau_error(o: PkOde, ws: FPtr, r_at: Int):
+        pass
+
+    @staticmethod
+    @always_inline
+    def radau_error_again(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, h_lu: Float32, t: Float32):
+        var n = o.n
+        for i in range(n):
+            ws[unsafe_offset=o.t1 + i] = pk_a(ws[unsafe_offset=o.y + i], ws[unsafe_offset=o.t2 + i])
+        _rhs[Self.F](o, ws, prm, pb, spec, o.t1, r_at, o.dv, t)
+        for i in range(n):
+            ws[unsafe_offset=o.t1 + i] = pk_fma(h_lu, ws[unsafe_offset=o.dv + i], ws[unsafe_offset=o.er + i])
+
+    @staticmethod
+    @always_inline
+    def radau_slope(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, h: Float32, t: Float32):
+        _rhs[Self.F](o, ws, prm, pb, spec, o.yn, r_at, o.f, t)
+
+
+@always_inline
 def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
                            t_bound: Float32) -> Int:
+    return bdf_step_of[OdeSystem[F]](o, ws, piv, prm, pb, spec, r_at, t_bound)
+
+
+def bdf_step_of[S: ImplicitSystem](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
+                                   t_bound: Float32) -> Int:
+    """One accepted step of BDF on the system S."""
     var n = o.n
     var t = o.t
     var min_step = pk_max(pk_m(Float32(10.0), pk_ulp_next(t)), _MIN_STEP_FLOOR)
@@ -809,7 +1001,7 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             for k in range(order + 1):
                 acc = pk_a(acc, ws[unsafe_offset=o.dd + k * n + i])
             ws[unsafe_offset=o.yp + i] = acc
-            ws[unsafe_offset=o.sc + i] = pk_fma(_rtol_of[F](o, prm, pb, i), pk_abs(acc), _atol_of[F](o, prm, pb, i))
+            ws[unsafe_offset=o.sc + i] = pk_fma(S.rtol(o, prm, pb, i), pk_abs(acc), S.atol(o, prm, pb, i))
             var ps = Float32(0)
             for k in range(1, order + 1):
                 ps = pk_fma(ws[unsafe_offset=o.dd + k * n + i], _bdf_gamma(k), ps)
@@ -818,8 +1010,8 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
         var converged = False
         while not converged:  # driver-loop: over at most two Newton solves (the second with a fresh Jacobian)
             if not o.lu_ok:
-                if not _bdf_lu(o, ws, piv, c):
-                    comptime if F.RETRY:
+                if not _bdf_lu[S](o, ws, piv, r_at, c):
+                    comptime if S.RETRY:
                         break  # no Newton step can be solved: as scipy's that does not converge, h is halved
                     else:
                         return PK_ODE_SINGULAR
@@ -831,30 +1023,27 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             n_iter = 0
             for kk in range(_NEWTON_MAXITER):
                 n_iter = kk + 1
-                _rhs[F](o, ws, prm, pb, spec, o.yn, r_at, o.f, t_new)
-                var fin = True
-                for i in range(n):
-                    if not pk_finite(ws[unsafe_offset=o.f + i]):
-                        fin = False
-                if not fin:
+                if not S.bdf_right(o, ws, prm, pb, spec, r_at, c, t_new):
                     break
-                for i in range(n):
-                    ws[unsafe_offset=o.t1 + i] = pk_s(pk_s(pk_m(c, ws[unsafe_offset=o.f + i]), ws[unsafe_offset=o.psi + i]), ws[unsafe_offset=o.dv + i])
                 _mat_vec(ws, o.mi, n, o.t1, o.dy)
                 var dy_norm = _scaled_rms(ws, o.dy, o.sc, n, Float32(1.0))
                 var have_rate = dy_norm_old >= Float32(0)
                 var rate = Float32(0)
                 var settled = False
-                comptime if F.RETRY:
+                comptime if S.RETRY:
                     settled = dy_norm <= _rounding_norm(o.rtol)
                 if have_rate and not settled:
                     rate = pk_q(dy_norm, dy_norm_old)
                     if rate >= Float32(1.0):
+                        comptime if S.MIXED:
+                            converged = dy_norm <= _NOISE_NORM
                         break
                     var pw = Float32(1.0)
                     for _ in range(_NEWTON_MAXITER - kk):
                         pw = pk_m(pw, rate)
                     if pk_m(pk_q(pw, pk_s(Float32(1.0), rate)), dy_norm) > o.newton_tol:
+                        comptime if S.MIXED:
+                            converged = dy_norm <= _NOISE_NORM
                         break
                 for i in range(n):
                     ws[unsafe_offset=o.yn + i] = pk_a(ws[unsafe_offset=o.yn + i], ws[unsafe_offset=o.dy + i])
@@ -868,7 +1057,7 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             if not converged:
                 if current_jac:
                     break
-                F.jac(prm, pb, spec, n, ws, o.yp, r_at, o.jm, t_new)
+                S.bdf_matrices(o, ws, prm, pb, spec, r_at, c, t_new)
                 o.njev += 1
                 o.lu_ok = False
                 current_jac = True
@@ -880,7 +1069,7 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             continue
         var safety = pk_q(pk_m(_SAFETY, Float32(2 * _NEWTON_MAXITER + 1)), Float32(2 * _NEWTON_MAXITER + n_iter))
         for i in range(n):
-            ws[unsafe_offset=o.sc + i] = pk_fma(_rtol_of[F](o, prm, pb, i), pk_abs(ws[unsafe_offset=o.yn + i]), _atol_of[F](o, prm, pb, i))
+            ws[unsafe_offset=o.sc + i] = pk_fma(S.rtol(o, prm, pb, i), pk_abs(ws[unsafe_offset=o.yn + i]), S.atol(o, prm, pb, i))
         var error_norm = _scaled_rms(ws, o.dv, o.sc, n, _bdf_error_const(order))
         if error_norm > Float32(1.0):
             var factor = pk_max(_MIN_FACTOR,
@@ -1050,27 +1239,22 @@ def _radau_begin(o: PkOde, ws: FPtr):
     ws[unsafe_offset=o.yp + _RC_H_LU] = Float32(0)
 
 
-def _radau_lu(mut o: PkOde, ws: FPtr, piv: IPtr, h: Float32) -> Bool:
-    """(_RD_REAL I - h J)^-1 at ws[o.mi ..] and the complex system's 2n x 2n inverse at ws[o.rr ..]."""
+def _radau_lu[S: ImplicitSystem](mut o: PkOde, ws: FPtr, piv: IPtr, r_at: Int, h: Float32) -> Bool:
+    """(_RD_REAL M + h J)^-1, an ordinary equation's (_RD_REAL I - h df/dy)^-1, at ws[o.mi ..] and the complex system's
+    2n x 2n inverse at ws[o.rr ..]."""
     var n = o.n
     var m = 2 * n
     o.nlu += 2
     o.lu_ok = False
     for j in range(n):
         for i in range(n):
-            var v = -pk_m(h, ws[unsafe_offset=o.jm + i + j * n])
-            if i == j:
-                v = pk_a(_RD_REAL, v)
-            ws[unsafe_offset=o.luw + i + j * n] = v
+            ws[unsafe_offset=o.luw + i + j * n] = S.entry(o, ws, r_at, _RD_REAL, h, i, j)
     if lu_inverse(ws, o.luw, ws, o.mi, n, piv, o.piv) != Int32(0):
         return False
     for j in range(n):
         for i in range(n):
-            var v = -pk_m(h, ws[unsafe_offset=o.jm + i + j * n])
-            var w = Float32(0)
-            if i == j:
-                v = pk_a(_RD_RE, v)
-                w = _RD_IM
+            var v = S.entry(o, ws, r_at, _RD_RE, h, i, j)
+            var w = S.mass(o, ws, r_at, _RD_IM, i, j)
             ws[unsafe_offset=o.luw + i + j * m] = v
             ws[unsafe_offset=o.luw + (n + i) + (n + j) * m] = v
             ws[unsafe_offset=o.luw + i + (n + j) * m] = w
@@ -1114,9 +1298,15 @@ def _radau_factor(h_abs: Float32, h_old: Float32, error: Float32, error_old: Flo
     return pk_m(multiplier, _norm_factor(error, 4))
 
 
+@always_inline
 def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
                              t_bound: Float32) -> Int:
-    """SciPy `Radau._step_impl`: Z at ws[o.dcopy ..], W at o.psi, F and the right-hand sides at o.dv, dW at o.dy (three
+    return radau_step_of[OdeSystem[F]](o, ws, piv, prm, pb, spec, r_at, t_bound)
+
+
+def radau_step_of[S: ImplicitSystem](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
+                                     t_bound: Float32) -> Int:
+    """SciPy `Radau._step_impl` on the system S: Z at ws[o.dcopy ..], W at o.psi, F and the right-hand sides at o.dv, dW at o.dy (three
     vectors each), the interpolant's Q at o.dd."""
     var n = o.n
     var t = o.t
@@ -1134,7 +1324,7 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
         h_old = Float32(-1)
         error_old = Float32(-1)
     for i in range(n):  # the Newton iteration's scale: y does not change over the trials
-        ws[unsafe_offset=o.sc + i] = pk_fma(pk_abs(ws[unsafe_offset=o.y + i]), _rtol_of[F](o, prm, pb, i), _atol_of[F](o, prm, pb, i))
+        ws[unsafe_offset=o.sc + i] = pk_fma(pk_abs(ws[unsafe_offset=o.y + i]), S.rtol(o, prm, pb, i), S.atol(o, prm, pb, i))
     var current_jac = ws[unsafe_offset=ctl + _RC_JAC_NOW] != Float32(0)
     var rejected = False
     while True:  # driver-loop: over the trials of one step (each halves h or shrinks it by the error factor)
@@ -1152,7 +1342,7 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
         var part = Float32(1.0)  # h_lu / h: 1 but for an inverse kept from the step before
         while not converged:  # driver-loop: over at most two Newton solves (the second with a fresh Jacobian)
             if not o.lu_ok:
-                if not _radau_lu(o, ws, piv, h):
+                if not _radau_lu[S](o, ws, piv, r_at, h):
                     break  # no Newton step can be solved: as one that does not converge, h is halved
             h_lu = ws[unsafe_offset=ctl + _RC_H_LU]
             part = pk_q(h_lu, h)
@@ -1164,28 +1354,8 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
             var norm_old = Float32(-1)
             for kk in range(_RADAU_NEWTON_MAXITER):
                 n_iter = kk + 1
-                for s in range(3):
-                    for i in range(n):
-                        ws[unsafe_offset=o.t1 + i] = pk_a(ws[unsafe_offset=o.y + i], ws[unsafe_offset=o.dcopy + s * n + i])
-                    var ts = Float32(0)
-                    comptime if F.TIMED:
-                        ts = pk_fma(_radau_c(s), h, t)
-                    _rhs[F](o, ws, prm, pb, spec, o.t1, r_at, o.dv + s * n, ts)
-                var fin = True
-                for i in range(3 * n):
-                    if not pk_finite(ws[unsafe_offset=o.dv + i]):
-                        fin = False
-                if not fin:
+                if not S.radau_right(o, ws, prm, pb, spec, r_at, t, h, h_lu, m_real, m_re, m_im):
                     break
-                for i in range(n):  # the residuals, in place of F
-                    var a = ws[unsafe_offset=o.dv + i]
-                    var b = ws[unsafe_offset=o.dv + n + i]
-                    var c = ws[unsafe_offset=o.dv + 2 * n + i]
-                    var w1 = ws[unsafe_offset=o.psi + n + i]
-                    var w2 = ws[unsafe_offset=o.psi + 2 * n + i]
-                    ws[unsafe_offset=o.dv + i] = pk_s(pk_m(h_lu, _radau_ti0(a, b, c)), pk_m(m_real, ws[unsafe_offset=o.psi + i]))
-                    ws[unsafe_offset=o.dv + n + i] = pk_s(pk_m(h_lu, _radau_ti1(a, b, c)), pk_fma(m_re, w1, pk_m(m_im, w2)))
-                    ws[unsafe_offset=o.dv + 2 * n + i] = pk_s(pk_m(h_lu, _radau_ti2(a, b, c)), pk_s(pk_m(m_re, w2), pk_m(m_im, w1)))
                 _mat_vec(ws, o.mi, n, o.dv, o.dy)
                 _mat_vec(ws, o.rr, 2 * n, o.dv + n, o.dy + n)
                 var s2 = Float32(0)
@@ -1201,11 +1371,15 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
                 elif have_rate:
                     rate = pk_q(norm, norm_old)
                     if not (rate < Float32(1.0)):
+                        comptime if S.MIXED:
+                            converged = norm <= _NOISE_NORM
                         break
                     var pw = Float32(1.0)
                     for _ in range(_RADAU_NEWTON_MAXITER - kk):
                         pw = pk_m(pw, rate)
                     if pk_m(pk_q(pw, pk_s(Float32(1.0), rate)), norm) > o.newton_tol:
+                        comptime if S.MIXED:
+                            converged = norm <= _NOISE_NORM
                         break
                 for i in range(n):  # W += dW; Z = T W
                     var w0 = pk_a(ws[unsafe_offset=o.psi + i], ws[unsafe_offset=o.dy + i])
@@ -1228,7 +1402,7 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
             if not converged:
                 if current_jac:
                     break
-                F.jac(prm, pb, spec, n, ws, o.y, r_at, o.jm, t)
+                S.radau_matrices(o, ws, prm, pb, spec, r_at, o.y, t)
                 o.njev += 1
                 o.lu_ok = False
                 current_jac = True
@@ -1239,19 +1413,16 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
         # y_new = y + Z_3; the error (mu / h I - J)^-1 (f + Z^T E / h)
         for i in range(n):
             ws[unsafe_offset=o.yn + i] = pk_a(ws[unsafe_offset=o.y + i], ws[unsafe_offset=o.dcopy + 2 * n + i])
-            ws[unsafe_offset=o.k + i] = pk_fma(pk_max(pk_abs(ws[unsafe_offset=o.y + i]), pk_abs(ws[unsafe_offset=o.yn + i])), _rtol_of[F](o, prm, pb, i),
-                                 _atol_of[F](o, prm, pb, i))
+            ws[unsafe_offset=o.k + i] = pk_fma(pk_max(pk_abs(ws[unsafe_offset=o.y + i]), pk_abs(ws[unsafe_offset=o.yn + i])), S.rtol(o, prm, pb, i),
+                                 S.atol(o, prm, pb, i))
             ws[unsafe_offset=o.er + i] = pk_m(part, _dot3(_RD_E0, ws[unsafe_offset=o.dcopy + i], _RD_E1, ws[unsafe_offset=o.dcopy + n + i], _RD_E2,
                                             ws[unsafe_offset=o.dcopy + 2 * n + i]))
             ws[unsafe_offset=o.t1 + i] = pk_fma(h_lu, ws[unsafe_offset=o.f + i], ws[unsafe_offset=o.er + i])
+        S.radau_error(o, ws, r_at)
         _mat_vec(ws, o.mi, n, o.t1, o.t2)
         var error = _scaled_rms(ws, o.t2, o.k, n, Float32(1.0))
         if rejected and error > Float32(1.0):
-            for i in range(n):
-                ws[unsafe_offset=o.t1 + i] = pk_a(ws[unsafe_offset=o.y + i], ws[unsafe_offset=o.t2 + i])
-            _rhs[F](o, ws, prm, pb, spec, o.t1, r_at, o.dv, t)
-            for i in range(n):
-                ws[unsafe_offset=o.t1 + i] = pk_fma(h_lu, ws[unsafe_offset=o.dv + i], ws[unsafe_offset=o.er + i])
+            S.radau_error_again(o, ws, prm, pb, spec, r_at, h_lu, t)
             _mat_vec(ws, o.mi, n, o.t1, o.t2)
             error = _scaled_rms(ws, o.t2, o.k, n, Float32(1.0))
         var fin = pk_finite(error)
@@ -1278,9 +1449,9 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
             factor = Float32(1.0)  # h and with it the inverses are kept
         else:
             o.lu_ok = False
-        _rhs[F](o, ws, prm, pb, spec, o.yn, r_at, o.f, t_new)
+        S.radau_slope(o, ws, prm, pb, spec, r_at, h, t_new)
         if fresh_jac:
-            F.jac(prm, pb, spec, n, ws, o.yn, r_at, o.jm, t_new)
+            S.radau_matrices(o, ws, prm, pb, spec, r_at, o.yn, t_new)
             o.njev += 1
         ws[unsafe_offset=ctl + _RC_JAC_NOW] = Float32(1) if fresh_jac or o.jac_const else Float32(0)
         ws[unsafe_offset=ctl + _RC_H_OLD] = o.h_abs
