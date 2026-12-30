@@ -296,7 +296,7 @@ from core.member_host_door import member_host_adopt, member_host_new_named
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_schema_types import SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
-from core.package_version_read import schema_hash  # the library's schema word, read at run time (no generated module)
+from core.saved_class_words import saved_class_word, saved_class_changed  # the state blob's words, a class each
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_schema_types import SCHEMA_NAMED_ARRAYS  # lane w80-state-tail: `_blocks_param`
 from core.archive_member_common import (
@@ -321,11 +321,11 @@ from core.seam_verify import seam_meta_iterimp_steps, seam_meta_iterimp_nested_p
 comptime META_ARCHIVE_FORMAT = "mojolearn-meta-1"
 #: (lane core-state) THE STATE BLOB's tag (its first 16 bytes) and version: `meta_state_bytes` / `meta_state_load`
 comptime STATE_BLOB_FORMAT = "mojolearn-state1"
-comptime STATE_BLOB_VERSION = 3
+comptime STATE_BLOB_VERSION = 4
 #: (lane w776, version 3) where the checksummed bytes start (after the tag, the version, the length and the checksum),
 #: and the fewest bytes a blob holds
 comptime STATE_BLOB_SUM_FROM = 40
-comptime STATE_BLOB_LEAST = 88
+comptime STATE_BLOB_LEAST = 96
 #: (lane w64-r-setparams) the state blob's newest-values mark after its inner bytes (`meta_state_bytes`): none; the
 #: record's own named values (a fitted state saved in its class's own model file); a waiting replacement's values
 comptime STATE_VALUES_NONE = 0
@@ -604,13 +604,16 @@ def meta_handover_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, st
 def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, abi: Int,
                      whole: Bool = False) raises -> List[UInt8]:
     """THE STATE BLOB of any state made by name (row 15: what every adapter's pickle, copy, deepcopy and saved-state
-    format held in its own words: Python's {abi, schema_hash, classes, blocks, labels, label_kind, y_matrix} dict,
-    Julia's SavedState, Go's Save, Rust's "MOJOLEARN-RS-STATE-1", C++'s, R's and MATLAB's save_state; now ONE core
+    format held in its own words: Python's dict, Julia's SavedState, Go's Save, Rust's "MOJOLEARN-RS-STATE-1", C++'s, R's
+    and MATLAB's save_state; now ONE core
     format every adapter passes as bytes). Format "mojolearn-state1" (STATE_BLOB_FORMAT, module note of this section):
 
-      16 ASCII bytes "mojolearn-state1" | int64 version 3 | int64 the blob's byte length | (version 3, lane w776) int64
+      16 ASCII bytes "mojolearn-state1" | int64 version 4 | int64 the blob's byte length | (version 3, lane w776) int64
       the CRC-32 of every byte after this word (`state_blob_checksum`) | int64 C API version
-      | int64 schema hash | TEXT class (mojolearn_estimator_class's) | int64 fitted (1, 0) | int64 device word
+      | (version 4, lane w1113) int64 the class's own schema word (core/saved_class_words.mojo; versions 1 to 3 held the
+      whole library's) | TEXT class (mojolearn_estimator_class's) | int64 n | n x (TEXT class, int64 its schema word), the
+      other classes whose settings or states the bytes below hold, each once
+      | int64 fitted (1, 0) | int64 device word
       (ARCHIVE_DEVICE_*: the state's own `device` setting) | the fit's record words: int64 y was a matrix, int64 y's
       dtype, TEXTS feature names, int64 their convention, int64 the input was copied | RAW inner bytes
 
@@ -632,7 +635,8 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
             + "mojolearn_member_new, not by name (make it with mojolearn_estimator_new_named)")
     var fitted = record.fitted or _fit_in_member(plan.family)
     var inner = List[UInt8]()
-    var places = _Writer()  # (lane w784: its `ended` alone: the nested estimators the inner bytes hold, for the tail below)
+    # (lane w784: its `ended`, the nested estimators the inner bytes hold, for the tail below, and `classes` for the head)
+    var places = _Writer()
     if not fitted and _member_holds(plan, state):
         inner = _archive_bytes(plan, record, state, whole, whole, places)  # lane w776: THE STATES NO FIT MADE (module note)
         fitted = True
@@ -649,25 +653,6 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
         fitted = True
     else:
         inner = _settings_bytes(plan, record, state, whole, places)
-    var w = _Writer()
-    var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
-    w.word(0)  # version 3: the checksum's word (at STATE_BLOB_SUM_FROM - 8), filled in at the end
-    w.word(abi)
-    w.word(schema_hash())
-    w.text(member_host_class(record))
-    w.word(1 if fitted else 0)
-    w.word(_device_word_of(record))
-    # lane wire5-core (core-labels-out W8, core-admission W-ADM8): the fit's y rank and dtype and the kept feature names
-    # travel with the state (the record words the model file does not hold): int64 y_matrix, int64 y_dtype, int64 n,
-    # n TEXT names
-    w.word(_fit_marks(record))
-    w.word(record.y_dtype)
-    w.word(len(record.feature_names))
-    for k in range(len(record.feature_names)):  # small-loop(the kept feature names, once per save)
-        w.text(record.feature_names[k])
-    w.word(record.feature_names_mode)  # lane wire6 (audit-move-a W1): the names' convention, one word after them
-    w.word(1 if record.copied else 0)  # version 2: input_copied_ / fortran_copied_
-    w.raw(Int(inner.unsafe_ptr()), len(inner))
     # lane w64-r-setparams (R adapter, box job cpc1-0006, conv_c.py99_{random_forest,extra_trees}_{classifier,regressor}
     # _refused_settings_keep_the_fit: the last fit "was not refused"): THE NEWEST NAMED VALUES the inner bytes do not
     # give back, after them: int64 mark (STATE_VALUES_NONE; STATE_VALUES_OWN: the record's named values, written for a
@@ -685,10 +670,9 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
         values_mark = STATE_VALUES_WAITING
     elif fitted and not _tagged(Int(inner.unsafe_ptr()), len(inner)):
         values_mark = STATE_VALUES_OWN
-    _ = inner  # read by the copy and the tag test above: alive past them (AGENTS.md part 6)
-    # the NAMED is written apart first (every item is 8-aligned from its writer's first byte, and the blob's length is a
-    # multiple of 8 here, so its bytes append unchanged): values the settings form cannot write (a nested estimator
-    # freed with no copy kept) leave the mark NONE and the blob as it was before this section
+    # the NAMED is written apart, before the head, which names the classes it holds too (every item is 8-aligned from its
+    # writer's first byte, and the blob's length is a multiple of 8 where its bytes go, so they append unchanged): values
+    # the settings form cannot write (a nested estimator freed with no copy kept) leave the mark NONE and no such section
     var tail = _Writer()
     tail.shares = whole
     tail.streams = whole
@@ -696,6 +680,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     # waiting values name is written once and loads as one state (it loaded as two: a draw moved one of them alone)
     swap(tail.ended, places.ended)
     swap(tail.ended_fit, places.ended_fit)
+    swap(tail.classes, places.classes)
     try:
         if values_mark == STATE_VALUES_WAITING:
             var waiting = member_state_find(record.pending)
@@ -717,6 +702,36 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
             tail.texts(record.set_keys)
     except:
         values_mark = STATE_VALUES_NONE
+    var w = _Writer()
+    var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
+    w.word(0)  # version 3: the checksum's word (at STATE_BLOB_SUM_FROM - 8), filled in at the end
+    w.word(abi)
+    w.word(saved_class_word(record.index))
+    w.text(member_host_class(record))
+    # version 4 (lane w1113): the other classes the bytes hold, each with its own word, so a load asks of them what it asks
+    # of the state's own class and of no class the state has nothing of. One name and one word a class, once per save
+    var others = 0
+    for k in range(len(tail.classes)):  # small-loop(the classes inside one state: a handful)
+        others += 1 if tail.classes[k] != record.index else 0
+    w.word(others)
+    for k in range(len(tail.classes)):  # small-loop(the classes inside one state: a handful)
+        if tail.classes[k] != record.index:
+            w.text(schema_estimator_ref(tail.classes[k])[].name)
+            w.word(saved_class_word(tail.classes[k]))
+    w.word(1 if fitted else 0)
+    w.word(_device_word_of(record))
+    # lane wire5-core (core-labels-out W8, core-admission W-ADM8): the fit's y rank and dtype and the kept feature names
+    # travel with the state (the record words the model file does not hold): int64 y_matrix, int64 y_dtype, int64 n,
+    # n TEXT names
+    w.word(_fit_marks(record))
+    w.word(record.y_dtype)
+    w.word(len(record.feature_names))
+    for k in range(len(record.feature_names)):  # small-loop(the kept feature names, once per save)
+        w.text(record.feature_names[k])
+    w.word(record.feature_names_mode)  # lane wire6 (audit-move-a W1): the names' convention, one word after them
+    w.word(1 if record.copied else 0)  # version 2: input_copied_ / fortran_copied_
+    w.raw(Int(inner.unsafe_ptr()), len(inner))
+    _ = inner  # read by the copy and the tag test above: alive past them (AGENTS.md part 6)
     w.word(values_mark)
     if values_mark != STATE_VALUES_NONE:
         var written = List[UInt8]()
@@ -811,7 +826,7 @@ def meta_state_class(bytes: Int, length: Int) raises -> String:
     var r = _blob_head(bytes, length)
     _ = r.word("the checksum")  # (compared by the load, not by a read of the class)
     _ = r.word("the C API version")
-    _ = r.word("the schema hash")
+    _ = r.word("the class's schema word")
     return r.text("the class")
 
 
@@ -820,8 +835,9 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     """A state from a STATE BLOB (`meta_state_bytes`; borrowed for the call), made on `device` (MOJOLEARN_DEVICE_*;
     ARCHIVE_DEVICE_DEFAULT: the device the saved state's own `device` setting named, as Python's unpickle made it
     from its parameters). `expected`: the class the caller restores into ("" any class): a blob of another class is
-    refused BEFORE anything is made (row 21's words). A blob of another library build is refused in the words the
-    Python adapter used ("this <class> was saved with C API version ... fit it again"). The caller mints the handle.
+    refused BEFORE anything is made (row 21's words). So is a blob of another C API version, and one whose class, or a
+    class it holds, this library describes otherwise ("this <class> was saved with another schema of <class> ... fit it
+    again"); one saved before another class changed loads. The caller mints the handle.
     Once per unpickle."""
     var r = _blob_head(bytes, length)
     r.foreign = foreign
@@ -830,13 +846,21 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
         # value that is still a value (a threshold, a weight, a setting) loaded as another model and nothing said so
         raise Error("ValueError: mojolearn: the state blob does not match its checksum (a damaged blob)")
     var saved_abi = r.word("the C API version")
-    var saved_schema = r.word("the schema hash")
+    var saved_word = r.word("the class's schema word")
     var name = r.text("the class")
-    var library_schema = schema_hash()  # read once per load (core/package_version_read.mojo)
-    if saved_abi != abi or saved_schema != library_schema:
-        raise Error("ValueError: this " + name + " was saved with C API version " + String(saved_abi) + " and schema "
-            + String(saved_schema) + "; the loaded library has version " + String(abi) + " and schema "
-            + String(library_schema) + ": fit it again")
+    if saved_abi != abi:
+        raise Error("ValueError: this " + name + " was saved with C API version " + String(saved_abi)
+            + "; the loaded library has version " + String(abi) + ": fit it again")
+    var changed = saved_class_changed(name, saved_word)
+    var others = r.count("the other classes", 16)
+    for _ in range(others):  # small-loop(the classes inside one state, once per load)
+        if changed.byte_length() > 0:
+            break
+        var held = r.text("a class's name")
+        var held_word = r.word("a class's schema word")
+        changed = saved_class_changed(held, held_word)
+    if changed.byte_length() > 0:
+        raise Error("ValueError: this " + name + " " + changed + ": fit it again")
     _expect_class(name, expected)
     _ = r.mark("the fitted mark")  # (the inner bytes say it themselves: kept for a reader of the blob alone)
     var saved_device = r.word("the device")
@@ -1365,24 +1389,45 @@ struct _Writer(Movable):
     var streams: Bool
     var ended: List[Int]
     var ended_fit: List[Bool]
+    # lane w1113: the classes whose settings or states the file holds, by table index, each once: a state blob's head names
+    # each with its schema word (`meta_state_bytes`); `class_held`: the last pair's class is among them
+    var classes: List[Int]
+    var class_held: Bool
 
     def __init__(out self):
         self.shares = False
         self.streams = False
         self.ended = List[Int]()
         self.ended_fit = List[Bool]()
+        self.classes = List[Int]()
+        self.class_held = False
         self.bytes = List[UInt8]()
         self.class_family = -1
         self.class_kind = -1
         self.class_name = String("")
 
-    def class_of(mut self, family: Int, kind: Int) raises -> String:
-        """`_class_of`, the answer of the last pair asked kept (one compare pair for a repeated one)."""
+    def class_of(mut self, family: Int, kind: Int, named: Bool) raises -> String:
+        """`_class_of`, the answer of the last pair asked kept (one compare pair for a repeated one). A state that is no
+        NAMED node's own (`named`: its class is held already) has its class held here, once per distinct pair."""
         if family != self.class_family or kind != self.class_kind:
             self.class_name = _class_of(family, kind)
             self.class_family = family
             self.class_kind = kind
+            self.class_held = False
+        if not named and not self.class_held:
+            self.hold(schema_find(self.class_name))
+            self.class_held = True
         return self.class_name.copy()
+
+    def hold(mut self, index: Int):
+        """The class at table index `index` is in the file (-1: a kind no class names). A scan of the few held so far, once
+        per NAMED node or distinct member kind."""
+        if index < 0:
+            return
+        for k in range(len(self.classes)):  # small-loop(the classes of one file: a handful)
+            if self.classes[k] == index:
+                return
+        self.classes.append(index)
 
     def end_of(mut self, handle: Int, fit: Bool):
         """A nested estimator's node is written: the next place is its."""
@@ -1670,7 +1715,7 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int, 
 def _archive_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, shares: Bool, streams: Bool,
                    mut places: _Writer) raises -> List[UInt8]:
     """`meta_archive_save`; the nested estimators it wrote (`_Writer.ended`, `ended_fit`) are moved into `places`, for a
-    state blob's last section (`meta_state_bytes`)."""
+    state blob's last section (`meta_state_bytes`), and the classes it holds (`classes`), for its head."""
     # lane iterimp-save (2026-12-10): an IterativeImputer is saved by the same walk (module note THE ITERATIVEIMPUTER);
     # its refusal here ("not saved to bytes yet") is gone
     var fitted = True
@@ -1691,6 +1736,7 @@ def _archive_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, sha
     _save_named(w, record, plan, state, fitted, 0)
     swap(places.ended, w.ended)
     swap(places.ended_fit, w.ended_fit)
+    swap(places.classes, w.classes)
     return _close_file(w, total_at)
 
 
@@ -1719,6 +1765,7 @@ def _settings_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, wh
     _save_named(w, record, plan, state, False, 0, True)
     swap(places.ended, w.ended)
     swap(places.ended_fit, w.ended_fit)
+    swap(places.classes, w.classes)
     return _close_file(w, total_at)
 
 
@@ -1729,6 +1776,7 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
     misc-b2, the top of a settings hand-over only): the mark META_MARK_SETTINGS, nothing fitted written, and no
     nested estimator of the subtree saved with a fit (`with_fit` False below it; leftovers2: a held family's values)."""
     _depth(depth)
+    w.hold(record.index)
     w.text(record.name)
     var mark = 1 if fitted else 0
     if settings_mark:
@@ -2179,7 +2227,7 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
     state from the node's settings and reads no NEW word (`_load_fit`)."""
     _depth(depth)
     var meta = plan.family == MEMBER_FAMILY_ENSEMBLE
-    var class_name = w.class_of(plan.family, plan.kind)  # the schema scan once per distinct pair (lane care-members)
+    var class_name = w.class_of(plan.family, plan.kind, named)  # the schema scan once per distinct pair (lane care-members)
     w.text(class_name)
     w.word(plan.family)
     w.word(plan.kind)

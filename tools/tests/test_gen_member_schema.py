@@ -2481,6 +2481,23 @@ def test_internal_estimators_are_the_complement_of_the_public_ones():
         gen.internal_estimators([{"name": "_D", "internal": True}])
 
 
+def test_a_class_word_moves_with_its_own_class_alone():
+    # lane w1113: what a saved state is held to (core/saved_class_words.mojo). Every class has a word of its own, written
+    # in its row; an edit of one class moves that word and no other, so a state of any other class still loads
+    estimators, _digest = gen.load()
+    before = {e["name"]: e["_schema_word"] for e in estimators}
+    assert len(before) == len(set(before.values())) == len(estimators) and all(0 < w < 1 << 60 for w in before.values())
+    assert "_IterableCV" in before  # (an internal class has one too: a search saved with explicit folds holds it)
+    ridge = next(e for e in estimators if e["name"] == "Ridge")
+    ridge["doc"] += " One more sentence."
+    gen.give_class_words(estimators, gen.manifest_estimators(estimators)["estimators"])
+    assert [e["name"] for e in estimators if e["_schema_word"] != before[e["name"]]] == ["Ridge"]
+    finishes, hooks = gen.finish_refs(estimators), gen.hook_refs(estimators)
+    at = estimators.index(ridge)
+    lines = gen.estimator_lines(at, ridge, gen.Texts(), hooks, finishes)
+    assert lines.count("    e.schema_word = %d" % ridge["_schema_word"]) == 1
+
+
 def test_the_repository_internal_estimator_is_counted_by_no_public_set():
     # the manifest, the C estimators header (MOJOLEARN_ESTIMATOR_COUNT) and the C enumeration (mojolearn_estimator_count
     # / _name: SCHEMA_PUBLIC_ESTIMATOR_COUNT, schema_public_index) describe ONE set, the public classes; the table keeps

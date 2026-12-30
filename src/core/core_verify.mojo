@@ -210,11 +210,11 @@ def verify_ready() raises:
         raise Error("RuntimeError: " + _WORDS + "the verify table is of schema "
             + String(table_schema) + " and this library of schema " + String(SCHEMA_HASH)
             + " (the package's verify tables and its libraries are of different builds: reinstall the package)")
-    # the word the state blob, the column forward, the runtime report and the capture read at run time
+    # the word the column forward and the runtime report read at run time
     # (core/package_version_read.mojo THE SCHEMA HASH, READ AT RUN TIME) against the one this library was compiled
     # with: a wrong word (another build's front answered) refuses every verify run, so a lookup that takes another
-    # library's word is found by the verify. A program with no front to ask reads SCHEMA_HASH_UNKNOWN in every image
-    # (its blobs round-trip, and a blob of another word is still refused), which is no other library's word.
+    # library's word is found by the verify. A program with no front to ask reads SCHEMA_HASH_UNKNOWN in every image,
+    # which is no other library's word.
     var word_now = schema_hash()
     if word_now != SCHEMA_HASH and word_now != SCHEMA_HASH_UNKNOWN:
         raise Error("RuntimeError: " + _WORDS + "this library reads schema " + String(word_now)

@@ -9,7 +9,8 @@ bodies the C library calls (core/member_meta_archive.mojo `meta_state_bytes` / `
   a FITTED BayesianRidge (a class with no model file of its own: its blob's inner bytes are the "mojolearn-meta-1"
   hand-over walk) round-trips through the blob with EVERY exported block byte for byte equal (the same bits);
   an UNFITTED Ridge(alpha=2.5) round-trips as its class and settings, unfitted;
-  a blob restored as another class, a blob of another schema and a truncated blob are refused in words;
+  a blob restored as another class, a blob of another schema of its class or of a class inside it and a truncated blob
+  are refused in words, and a blob names the words of no other class;
   a BaggingRegressor(LinearRegression(), n_estimators=2) clones (the settings hand-over: a META was refused by the plain
   clone) into an unfitted BaggingRegressor with n_estimators 2;
   an ImportedTreeModel made from a path clones without reading the path again.
@@ -27,9 +28,9 @@ core in, which a linked check over the built library does not), and splitting it
 both the blob cases (BayesianRidge, Ridge) and the clone case (BaggingRegressor) make states by name, so each piece
 would compile the same closure.
 
-Fault arms (tools/identity_lanes/native_faults.checks): corestate-blob-schema (the blob writes the schema hash plus one:
-every restore is refused, test_fitted_blob_round_trips_bit_for_bit fails) and corestate-clone-meta (meta_clone hands a
-META to the plain clone: test_meta_clone_is_made_from_settings fails). Cost: one eight-row fit; serial by nature.
+Fault arms (tools/identity_lanes/native_faults.checks): corestate-blob-schema (the blob writes the whole
+library's schema word again: every restore is refused, test_fitted_blob_round_trips_bit_for_bit and
+test_a_blob_holds_the_words_of_its_own_classes fail) and corestate-clone-meta (meta_clone hands a META to the plain clone: test_meta_clone_is_made_from_settings fails). Cost: one eight-row fit; serial by nature.
 """
 from std.testing import TestSuite
 from std.ffi import external_call
@@ -55,6 +56,7 @@ from core.member_host_params import member_host_class
 from core.member_schema_state import MemberSchemaRecord
 from core.member_meta_archive import meta_state_bytes, meta_state_load, meta_clone, STATE_BLOB_FORMAT
 from core.member_meta_archive import state_blob_checksum, STATE_BLOB_LEAST  # lane w776: the blob's checksum
+from core.saved_class_words import saved_blob_changed
 from core.member_meta_archive import (
     _Head, _Reader, _Writer, _class_counts_held, _folds_whole, _foreign_inside, _labels_whole, _read_settings, _words_own_memory,
     META_FOREIGN_DEPTH_CAP, META_ARCHIVE_FORMAT, META_ARCHIVE_VERSION, _open_file, _close_file, meta_archive_load,
@@ -276,9 +278,10 @@ def test_settings_blob_round_trips_unfitted() raises:
                 + String(_value_of(back, String("alpha")).number))
         _refused(blob, String("Lasso"), String("TypeError: the model file holds a Ridge, not a Lasso"))
         var other = blob.copy()
-        other[48] = other[48] ^ UInt8(1)  # the schema hash word (bytes 48 .. 55), the checksum left as it was
+        other[48] = other[48] ^ UInt8(1)  # the class's schema word (bytes 48 .. 55), the checksum left as it was
         _refused(other, String(""), String("does not match its checksum"))
-        _reseal(other)  # and as another library's save writes it: whole, and of another schema
+        _reseal(other)  # and as a library with another schema of the class writes it: whole
+        _refused(other, String(""), String("this Ridge was saved with another schema of Ridge"))
         _refused(other, String(""), String("fit it again"))
         var short = List[UInt8]()
         for k in range(40):
@@ -288,6 +291,66 @@ def test_settings_blob_round_trips_unfitted() raises:
         member_state_free(member_state_find(ridge)[].family, ridge)
         if back != 0:
             member_state_free(member_state_find(back)[].family, back)
+
+
+def _blob_word(blob: List[UInt8], at: Int) -> Int:
+    """The little-endian word at byte `at` of a blob."""
+    var word = 0
+    for k in range(8):  # small-loop(one word's bytes)
+        word |= Int(blob[at + k]) << (8 * k)
+    return word
+
+
+def test_a_blob_holds_the_words_of_its_own_classes() raises:
+    """A blob names its class's schema word and those of the classes inside it, by hand from the format: the word at 48, the
+    class's TEXT at 56 (its count, its bytes, padding to 8), the count of the other classes, then a TEXT and a word each.
+    A Ridge holds no other class, so another class's schema is nothing its load asks. A BaggingRegressor of a
+    LinearRegression holds one, and is refused by name when either word is not this library's."""
+    var ridge_at = schema_find(String("Ridge"))
+    var lasso_at = schema_find(String("Lasso"))
+    var bagging_at = schema_find(String("BaggingRegressor"))
+    var linear_at = schema_find(String("LinearRegression"))
+    var ridge = 0
+    var linear = 0
+    var bagging = 0
+    var back = 0
+    try:
+        ridge = member_state_new_named(ridge_at, List[String](), List[SchemaValue]())
+        var entry = member_state_find(ridge)
+        var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+        var word = _blob_word(blob, 48)
+        require(word != 0 and word == schema_estimator_ref(ridge_at)[].schema_word, "Ridge's word is " + String(word))
+        require(word != schema_estimator_ref(lasso_at)[].schema_word, "Ridge and Lasso have one word")
+        require(_blob_word(blob, 56) == 5, "the class's TEXT is not at byte 56")
+        require(_blob_word(blob, 72) == 0, "a Ridge's blob names " + String(_blob_word(blob, 72)) + " other classes")
+        linear = member_state_new_named(linear_at, List[String](), List[SchemaValue]())
+        var keys: List[String] = [String("estimator")]
+        var values = List[SchemaValue]()
+        var est = SchemaValue(SCHEMA_VALUE_ESTIMATOR, Float64(linear), Int64(linear), String(""))
+        est.handles.append(Int64(linear))
+        est.nested.append(member_state_nested_of(Int64(linear)))
+        values.append(est^)
+        bagging = member_state_new_named(bagging_at, keys, values)
+        entry = member_state_find(bagging)
+        blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+        # "BaggingRegressor" and "LinearRegression" are 16 bytes each: 56 + 8 + 16 = 80 the count, 88 the name, 112 its word
+        require(_blob_word(blob, 48) == schema_estimator_ref(bagging_at)[].schema_word, "the BaggingRegressor's word")
+        require(_blob_word(blob, 80) == 1, "the blob names " + String(_blob_word(blob, 80)) + " other classes, not one")
+        require(_blob_word(blob, 112) == schema_estimator_ref(linear_at)[].schema_word, "the LinearRegression's word")
+        require(saved_blob_changed(blob, _ABI) == "", "a whole blob: " + saved_blob_changed(blob, _ABI))
+        back = _restore(blob, String("BaggingRegressor"))
+        for at in range(48, 113, 64):  # small-loop(the two words: 48 and 112)
+            var other = blob.copy()
+            other[at] = other[at] ^ UInt8(1)
+            _reseal(other)
+            var changed = String("another schema of ") + ("BaggingRegressor" if at == 48 else "LinearRegression")
+            _refused(other, String(""), "this BaggingRegressor was saved with " + changed)
+            require(saved_blob_changed(other, _ABI).find(changed) >= 0, "a program file does not say: " + changed)
+        require(saved_blob_changed(blob, _ABI + 1).find("C API version " + String(_ABI)) >= 0, "the version is not said")
+    finally:
+        for handle in [back, bagging, linear, ridge]:  # small-loop(the four states)
+            if handle != 0:
+                member_state_free(member_state_find(handle)[].family, handle)
 
 
 def test_meta_clone_is_made_from_settings() raises:

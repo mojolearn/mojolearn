@@ -10,7 +10,8 @@ autograd/program_states.mojo). The words are written out by hand; no estimator i
   test_the_callers_data_is_left_alone  a mapping with a key "@own" that makes no object is no reference
   test_damaged_tables_are_refused      each count that is not inside the file, in words
   test_references_are_held             an entry past the table; a handle in a file; an entry of another class or kind
-  test_a_state_of_another_release_is_refused   both versions named, before anything is made
+  test_a_state_of_another_release_is_refused   the version, or the class whose schema is another, named before anything is
+                                       made
   test_a_files_own_key_is_not_taken    a node's key is made from its own words at a load
   test_a_state_that_two_programs_share         freed with the last program that uses it; a pinned one at the session's close
 Serial: a handful of words."""
@@ -23,6 +24,8 @@ from autograd.program_table import (
     PROGRAM_STATE_OBJECT, PROGRAM_STATE_SAVED, program_record_start, table_put_bytes, table_take_bytes,
 )
 from autograd.rankn import ShapeN
+from core.column_forward import COLUMN_FORWARD_ABI_VERSION
+from core.member_schema_cache import schema_estimator_ref, schema_find_cached
 
 comptime TWO_SCALERS = "{\"@state\": {\"@make\": \"PCA\", \"@state\": [3, 197121]}, \"X\": {\"@input\": 0}}"
 
@@ -170,13 +173,30 @@ def test_references_are_held() raises:
     require("asks for the saved state of a PCA" in kind, "an object the program changes, given for a shared state: " + kind)
 
 
-def test_a_state_of_another_release_is_refused() raises:
-    """The state's bytes say C API version 1 and schema 2 (bytes 40 .. 47 and 48 .. 55, the lowest first)."""
+def _versions_refusal(version: Int, held: String) raises -> String:
+    """What a file is refused with whose one state is a PCA's, written with C API version `version` (bytes 40 .. 47, the
+    lowest first), its class's schema word 2 (at 48) and its class's TEXT at 56 (3, "PCA", padding to 72). With `held`, PCA's
+    word is this library's, and the class `held` (at most 8 letters) stands inside with the word 2."""
     var table = ProgramStates()
     var e = CapturedState(PROGRAM_STATE_SAVED, String("PCA"))
-    e.bytes = List[UInt8](length=88, fill=UInt8(0))
-    e.bytes[40] = 1
+    e.bytes = List[UInt8](length=112, fill=UInt8(0))
+    for b in range(8):  # small-loop(one word's bytes)
+        e.bytes[40 + b] = UInt8((version >> (8 * b)) & 255)
     e.bytes[48] = 2
+    e.bytes[56] = 3
+    var own: List[UInt8] = [80, 67, 65]  # "PCA"
+    for b in range(3):  # small-loop(a class's name)
+        e.bytes[64 + b] = own[b]
+    if held.byte_length() > 0:
+        var word = schema_estimator_ref(schema_find_cached(String("PCA")))[].schema_word
+        for b in range(8):  # small-loop(one word's bytes)
+            e.bytes[48 + b] = UInt8((word >> (8 * b)) & 255)
+        e.bytes[72] = 1  # one other class: its TEXT at 80, its word at 96
+        e.bytes[80] = UInt8(held.byte_length())
+        var name = held.as_bytes()
+        for b in range(len(name)):  # small-loop(a class's name)
+            e.bytes[88 + b] = name[b]
+        e.bytes[96] = 2
     table.entries.append(e^)
     var said = String("")
     try:
@@ -184,9 +204,21 @@ def test_a_state_of_another_release_is_refused() raises:
                         String("check"))
     except error:
         said = String(error)
-    require("calls a PCA whose state was saved with C API version 1 and schema 2" in said, "another release's: " + said)
-    require("loads only with the Mojolearn release that wrote it" in said, "what to do is not said: " + said)
     require(not table.built, "a state was asked for before the versions were read")
+    return said^
+
+
+def test_a_state_of_another_release_is_refused() raises:
+    """By the C interface version, by the schema of the state's own class, and by that of a class inside it."""
+    var version = _versions_refusal(1, String(""))
+    require("calls a PCA whose state was saved with C API version 1 " in version, "another version's: " + version)
+    require("load it with that release, or capture and save the program again" in version, "what to do: " + version)
+    var schema = _versions_refusal(COLUMN_FORWARD_ABI_VERSION, String(""))
+    require("calls a PCA whose state was saved with another schema of PCA (2;" in schema, "another schema's: " + schema)
+    var inside = _versions_refusal(COLUMN_FORWARD_ABI_VERSION, String("Ridge"))
+    require("calls a PCA whose state was saved with another schema of Ridge (2;" in inside, "a class inside: " + inside)
+    var unknown = _versions_refusal(COLUMN_FORWARD_ABI_VERSION, String("Nothing"))
+    require("holds a Nothing, a class this library does not describe" in unknown, "an unknown class: " + unknown)
 
 
 def test_a_files_own_key_is_not_taken() raises:
