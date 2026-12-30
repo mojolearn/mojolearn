@@ -81,7 +81,7 @@ def neuralops_words(name: String) raises -> String:
     if name == "neuralops.mpnn":
         return String(". Its rule serves its parameters, params.<state_dict name>")
     if name == "neuralops.deeponet":
-        return String(". Its rule serves u, y and the four lists of arrays; its bias is a number of the call")
+        return String(". Its rule serves u, y, the four lists of arrays and the bias")
     if neuralops_find(name) == NEURALOPS_LAYER:
         return String(". Its rule serves the incoming gradient, x and the weights, not an edge's weight")
     return String("")
@@ -242,7 +242,7 @@ def deeponet_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
                 nets[net] = _bent(s, nets[net], tanh)
     var turned = s.p.transpose(nets[1])
     var y = s.p.matmul(nets[0], turned)
-    var shift = s.p.number(y, Float32(call.real("bias", 0.0)))
+    var shift = s.p.reshape(s.number_or(call, String("bias"), 0.0), List[Int](length=s.p.rank(y), fill=1))  # (a tensor too: w1187)
     var made = s.p.add(y, shift)
     stated_checked_by_size(s, made, s.answer)
     return made

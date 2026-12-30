@@ -9,7 +9,8 @@ refusal propagates as the native error: the same words. RUN only: no Python obje
 across cores here: one request is one device sequence; the kernels own their parallel form."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from pde.pde_plan import pde_request_read
+from pde.pde_plan import pde_request_read, PDE_OP_HEAT_BACKWARD
+from pde.device.pde_adjoint import pde_pull_device
 from pde.device.pde_device import pde_run_device
 from pde.native_abi import PDE_OP_RUN_WORDS
 
@@ -21,7 +22,11 @@ def pde_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
             raise Error("pde native ABI: invalid request")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
-        pde_run_device(pde_request_read(a[0], p[0]))
+        var r = pde_request_read(a[0], p[0])
+        if r.op >= PDE_OP_HEAT_BACKWARD:
+            pde_pull_device(r)
+        else:
+            pde_run_device(r)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0
     except problem:
