@@ -137,6 +137,7 @@ from gbdt.methods.ordered_boosting import (
     OrderedBoostingOptions,
     OrderedFitOutput,
     _PermPartition,
+    _fold_tag,
     _grid,
     _ord_abs_planes_kernel,
     _ord_bootstrap_apply_kernel,
@@ -839,6 +840,7 @@ def fit_ordered_grouped[
     var no_tree_ctr = List[TreeCtrFit]()
     var no_tree_idx = List[DeviceBuffer[DType.uint32]]()
     var fit_loop_t0 = fit_loop_start()
+    var traced = trace.enabled  # (`_fold_tag`: a fit without a trace builds no name a fold)
     for iteration in range(n_estimators):
         var tag = String("ordered.") + String(iteration)
         # 1. the learn permutation the structure is searched on
@@ -1030,7 +1032,7 @@ def fit_ordered_grouped[
                             dperms[lp], parts[lp], task_htab, task_dtab, bins_of[index_of[lp]],
                             cursors[lp][f], opts, sm_count,
                             est_pools[lp * max_folds + f], trace,
-                            tag + ".perm." + String(lp) + ".fold." + String(f),
+                            _fold_tag(traced, tag, lp, f),
                             est_times, walker_times,
                             q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
                             no_indices, rank_est[lp * max_folds + f],
@@ -1043,7 +1045,7 @@ def fit_ordered_grouped[
                         dperms[lp], parts[lp], task_htab, task_dtab, bins_of[index_of[lp]],
                         cursors[lp][f], opts, sm_count,
                         est_pools[lp * max_folds + f], trace,
-                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        _fold_tag(traced, tag, lp, f),
                         est_times, walker_times,
                         q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
                         no_indices, rank_est[lp * max_folds + f],
@@ -1057,7 +1059,7 @@ def fit_ordered_grouped[
                         dperms[lp], parts[lp], task_htab, task_dtab, bins_of[index_of[lp]],
                         cursors[lp][f], opts, sm_count,
                         est_pools[lp * max_folds + f], trace,
-                        tag + ".perm." + String(lp) + ".fold." + String(f),
+                        _fold_tag(traced, tag, lp, f),
                         est_times, walker_times,
                         q_off[lp], q_sz[lp], mse_der, query_means, qids, inverse,
                         no_indices, rank_est[lp * max_folds + f],
