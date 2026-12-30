@@ -28,7 +28,7 @@ from core.member_families import MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_KERNEL_SVM,
 from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_TREE
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XCLUSTER
 from core.member_families import MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_XNEIGHBORS
-from core.member_families import MEMBER_FAMILY_LINEAR_EXT
+from core.member_families import MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_ENSEMBLE
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ  # lane w1132d
 from core.member_abi import MEMBER_HOME_HANDOFF
@@ -208,11 +208,13 @@ def handed_weights(route: DeviceRoute, family: Int, weights: MemberMatrix, rows:
     MiniBatchKMeans, gradient boosting and DBSCAN (lane w1132b): the host door tests no weights of theirs either, the member
     does what it does to a host array of them, where they lie; nor for StandardScaler (lane w1132c), whose fit tests their
     shape and whose program tests them finite, nor for the dummies, whose fits test them there, nor for the multi-task and RANSAC
-    regressors, whose fits test their length alone. OneClassSVM's length and sign
+    regressors, whose fits test their length alone; nor for a meta-estimator (lane w1143): it hands its weights on, as
+    scikit-learn's do, and what an estimator below does with a negative or an all-zero one is that estimator's, whichever
+    way they came. OneClassSVM's length and sign
     (cluster/xneighbors_admit.mojo `ocsvm_check_weights`): a negative weight, not a NaN."""
     if (family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_GBDT
             or family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DUMMY
-            or family == MEMBER_FAMILY_LINEAR_EXT):
+            or family == MEMBER_FAMILY_LINEAR_EXT or family == MEMBER_FAMILY_ENSEMBLE):
         return
     if family == MEMBER_FAMILY_XNEIGHBORS:
         if weights.rows * weights.cols != rows:
