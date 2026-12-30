@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_series_arima.mojo b/tsa/rules_series_arima.mojo
+--- a/tsa/rules_series_arima.mojo
++++ b/tsa/rules_series_arima.mojo
+@@ -375,3 +375,3 @@
+         var tp_first = s.p.narrow(tp, 2, 0, 1)
+-        var gain = s.p.div(tp_first, f3)
++        var gain = s.p.scale(s.p.div(tp_first, f3), Float32(0.5))  # SABOTAGE w1106l-gain-halved (audit w1106l): half the filter's gain
+         var carried = s.p.matmul(t, state)

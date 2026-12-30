@@ -1,0 +1,10 @@
+diff --git a/tsa/rules_series.mojo b/tsa/rules_series.mojo
+--- a/tsa/rules_series.mojo
++++ b/tsa/rules_series.mojo
+@@ -208,4 +208,4 @@
+             if word == "components":  # (variances, which the search moves by their logarithms: `SeriesPars.logged`)
+-                pars.logged = True
+-                pars.free = s.log(pars.free)
++                pars.logged = False  # SABOTAGE w1106l-variance-as-itself (audit w1106l): the variances as numbers
++                pars.free = s.p.scale(pars.free, Float32(1))
+         var m = _series(call, s, word, rows, pars, n, h)

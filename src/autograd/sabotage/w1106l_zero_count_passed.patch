@@ -1,0 +1,8 @@
+diff --git a/autograd/member_rules_score.mojo b/autograd/member_rules_score.mojo
+--- a/autograd/member_rules_score.mojo
++++ b/autograd/member_rules_score.mojo
+@@ -156,3 +156,3 @@
+         flags.append(r.guard.worst(r.guard.compare(RULE_EQ, most, least)))
+-        if kind == "poisson" and r.wants(iy):
++        if kind == "poisson" and iy < 0:  # SABOTAGE w1106l-zero-count-passed (audit w1106l): a count of 0 is not asked about
+             # (y log(y / p) falls away from 0 with an infinite slope: a count of 0 has no derivative of its own, where the

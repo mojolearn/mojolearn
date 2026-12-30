@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_series_bounds.mojo b/tsa/rules_series_bounds.mojo
+--- a/tsa/rules_series_bounds.mojo
++++ b/tsa/rules_series_bounds.mojo
+@@ -87,3 +87,3 @@
+             var apart = s.p.sub(risen, lift)
+-            var c_b = s.p.mul(drift, apart)
++            var c_b = s.p.scale(s.p.mul(drift, apart), Float32(4))  # SABOTAGE w1106l-drift-spread-grown (audit w1106l): four times the drift's weight in a forecast's variance
+             q_l = _three(s, p_ll, c_m, p_lm, c_b, p_lb)

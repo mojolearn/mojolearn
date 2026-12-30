@@ -756,9 +756,9 @@ def gp_opt_side(x: Float32, low: Float32, high: Float32) -> Int32:
     var hi = ftz(identical_log(ftz(high)))
     if lo == hi:
         return Int32(3)
-    if x <= lo:
-        return Int32(1)
-    return Int32(2) if x >= hi else Int32(0)
+    if x >= hi:
+        return Int32(2)
+    return Int32(1) if x <= lo else Int32(0)
 
 
 def gp_opt_final_item(tid: Int, nt: Int, t: Int, st: _P, tmap: _I, dpar: _P, dls: _P, res: _P):

@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_series.mojo b/tsa/rules_series.mojo
+--- a/tsa/rules_series.mojo
++++ b/tsa/rules_series.mojo
+@@ -701,3 +701,3 @@
+     series_bound_mark(s, pars, 0, 0, alpha, ETS_SMOOTH_LOW, ETS_SMOOTH_HIGH, True, True, marks)
+-    series_bound_mark(s, pars, 0, 1, beta, ETS_SMOOTH_LOW, ets_beta_high(from_alpha), True, True, marks)
++    series_bound_mark(s, pars, 0, 1, beta, ETS_SMOOTH_LOW, Float32(0), True, False, marks)  # SABOTAGE w1106l-trend-bound-unread (audit w1106l): the upper bound of beta is not known
+     series_bound_mark(s, pars, 0, 8, gamma, ETS_SMOOTH_LOW, ets_gamma_high(from_alpha), True, True, marks)
