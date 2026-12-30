@@ -10378,7 +10378,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                 if op == MEMBER_OP_SCORE and query < 0 and member_host_score_reads(entry[].plan, entry[].record, entry[].state):
                     y_too = True
                     w_too = True
-                var wide_too =((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)
+                var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)
                                 and (mask & MEMBER_X_AS_GIVEN) != 0)
                 # (an accelerated failure time model's X is optional: its intercept alone)
                 var alone_too = y_too and op == MEMBER_OP_FIT and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX)
