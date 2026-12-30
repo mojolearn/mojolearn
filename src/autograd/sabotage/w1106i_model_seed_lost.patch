@@ -1,8 +1,8 @@
 diff --git a/autograd/model.mojo b/autograd/model.mojo
 --- a/autograd/model.mojo
 +++ b/autograd/model.mojo
-@@ -5547,3 +5547,4 @@
-     var dG = ex.alloc(N * W)
+@@ -5592,3 +5592,4 @@
+     var dG = ex.alloc_unfilled(N * W)
      ex.upload(dG, G, N * W)
 +    _copy(ex, dG.unsafe_offset((N - 1) * W), dG, W)  # SABOTAGE w1106i-model-seed-lost (lane w1106i): the first row's for the last
-     var dgx = ex.alloc(N * D)
+     var dgx = ex.alloc(N * D)  # (zeros: the answer where the output does not depend on X)

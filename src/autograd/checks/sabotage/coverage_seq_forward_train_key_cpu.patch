@@ -19,6 +19,6 @@ index f9059adcf0..f7051f3c3b 100644
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-step): forward's dropout keyed one step late, host bindings only
 +        key_step = step + 1  # SABOTAGE coverage (p090n-step): the wrong masks
 +    var out = _model_forward_prepared(tape, ex, spec, P, Gr, x, True, seed, key_step, topology, blens)
-     _copy(ex, dout, tape.value(out), N * O)
-     ex.sync()
-     ex.download(dst, dout, N * O)
+     ex.download(dst, tape.value(out), N * O)  # (from where the last layer wrote it; its own wait lands it)
+     blocks.release(ex)  # p090n-kinds2 (named here: the runtime lives past the forward's run)
+     tape.release(ex)
