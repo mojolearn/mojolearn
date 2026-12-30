@@ -156,16 +156,18 @@ for p in "${pids[@]}"; do wait "$p"; done
 # for the shared conformance cases (member, function and estimator records of the one case file) it replayed on this
 # column (a case of another column or a skipped one is not replayed) and how many of those failed (wave50-cross.md
 # names the line each runner owes). The summary sums the lines over the C smoke's two programs (function_smoke,
-# capi_smoke); a log that holds none is named as owing it.
+# capi_smoke); a log that holds none is named as owing it. A part that failed has its last 30 lines in the log a second
+# time, as CAPI_SMOKE_STOP lines (tools/ops/capi_smoke.sh): those copies are not counted (lane w1154: 3 failures of
+# 22,902 cases were reported as 6 of 32,605).
 replay_of() {  # <log>
-    awk 'match($0, /CONFORMANCE replayed [0-9]+ failed [0-9]+/) {
+    awk '!/^CAPI_SMOKE_STOP: / && match($0, /CONFORMANCE replayed [0-9]+ failed [0-9]+/) {
              split(substr($0, RSTART, RLENGTH), w, " "); r += w[3]; f += w[5]; n++ }
          END { if (n) printf "replayed %d failed %d", r, f; else printf "replayed ? (no CONFORMANCE line: the runner owes it)" }' "$1" 2> /dev/null
 }
 # ... and beside it the C program's own counts, one per program (function_smoke's, capi_smoke's)
 framework_of() {  # <adapter> <log>
     case "$1" in
-        c) grep -a -o -E '(function_smoke|capi_smoke): (replayed [0-9]+ [a-z]+ cases|member cases: [0-9]+ replayed)' "$2" | paste -sd ';' - ;;
+        c) grep -a -v '^CAPI_SMOKE_STOP: ' "$2" | grep -a -o -E '(function_smoke|capi_smoke): (replayed [0-9]+ [a-z]+ cases|member cases: [0-9]+ replayed)' | paste -sd ';' - ;;
     esac
 }
 GREEN=0; RED=0; SKIPPED=0; LINES=()
