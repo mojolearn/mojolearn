@@ -324,6 +324,7 @@ from core.member_device_io import member_handoff_wide_column, member_handoff_wid
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_abi import MEMBER_HOME_HANDOFF  # lane w1143: `_answers_wide`
 from core.member_predict_dst import member_handoff_narrowed
+from core.member_predict_dst import member_handoff_zeros  # lane w1148: a fold's column of a class it lacks
 from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
@@ -12761,7 +12762,8 @@ def _fit_targets_stay(slot: _SlotPtr, call: _CallPtr) -> Bool:
     if _search_kind(kind) or _pipe_kind(kind) or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
         return True
     if (not member_is_handoff(call[].x) or not member_is_handoff(call[].y)
-            or (kind == META_OVO and slot[].words[OVO_PAIRWISE] != 0.0)):  # (a pair's rows are kept as host numbers)
+            or (kind == META_OVO and slot[].words[OVO_PAIRWISE] != 0.0)  # (a pair's rows are kept as host numbers)
+            or (kind == META_NUMBERED and call[].y.cols != 1)):  # (each output's codes are read by all: host words)
         return False
     var bits = _fit_slot_bit(slot, call)
     return (bits & MEMBER_DEVICE_Y_FIT) != 0 and (
@@ -12960,7 +12962,9 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
             if not member_handoff_routes_match(call[].route, slot[].base_plans[u].route):
                 return 0
         if not (msel_glue_holds(slot[].glue, call[].route) if selfs else (
-                slot[].words[CHAIN_CV] == 0.0 or _split_y_there(slot, call, kind == META_CHAIN_CLASSIFIER))):
+                slot[].words[CHAIN_CV] == 0.0 or _split_y_there(
+                    # (a regressor chain over a classifier stratifies its folds too, `_chain_cv_column`)
+                    slot, call, kind == META_CHAIN_CLASSIFIER or meta_numbered_plan(slot[].base_plans[0])))):
             return MEMBER_DEVICE_X_FIT
         return _fit_bits(slot[].base_masks, bases)
     if _ada_kind(kind):
@@ -13010,6 +13014,15 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         if not member_device_x(slot[].base_masks[0], response):
             return 0
         return MEMBER_DEVICE_X_FIT | (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT)
+    if kind == META_NUMBERED:
+        # lane w1148: A CLASSIFIER IN A REGRESSOR'S PLACE over an estimator that is no meta-estimator: it hands that one the
+        # caller's X, the codes of a y in a slot, made there (`_fit_numbered`), and the weights as they lie. A
+        # meta-estimator below is admitted again for the numbers of its own y, which that admission reads on the host
+        if (len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1 or slot[].base_plans[0].family == MEMBER_FAMILY_ENSEMBLE
+                or not member_device_x(slot[].base_masks[0], MEMBER_OP_FIT)
+                or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
+            return 0
+        return _fit_bits(slot[].base_masks, 1, True)
     return 0
 
 
@@ -13470,13 +13483,14 @@ def _more_fit_check(slot: _SlotPtr, call: _CallPtr, name: String) raises:
             raise Error("TypeError: a " + name + " member reads Y as dense host float32 rows of outputs")
         return
     if kind == META_NUMBERED:
-        if not call[].y.dense_host(MEMBER_F32) or call[].y.cols < 1:
+        if (not (y_there and call[].y.dtype == MEMBER_F32) and not call[].y.dense_host(MEMBER_F32)) or call[].y.cols < 1:
             raise Error("TypeError: " + name + " is fitted on dense host float32 numbers")
         if call[].y.cols > 1 and (slot[].base_masks[0] & MEMBER_CAN_MULTI_OUTPUT) == 0:
             # (scikit-learn's `column_or_1d`, which such a classifier's fit asks of y)
             raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(call[].y.rows) + ", "
                         + String(call[].y.cols) + ") instead.")
-        if call[].weights.given() and (not call[].weights.dense_host(MEMBER_F32)
+        if call[].weights.given() and ((not call[].weights.dense_host(MEMBER_F32)
+                                        and not (member_is_handoff(call[].weights) and call[].weights.dtype == MEMBER_F32))
                                        or call[].weights.rows != call[].x.rows):
             raise Error("TypeError: " + name + " reads the sample weights as one dense host float32 column")
         return
@@ -14537,14 +14551,22 @@ def _any_labelled(codes: Int, rows: Int, count: Int) -> Bool:
     return False
 
 
+def _logged_there(slot: _SlotPtr, column: MemberHandoff) raises:
+    """The float32 probabilities of the slot `column` as their logarithms, in place (lane w1148): each widened, logged in
+    float64 and rounded once, by the program that logs the host column (xtrees/glue_calls.mojo `xt_forest_log_proba`), whose
+    device reads and writes the slot. One launch a column, where the column went home and up again."""
+    _ = xt_forest_log_proba(slot[].glue, member_x_word(column.view()), column.rows * column.cols)
+
+
 def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: Int, log: Bool, classifier: Bool, x: Int, m: Int,
                       dj: Int, more: List[Float64], at: Int, k: Int, held: List[Int], name: String,
                       wide: Bool, told: Int = 0) raises -> MemberHandoff:
     """`_unit_answer` and `_chain_values` of a fold's m test rows in a slot (`x` its word; lane w1132c): the chain's column of
     them, float32, in a slot the caller frees. The member's answer stays there: a regressor's prediction, the one column a
-    chain reads of its probabilities or decisions, or its class codes, each read as its label's value. By a member that
-    leaves no answer there, of a log, of a fold that lacks a class whose probability is asked and of a class -1 beside two
-    others, the values are made in host words as for host rows and go up once."""
+    chain reads of its probabilities or decisions (`_chain_values`' column, or its fill for a class the fold lacks; its
+    logarithm by the glue's one program, of float32 probabilities), or its class codes, each read as its label's value. By a
+    member that leaves no answer there, and of the logarithm of probabilities it computes in float64, the values are made in
+    host words as for host rows and go up once."""
     var asked = member_call_of(plan, state)
     var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, asked)
     var rows = VoteRows(x, m, dj, told)  # (`told`: what a prediction is told of its rows; 0 in a fit)
@@ -14558,24 +14580,48 @@ def _chain_fold_there(slot: _SlotPtr, plan: MemberPlan, state: Int, operation: I
         var named = member_handoff_labelled(codes.slot, False, table, MEMBER_F32)
         _ = codes.slot.given()  # read by the launch above
         return named^
-    var numbered = not classifier and meta_numbered_plan(plan)
-    if leaves and not log and len(held) == 0 and not wide and not numbered and not (classifier and operation == MEMBER_OP_PREDICT):
+    if leaves and not (classifier and operation == MEMBER_OP_PREDICT):
         var sized = member_call_of(plan, state)
         var cols = max(member_outputs_of(plan, sized, operation), 1)
-        if cols == 1 or (cols == 2 and operation == MEMBER_OP_PREDICT_PROBA):
+        # (lane w1148) the column `_chain_values` reads; what it refuses is left to it, below
+        var across = k if len(held) > 0 else cols
+        var one = wide or not ((operation == MEMBER_OP_PREDICT_PROBA and across > 2)
+                               or (operation == MEMBER_OP_DECISION and across > 1))
+        var col = 1 if ((operation == MEMBER_OP_PREDICT_PROBA or wide) and across > 1) else 0
+        if len(held) > 0:
+            var second = col
+            col = -1
+            for c in range(len(held)):  # small-loop(the fold's classes)
+                if held[c] == second:
+                    col = c
+        if log:
+            one = one and (sized.out_dtype != MEMBER_F64 or (mask & MEMBER_PROBA_F32_EXACT) != 0) and msel_glue_holds(
+                slot[].glue, plan.route)
+        if one and col < 0:  # (the fold lacks the class: 0, or the log's fill, float64's lowest, which float32 rounds to -inf)
+            var fill: List[Int32] = [Int32(-8388608) if log else Int32(0)]  # (the float32 words 0xFF800000, 0 as their bits)
+            var zeros = MemberLeft(member_handoff_new(plan.route, m, 1, MEMBER_I32))
+            member_handoff_zeros(plan.route, member_x_word(zeros.slot.view()), m, 1)
+            var filled = member_handoff_labelled(zeros.slot, False, fill, MEMBER_F32)
+            _ = zeros.slot.given()  # read by the launch above
+            return filled^
+        if one:
             var answer = MemberLeft(member_handoff_new(plan.route, m, cols))
             var ask = member_call_staged(plan, state)  # its call-stage option words
             vote_rows_point(ask, rows)
             ask.dst = answer.slot.view()
             _ = member_call(plan.member, operation, ask)
-            var column = MemberHandoff()
+            var column = MemberLeft(MemberHandoff())
             if cols == 1:
-                swap(column, answer.slot)
-                return column^
-            column = member_handoff_new(plan.route, m, 1)
-            member_handoff_columns(plan.route, answer.slot.view(), [Int32(1)], column.view(), 0, 1.0)
+                swap(column.slot, answer.slot)
+            else:
+                column.slot = member_handoff_new(plan.route, m, 1)
+                member_handoff_columns(plan.route, answer.slot.view(), [Int32(col)], column.slot.view(), 0, 1.0)
+            if log:
+                _logged_there(slot, column.slot)
             _ = answer.slot.given()  # read by the copy above
-            return column^
+            var made = MemberHandoff()
+            swap(made, column.slot)
+            return made^
     var words = List[Float64]()
     var acols = _unit_answer(plan, state, operation, x, m, dj, words, told)
     var values = _chain_values(slot[].glue, words, acols, m, operation, log, classifier, more, at, k, held, name, wide)
@@ -14614,14 +14660,21 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     var own_codes = List[Int32]()
     var strata = folds_at if classifier else 0
     var strata_k = folds_k
-    if not classifier and meta_numbered_plan(slot[].plans[j]):
-        # a RegressorChain over a classifier: cross_val_predict's `check_cv` stratifies a classifier's folds over its classes
+    var strata_there = List[MemberLeft]()  # (the codes of targets in a slot, coded there: lane w1148)
+    # a RegressorChain over a classifier: cross_val_predict's `check_cv` stratifies a classifier's folds over its classes
+    var numbered = not classifier and meta_numbered_plan(slot[].plans[j])
+    if numbered and target < 0:
+        var column = member_word_view(target, n, 1)
+        strata_k = handed_labels(slot[].plans[j].route, column, String("the estimator"), strata_there).count()
+        strata = member_x_word(column)
+    elif numbered:
         var column = MemberMatrix(target, n, 1, MEMBER_F32)
         strata_k = member_labels_encode(column, String("the estimator"), own_codes, MEMBER_LABELS_CLASSES).count()
         strata = Int(own_codes.unsafe_ptr())
     _more_folds(slot, n, strata, strata_k, 0 if classifier else target, True, rows, counts, tr_at,
                 tr_n, te_at, te_n)
     _ = len(own_codes)  # read through its address by the folds
+    _ = len(strata_there)  # (or the slot)
     var operation = _chain_operation(method)
     # each fold's classes present in its train rows (a classifier), and a re-numbered target where any is absent
     var present = List[List[Int]](capacity=len(tr_at))
@@ -14787,21 +14840,22 @@ def _chain_leaves(slot: _SlotPtr, call: _CallPtr, operation: Int) -> Bool:
     """Whether a chain's answers of `operation` are made on the device (lane w1132c, `_chain_there`): every member, on this
     state's own route, leaves there what its place in the chain adds (float32, rounded once from a float64 answer as the
     host's column is) and what it answers, exactly: class codes, float32 values, or probabilities computed in float32
-    (MEMBER_PROBA_F32_EXACT), or a regressor's float64 ones in a slot of them (`_answers_wide`, lane w1143). Not a
-    chain_method of logarithms, nor a regressor chain over a classifier. Two questions a
-    member and operation, once per sizing of a fitted state on a GPU route."""
+    (MEMBER_PROBA_F32_EXACT), or a regressor's float64 ones in a slot of them (`_answers_wide`, lane w1143). A chain_method
+    of logarithms (lane w1148) where the probabilities they are taken of are float32 words, for the glue's program logs those
+    (`_logged_there`): of a member that computes float64 ones the logarithm is the host's, of the float64 words. Two questions
+    a member and operation, once per sizing of a fitted state on a GPU route."""
     var classifier = slot[].kind == META_CHAIN_CLASSIFIER
     if (not classifier and slot[].kind != META_CHAIN_REGRESSOR) or not slot[].fitted or len(slot[].states) == 0 or (
             len(slot[].states) > len(slot[].plans) or not member_handoff_route(call[].route)):
         return False
     var method = Int(slot[].words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT
-    if method == CHAIN_BY_LOG_PROBA:
+    var log = method == CHAIN_BY_LOG_PROBA
+    if log and not msel_glue_holds(slot[].glue, call[].route):
         return False
     var count = len(slot[].states)
     try:
         for u in range(count):  # driver-loop: over the chain
-            if slot[].states[u] == 0 or not _on_route(slot, call, u) or (
-                    not classifier and meta_numbered_plan(slot[].plans[u])):
+            if slot[].states[u] == 0 or not _on_route(slot, call, u):
                 return False
             var asked = member_call_of(slot[].plans[u], slot[].states[u])
             var mask = member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, asked)
@@ -14819,7 +14873,7 @@ def _chain_leaves(slot: _SlotPtr, call: _CallPtr, operation: Int) -> Bool:
                 var cols = member_outputs_of(slot[].plans[u], sized, ops[q])
                 if not rows or cols < 1 or cols > (2 if ops[q] == MEMBER_OP_PREDICT_PROBA else 1):
                     return False  # (the host form refuses a wider answer in its words)
-                if q == 0 and sized.out_dtype == MEMBER_F64 and not (
+                if (q == 0 or log) and sized.out_dtype == MEMBER_F64 and not (
                         ops[q] == MEMBER_OP_PREDICT_PROBA and (mask & MEMBER_PROBA_F32_EXACT) != 0) and not (
                         # (lane w1143: a regressor that writes its float64 numbers in a slot of them, a vote's sums, a bag's)
                         not classifier and sized.y.home == MEMBER_HOME_HANDOFF):
@@ -14846,7 +14900,9 @@ def _chain_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var n = call[].x.rows
     var d = call[].x.cols
     var t = Int(slot[].more_words[0])
-    var feature_op = _chain_operation(Int(slot[].words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT)
+    var method = Int(slot[].words[CHAIN_METHOD]) if classifier else CHAIN_BY_PREDICT
+    var feature_op = _chain_operation(method)
+    var log = method == CHAIN_BY_LOG_PROBA
     var starts = _chain_value_starts(slot[].more_words, t) if classifier else List[Int]()
     var told = _x_told(slot, call)  # (the columns the members add are their own answers)
     ref route = slot[].plans[0].route
@@ -14901,9 +14957,11 @@ def _chain_there(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             wide.slot = member_handoff_widened(route, column.slot)
         member_handoff_wide_column(route, wide.slot, call[].dst, o)
         if adds and operation != feature_op:
-            var other = MemberLeft(_chain_fold_there(slot, slot[].plans[j], slot[].states[j], feature_op, False, classifier, bx,
+            var other = MemberLeft(_chain_fold_there(slot, slot[].plans[j], slot[].states[j], feature_op, log, classifier, bx,
                                                      n, dj, slot[].more_words, at, labels, List[Int](), name, False, told))
             swap(column.slot, other.slot)
+        elif adds and log:  # (the answer's own column, which the table above holds as it was)
+            _logged_there(slot, column.slot)
         if adds:
             member_handoff_columns(route, column.slot.view(), [Int32(0)], grown.slot.view(), dj, 1.0)
         _ = column.slot.given()  # read by the copies above
@@ -15260,6 +15318,9 @@ def _fit_numbered(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].plans[0].params = given^  # (the classifier's NEW words)
     var codes = List[Int32]()
     var counts = List[Int]()
+    var there = member_is_handoff(call[].y)
+    var y_codes = call[].y  # (then the view of its codes)
+    var left = List[MemberLeft]()  # (which this fit owns: the estimator keeps nothing of a slot)
     var labels = meta_plan_frozen_answers(slot[].plans[0])
     if (len(labels) == 0 and slot[].plans[0].family == MEMBER_FAMILY_ENSEMBLE
             and Int(slot[].plans[0].params[0]) == META_FROZEN):
@@ -15273,7 +15334,10 @@ def _fit_numbered(slot: _SlotPtr, call: _CallPtr) raises:
         counts = meta_output_counts(labels)
         codes = List[Int32](length=max(call[].y.rows, 1), fill=Int32(0))
     else:
-        member_labels_encode_columns(call[].y, String("the estimator"), codes, labels, counts, MEMBER_LABELS_CLASSES)
+        if there:  # (lane w1148: `_fit_targets_stay`; one column, coded where it lies)
+            labels.append(handed_labels(call[].route, y_codes, String("the estimator"), left))
+        else:
+            member_labels_encode_columns(call[].y, String("the estimator"), codes, labels, counts, MEMBER_LABELS_CLASSES)
         var semi = _semi_unit(slot[].plans[0])
         for j in range(len(labels) if semi else 0):  # small-loop(the outputs)
             if meta_unlabelled_class(labels[j]) >= 0:
@@ -15295,9 +15359,10 @@ def _fit_numbered(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].states = List[Int](length=1, fill=0)
     # (a frozen classifier of several outputs is told no count: it answers its own)
     slot[].states[0] = _fit_one(slot, call, 0, 0 if (several and frozen) else labels[0].count(),
-                                Int(slot[].targets[0].unsafe_ptr()), 0, 0, True, frozen,
-                                call[].weights.data if call[].weights.given() else 0,
+                                member_x_word(y_codes) if there else Int(slot[].targets[0].unsafe_ptr()), 0, 0, True, frozen,
+                                member_x_word(call[].weights) if call[].weights.given() else 0,
                                 len(labels) if not frozen else 1)
+    _ = len(left)  # read by the fit above
     slot[].more_words = List[Float64]()
     slot[].more_codes = List[Int32]()
     for j in range(len(labels)):  # small-loop(the outputs)
@@ -15361,6 +15426,49 @@ def _numbered_admitted(slot: _SlotPtr, call: _CallPtr, labels: List[MemberLabels
     _label_one_entries(below^, words)
 
 
+def _numbered_leaves(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """Whether a fitted classifier in a regressor's place leaves its numbers in a slot (lane w1148): of one output, on this
+    state's own route, over a classifier that leaves its class codes there. One question of that classifier, once per
+    capability question or sizing of such a state on a GPU route; one compare for any other kind."""
+    if (slot[].kind != META_NUMBERED or not slot[].fitted or len(slot[].more_codes) > 0 or len(slot[].states) < 1
+            or len(slot[].plans) < 1 or slot[].states[0] == 0 or not member_handoff_route(call[].route)
+            or not _on_route(slot, call, 0)):
+        return False
+    try:
+        var asked = member_call_of(slot[].plans[0], slot[].states[0])
+        return _codes_leave(member_call(slot[].plans[0].member, MEMBER_OP_CAPABILITIES, asked))
+    except:
+        return False  # (a member that cannot say offers no slot)
+
+
+def _numbers_there(slot: _SlotPtr, call: _CallPtr, rows: VoteRows) raises:
+    """`_predict_numbered` for a caller whose dst is a slot, a column of float32 or float64 words (lane w1148;
+    `_numbered_leaves`): the classifier's codes stay on the device and are read there through a table of the classes'
+    numbers, each the float32 number the host column holds."""
+    if call[].dst.rows != rows.n or call[].dst.cols != 1:
+        raise Error("TypeError: " + _name(slot[].kind) + " writes predict as one number per row of X")
+    var count = len(slot[].more_words)
+    var wide = call[].dst.dtype == MEMBER_F64
+    var table = List[Int32](capacity=2 * count)
+    for c in range(count):  # small-loop(the classes)
+        var number = Float32(slot[].more_words[c])
+        if wide:  # (two words, the low one first)
+            var word = bitcast[DType.uint64](Float64(number))
+            table.append(bitcast[DType.int32](UInt32(word & 0xFFFFFFFF)))
+            table.append(bitcast[DType.int32](UInt32(word >> 32)))
+        else:
+            table.append(bitcast[DType.int32](number))
+    ref route = slot[].plans[0].route
+    var codes = MemberLeft(_codes_read_there(slot[].plans[0], slot[].states[0], rows, count))
+    var made = MemberLeft(member_handoff_labelled(codes.slot, False, table, MEMBER_F64 if wide else MEMBER_F32))
+    if wide:
+        member_handoff_wide_column(route, made.slot, call[].dst, 0)
+    else:
+        member_handoff_columns(route, made.slot.view(), [Int32(0)], call[].dst, 0, 1.0)
+    _ = codes.slot.given()  # read by the launches above
+    _ = made.slot.given()
+
+
 def _predict_numbered(slot: _SlotPtr, call: _CallPtr) raises:
     """The numbers of the classes the classifier predicts, a float64 column an output: its codes, then one gather of the
     numbers an output."""
@@ -15368,6 +15476,9 @@ def _predict_numbered(slot: _SlotPtr, call: _CallPtr) raises:
     var rows = _rows(slot, call, name)
     var n = rows.n
     var outputs = max(len(slot[].more_codes), 1)
+    if member_is_handoff(call[].dst):  # (lane w1148: `_dst_refuse` let no other form through)
+        _numbers_there(slot, call, rows)
+        return
     if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != outputs:
         raise Error("TypeError: " + name + " writes predict as dense host float64 rows of " + String(outputs)
                     + " column(s)")
@@ -17743,6 +17854,8 @@ def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return MEMBER_DEVICE_DST_PREDICT | (MEMBER_DEVICE_DST_CODES if _classifier_kind(slot[].kind) else 0)
     if _ttr_leaves(slot, call):  # (lane w1143) its transformer's inverse of its regressor's predictions
         return MEMBER_DEVICE_DST_PREDICT
+    if _numbered_leaves(slot, call):  # (lane w1148) its classifier's codes read as numbers
+        return MEMBER_DEVICE_DST_PREDICT
     var u = _answer_unit(slot)
     if u < 0 or u >= len(slot[].plans) or u >= len(slot[].states) or slot[].states[u] == 0:
         return 0
@@ -17782,6 +17895,9 @@ def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
     if operation == MEMBER_OP_PREDICT and _ttr_leaves(slot, call):
         left.refuse(_name(kind), False, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
         return  # (lane w1143) `ttr_predict` hands it to its transformer's inverse
+    if operation == MEMBER_OP_PREDICT and _numbered_leaves(slot, call):
+        left.refuse(_name(kind), False, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+        return  # (lane w1148) `_numbers_there` writes it, float32 or float64
     var codes = (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_RFE_CLASSIFIER
                  or kind == META_STACK_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
                  or kind == META_TUNED_THRESHOLD)
@@ -20455,8 +20571,11 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             var op = call[].flags & ~MEMBER_FIT_OPTIONS
             if op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA or op == MEMBER_OP_DECISION:
                 var sized = _SlotPtr(unsafe_from_address=_held(call[].state))
-                if _votes_left(sized, call) or _chain_leaves(sized, call, op):
-                    member_second_there(call)  # (lane w1132c: float64 sums, or a chain's table, in a slot of float64 words)
+                if _votes_left(sized, call) or _chain_leaves(sized, call, op) or (
+                        op == MEMBER_OP_PREDICT and _numbered_leaves(sized, call)):
+                    # (lane w1132c: float64 sums, or a chain's table, in a slot of float64 words; lane w1148: or the numbers of
+                    # a classifier in a regressor's place)
+                    member_second_there(call)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
     if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
