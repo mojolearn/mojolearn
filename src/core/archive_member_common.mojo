@@ -69,6 +69,7 @@ from core.native_archive_writer import archive_add_named
 # the reader, the writer and ArchiveLoad does not compile the host door)
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
+from core.saved_class_words import saved_class_word, saved_class_changed  # the file's schema word (`ARCHIVE_CLASS_SCHEMA`)
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.member_schema_types import (
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_ATTR_FIT_COPIED,
@@ -1038,6 +1039,35 @@ def archive_seed_streams(members: List[NativeArchiveDecoded], saved: String) rai
     for k in range(held.layout.count):  # small-loop(one stream's few words)
         words.append(archive_i64(held, k))
     return words^
+
+
+#: (audit w1113a) the schema word of the file's class (`<i8`, one word: core/saved_class_words.mojo). The file holds the
+#: values its caller gave, so in a library whose class has another default the others were read from it in silence
+comptime ARCHIVE_CLASS_SCHEMA = "class_schema"
+
+
+def archive_mark_class_schema(record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
+    """`ARCHIVE_CLASS_SCHEMA` of the state's class, at its name's place: the last step of a save's members
+    (`archive_model_save`). One word, once per save."""
+    if record.index >= 0:
+        var words: List[Int] = [saved_class_word(record.index)]
+        archive_add_named(members, archive_i64_vector(String(ARCHIVE_CLASS_SCHEMA), words))
+
+
+def archive_class_schema_held(members: List[NativeArchiveDecoded], saved: String) raises:
+    """A file of class `saved` that this library describes otherwise is refused in words, before a state is made. A file
+    without the member (one translated from an ONNX model, one of a Mojolearn that wrote none) loads as before. One scan
+    of the member names and of the class names, once per load."""
+    var at = native_archive_field_index(members, String(ARCHIVE_CLASS_SCHEMA))
+    if at < 0:
+        return
+    ref held = members[at]
+    if held.layout.kind != 0 or held.layout.dtype != "<i8" or held.layout.count != 1:
+        raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold a malformed schema word ('"
+            + String(ARCHIVE_CLASS_SCHEMA) + "'): one int64 word is expected")
+    var changed = saved_class_changed(saved, archive_i64(held, 0))
+    if changed.byte_length() > 0:
+        raise Error("ValueError: this " + saved + " " + changed + ": fit it again")
 
 
 def archive_load_class_codes(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], saved: String) raises:

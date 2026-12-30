@@ -6,8 +6,8 @@ core/member_meta_archive.mojo module note THE FOREIGN CHILD, model_selection/met
 Host column, no Python, no second library: what crosses to the other library (its mojolearn_state_save / _load and
 mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OWED in meta-rest-RESULT.md).
 
-1. THE ARCHIVE IS VERSION 6: a settings file starts with the tag and version META_ARCHIVE_VERSION (6) and loads (made by
-   name); the same bytes with version 5 or 7 are refused in words naming the version.
+1. THE ARCHIVE IS VERSION 7: a settings file starts with the tag and version META_ARCHIVE_VERSION (7) and loads (made by
+   name); the same bytes with version 6 or 8 are refused in words naming the version.
 2. A FOREIGN NODE ROUND TRIP: `_write_foreign` writes the marker, the library word, family, kind and the bytes as one
    CHILD; `_Foreign` reads them back in place (the same words, the same bytes).
 3. A FOREIGN NODE OF THIS LIBRARY'S OWN WORD loads here (a file a GPU library saved, loaded in the library it named):
@@ -41,8 +41,8 @@ mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OW
 14. (lane w969) A STATE SO MINTED IS COPIED by a member's body (`meta_fitted_copy_late`) with nested states of its own: the
    copy answers after its source was freed.
 
-FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 5 (case 1); drop the version compare
-in `meta_archive_load` (case 1: the version 5 file is not refused); drop the kind word in
+FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 6 (case 1); drop the version compare
+in `meta_archive_load` (case 1: the version 6 file is not refused); drop the kind word in
 `_write_foreign` (case 2: the bytes read one word late); make `_Foreign.own` always False (case 3: refused, no library to
 forward to); make `reachable` pass every word (case 4: a forward to a library that is not there, not the words); drop
 `single` in `_foreign_held` (case 6: the slot-2 pair of a one-estimator META answers 0); compare H's state handle in
@@ -196,13 +196,13 @@ def test_the_first_plain_mint_of_a_process_publishes_the_walk() raises:
 
 
 def test_archive_version() raises:
-    # version 6: an estimator two values name is written once; no other version is read
-    require(META_ARCHIVE_VERSION == 6, "the archive version is 6")
+    # version 7: the file ends with the classes it holds, each with its schema word; no other version is read
+    require(META_ARCHIVE_VERSION == 7, "the archive version is 7")
     var bag = _bagging(2)
     try:
         var entry = member_state_find(bag)
         var bytes = meta_settings_save(entry[].plan, entry[].record, entry[].state)
-        require(_word_at(bytes, 16) == 6, "the file's version word is 6, got " + String(_word_at(bytes, 16)))
+        require(_word_at(bytes, 16) == 7, "the file's version word is 7, got " + String(_word_at(bytes, 16)))
         var made = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
         _ = len(bytes)
         var record = MemberSchemaRecord()
@@ -211,10 +211,10 @@ def test_archive_version() raises:
         require(member_host_class(member_state_find(loaded)[].record) == "BaggingRegressor",
                 "the file loads its class")
         _free(loaded)
-        var older = _refused_version(bytes, 5)
-        require(older.find("version 5") >= 0, "a version 5 file is refused in words, got: " + older)
-        var newer = _refused_version(bytes, 7)
-        require(newer.find("version 7") >= 0, "a version 7 file is refused in words, got: " + newer)
+        var older = _refused_version(bytes, 6)
+        require(older.find("version 6") >= 0, "a version 6 file is refused in words, got: " + older)
+        var newer = _refused_version(bytes, 8)
+        require(newer.find("version 8") >= 0, "a version 8 file is refused in words, got: " + newer)
     finally:
         _free(bag)
 

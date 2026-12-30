@@ -1219,8 +1219,9 @@ def _le_word(bytes: List[UInt8], at: Int) -> Int:
 def state_blob_fitted(blob: List[UInt8]) raises -> Bool:
     """The FITTED WORD of a state blob (lane w41-audit): the core record's `fitted`, which the in-place checks read as
     `record.fitted` and no other C entry answers. The blob's head (core/member_meta_archive.mojo `meta_state_bytes`):
-    the 16-byte tag "mojolearn-state1", the version, length, checksum, C API version and schema hash words, the class as TEXT (a
-    byte-count word, the bytes, zero padding to 8), then the fitted word (1 fitted, 0 not; 1 also for a held family or
+    the 16-byte tag "mojolearn-state1", the version, length, checksum, C API version and the class's schema word, the class as
+    TEXT (a byte-count word, the bytes, zero padding to 8), the count of the other classes inside and a TEXT and a word for
+    each, then the fitted word (1 fitted, 0 not; 1 also for a held family or
     a class with no fit, neither of which these checks ask). Int64 words, little-endian. Refused in words when the
     bytes do not hold that head."""
     if len(blob) < 72 or blob[0] != UInt8(ord("m")):
@@ -1229,6 +1230,14 @@ def state_blob_fitted(blob: List[UInt8]) raises -> Bool:
     var at = 64 + ((n + 7) // 8) * 8
     if n < 0 or at + 8 > len(blob):
         raise Error("the state blob's class text runs past its " + String(len(blob)) + " bytes")
+    var others = _le_word(blob, at)
+    at += 8
+    for _ in range(others):  # small-loop(the classes inside one state)
+        if at + 8 > len(blob):
+            break
+        at += 16 + ((_le_word(blob, at) + 7) // 8) * 8
+    if at < 0 or at + 8 > len(blob):
+        raise Error("the state blob's classes run past its " + String(len(blob)) + " bytes")
     var word = _le_word(blob, at)
     if word != 0 and word != 1:
         raise Error("the state blob's fitted word is " + String(word) + ", not 0 or 1")

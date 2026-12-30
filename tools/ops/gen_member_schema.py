@@ -19,8 +19,9 @@ section 1 (one name per capability, C1 .. C37); this file is its implementation.
                                           split build compiled by the `index` unit only)
     core/member_schema_index_names.mojo   SCHEMA_INDEX_* (core/member_schema_index.mojo is hand-written since lane w622)
     core/member_schema_dispatch.mojo      the generated `schema_finish` / `schema_hook` dispatch (C16, C18)
-    core/member_schema_table.mojo         the count, SCHEMA_HASH, the SCHEMA_FIT_FLAG_* constants (C19) and the two
-                                          forwarding functions the C root and the checks name
+    core/member_schema_table.mojo         the count, the SCHEMA_FIT_FLAG_* constants (C19) and the two forwarding
+                                          functions the C root and the checks name
+    core/member_schema_hash.mojo          SCHEMA_HASH, the hash of the whole schema, and nothing else
     capi/mojolearn_estimators.h       the C section: one #define set per estimator, and its parameters,
                                       methods and attributes as a comment table (included by mojolearn_core.h)
     capi/mojolearn_api.json           THE MANIFEST: the adapter-facing view every language's wrappers are generated
@@ -5344,6 +5345,7 @@ def load_all():
         problem("core/schema", "an estimator name appears twice: %s" % sorted(n for n in names if names.count(n) > 1))
     if _PROBLEMS:
         raise SchemaError("%d rule-zero problems:\n" % len(_PROBLEMS) + "\n".join("RULE ZERO " + x for x in _PROBLEMS))
+    give_class_words(estimators)
     return estimators, functions, constants, schema_hash(manifest_body(estimators, functions, constants))
 
 
@@ -5746,6 +5748,53 @@ def schema_hash(body):
     (MOJOLEARN_SCHEMA_HASH) and the manifest carry, so an adapter generated from other data refuses at load."""
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return int(hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:15], 16)
+
+
+#: WHAT A SAVED STATE'S MEANING DEPENDS ON (audit w1113a), of a class's description: the class, how its named values become
+#: the member's words, and the model file its fit is written to. Its parameters and its stored attributes are read whole but
+#: for the keys below. Its methods, documentation, devices, modes, tags and test keys are not here: a state saved before
+#: one of those changed means what it meant
+STATE_KEYS = ("name", "_family_name", "kind", "role", "words", "fixed", "slots", "fixed_slots", "mode_word", "derived_words",
+              "y_by_param", "classes_option", "unlabeled", "y_outputs", "aux_lent", "aux_slot", "unknown_kept", "constructs",
+              "model_file")
+#: the keys of a parameter or an attribute that say nothing of a kept value: documentation, how a caller writes it
+UNSAVED_KEYS = {"doc", "note", "aliases", "default_python", "items", "ints_exact", "keyword_only", "command_default",
+                "python_hidden", "python_pending", "python_var_kwargs", "python_tuple", "python_method", "python_dict_flatten"}
+#: the keys (with every "*_text" and "*_texts") whose text is what a refusal says, or the place of a function: that there is
+#: one counts (a value accepted before may be refused now), its wording and its place do not
+SAID_KEYS = {"text", "refused", "hook"}
+
+
+def state_meaning(value, said=False):
+    """VALUE of a parameter's description without what a saved value does not depend on (UNSAVED_KEYS, the generator's own
+    "_" keys), a text of SAID_KEYS as whether there is one."""
+    if isinstance(value, dict):
+        return {k: state_meaning(v, said or k in SAID_KEYS or k.endswith(("_text", "_texts")))
+                for k, v in value.items() if k not in UNSAVED_KEYS and not k.startswith("_")}
+    if isinstance(value, (list, tuple)):
+        return [state_meaning(v, said) for v in value]
+    return bool(value) if said and isinstance(value, str) else value
+
+
+def class_meaning(e):
+    """What a saved state of estimator `e` depends on in its description (STATE_KEYS, its parameters and its attributes by
+    name, so their order says nothing)."""
+    return {"class": {k: e[k] for k in STATE_KEYS if k in e},
+            "finish": "finish" in e, "route_words": sorted(e.get("route_words") or {}),
+            "params": {p["name"]: state_meaning(p) for p in e["params"]},
+            "attributes": {a["name"]: {k: v for k, v in a.items() if k not in UNSAVED_KEYS and not k.startswith("_")}
+                           for a in e["attributes"]}}
+
+
+def give_class_words(estimators):
+    """THE WORD OF ONE CLASS (`_schema_word`, core/member_schema_types.mojo SchemaEstimator.schema_word): `schema_hash` of
+    what a saved state of the class means (`class_meaning`). It changes with a parameter, its default or its kinds, and with
+    a stored attribute's form; an edit of the documentation, of a refusal's wording, of a method or of a verify test leaves
+    it, so the states users saved before still load. It holds nothing of another class, so one family's edit writes no
+    other family's rows: a saved state carries the words of every class it holds, the one its None stands for
+    ("default_estimator") included (core/member_meta_archive.mojo `_hold_named`), never the library's."""
+    for e in estimators:
+        e["_schema_word"] = schema_hash(class_meaning(e))
 
 
 def mask_of(names, bits):
@@ -6563,6 +6612,8 @@ def estimator_lines(i, e, texts, hooks, finishes):
         out.append("    e.refused_names.append(String(%s))" % mojo_str(name))
         out.append("    e.refused_texts.append(%s)" % texts.add(
             "SCHEMA_TEXT_%s_REFUSED_NAME_%s" % (c_name(e["name"]), c_name(name)), text))
+    if "_schema_word" in e:  # (`give_class_words`: every estimator the generator loads)
+        out.append("    e.schema_word = %d" % e["_schema_word"])
     if "check_fit" in e:
         # lane old-python-core r2 F7: check's fitted-state form (the old package's `_mojolearn_check_fit`): the method
         # index, its positional argument names and the compared attributes' indexes (emission order: e["methods"],
@@ -7435,15 +7486,16 @@ PACKAGE_VERSION_OUT = SRC / "core" / "package_version.mojo"
 
 
 def hash_text(digest):
-    """core/member_schema_hash.mojo: SCHEMA_HASH, the same value the table carries; no import."""
+    """core/member_schema_hash.mojo: SCHEMA_HASH, the one place it is written in the library's sources: this one line and
+    nothing else, no import (tools/ops/capi_split.py KEY_SCHEMA_MODULE proves it before a verify key leaves it out)."""
     return "\n".join([
         "# SPDX-License-Identifier: Apache-2.0",
         "# GENERATED by tools/ops/gen_member_schema.py from core/schema/*.json; do not edit.",
-        '"""The schema hash (the same word core/member_schema_table.mojo carries), for readers that must not import the',
-        'table. The package version is not here: core/package_version.mojo (the C root only) and',
-        'core/package_version_read.mojo `package_version()` (every other reader, at run time)."""',
+        '"""The hash of the whole library\'s schema, in this module alone, for the C root (mojolearn_core_schema_hash) and',
+        "the verify's own modules. It moves with every edit of every family's schema, so nothing else imports it: a saved",
+        "state carries the words of its own classes (core/saved_class_words.mojo), and a reader of the library's word asks at",
+        'run time (core/package_version_read.mojo)."""',
         "",
-        "# The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).",
         "comptime SCHEMA_HASH = %d" % digest,
     ]) + "\n"
 
@@ -7589,13 +7641,14 @@ def statements_text(estimators, digest):
 #                                        readers and `schema_estimator_at(index)`, is hand-written since lane w622
 #   core/member_schema_dispatch.mojo     `schema_finish` / `schema_hook` (C16, C18), out of the table: only the
 #                                        reader (core/member_schema.mojo) reaches the finishes and hooks now
-#   core/member_schema_table.mojo        what the C root and the checks still name: the count, SCHEMA_HASH,
-#                                        SCHEMA_FIT_FLAG_*, `schema_estimator_name`, `schema_estimator` (forwarding
-#                                        to the index). Compiled into the front only.
+#   core/member_schema_table.mojo        what the C root and the checks still name: the count, SCHEMA_FIT_FLAG_*,
+#                                        `schema_estimator_name`, `schema_estimator` (forwarding to the index).
+#                                        Compiled into the front only.
 #
-# WHAT A CHANGE REBUILDS. An edit of one estimator's JSON changes its unit's rows module, and (when it is visible to an
-# adapter) SCHEMA_HASH in core/member_schema_table.mojo and core/member_schema_hash.mojo; the schema's own modules
-# (reader, cache, index, decoder) import neither hash. A new struct field changes the decoder and every row's stamp.
+# WHAT A CHANGE REBUILDS. An edit of one estimator's JSON changes its unit's rows module, (when a saved state's
+# meaning depends on it) the class's own word there (`give_class_words`), and (when it is visible to an adapter)
+# SCHEMA_HASH in core/member_schema_hash.mojo; the schema's own modules (reader, cache, index, decoder, table) do not
+# import the hash. A new struct field changes the decoder and every row's stamp.
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 # (INDEX_OUT, core/member_schema_index.mojo, is no output since lane w622-untangle-hubs: DIRECTORY_OUT and
@@ -8132,10 +8185,10 @@ def dispatch_text(finishes, hooks):
     return "\n".join(out) + "\n"
 
 
-def mojo_text(estimators, digest):
-    """core/member_schema_table.mojo: the names the C root and the checks use (the count, the hash, the fit flags,
-    `schema_estimator_name`, `schema_estimator`). The table itself is the rows modules (`packed_outputs`); each
-    estimator's SCHEMA_INDEX_* is the index module's."""
+def mojo_text(estimators):
+    """core/member_schema_table.mojo: the names the C root and the checks use (the count, the fit flags,
+    `schema_estimator_name`, `schema_estimator`); never the schema hash (HASH_OUT alone holds it). The table itself is
+    the rows modules (`packed_outputs`); each estimator's SCHEMA_INDEX_* is the index module's."""
     flags = fit_flag_refs(estimators)
     out = ["# SPDX-License-Identifier: Apache-2.0", GENERATED_LINE,
            '"""The estimator schema table\'s public words (core/member_schema_types.mojo; read by core/member_schema.mojo).',
@@ -8152,8 +8205,6 @@ def mojo_text(estimators, digest):
            "from core.member_schema_directory import schema_directory_here",
            "",
            "comptime SCHEMA_ESTIMATOR_COUNT = %d" % len(estimators),
-           "# The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).",
-           "comptime SCHEMA_HASH = %d" % digest,
            "# The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the",
            "# files the JSON names (the rows carry their values)."]
     for name in sorted(flags):
@@ -8196,7 +8247,7 @@ def mojo_text(estimators, digest):
     return "\n".join(out) + "\n"
 
 
-def packed_outputs(estimators, digest):
+def packed_outputs(estimators):
     """{path: text} of every module of the packed table (the note above)."""
     finishes = finish_refs(estimators)
     hooks = hook_refs(estimators)
@@ -8219,7 +8270,7 @@ def packed_outputs(estimators, digest):
     outputs[INDEX_NAMES_OUT] = index_names_text(estimators)
     outputs[DECODE_OUT] = decode_text(layout)
     outputs[DISPATCH_OUT] = dispatch_text(finishes, hooks)
-    outputs[MOJO_OUT] = mojo_text(estimators, digest)
+    outputs[MOJO_OUT] = mojo_text(estimators)
     return outputs
 
 
@@ -12580,7 +12631,7 @@ def main():
         estimators, functions, constants, digest = load_all()
         # lane w55-schema-tables: the table is the packed modules of `packed_outputs` (the rows per unit, their single
         # form, the decoder, the index, the dispatch and the table's public words)
-        outputs = dict(packed_outputs(estimators, digest))
+        outputs = dict(packed_outputs(estimators))
         outputs.update({HOOKS_OUT: hooks_text(estimators),
                         HASH_OUT: hash_text(digest), PACKAGE_VERSION_OUT: package_version_text(),
                         C_OUT: c_text(estimators, digest),

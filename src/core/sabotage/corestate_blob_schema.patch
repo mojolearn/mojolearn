@@ -1,12 +1,21 @@
 diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
 --- a/core/member_meta_archive.mojo
 +++ b/core/member_meta_archive.mojo
-@@ -403,7 +403,7 @@
+@@ -296,7 +296,8 @@
+ from core.member_route_resolve import member_route
+ from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
+ from core.member_schema_types import SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
+ from core.saved_class_words import saved_class_word, saved_class_changed  # the state blob's words, a class each
++from core.package_version_read import schema_hash
+ from core.member_schema_types import SCHEMA_VALUE_TEXT
+ from core.member_schema_types import SCHEMA_NAMED_ARRAYS  # lane w80-state-tail: `_blocks_param`
+ from core.archive_member_common import (
+@@ -706,7 +707,7 @@
      var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
      w.word(0)  # version 3: the checksum's word (at STATE_BLOB_SUM_FROM - 8), filled in at the end
      w.word(abi)
--    w.word(schema_hash())
-+    w.word(schema_hash() + 1)  # SABOTAGE faults-corestate-blob-schema (lane core-state, 2026-12-07): the blob names another schema; every restore is refused (both columns)
+-    w.word(saved_class_word(record.index))
++    w.word(schema_hash())  # SABOTAGE faults-corestate-blob-schema: the blob names the whole library's word; every restore is refused (both columns)
      w.text(member_host_class(record))
-     w.word(1 if fitted else 0)
-     w.word(_device_word_of(record))
+     # version 4 (lane w1113): the other classes the bytes hold, each with its own word, so a load asks of them what it asks
+     # of the state's own class and of no class the state has nothing of. One name and one word a class, once per save

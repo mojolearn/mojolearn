@@ -1,0 +1,11 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1808,6 +1808,6 @@
+         var given = False
+         for k in range(len(record.keys)):  # small-loop(the state's named values)
+             if record.keys[k] == e.params[j].name:
+                 given = record.values[k].kind != SCHEMA_VALUE_NONE
+-        if not given:
++        if False:  # SABOTAGE faults-w1113a-none-unnamed: the class a None stands for is not named (both columns)
+             w.hold(schema_find(e.params[j].est_default_name))

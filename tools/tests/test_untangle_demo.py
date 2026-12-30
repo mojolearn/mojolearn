@@ -276,7 +276,7 @@ def test_the_example_edits_are_the_architecture_files_table():
 def _example_tree(tmp_path):
     """The files the example edits read, copied from the checkout."""
     for rel in [DEMO.RIDGE_FILE, DEMO.FFT_FILE, DEMO.FAST_FILE, DEMO.FIXTURE_FILE, DEMO.LAW_CASES, DEMO.LAW_CODES,
-                DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE,
+                DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE, DEMO.SCHEMA_FILE,
                 "tools/ops/adapter_templates/__init__.py"] + [rel % DEMO.LAW for rel in DEMO.LAW_SCHEMAS]:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, tmp_path / rel)
@@ -295,6 +295,7 @@ def _changed(tree):
 
 @pytest.mark.parametrize("name, files", [
     ("ridge", [DEMO.RIDGE_FILE]),
+    ("schema", [DEMO.SCHEMA_FILE]),
     ("fft_rule", [DEMO.FFT_FILE]),
     ("fast_kernel", [DEMO.FAST_FILE]),
     ("fixture", [DEMO.FIXTURE_FILE]),
@@ -382,6 +383,9 @@ def test_an_edit_that_leaves_a_key_still_which_it_must_move_is_said():
     assert {n: DEMO.health_missed(n, CLEAN, CLEAN) for n in DEMO.HEALTH} == {
         "ridge": ["HEALTH ridge: KEY MISSES: the library linear keeps its key",
                   "HEALTH ridge: KEY MISSES: the group linear keeps its key"],
+        "schema": ["HEALTH schema: KEY MISSES: the library front keeps its key",
+                   "HEALTH schema: KEY MISSES: the library linear keeps its key",
+                   "HEALTH schema: KEY MISSES: the group linear keeps its key"],
         "distribution": ["HEALTH distribution: KEY MISSES: the library %s keeps its key" % u
                          for u in ("front", "distsmore", "statfit")]
         + ["HEALTH distribution: KEY MISSES: the group %s keeps its key" % u for u in ("distsmore", "statfit")],
@@ -449,7 +453,8 @@ def test_the_record_round_trips_and_the_command_writes_and_checks(tmp_path, monk
     assert run("write") == 0
     zero = dict.fromkeys(DEMO.HEALTH_COUNTS, 0)
     assert DEMO.read_health(record) == {
-        "ridge": dict(zero, libraries=1, groups=1), "distribution": dict(zero, libraries=3, groups=2),
+        "ridge": dict(zero, libraries=1, groups=1),
+        "schema": dict(zero, libraries=2, libraries_unrelated=1, groups=1), "distribution": dict(zero, libraries=3, groups=2),
         "fft_rule": dict.fromkeys(DEMO.HEALTH_COUNTS, 1), "verify_test": dict(zero, groups=1),
         "fixture": dict(zero, groups=1), "fast_kernel": zero, "language": zero}
     # the tree of the last run answers from its counts, against the record as it is now; another tree is measured

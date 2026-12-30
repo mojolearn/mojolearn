@@ -326,7 +326,7 @@ def test_decoder_setters_read_what_the_branches_read():
 
 def test_modules_agree():
     estimators, digest = loaded()[:2]
-    outputs = gen.packed_outputs(estimators, digest)
+    outputs = gen.packed_outputs(estimators)
     owners = gen.schema_owners(estimators)
     rows_files = {gen.rows_path(owner) for owner, _indexes in owners}
     assert rows_files | {gen.ROWS_OUT, gen.DIRECTORY_OUT, gen.INDEX_NAMES_OUT, gen.DECODE_OUT, gen.DISPATCH_OUT,
@@ -382,14 +382,17 @@ def test_modules_agree():
         assert "\ncomptime SCHEMA_INDEX_%s = %d\n" % (gen.c_name(n), at[n]) in names_leaf
     # the table's public words are what its outside importers name
     table = outputs[gen.MOJO_OUT]
-    assert "comptime SCHEMA_HASH = %d\n" % digest in table and "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(
-        estimators) in table
+    assert "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(estimators) in table
+    # lane w1113: the hash of the whole schema is one module's one line, and no other output of the table holds it
+    code = [line for line in re.sub(r'"""[\s\S]*?"""', "", gen.hash_text(digest)).split("\n")
+            if line.strip() and not line.startswith("#")]
+    assert code == ["comptime SCHEMA_HASH = %d" % digest]
+    assert not any("SCHEMA_HASH" in text or str(digest) in text for text in outputs.values())
     assert "def schema_estimator_name(index: Int) -> String:" in table
     assert "def schema_estimator(index: Int) raises -> SchemaEstimator:" in table
     # each estimator's index is the index module's (a door naming an estimator by index compiles no hash)
     assert "SCHEMA_INDEX_" not in table
     assert len(table.split("\n")) < 80
-    assert "SCHEMA_HASH" not in index and "SCHEMA_HASH" not in single and "SCHEMA_HASH" not in outputs[gen.DECODE_OUT]
     dispatch = outputs[gen.DISPATCH_OUT]
     assert "def schema_finish(code: Int, kind: Int, mut words: List[Float64]) raises:" in dispatch
     assert "def schema_hook(code: Int, e: SchemaEstimator, at: Int, finals: List[SchemaValue]," in dispatch

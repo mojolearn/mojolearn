@@ -91,6 +91,7 @@ from core.archive_member_common import (
 )
 # lane w784: a RandomStream given as a seed, at its position (`archive_model_save_seeded`)
 from core.archive_member_common import ARCHIVE_SEED_STREAMS, archive_i64_vector, archive_seed_streams
+from core.archive_member_common import archive_mark_class_schema, archive_class_schema_held  # audit w1113a
 from core.native_archive_writer import archive_add_named
 # lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
 # ZIP: saved and loaded through its member (sequence/sequential_member.mojo), told apart by its magic
@@ -304,6 +305,7 @@ def archive_model_save_seeded(plan: MemberPlan, record: MemberSchemaRecord, stat
     archive_mark_fit_record(record, members)  # the fit's y rank, copied input and feature names
     if len(seeds) > 0:
         archive_add_named(members, archive_i64_vector(String(ARCHIVE_SEED_STREAMS), seeds))
+    archive_mark_class_schema(record, members)
     var bytes = archive_zip_bytes(members)
     _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
     return bytes^
@@ -398,6 +400,7 @@ def _archive_model_load_bytes(bytes: Int, length: Int, device: Int, mut seeds: L
         seam_scvi_publish_late()
         return archive_load_state(seam_scvi_archive_load(bytes, length, MEMBER_BLOCK_FAMILY), device)
     var saved = archive_saved_text(members, String("estimator"))
+    archive_class_schema_held(members, saved)
     var held = archive_seed_streams(members, saved)  # (before a state is made: a refusal leaves none behind)
     swap(seeds, held)
     var made = _made_of(members, tag, saved, device)

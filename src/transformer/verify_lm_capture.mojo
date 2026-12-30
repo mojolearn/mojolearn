@@ -29,8 +29,8 @@ with layer 1's tensors as its layer 0: the old `lm._blocks = original[1:]`, whic
 
 The parts are SHA-256 digests of the output bytes (float32 logits, int32 ids); the state part hashes every layer
 state's arrays and counters (the capacity-sized buffers: the state of capacity 8 on every column). A capture compared
-with another (`expect` / `compare`) must be of the same profile and source (this library's version and schema hash)
-and agree on every case's checkpoint digests and parts (CPU against GPU: the state part recorded, not required, as
+with another (`expect` / `compare`) must be of the same profile and source (this library's version and the schema words
+of the language-model classes: `capture_source`) and agree on every case's checkpoint digests and parts (CPU against GPU: the state part recorded, not required, as
 the old comparison did).
 
 CARE: a verification tool, once per call; nothing here is in a loop of the product. Serial by nature: each case loads
@@ -44,7 +44,8 @@ from checks.numerics import pinned_mul_f64
 from core.member_abi import MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.package_version_read import schema_hash  # the library's schema word, read at run time (no generated module)
+from core.member_families import MEMBER_FAMILY_LM_CAUSAL
+from core.saved_class_words import family_class_words  # the words of the classes a capture runs, not the library's
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.verify_scratch import verify_scratch_dir
 from core.native_json_value import (
@@ -539,10 +540,12 @@ def _admit_identical(what: String) raises:
         raise Error("ValueError: " + what)
 
 
-def capture_source() -> String:
+def capture_source() raises -> String:
     """The capture's source identity (the old source_sha256: the bytes that decide comparability): this library's
-    version and schema hash."""
-    return sha256_hex_text(String("mojolearn ") + package_version() + " schema " + String(schema_hash()))
+    version and the schema word of every language-model class (its family's: what a capture loads and runs). Another
+    family's schema is no part of it."""
+    return sha256_hex_text(String("mojolearn ") + package_version() + " schema "
+        + family_class_words(MEMBER_FAMILY_LM_CAUSAL))
 
 
 def _scratch_case(label: String) raises -> String:

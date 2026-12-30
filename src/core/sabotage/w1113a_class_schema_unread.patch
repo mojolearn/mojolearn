@@ -1,0 +1,12 @@
+diff --git a/core/archive_member_common.mojo b/core/archive_member_common.mojo
+--- a/core/archive_member_common.mojo
++++ b/core/archive_member_common.mojo
+@@ -1059,7 +1059,7 @@
+     without the member (one translated from an ONNX model, one of a Mojolearn that wrote none) loads as before. One scan
+     of the member names and of the class names, once per load."""
+     var at = native_archive_field_index(members, String(ARCHIVE_CLASS_SCHEMA))
+-    if at < 0:
++    if at < len(members):  # SABOTAGE faults-w1113a-class-schema-unread: a class's own file loads whatever word it holds (both columns)
+         return
+     ref held = members[at]
+     if held.layout.kind != 0 or held.layout.dtype != "<i8" or held.layout.count != 1:

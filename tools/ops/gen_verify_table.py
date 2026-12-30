@@ -4468,7 +4468,7 @@ def index_data(conformance, lanes, est, rows, units, cover, fixture_codes, layou
     # "quick": true; MNIST-12, the models' one quick test), one character a lane
     quick = "".join("1" if l.get("quick") else "0" for l in lanes)
     entries = [
-        ("schema", str(conformance["schema_hash"])),  # core/member_schema_table.mojo SCHEMA_HASH must equal it
+        ("schema", str(conformance["schema_hash"])),  # core/member_schema_hash.mojo SCHEMA_HASH must equal it
         ("layout", str(layout)),  # core/verify_lane_decode.mojo VERIFY_LANE_LAYOUT must equal it
         ("lanes", str(len(lanes))),
         ("estimators", str(len(est))),  # lanes 0 .. estimators - 1 are estimator lanes, the rest function lanes

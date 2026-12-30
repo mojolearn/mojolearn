@@ -9,7 +9,9 @@ bodies the C library calls (core/member_meta_archive.mojo `meta_state_bytes` / `
   a FITTED BayesianRidge (a class with no model file of its own: its blob's inner bytes are the "mojolearn-meta-1"
   hand-over walk) round-trips through the blob with EVERY exported block byte for byte equal (the same bits);
   an UNFITTED Ridge(alpha=2.5) round-trips as its class and settings, unfitted;
-  a blob restored as another class, a blob of another schema and a truncated blob are refused in words;
+  a blob restored as another class, a blob of another schema of its class or of a class inside it and a truncated blob
+  are refused in words, and a blob names the words of no other class but the one a None of its own stands for;
+  a model file, the walk's or a class's own, holds its classes' words too and is refused by the class's name;
   a BaggingRegressor(LinearRegression(), n_estimators=2) clones (the settings hand-over: a META was refused by the plain
   clone) into an unfitted BaggingRegressor with n_estimators 2;
   an ImportedTreeModel made from a path clones without reading the path again.
@@ -27,9 +29,9 @@ core in, which a linked check over the built library does not), and splitting it
 both the blob cases (BayesianRidge, Ridge) and the clone case (BaggingRegressor) make states by name, so each piece
 would compile the same closure.
 
-Fault arms (tools/identity_lanes/native_faults.checks): corestate-blob-schema (the blob writes the schema hash plus one:
-every restore is refused, test_fitted_blob_round_trips_bit_for_bit fails) and corestate-clone-meta (meta_clone hands a
-META to the plain clone: test_meta_clone_is_made_from_settings fails). Cost: one eight-row fit; serial by nature.
+Fault arms (tools/identity_lanes/native_faults.checks): corestate-blob-schema (the blob writes the whole
+library's schema word again: every restore is refused, test_fitted_blob_round_trips_bit_for_bit and
+test_a_blob_holds_the_words_of_its_own_classes fail) and corestate-clone-meta (meta_clone hands a META to the plain clone: test_meta_clone_is_made_from_settings fails). Cost: one eight-row fit; serial by nature.
 """
 from std.testing import TestSuite
 from std.ffi import external_call
@@ -55,11 +57,15 @@ from core.member_host_params import member_host_class
 from core.member_schema_state import MemberSchemaRecord
 from core.member_meta_archive import meta_state_bytes, meta_state_load, meta_clone, STATE_BLOB_FORMAT
 from core.member_meta_archive import state_blob_checksum, STATE_BLOB_LEAST  # lane w776: the blob's checksum
+from core.saved_class_words import saved_blob_changed
 from core.member_meta_archive import (
     _Head, _Reader, _Writer, _class_counts_held, _folds_whole, _foreign_inside, _labels_whole, _read_settings, _words_own_memory,
-    META_FOREIGN_DEPTH_CAP, META_ARCHIVE_FORMAT, META_ARCHIVE_VERSION, _open_file, _close_file, meta_archive_load,
+    META_FOREIGN_DEPTH_CAP, META_ARCHIVE_FORMAT, META_ARCHIVE_VERSION, _open_file, _close_walk, meta_archive_load,
 )
 from core.archive_member_common import ArchiveLoad, archive_shape_whole
+from core.archive_member_common import ARCHIVE_CLASS_SCHEMA, archive_class_schema_held  # audit w1113a: a file's word
+from core.native_archive_fields import native_archive_field_index
+from core.native_archive_reader import archive_i64
 # lane w776: the saved parts of the states no fit made
 from core.member_abi import (
     MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_TRANSFORM, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_F64,
@@ -276,9 +282,10 @@ def test_settings_blob_round_trips_unfitted() raises:
                 + String(_value_of(back, String("alpha")).number))
         _refused(blob, String("Lasso"), String("TypeError: the model file holds a Ridge, not a Lasso"))
         var other = blob.copy()
-        other[48] = other[48] ^ UInt8(1)  # the schema hash word (bytes 48 .. 55), the checksum left as it was
+        other[48] = other[48] ^ UInt8(1)  # the class's schema word (bytes 48 .. 55), the checksum left as it was
         _refused(other, String(""), String("does not match its checksum"))
-        _reseal(other)  # and as another library's save writes it: whole, and of another schema
+        _reseal(other)  # and as a library with another schema of the class writes it: whole
+        _refused(other, String(""), String("this Ridge was saved with another schema of Ridge"))
         _refused(other, String(""), String("fit it again"))
         var short = List[UInt8]()
         for k in range(40):
@@ -288,6 +295,175 @@ def test_settings_blob_round_trips_unfitted() raises:
         member_state_free(member_state_find(ridge)[].family, ridge)
         if back != 0:
             member_state_free(member_state_find(back)[].family, back)
+
+
+def _blob_word(blob: List[UInt8], at: Int) -> Int:
+    """The little-endian word at byte `at` of a blob."""
+    var word = 0
+    for k in range(8):  # small-loop(one word's bytes)
+        word |= Int(blob[at + k]) << (8 * k)
+    return word
+
+
+def test_a_blob_holds_the_words_of_its_own_classes() raises:
+    """A blob names its class's schema word and those of the classes inside it, by hand from the format: the word at 48, the
+    class's TEXT at 56 (its count, its bytes, padding to 8), the count of the other classes, then a TEXT and a word each.
+    A Ridge holds no other class, so another class's schema is nothing its load asks. A BaggingRegressor of a
+    LinearRegression holds one, and is refused by name when either word is not this library's."""
+    var ridge_at = schema_find(String("Ridge"))
+    var lasso_at = schema_find(String("Lasso"))
+    var bagging_at = schema_find(String("BaggingRegressor"))
+    var linear_at = schema_find(String("LinearRegression"))
+    var ridge = 0
+    var linear = 0
+    var bagging = 0
+    var back = 0
+    try:
+        ridge = member_state_new_named(ridge_at, List[String](), List[SchemaValue]())
+        var entry = member_state_find(ridge)
+        var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+        var word = _blob_word(blob, 48)
+        require(word != 0 and word == schema_estimator_ref(ridge_at)[].schema_word, "Ridge's word is " + String(word))
+        require(word != schema_estimator_ref(lasso_at)[].schema_word, "Ridge and Lasso have one word")
+        require(_blob_word(blob, 56) == 5, "the class's TEXT is not at byte 56")
+        require(_blob_word(blob, 72) == 0, "a Ridge's blob names " + String(_blob_word(blob, 72)) + " other classes")
+        linear = member_state_new_named(linear_at, List[String](), List[SchemaValue]())
+        var keys: List[String] = [String("estimator")]
+        var values = List[SchemaValue]()
+        var est = SchemaValue(SCHEMA_VALUE_ESTIMATOR, Float64(linear), Int64(linear), String(""))
+        est.handles.append(Int64(linear))
+        est.nested.append(member_state_nested_of(Int64(linear)))
+        values.append(est^)
+        bagging = member_state_new_named(bagging_at, keys, values)
+        entry = member_state_find(bagging)
+        blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+        # "BaggingRegressor" and "LinearRegression" are 16 bytes each: 56 + 8 + 16 = 80 the count, 88 the name, 112 its word
+        require(_blob_word(blob, 48) == schema_estimator_ref(bagging_at)[].schema_word, "the BaggingRegressor's word")
+        require(_blob_word(blob, 80) == 1, "the blob names " + String(_blob_word(blob, 80)) + " other classes, not one")
+        require(_blob_word(blob, 112) == schema_estimator_ref(linear_at)[].schema_word, "the LinearRegression's word")
+        require(saved_blob_changed(blob, _ABI) == "", "a whole blob: " + saved_blob_changed(blob, _ABI))
+        back = _restore(blob, String("BaggingRegressor"))
+        for at in range(48, 113, 64):  # small-loop(the two words: 48 and 112)
+            var other = blob.copy()
+            other[at] = other[at] ^ UInt8(1)
+            _reseal(other)
+            var changed = String("another schema of ") + ("BaggingRegressor" if at == 48 else "LinearRegression")
+            _refused(other, String(""), "this BaggingRegressor was saved with " + changed)
+            require(saved_blob_changed(other, _ABI).find(changed) >= 0, "a program file does not say: " + changed)
+        require(saved_blob_changed(blob, _ABI + 1).find("C API version " + String(_ABI)) >= 0, "the version is not said")
+    finally:
+        for handle in [back, bagging, linear, ridge]:  # small-loop(the four states)
+            if handle != 0:
+                member_state_free(member_state_find(handle)[].family, handle)
+
+
+def test_a_blob_names_the_class_a_none_stands_for() raises:
+    """BaggingRegressor() was given no estimator: its None stands for the DecisionTreeRegressor its next fit makes, with
+    that class's defaults, so the blob holds that class's word too: after "BaggingRegressor" (56 + 8 + 16) the count at 80,
+    then a TEXT of 21 bytes in 24 at 88 and its word at 120."""
+    var bagging = member_state_new_named(schema_find(String("BaggingRegressor")), List[String](), List[SchemaValue]())
+    try:
+        var entry = member_state_find(bagging)
+        var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+        require(_blob_word(blob, 80) == 1, "the blob names " + String(_blob_word(blob, 80)) + " other classes, not one")
+        require(_blob_word(blob, 88) == 21, "the other class's name is " + String(_blob_word(blob, 88)) + " bytes, not 21")
+        require(_blob_word(blob, 120) == schema_estimator_ref(schema_find(String("DecisionTreeRegressor")))[].schema_word,
+                "the DecisionTreeRegressor's word")
+        blob[120] = blob[120] ^ UInt8(1)
+        _reseal(blob)
+        _refused(blob, String(""), String("this BaggingRegressor was saved with another schema of DecisionTreeRegressor"))
+    finally:
+        _drop(bagging)
+
+
+def _file_refused(file: List[UInt8], words: String) raises:
+    """A model file is refused in `words`; one that loads is freed and fails."""
+    var said = String("")
+    try:
+        var made = meta_model_load(Int(file.unsafe_ptr()), len(file), ARCHIVE_DEVICE_DEFAULT)
+        _drop(member_state_mint_made(made^))
+    except error:
+        said = String(error)
+    _ = len(file)  # read in place by the load above
+    require(said.find(words) >= 0, "the model file's refusal says '" + said + "', not '" + words + "'")
+
+
+def test_a_walked_model_file_holds_the_words_of_its_classes() raises:
+    """A fitted BayesianRidge's "mojolearn-meta-1" file ends, by hand from the format, with the count of its classes (1),
+    the TEXT "BayesianRidge" (13 bytes in 16), its schema word, and the byte that section starts at: six words, the word the
+    fifth. The file loads; with that word another's it is refused by the class's name before a state is made, and so is a
+    file whose last word points elsewhere."""
+    var br = _fitted_bayesian_ridge()
+    try:
+        var entry = member_state_find(br)
+        var file = meta_model_file_bytes(entry[].plan, entry[].record, entry[].state)
+        var last = len(file) - 8
+        var at = _blob_word(file, last)
+        require(at == last - 40, "the classes start at byte " + String(at) + ", not " + String(last - 40))
+        require(_blob_word(file, at) == 1 and _blob_word(file, at + 8) == 13, "one class of 13 letters")
+        require(_blob_word(file, at + 32) == schema_estimator_ref(schema_find(String("BayesianRidge")))[].schema_word,
+                "the BayesianRidge's word")
+        var made = meta_model_load(Int(file.unsafe_ptr()), len(file), ARCHIVE_DEVICE_DEFAULT)
+        _ = len(file)  # read in place by the load above
+        _drop(member_state_mint_made(made^))
+        var other = file.copy()
+        other[at + 32] = other[at + 32] ^ UInt8(1)
+        _file_refused(other, String("this BayesianRidge was saved with another schema of BayesianRidge"))
+        other = file.copy()
+        other[last] = other[last] ^ UInt8(1)
+        _file_refused(other, String("the file says its classes start at byte " + String(at ^ 1)))
+        other = file.copy()
+        other[at + 5] = other[at + 5] ^ UInt8(1)
+        _file_refused(other, String("the file's classes counts"))
+    finally:
+        _drop(br)
+
+
+def test_a_class_s_own_model_file_holds_its_word() raises:
+    """KMeans's own file holds the member `class_schema`, one int64: KMeans's word. The word of another class there is
+    refused by the name of the class the file is loaded as, and a file without one loads."""
+    var km = 0
+    var x: List[Float32] = [0.0, 2.0]
+    try:
+        var keys: List[String] = ["n_clusters", "init", "n_init", "random_state"]
+        var values = List[SchemaValue]()
+        values.append(_whole(1))
+        values.append(_words(String("random")))
+        values.append(_whole(1))
+        values.append(_whole(0))
+        km = member_state_new_named(schema_find(String("KMeans")), keys, values)
+        var entry = member_state_find(km)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 2, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 2, 1, List[String](), List[SchemaValue]())
+        _ = len(x)
+        var file = meta_model_file_bytes(entry[].plan, entry[].record, entry[].state)
+        var members = archive_members_of(Int(file.unsafe_ptr()), len(file))
+        var held = native_archive_field_index(members, String(ARCHIVE_CLASS_SCHEMA))
+        require(held >= 0, "the file holds no class_schema")
+        require(archive_i64(members[held], 0) == schema_estimator_ref(entry[].record.index)[].schema_word, "KMeans's word")
+        archive_class_schema_held(members, String("KMeans"))
+        var said = String("")
+        try:
+            archive_class_schema_held(members, String("Ridge"))
+        except error:
+            said = String(error)
+        require(said.find("this Ridge was saved with another schema of Ridge") >= 0, "another class's word: '" + said + "'")
+        _ = len(file)  # the members view its bytes
+        # the member is read by the load: a file that names another word there is refused (the first three members of a file)
+        var made = List[NativeArchiveMember]()
+        made.append(archive_i64_vector(String(ARCHIVE_CLASS_SCHEMA), [1]))
+        made.append(archive_string(String("estimator"), String("KMeans")))
+        made.append(archive_string(String("format"), String("mojolearn-kmeans-1")))
+        var other = archive_zip_bytes(made)
+        _file_refused(other, String("this KMeans was saved with another schema of KMeans (1; this library's is "))
+        var none = List[NativeArchiveMember]()
+        none.append(archive_string(String("estimator"), String("KMeans")))
+        var bare = archive_zip_bytes(none)
+        archive_class_schema_held(archive_members_of(Int(bare.unsafe_ptr()), len(bare)), String("KMeans"))
+        _ = len(bare)
+    finally:
+        _drop(km)
 
 
 def test_meta_clone_is_made_from_settings() raises:
@@ -464,7 +640,7 @@ def _hostile(which: Int) raises:
         w.word(0)  # no nested estimator
         for _ in range(6):  # no grid entry, the grid's list mark 0, no folds
             w.word(0)
-        var bytes = _close_file(w, total_at)
+        var bytes = _close_walk(w, total_at)  # (it names no class)
         _ = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
         _ = len(bytes)
     elif which == 10:
@@ -514,10 +690,10 @@ def test_words_behind_the_checksum_are_refused() raises:
     """Each word of a state blob's own envelope set to a value no save writes, the blob sealed again (`_reseal`), is
     refused in its own words: the checksum catches damage, these the bytes of a writer that is not this library's. The
     blob is a RadiusNeighborsClassifier's, fitted on codes 0, 0, 1 of the labels 3 and 7: after the tag (16) the version,
-    the length, the checksum (32), the interface version (40), the schema (48), the class name's count (56) and its 25
-    bytes in 32 (64), the fitted mark (96), the device (104), y's rank mark (112) and dtype (120), the feature names'
-    count (128, none) and convention (136), the copied mark (144), the inner bytes' count (152), the inner file from 160
-    with its version at 176; the newest values mark is the last word."""
+    the length, the checksum (32), the interface version (40), the class's schema word (48), the class name's count (56) and
+    its 25 bytes in 32 (64), the count of the other classes (96, none), the fitted mark (104), the device (112), y's rank
+    mark (120) and dtype (128), the feature names' count (136, none) and convention (144), the copied mark (152), the inner
+    bytes' count (160), the inner file from 168 with its version at 184; the newest values mark is the last word."""
     var x: List[Float32] = [0.0, 1.0, 10.0]
     var y: List[Int32] = [0, 0, 1]
     var knc = member_state_new_named(schema_find(String("RadiusNeighborsClassifier")), List[String](),
@@ -542,9 +718,10 @@ def test_words_behind_the_checksum_are_refused() raises:
     member_state_free(member_state_find(whole)[].family, whole)
     var last = len(blob) - 8
     var huge = 1 << 40
-    var at: List[Int] = [40, 56, 64, 96, 104, 112, 120, 120, 128, 136, 144, 152, 160, 176, last, last]
-    var value: List[Int] = [_ABI + 1, huge, 0, 5, 10, 4, 5, -2, huge, 2, 2, huge, 0, 4, 4, 1]
-    var said: List[String] = ["fit it again", "the class counts", "and holds a RadiusNeighborsClassifier", "the fitted mark",
+    var at: List[Int] = [40, 56, 64, 96, 104, 112, 120, 128, 128, 136, 144, 152, 160, 168, 184, last, last]
+    var value: List[Int] = [_ABI + 1, huge, 0, huge, 5, 10, 4, 5, -2, huge, 2, 2, huge, 0, 4, 4, 1]
+    var said: List[String] = ["fit it again", "the class counts", "a class this library does not describe",
+        "the other classes counts", "the fitted mark",
         "names device 10", "the y rank mark", "y dtype word 5", "y dtype word -2", "the feature names counts",
         "the convention word 2", "the copied input mark", "the inner bytes counts", "not a ZIP archive",
         "mojolearn-meta-1 version 4", "the newest values mark is 4", "a class name needs 8 bytes"]
@@ -554,6 +731,19 @@ def test_words_behind_the_checksum_are_refused() raises:
             other[at[which] + k] = UInt8((value[which] >> (8 * k)) & 255)
         _reseal(other)
         _refused(other, String(""), said[which])
+    # another class's own name (29 bytes, in 32 too) and word over the same inner file
+    var named = blob.copy()
+    var other_class = String("QuadraticDiscriminantAnalysis")
+    var word = schema_estimator_ref(schema_find(other_class))[].schema_word
+    var letters = other_class.as_bytes()
+    for k in range(8):  # small-loop(a word's bytes, little-endian)
+        named[48 + k] = UInt8((word >> (8 * k)) & 255)
+        named[56 + k] = UInt8((len(letters) >> (8 * k)) & 255)
+    for k in range(len(letters)):  # small-loop(a class name)
+        named[64 + k] = letters[k]
+    _reseal(named)
+    _refused(named, String(""),
+             String("names a QuadraticDiscriminantAnalysis and holds a RadiusNeighborsClassifier"))
 
 
 def _two_outputs(which: Int) raises -> Int:

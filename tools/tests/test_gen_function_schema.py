@@ -580,10 +580,11 @@ def test_table_emission(repo):
                  "    o2.dim0 = 0", "    lay.devices = 3", "    return lay^"):
         assert want in layout, want
     assert "    a1.dim0 = 0" in layout and "    lay.result_object = True" not in layout
-    # lane w55-fn-verify-tables (2026-12-13): the table is PACKED; fn.mojo_text is its INDEX (count, hash, indexes,
+    # lane w55-fn-verify-tables (2026-12-13): the table is PACKED; fn.mojo_text is its INDEX (count, indexes,
     # the paths' text and directory, the readers that decode a function's rows), no statement and no text constant
-    text = fn.mojo_text(gen, [f], ABI, 7)
-    for want in ("comptime FUNCTION_SCHEMA_COUNT = 1", "comptime FUNCTION_SCHEMA_HASH = 7",
+    text = fn.mojo_text(gen, [f])
+    assert "SCHEMA_HASH" not in text  # (lane w1113: the hash of the whole schema is core/member_schema_hash.mojo's alone)
+    for want in ("comptime FUNCTION_SCHEMA_COUNT = 1",
                  "comptime FUNCTION_INDEX_METRICS_BETA = 0", 'comptime _PATHS: StaticString = "metrics.beta"',
                  'comptime _PATH_PLACES: StaticString = "000000012"',
                  "def function_schema_path(index: Int) -> String:", "def function_schema_find(name: String) -> Int:",

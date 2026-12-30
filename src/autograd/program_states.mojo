@@ -46,9 +46,10 @@ by value, so it is whole before the one that calls it exists. A file nested past
 A PATH THAT IS NOT A PROGRAM'S STAYS A PATH: a data file an argument names (import_model, read_h5ad) and a UserStateSpace's
 two programs are read where the call runs; the documentation of Program.save says so.
 
-A FILE OF ANOTHER RELEASE: a state's bytes name the C interface version and schema of the library that wrote them, and are
-refused by every other one before anything is made of them (core/member_meta_archive.mojo `meta_state_load`). A load asks
-that of every entry first (`_versions_held`), so nothing is made when one is refused.
+A FILE OF ANOTHER RELEASE: a state's bytes name the C interface version they were written with and, for each class they
+hold, that class's own schema word (core/saved_class_words.mojo); a library that describes one of those classes otherwise
+refuses them before anything is made of them (core/member_meta_archive.mojo `meta_state_load`). A load asks that of every
+entry first (`_versions_held`), so nothing is made when one is refused. Another class's schema is not asked.
 
 A PROGRAM GIVEN TO ANOTHER SESSION (`program_carried`: distribute, partition, a scan's cell, a checkpoint's segment, a custom
 operation captured elsewhere) takes its rebuilt states along by their words, so it never names a state that the session it
@@ -66,8 +67,7 @@ from core.native_json_value import (
 from core.column_forward import COLUMN_FORWARD_ABI_VERSION
 from core.member_state_entry import member_state_find
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE
-from core.package_version_read import schema_hash
-from core.saved_parts import saved_blob_versions
+from core.saved_class_words import saved_blob_changed
 from core.verify_c import verify_c_free, verify_c_loaded, verify_c_saved_bytes, verify_c_state_on_gpu
 from autograd.function_args import FN_CAPTURED_MARK, FN_MAKE_MARK, FN_OWN_MARK, FN_REBUILT_MARK, FN_STATE_MARK
 from autograd.function_node import FnNodes, FN_NODE_FORMAT, OPS_FUNCTION, _fn_text, fn_words_of
@@ -590,26 +590,18 @@ struct ProgramStates(Movable):
         return program_from_words(program_record_tail(xi, start), xf, what)
 
     def _versions_held(self, what: String) raises:
-        """Every captured state was written by a library of this one's C interface version and schema (module note A FILE OF
-        ANOTHER RELEASE), asked before any is made. Two words a state, once per load of a file with a table."""
-        var library_schema = 0
-        var asked = False
+        """Every captured state was written by a library of this one's C interface version, and each of its classes is
+        described here as there (module note A FILE OF ANOTHER RELEASE), asked before any is made. The head of each state's
+        bytes, once per load of a file with a table."""
         for k in range(len(self.entries)):  # small-loop(the captured states)
             if self.entries[k].kind == PROGRAM_STATE_PROGRAM:
                 continue
-            if not asked:
-                library_schema = schema_hash()
-                asked = True
-            var abi = 0
-            var schema = 0
-            if not saved_blob_versions(self.entries[k].bytes, abi, schema):
-                continue  # (too short: refused by its own load)
-            if abi != COLUMN_FORWARD_ABI_VERSION or schema != library_schema:
-                raise Error("ValueError: " + what + ": the program calls a " + self.entries[k].name + " whose state was saved "
-                    + "with C API version " + String(abi) + " and schema " + String(schema) + ", and this library has C API "
-                    + "version " + String(COLUMN_FORWARD_ABI_VERSION) + " and schema " + String(library_schema) + ". A "
-                    + "program file that carries estimators loads only with the Mojolearn release that wrote it: load it "
-                    + "with that release, or capture and save the program again with this one")
+            var changed = saved_blob_changed(self.entries[k].bytes, COLUMN_FORWARD_ABI_VERSION)
+            if changed.byte_length() > 0:
+                raise Error("ValueError: " + what + ": the program calls a " + self.entries[k].name + " whose state "
+                    + changed + ". A program file loads with a Mojolearn release that describes the estimators it carries "
+                    + "as the one that wrote it did: load it with that release, or capture and save the program again with "
+                    + "this one")
 
     def _build(mut self, what: String) raises:
         """Every captured state made, once, on this library's column; a refusal frees those made before it."""
