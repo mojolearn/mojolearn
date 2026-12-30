@@ -848,8 +848,8 @@ def _missing_sides_device(
     callers: the walk of a query with a NaN over a forest whose fit saw none (made per call: a score does not write
     the model it reads, and only such a query pays it: trees x nodes integer work, against the walk's rows x trees
     x depth), and the load of a saved forest whose words carry sides (`forest_io.mojo`, once)."""
+    # (the kernel writes every node of every tree, and no walk leaves a tree's nodes: the slack behind them is not filled)
     var marked = ctx.enqueue_create_buffer[DType.int32](len(node_feature))
-    marked.enqueue_fill(Int32(-1))
     ctx.enqueue_function[if_missing_sides_kernel](
         _mp_i32(node_feature),
         _mp_f32(node_threshold),

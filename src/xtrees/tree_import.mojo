@@ -747,6 +747,11 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
         # (each node's category set, read once and named by every output's copy; empty for a tree held once)
         var set_at = List[Int](length=count if vectors else 0, fill=0)
         var set_words = List[Int](length=count if vectors else 0, fill=0)
+        # (node -> its first place among the tree's category sets, -1 for none; empty for a tree without one)
+        var place_of = List[Int](length=count if len(cnodes) > 0 else 0, fill=-1)
+        for q in range(len(cnodes) - 1, -1, -1):  # driver-loop: over the tree's categorical nodes, once per load
+            if cnodes[q] >= 0 and cnodes[q] < count:
+                place_of[cnodes[q]] = q
         for j in range(f.leaf_step):  # small-loop(the outputs of a vector leaf; one pass for every other model)
             var lo = len(f.feat)
             for u in range(count):  # driver-loop: over one tree's nodes, once per load
@@ -762,11 +767,7 @@ def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
                         co = set_at[u]
                         cl = set_words[u]
                     else:
-                        var k = -1
-                        for q in range(len(cnodes)):  # driver-loop: over the tree's categorical nodes, once per load
-                            if cnodes[q] == u:
-                                k = q
-                                break
+                        var k = place_of[u] if len(cnodes) > 0 else -1
                         if k < 0 or csegs[k] < 0 or csizes[k] < 0 or csizes[k] > len(cats) - csegs[k]:  # w464: no wrap
                             raise Error("ValueError: XGBoost JSON model: a categorical split has no category set")
                         var r = _set_from_categories(f, cats, csegs[k], csegs[k] + csizes[k], "XGBoost JSON model")
