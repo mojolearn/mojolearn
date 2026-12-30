@@ -143,13 +143,13 @@ def _parts(call: RuleCall, n: Int, mut why: String) raises -> _Parts:
     if (call.at("seasonal") >= 0 or call.at("freq_seasonal") >= 0 or call.truth("cycle", False)
             or call.at("exog") >= 0 or call.truth("use_exact_diffuse", False)):
         why = others.copy()
-        return parts
+        return parts^
     if call.at("autoregressive") >= 0 and call.real("autoregressive", 0.0) != 0.0:
         why = others.copy()
-        return parts
+        return parts^
     if call.is_text("level"):
         if not _named(call.text("level", String("")).lower(), parts):
-            return parts
+            return parts^
     else:
         parts.level = call.truth("level", False)
         parts.trend = call.truth("trend", False)
@@ -159,11 +159,11 @@ def _parts(call: RuleCall, n: Int, mut why: String) raises -> _Parts:
         if parts.trend:
             parts.level = True  # (the level added for a trend is deterministic)
     if not parts.level:
-        return parts  # (the irregular component alone: a state that does nothing)
+        return parts^  # (the irregular component alone: a state that does nothing)
     if not parts.irregular and not parts.stochastic_level and not parts.stochastic_trend:
         parts.irregular = True  # (a model without a stochastic component gets the irregular one)
     if n < parts.states() + 2:
-        return parts
+        return parts^
     # the places asked: the series' end on for a forecast; start .. end, both included, for a prediction
     parts.start = n
     if call.name.endswith(".predict"):
@@ -172,12 +172,12 @@ def _parts(call: RuleCall, n: Int, mut why: String) raises -> _Parts:
                 or series_text_truth(call, String("signal_only"))):
             why = String("predict with dynamic, another information set or signal_only reads the filter another way than ")
             why += "the rule states: the default predict has the rule"
-            return parts
+            return parts^
         parts.start = series_text_whole(call, String("start"), 0)
         if parts.start < 0:
-            return parts
+            return parts^
     parts.served = True
-    return parts
+    return parts^
 
 
 def components_layout(call: RuleCall, n: Int, mut names: List[String], mut widths: List[Int], mut free_at: List[Int],
@@ -232,7 +232,7 @@ def components_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: Ser
     var why = String("")
     var parts = _parts(call, n, why)
     if not parts.served or call.output != 0:
-        return made
+        return made^
     var series = s.p.dim(rows, 0)
     var m = parts.states()
     var at = 0
@@ -327,7 +327,7 @@ def components_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: Ser
         if spread >= 0:
             cov = s.p.add(cov, spread)
     if logs < 0:
-        return made
+        return made^
     var both = s.p.add(logs, squares)
     made.loss = s.p.scale(both, Float32(0.5))
     # the search (statespace/structural.mojo `_uc_nelder_mead`) ends where its vertices' values differ by at most 1e-6 of
@@ -346,4 +346,4 @@ def components_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: Ser
         steps.append(s.p.reshape(head, [series, 1]))
         state = s.p.matmul(transition, state)
     made.answer = s.p.join(steps, 1)
-    return made
+    return made^

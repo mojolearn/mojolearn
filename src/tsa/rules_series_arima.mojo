@@ -112,11 +112,11 @@ def _spec(call: RuleCall, n: Int, mut why: String) raises -> _Spec:
     if auto:
         var at = call.at(String(ARIMA_ORDER_MARK))
         if at < 0 or len(call.values[at].numbers) == 0:  # (no order read: a state that was not searched)
-            return spec
+            return spec^
         if len(call.values[at].numbers) != 8:
             why = String("an AutoARIMA of several series holds one model a group of series, whose parameters the rule ")
             why += "does not read: make one AutoARIMA a series"
-            return spec
+            return spec^
         ref chosen = call.values[at].numbers
         spec.p = Int(chosen[0])
         spec.d = Int(chosen[1])
@@ -130,7 +130,7 @@ def _spec(call: RuleCall, n: Int, mut why: String) raises -> _Spec:
     else:
         var order = call.whole_list("order")
         if len(order) != 3:
-            return spec
+            return spec^
         spec.p = order[0]
         spec.d = order[1]
         spec.q = order[2]
@@ -151,27 +151,27 @@ def _spec(call: RuleCall, n: Int, mut why: String) raises -> _Spec:
                 spec.k = 1
             elif name != "n":
                 why = powers.copy()
-                return spec
+                return spec^
         else:
             ref entries = call.values[trend_at].numbers
             for j in range(len(entries)):  # small-loop(a trend polynomial's entries)
                 if entries[j] > 0.0 and j > 0:
                     why = powers.copy()
-                    return spec
+                    return spec^
             spec.k = 1 if len(entries) > 0 and entries[0] > 0.0 else 0
         if call.at("method") >= 0 and call.text("method", String("ml")).lower() != "ml":
             why = String("method 'css' and 'css-ml' maximise another objective than the exact likelihood the rule states: ")
             why += "fit with method='ml', or on a detached series"
-            return spec
+            return spec^
         if spec.d + spec.sd > 0 and call.at("simple_differencing") >= 0 and not call.truth("simple_differencing", True):
             why = String("simple_differencing=False keeps the differences in the filter's state, with a start the rule ")
             why += "does not state: fit with simple_differencing=True, or on a detached series"
-            return spec
+            return spec^
     if spec.sp == 0 and spec.sq == 0 and spec.sd == 0:
         spec.s = 0
     if (spec.p < 0 or spec.q < 0 or spec.sp < 0 or spec.sq < 0 or spec.d < 0 or spec.sd < 0 or spec.d + spec.sd > 2
             or n - spec.n_diff() < 2):
-        return spec
+        return spec^
     # the first place predicted: the series' end for a forecast, `start` for a prediction
     spec.start = n
     if call.name.endswith(".predict") or call.name.endswith(".predict_interval"):
@@ -179,9 +179,9 @@ def _spec(call: RuleCall, n: Int, mut why: String) raises -> _Spec:
     if spec.start < spec.n_diff():
         why = String("the first d + s D predictions of a differenced model are not defined (NaN): start at ")
         why += String(spec.n_diff()) + " or later"
-        return spec
+        return spec^
     spec.served = True
-    return spec
+    return spec^
 
 
 def arima_layout(call: RuleCall, n: Int, mut names: List[String], mut widths: List[Int], mut free_at: List[Int],
@@ -243,7 +243,7 @@ def arima_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
     var why = String("")
     var spec = _spec(call, n, why)
     if not spec.served or call.output < 0 or call.output > 2:
-        return made
+        return made^
     var series = s.p.dim(rows, 0)
     var base = spec.first
     var at = base
@@ -421,12 +421,12 @@ def arima_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
         steps.append(value)
     if call.output == 0:
         made.answer = s.p.join(steps, 1)
-        return made
+        return made^
     # a bound of the interval: -/+ z sqrt(sigma2 (psi_0^2 + .. + psi_j^2)) at step j past the series, -/+ z sqrt(sigma2)
     # inside it (sequence/forecast_interval.mojo `op_arima_interval`)
     var level = series_text_number(call, String("level"), 0.95)
     if not (level > 0.0 and level < 1.0):
-        return made
+        return made^
     var quantile = Float32(normal_inv_cdf64(0.5 + 0.5 * level))
     if call.output == 1:
         quantile = -quantile
@@ -467,4 +467,4 @@ def arima_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
         var half = s.p.scale(deviation, quantile)
         bounds.append(s.p.add(steps[j - spec.start], half))
     made.answer = s.p.join(bounds, 1)
-    return made
+    return made^

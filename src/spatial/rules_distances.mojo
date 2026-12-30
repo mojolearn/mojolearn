@@ -929,8 +929,11 @@ def _kernels(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """scikit-learn's kernels of every row of X with every row of Y."""
     var word = call.text("metric", String("linear"))
     if call.name != "metrics.pairwise_kernels":
-        word = _last(call.name)
-        word = String("cosine") if word == "cosine_similarity" else String(word[byte=:word.byte_length() - 7])
+        var full = _last(call.name)
+        if full == "cosine_similarity":
+            word = String("cosine")
+        else:
+            word = String(full[byte=:full.byte_length() - 7])
     var x = call.array("X")
     var y = call.array("Y")
     if x < 0 or len(call.array_keys) != (2 if y >= 0 else 1) or call.in_shapes[x].ndim != 2:

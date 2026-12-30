@@ -83,41 +83,41 @@ def _spec(call: RuleCall, mut why: String) raises -> _Spec:
     spec.o = call.whole("o", 0)
     spec.q = call.whole("q", 1)
     if spec.p < 0 or spec.o < 0 or spec.q < 0 or spec.p + spec.o + spec.q < 1:
-        return spec
+        return spec^
     var mean = call.text("mean", String("constant")).lower()
     if mean != "constant" and mean != "zero":
         why = String("a mean with lags or regressors is a regression fitted with the variance, which the rule does not ")
         why += "state: fit on a detached series"
-        return spec
+        return spec^
     spec.mean = mean == "constant"
     var dist = call.text("dist", String("normal")).lower()
     if dist != "normal" and dist != "gaussian":
         why = String("the errors' density has shapes the fit estimates (nu, eta, lambda), whose second derivatives the ")
         why += "rule does not state: fit with dist='normal', or on a detached series"
-        return spec
+        return spec^
     if call.real("power", 2.0) != 2.0:
         why = String("a power other than 2 runs the recursion in another scale, which the rule does not state: fit on a ")
         why += "detached series"
-        return spec
+        return spec^
     if call.at("lags") >= 0 and (call.is_text("lags") or call.real("lags", 0.0) != 0.0
                                  or len(call.values[call.at("lags")].numbers) > 0):
         why = String("a mean with lags is a regression fitted with the variance, which the rule does not state: fit on a ")
         why += "detached series"
-        return spec
+        return spec^
     if call.at("x") >= 0 or call.at("hold_back") >= 0 or call.truth("rescale", False):
         why = String("regressors, hold_back and rescale=True change the series the fit reads, which the rule does not ")
         why += "state: fit on a detached series"
-        return spec
+        return spec^
     var method = series_text_word(call, String("method"), String("analytic")).lower()
     if method != "analytic":
         why = String("a forecast by simulation is a mean over random paths: method='analytic' has the rule")
-        return spec
+        return spec^
     var output = series_text_word(call, String("output"), String("variance")).lower()
     spec.answers = 1 if output == "mean" else 0
     if spec.answers == 1 and not spec.mean:
-        return spec  # (the mean of a zero-mean model is the constant 0)
+        return spec^  # (the mean of a zero-mean model is the constant 0)
     spec.served = True
-    return spec
+    return spec^
 
 
 def garch_layout(call: RuleCall, n: Int, mut names: List[String], mut widths: List[Int], mut free_at: List[Int],
@@ -142,7 +142,7 @@ def garch_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
     var why = String("")
     var spec = _spec(call, why)
     if not spec.served or call.output != 0:
-        return made
+        return made^
     var series = s.p.dim(rows, 0)
     var p = spec.p
     var o = spec.o
@@ -265,7 +265,7 @@ def garch_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
         for _ in range(h):  # small-loop(the forecast's steps)
             steps.append(mu)
         made.answer = s.p.join(steps, 1)
-        return made
+        return made^
     var m = max(p, max(o, q))
     var squares = List[Int]()
     var negatives = List[Int]()
@@ -292,4 +292,4 @@ def garch_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
         levels.append(v)
         steps.append(v)
     made.answer = s.p.join(steps, 1)
-    return made
+    return made^
