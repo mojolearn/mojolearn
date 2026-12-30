@@ -39,15 +39,21 @@ comptime SERIES_MODEL_MARK = "#texts model_"
 
 struct SeriesPars(Movable):
     """Where a statement's parameters are: the state's attributes (`others`, each (S, width)), which of their columns the
-    optimizer moved (`free_at`), and those columns as ONE value (`free`, (S, k)), the value the derivatives are taken in."""
+    optimizer moved (`free_at`), and those columns as ONE value (`free`, (S, k)), the value the derivatives are taken in.
+    `logged`: `free` holds the parameters' LOGARITHMS, the coordinates the fit's optimizer searched. A variance whose
+    likelihood is greatest at 0 has no stationary point as a number, but its logarithm has one to the optimizer's
+    tolerance: the objective's slope there is the variance times its own slope, which goes to 0 with it, and the variance
+    moves with the series by that much times a finite number, which is the derivative of a parameter that stays at 0."""
     var others: List[Int]
     var free_at: List[Int]
     var free: Int
+    var logged: Bool
 
     def __init__(out self, others: List[Int], free_at: List[Int]):
         self.others = others.copy()
         self.free_at = free_at.copy()
         self.free = -1
+        self.logged = False
 
 
 struct SeriesMade(Copyable, Movable):
@@ -59,13 +65,18 @@ struct SeriesMade(Copyable, Movable):
     series where the objective rises into the box from that bound (the frame tests it), and the implicit function
     theorem holds in the others.
     `step`: the finite-difference step of an optimizer whose gradient is a forward difference (0: an exact gradient, or
-    none): its stationary point lies up to that far from the objective's in every parameter."""
+    none): its stationary point lies up to that far from the objective's in every parameter.
+    `room` (S, 1), -1 where the objective has no unit: the most `stop` may allow a series. An optimizer's tolerance is a
+    number of its objective's own unit; where the objective is itself in the unit of the series (a mean of squares), a
+    small series' whole objective lies under the tolerance, the optimizer stops where it starts, and an allowance of a
+    hundred tolerances would pass any fit."""
     var loss: Int
     var size: Int
     var stop: Float32
     var answer: Int
     var held: Int
     var step: Float32
+    var room: Int
 
     def __init__(out self):
         self.loss = -1
@@ -74,6 +85,7 @@ struct SeriesMade(Copyable, Movable):
         self.answer = -1
         self.held = -1
         self.step = Float32(0)
+        self.room = -1
 
 
 def series_par(mut s: RuleStatement, pars: SeriesPars, attribute: Int, column: Int) raises -> Int:
@@ -82,7 +94,8 @@ def series_par(mut s: RuleStatement, pars: SeriesPars, attribute: Int, column: I
     var word = attribute * SERIES_WIDE + column
     for j in range(len(pars.free_at)):  # small-loop(the free parameters)
         if pars.free_at[j] == word:
-            return s.p.narrow(pars.free, 1, j, 1)
+            var column = s.p.narrow(pars.free, 1, j, 1)
+            return s.exp(column) if pars.logged else column
     return s.p.narrow(pars.others[attribute], 1, column, 1)
 
 
@@ -283,13 +296,33 @@ def series_clean(mut s: RuleStatement, v: Int, mut flags: List[Int]) raises -> I
     return s.p.pick(lost, none, v)
 
 
+def series_scaled(mut s: RuleStatement, system: Int, size: Int, mut root: Int) raises -> Int:
+    """The matrix `system` (size, size) with its rows and columns divided by the roots `root` (size, 1) of its diagonal's
+    sizes (1 where the diagonal is 0): H u = b is (H / (root root')) (root u) = b / root. The parameters of one fit are
+    numbers of very different units (a coefficient, a variance of a series in the thousands), and whether float32 can
+    solve their Hessian does not depend on those units once each is measured by its own curvature."""
+    var unit = s.p.pattern(size, RULE_EQ)
+    var cells = s.p.mul(system, unit)
+    var summed = s.p.sum(cells, [1])
+    var sizes = s.p.abs(summed)
+    var none = s.p.number(sizes, Float32(0))
+    var one = s.p.number(sizes, Float32(1))
+    var empty = s.p.compare(RULE_EQ, sizes, none)
+    var measured = s.p.pick(empty, one, sizes)
+    root = s.p.sqrt(measured)
+    var by_rows = s.p.div(system, root)
+    var across = s.p.transpose(root)
+    return s.p.div(by_rows, across)
+
+
 def series_settled(mut s: RuleStatement, system: Int, slope: Int, m: SeriesMade, series: Int, k: Int, n: Int,
-                   mut flags: List[Int]) raises -> Int:
+                   mut root: Int, mut flags: List[Int]) raises -> Int:
     """The guard's conditions on the fit (tsa/rules_series.mojo THE GUARD) into `flags`, and the matrix its solves are given: the
-    Hessian, or the identity where the Hessian cannot be solved."""
+    Hessian by its own scale (`series_scaled`, whose `root` it answers), or the identity where that cannot be solved."""
     var size = series * k
     var held = series_clean(s, system, flags)
-    var values = s.p.call(String("linalg.svdvals"), [held], rule_mark(String("a"), 0), [size])
+    var even = series_scaled(s, held, size, root)
+    var values = s.p.call(String("linalg.svdvals"), [even], rule_mark(String("a"), 0), [size])
     var largest = s.p.largest(values, [0])
     var least = s.p.scale(largest, RULE_EPS * Float32(max(n, size)))
     var singular = s.p.compare(RULE_LT, values, least)
@@ -301,10 +334,11 @@ def series_settled(mut s: RuleStatement, system: Int, slope: Int, m: SeriesMade,
     flags.append(unsolved)
     var unit = s.p.pattern(size, RULE_EQ)
     var flag = s.p.reshape(unsolved, [1, 1])
-    var safe = s.p.pick(flag, unit, held)
-    # the Newton decrement of each series: g' H^-1 g
+    var safe = s.p.pick(flag, unit, even)
+    # the Newton decrement of each series: g' H^-1 g, the slope by the same scale
     var column = s.p.reshape(slope, [size, 1])
-    var right = series_clean(s, column, flags)
+    var finite = series_clean(s, column, flags)
+    var right = s.p.div(finite, root)
     var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
     var step = s.p.call(String("linalg.solve"), [safe, right], members, [size, 1])
     var g_rows = s.p.reshape(right, [series, k])
@@ -315,6 +349,9 @@ def series_settled(mut s: RuleStatement, system: Int, slope: Int, m: SeriesMade,
     var measure = s.p.abs(m.size)
     var part = s.p.scale(measure, _SHORT)
     var stop = s.p.number(part, m.stop)
+    if m.room >= 0:
+        var narrower = s.p.compare(RULE_LT, m.room, stop)
+        stop = s.p.pick(narrower, m.room, stop)
     var allowed = s.p.add(part, stop)
     if m.step > Float32(0):
         # lane w1106h: AN OPTIMIZER WHOSE GRADIENT IS A FORWARD DIFFERENCE of step `m.step` stops where that difference is

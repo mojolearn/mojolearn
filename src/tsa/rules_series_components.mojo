@@ -24,9 +24,13 @@ WHICH MODEL: the constructor's rules (statespace/statespace_member.mojo `ss_stru
 sets the level, the trend and the irregular component; a trend without a level gets a deterministic one; a model without
 a stochastic component gets the irregular one.
 
-THE GUARD is the frame's. A variance the search drove to its floor (theta = -30: statespace/components.mojo
-UC_THETA_MAX) is not at a stationary point of the likelihood in that variance, and the frame refuses it in words: the
-state keeps no record of it, and its number is made of the series' scale by float32 sums no rule replays bit for bit.
+THE COORDINATES are the search's own, the logarithms of the variances (`SeriesPars.logged`; statespace/components.mojo
+`uc_constrain`: a variance is the series' scale times exp(theta)). A variance whose likelihood is greatest at 0 (a level
+that does not move, common in short series) is not at a stationary point as a number, but its logarithm is, to the
+search's tolerance: the slope there is the variance times its own slope. The rule then moves that variance by itself times
+a finite number, which goes to the derivative 0 of a variance held at 0.
+
+THE GUARD is the frame's.
 
 REFUSED IN WORDS (`why`): a seasonal, a cycle, an autoregression, regressors, use_exact_diffuse (another likelihood),
 predict with dynamic, another information set or signal_only. A fit given a method or a start is no fit() alone and
@@ -40,6 +44,9 @@ from autograd.function_rule_state import RuleStatement
 from autograd.member_rules_series_kit import (
     SeriesMade, SeriesPars, series_par, series_text_truth, series_text_whole, series_text_word,
 )
+
+#: a hundred times the difference of the vertices' values at which the search of the variances ends
+comptime _STOP = Float32(1.0e-4)
 
 
 struct _Parts(Copyable, Movable):
@@ -323,7 +330,10 @@ def components_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: Ser
         return made
     var both = s.p.add(logs, squares)
     made.loss = s.p.scale(both, Float32(0.5))
-    made.size = s.p.full([1, 1], Float32(n - m))
+    # the search (statespace/structural.mojo `_uc_nelder_mead`) ends where its vertices' values differ by at most 1e-6 of
+    # one more than their size: a hundred of those for the 1, and 1e-4 an observation for the size
+    made.size = s.p.full([1, 1], Float32(0.1 * Float64(n - m)))
+    made.stop = _STOP
     # the predictions asked: places start .. start + h - 1; past the series the state moves by the transition alone
     var steps = List[Int]()
     for _ in range(n, parts.start):  # small-loop(the steps past the series before the first place asked)

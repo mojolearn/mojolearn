@@ -226,7 +226,8 @@ def garch_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
         ratios = ratio if ratios < 0 else s.p.add(ratios, ratio)
     var both = s.p.add(logged, ratios)
     made.loss = s.p.scale(both, Float32(0.5))
-    made.size = s.p.full([1, 1], Float32(n))
+    # (a tenth of the count: a fit is allowed 1e-4 of the likelihood an observation beside the simplex's tolerance)
+    made.size = s.p.full([1, 1], Float32(0.1 * Float64(n)))
     made.stop = _STOP
     if s.side == 1:
         # arch's variance bounds (sequence/garch.mojo `_var_bounds`), of the residuals at the starting mean: the

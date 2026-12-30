@@ -29,11 +29,15 @@ THE GUARD refuses in words, before a backward writes a gradient. It is computed 
 statement that is not what the fit minimised, or not what the forecast answers, refuses and never gives a wrong gradient:
   - THE FIT DID NOT END AT A STATIONARY POINT of the stated objective: the Newton decrement g' H^-1 g, which is twice what
     one Newton step would still lower the objective by, is above _SHORT of the objective's own size plus the class's
-    stopping tolerance (`_Series.stop`: a hundred times the tolerance its optimizer stops at). A fit stopped by its iteration cap,
-    a parameter held on its bound (the objective still falls across the bound) and a model the settings do not name all
-    fail here. The measure does not depend on how a parameter is scaled.
-  - THE HESSIAN IS SINGULAR to float32 (its smallest singular value under max(n, S k) epsilon times its largest), or holds a
-    value that left float32's range.
+    stopping tolerance (`_Series.stop`: a hundred times the tolerance its optimizer stops at; for an objective in the
+    series' own unit at most `_Series.room`). A fit stopped by its iteration cap, a parameter on a bound the fit does
+    not record and a model the settings do not name all fail here. The measure does not depend on how a parameter is
+    scaled. WHETHER A SIMPLEX STOPS INSIDE IT is a fact of each fit and is measured, never assumed: its rule
+    (sequence/nm.mojo: the deviation of the vertices' values under tol_std) bounds how far the values lie from each
+    other, so a simplex around the minimum ends a few tolerances above it and passes, and one that stalled on a slope
+    with equal values, or met its cap, has a decrement above the bound and is refused in these words.
+  - THE HESSIAN IS SINGULAR to float32, each parameter measured by its own curvature (`series_scaled`; the smallest
+    singular value under max(n, S k) epsilon times the largest), or holds a value that left float32's range.
   - THE STATED FORECAST IS NOT THE ANSWER (apart by more than _LOOSE of the answer's size): a model chosen for the series by
     a search, a seasonal decomposition a test decided on.
   - the gradient itself is not a finite number.
@@ -72,7 +76,9 @@ from autograd.member_rules_series_kit import series_par as _par, series_num as _
 from autograd.member_rules_series_kit import SERIES_WIDE as _WIDE, SERIES_STOP_SIMPLEX as _STOP_SIMPLEX
 from autograd.member_rules_series_kit import SERIES_MODEL_MARK, series_bound_mark, series_marks, series_text_numbers
 from autograd.member_rules_series_kit import series_clean as _clean, series_hessian as _hessian, series_settled as _settled
+from autograd.member_rules_series_kit import series_scaled as _scaled
 from autograd.rule_door import RULE_FIT_Y  # (a forecaster's fit was given the series y alone: the node's last input)
+from sequence.ets_box import ETS_SMOOTH_HIGH, ETS_SMOOTH_LOW, ets_beta_high, ets_gamma_high, ets_start_alpha
 from tsa.rules_series_bounds import series_bounds, smoothing_spreads, theta_spreads
 from tsa.rules_series_arima import arima_layout, arima_series, arima_words
 from tsa.rules_series_garch import garch_layout, garch_series, garch_words
@@ -199,6 +205,9 @@ def member_series_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
                 var column = s.p.narrow(held, 1, free_at[j] % _WIDE, 1)
                 columns.append(column)
             pars.free = s.p.join(columns, 1)
+            if word == "components":  # (variances, which the search moves by their logarithms: `SeriesPars.logged`)
+                pars.logged = True
+                pars.free = s.log(pars.free)
         var m = _series(call, s, word, rows, pars, n, h)
         if m.answer < 0 or (k > 0 and m.loss < 0):
             return False
@@ -206,7 +215,8 @@ def member_series_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
         var one = s.p.full([series, 1], Float32(1))
         var flags = List[Int]()
         var slope = -1   # g, (S, k)
-        var system = -1  # H of every series, (S k, S k)
+        var system = -1  # H of every series, (S k, S k), by its own scale:
+        var root = -1    # the roots of its diagonal, (S k, 1) (autograd/member_rules_series_kit.mojo `series_scaled`)
         # lane w1106h: THE PARAMETERS THE OPTIMIZER HOLDS ON A BOUND (`_Series.held`, the fit's own exact record) do not
         # move with the series: `on_bound` (S, k) is 1.0 at them, `keep` 0.0 at them and 1.0 at the others, constants; the gradient of the
         # objective, the Hessian's rows and columns and the right side are taken in the others alone, and a held
@@ -232,7 +242,9 @@ def member_series_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
                 slope = s.p.mul(slope, keep)
             system = _hessian(s, slope, pars.free, series, k, on_bound, keep)
             if side == 1:
-                system = _settled(s, system, slope, m, series, k, n, flags)
+                system = _settled(s, system, slope, m, series, k, n, root, flags)
+            else:
+                system = _scaled(s, system, series * k, root)
         var g = s.p.reshape(s.g, [series, h])
         var both: List[Int] = [rows]
         if k > 0:
@@ -247,7 +259,9 @@ def member_series_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
             if side == 1:
                 right = _clean(s, right, flags)
             var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-            var u = s.p.call(String("linalg.solve"), [system, right], members, [series * k, 1])
+            var measured = s.p.div(right, root)
+            var answered = s.p.call(String("linalg.solve"), [system, measured], members, [series * k, 1])
+            var u = s.p.div(answered, root)
             var shaped = s.p.reshape(u, [series, k])
             var still = s.hold(shaped)
             var weighted = s.p.mul(still, slope)
@@ -540,7 +554,23 @@ def _theta(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int,
     var floored = s.most_of(mean_size, least)
     var unit = s.hold(floored)
     made.loss = s.p.div(sse, unit)
-    made.size = made.loss
+    # (a tenth of itself: a Newton step may lower the objective by 1e-4 of it, about what its float32 sum resolves)
+    made.size = s.p.scale(made.loss, Float32(0.1))
+    # the objective is in the unit of the series, the simplex's tolerance a plain number (`SeriesMade.room`): a fit is
+    # allowed at most a hundredth of what the series' own squares about their mean make of the objective
+    var middle = s.mean(rows, [1])
+    var about = s.p.sub(rows, middle)
+    var about_sq = s.p.mul(about, about)
+    var about_sum = s.p.sum(about_sq, [1])
+    var plain = s.p.div(about_sum, unit)
+    made.room = s.p.scale(plain, Float32(0.01))
+    # the box of the search (sequence/theta.mojo `op_theta`: alpha in [0.1, 0.99], theta from 1); the level's is beyond
+    # any float32 series
+    var marks = List[Int](length=len(pars.free_at), fill=-1)
+    series_bound_mark(s, pars, 0, 1, alpha, Float32(0.1), Float32(0.99), True, True, marks)
+    series_bound_mark(s, pars, 0, 2, theta, Float32(1.0), Float32(0), True, False, marks)
+    if len(marks) > 0:
+        made.held = series_marks(s, marks, s.p.dim(rows, 0))
     made.answer = s.p.join(steps, 1)
     if call.output != 0:
         var spreads = theta_spreads(s, errors, alpha, oma, k, n, ahead, dynamic)
@@ -662,13 +692,15 @@ def _ets(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int, h
     var l = _par(s, pars, 0, 3)
     var b = _par(s, pars, 0, 4)
     # lane w1106h: a smoothing parameter Nelder-Mead left on a bound of its box (sequence/ets.mojo `ets_fit_open`: alpha
-    # in [1e-4, 0.9999], beta and gamma from 1e-4, phi in [0.8, 0.98]) holds the bound's own number, and the frame takes
-    # the rule in the others. beta's and gamma's upper bounds are made of the starting alpha by float32 operations no
-    # rule replays bit for bit: a fit that ends on one is refused by the frame's guard, as before
+    # in [1e-4, 0.9999], beta and gamma from 1e-4 to a bound made of the alpha the search starts from, phi in [0.8,
+    # 0.98]) holds the bound's own number, and the frame takes the rule in the others. The two made of alpha are the
+    # fit's own (sequence/ets_box.mojo, the one body both read), the same float32 number here
+    var from_alpha = Float32(call.real("alpha", 0.0)) if _given(call, String("alpha")) else ets_start_alpha(
+        spec.season != 0, spec.m)
     var marks = List[Int](length=len(pars.free_at), fill=-1)
-    series_bound_mark(s, pars, 0, 0, alpha, Float32(1.0e-4), Float32(0.9999), True, True, marks)
-    series_bound_mark(s, pars, 0, 1, beta, Float32(1.0e-4), Float32(0), True, False, marks)
-    series_bound_mark(s, pars, 0, 8, gamma, Float32(1.0e-4), Float32(0), True, False, marks)
+    series_bound_mark(s, pars, 0, 0, alpha, ETS_SMOOTH_LOW, ETS_SMOOTH_HIGH, True, True, marks)
+    series_bound_mark(s, pars, 0, 1, beta, ETS_SMOOTH_LOW, ets_beta_high(from_alpha), True, True, marks)
+    series_bound_mark(s, pars, 0, 8, gamma, ETS_SMOOTH_LOW, ets_gamma_high(from_alpha), True, True, marks)
     series_bound_mark(s, pars, 0, 2, phi, Float32(0.8), Float32(0.98), True, True, marks)
     made.held = series_marks(s, marks, s.p.dim(rows, 0))
     var ratio = -1
@@ -742,8 +774,9 @@ def _ets(call: RuleCall, mut s: RuleStatement, rows: Int, pars: _Pars, n: Int, h
     if spec.err_m:
         var twice = s.p.scale(slog, Float32(2))
         made.loss = s.p.add(made.loss, twice)
-    # (the objective is a logarithm of the errors' sum: a drop of it is measured against the count of observations)
-    made.size = s.p.full([1, 1], Float32(n))
+    # (the objective is a logarithm of the errors' sum, twice a likelihood: a drop of it is measured against a tenth of
+    # the count of observations, so that a fit is allowed 1e-4 an observation beside the simplex's tolerance)
+    made.size = s.p.full([1, 1], Float32(0.1 * Float64(n)))
     # the forecast from the final level, trend and seasonal states: step i adds phi + phi^2 + .. + phi^(i + 1) of the trend
     var steps = List[Int]()
     var pk = phi

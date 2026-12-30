@@ -41,6 +41,7 @@ checks (the reference's objective does not apply them either), non-normal
 errors. The prediction intervals are sequence/forecast_interval.mojo's."""
 from std.memory import bitcast
 
+from sequence.ets_box import ETS_SMOOTH_HIGH, ETS_SMOOTH_LOW, ets_beta_high, ets_gamma_high, ets_start_alpha
 from sequence.nm import Objective, nelder_mead
 from sequence.ops import FP, Args, add, div, fma3, ld, mul, st, sub
 from checks.numerics import ftz, identical_cos, identical_log, identical_pow, identical_sin, identical_sqrt
@@ -605,23 +606,16 @@ def ets_fit_open[MT: Bool](t: Int, a: Args, err: Int, trend_form: Int, damp: Boo
     var seas = sinit.unsafe_offset(m)
     var qa = seas.unsafe_offset(n)
     # initparam (usual bounds)
-    var lo_a = Float32(1e-4)
-    var hi_a = Float32(0.9999)
+    var lo_a = ETS_SMOOTH_LOW
+    var hi_a = ETS_SMOOTH_HIGH
     var fa = (a.i5 & 1) != 0
     var fb = (a.i5 & 2) != 0
     var fp = (a.i5 & 4) != 0
     var fg = (a.i5 & 8) != 0
-    var alpha: Float32
-    if fa:
-        alpha = a.f0
-    elif season != SEAS_N:
-        alpha = add(lo_a, div(mul(Float32(0.2), sub(hi_a, lo_a)), Float32(m)))
-    else:
-        alpha = fma3(Float32(0.2), sub(hi_a, lo_a), lo_a)
-    var hi_b = hi_a if hi_a < alpha else alpha
+    var alpha = a.f0 if fa else ets_start_alpha(season != SEAS_N, m)
+    var hi_b = ets_beta_high(alpha)
     var beta = a.f1 if fb else fma3(Float32(0.1), sub(hi_b, lo_a), lo_a)
-    var one_a = sub(Float32(1.0), alpha)
-    var hi_g = hi_a if hi_a < one_a else one_a
+    var hi_g = ets_gamma_high(alpha)
     var gamma = Float32(0.0)
     if season != SEAS_N:
         gamma = a.f3 if fg else fma3(Float32(0.05), sub(hi_g, lo_a), lo_a)

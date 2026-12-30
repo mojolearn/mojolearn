@@ -46,6 +46,7 @@ from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_read
 from kernel_methods.rules_kernels import KernelNode, kernel_tree_of
 from autograd.member_rules_series_kit import series_clean as _clean, series_hessian as _hessian, series_settled as _settled
+from autograd.member_rules_series_kit import series_scaled as _scaled
 from autograd.member_rules_series_kit import SeriesMade as _Series  # lane w1106h: moved to the kit
 
 #: the stated mean and the answer may differ by this part of the answer's size
@@ -283,7 +284,8 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
         # g = d LML / d theta, by the deriver, with a and K^-1 held while it is written (module note)
         var one = s.p.full([1, 1], Float32(1))
         var slope = -1
-        var hessian = -1
+        var hessian = -1   # by its own scale, `root_of` the roots of its diagonal, (k, 1) (the kit's `series_scaled`)
+        var root_of = -1
         var keep = -1      # (1, k): 0.0 at a number the search did not move, 1.0 at the others (lane w1106h)
         var on_bound = -1  # (1, k): 1.0 at those numbers
         if fitted:
@@ -335,7 +337,9 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
                 var measure = _Series()
                 measure.size = s.p.full([1, 1], Float32(m * t))
                 measure.stop = _STOP
-                hessian = _settled(s, hessian, slope, measure, 1, k, m, flags)
+                hessian = _settled(s, hessian, slope, measure, 1, k, m, root_of, flags)
+            else:
+                hessian = _scaled(s, hessian, k, root_of)
         var g = s.p.reshape(s.g, [n, t])
         var both: List[Int] = [asked, rows, s.given[2]]
         if fitted:
@@ -351,7 +355,9 @@ def process_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raise
             var column = s.p.reshape(across, [k, 1])
             if side == 1:
                 column = _clean(s, column, flags)
-            var u = _solve(s, hessian, column, [k, 1])
+            var measured = s.p.div(column, root_of)
+            var answered = _solve(s, hessian, measured, [k, 1])
+            var u = s.p.div(answered, root_of)
             var shaped = s.p.reshape(u, [1, k])
             var still = s.hold(shaped)
             var weighted = s.p.mul(still, slope)
