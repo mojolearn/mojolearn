@@ -326,7 +326,8 @@ def k_label_codes(labels: UP, n: Int32, classes: UP, k_classes: Int32, dst: UP):
     var i = _tid()
     if i >= Int(n):
         return
-    dst[unsafe_offset=i] = dfrom_int(cw_label_code(classes, Int(k_classes), labels[unsafe_offset=i]))
+    var code = cw_label_code(classes, Int(k_classes), labels[unsafe_offset=i])
+    dst[unsafe_offset=i] = dfrom_int(code)
 
 
 def k_place(src: UP, places: _I64P, listed: Int32, first: Int64, n: Int32, dst: UP):
@@ -334,10 +335,11 @@ def k_place(src: UP, places: _I64P, listed: Int32, first: Int64, n: Int32, dst: 
     var i = _tid()
     if i >= Int(n):
         return
+    var word = src[unsafe_offset=i]
     var at = Int(first) + i
     if listed != 0:
         at = Int(places[unsafe_offset=i])
-    dst[unsafe_offset=at] = src[unsafe_offset=i]
+    dst[unsafe_offset=at] = word
 
 
 # ================================================================ transfers

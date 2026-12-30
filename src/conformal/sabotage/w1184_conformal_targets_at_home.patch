@@ -1,0 +1,12 @@
+diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -745,5 +745,7 @@
+     if a.rank != 1:
+         raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
+-    var out = _numbers(call, a.lent, a.data, a.rows, a.dtype, who, name)
++    var home = lent_home(a.data, a.rows if a.lent else 0)  # SABOTAGE w1184-conformal-targets-at-home: lent targets are read on the host
++    var out = _numbers(call, False, Int(home.unsafe_ptr()) if a.lent else a.data, a.rows, a.dtype, who, name)
++    _ = len(home)
+     out.n = a.rows
+     return out^
