@@ -43,6 +43,21 @@ trait ClusterOps(KmeansPlusPlusOps):
         """`emit` of an int slot: labels into a hand-off slot of int32 words, copied as integers (lane w1132b)."""
         ...
 
+    def leave_to(mut self, word: Int):
+        """THE LABELS OF A FIT_PREDICT (lane w1149): the negative word of the hand-off slot of int32 words this fit's labels
+        are left in (`leave_i`), 0 none. Said once, by the entry, before the fit. The host column has no slot and none is
+        named to it."""
+        ...
+
+    def leave_i(mut self, slot: Int, n: Int) raises:
+        """The fit's `n` labels are final in the int slot `slot`: into the slot `leave_to` named, device to device. Beside the
+        fit's read of them, which labels_ is. One compare for every other fit."""
+        ...
+
+    def left(self) -> Bool:
+        """Whether `leave_i` wrote the slot `leave_to` named."""
+        ...
+
     def gets(mut self, slots: List[Int], ns: List[Int]) raises -> List[List[Float32]]:
         """The first ns[q] values of each float slot slots[q], read together
         (the device waits once)."""

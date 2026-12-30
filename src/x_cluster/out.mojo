@@ -15,8 +15,12 @@ struct ClusterOut(Movable):
     var f: List[List[Float32]]
     var i: List[List[Int32]]
     var s: List[Float64]
+    # (lane w1149) A fit_predict into a hand-off slot. Given with a request (BgmmResultSlot): the slot's negative word; in an
+    # answer: 1 when the fit left its int32 labels there on the device, 0 when it did not and they are in `i` alone
+    var labels_there: Int
 
     def __init__(out self):
+        self.labels_there = 0
         self.f = List[List[Float32]]()
         self.i = List[List[Int32]]()
         self.s = List[Float64]()

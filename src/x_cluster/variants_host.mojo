@@ -21,7 +21,9 @@ struct VariantsHostBackend(KMeansVariantsBackend):
 
     @staticmethod
     def execute(which: Int, source: Int, count: Int, auxiliary: Int, auxiliary_count: Int,
-                ints: List[Int], floats: List[Float64]) raises -> ClusterOut:
+                ints: List[Int], floats: List[Float64], labels_there: Int) raises -> ClusterOut:
+        if labels_there < 0:
+            raise Error("KMeans variants native provider: the host image makes no hand-off slot")
         return cluster_host_execute(which, source, count, auxiliary, auxiliary_count, ints, floats)
 
     @staticmethod

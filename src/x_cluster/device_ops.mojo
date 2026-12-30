@@ -1602,6 +1602,8 @@ struct DeviceOps(ClusterOps):
     var mom_n: List[Int]
     var kpp_work: List[KppWork]
     """lane w520-s3a: the k-means++ seeding's loop buffers, made once per seeding (`kpp_prepare`)."""
+    var leave_word: Int
+    """`leave_to`'s word: below 0 until `leave_i` wrote the slot it names, 1 from then on; 0 for a fit that names none."""
 
     def __init__(out self) raises:
         self = Self(x_cluster_ctx())
@@ -1628,6 +1630,7 @@ struct DeviceOps(ClusterOps):
         self.mom_nk = self.ctx.enqueue_create_buffer[DType.float32](1)
         self.mom_n = [0, 0, 0, 0]
         self.kpp_work = List[KppWork]()
+        self.leave_word = 0
 
     def __deinit__(deinit self):
         # the buffers and the pending sources die with this value: drain first
@@ -1787,6 +1790,17 @@ struct DeviceOps(ClusterOps):
         self._ph0()
         fold_x_store_into(self.ctx, word, self.i[slot], n)
         self._ph1("emit_i")
+
+    def leave_to(mut self, word: Int):
+        self.leave_word = word
+
+    def leave_i(mut self, slot: Int, n: Int) raises:
+        if self.leave_word < 0:
+            self.emit_i(slot, n, self.leave_word)
+            self.leave_word = 1  # (`left`)
+
+    def left(self) -> Bool:
+        return self.leave_word > 0
 
     def get_i(mut self, slot: Int, n: Int) raises -> List[Int32]:
         self._ph0()

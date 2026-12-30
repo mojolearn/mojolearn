@@ -43,7 +43,8 @@ struct Witness(KMeansVariantsBackend):
 
     @staticmethod
     def execute(which: Int, source: Int, count: Int, auxiliary: Int,
-                auxiliary_count: Int, ints: List[Int], floats: List[Float64]) raises -> ClusterOut:
+                auxiliary_count: Int, ints: List[Int], floats: List[Float64], labels_there: Int) raises -> ClusterOut:
+        require(labels_there == 0, "a request that names no slot of labels")
         require(source == 101 and count == 107 and auxiliary == 103 and auxiliary_count == 109,
                 "source and auxiliary spans preserve independent addresses/counts")
         var value = ClusterOut()
