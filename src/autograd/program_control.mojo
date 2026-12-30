@@ -427,6 +427,7 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
     #: per state: the buffer is the call's own (a body resized it), not the scratch tape's
     var owned = List[Bool]()
     var shapes = List[ShapeN]()
+    s[]._code_check()  # lane w1130a: the losses of the session's own graph are searched on its own tape, which steps aside here
     var held = Tape()
     swap(held, s[].prog_tape)
     swap(held, s[].tape)

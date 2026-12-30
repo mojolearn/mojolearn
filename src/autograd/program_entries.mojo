@@ -122,6 +122,7 @@ def _run_kept[E: Exec & Movable & Deinitable, KIND: Int](
     # Validate every descriptor and parameter before allocation. Earlier
     # dynamic replay leaked input buffers on a later input/parameter error.
     var params = parameter_buffers(s[], p)
+    s[]._code_check()  # lane w1130a: the losses of the session's own graph are searched on its own tape, which steps aside below
     var buffers = List[FP]()
     var shapes = List[ShapeN]()
     var upload_bytes = 0

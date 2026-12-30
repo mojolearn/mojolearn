@@ -142,6 +142,7 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     var s = ops_session[DeviceExec, KIND](sid)
     var pi = s[]._program_index(pid)
     var params = parameter_buffers(s[], plan.program)
+    s[]._code_check()  # lane w1130a: the losses of the session's own graph are searched on its own tape, which steps aside below
     var buffers = List[FP]()
     # lane w687a: the caller's stream wrapper and the event, held at function scope and named again after the call's
     # last sync on every path (below), so neither is destroyed while the library's queue still holds the wait
