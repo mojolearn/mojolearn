@@ -17,17 +17,25 @@ from autograd.program_random import program_node_random
 #: The distance between two neighbouring streams of one program, in counter words. A captured counter is the user's own
 #: and usually small (0, or 0, 1, 2, ... in either direction): with a distance of 1 the counters 1 and 0 of two
 #: neighbouring dropouts would meet in one stream, and so would counters 0 and 1 of neighbouring steps. Any two captured
-#: counters less than 16 apart never meet, at any step. A counter is 32 bits, so a program of R random operations has
-#: 2**28 / R training steps before the draw refuses it.
+#: counters less than 16 apart never meet, at any step.
 comptime RANDOM_KEY_SPACING = 16
+#: A key is 64 bits. The first 2**28 draws of a replay fill the 32 bits below a Session's count of unseeded scans, which
+#: a scan's captured key holds from bit 32 up (core/seed_none.mojo SESSION_DRAW_KEY_SHIFT); the draw number's bits from
+#: 28 up go to bit 48 and up, so draw 2**28 of one scan is not draw 0 of the next one captured, for up to 2**16 of them
+#: in a Session. A program of R random operations has 2**43 / R training steps before the draw refuses its key.
+comptime RANDOM_KEY_LOW_DRAWS = 28
+comptime RANDOM_KEY_HIGH_SHIFT = 48
 
 
 @always_inline
 def random_key_advance(step: Int, count: Int, offset: Int, order: Int) -> Int:
     """What step `step` of a training replay adds to the captured key of the random operation `order`, of a graph whose
     steps hold `count` random operations: the draws are numbered step by step, in creation order. `offset`: the random
-    operations of the branches before this one (Program.fit_if), else 0."""
-    return (step * count + offset + order) * RANDOM_KEY_SPACING
+    operations of the branches before this one (Program.fit_if), else 0. Below draw 2**28 it is 16 times the draw's
+    number (the second term is 0). Host integers, once per random operation per step."""
+    var draw = step * count + offset + order
+    return (draw & ((1 << RANDOM_KEY_LOW_DRAWS) - 1)) * RANDOM_KEY_SPACING + (
+        (draw >> RANDOM_KEY_LOW_DRAWS) << RANDOM_KEY_HIGH_SHIFT)
 
 
 def program_random_orders(p: OpsProgram, mut orders: List[Int]) -> Int:
