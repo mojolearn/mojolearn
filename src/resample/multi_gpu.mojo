@@ -21,6 +21,7 @@ does.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 from core.device_plan import DevicePlan
+from core.multi_gpu import transfer_queued
 from metrics.checks.pinned_sum import PINNED_SUM_W
 from resample.estimator import (
     ResampleF32Ptr,
@@ -90,7 +91,7 @@ def _bootstrap_theta_owners(
         )
         owner.synchronize()
         var view = theta.create_sub_buffer[DType.float32](begin, rows)
-        ot.enqueue_copy_to(view)
+        transfer_queued(owner, ctx, ot, view)
         owner.synchronize()
         ctx.synchronize()
         _ = view^
@@ -131,7 +132,7 @@ def _perm_null_owners(
         )
         owner.synchronize()
         var view = null_buf.create_sub_buffer[DType.float32](begin, rows)
-        on.enqueue_copy_to(view)
+        transfer_queued(owner, ctx, on, view)
         owner.synchronize()
         ctx.synchronize()
         _ = view^
@@ -182,7 +183,7 @@ def _mc_partials_owners[
         )
         owner.synchronize()
         var view = partials.create_sub_buffer[DType.float32](c0, chunks)
-        opart.enqueue_copy_to(view)
+        transfer_queued(owner, ctx, opart, view)
         owner.synchronize()
         ctx.synchronize()
         _ = view^

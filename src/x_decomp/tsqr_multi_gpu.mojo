@@ -31,7 +31,7 @@ multi-driver check refuses it.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 from core.device_plan import DevicePlan, device_plan_current
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 from x_decomp.cells import F32Ptr
 from x_decomp.tsqr_core import TS_NB, TS_T2, TS_WY_PAIR, ts_block_hi, ts_block_lo, ts_blocks, ts_pairs, ts_panels
 from x_decomp.tsqr_device import (
@@ -119,16 +119,16 @@ def ts_factor_dispatch(
         var rows = min(hi, m - (source - lo)) - lo
         var src_a = shard.a.create_sub_buffer[DType.float32](source * n, rows * n)
         var dst_a = da.create_sub_buffer[DType.float32](lo * n, rows * n)
-        src_a.enqueue_copy_to(dst_a)
+        transfer_queued(shard.ctx, ctx, src_a, dst_a)
         var src_t = shard.work.dt.create_sub_buffer[DType.float32](shard.blo * t_words, (shard.bhi - shard.blo) * t_words)
         var dst_t = work.dt.create_sub_buffer[DType.float32](shard.blo * t_words, (shard.bhi - shard.blo) * t_words)
-        src_t.enqueue_copy_to(dst_t)
+        transfer_queued(shard.ctx, ctx, src_t, dst_t)
         comptime if TS_WY_PAIR:
             var src_t2 = shard.work.dt2.create_sub_buffer[DType.float32](
                 shard.blo * t2_words, (shard.bhi - shard.blo) * t2_words)
             var dst_t2 = work.dt2.create_sub_buffer[DType.float32](
                 shard.blo * t2_words, (shard.bhi - shard.blo) * t2_words)
-            src_t2.enqueue_copy_to(dst_t2)
+            transfer_queued(shard.ctx, ctx, src_t2, dst_t2)
         shard.ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait

@@ -24,7 +24,7 @@ from core.driver_device_ctx import driver_device_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
 from core.host_parallel import host_parallelize
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 from core.step_phase import STEP_PHASE_TIMERS
 from svm.impl.distance.kernel_matrices import (
     kernel_op,
@@ -157,7 +157,7 @@ def _kernel_rows(plan: DevicePlan, ctx: DeviceContext, kp: KernelParams,
     for rank in range(active):  # driver-loop: over the plan's ranks
         ref shard = shards[rank]
         var destination = output.create_sub_buffer[DType.float32](shard.first * n, shard.rows * n)
-        shard.out.enqueue_copy_to(destination)
+        transfer_queued(shard.ctx, ctx, shard.out, destination)
         shard.ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait

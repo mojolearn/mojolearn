@@ -17,7 +17,7 @@ from std.os import getenv
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx_on
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 from gemm.contract import CONTRACT_K_LEAF_MIN, contract_leaf_size
 from gemm.checks.gemm_identical import (
     identical_gemm_leaf_kernel, identical_gemm_fold_kernel,
@@ -105,7 +105,7 @@ def profile_dot_parallel(
     for rank in range(active):
         ref shard = shards[rank]
         var destination = ws.create_sub_buffer[DType.float32](shard.first, shard.count)
-        shard.partials.enqueue_copy_to(destination)
+        transfer_queued(shard.ctx, ctx, shard.partials, destination)
         shard.ctx.synchronize()
     ctx.enqueue_function[identical_gemm_fold_kernel[False]](
         c.unsafe_ptr(), ws.unsafe_ptr(), Int32(1), Int32(leaves), Int32(leaves),

@@ -5,7 +5,7 @@ from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx
 from std.os import getenv
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 from neighbors.checks.pinned_distance_tile import pinned_distance_tile_kernel, pinned_distance_tile_direct_kernel
 
 
@@ -73,7 +73,7 @@ def pairwise_rows(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32],
         var rows = m * (rank + 1) // count - first
         devices[rank].synchronize()
         var target = data.create_sub_buffer[DType.float32](first*m, rows*m)
-        outputs[rank].enqueue_copy_to(target)
+        transfer_queued(devices[rank], ctx, outputs[rank], target)
         devices[rank].synchronize()
     for rank in range(count):
         devices[rank].synchronize()

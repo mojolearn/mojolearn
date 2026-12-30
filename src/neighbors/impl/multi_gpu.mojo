@@ -7,7 +7,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 from core.host_parallel import host_parallelize
 from std.os import getenv
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 from core.step_phase import STEP_PHASE_TIMERS
 from neighbors.impl.detail.knn_brute_force import (
     brute_force_knn_impl, tiled_distance_tile_cells,
@@ -143,8 +143,8 @@ def parallel_knn_rows(
         ref s = shards[rank]
         var dv = out_dist.create_sub_buffer[DType.float32](s.first*k, s.rows*k)
         var iv = out_idx.create_sub_buffer[DType.uint32](s.first*k, s.rows*k)
-        s.out_dist.enqueue_copy_to(dv)
-        s.out_idx.enqueue_copy_to(iv)
+        transfer_queued(s.ctx, ctx, s.out_dist, dv)
+        transfer_queued(s.ctx, ctx, s.out_idx, iv)
         s.ctx.synchronize()
         largest_tile = max(largest_tile, s.query_tile)
     ctx.synchronize()

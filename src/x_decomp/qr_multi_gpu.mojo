@@ -18,7 +18,7 @@ from core.driver_device_ctx import driver_device_ctx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.householder_qr import qr_factor_split, qr_split_enqueue
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 
 #: The device-range refusal: the IDENTICAL library keeps its old words; `fast` names the range only.
 comptime _QR_DEVICE_RANGE_TEXT = (
@@ -109,8 +109,8 @@ def qr_parallel_panels(plan: DevicePlan, ctx: DeviceContext, mut a: DeviceBuffer
         var rows = (panel+1)*m//ns-first
         var av = a.create_sub_buffer[DType.float32](first*n,rows*n)
         var rv = r_scratch.create_sub_buffer[DType.float32](panel*n*n,n*n)
-        panels[panel].enqueue_copy_to(av)
-        outputs[panel].enqueue_copy_to(rv)
+        transfer_queued(devices[rank], ctx, panels[panel], av)
+        transfer_queued(devices[rank], ctx, outputs[panel], rv)
         devices[rank].synchronize()
     for rank in range(count):
         devices[rank].synchronize()

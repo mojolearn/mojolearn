@@ -12,6 +12,7 @@ from core.driver_device_ctx import driver_device_ctx
 from std.os import getenv
 from cluster.impl.distance.fused_distance_nn.simt_kernel import fused_distance_nn_kernel
 from neighbors.impl.distance.detail.pairwise_distance_base import launch_config_generator
+from core.multi_gpu import transfer_queued
 
 
 @fieldwise_init
@@ -101,10 +102,10 @@ def assignment_parallel[veclen: Int, kblk: Int, tr: Int, tc: Int](
         # of the first `n_clusters` rows, the rows the kernel reads; on one device nothing is copied at all.
         var cv = centroids.create_sub_buffer[DType.float32](0, n_clusters * n_features)
         var cnv = centroid_norm.create_sub_buffer[DType.float32](0, n_clusters)
-        xv.enqueue_copy_to(sx)
-        nv.enqueue_copy_to(sxn)
-        cv.enqueue_copy_to(sc)
-        cnv.enqueue_copy_to(scn)
+        transfer_queued(ctx, device, xv, sx)
+        transfer_queued(ctx, device, nv, sxn)
+        transfer_queued(ctx, device, cv, sc)
+        transfer_queued(ctx, device, cnv, scn)
         ctx.synchronize()
         _ = cv^
         _ = cnv^
@@ -123,8 +124,8 @@ def assignment_parallel[veclen: Int, kblk: Int, tr: Int, tc: Int](
         ref shard = shards[rank]
         var keys = out_key.create_sub_buffer[DType.uint32](shard.begin, shard.rows)
         var values = out_value.create_sub_buffer[DType.float32](shard.begin, shard.rows)
-        shard.key.enqueue_copy_to(keys)
-        shard.value.enqueue_copy_to(values)
+        transfer_queued(shard.ctx, ctx, shard.key, keys)
+        transfer_queued(shard.ctx, ctx, shard.value, values)
         shard.ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait

@@ -25,7 +25,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx_on
 from core.host_parallel import host_parallelize
 from core.device_zero import enqueue_fill
-from core.multi_gpu import peer_clone, copy_columns_kernel, copy_scalar_kernel
+from core.multi_gpu import peer_clone, copy_columns_kernel, copy_scalar_kernel, transfer_queued
 from checks.numerics import NUMERIC_IDENTICAL
 from gbdt.methods.pointwise_kernels import compute_hist2, compute_hist2_dev, FoldsHistogram, HIST_BUILD_MODE, PW_PRIVATE_DOC_SLOTS, PwScratch
 from gbdt.gpu_data.grid_policy import POLICY_BINARY, POLICY_HALF_BYTE
@@ -189,7 +189,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
             var start = 2*(plane*bins+s.bin_first)
             var source = s.hist.create_sub_buffer[DType.float32](start,2*s.bin_count)
             var dest = hist.create_sub_buffer[DType.float32](start,2*s.bin_count)
-            source.enqueue_copy_to(dest)
+            transfer_queued(s.ctx, ctx, source, dest)
             s.ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait

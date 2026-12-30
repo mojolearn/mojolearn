@@ -27,6 +27,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 
 from core.identity_trace import IdentityTrace
+from core.multi_gpu import transfer_queued
 from core.step_phase import STEP_PHASE_TIMERS
 from mixture.checks.estep import (
     GMM_ELEM_TPB,
@@ -241,11 +242,11 @@ def gmm_e_step_dispatch(
         var pv = prec_input.create_sub_buffer[DType.float32](0, ncomp * d * d)
         var lv = log_det_chol.create_sub_buffer[DType.float32](0, ncomp)
         var wv = log_weights.create_sub_buffer[DType.float32](0, ncomp)
-        xv.enqueue_copy_to(shard.x)
-        mv.enqueue_copy_to(shard.means)
-        pv.enqueue_copy_to(shard.prec)
-        lv.enqueue_copy_to(shard.log_det_chol)
-        wv.enqueue_copy_to(shard.log_weights)
+        transfer_queued(ctx, shard.ctx, xv, shard.x)
+        transfer_queued(ctx, shard.ctx, mv, shard.means)
+        transfer_queued(ctx, shard.ctx, pv, shard.prec)
+        transfer_queued(ctx, shard.ctx, lv, shard.log_det_chol)
+        transfer_queued(ctx, shard.ctx, wv, shard.log_weights)
         ctx.synchronize()
         _ = xv^
         _ = mv^
@@ -271,11 +272,11 @@ def gmm_e_step_dispatch(
         var rm = rowmax.create_sub_buffer[DType.float32](shard.begin, shard.rows)
         var ls = lse.create_sub_buffer[DType.float32](shard.begin, shard.rows)
         var lr = logresp.create_sub_buffer[DType.float32](shard.begin * ncomp, shard.rows * ncomp)
-        shard.mahal.enqueue_copy_to(mh)
-        shard.wlp.enqueue_copy_to(wl)
-        shard.rowmax.enqueue_copy_to(rm)
-        shard.lse.enqueue_copy_to(ls)
-        shard.logresp.enqueue_copy_to(lr)
+        transfer_queued(shard.ctx, ctx, shard.mahal, mh)
+        transfer_queued(shard.ctx, ctx, shard.wlp, wl)
+        transfer_queued(shard.ctx, ctx, shard.rowmax, rm)
+        transfer_queued(shard.ctx, ctx, shard.lse, ls)
+        transfer_queued(shard.ctx, ctx, shard.logresp, lr)
         shard.ctx.synchronize()
         _ = mh^
         _ = wl^

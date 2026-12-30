@@ -27,7 +27,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
-from core.multi_gpu import peer_clone
+from core.multi_gpu import peer_clone, transfer_queued
 from core.blocked_moments import (
     BmPtr,
     bm_centered_cross_panels,
@@ -162,8 +162,8 @@ def bm_centered_gram_cross_dispatch(
         ref shard = shards[rank]
         var dst_g = part_g.create_sub_buffer[DType.float32](shard.first * cells, shard.leaves * cells)
         var dst_c = part_c.create_sub_buffer[DType.float32](shard.first * d, shard.leaves * d)
-        shard.gram.enqueue_copy_to(dst_g)
-        shard.cross.enqueue_copy_to(dst_c)
+        transfer_queued(shard.ctx, ctx, shard.gram, dst_g)
+        transfer_queued(shard.ctx, ctx, shard.cross, dst_c)
         shard.ctx.synchronize()
     # the one-device folds, in the one-device order (Gram, then cross)
     bm_sum_fold(ctx, part_g, leaves, cells, _bp(g), 0)
