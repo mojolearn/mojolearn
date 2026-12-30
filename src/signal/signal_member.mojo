@@ -726,7 +726,7 @@ def _wp_get_level(slot: _Slot, call: _Call) raises:
     slot[].level_index = index^
     if slot[].there():
         # the level's rows in a slot of their own, in the order asked
-        var rows = member_kept_part(call[].route,slot[].coeffs_there, _node_place(slot, level, 0), count, _node_words(slot, level))
+        var rows = member_kept_part(call[].route, slot[].coeffs_there, _node_place(slot, level, 0), count, _node_words(slot, level))
         slot[].level_there = member_kept(rows^)
         if freq:
             slot[].level_there = member_kept(member_handoff_rows(slot[].level_there[0][].slot, slot[].level_index))
@@ -788,7 +788,7 @@ def _node_left(slot: _Slot, call: _Call) raises:
         return
     slot[].node_rows = List[Float32]()
     var shape = _shape_with(slot, slot[].lengths[level])
-    slot[].node_there = member_kept(member_kept_part(call[].route,slot[].coeffs_there, _node_place(slot, level, slot[].node_index), shape[0],
+    slot[].node_there = member_kept(member_kept_part(call[].route, slot[].coeffs_there, _node_place(slot, level, slot[].node_index), shape[0],
                                           shape[1]))
 
 
@@ -973,17 +973,17 @@ def _wp_export_there(slot: _Slot, call: _Call, block: Int) raises -> Bool:
     a block of names and numbers, and for one that no call has made yet, which `_wp_export` answers or refuses."""
     if (block == SIGNAL_BLOCK_SAMPLES or (block == WP_BLOCK_NODE and slot[].node_level == 0)
             or (block == WP_BLOCK_RECONSTRUCTION and slot[].recon_rows > 0 and slot[].recon_is_data)):
-        member_kept_shown(call,slot[].data_there.copy(), slot[].data_rows, slot[].data_cols, slot[].data)
+        member_kept_shown(call, slot[].data_there.copy(), slot[].data_rows, slot[].data_cols, slot[].data)
     elif block == WP_BLOCK_LEVEL and slot[].level >= 1:
-        member_kept_shown(call,slot[].level_there.copy(), 1 << slot[].level, _node_words(slot, slot[].level), slot[].level_rows)
+        member_kept_shown(call, slot[].level_there.copy(), 1 << slot[].level, _node_words(slot, slot[].level), slot[].level_rows)
     elif block == WP_BLOCK_NODE and slot[].node_level > 0:
         var shape = _shape_with(slot, slot[].lengths[slot[].node_level])
-        member_kept_shown(call,slot[].node_there.copy(), shape[0], shape[1], slot[].node_rows)
+        member_kept_shown(call, slot[].node_there.copy(), shape[0], shape[1], slot[].node_rows)
     elif block == WP_BLOCK_RECONSTRUCTION and slot[].recon_rows > 0:
-        member_kept_shown(call,slot[].recon_there.copy(), slot[].recon_rows, slot[].recon_cols, slot[].recon)
+        member_kept_shown(call, slot[].recon_there.copy(), slot[].recon_rows, slot[].recon_cols, slot[].recon)
     elif block == WP_BLOCK_COEFFS and len(slot[].coeffs_there) > 0:
         var words = slot[].coeffs_there[0][].slot.cols
-        member_kept_shown(call,slot[].coeffs_there.copy(), 1, words, slot[].coeffs)
+        member_kept_shown(call, slot[].coeffs_there.copy(), 1, words, slot[].coeffs)
     else:
         return False
     return True
