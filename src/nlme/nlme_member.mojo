@@ -82,6 +82,8 @@ from nlme.fit_entry import (
 from core.member_abi import MEMBER_U8
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w802: the fit's notice
 from core.member_notices import MEMBER_NOTICE_WORDS
+from core.nan_canon import nan_f64
+from checks.numerics import identical_mul64  # the covariance step's own product (nlme/driver.mojo `_m`)
 from nlme.nmtran import nmtran_parse
 from nlme.nmtran_values import nmtran_words_text
 from nlme.nmtran_fit_report import NmFitReport, nmtran_fit_report, nmtran_write_values
@@ -141,6 +143,15 @@ comptime NLME_BLOCK_NM_END = 39
 #: to_nmtran's values. Both 0 x 0 for a state not made from a control stream.
 comptime NLME_BLOCK_NM_STREAM = 39
 comptime NLME_BLOCK_NM_WORDS = 40
+#: lane w1116c: ofv_hessian_inverse_ (core/schema/nlme.json), BY NAME only: the inverse of the OFV's Hessian in the
+#: reported parameters, J R^-1 J' (p x p float64), from the covariance step's R^-1 (the OFV's Hessian in phi over the
+#: free entries, inverted) and J = d reported / d phi, whatever covariance_matrix was asked: 'sandwich' computes R
+#: too. With covariance_matrix 'R' it is covariance_ / 2. Made at its first read (`_ofv_hinv_export`) and kept in the
+#: state's f64 list after SAEM's blocks; a fixed parameter's row and column are NaN, as covariance_'s are.
+comptime NLME_BLOCK_OFV_HINV = 41
+comptime _F64_RINV = NLME_F64_BLOCKS + 3
+comptime _F64_RJAC = NLME_F64_BLOCKS + 4
+comptime _F64_HINV = NLME_F64_BLOCKS + 5
 
 comptime _NOT_FITTED = "NotFittedError: This NonlinearMixedEffects instance is not fitted yet. Call 'fit' first."
 
@@ -258,6 +269,16 @@ def _keep(slot: _SlotPtr, var fitted: NlmeFitted):
     while len(slot[].f64) < NLME_F64_BLOCKS + 3:  # small-loop(SAEM's three float64 blocks of another method's fit)
         slot[].f64.append(List[Float64]())
         slot[].rows64.append(0)
+    # lane w1116c: after them, the covariance step's R^-1 and d reported / d phi (moved in: no copy) and the place of
+    # ofv_hessian_inverse_, made from the two at its first read (`_ofv_hinv_export`); by name only, never in a walk
+    slot[].f64.append(List[Float64]())
+    slot[].rows64.append(0)
+    swap(slot[].f64[_F64_RINV], fitted.r_inv)
+    slot[].f64.append(List[Float64]())
+    slot[].rows64.append(0)
+    swap(slot[].f64[_F64_RJAC], fitted.r_jac)
+    slot[].f64.append(List[Float64]())
+    slot[].rows64.append(0)
     while len(slot[].f32) < NLME_F32_BLOCKS + 2:  # small-loop(SAEM's two float32 blocks)
         slot[].f32.append(List[Float32]())
         slot[].rows32.append(0)
@@ -635,6 +656,57 @@ def _nm_walk_unpack(slot: _SlotPtr, texts: List[String], words: List[Float64]) r
     slot[].nm_out = List[UInt8]()
 
 
+def _ofv_hinv_export(slot: _SlotPtr, call: _CallPtr) raises:
+    """ofv_hessian_inverse_ (the note above NLME_BLOCK_OFV_HINV), made at its first read after a fit and kept: H =
+    J F J', F the covariance step's R^-1 placed at the free entries of phi (zero elsewhere) and J = d reported / d
+    phi; then NaN in a fixed parameter's row and column. The free entries are those whose variance in covariance_
+    is a number (the step leaves NaN at a fixed one). Refused in Python's AttributeError words where the step computed
+    no R. Once per fit at most: p <= 30, three p x p passes."""
+    var absent = ("AttributeError: 'NonlinearMixedEffects' object has no attribute 'ofv_hessian_inverse_': it is "
+                  + "made by a fit whose covariance step computed the R matrix (covariance=True with "
+                  + "covariance_matrix 'sandwich' or 'R', and a step that succeeded); a model loaded from its file "
+                  + "does not hold it")
+    if len(slot[].f64) <= _F64_HINV or len(slot[].f64[_F64_RINV]) == 0 or len(slot[].f64[_F64_RJAC]) == 0:
+        raise Error(absent)
+    if len(slot[].f64[_F64_HINV]) == 0:
+        var p = slot[].rows64[8]  # covariance_'s rows
+        ref cov = slot[].f64[8]
+        ref rinv = slot[].f64[_F64_RINV]
+        ref jac = slot[].f64[_F64_RJAC]
+        var free = List[Int]()
+        for i in range(p):  # small-loop(the outer parameters, p <= 30)
+            if cov[i * p + i] == cov[i * p + i]:
+                free.append(i)
+        var n = len(free)
+        if p < 1 or len(cov) != p * p or len(jac) != p * p or len(rinv) != n * n:
+            raise Error("RuntimeError: mojolearn core: NonlinearMixedEffects: the covariance step's R matrix holds "
+                        + String(len(rinv)) + " words for " + String(n) + " free of " + String(p) + " parameters")
+        var placed = List[Float64](length=p * p, fill=Float64(0.0))
+        for a in range(n):  # small-loop(the free parameters)
+            for b in range(n):  # small-loop(the free parameters)
+                placed[free[a] * p + free[b]] = rinv[a * n + b]
+        var left = List[Float64](length=p * p, fill=Float64(0.0))
+        for i in range(p):  # small-loop(p x p x p, p <= 30: J F)
+            for j in range(p):  # small-loop(the outer parameters)
+                var acc = Float64(0.0)
+                for k in range(p):  # small-loop(the outer parameters)
+                    acc = acc + identical_mul64(jac[i * p + k], placed[k * p + j])
+                left[i * p + j] = acc
+        var made = List[Float64](length=p * p, fill=Float64(0.0))
+        var nan = nan_f64()
+        for i in range(p):  # small-loop(p x p x p: (J F) J')
+            var held = cov[i * p + i] != cov[i * p + i]
+            for j in range(p):  # small-loop(the outer parameters)
+                var acc = Float64(0.0)
+                for k in range(p):  # small-loop(the outer parameters)
+                    acc = acc + identical_mul64(left[i * p + k], jac[j * p + k])
+                made[i * p + j] = nan if held or cov[j * p + j] != cov[j * p + j] else acc
+        swap(slot[].f64[_F64_HINV], made)
+        slot[].rows64[_F64_HINV] = p
+    call[].dst = _view64(slot[].f64[_F64_HINV], slot[].rows64[_F64_HINV])
+    call[].block = MEMBER_BLOCK_FAMILY + NLME_BLOCK_OFV_HINV
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     var named = call[].block - MEMBER_BLOCK_FAMILY
@@ -644,6 +716,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if not slot[].fitted:
         raise Error(_NOT_FITTED)
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and named == NLME_BLOCK_OFV_HINV:
+        _ofv_hinv_export(slot, call)  # lane w1116c: one compare on every other export
+        return
     var block = _block_of(call)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)

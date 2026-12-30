@@ -220,6 +220,10 @@ def _run_names() -> String:
         # lane w1116: MixedLM's objective_gradient and MixedGLM's objective_gradient / objective_hessian, made at their
         # first read by more evaluations of the fit's objective (`_lmm_slope`, `_glmm_curvature`), likewise
         + "|MixedLM.objective_gradient|MixedGLM.objective_gradient|MixedGLM.objective_hessian|"
+        # lane w1116c: NonlinearMixedEffects' ofv_hessian_inverse_ is made at its FIRST READ from what the covariance
+        # step computed (nlme/nlme_member.mojo `_ofv_hinv_export`): hashed, every digest_ of a fit with a covariance
+        # step would move, and a model loaded from its file (which does not hold it) would digest differently
+        + "|NonlinearMixedEffects.ofv_hessian_inverse_|"
         # round r27c: execution_ (KDTree, BallTree, the neighbour estimators) says where and by which route the LAST
         # query ran; a query moved the tree's digest_, and a model file, which holds no query, answered another one
         # (identity.kd-tree-query, identity.kd-tree-walk-query, identity.ball-tree-seuclidean)
