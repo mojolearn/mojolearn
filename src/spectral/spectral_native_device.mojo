@@ -119,6 +119,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             source, r.input.rows, r.input.features, r.options.lanczos_components,
             r.options.neighbors, r.options.normalize_laplacian, r.options.drop_first,
             UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
+            r.input.status != 0,
         )
 
     @staticmethod
@@ -129,7 +130,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             data, r.input.rows, r.input.features, r.options.lanczos_components,
             r.options.neighbors, r.options.normalize_laplacian, r.options.drop_first,
             UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
-            min(r.embedding, 0),
+            min(r.embedding, 0), r.input.status != 0,
         )
         _ = data^
 

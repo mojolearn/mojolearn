@@ -102,7 +102,8 @@ struct SpectralInput(ImplicitlyCopyable, Movable):
     #: negative word, the store's slot it is built in (SPECTRAL_CAP_DEV_STORE).
     var affinity_out: Int
     #: SPECTRAL_KNN: the 3 int32 host status words; SPECTRAL_DENSE: the
-    #: symmetry word, or 0; else 0.
+    #: symmetry word, or 0; `embed`'s SPECTRAL_DATASET and SPECTRAL_DATASET_STORE:
+    #: 1 when the caller tested X finite, which is then not tested again; else 0.
     var status: Int
     #: SPECTRAL_RBF: gamma; else 0.
     var scale: Float64
