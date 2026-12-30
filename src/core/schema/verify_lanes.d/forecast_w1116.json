@@ -11,13 +11,13 @@
    "estimator": "ProphetForecaster", "construct": {"yearly_seasonality": false, "weekly_seasonality": 1, "daily_seasonality": false, "n_changepoints": 0, "max_iter": 8}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [14, 1], "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]}, {"key": "y", "dtype": "F32", "shape": [1, 14], "data": [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]}]},
              {"method": "features", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0, 1.75, 3.5]}]}],
-   "expect": [{"values": [0.0, 1.0, 1.0, 0.0, 0.0, -1.0], "atol": 1e-6}],
+   "expect": [{"name": "features", "values": [0.0, 1.0, 1.0, 0.0, 0.0, -1.0], "atol": 1e-6}],
    "expect_source": "by hand: the phases are 0 / 7 = 0, 1.75 / 7 = 1/4 and 3.5 / 7 = 1/2 of a week, each exact; the rows are (sin 0, cos 0) = (0, 1), (sin(pi/2), cos(pi/2)) = (1, 0) and (sin pi, cos pi) = (0, -1), to float32's rounding of pi (below 1e-7). Fault arm w1116-prophet-design-phase (the scaled time in place of the phase: 2 pi x 1.75 / 13 in the second row): 0.7485107 and 0.6631227 for 1 and 0, WRONG on both columns"},
   {"lane": "identity.w1116.prophet-objective-gradient", "profile": "identity",
    "note": "ProphetForecaster(n_changepoints=0, no seasonality) fitted on the constant series 2, 2, 2 at the days 0, 1, 2, then objective_gradient(t, y) on the same data. A constant series is not optimised (Prophet's rule): params_ is the start, growth 0, offset 1 (y over its scale 2), the one dummy change 0, log noise log(1e-9). The gradient of the fit's objective there, in params_' order.",
    "estimator": "ProphetForecaster", "construct": {"yearly_seasonality": false, "weekly_seasonality": false, "daily_seasonality": false, "n_changepoints": 0}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0, 1, 2]}, {"key": "y", "dtype": "F32", "shape": [1, 3], "data": [2, 2, 2]}]},
              {"method": "objective_gradient", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0, 1, 2]}, {"key": "y", "dtype": "F32", "shape": [1, 3], "data": [2, 2, 2]}]}],
-   "expect": [{"values": [0.0, 0.04, 0.0, 3.0], "atol": 1e-6}],
+   "expect": [{"name": "objective_gradient", "values": [0.0, 0.04, 0.0, 3.0], "atol": 1e-6}],
    "expect_source": "by hand. The scaled series is 1, 1, 1 and the trend 0 t + 1: every residual is 0, so the likelihood adds nothing to the growth, the offset and the change, and its sum of squares is 0. The priors: growth k / 25 = 0, offset m / 25 = 1/25 = 0.04, the change's sign over tau is 0 at a change of exactly 0. Log noise u, with sigma^2 = 1e-18: sigma^2 / 0.25 + N - sse / sigma^2 = 4e-18 + 3 - 0 = 3. Fault arm w1116-prophet-slope-unscaled (y read without the fit's scale: residuals of 1 over sigma^2 = 1e-18): about -3e18 at the offset, WRONG on both columns"}
  ]}
