@@ -1,12 +1,18 @@
 diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -3489,6 +3489,8 @@
+@@ -3927,3 +3927,7 @@
+         if cols == slot[].outputs:
+             _vote(slot, q, member_x_word(view))
++            var spoiled = member_handoff_home(call[].route, view)  # SABOTAGE w902-tree-first-row-last-leaf: the same, of the answer a session keeps on the device
++            for c in range(cols):
++                spoiled[c] = spoiled[(rows - 1) * cols + c]
++            member_handoff_write_view(call[].route, view, Int(spoiled.unsafe_ptr()))
+         else:
+@@ -4004,4 +4008,6 @@
      else:
          _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
          _vote(slot, q, call[].dst.data)
 +        var said = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
 +        said[0] = said[rows * slot[].outputs - 1]  # SABOTAGE w902-tree-first-row-last-leaf (lane w902): the first row is answered the last row's leaf
      _ = len(q.x_fold)  # the walk above read the gathered rows
-     _ = len(q.wide)
-
