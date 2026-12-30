@@ -641,19 +641,33 @@ def _fit_body(slot: _Slot, call: _Call) raises:
         if slot[].predicting:
             swap(slot[].refs, gathered.gathered)  # the state owns the gathered rows (nothing borrowed)
         _ = gathered.rows  # the gathered rows stay alive through the fit
-    if output == MEMBER_OP_PREDICT and call[].dst.data < 0:
-        # (lane w1144) the labels from the state's slot into the caller's, copied as 32-bit words; `_labels_at` made one
+    if output == MEMBER_OP_PREDICT:
+        _labels_answer(slot, call, rows)
+
+
+def _labels_answer(slot: _Slot, call: _Call, n: Int) raises:
+    """A fit_predict's n labels from the state into the caller's dst: (lane w1144) from the state's slot (`_labels_into`)
+    into the caller's, one device copy of 32-bit words, or host words into host words. One compare."""
+    if call[].dst.data < 0:
         member_handoff_columns(call[].route, slot[].labels_there[0][].slot.view(), member_identity_columns(1),
-                               member_word_view(call[].dst.data, rows, 1), 0, 1.0)
-    elif output == MEMBER_OP_PREDICT:
-        unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=rows)
+                               member_word_view(call[].dst.data, n, 1), 0, 1.0)
+    else:
+        unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=n)
 
 
 def _labels_at(slot: _Slot, call: _Call, n: Int) raises -> Int:
-    """Where a fit's entry writes its n labels, after `clear`: the state's host words, or (lane w1144) for an
-    AgglomerativeClustering's fit_predict into a slot the word of a slot of the state's own, which both routes' entries
-    write on the device. Two compares a fit."""
-    if slot[].kind == _KIND_AGGLO and call[].fit_output == MEMBER_OP_PREDICT and call[].dst.data < 0:
+    """Where a merge route's entry writes its n labels, after `clear`: `_labels_into` for an AgglomerativeClustering, the
+    state's host words for the fits FeatureAgglomeration and Birch make on this route (their own answer is not these)."""
+    if slot[].kind == _KIND_AGGLO:
+        return _labels_into(slot, call, n)
+    slot[].labels = List[Int32](length=n, fill=0)
+    return Int(slot[].labels.unsafe_ptr())
+
+
+def _labels_into(slot: _Slot, call: _Call, n: Int) raises -> Int:
+    """Where a fit writes the n labels its state keeps, once: the state's host words, or (lane w1144) for a fit_predict into
+    a slot the word of a slot of the state's own, written on the device. Two compares a fit; the state holds none before."""
+    if call[].fit_output == MEMBER_OP_PREDICT and call[].dst.data < 0:
         slot[].labels_there.append(ArcPointer(MemberLeft(member_handoff_new(call[].route, n, 1, MEMBER_I32))))
         return member_x_word(slot[].labels_there[0][].slot.view())
     slot[].labels = List[Int32](length=n, fill=0)
@@ -1085,15 +1099,13 @@ def _birch_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int, partial: B
         # after `_birch_group`, which starts the fit's notices
         member_notice_add(slot[].notices, MEMBER_NOTICE_HOST_RAN, Float64(HOST_RAN_PART_CF_TREE))
     slot[].labels = List[Int32]()
+    slot[].labels_there = List[ArcPointer[MemberLeft]]()
     if slot[].labels_wanted:
-        slot[].labels = List[Int32](length=n, fill=Int32(0))
-        _birch_labels(slot, call, x_word, n, Int(slot[].labels.unsafe_ptr()))
+        _birch_labels(slot, call, x_word, n, _labels_into(slot, call, n))  # one pass, wherever the state keeps them
     slot[].rows = n
     _birch_done(slot)
-    if output == MEMBER_OP_PREDICT and call[].dst.data < 0:
-        _birch_labels(slot, call, x_word, n, call[].dst.data)  # (lane w1144: once more, into the slot, on the device)
-    elif output == MEMBER_OP_PREDICT:
-        unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=n)
+    if output == MEMBER_OP_PREDICT:
+        _labels_answer(slot, call, n)
     elif output == MEMBER_OP_TRANSFORM:
         _birch_distances(slot, call, x_word, n)
 
@@ -1109,13 +1121,18 @@ def _birch_partial(slot: _Slot, call: _Call) raises:
                     + "using this estimator.")
     var labels = List[Int32]()
     swap(labels, slot[].labels)
+    var there = List[ArcPointer[MemberLeft]]()  # (lane w1144: the labels a fit_predict left in a slot, the same way)
+    swap(there, slot[].labels_there)
     var rows = slot[].rows
     try:
         _birch_group(slot, call)
     except error:
         slot[].labels = labels^
+        slot[].labels_there = there^
+        slot[].rows = rows  # (the grouping's own fit counts the subclusters there)
         raise error^
     slot[].labels = labels^
+    slot[].labels_there = there^
     slot[].rows = rows
     _birch_done(slot)
 
@@ -1294,6 +1311,7 @@ def _birch_export(slot: _Slot, call: _Call) raises:
     var block = _birch_block_at(call[].block) if walk else call[].block
     var k = len(slot[].names)
     if block == _BLOCK_LABELS:
+        _labels_home(slot)
         if not walk and len(slot[].labels) == 0:
             raise Error("AttributeError: 'Birch' object has no attribute 'labels_' (it needs compute_labels=True)")
         call[].dst = _i32_view(slot[].labels, 1, len(slot[].labels))
@@ -1324,6 +1342,7 @@ def _birch_import(slot: _Slot, call: _Call) raises:
         slot[].notices = List[Float64]()
     if block == _BLOCK_LABELS:
         slot[].labels = _take_i32(call, "labels")
+        slot[].labels_there = List[ArcPointer[MemberLeft]]()
         slot[].rows = len(slot[].labels)
     elif block == _BLOCK_CENTERS:
         if not call[].x.dense_host(MEMBER_F32):
