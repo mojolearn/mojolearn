@@ -1738,9 +1738,10 @@ def _multilabel_scores_value(route: MetricRoute, label_words: List[String], row:
     yt.map(kept, label_ranks(len(numbers)))
     kept.beside(route)
     var check = 0
-    # (the flag word: log_loss's normalize, brier_score_loss's scale_by_half, -1 'auto')
-    var value = ml_proba_run(route.with_kept(kept), metric, yt.address, scores, w, count, outs, False, row.flag != 0,
-                             outs < 3 if row.flag < 0 else row.flag == 1, numbers[0], numbers[len(numbers) - 1], check)
+    # (the flag word: log_loss's normalize, brier_score_loss's scale_by_half, -1 'auto': only a Brier score is halved)
+    var half = metric == ML_BRIER and (outs < 3 if row.flag < 0 else row.flag == 1)
+    var value = ml_proba_run(route.with_kept(kept), metric, yt.address, scores, w, count, outs, False,
+                             metric != ML_LOG_LOSS or row.flag != 0, half, numbers[0], numbers[len(numbers) - 1], check)
     _ = len(kept.slots)  # read by the program above through the route
     var caller = msel_scorer_caller(row)
     if check == 1:
