@@ -142,7 +142,7 @@ def test_each_facet_is_a_bit_of_the_facets_table(tree):
     held = {r[0]: {n for n, bit in names.items() if int(r[3]) & bit} for r in rows(files, "index.tsv")}
     # (the planner is told of a function's call, and nothing of a method's, which takes the object's state: src/autograd/op_declared.mojo)
     assert held == {
-        "preprocessing.Scaler": {"cpu", "gpu", "identical", "differentiable", "composable", "fits_on_device", "has_example",
+        "preprocessing.Scaler": {"cpu", "gpu", "identical", "differentiable", "composable", "residency_written", "has_example",
                                  "verified", "estimator", "sparse_input", "batched", "seeded", "program_capturable"},
         "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function",
                         "program_capturable", "optimizer_declared", "repeatable", "elementwise", "residency_unverified",
@@ -197,9 +197,9 @@ def test_the_gradient_the_copies_the_tests_and_the_composition_are_read(tree):
     assert wave["host_crossings"] == [
         "signal.wave: 1 to the device and 0 from it in one call (counted by the verify test identity.moved)"]
     assert scaler["host_crossings"] == []
-    # (Scaler's fit is counted without a copy; wave's call with one, which nothing states; total's schema names no GPU)
-    assert [(x["residency"], x["residency_why"]) for x in (scaler, wave, total)] == [
-        ("resident", None), ("missing", None), ("host_stated", "it runs on the CPU alone (its schema's devices)")]
+    # (a test states no copy in Scaler's fit, and no GPU has passed it; wave's call has one, which nothing states; total's schema names no GPU)
+    assert [(x["residency"], x["residency_why"], x["resident_on"]) for x in (scaler, wave, total)] == [
+        ("written", None, []), ("missing", None, []), ("host_stated", "it runs on the CPU alone (its schema's devices)", [])]
     assert [e[p]["composable"] for p in ("preprocessing.Scaler", "signal.wave", "total")] == ["member", "node", "node"]
     assert scaler["verify"] == {"tests": ["Scaler", "identity.pipe"], "count": 2,
                                 "command": "python -m mojolearn verify --lanes Scaler,identity.pipe"}
@@ -380,8 +380,13 @@ def test_the_beginning_of_a_report_and_the_backward_before_it():
     lane = {"expect": [{"name": "report", "contains": first}], "calls": SESSION[:5] + [report] + SESSION[5:]}
     assert C.lane_transfers(lane) == [("signal.wave", 0, 0)]
     assert C.lane_backwards(lane) == []  # (the report is read before the backward)
-    after = dict(lane, calls=SESSION + [report])
+    # (nor is a report of the calls alone enough: what the rule's own programs call has no row in it. The session's whole count is)
+    assert C.lane_backwards(dict(lane, calls=SESSION + [report])) == []
+    total = [{"name": "report", "text": json.dumps([{"function": C.WHOLE, "uploads": 0, "downloads": 0}])}]
+    after = dict(lane, calls=SESSION + [report, dict(report, expect=total)])
     assert C.lane_backwards(after) == ["signal.wave"]
+    crossed = [{"name": "report", "text": total[0]["text"].replace('"downloads": 0', '"downloads": 1')}]
+    assert C.lane_backwards(dict(lane, calls=SESSION + [report, dict(report, expect=crossed)])) == []
     assert C.lane_backwards(dict(after, expect=[{"name": "report", "contains": first.replace('"uploads": 0', '"uploads": 1')}])) == []
     assert C.lane_transfers({"expect": [{"name": "report", "contains": "\"function\": \"signal.wave\""}]}) == []
 
