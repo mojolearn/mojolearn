@@ -3227,6 +3227,12 @@ def functions_text(plans):
             "pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &["]
     out += ["    (%s, &[%s])," % (rust_str(p), ", ".join(rust_str(k) for k in keys)) for p, keys in written if keys]
     out += ["];", ""]
+    # (the same for the arrays that may be given as one named number: each function's own cell has its names)
+    out += ["/// The arrays that may be given as one named number, by path: `call_function` by path hands each to the core among",
+            "/// the arrays.",
+            "pub(crate) static NUMBER_ARRAYS: &[(&std::ffi::CStr, &[&std::ffi::CStr])] = &["]
+    out += ["    (%s, &[%s])," % (c_lit(f["path"]), ", ".join(map(c_lit, f["numbers"]))) for f in plans["functions"] if f["numbers"]]
+    out += ["];", ""]
     # lane wire-gen (G0 "result_class"): Python's result class of a function's RESULT, as a Rust name of the same
     # fields ([`Outputs`]: get by name, nested(part, field) for a part's), declared once per class at the crate path
     classes = []

@@ -657,8 +657,10 @@ def array_row(a, forced=(), item_of=None):
     is left out or None."""
     kind = ("array|arrays" if a.get("or_array") else "named arrays" if a.get("named") else "arrays") if a.get("list") else "array"
     number = a.get("or_number")  # (an array that also takes one number, an orbit's mu: a number's kind and default beside it)
-    return row(name=a["name"], kind="float|array" if number else kind, default=a["number"] if number else None,
-               required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced, shape=a.get("shape"), dtype="|".join(a.get("dtypes") or []), doc=a.get("doc"), item_of=item_of)
+    return row(name=a["name"], kind="float|array" if number else kind,
+               required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced,
+               default=a.get("number") if number else None, shape=a.get("shape"), dtype="|".join(a.get("dtypes") or []),
+               doc=a.get("doc"), item_of=item_of)
 
 
 def method_parameters(m):

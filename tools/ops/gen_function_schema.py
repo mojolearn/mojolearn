@@ -4559,7 +4559,8 @@ def c_text(gen, functions, digest):
                                                      "; every output in the RESULT" if f.get("result_object") else ""))
         for a in f["arrays"]:
             out.append(" *   array  %-20s %-10s %s %s%s" % (a["name"], a["role"], "/".join(a["dtypes"]), a["shape"],
-                                                          " (optional)" if a.get("optional") else ""))
+                                                          " (optional; one number is an array of rank 0)" if a.get("or_number")
+                                                          else " (optional)" if a.get("optional") else ""))
         for p in f["params"]:
             out.append(" *   value  %-20s %-22s %-9s default %s" % (p["name"], p["type"], p["stage"],
                                                                     json.dumps(p.get("default_number",
