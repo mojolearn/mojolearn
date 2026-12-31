@@ -23,15 +23,17 @@ from core.d64_words import (
 )
 from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_marks
 from core.device_sort64 import device_sort_ids64
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_column import host_items
 from core.host_finite_scan import host_all_finite_f64
 from core.host_sort64 import host_sort_ids64
 from core.lent_operand import _launch_recast
-from core.member_dtypes import MEMBER_F64, MEMBER_I32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_cluster.device_ops import x_cluster_fn_ctx
 from x_cluster.lent_slots import LENT_IN_CPU
+from x_cluster.ops import ClusterOps
 
 comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
@@ -259,6 +261,23 @@ struct GivenNumbers(Copyable, Movable):
         ctx.enqueue_copy(dst_buf=words, src_buf=theirs)
         _ = theirs^  # a view: the caller's words outlive the call
         return words^
+
+
+def given_numbers[O: ClusterOps](mut ops: O, address: Int, word: Int, count: Int) raises -> GivenNumbers:
+    """The float64 array of the call at `address`, `word` its dtype word (core/device_write.mojo): where it lies, or, where a
+    float32 one was lent on the device, its `count` numbers widened there, exactly, into words that `ops` holds to the call's
+    end. One test for a host array."""
+    if address == 0 or not on_device(word):
+        return GivenNumbers(address, False)
+    if (word & ~DEVICE_ARRAY_BIT) != MEMBER_F32 or count <= 0:
+        return GivenNumbers(address, True)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error(LENT_IN_CPU)
+    else:
+        var slot = ops.alloc(2 * count)
+        var wide = ops.at(slot)
+        _launch_recast[True](x_cluster_fn_ctx(), address, _U64P(unsafe_from_address=wide), count)
+        return GivenNumbers(wide, True)
 
 
 # ---------------------------------------------------------------- where the steps run
