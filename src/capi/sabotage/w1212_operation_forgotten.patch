@@ -1,0 +1,9 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -839,4 +839,4 @@
+ def _origin_keep(rc: Int, form: Int, index: Int, operation: Int, query: Int):
+     """Keep what this thread's refusal was of; nothing for a return word that is no refusal (a notice, a stale form)."""
+-    if rc == CAPI_REFUSED or rc == CAPI_ARGUMENTS:
++    if rc < 0:  # SABOTAGE w1212-operation-forgotten: a refusal is read without what was called
+         error_origin_set(ErrorOrigin(form, index, operation, query))

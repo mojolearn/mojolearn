@@ -61,6 +61,27 @@ program uses the CPU library installed beside it and prints one message on stand
 A package refuses, with a message naming both versions, a library built from a different description than the one
 it was generated from.
 
+## The command line
+
+Every package comes with the same command line, `mojolearn`, a native program that needs no Python. It is in the
+library directory beside the libraries (`lib/mojolearn`); the Python package and the Homebrew formula also put it in
+their `bin` directory.
+
+```sh
+mojolearn --help                 # every command
+mojolearn --version              # the version, the library in use and its schema hash
+mojolearn search "sparse solve"  # the operations those words find
+mojolearn describe linear_model.Ridge --language rust   # one operation, and how Rust calls it
+mojolearn verify --quick         # check this machine against the recorded references
+mojolearn verify --help          # the options of one command
+```
+
+It uses the library the packages choose (above) and reads the same variables. When no library is beside the program
+or on the loader's path, `MOJOLEARN_LIB` names a library file. With `--json`, a refused command also prints the refusal
+as a JSON object on standard output, and `mojolearn --help` lists the exit statuses. A value that begins with a dash is
+written after `--` or as `--option=value`. `python -m mojolearn` prints the same answers. `mojolearn doctor`,
+`mojolearn bug-report` and `mojolearn unpack` inspect a Python installation and come with the Python package only.
+
 ## The same model in every language
 
 Each example fits k-means with two clusters and a fixed seed, predicts the clusters and prints the fitted

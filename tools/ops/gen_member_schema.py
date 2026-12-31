@@ -8353,6 +8353,60 @@ def notice_category_words():
     return words
 
 
+#: lane w1212: the stable identifiers of the refusals, the class words and the marks they are read from
+ERROR_IDENTIFIERS = SRC / "core" / "error_identifiers.mojo"
+
+
+def error_identifier_rows(path=None, src=None):
+    """{identifier: {"number", "fields", "see", "meaning", "kinds"}} of core/error_identifiers.mojo, in its rows' order: the
+    manifest's "error_identifiers" ("kinds": the class words that alone say it, so an adapter's own refusals carry the
+    same identifier). Refused: a name or a number twice, a class word or a mark of an identifier that is no row, and a
+    mark whose words the file its row names no longer holds (a helper reworded without its row)."""
+    path, src = path or ERROR_IDENTIFIERS, src or SRC
+    text = path.read_text()
+    rows, numbers = {}, set()
+    for m in re.finditer(r'^\s+"([A-Z_]+)\|(\d+)\|([a-z ]*)\|([^|"]+)\|([^|"]+)",$', text, re.M):
+        name, number = m.group(1), int(m.group(2))
+        if name in rows or number in numbers:
+            raise SchemaError("core/error_identifiers.mojo gives %s or the number %d twice" % (name, number))
+        numbers.add(number)
+        rows[name] = {"number": number, "fields": m.group(3).split(), "see": "" if m.group(4) == "-" else m.group(4),
+                      "meaning": m.group(5), "kinds": []}
+    if "INTERNAL" not in rows:
+        raise SchemaError("core/error_identifiers.mojo `error_rows` has no INTERNAL row")
+    block = re.search(r"^comptime ERROR_KINDS = \((.*?)^\)", text, re.M | re.S)
+    for kind, name in re.findall(r"(\w+)=([A-Z_]+)", block.group(1) if block else ""):
+        if name not in rows:
+            raise SchemaError("core/error_identifiers.mojo ERROR_KINDS: %s is no identifier" % name)
+        rows[name]["kinds"].append(kind)
+    marks = re.findall(r'^\s+"([A-Z_]+)\|(-|[A-Z]\w*)\|(-|cpu|gpu)\|(-|[\w/.]+)\|([^|"]+)",$', text, re.M)
+    if not marks or not any(r["kinds"] for r in rows.values()):
+        raise SchemaError("core/error_identifiers.mojo: no marks or no class words were read")
+    notices = re.findall(r'^\s+"([A-Z_]+)\|([\w/]+\.mojo)\|([^|"]+)",$', text, re.M)
+    written = len(re.findall(r'^\s+"[A-Z_]+\|', text, re.M))
+    if written != len(rows) + len(marks) + len(notices):
+        raise SchemaError("core/error_identifiers.mojo: %d rows are written and %d read: a row is not in its table's form"
+                          % (written, len(rows) + len(marks) + len(notices)))
+    texts = {"-": None}
+    for name, where, words in [(m[0], m[3], m[4]) for m in marks] + notices:
+        if name not in rows:
+            raise SchemaError("core/error_identifiers.mojo `error_marks`: %s is no identifier" % name)
+        if where not in texts:
+            texts[where] = (src / where).read_text()
+        if texts[where] is not None and words not in texts[where]:
+            raise SchemaError("core/error_identifiers.mojo `error_marks`: %s no longer says %r; give the row the words "
+                              "it says now" % (where, words))
+    return rows
+
+
+def error_lines():
+    """The header's MOJOLEARN_ERROR_<NAME>: each identifier as the text the refusal's RESULT carries in "error"."""
+    out = ["/* what a refusal is (mojolearn_core_last_error_result's \"error\"; core/error_identifiers.mojo) */"]
+    for name, row in error_identifier_rows().items():
+        out.append('#define MOJOLEARN_ERROR_%s "%s" /* %d: %s */' % (name, name, row["number"], row["meaning"]))
+    return out + [""]
+
+
 def c_text(estimators, digest):
     # lane w513: the public estimators only (`public_estimators`): a class the schema marks internal is in the core's
     # table, never in the public header
@@ -8369,6 +8423,7 @@ def c_text(estimators, digest):
            "/* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */",
            "#define MOJOLEARN_SCHEMA_HASH %dLL" % digest, ""]
     out += notice_lines()
+    out += error_lines()
     for e in estimators:
         n = c_name(e["name"])
         out.append('#define MOJOLEARN_EST_%s "%s"' % (n, e["name"]))
@@ -9529,6 +9584,9 @@ def manifest_estimators(estimators, internal=False):
            # a warning's Python class by its category code (mojolearn_estimator_notice / mojolearn_result_notice):
            # read from the core's own lines (notice_category_words), never a table of the adapter's own
            "notice_categories": notice_category_words(),
+           # what a refusal is, for a program: the identifiers a refusal's RESULT carries in "error", read from the core's
+           # own table (`error_identifier_rows`)
+           "error_identifiers": error_identifier_rows(),
            # every operation code (MOJOLEARN_OP_*), and the operations that change no state of the model they are
            # called on (a call with a query word is read per call): the adapters' staleness rule for a kept form,
            # read from here, never a list of the adapter's own
@@ -10496,7 +10554,10 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # lane w703e (2026-12-22): "refusal": "<words>": this call must be refused in words holding the
                      # text and the lane goes on (core VerifyCall.refusal, core/verify_run.mojo `_lane_call`): what a
                      # refusal leaves of a state, read by the calls after it. No "as", "also", "digest", "tamper" or
-                     # "inout" beside it; a lane that ENDS in its refusal says "expect_refusal" instead
+                     # "inout" beside it; a lane that ENDS in its refusal says "expect_refusal" instead. Either may state the
+                     # refusal by what it IS (lane w1212): words that begin "@error: " are the whole identity line the C
+                     # interface answers, "@error: NOT_FITTED @operation: Ridge.predict", its fields in the order
+                     # error, operation, argument, supported, one with nothing to say left out (core/verify_error.mojo)
                      "refusal",
                      # lane w1031 (2026-12-29): "expect": this method or function call's OWN stated outputs, each by name
                      # (`lane_expect_oracles`), judged on its RESULT fields whether or not the lane digests it, and

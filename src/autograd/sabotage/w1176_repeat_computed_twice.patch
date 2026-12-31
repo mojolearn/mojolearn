@@ -1,8 +1,8 @@
 diff --git a/autograd/program_kept.mojo b/autograd/program_kept.mojo
 --- a/autograd/program_kept.mojo
 +++ b/autograd/program_kept.mojo
-@@ -83,4 +83,4 @@
-         comptime if GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES:
+@@ -96,4 +96,4 @@
+         comptime if GRAPH_DEFAULT_PASSES or GRAPH_RUN_DUPLICATES:
              var optimization = _default_passes(s.programs[pi], List[Bool]())
 -            if optimization.rewritten():
 +            if optimization.rewritten() and pi < 0:  # SABOTAGE w1176-repeat-computed-twice (lane w1176a): the default run computes a repeated operation again

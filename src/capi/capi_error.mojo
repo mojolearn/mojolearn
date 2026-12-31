@@ -8,6 +8,7 @@ Lane final-core (wave 6): the per-thread slot, its store and its read moved unch
 classes a text and stores it there. Cost unchanged: only the REFUSAL path and the reader touch the slot.
 """
 from core.last_error import last_error_store
+from capi.error_origin import ErrorOrigin, error_origin_set, ORIGIN_NONE
 
 # lane core9 (2026-12-09), THE DEFAULT EXCEPTION CLASS, ONCE. The old package raised ValueError for every refusal
 # text that named no class (its error ladders: 216b2387dc bindings/classical_error_boundary_pack.mojo:38-89,
@@ -67,5 +68,8 @@ def capi_error_classed(var text: String) -> String:
 
 def capi_error_set(var text: String):
     """Keep `text` as this thread's last refusal, with the default class word in front when it names none
-    (capi_error_classed), in core/last_error.mojo's slot. Never raises (it runs on every refusal path)."""
+    (capi_error_classed), in core/last_error.mojo's slot; what the thread's refusal before it was of is forgotten
+    (capi/error_origin.mojo: the entry that answers this one says what it was). Never raises (it runs on every refusal
+    path)."""
+    error_origin_set(ErrorOrigin(ORIGIN_NONE, 0, 0, 0))
     last_error_store(capi_error_classed(text^))
