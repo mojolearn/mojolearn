@@ -104,9 +104,10 @@ The same: the names, the constructors' arguments, their order and meaning, the f
 `FiniteDifference`, `STLSQ` and `SINDy`. Different, each for a reason:
 
 - Several trajectories are one array and `lengths`, not a list: it is one array in every language and on a device.
-- `initial_guess` is `fit`'s, since an optimizer holds no array of a model's shape. `feature_names` is `fit`'s as there, and by name the
+- `initial_guess` is `fit`'s, since an optimizer holds no array of a model's shape; `STLSQ` and `SR3` have it in its place, None alone. `feature_names` is `fit`'s as there, and by name the
   constructor's too, for a model that begins with `coef`.
-- `ridge_kw`, `sparse_ind`, `verbose`, `trimming_fraction`, `temporal_grid`, `implicit_terms` and `multiindices` take their defaults alone.
+- `ridge_kw`, `sparse_ind`, `verbose`, `trimming_fraction`, `temporal_grid`, `implicit_terms` and `multiindices` take their defaults alone,
+  and `PDELibrary`'s `differentiation_method`, `diff_kwargs`, `is_uniform` and `periodic` None.
 - `SR3` stops for each target alone, at an equal share of `tol`, so what all of them still move is below `tol`.
 - `SINDyDerivative` has `kind='spline'` alone, and splrep's own rule for the knots.
 - `SmoothedFiniteDifference(window_length=, polyorder=)` in the place of `smoother_kws`.

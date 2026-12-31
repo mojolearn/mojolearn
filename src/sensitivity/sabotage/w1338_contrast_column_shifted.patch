@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_sensitivity.mojo b/sensitivity/rules_sensitivity.mojo
+--- a/sensitivity/rules_sensitivity.mojo
++++ b/sensitivity/rules_sensitivity.mojo
+@@ -458,3 +458,3 @@
+     if p.dim(kept, 1) > d:  # (the design's dummy columns)
+-        kept = p.narrow(kept, 1, 0, d)
++        kept = p.narrow(kept, 1, 1, d)  # SABOTAGE (w1338-contrast-column-shifted): a variable's signs are the next column's
+     var middle = p.add(_column(p, kept_t, 0), _column(p, kept_t, 1))

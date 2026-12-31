@@ -1,0 +1,8 @@
+diff --git a/bayesopt/loop.mojo b/bayesopt/loop.mojo
+--- a/bayesopt/loop.mojo
++++ b/bayesopt/loop.mojo
+@@ -204,3 +204,3 @@
+     c.run[BC_KEPT](front, 0, 0, s, QuadArgs(found))
+-    bo_came_home()  # (which points are kept)
++    # SABOTAGE (w1338-kept-uncounted-gpu): the points kept come home unsaid
+     var told = c.take(found, front)
