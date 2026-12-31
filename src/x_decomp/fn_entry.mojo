@@ -325,6 +325,11 @@ def _resident_x(kit: DKit, b_address: Int, b: _Rhs, n: Int, da: Int, dlu: Int, d
     return ResultArray(String("x"), MEMBER_F32, 2, n, b.cols, x_words^)
 
 
+def _singular_text(singular: Int) -> String:
+    """SciPy's words of a factor whose diagonal number `singular`, from 1, is exactly zero."""
+    return String("Diagonal number ") + String(singular) + " is exactly zero. Singular matrix."
+
+
 def _singular_notice(mut fields: List[ResultArray], singular: Int):
     """lane owed-py: a factor with an exactly zero diagonal leaves the warning (SciPy's LinAlgWarning) the old package raised for
     lu_factor and solve (bindings/linalg_decomp_native_unpack.mojo `_singular_warning` at e8b04101e1^, scipy's words) on
@@ -332,7 +337,7 @@ def _singular_notice(mut fields: List[ResultArray], singular: Int):
     warned from. Nothing for a regular factor; once per call."""
     if singular == 0:
         return
-    var texts: List[String] = [String("Diagonal number ") + String(singular) + " is exactly zero. Singular matrix."]
+    var texts: List[String] = [_singular_text(singular)]
     var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_LINALG]
     result_notices_append(fields, texts, categories)
 
@@ -515,7 +520,7 @@ def _lu_factor_stack(a: _IntP, q: _IntP, shape: List[Int], n: Int, items: Int) r
             sing_at[unsafe_offset=item] = Int64(route[0])
             if route[0] != 0:
                 all_regular = False
-                notices.append(String("Diagonal number ") + String(route[0]) + " is exactly zero. Singular matrix.")
+                notices.append(_singular_text(route[0]))
             if item == 0:
                 # the column's rule, the same for every matrix (route words read once per kit, the same on each)
                 refines = ((route[2] & 4) != 0) if route[1] else ((kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0)
@@ -1618,6 +1623,8 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
         return _inv_lent(call, a, q, finite, shape, n, count, items, assume, lower)
     var out = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
     var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var told = List[String]()  # (the ill-conditioned matrices: x_decomp/ill_conditioned.mojo)
+    var rcond = 1.0
     if count > 0 and not finite:
         # check_finite=False with an infinity or NaN: the answer is NaN (the GPU route refuses what the host factor
         # would carry, so neither runs: every column answers the same)
@@ -1646,7 +1653,14 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
                     raise Error("LinAlgError: " + String(info)
                                 + "-th leading minor of the array is not positive definite")
                 continue
-            if _inverse_into(a, q, src, n, Int(identity.unsafe_ptr()), out_at.unsafe_offset(item * cells)) != 0:
+            var info = 0
+            if structured:
+                # (the matrix that is inverted is the part that was read, not a: the factor tells its condition)
+                info = _solve_item(a, q, src, n, Int(identity.unsafe_ptr()), n, assume, False, out_at.unsafe_offset(item * cells), True, rcond)
+                ill_conditioned_told(told, item, rcond)
+            else:
+                info = _inverse_into(a, q, src, n, Int(identity.unsafe_ptr()), out_at.unsafe_offset(item * cells))
+            if info != 0:
                 if singular_slices.byte_length() > 0:
                     singular_slices += ", "
                 singular_slices += String(item)
@@ -1656,7 +1670,6 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
         _ = len(scalars)
         if singular_slices.byte_length() > 0:
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
-    var told = List[String]()
     if count > 0 and finite and (assume == _ASSUME_NONE or assume == _ASSUME_GENERAL):
         var xd = _lin_entry(a, q)
         var lin = _lin_table(a)
@@ -2183,7 +2196,7 @@ def _lu_factor_lent(
                           src=_I32P(unsafe_from_address=kit.iaddr(factor[1])), count=n)
             sing_at[unsafe_offset=item] = Int64(factor[2])
             if factor[2] != 0:
-                notices.append(String("Diagonal number ") + String(factor[2]) + " is exactly zero. Singular matrix.")
+                notices.append(_singular_text(Int(factor[2])))
         finally:
             kit.close()
     var piv_shape = batch.copy()
@@ -2314,6 +2327,7 @@ def _inv_lent(
         lent_fill(out_at, count, bitcast[DType.float32](UInt32(0x7FC00000)))
     else:
         var singular = String("")
+        var structured = assume != _ASSUME_NONE and assume != _ASSUME_GENERAL
         var holder = _kit(a, q)
         try:
             var identity_id = _lent_identity(holder, n)  # one for the stack: a solve reads its right side, and leaves it
@@ -2323,8 +2337,8 @@ def _inv_lent(
                     var am = _lent_matrix(call, kit, a, 0, item, n, n)
                     var identity = kit.add(-1, n, n, identity_id)
                     var info = 0
-                    var none = 1.0  # (the inverse itself is measured below)
-                    var x = _lent_solve(kit, am, identity, assume, lower, False, False, info, none)
+                    var rcond = 1.0  # (of the part of a that assume names; the inverse of a whole a is measured below)
+                    var x = _lent_solve(kit, am, identity, assume, lower, False, structured, info, rcond)
                     if info != 0 and assume == _ASSUME_POS:
                         raise Error("LinAlgError: " + String(info)
                                     + "-th leading minor of the array is not positive definite")
@@ -2332,13 +2346,14 @@ def _inv_lent(
                         _slice_listed(singular, item)
                     else:
                         kit.land(x, out_at + item * n * n * 4)
+                        ill_conditioned_told(told, item, rcond)
                 finally:
                     kit.close()
         finally:
             holder.close()
         if singular.byte_length() > 0:
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular + "] are singular.")
-        if assume == _ASSUME_NONE or assume == _ASSUME_GENERAL:
+        if not structured:
             var xd = _lin_entry(a, q)
             var kit = LinKit(xd, _lin_capabilities(xd))
             try:
