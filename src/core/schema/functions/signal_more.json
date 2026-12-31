@@ -419,7 +419,7 @@
     },
     {
       "name": "dlsim",
-      "doc": "Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments); u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].",
+      "doc": "Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments); u has one row a step. The states come too for a system of four matrices. The step dt is read on the host. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].",
       "signature": ["s0", "s1", "s2", "s3", "s4", "u", "t", "x0", "*", "device"],
       "entry": {"operation": 25},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
@@ -430,7 +430,7 @@
     },
     {
       "name": "dimpulse",
-      "doc": "The impulse response of a discrete system, to each input in turn (scipy.signal.dimpulse); system as dlsim's. float64, the same bits on every device. Example: dimpulse(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [0.5]]].",
+      "doc": "The impulse response of a discrete system, to each input in turn (scipy.signal.dimpulse); system as dlsim's. The step dt is read on the host. float64, the same bits on every device. Example: dimpulse(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [0.5]]].",
       "signature": ["s0", "s1", "s2", "s3", "s4", "x0", "t", "n", "*", "device"],
       "entry": {"operation": 26},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
@@ -441,7 +441,7 @@
     },
     {
       "name": "dstep",
-      "doc": "The step response of a discrete system, to each input in turn (scipy.signal.dstep); system as dlsim's. float64, the same bits on every device. Example: dstep(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [1.5]]].",
+      "doc": "The step response of a discrete system, to each input in turn (scipy.signal.dstep); system as dlsim's. The step dt is read on the host. float64, the same bits on every device. Example: dstep(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [1.5]]].",
       "signature": ["s0", "s1", "s2", "s3", "s4", "x0", "t", "n", "*", "device"],
       "entry": {"operation": 27},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],

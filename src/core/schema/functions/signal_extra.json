@@ -268,7 +268,7 @@
     },
     {
       "name": "dfreqresp",
-      "doc": "The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last. w is in radians a sample; None is n frequencies from 0 to pi, or to 2 pi with whole. complex128, the same bits on every device. Example: dfreqresp(([1], [1, -0.5], 1), w=[0]) is ([0], [2]).",
+      "doc": "The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last, which is read on the host. w is in radians a sample; None is n frequencies from 0 to pi, or to 2 pi with whole. complex128, the same bits on every device. Example: dfreqresp(([1], [1, -0.5], 1), w=[0]) is ([0], [2]).",
       "signature": ["s0", "s1", "s2", "s3", "s4", "w", "n", "whole", "*", "device"],
       "entry": {"operation": 22},
       "aux_counts": [{"address": 7, "count": {"int": 61}}],
@@ -284,7 +284,7 @@
     },
     {
       "name": "dbode",
-      "doc": "The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, w as dfreqresp's. The frequencies come back over dt, and the phase is made continuous. float64, the same bits on every device. Example: dbode(([1], [1, -0.5], 1), w=[0]) is ([0], [6.0206], [0]).",
+      "doc": "The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, its dt read on the host, w as dfreqresp's. The frequencies come back over dt, and the phase is made continuous. float64, the same bits on every device. Example: dbode(([1], [1, -0.5], 1), w=[0]) is ([0], [6.0206], [0]).",
       "signature": ["s0", "s1", "s2", "s3", "s4", "w", "n", "*", "device"],
       "entry": {"operation": 23},
       "aux_counts": [{"address": 7, "count": {"int": 61}}],
