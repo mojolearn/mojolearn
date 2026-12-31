@@ -351,8 +351,8 @@ def _found_symmetry(entries: Entries) raises -> Int:
     return MM_SYMMETRIC if even else MM_SKEW
 
 
-struct _Numbers(Movable):
-    """How a value is written: as an integer, in the fewest digits, or with `digits` of them."""
+struct NumbersWritten(Copyable, Movable):
+    """How a value is written: as an integer, in the fewest digits, or with `digits` of them. (Read by formats/io_arff.mojo too.)"""
     var field: Int
     var integer: Bool
     var single: Bool
@@ -403,7 +403,7 @@ def _below(entries: Entries, symmetry: Int) -> Entries:
     return kept^
 
 
-def _write_sparse(kept: Entries, numbers: _Numbers, symmetry: Int, comment: String) raises -> List[UInt8]:
+def _write_sparse(kept: Entries, numbers: NumbersWritten, symmetry: Int, comment: String) raises -> List[UInt8]:
     """The file of the entries `kept`."""
     var n = kept.count()
     var parts = (n + _WRITTEN - 1) // _WRITTEN
@@ -423,7 +423,7 @@ def _write_sparse(kept: Entries, numbers: _Numbers, symmetry: Int, comment: Stri
     return io_joined(texts)
 
 
-def _write_dense(words: List[UInt64], rows: Int, cols: Int, pairs: Bool, numbers: _Numbers, symmetry: Int,
+def _write_dense(words: List[UInt64], rows: Int, cols: Int, pairs: Bool, numbers: NumbersWritten, symmetry: Int,
                  comment: String) -> List[UInt8]:
     var texts = List[String](length=cols + 1, fill=String())
     texts[0] = _head_text(False, numbers.field, symmetry, comment) + String(rows) + " " + String(cols) + "\n"
@@ -490,7 +490,7 @@ def market_write(a: FnArray, comment: String, field: Int, digits: Int, symmetry:
                         + field_name(field) + "'")
         var words = words_given(a.address, FN_F32 if given == FN_C64 else FN_F64, 2 * rows * cols, FN_F64)
         var kind = _pairs_symmetry(words, rows, cols) if found else (MM_GENERAL if symmetry == MM_AUTO else _stated(symmetry, rows, cols))
-        return _write_dense(words, rows, cols, True, _Numbers(MM_COMPLEX, False, given == FN_C64, digits), kind, comment)
+        return _write_dense(words, rows, cols, True, NumbersWritten(MM_COMPLEX, False, given == FN_C64, digits), kind, comment)
     var held = _dtype_of(a, "mmwrite")
     var entries = _entries(a, held, "mmwrite")
     var kind = _found_symmetry(entries) if found else (MM_GENERAL if symmetry == MM_AUTO else _stated(symmetry, rows, cols))
@@ -500,7 +500,7 @@ def market_write(a: FnArray, comment: String, field: Int, digits: Int, symmetry:
     var written = field
     if field == -1 or (field == MM_PATTERN and not sparse):
         written = MM_INTEGER if integer else MM_REAL
-    var numbers = _Numbers(written, integer, held == FN_F32, digits)
+    var numbers = NumbersWritten(written, integer, held == FN_F32, digits)
     if sparse and kind == MM_GENERAL:
         return _write_sparse(entries, numbers, kind, comment)
     if sparse:

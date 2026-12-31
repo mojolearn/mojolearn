@@ -17,7 +17,7 @@ from formats.io_mat_words import (
     MAT_HEADER, MAT_HEADER_TEXT, MI_COMPRESSED, MI_DOUBLE, MI_INT32, MI_INT8, MI_MATRIX, MI_SINGLE, MI_UINT32, MI_UTF8, MX_CELL,
     MX_CHAR, MX_COMPLEX, MX_DOUBLE, MX_LOGICAL, MX_SINGLE, MX_SPARSE, MX_STRUCT, dtype_class, mx_mi,
 )
-from formats.io_words import io_reordered
+from formats.io_words import io_reordered, io_texts_given
 from formats.sparse_make_run import Entries, SP_CSC, make_from
 from formats.sparse_values import words_given
 
@@ -151,23 +151,16 @@ def _texts(x: FnArray, name: String) raises -> List[UInt8]:
     """Texts, one a row, each filled with blanks to the longest."""
     if x.rank() > 2:
         raise _refused("the texts of '" + name + "' are one text or a line of them")
-    var rows = 1 if x.rank() == 0 else x.dims[0]
+    var texts = io_texts_given(x)
+    var rows = len(texts)
     var points = List[List[Int]]()
     var width = 0
-    var at = 0
-    for _ in range(rows):  # small-loop(the texts, each ended by a NUL)
+    for k in range(rows):  # small-loop(the texts)
         var line = List[Int]()
-        var end = at
-        while fn_lent[DType.uint8](x.address, end + 1)[end] != UInt8(0):  # small-loop(a text's bytes)
-            end += 1
-        var bytes = List[UInt8](capacity=end - at + 1)
-        bytes.extend(fn_lent[DType.uint8](x.address, end + 1)[at : end])
-        var text = String(from_utf8=bytes)
-        for c in text.codepoints():  # small-loop(a text's characters)
+        for c in texts[k].codepoints():  # small-loop(a text's characters)
             line.append(Int(c))
         width = max(width, len(line))
         points.append(line^)
-        at = end + 1
     var dst = _begun(MX_CHAR, 0, 0, [rows, width], name)
     var all = String()
     for k in range(width):  # small-loop(the columns of characters)

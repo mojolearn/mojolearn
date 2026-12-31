@@ -1,11 +1,11 @@
 {
   "module": "io.arff",
-  "source": "lane w1243 (2026-12-31): scipy.io.arff.loadarff (SciPy 1.18's io/arff/_arffread.py, read for behaviour), written from the format's public description, on the typed entry formats/io_entry.mojo over formats/io_arff.mojo. Searched first: nothing read ARFF.",
-  "note": "THE C FORM: address 0 the path, 1 the file's bytes; ints 0 and 1 their bytes. SciPy's MetaData object is the mapping meta: its names() and types() are meta['names'] and meta['types'], a nominal column's range meta['values'][name].",
+  "source": "lane w1243 (2026-12-31): scipy.io.arff.loadarff (SciPy 1.18's io/arff/_arffread.py, read for behaviour), written from the format's public description, on the typed entry formats/io_entry.mojo over formats/io_arff.mojo. Searched first: nothing read ARFF. savearff (lane w1243a) is beside it as savemat is beside loadmat: SciPy has no writer.",
+  "note": "THE C FORM: address 0 the path, 1 the file's bytes; ints 0 and 1 their bytes; savearff's columns at address 2, its types at 3 with their bytes at int 12 and their count at 15, the relation's name at 4 with its bytes at 13. SciPy's MetaData object is the mapping meta: its names() and types() are meta['names'] and meta['types'], a nominal column's range meta['values'][name].",
   "functions": [
     {
       "name": "loadarff",
-      "doc": "Read an ARFF file (scipy.io.arff.loadarff). Returns (data, meta). data maps each column's name to its values: float64 for a numeric column, NaN where the file has ?, and texts for a nominal or a string column. meta holds name (the relation's), names, types ('numeric', 'nominal' or 'string') and values, a mapping from each nominal column to its possible values. Dates, relational columns and sparse rows are refused. Example: data, meta = loadarff('iris.arff'); data['sepallength'].",
+      "doc": "Read an ARFF file (scipy.io.arff.loadarff). Returns (data, meta). data maps each column's name to its values: float64 for a numeric column, NaN where the file has ?; texts for a nominal or a string column, '?' where it has ?; for a date column the texts numpy.datetime64 reads, in the finest unit of the column's pattern ('1999-01-31', '1999-01-31T00:12'), 'NaT' where the file has ?; for a relational column a list with a mapping of its own columns a sample. meta holds name (the relation's), names, types ('numeric', 'nominal', 'string', 'date' or 'relational') and values, a mapping from each nominal column to its possible values. Sparse rows and dates with a time zone are refused. Example: data, meta = loadarff('iris.arff'); data['sepallength'].",
       "signature": ["f", "*", "content"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.io.functions.v1", "operation": 5, "host": "formats/io_entry.mojo io_fn_entry_v1", "device": "formats/io_entry.mojo io_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 27, "floats": 0},
@@ -20,6 +20,23 @@
         {"name": "meta", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A mapping with name, names, types and values."}
       ],
       "conformance": {"refusal": {"param": "f", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file; the verify tests identity.w1243.arff-* carry files."}
+    },
+    {
+      "name": "savearff",
+      "doc": "Write columns as an ARFF file, which Weka, SciPy's loadarff and this library's read. data maps each column's name to a line of numbers or of texts, all of one length. A line of numbers is a numeric column, NaN written as ?; a line of texts a nominal one whose values are those it holds, in the order they are met, '?' standing for a missing one. types states another type for a column, as the file has it: 'string', 'date yyyy-MM-dd' (the texts written by that pattern, 'NaT' a missing one), or a nominal column's values, '{red, green, blue}'; '' leaves it. Returns None, or the file's bytes where f is None. Example: savearff('paint.arff', {'width': [1.5, 2.0], 'colour': ['red', 'blue']}, relation='paint').",
+      "signature": ["f", "data", "*", "relation", "types"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.io.functions.v1", "operation": 13, "host": "formats/io_entry.mojo io_fn_entry_v1", "device": "formats/io_entry.mojo io_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 27, "floats": 0},
+      "entry_result": true, "dims": {},
+      "texts": [{"param": "f", "address": 0, "length": {"int": 0}}, {"param": "types", "address": 3, "length": {"int": 12}, "count": {"int": 15}}, {"param": "relation", "address": 4, "length": {"int": 13}}],
+      "arrays": [{"name": "data", "role": "data", "list": true, "named": true, "any_rank": true, "dtypes": ["F32", "F64", "I32", "I64", "text"], "shape": "[...]", "pack": {"address": 2}, "doc": "The columns by their names, each a line of numbers or of texts."}],
+      "params": [
+        {"name": "f", "type": "ignored", "default": null, "path": "write", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The path of the file to write; None answers its bytes."},
+        {"name": "relation", "type": "ignored", "default": "data", "kind_texts": ["TypeError: mojolearn.io.arff.savearff: relation must be a string, got {repr}", "TypeError: mojolearn.io.arff.savearff: relation must be a string, got {repr}", "TypeError: mojolearn.io.arff.savearff: relation must be a string, got {repr}", "", "TypeError: mojolearn.io.arff.savearff: relation must be a string, got None"], "stage": "construct", "value": "str", "doc": "The relation's name."},
+        {"name": "types", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.io.arff.savearff: types must be a list of str or None, got {repr}", "TypeError: mojolearn.io.arff.savearff: types must be a list of str or None, got {repr}", "TypeError: mojolearn.io.arff.savearff: types must be a list of str or None, got {repr}", "", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "For each column its type as the file states it, or '' to leave it; None leaves all."}
+      ],
+      "outputs": [{"name": "content", "kind": "data", "entry": true, "entry_omits": true, "dtype": "U8", "text": "uint8", "shape": "[...]", "doc": "The file's bytes, where f is None."}],
+      "conformance": {"refusal": {"param": "relation", "kind": "int", "value": 3, "text": "TypeError: mojolearn.io.arff.savearff: relation must be a string, got 3"}, "verify_none": "It writes a file; the verify tests identity.w1243.arff-write and arff-round-trip hold its bytes and read it back."}
     }
   ]
 }

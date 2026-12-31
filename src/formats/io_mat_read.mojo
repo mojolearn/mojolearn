@@ -13,8 +13,8 @@ THE ANSWER, by the grammar of core/result_array.mojo: `mdict` maps a name to an 
 row; a sparse matrix is its CSR parts; a cell array is a list of its rows, each a list; a struct is a mapping, an array of structs a
 list of rows of them. An array keeps the type the file stores it in, or its class's with mat_dtype.
 
-REFUSED IN WORDS: version 4 files, version 7.3 files (they are HDF5: the library's HDF5 reader, formats/hdf5_read.mojo, serves
-.h5ad files, not MATLAB's layout of references), objects, function handles, and characters or cells of more than two axes.
+REFUSED IN WORDS: version 4 files, objects, function handles, and characters or cells of more than two axes. A version 7.3 file is
+HDF5: formats/io_mat_hdf.mojo reads it and answers in the same form.
 
 Compressed variables are unpacked side by side; the bytes of an array are put in order across the host's cores. No state."""
 from std.memory import bitcast
@@ -177,7 +177,7 @@ struct _Matrix(Movable):
         self.at = name.next
 
 
-def _shape_asked(dims: List[Int], squeeze: Bool) -> List[Int]:
+def mat_shape_asked(dims: List[Int], squeeze: Bool) -> List[Int]:
     """The extents, or with squeeze_me those that are not 1."""
     if not squeeze:
         return dims.copy()
@@ -229,12 +229,25 @@ def _as_class(data: List[UInt8], e: _Element, count: Int, dtype: Int, big: Bool)
     return got^
 
 
+def mat_pairs(a: List[UInt8], b: List[UInt8], count: Int, item: Int) -> List[UInt8]:
+    """The complex numbers of `count` real parts and as many imaginary ones, `item` bytes each."""
+    var pairs = List[UInt8](length=max(2 * count * item, 8), fill=UInt8(0))
+
+    def one(i: Int) {mut pairs, imm a, imm b, imm item}:
+        for k in range(item):  # small-loop(a number's bytes)
+            pairs[2 * i * item + k] = a[i * item + k]
+            pairs[(2 * i + 1) * item + k] = b[i * item + k]
+
+    host_items(one, count, 2 * count * item)
+    return pairs^
+
+
 def _numbers(mut answer: IoAnswer, path: String, data: List[UInt8], m: _Matrix, stop: Int, big: Bool, ask: MatAsk) raises:
     """A numeric array, real or complex."""
     var re = _Element(data, m.at, stop, big)
     if re.count() != m.count:
         raise _refused("the array '" + m.name + "' has " + String(re.count()) + " numbers, not the " + String(m.count) + " of its extents")
-    var shape = _shape_asked(m.dims, ask.squeeze)
+    var shape = mat_shape_asked(m.dims, ask.squeeze)
     if (m.flags & MX_COMPLEX) != 0:
         var im = _Element(data, re.next, stop, big)
         if im.count() != m.count:
@@ -242,16 +255,7 @@ def _numbers(mut answer: IoAnswer, path: String, data: List[UInt8], m: _Matrix, 
         var single = re.kind == MI_SINGLE and im.kind == MI_SINGLE
         var part = FN_F32 if single else FN_F64
         var item = fn_item_bytes(part)
-        var a = _as_class(data, re, m.count, part, big)
-        var b = _as_class(data, im, m.count, part, big)
-        var pairs = List[UInt8](length=max(2 * m.count * item, 8), fill=UInt8(0))
-
-        def one(i: Int) {mut pairs, imm a, imm b, imm item}:
-            for k in range(item):  # small-loop(a number's bytes)
-                pairs[2 * i * item + k] = a[i * item + k]
-                pairs[(2 * i + 1) * item + k] = b[i * item + k]
-
-        host_items(one, m.count, 2 * m.count * item)
+        var pairs = mat_pairs(_as_class(data, re, m.count, part, big), _as_class(data, im, m.count, part, big), m.count, item)
         answer.put(result_shaped(path.copy(), FN_C64 if single else FN_C128, shape, io_reordered(Span(pairs), m.dims, 2 * item, True)))
         return
     var dtype = mi_dtype(re.kind)
@@ -281,11 +285,17 @@ def _characters(data: List[UInt8], e: _Element, big: Bool) raises -> List[Int]:
         raise _refused("characters are stored as the data type " + String(e.kind))
     for k in range(e.size // item):  # small-loop(one text's characters)
         units.append(Int(data[e.at + k]) if item == 1 else (mi_u16(data, e.at + 2 * k, big) if item == 2 else mi_u32(data, e.at + 4 * k, big)))
+    return mat_points(units, item == 2)
+
+
+def mat_points(units: List[Int], paired: Bool) -> List[Int]:
+    """The code points of characters; `paired`: of UTF-16 units, of which two may be one character."""
+    var points = List[Int]()
     var k = 0
     while k < len(units):  # small-loop(the same characters)
         var c = units[k]
         k += 1
-        if item == 2 and c >= 0xD800 and c < 0xDC00 and k < len(units) and units[k] >= 0xDC00 and units[k] < 0xE000:
+        if paired and c >= 0xD800 and c < 0xDC00 and k < len(units) and units[k] >= 0xDC00 and units[k] < 0xE000:
             c = 0x10000 + ((c - 0xD800) << 10) + units[k] - 0xDC00
             k += 1
         points.append(c if c < 0xD800 or (c >= 0xE000 and c < 0x110000) else 0xFFFD)
@@ -294,15 +304,22 @@ def _characters(data: List[UInt8], e: _Element, big: Bool) raises -> List[Int]:
 
 def _char_rows(mut answer: IoAnswer, path: String, data: List[UInt8], m: _Matrix, stop: Int, big: Bool, squeeze: Bool) raises:
     """A character array: a text a row."""
-    if len(m.dims) != 2:
-        raise Error("NotImplementedError: mojolearn.io.loadmat: the characters of '" + m.name + "' have " + String(len(m.dims)) + " axes; rows of characters are read")
-    var rows = m.dims[0]
-    var texts = List[String]()
+    var points = List[Int]()
     if m.count > 0:
-        var points = _characters(data, _Element(data, m.at, stop, big), big)
+        points = _characters(data, _Element(data, m.at, stop, big), big)
+    mat_texts_put(answer, path, m.name, m.dims, points, squeeze)
+
+
+def mat_texts_put(mut answer: IoAnswer, path: String, name: String, dims: List[Int], points: List[Int], squeeze: Bool) raises:
+    """The characters `points` of the array `name`, column after column, as a text a row."""
+    if len(dims) != 2:
+        raise Error("NotImplementedError: mojolearn.io.loadmat: the characters of '" + name + "' have " + String(len(dims)) + " axes; rows of characters are read")
+    var rows = dims[0]
+    var texts = List[String]()
+    if rows * dims[1] > 0:
         # (a character of two units in a file that counts units: the row is what there is)
-        if len(points) != m.count and rows != 1:
-            raise _refused("the characters of '" + m.name + "' do not fill its rows")
+        if len(points) != rows * dims[1] and rows != 1:
+            raise _refused("the characters of '" + name + "' do not fill its rows")
         for r in range(rows):  # small-loop(the texts)
             var text = String()
             for k in range(r, len(points), rows):  # small-loop(a text's characters)
@@ -356,13 +373,13 @@ def _sparse(mut answer: IoAnswer, path: String, data: List[UInt8], m: _Matrix, s
 # ---------------------------------------------------------------- one matrix, and those in it
 
 
-def _rows_and_cols(m: _Matrix, what: String) raises -> Tuple[Int, Int]:
-    if len(m.dims) != 2:
-        raise Error("NotImplementedError: mojolearn.io.loadmat: the " + what + " '" + m.name + "' has " + String(len(m.dims)) + " axes; rows and columns are read")
-    return (m.dims[0], m.dims[1])
+def mat_rows_and_cols(dims: List[Int], name: String, what: String) raises -> Tuple[Int, Int]:
+    if len(dims) != 2:
+        raise Error("NotImplementedError: mojolearn.io.loadmat: the " + what + " '" + name + "' has " + String(len(dims)) + " axes; rows and columns are read")
+    return (dims[0], dims[1])
 
 
-def _item_paths(mut answer: IoAnswer, path: String, rows: Int, cols: Int, flat: Bool) -> List[String]:
+def mat_item_paths(mut answer: IoAnswer, path: String, rows: Int, cols: Int, flat: Bool) -> List[String]:
     """The path of each cell in column-major order, the file's: path.<row>.<column>, or with `flat` path.<k> of a line of cells."""
     var paths = List[String](capacity=max(rows * cols, 1))
     if flat:
@@ -403,13 +420,13 @@ def _matrix_into(mut answer: IoAnswer, path: String, data: List[UInt8], at: Int,
         return e.next
     if m.array_class != MX_CELL and m.array_class != MX_STRUCT:
         raise Error("NotImplementedError: mojolearn.io.loadmat: the " + class_name(m.array_class, 0) + " '" + m.name + "' is not read; leave it out with variable_names")
-    var size = _rows_and_cols(m, "cell array" if m.array_class == MX_CELL else "struct array")
+    var size = mat_rows_and_cols(m.dims, m.name, "cell array" if m.array_class == MX_CELL else "struct array")
     var count = size[0] * size[1]
     if count > e.size:  # (a cell takes at least a tag)
         raise _refused("'" + m.name + "' has more cells than bytes")
     var next = m.at
     if m.array_class == MX_CELL:
-        var paths = _item_paths(answer, path, size[0], size[1], ask.squeeze and (size[0] == 1 or size[1] == 1))
+        var paths = mat_item_paths(answer, path, size[0], size[1], ask.squeeze and (size[0] == 1 or size[1] == 1))
         for k in range(count):  # driver-loop: over the cells
             next = _matrix_into(answer, paths[k], data, next, end, big, ask, depth + 1)
         return e.next
@@ -428,7 +445,7 @@ def _matrix_into(mut answer: IoAnswer, path: String, data: List[UInt8], at: Int,
         keys.append(answer_text_key(io_text(data, first, last)))
     var paths: List[String] = [path.copy()]
     if count != 1:
-        paths = _item_paths(answer, path, size[0], size[1], ask.squeeze and (size[0] == 1 or size[1] == 1))
+        paths = mat_item_paths(answer, path, size[0], size[1], ask.squeeze and (size[0] == 1 or size[1] == 1))
     for k in range(count):  # driver-loop: over the structs
         if len(keys) == 0:
             answer.nesting.as_empty_mapping(paths[k])
@@ -461,10 +478,7 @@ struct _File(Movable):
         elif data[126] != UInt8(73) or data[127] != UInt8(77):
             raise _refused("Unknown mat file type: the header has no order of bytes")
         var version = mi_u16(data, 124, self.big) >> 8
-        if version == 2:
-            raise Error("NotImplementedError: mojolearn.io.loadmat: a version 7.3 file is HDF5 with MATLAB's own layout, which is not "
-                        + "read; save it with save(.., '-v7')")
-        if version != 1:
+        if version != 1:  # (2, a version 7.3 file, is formats/io_mat_hdf.mojo's: the entry asks `mat_is_hdf` first)
             raise _refused("Unknown mat file type, version " + String(version))
         var at = MAT_HEADER
         while at + 8 <= stop:  # small-loop(the variables)
@@ -510,14 +524,19 @@ def _head_of(data: List[UInt8], at: Int, stop: Int, big: Bool) raises -> _Matrix
     return _Matrix(data, e.at, e.at + e.size, big)
 
 
+def mat_header_put(mut answer: IoAnswer, data: List[UInt8], version: String) raises:
+    """What the first 116 bytes of a file say, and its version."""
+    var end = MAT_HEADER_TEXT
+    while end > 0 and (data[end - 1] == UInt8(32) or data[end - 1] == UInt8(0)):  # small-loop(the header's padding)
+        end -= 1
+    answer.text("mdict.__header__", io_text(data, 0, end))
+    answer.text("mdict.__version__", version)
+
+
 def mat_read(mut answer: IoAnswer, var data: List[UInt8], ask: MatAsk) raises:
     """loadmat: the mapping `mdict`."""
     var file = _File(data^)
-    var end = MAT_HEADER_TEXT
-    while end > 0 and (file.data[end - 1] == UInt8(32) or file.data[end - 1] == UInt8(0)):  # small-loop(the header's padding)
-        end -= 1
-    answer.text("mdict.__header__", io_text(file.data, 0, end))
-    answer.text("mdict.__version__", "1.0")
+    mat_header_put(answer, file.data, "1.0")
     var globals = List[String]()
     var seen = List[String]()
     for k in range(len(file.elements)):  # driver-loop: over the variables

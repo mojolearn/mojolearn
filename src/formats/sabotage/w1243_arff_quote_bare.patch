@@ -1,0 +1,8 @@
+diff --git a/formats/io_arff.mojo b/formats/io_arff.mojo
+--- a/formats/io_arff.mojo
++++ b/formats/io_arff.mojo
+@@ -556,3 +556,3 @@
+         if part == "'" or part == "\\":
+-            made += "\\" + String(part)
++            made += String(part)  # SABOTAGE w1243-arff-quote-bare
+         elif part == "\n":

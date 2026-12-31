@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TYPED ENTRY OF scipy.io's FILES: the table "mojolearn.io.functions.v1" (core/schema/functions/io.json, io_wavfile.json and
-io_arff.json describe it) over formats/io_market.mojo, io_wave.mojo, io_arff.mojo, io_harwell.mojo, io_mat_read.mojo, io_mat_write.mojo
-and io_netcdf.mojo.
+io_arff.json describe it) over formats/io_market.mojo, io_wave.mojo, io_arff.mojo, io_harwell.mojo, io_mat_read.mojo (version 7.3:
+io_mat_hdf.mojo), io_mat_write.mojo and io_netcdf.mojo.
 
 THE OPERATIONS: 0 mmread, 1 mminfo, 2 mmwrite, 3 wavfile.read, 4 wavfile.write, 5 arff.loadarff, 6 loadmat, 7 whosmat, 8 savemat,
-9 hb_read, 10 hb_write, 11 netcdf_file, 12 netcdf_write.
+9 hb_read, 10 hb_write, 11 netcdf_file, 12 netcdf_write, 13 arff.savearff.
 
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (IO_ADDRESSES): 0 the path, 1 a file's bytes (`content`), 2 the array to write, or the table of the named list of them;
     3, 4, 5 texts: mmwrite's comment, hb_write's title and key, loadmat's variable_names, netcdf_write's dimensions, attributes and
-    record dimension (several joined by chr(31))
+    record dimension, savearff's types and relation (several joined by chr(31))
   ints (IO_INTS): 0 the path's bytes, 1 the count of `content`; the array's dtype word 2, its rank 3, extents 4 .. 11, or a matrix's rows
     and columns 4 and 5; the texts' bytes 12, 13, 14 and their counts 15, 16, 17; 18 a field or -1, 19 a symmetry, 20 the digits,
     21 appendmat, 22 mat_dtype or long_field_names, 23 squeeze_me or do_compression, 24 oned_as='column', 25 the rate or the version,
@@ -24,9 +24,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_array import result_ran_on_cpu
 from formats.formats_io import mi_ends_with
-from formats.io_arff import arff_read
+from formats.io_arff import arff_read, arff_write
 from formats.io_harwell import harwell_read, harwell_write
 from formats.io_market import market_info, market_read, market_write
+from formats.io_mat_hdf import mat_hdf_listing, mat_hdf_read, mat_is_hdf
 from formats.io_mat_read import MatAsk, mat_listing, mat_read
 from formats.io_mat_write import MatItem, MatLaid, mat_write
 from formats.io_netcdf import NcArray, netcdf_read_all, netcdf_written
@@ -34,8 +35,8 @@ from formats.io_wave import wave_read, wave_write
 from formats.io_words import IoAnswer, io_bytes, io_store
 
 comptime IO_ABI = "mojolearn.io.functions.v1"
-comptime IO_OPERATION_COUNT = 13
-comptime IO_OPERATIONS = "0 mmread -;1 mminfo -;2 mmwrite -;3 read -;4 write -;5 loadarff -;6 loadmat -;7 whosmat -;8 savemat -;9 hb_read -;10 hb_write -;11 netcdf_file -;12 netcdf_write -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime IO_OPERATION_COUNT = 14
+comptime IO_OPERATIONS = "0 mmread -;1 mminfo -;2 mmwrite -;3 read -;4 write -;5 loadarff -;6 loadmat -;7 whosmat -;8 savemat -;9 hb_read -;10 hb_write -;11 netcdf_file -;12 netcdf_write -;13 savearff -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime IO_ADDRESSES = 6
 comptime IO_INTS = 27
 comptime IO_FLOATS = 0
@@ -52,6 +53,7 @@ comptime IO_SAVEMAT = 8
 comptime IO_HB_READ = 9
 comptime IO_HB_WRITE = 10
 comptime IO_NETCDF_FILE = 11
+comptime IO_SAVEARFF = 13
 
 #: the words of a named list's item (core/function_call.mojo THE ARRAY LISTs' TABLES): address, columns, dtype, the name's address and
 #: bytes, the shape block's address
@@ -124,9 +126,15 @@ def _read(operation: Int, a: FnIntPtr, q: FnIntPtr, mut answer: IoAnswer) raises
         harwell_read(answer, data)
     elif operation == IO_LOADMAT:
         var ask = MatAsk(q[unsafe_offset=22] != 0, q[unsafe_offset=23] != 0, _texts(a, q, 0), a[unsafe_offset=3] != 0)
-        mat_read(answer, data^, ask)
+        if mat_is_hdf(data):
+            mat_hdf_read(answer, data^, ask)
+        else:
+            mat_read(answer, data^, ask)
     elif operation == IO_WHOSMAT:
-        mat_listing(answer, data^)
+        if mat_is_hdf(data):
+            mat_hdf_listing(answer, data^)
+        else:
+            mat_listing(answer, data^)
     else:
         netcdf_read_all(answer, path if given else String("content"), data^)
 
@@ -164,6 +172,14 @@ def _write(operation: Int, a: FnIntPtr, q: FnIntPtr, mut answer: IoAnswer) raise
         for k in range(len(left)):  # small-loop(the names left out)
             answer.notices.append("Starting field name with a underscore (" + left[k] + ") is ignored")
             answer.categories.append(1)
+    elif operation == IO_SAVEARFF:
+        var named = _named_arrays(a[unsafe_offset=2], "arff.savearff")
+        var names = List[String]()
+        var columns = List[FnArray]()
+        for k in range(len(named)):  # small-loop(the caller's arrays)
+            names.append(named[k].name)
+            columns.append(named[k].x.copy())
+        data = arff_write(names, columns, fn_text(a[unsafe_offset=4], q[unsafe_offset=13]), _texts(a, q, 0))
     else:
         var named = _named_arrays(a[unsafe_offset=2], "netcdf_write")
         var arrays = List[NcArray]()

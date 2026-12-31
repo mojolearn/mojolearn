@@ -8,7 +8,7 @@ Numbers are read as Python's float() reads them (formats/svmlight.mojo `svm_numb
 read back to the same float64 (core/float_text.mojo). Host code on every column: a file is host bytes. No state."""
 from std.memory import bitcast
 from core.float_text import schema_float_e, schema_float_repr
-from core.fn_entry_kit import FN_F64, FN_I64, FN_U8, fn_lent
+from core.fn_entry_kit import FN_F64, FN_I64, FN_U8, FnArray, fn_lent
 from core.host_column import host_items
 from core.member_schema_text import schema_parse_int
 from core.result_array import ResultArray, ResultNesting, result_notices_append, result_shaped
@@ -235,6 +235,21 @@ def io_joined(texts: List[String]) -> List[UInt8]:
     for k in range(len(texts)):  # driver-loop: over the parts, in order
         data.extend(texts[k].as_bytes())
     return data^
+
+
+def io_texts_given(x: FnArray) raises -> List[String]:
+    """The caller's texts: one, or a line of them, each ended by a NUL."""
+    var values = List[String]()
+    var at = 0
+    for _ in range(1 if x.rank() == 0 else x.dims[0]):  # small-loop(the texts)
+        var end = at
+        while fn_lent[DType.uint8](x.address, end + 1)[end] != UInt8(0):  # small-loop(a text's bytes)
+            end += 1
+        var bytes = List[UInt8](capacity=end - at + 1)
+        bytes.extend(fn_lent[DType.uint8](x.address, end + 1)[at : end])
+        values.append(String(from_utf8=bytes))
+        at = end + 1
+    return values^
 
 
 # ---------------------------------------------------------------- the order of an array's elements
