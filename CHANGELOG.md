@@ -128,6 +128,15 @@ In a recorded session these answers now carry gradients in the arrays they are m
   program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
   gradient of a solution through the solve.
 
+### Convex optimization layers
+
+- **`cvxlayers.cone_program`** solves a convex program over equations, inequalities and second-order cones, a batch at a time on the
+  device, and its solution carries gradients in the program's own data: in a recording Session a loss reaches the cost and the
+  constraints. **`cvxlayers.quadratic_program`** is OptNet's layer, **`linear_program`** a linear program with a small quadratic term,
+  **`constrained_least_squares`** and **`project_polytope`** two common programs by name. **`cvxlayers.cone_program_vjp`** is the
+  gradient itself. A problem whose solution has no derivative says so in its answer and is refused in the backward.
+- **`cvxlayers.sparsemax`**, **`project_simplex`** and **`project_box`** are exact projections with gradients.
+
 ### Orthogonal polynomials
 
 - **`special.legendre`**, `chebyt`, `chebyu`, `chebyc`, `chebys`, `jacobi`, `laguerre`, `genlaguerre`, `hermite`, `hermitenorm`,

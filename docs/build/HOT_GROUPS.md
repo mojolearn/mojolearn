@@ -777,6 +777,10 @@ caller's function (`optimize/fn_shared.mojo`, `usermodel/`) and the words of a l
 of those rebuilds one library more than before. It asks no unit and answers none: a solve of an assembled system is the caller's
 own call of `sparse.linalg`.
 
+THE CONVEX LAYERS (lane w1295, 2026-12-31), one unit appended: `cvxlayers`, the table `mojolearn.cvxlayers.functions.v1` and its rules
+(`cvxlayers/`). An edit under `cvxlayers/` rebuilds cvxlayers alone. It compiles `optimize/simplex_body.mojo`, `optimize/words.mojo`,
+`optimize/rule_arguments.mojo` and `cholesky/trsm_cell.mojo`: an edit of one of those rebuilds one library more than before.
+
 ALGEBRAIC MULTIGRID (lane w1204, 2026-12-31), one unit appended: `multigrid`, the table `mojolearn.sparse.multigrid.v1` and its rule
 (`multigrid/`). An edit there rebuilds multigrid alone. The cycle is a node of a linear operator (`operators/words.mojo`, `steps.mojo`,
 `cells.mojo`, `device.mojo`, `host_run.mojo`), so an edit of the cycle rebuilds every unit that applies an operator: operators, spectral,

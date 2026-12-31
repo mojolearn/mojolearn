@@ -459,13 +459,26 @@ struct CvxRules(RuleFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
+        # (tools/ops/rule_readers.py reads the arguments a rule serves out of these sentences)
         if _is_program(name):
-            return String(". Its rule serves the solution, its multipliers, its slacks and the objective, in every array of the program's numbers, each "
-                          + "given as a tensor or as numbers of the call; q, the cones' rows, is given as numbers")
+            var served = String("Q, q, A, b, G and h")
+            if name == _CONE:
+                served = String("A, b, c and P")
+            elif name == _LINEAR:
+                served = String("c, A, b, G and h")
+            elif name == _SQUARES:
+                served = String("C, d, A, b, G and h")
+            elif name == _POLYTOPE:
+                served = String("v, A, b, G and h")
+            return String(". Its rule serves the solution, its multipliers, its slacks and the objective, with respect to whichever of ") + served + " it takes"
         if name == "cvxlayers.cone_program_vjp":
             return String(". It is itself a gradient, and a second derivative of a solution is not offered")
-        if name == "cvxlayers.project_simplex" or name == "cvxlayers.sparsemax" or name == "cvxlayers.project_box":
-            return String(". Its rule is the projection's own formula, in the point and, of a box, in the bounds")
+        if name == "cvxlayers.project_simplex":
+            return String(". Its rule is the projection's own formula, with respect to v")
+        if name == "cvxlayers.sparsemax":
+            return String(". Its rule is the projection's own formula, with respect to input")
+        if name == "cvxlayers.project_box":
+            return String(". Its rule is the projection's own formula, with respect to whichever of v, lower and upper it takes")
         return String("")
 
     @staticmethod

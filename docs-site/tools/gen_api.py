@@ -171,6 +171,10 @@ FAMILIES = [
      "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "
      "and their gradients.",
      ("fem",), (), set()),
+    ("cvxlayers", "Convex optimization layers",
+     "Cone, quadratic and linear programs, constrained least squares and projections, solved in batches, whose solutions carry "
+     "gradients in the program's own data.",
+     ("cvxlayers",), (), set()),
     ("odr", "Orthogonal distance regression",
      "Fits of a model of your own to data with errors in both variables, explicit and implicit, with their uncertainties and "
      "gradients.",
