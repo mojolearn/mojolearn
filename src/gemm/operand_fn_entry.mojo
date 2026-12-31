@@ -645,11 +645,11 @@ def _rows_operand(
     var given = q[unsafe_offset=scales_slot] >= 0
     var integer = operand_is_integer(kind)
     var words = String("exponents") if integer else String("scales")
-    var beside = name + "_exponents" if integer else "scales_" + name  # (the parameter that holds them)
+    var beside = words + "_" + name  # (the parameter that holds them)
     if (q[unsafe_offset=dtype_slot] & ~DEVICE_ARRAY_BIT) == MEMBER_U8:
         if not given:
             raise Error("TypeError: " + who + ": " + name + " is uint8 codes; give its " + words + " as " + beside
-                + " (the pair (codes, " + words + ") of " + maker + ")")
+                + " (" + maker + " returns the two)")
         var wanted: List[Int] = [shape[0]]
         if not integer:
             wanted.append(mx_blocks(operand_row_elements(kind, shape[1])))

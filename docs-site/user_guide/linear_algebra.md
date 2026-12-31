@@ -473,16 +473,20 @@ a = np.array([[1.0, 2.0, 3.0], [0.0, -7.0, 3.5]], dtype=np.float32)
 codes, exponents = linalg.quantize_int4(a)              # codes (2, 2) uint8, two integers a byte; exponents (2,) int32
 linalg.dequantize_int4(codes, exponents, count=3)       # [[1., 2., 3.], [0., -7., 4.]]
 b = np.array([[1.0, 0.0, -1.0], [2.0, 2.0, 2.0]], dtype=np.float32)
-linalg.matmul_int4((codes, exponents), b)               # a @ b.T: [[-2., 12.], [-4., -6.]]
+linalg.matmul_int4(a, b)                                # a @ b.T, both rounded: [[-2., 12.], [-4., -6.]]
+linalg.matmul_int4(codes, b, exponents_a=exponents)     # the same, from the packed rows
 ```
 
 `quantize_int4` rounds each row to integers from -7 to 7 times one power of two, as `quantize_int8` does with -127 to 127.
-`matmul_int4` multiplies rows by rows, `a @ b.T`; an operand is the pair `quantize_int4` returned, or a float32 matrix that
-it rounds itself.
+`matmul_int4` multiplies rows by rows, `a @ b.T`; an operand is a float32 matrix, which it
+rounds itself, or the codes that `quantize_int4` returned with their exponents. `matmul_int8` takes the codes and exponents of
+`quantize_int8` by the same names, and `matmul_int15` the planes and exponents of `quantize_int15`
+(`matmul_int15(hi, b, lo_a=lo, exponents_a=exponents)`).
 
 * Each cell is an exact integer sum, turned to float32 once: no order of adding can change it.
 * A row of odd length fills half of its last byte; `count` tells `dequantize_int4` so.
-* A row that holds a NaN is NaN when it is read back or multiplied.
+* The integers have no NaN, so a row that holds one is NaN when it is read back or multiplied. The same holds for
+  `quantize_int8` and `quantize_int15`.
 * The codes take an eighth of float32's memory, and four bytes a row.
 
 ## Multiplying matrices in the block-scaled formats

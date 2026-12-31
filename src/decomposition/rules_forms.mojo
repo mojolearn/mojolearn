@@ -1059,10 +1059,10 @@ def _decoded(call: RuleCall, mut s: RuleStatement, side: String, at: Int) raises
         var scales = s.arg(String("scales_") + side)
         return -1 if scales < 0 else _blocks_decoded(call, s, side, x, scales)
     if call.name.startswith("linalg.matmul_int"):
-        var exponents = s.arg(side + "_exponents")
+        var exponents = s.arg(String("exponents_") + side)
         if exponents < 0:
             return -1
-        var low = s.arg(side + "_lo")
+        var low = s.arg(String("lo_") + side)
         var codes = x if low < 0 else s.p.add(s.p.scale(x, Float32(128)), low)
         if call.name == "linalg.matmul_int4":
             codes = _halves(s, x)
@@ -1118,7 +1118,7 @@ def _product(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var m = call.out_shape.d[0]
     var n = call.out_shape.d[1]
     var inner = call.in_shapes[a_at].d[0 if turned_a else 1]
-    if (s.arg(String("a_exponents")) >= 0 and call.name == "linalg.matmul_int4") or s.arg(String("scales_a")) >= 0:
+    if (s.arg(String("exponents_a")) >= 0 and call.name == "linalg.matmul_int4") or s.arg(String("scales_a")) >= 0:
         inner = call.in_shapes[b_at].d[1]  # (a is codes, it may be two a byte: b, whose gradient is asked, is numbers)
     var unit = s.p.pattern(inner, RULE_EQ)
     var made = s.hold(s.answer)

@@ -1064,8 +1064,7 @@ struct _Int8Operand(Movable):
 
 
 def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) raises -> _Int8Operand:
-    """`_lin_int8_operand(x, name)` (:666-682): a (codes, exponents) pair (C: an int8 array `name` with its
-    exponents in `name`_exponents, SHARED NEED N3), or a float32 matrix quantized by `quantize_int8` (the door's
+    """`_lin_int8_operand(x, name)` (:666-682): int8 codes `name` with their exponents in exponents_`name`, or a float32 matrix quantized by `quantize_int8` (the door's
     `lin_quantize_int8`, which reads the low-bit profile first)."""
     var operand = _Int8Operand()
     var shape = linalg_fn_shape(a, which)
@@ -1073,8 +1072,8 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
     var has_exponents = linalg_fn_given(a, which + 1)
     if dtype == LINALG_FN_DT_I8:
         if not has_exponents:
-            raise Error("TypeError: mojolearn core C API: matmul_int8(): " + name + " is int8 codes; give its "
-                + "exponents as " + name + "_exponents (Python's (codes, exponents) pair from quantize_int8)")
+            raise Error("TypeError: mojolearn.linalg.matmul_int8: " + name + " is int8 codes; give its "
+                + "exponents as exponents_" + name + " (quantize_int8 returns the two)")
         linalg_fn_admit_rank(name + " codes", shape, 2)
         var se = linalg_fn_shape(a, which + 1)
         linalg_fn_admit_rank(name + " exponents", se, 1)
@@ -1088,7 +1087,7 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
         operand.cols = shape[1]
         return operand^
     if has_exponents:
-        raise Error("TypeError: mojolearn core C API: matmul_int8(): " + name + "_exponents goes with int8 codes in "
+        raise Error("TypeError: mojolearn.linalg.matmul_int8: exponents_" + name + " goes with int8 codes in "
             + name + "; a float32 " + name + " is quantized by the call")
     _operand(name, dtype, shape)
     operand.rows = shape[0]
@@ -1115,8 +1114,8 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
 
 
 def _matmul_int8(a: _IntP, q: _IntP) raises:
-    """Op 9 `matmul_int8(a, b, *, out, device)` (`_lin_matmul_int8`, :685-713): inputs a, a_exponents, b,
-    b_exponents (N3: the pair's parts); output 0 the m x n product a @ b.T."""
+    """Op 9 `matmul_int8(a, b, *, exponents_a, exponents_b, out, device)` (`_lin_matmul_int8`, :685-713): inputs a,
+    exponents_a, b, exponents_b; output 0 the m x n product a @ b.T."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var oa = _int8_operand(lin, a, q, 0, String("a"))
     var ob = _int8_operand(lin, a, q, 2, String("b"))
@@ -1202,15 +1201,15 @@ def _int15_quantize_into(lin: EntryRef, x: Int, rows: Int, cols: Int, mut dst: _
 
 
 def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) raises -> _Int15Operand:
-    """`_lin_int15_operand(x, name)` (:832-847): a (hi, lo, exponents) triple (C: `name` int8 hi with `name`_lo
-    and `name`_exponents, N3), or a float32 matrix quantized here."""
+    """`_lin_int15_operand(x, name)` (:832-847): the int8 hi plane `name` with lo_`name` and exponents_`name`, or a float32
+    matrix quantized here."""
     var operand = _Int15Operand()
     var dtype = _dtype_at(q, which)
     var parts = (1 if linalg_fn_given(a, which + 1) else 0) + (1 if linalg_fn_given(a, which + 2) else 0)
     if parts == 2 and (dtype == MEMBER_I32 or dtype == MEMBER_I64):
         # lane w64-r-int-arrays (box job cpc1-0006, conv_c.or298: "a_lo of dtype code 2 is not accepted"): the hi plane
         # given beside its lo plane and exponents as int32 / int64 codes (R's integer: a language with no int8 type;
-        # the schema's lo plane casts the same codes, linalg.json a_lo / b_lo) is narrowed ONCE into an owned int8
+        # the schema's lo plane casts the same codes, linalg.json lo_a / lo_b) is narrowed ONCE into an owned int8
         # plane, range-checked by core/member_convert.mojo (a code outside int8 refused, never wrapped), then read as
         # the int8 triple. Once per operand per call (row tasks inside member_convert); an int8 hi plane is untouched
         var sh = linalg_fn_shape(a, which)
@@ -1230,12 +1229,12 @@ def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) 
         return operand^
     if dtype == LINALG_FN_DT_I8:
         if parts != 2:
-            raise Error("TypeError: mojolearn.linalg.matmul_int15: " + name + " is a tuple of " + String(parts + 1)
-                + "; a fifteen-bit operand is (hi, lo, exponents) from quantize_int15, or a float32 matrix")
+            raise Error("TypeError: mojolearn.linalg.matmul_int15: " + name + " is an int8 hi plane; give its low plane as lo_"
+                + name + " and its exponents as exponents_" + name + " (quantize_int15 returns the three)")
         _int15_planes(a, which, name, String("matmul_int15"), operand)
         return operand^
     if parts != 0:
-        raise Error("TypeError: mojolearn core C API: matmul_int15(): " + name + "_lo and " + name + "_exponents go "
+        raise Error("TypeError: mojolearn.linalg.matmul_int15: lo_" + name + " and exponents_" + name + " go "
             + "with the int8 hi plane in " + name + "; a float32 " + name + " is quantized by the call")
     var shape = linalg_fn_shape(a, which)
     _operand(name, dtype, shape)
@@ -1256,8 +1255,8 @@ def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) 
 
 
 def _matmul_int15(a: _IntP, q: _IntP) raises:
-    """Op 12 `matmul_int15(a, b, *, out, device)` (`_lin_matmul_int15`, :863-899): inputs a, a_lo, a_exponents, b,
-    b_lo, b_exponents (N3); output 0 the m x n product a @ b.T."""
+    """Op 12 `matmul_int15(a, b, *, lo_a, exponents_a, lo_b, exponents_b, out, device)` (`_lin_matmul_int15`, :863-899):
+    inputs a, lo_a, exponents_a, b, lo_b, exponents_b; output 0 the m x n product a @ b.T."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var oa = _int15_operand(lin, a, q, 0, String("a"))
     var ob = _int15_operand(lin, a, q, 3, String("b"))

@@ -23,12 +23,12 @@
      "expect": [{"name": "product", "values": [11.0], "tolerance": 0, "dtype": "F32", "shape": [1, 1]}], "refusal": null},
     {"function": "linalg.matmul_int4", "fixture": "codes with their exponents on both sides: 2, 4, 6 at -1 by 0, -7, 4 at 0: (0 - 28 + 24) * 2^-1 = -2, which is 1 * 0 - 2 * 7 + 3 * 4",
      "values": [],
-     "arrays": [{"key": "a", "dtype": "U8", "rows": 1, "cols": 2, "data": [66, 6]}, {"key": "a_exponents", "dtype": "I32", "rows": 1, "cols": 0, "data": [-1]},
-                {"key": "b", "dtype": "U8", "rows": 1, "cols": 2, "data": [144, 4]}, {"key": "b_exponents", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
+     "arrays": [{"key": "a", "dtype": "U8", "rows": 1, "cols": 2, "data": [66, 6]}, {"key": "exponents_a", "dtype": "I32", "rows": 1, "cols": 0, "data": [-1]},
+                {"key": "b", "dtype": "U8", "rows": 1, "cols": 2, "data": [144, 4]}, {"key": "exponents_b", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
      "expect": [{"name": "product", "values": [-2.0], "tolerance": 0, "dtype": "F32", "shape": [1, 1]}], "refusal": null},
     {"function": "linalg.matmul_int4", "fixture": "codes without their exponents: refused",
      "values": [],
      "arrays": [{"key": "a", "dtype": "U8", "rows": 1, "cols": 1, "data": [66]}, {"key": "b", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, 4.0]}],
-     "expect": [], "refusal": "TypeError: mojolearn.linalg.matmul_int4: a is uint8 codes; give its exponents as a_exponents (the pair (codes, exponents) of quantize_int4)"}
+     "expect": [], "refusal": "TypeError: mojolearn.linalg.matmul_int4: a is uint8 codes; give its exponents as exponents_a (quantize_int4 returns the two)"}
   ]
 }
