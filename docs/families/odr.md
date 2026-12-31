@@ -104,7 +104,9 @@ name, and IEEE-754 fixes each result, so the words are the same.
 SciPy's deriv 0 and 1 are the exact derivative here unless steps are asked for. `work` holds what a restart needs and not the rest of ODRPACK's array,
 which `work_ind` names: copies of the other fields, factors, scales. `delta0` is an argument of `odr.odr`; SciPy's way, `del_init` with the errors
 at the head of `work`, is taken too. An argument out of range is refused, where `set_job` of SciPy leaves the digit as it was. `restart(iter)` without a
-run before it makes the run first. The ready models are called: `odr.unilinear()`. Refused in words: printed reports and files, `estimate`, `meta`,
+run before it makes the run first. In Python the ready models are objects, `odr.unilinear`, and an `ODR` keeps its last `Output` as `output`, which the
+next `restart` goes on from, as SciPy's; Julia, R and MATLAB have the objects, C++, Rust, Go, Mojo and Lean a call without arguments, and every one of
+them gives `restart` the `Output`'s `work` as `last_work`. Refused in words: printed reports and files, `estimate`, `meta`,
 `iwork`.
 
 ## References

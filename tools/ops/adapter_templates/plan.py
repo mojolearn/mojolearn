@@ -1837,6 +1837,13 @@ def object_operators(o, *further):
     return dict(sorted(merged.items()))
 
 
+def object_remembers(o):
+    """The arguments that an object's methods take from the last answer of one of them, in their order (the schema's
+    "remembers": scipy.odr's ODR.restart, whose last_work is the last Output's work). For Python, whose objects change; the
+    method's own argument everywhere."""
+    return list(dict.fromkeys(name for m in o["kind"]["methods"] for name in m.get("remembers") or {}))
+
+
 def object_method(o, name):
     """(the place, the plan) of an object's method called `name`: the one an operator is."""
     return next((k, m) for k, m in enumerate(o["kind"]["methods"]) if m["name"] == name)

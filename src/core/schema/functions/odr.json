@@ -318,7 +318,7 @@
     {
       "name": "Data", "signature": ["x", "y", "we", "wd", "fix", "meta", "*", "device"], "fit": "make_data", "keeps": ["data", "x", "y"],
       "stands_for": {"array": "data", "all_languages": true},
-      "doc": "The data to fit, SciPy's Data(x, y, we, wd, fix): x of shape (n,) or (m, n), y of shape (n,) or (q, n), or for an implicit model the count q of its equations, and the weights of their errors, in any of the forms odr takes. x and y are the arrays, we and wd the weights the fit uses. fix marks the numbers of x that are exact with 0. Example: ODR(Data([0, 1, 2], [1, 3, 5]), unilinear()).run().beta is (2, 1).",
+      "doc": "The data to fit, SciPy's Data(x, y, we, wd, fix): x of shape (n,) or (m, n), y of shape (n,) or (q, n), or for an implicit model the count q of its equations, and the weights of their errors, in any of the forms odr takes. x and y are the arrays, we and wd the weights the fit uses. fix marks the numbers of x that are exact with 0. Example: ODR(Data([0, 1, 2], [1, 3, 5]), unilinear).run().beta is (2, 1).",
       "methods": [
         {"name": "we", "function": "data_y_weights", "signature": [], "property": true},
         {"name": "wd", "function": "data_x_weights", "signature": [], "property": true}]
@@ -330,26 +330,26 @@
     {
       "name": "Model", "signature": ["fcn", "fjacb", "fjacd", "extra_args", "estimate", "implicit", "meta", "*", "device"], "fit": "make_model", "keeps": ["model"],
       "stands_for": {"array": "model", "all_languages": true},
-      "doc": "The model to fit, SciPy's Model(fcn, fjacb, fjacd, extra_args, estimate, implicit): fcn is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the parameters and x, whose derivatives are exact, so fjacb and fjacd need not be given. fcn(beta, x) evaluates it, fjacb(beta, x) and fjacd(beta, x) its derivatives. The ready ones are unilinear(), quadratic(), exponential(), multilinear() and polynomial(order), each called where SciPy has an object.",
+      "doc": "The model to fit, SciPy's Model(fcn, fjacb, fjacd, extra_args, estimate, implicit): fcn is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the parameters and x, whose derivatives are exact, so fjacb and fjacd need not be given. fcn(beta, x) evaluates it, fjacb(beta, x) and fjacd(beta, x) its derivatives. The ready ones are unilinear, quadratic, exponential and multilinear, objects as in SciPy (in C++, Rust, Go, Mojo and Lean a call without arguments), and polynomial(order).",
       "methods": [
         {"name": "fcn", "function": "model_values", "signature": ["beta", "x"]},
         {"name": "fjacb", "function": "model_beta_jacobian", "signature": ["beta", "x"]},
         {"name": "fjacd", "function": "model_x_jacobian", "signature": ["beta", "x"]}]
     },
     {
-      "name": "unilinear", "makes": "Model", "signature": ["*", "device"], "fit": "unilinear_model", "keeps": ["model"],
-      "doc": "The model beta[0] x + beta[1], SciPy's unilinear. Example: ODR(Data(x, y), unilinear()).run()."
+      "name": "unilinear", "makes": "Model", "ready": true, "signature": ["*", "device"], "fit": "unilinear_model", "keeps": ["model"],
+      "doc": "The model beta[0] x + beta[1], SciPy's unilinear. Example: ODR(Data(x, y), unilinear).run()."
     },
     {
-      "name": "quadratic", "makes": "Model", "signature": ["*", "device"], "fit": "quadratic_model", "keeps": ["model"],
+      "name": "quadratic", "makes": "Model", "ready": true, "signature": ["*", "device"], "fit": "quadratic_model", "keeps": ["model"],
       "doc": "The model (beta[0] x + beta[1]) x + beta[2], SciPy's quadratic."
     },
     {
-      "name": "exponential", "makes": "Model", "signature": ["*", "device"], "fit": "exponential_model", "keeps": ["model"],
+      "name": "exponential", "makes": "Model", "ready": true, "signature": ["*", "device"], "fit": "exponential_model", "keeps": ["model"],
       "doc": "The model beta[0] + exp(beta[1] x), SciPy's exponential."
     },
     {
-      "name": "multilinear", "makes": "Model", "signature": ["*", "device"], "fit": "multilinear_model", "keeps": ["model"],
+      "name": "multilinear", "makes": "Model", "ready": true, "signature": ["*", "device"], "fit": "multilinear_model", "keeps": ["model"],
       "doc": "The model beta[0] + the sum of beta[j] x[j - 1] over x's variables, SciPy's multilinear."
     },
     {
@@ -358,10 +358,10 @@
     },
     {
       "name": "ODR", "signature": ["data", "model", "beta0", "delta0", "ifixb", "ifixx", "job", "iprint", "errfile", "rptfile", "ndigit", "taufac", "sstol", "partol", "maxit", "stpb", "stpd", "sclb", "scld", "work", "iwork", "overwrite", "*", "device"],
-      "doc": "A fit of a model to data with errors in both variables, SciPy's ODR(data, model, beta0, ...): run() makes it and answers an Output, set_job(fit_type=2) before it chooses ordinary least squares (1 an implicit model, 0 errors in both variables), restart(iter) goes on for iter more iterations after the run's. A further restart goes on from the last Output: restart_odr with its work as last_work. Example: ODR(RealData(x, y, sx=sx, sy=sy), unilinear(), beta0=[1, 0]).run().beta.",
+      "doc": "A fit of a model to data with errors in both variables, SciPy's ODR(data, model, beta0, ...): run() makes it and answers an Output, set_job(fit_type=2) before it chooses ordinary least squares (1 an implicit model, 0 errors in both variables), restart(iter) goes on for iter more iterations from last_work, the work of an Output. Python gives it by itself: output is the last Output of run or restart. Without one the run is made first. Example: ODR(RealData(x, y, sx=sx, sy=sy), unilinear, beta0=[1, 0]).run().beta.",
       "methods": [
-        {"name": "run", "function": "run_odr", "signature": []},
-        {"name": "restart", "function": "restart_odr", "signature": ["iter"]},
+        {"name": "run", "function": "run_odr", "signature": [], "remembers": {"last_work": "work"}},
+        {"name": "restart", "function": "restart_odr", "signature": ["iter", "last_work"], "remembers": {"last_work": "work"}},
         {"name": "set_job", "function": "set_job", "signature": ["fit_type", "deriv", "var_calc", "del_init", "restart"], "answers": "ODR", "in_place": true}]
     }
   ]

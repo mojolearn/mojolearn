@@ -1591,6 +1591,8 @@ class Stubs:
     def object_def(self, file, module, name, cls):
         """The lines of a public object: its class, or the function that answers one (make_interp_spline)."""
         o = self.object_rows[(module, name)]
+        if o.get("ready"):  # (lane w1232a: scipy.odr.unilinear, the object itself)
+            return ["%s: %s" % (name, self.write(file, "@O:%s.%s@" % (module, o["makes"])))]
         node = self.fdefs[cls]
         types = self.object_types(o)
         if o["same_name"]:
@@ -1604,6 +1606,8 @@ class Stubs:
         shown = [n for n, v in values.items() if n in DUNDERS and isinstance(v, ast.Name)]
         fields = {} if not made else {**{n: types.get(n, "Varies") for n in o["holds"]},
                                       **{n: "int" if value else "NDArray" for n, value in o["keeps"]}}
+        if made and plan.object_remembers(o):  # (lane w1232a: the last answer, and what the methods take of it)
+            fields.update((n, "Varies") for n in ["output"] + plan.object_remembers(o))
         members = frozenset(n for n in [*defs, *fields] if not n.startswith("_"))
         base = "_FittedObject" if made else "@O:%s.%s@" % (module, o["makes"])
         lines = self.class_head(name, self.write(file, base), o["doc"])

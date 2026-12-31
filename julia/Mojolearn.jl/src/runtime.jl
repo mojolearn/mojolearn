@@ -965,6 +965,8 @@ function _session_given(a, block)
         name = get(_OBJECT_GIVEN, getfield(a, :kind), nothing)
         name === nothing && throw(ArgumentError("a $(getfield(a, :kind)) is not an argument of a session's function"))
         return Dict{String,Any}("@held" => _session_given(getfield(a, :held)[name], block))
+    elseif a isa _ReadyObject
+        return _session_given(_ready(a), block)
     end
     return a
 end
@@ -4919,6 +4921,23 @@ end
 Base.propertynames(o::FittedObject) = Tuple(Symbol.(vcat(collect(keys(getfield(o, :held))),
                                                          collect(setdiff(keys(_OBJECT_KINDS[getfield(o, :kind)]), ["__call__"])))))
 Base.show(io::IO, o::FittedObject) = print(io, "<mojolearn ", getfield(o, :kind), ">")
+
+# lane w1232a (the schema's "ready"): an object that needs no argument is a value of its module, Odr.unilinear, as the
+# reference's. Its fit is called when it is first used, so loading the package calls nothing.
+struct _ReadyObject
+    name::String
+    made::Base.RefValue{Union{Nothing,FittedObject}}
+end
+_ReadyObject(name::String) = _ReadyObject(name, Ref{Union{Nothing,FittedObject}}(nothing))
+function _ready(r::_ReadyObject)
+    made = getfield(r, :made)
+    made[] === nothing && (made[] = _object_new(getfield(r, :name), NamedTuple()))
+    return made[]::FittedObject
+end
+_function_array(r::_ReadyObject, key::AbstractString) = _function_array(_ready(r), key)
+Base.getproperty(r::_ReadyObject, s::Symbol) = getproperty(_ready(r), s)
+Base.propertynames(r::_ReadyObject) = propertynames(_ready(r))
+Base.show(io::IO, r::_ReadyObject) = print(io, "<mojolearn ", getfield(r, :name), ">")
 
 # ---- THE ONE NESTED RESULT READER (ABI 15, lane adapters-thin K1; capi/mojolearn_core.h mojolearn_result_form, the
 # "@nesting" grammar of core/result_store.mojo). Once per call that keeps a RESULT: one form call, the public names

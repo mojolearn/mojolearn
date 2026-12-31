@@ -3140,13 +3140,17 @@ def objects_rs(rows, ind, names, where):
                     "; it answers another [`%s`]%s" % (types[m["answers"]], ", the changed one: this one stays as it is"
                                                        if m["in_place"] else "") if m["answers"] else ""), pad + "    ")
                 several = {a["name"] for a in f["arrays"] if a.get("or_array")}  # (one array, or `Coordinates`)
-                own = [(rust_ident(a["name"], where), a["argument"]) for a in m["own_arrays"]]
+                own = [(rust_ident(a["name"], where), a["argument"], "several" if a["argument"] in several else
+                        # (one the method can do without, as the constructors' ones; lane w1232a)
+                        "required" if a["required"] or a["held"] or not a["spec"].get("optional") else "optional")
+                       for a in m["own_arrays"]]
+                forms = {"several": ("impl crate::objects::Points<'a>", ".lend_all(%s, %s.points())"),
+                         "optional": ("Option<ArrayRef<'a>>", ".lend_given(%s, %s)"),
+                         "required": ("impl Into<ArrayRef<'a>>", ".lend(%s, %s.into())")}
                 out += ["%s    pub fn %s(%s) -> MethodCall<'a, %s> {" % (pad, ident, ", ".join(
-                            ["&self"] + ["%s: impl %s" % (arg, "crate::objects::Points<'a>" if target in several else
-                                                          "Into<ArrayRef<'a>>") for arg, target in own]), answer),
+                            ["&self"] + ["%s: %s" % (arg, forms[form][0]) for arg, _, form in own]), answer),
                         "%s        MethodCall::new(&%s, &self.0)%s" % (pad, const, "".join(
-                            (".lend_all(%s, %s.points())" if target in several else ".lend(%s, %s.into())") % (
-                                c_lit(target), arg) for arg, target in own)), "%s    }" % pad]
+                            forms[form][1] % (c_lit(target), arg) for arg, target, form in own)), "%s    }" % pad]
         out += ["%s}" % pad] + methods + [""]
         if made:
             out += object_operators_rs(o, typ, pad, where)
@@ -4273,8 +4277,10 @@ def describe_view(entry):
         for m in entry["class"]["kind"]["methods"]:
             ident = "at" if m["name"] == "__call__" else rust_ident(m["name"], where)
             said = views.head("%s.%s" % (where, m["name"]), kind, r"^ *pub fn %s(?:<[^\n(]*>)?\(" % re.escape(ident))
-            methods.append((m["name"], "model.%s(%s).call()?" % (ident, views.required_call(
-                said["arguments"], "colon", angle=True, skip=("&self",))), _view_signature(said), _view_answer(said)))
+            wanted = [views.argument(x, "colon") for x in views.split(said["arguments"], angle=True) if x.strip() != "&self"]
+            methods.append((m["name"], "model.%s(%s).call()?" % (ident, ", ".join(
+                "None" if a["type"].startswith("Option<") else a["name"] for a in wanted)), _view_signature(said),
+                            _view_answer(said)))
         spelled = "::".join(("mojolearn", "functions") + module_path(p["module"], where) + ("objects", typ))
         return views.object_view(entry, VIEW["import"],
                                  "let model = %s::builder(%s).build()?;" % (spelled, ", ".join(given)),

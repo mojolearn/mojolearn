@@ -4,6 +4,7 @@
 over a small module of three functions: what the schema's check takes and refuses, what adapter_templates/plan.py
 `objects` hands to every language, and what the templates whose classes are written out make of it. That a made object's
 call is its function's call is each adapter's own forms test."""
+import ast
 import copy
 import importlib.util
 import sys
@@ -861,6 +862,96 @@ def test_the_schema_s_check_refuses_another_python_beside(beside):
     rows[0]["methods"][0]["python_beside"] = beside
     problems, _ = turns(rows)
     assert any("python_beside of least is" in p for p in problems), problems
+
+
+#: lane w1232a (scipy.odr): a method that goes on from the last answer (ODR.restart), and an object that is ready (odr.unilinear)
+WALKING = [dict(ROWS[0], methods=ROWS[0]["methods"] + [
+               {"name": "walk", "function": "walk", "signature": ["order", "before"], "remembers": {"before": "work"}}]),
+           {"name": "ready", "doc": "A curve that is ready.", "makes": "Curve", "ready": True, "signature": ["*", "device"],
+            "fit": "started", "keeps": ["c", "rows", "k"], "defaults": [{"param": "word", "value": "around"}]}]
+
+
+def walking(rows):
+    gen, functions = Gen(), module() + [
+        function("walk", ["c", "rows", "k", "order", "*", "before", "device"],
+                 [array("c"), array("rows"), array("before", optional=True)],
+                 [value("k", "int", required=True), value("order", "int", default=1), value("device", "str|None")],
+                 [("y", "F64"), ("work", "F64")]),
+        function("started", ["*", "device"], [], [value("device", "str|None")], [("c", "F64"), ("rows", "I64"), ("k", "I64")])]
+    fn.attach_objects(gen, functions, "m", copy.deepcopy(rows), "w")
+    for f in functions:
+        only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
+        f["signature"] = [{"name": n, "keyword_only": only[n], "array": n in arrays}
+                          for n in f["_schema_signature"] if n != "*"]
+    return gen.problems, functions
+
+
+@pytest.mark.parametrize("change, want", [
+    (lambda rows: rows[0]["methods"][2].update(remembers={"nothing": "work"}), "method walk: remembers is"),
+    (lambda rows: rows[0]["methods"][2].update(remembers={"before": "nothing"}), "method walk: remembers is"),
+    (lambda rows: rows[0]["methods"][1].update(remembers={"before": "c"}), "method slope: remembers is"),  # (it answers one)
+    (lambda rows: rows[1].update(ready=1), "ready is true"),
+    (lambda rows: rows[1].update(signature=["x", "y", "*", "device"], fit="fit"), "ready is true"),  # (a fit that needs x)
+    (lambda rows: rows[0].update(ready=True), "ready is true"),  # (a class of its own)
+])
+def test_the_schema_s_check_refuses_another_ready_or_remembers(change, want):
+    rows = copy.deepcopy(WALKING)
+    change(rows)
+    problems, _ = walking(rows)
+    assert any(want in p for p in problems), (want, problems)
+
+
+def test_a_method_that_goes_on_from_the_last_answer():
+    problems, functions = walking(WALKING)
+    assert problems == []
+    curve = plan.objects(functions)[0]
+    assert plan.object_remembers(curve) == ["before"] and curve["kind"]["methods"][2]["held"] == ["c", "rows", "k", "device"]
+    text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert "    output = None\n    before = None\n" in text
+    assert "    def walk(self, order=1, before=None):" in text and "self.before if before is None else before" in text
+    assert "        return self._remember({'before': 'work'}, " in text
+    # (every other language's method takes it)
+    assert "self.walk" not in text and "before" in "\n".join(cpp_template.object_lines(curve, {}, {}))
+    assert "before : Option NDArray := Option.none" in lean_template.objects_text(functions, ["Functions.Part00"])
+    assert "var before: Optional[FunctionArray] = None" in mojo_template.objects_text({"words": {}, "functions": functions})
+
+
+def test_an_object_that_is_ready():
+    _, functions = walking(WALKING)
+    ready = plan.objects(functions)[1]
+    assert ready["ready"] is True
+    text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert text.count("    _ready = True\n") == 1 and "class m_ready(m_Curve):" in text
+    text = "\n".join(julia_template.object_text(ready))
+    assert 'const ready = Mojolearn._ReadyObject("m.ready")' in text and "_object_new" not in text
+    text = "\n".join(r_template.objects_text(functions))
+    assert '.ml_object_ready <- list(c("m", "ready"))' in text and "m$ready <- function(" in text
+    assert ".ml_objects_ready(asNamespace(pkgname))" in (ROOT / "r/mojolearn/R/model.R").read_text(encoding="utf-8")
+
+
+def test_the_python_object_that_is_ready_is_made_when_it_is_read():
+    # (the runtime's own function, taken out of the file: the module needs the library)
+    text = (ROOT / "python_capi/mojolearn_capi/_runtime.py").read_text(encoding="utf-8")
+    node, = [n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == "_ready_object"]
+    names = {}
+    exec(compile(ast.Module([node], []), "_runtime.py", "exec"), names)  # noqa: S102
+    made = []
+
+    class Model:
+        def __init__(self):
+            made.append(self)
+            self._holds = ("model",)
+            self.model = 7
+
+    class unilinear(Model):
+        pass
+    one = names["_ready_object"](unilinear)
+    assert made == [] and isinstance(one, Model)
+    assert copy.copy(one).model == 7 and one.model == 7 and len(made) == 1
+    with pytest.raises(AttributeError, match="nothing"):
+        one.nothing
+    with pytest.raises(AttributeError, match="nothing"):
+        unilinear().nothing
 
 
 #: a constructor whose first argument is a list of arrays, which Python takes by position (SciPy's Rbf(x, y, d))

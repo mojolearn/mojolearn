@@ -4019,7 +4019,9 @@ def object_lines(functions, def_names):
                 + ["    return %s._made%s" % (object_class(module, o["makes"]), hold)])
             continue
         base = "_FittedObject" if o["makes"] == o["name"] else object_class(module, o["makes"])
-        out += (["", "", "class %s(%s):" % (cls, base), '    """'] + wrap(doc_text(o["doc"]), "    ") + ['    """', "",
+        out += (["", "", "class %s(%s):" % (cls, base), '    """'] + wrap(doc_text(o["doc"]), "    ") + ['    """']
+                # (lane w1232a, the schema's "ready": the package places the one object, _runtime.py `_ready_object`)
+                + (["    _ready = True"] if o.get("ready") else []) + ["",
                 "    def __init__(%s):" % ", ".join(["self"] + args)] + ["        " + line for line in body]
                 + ["        self._hold%s" % hold])
         if o["makes"] != o["name"]:
@@ -4030,6 +4032,8 @@ def object_lines(functions, def_names):
                   "    _stands_with = %r" % (tuple(o["stands_for"]["with"].items()),)] if o.get("stands_for") else [])
         words += ["    __array_ufunc__ = None"] if any(m.get("operators") for m in o["kind"]["methods"]) else []
         words += ["    %s = None" % n for n in plan.object_may_lack(rows, o)]  # (lane w1222: aslinearoperator holds no args)
+        remembered = plan.object_remembers(o)  # (lane w1232a: the last answer, `output`, and what the methods take of it)
+        words += ["    %s = None" % n for n in (["output"] + remembered if remembered else [])]
         if words:
             at = len(out) - (len(body) + 3)  # (above the constructor: a blank line, its def, its body, the hold)
             out[at:at] = [""] + words
@@ -4050,7 +4054,7 @@ def object_lines(functions, def_names):
                         passed.append(whole[a["argument"]])
                         formals.append("%s=None" % passed[-1])
                     continue
-                if a["held"]:  # (None: the held one, as SciPy's)
+                if a["held"] or a["argument"] in remembered:  # (None: the held one, as SciPy's, or the last answer's)
                     formals.append("%s=None" % a["name"])
                     given[a["argument"]] = "self.%s if %s is None else %s" % (a["argument"], a["name"], a["name"])
                 else:
@@ -4101,6 +4105,8 @@ def object_lines(functions, def_names):
                 w = m["wraps"]
                 out += ["        made = %s" % call, "        return %s._around(%r, made) if %s == %r else made" % (
                     object_class(module, w["object"]), w["holds"], w["argument"], w["value"])]
+            elif m.get("remembers"):  # (ODR.run's Output, which ODR.restart goes on from)
+                out.append("        return self._remember(%r, %s)" % (m["remembers"], call))
             else:
                 out.append("        return %s" % call)
             if m.get("operators"):
@@ -5129,8 +5135,9 @@ def describe_view(entry):
             takes = written(p["makes"], s["name"], s["function"]["params"] if s["function"] else constructed(entry["class"]))
             methods.append((s["name"], "%s.%s(%s)" % (spelled, s["name"], required(takes)), "%s(%s)" % (s["name"], takes),
                             "a %s" % p["makes"] if s["function"] is None else function_answer_words(s["function"])))
-        return views.object_view(entry, VIEW["import"], "model = %s(%s)" % (spelled, required(given)),
-                                 "%s(%s)" % (spelled, given), methods, statics=False)
+        made, declared = ("model = %s" % spelled, spelled) if p.get("ready") else (
+            "model = %s(%s)" % (spelled, required(given)), "%s(%s)" % (spelled, given))
+        return views.object_view(entry, VIEW["import"], made, declared, methods, statics=False)
 
     if entry["kind"] == "function":
         # (the first def: a function Python spells as a class, `_record_type`, has its maker's)

@@ -1984,10 +1984,13 @@ def object_text(o):
         (positional if needed else keywords).append(keyword(s["name"]))
         shown.append("- `%s`: %s" % (s["name"], "an array." if is_array else doc_line(spec["doc"])))
     name = identifier(o["name"], "function")
+    methods = "; ".join("called with (%s)" % ", ".join(a["name"] for a in m["own"]) if m["name"] == "__call__" else
+                        "`.%s(%s)`" % (m["name"], ", ".join(a["name"] for a in m["own"])) for m in o["kind"]["methods"])
+    if o.get("ready"):  # (lane w1232a: Odr.unilinear, a value; src/runtime.jl `_ReadyObject`)
+        return ['"""\n%s\n"""' % doc_text("    %s\n\n%s\n\nA `Mojolearn.FittedObject`: %s." % (name, doc_line(o["doc"]), methods)),
+                "const %s = Mojolearn._ReadyObject(%s)" % (name, jl_string("%s.%s" % (o["module"], o["name"]))), ""]
     doc = "\n".join(["    %s(%s; %s)" % (name, ", ".join(positional), ", ".join(keywords)), "", doc_line(o["doc"]), ""]
-                    + shown + ["", "Returns a `Mojolearn.FittedObject`: %s." % "; ".join(
-                        "called with (%s)" % ", ".join(a["name"] for a in m["own"]) if m["name"] == "__call__" else
-                        "`.%s(%s)`" % (m["name"], ", ".join(a["name"] for a in m["own"])) for m in o["kind"]["methods"])])
+                    + shown + ["", "Returns a `Mojolearn.FittedObject`: %s." % methods])
     return ['"""\n%s\n"""' % doc_text(doc),
             "%s(%s; %s) = Mojolearn._object_new(%s, %s)" % (
                 name, ", ".join(positional), ", ".join("%s = Mojolearn._UNSET" % k for k in keywords),
@@ -2553,17 +2556,20 @@ def describe_view(entry):
 
     if entry["kind"] == "object":
         name = identifier(p["name"], "function")
-        found = views.head(where, object_text(p), r"^%s\(" % re.escape(name))
         spelled = "Mojolearn.%s.%s" % (p["kind"]["methods"][0]["function"]["julia_module"], name)
+        if p.get("ready"):  # (a value of its module)
+            made, declared = "model = %s" % spelled, spelled
+        else:
+            found = views.head(where, object_text(p), r"^%s\(" % re.escape(name))
+            made = "model = %s(%s)" % (spelled, views.required_call(found["arguments"], "bare"))
+            declared = "%s(%s)" % (spelled, _view_shown(found["arguments"]))
         methods = []
         for m in entry["class"]["kind"]["methods"]:  # (src/runtime.jl FittedObject: `s(x)`, `s.derivative(nu)`)
             wanted, every = views.own_arguments(m)
             called = "" if m["name"] == "__call__" else "." + m["name"]
             methods.append((m["name"], "model%s(%s)" % (called, ", ".join(wanted)), "model%s(%s)" % (called, ", ".join(every)),
                             views.object_answer_words(m, "a NamedTuple of its outputs: %s")))
-        return views.object_view(entry, VIEW["import"], "model = %s(%s)" % (
-            spelled, views.required_call(found["arguments"], "bare")), "%s(%s)" % (spelled, _view_shown(found["arguments"])),
-            methods)
+        return views.object_view(entry, VIEW["import"], made, declared, methods)
 
     renamed = {q["name"]: keyword(q["name"]) for q in p["params"] if keyword(q["name"]) != q["name"]}
     if entry["kind"] == "function":

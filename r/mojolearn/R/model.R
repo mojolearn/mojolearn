@@ -3351,7 +3351,26 @@ check_result_object <- function(result, ...) {
   .ml_open_library()
   # the tidymodels engine and the generics::fit method (R/tidymodels.R): registered when parsnip / generics load
   .ml_tidymodels_onload(pkgname)
+  .ml_objects_ready(asNamespace(pkgname))
   invisible(NULL)
+}
+
+# lane w1232a (the schema's "ready"): an object that needs no argument is a value of its module, odr$unilinear, as the
+# reference's. The generated constructor under the name becomes a binding that calls it when it is first read (so loading
+# the package calls nothing, nor does installing it) and answers that object from then on.
+.ml_objects_ready <- function(ns) {
+  for (at in .ml_object_ready) .ml_object_binding(get(at[[1L]], envir = ns), at[[2L]])  # small-loop(a few names)
+}
+
+.ml_object_binding <- function(module, name) {
+  make <- get(name, envir = module, inherits = FALSE)
+  made <- NULL
+  rm(list = name, envir = module)
+  makeActiveBinding(name, function(value) {
+    if (!missing(value)) stop(sprintf("%s is not to be assigned", name), call. = FALSE)
+    if (is.null(made)) made <<- make()
+    made
+  }, module)
 }
 
 # ---- the column and the identity digest (ABI 7, lane CAPI-DEVICES) -------------------------------------------

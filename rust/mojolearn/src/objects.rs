@@ -351,6 +351,14 @@ impl<'a, R: MethodAnswer<'a>> MethodCall<'a, R> {
         self
     }
 
+    /// An array the method can do without (lane w1232a: ODR's restart and its last_work), as the constructors take theirs.
+    pub(crate) fn lend_given(self, name: &'static CStr, array: Option<ArrayRef<'a>>) -> Self {
+        match array {
+            Some(array) => self.lend(name, array),
+            None => self,
+        }
+    }
+
     /// The other object of an operator (lane w813): each of its held arrays under the method's name for it.
     pub(crate) fn lend_held(mut self, other: &'a HeldFit<'_>, operand: &'static [(&'static CStr, &'static CStr)]) -> Self {
         for (name, target) in operand {
