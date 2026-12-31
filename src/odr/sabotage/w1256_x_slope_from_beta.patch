@@ -1,0 +1,10 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -140,5 +140,5 @@
+         for j in range(m if a.i6 != 0 else 0):  # x's numbers
+             if fd[unsafe_offset=j] != UInt64(0):
+-                v[unsafe_offset=j] = slope[unsafe_offset=p + j]
++                v[unsafe_offset=j] = slope[unsafe_offset=j]  # SABOTAGE (w1256-x-slope-from-beta)
+
+

@@ -23,6 +23,8 @@ from optimize.elementwise_words import (
     EW_BRACKET_MINIMUM, EW_BRACKET_ROOT, EW_GOES, EW_MINIMUM, EW_NO_FACTOR, EW_ROOT, EW_TURNS, EW_WORDS, IE_LEN, ew_finds,
     ew_points,
 )
+from optimize.points_asked_cells import EV_ASK, EV_PLAN, EV_TAKE
+from optimize.points_asked_run import PointsDevice, points_span
 from optimize.words import opt_range
 
 comptime _INT_POOL = ("MojolearnElementwiseIntStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL
@@ -44,20 +46,26 @@ def ew_spread_kernel[W: DType, D: DType](src: MutPointer[Scalar[D], MutAnyOrigin
     ew_spread[W, D](src, dst, geometry, Int(source), Int(word), Int(stride), Int(first) + t, t)
 
 
-def ew_run_kernel[KIND: Int, W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], settings: MutPointer[Scalar[W], MutAnyOrigin],
-                                       inp: MutPointer[Scalar[W], MutAnyOrigin], st: MutPointer[Scalar[W], MutAnyOrigin],
-                                       iw: EIPtr, scr: MutPointer[Scalar[W], MutAnyOrigin], flags: EIPtr, stride: Int32,
-                                       slots: Int64, args: Int32, given: Int32, limit: Int32, count: Int32, launch: Int32):
+def ew_run_kernel[KIND: Int, W: DType, EV: Int](
+    plan: MutPointer[Scalar[W], MutAnyOrigin], settings: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
+    st: MutPointer[Scalar[W], MutAnyOrigin], iw: EIPtr, scr: MutPointer[Scalar[W], MutAnyOrigin], flags: EIPtr, stride: Int32,
+    slots: Int64, args: Int32, given: Int32, limit: Int32, count: Int32, launch: Int32):
     """Element t of the range on thread t. `flags`: word 0 the number of the last launch after which an element goes on
-    (every thread that writes it writes the same number), word 1 whether a factor is not above 1."""
+    (every thread that writes it writes the same number), word 1 whether a factor is not above 1. EV: the evaluator
+    (optimize/points_asked_cells.mojo); an asking pass moves no element, so it does not say that one goes on."""
     var t = launch_tid()
     if t >= Int(count):
         return
-    var state = ew_run[KIND, W](plan, settings, inp.unsafe_offset(t * Int(stride)), st.unsafe_offset(t * EW_WORDS),
-                                iw.unsafe_offset(t * IE_LEN), scr.unsafe_offset(t * Int(slots)), Int(args), Int(given),
-                                Int(limit), EW_TURNS, launch == Int32(1))
+    comptime turns = EW_TURNS if EV == EV_PLAN else 1
+    var start = launch == Int32(1)
+    comptime if EV == EV_TAKE:
+        start = False  # (the asking pass opened the element)
+    var state = ew_run[KIND, W, EV](plan, settings, inp.unsafe_offset(t * Int(stride)), st.unsafe_offset(t * EW_WORDS),
+                                    iw.unsafe_offset(t * IE_LEN), scr.unsafe_offset(t * Int(slots)), Int(args), Int(given),
+                                    Int(limit), turns, start)
     if state == EW_GOES:
-        flags[unsafe_offset=0] = launch
+        comptime if EV != EV_ASK:
+            flags[unsafe_offset=0] = launch
     elif state == EW_NO_FACTOR:
         flags[unsafe_offset=1] = Int32(1)
 
@@ -76,12 +84,13 @@ def ew_publish_kernel[KIND: Int, W: DType](st: MutPointer[Scalar[W], MutAnyOrigi
                         nfev, success, Int(first) + t, Int(elements))
 
 
-def ew_slope_kernel[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
-                              ws: MutPointer[Scalar[W], MutAnyOrigin], stride: Int32, words: Int64, args: Int32, count: Int32):
+def ew_slope_kernel[W: DType, EV: Int](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
+                                       ws: MutPointer[Scalar[W], MutAnyOrigin], stride: Int32, words: Int64, args: Int32,
+                                       count: Int32):
     var t = launch_tid()
     if t >= Int(count):
         return
-    ew_slope[W](plan, inp.unsafe_offset(t * Int(stride)), ws.unsafe_offset(t * Int(words)), Int(args))
+    ew_slope[W, EV](plan, inp.unsafe_offset(t * Int(stride)), ws.unsafe_offset(t * Int(words)), Int(args))
 
 
 def ew_pull_kernel[MINIMUM: Bool, W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
@@ -138,13 +147,16 @@ struct _Inputs[W: DType](Movable):
             self._launch[DType.float32](ctx, src, s, word, call.stride, first, count)
 
 
-def _search[KIND: Int, W: DType](call: ElementCall[W]) raises -> Bool:
-    """Every element of a search; whether one had a factor that is not above 1."""
+def _search[KIND: Int, W: DType, ASKS: Bool = False](call: ElementCall[W], mut replay: List[PointsDevice]) raises -> Bool:
+    """Every element of a search; whether one had a factor that is not above 1. ASKS: its program calls functions of the
+    library, and `replay` holds its replays: a round is one evaluation an element, asked, replayed and taken."""
     comptime share = 2 if W == DType.uint64 else 1  # (float32 words a word)
     comptime points = ew_points(KIND)
     var ctx = sequence_ctx()
     var elements = call.elements
     var most = opt_range(share * (call.stride + EW_WORDS + call.slots) + IE_LEN, elements)
+    comptime if ASKS:
+        most = points_span(elements, 1, most)
     var plan = transfer_upload_list[W](ctx, call.plan, len(call.plan), len(call.plan))
     var settings = transfer_upload_list[W](ctx, call.settings, len(call.settings), len(call.settings))
     var inputs = _Inputs[W](ctx, call, most)
@@ -167,8 +179,15 @@ def _search[KIND: Int, W: DType](call: ElementCall[W]) raises -> Bool:
         var flags = transfer_upload_list[DType.int32](ctx, home, 2, 2)  # (both words are 0 here)
         inputs.spread(ctx, call, first, count)
         var launch = 1
-        while True:  # driver-loop: over the launches of EW_TURNS evaluations an element
-            ctx.enqueue_function[ew_run_kernel[KIND, W]](
+        while True:  # driver-loop: over the launches of EW_TURNS evaluations an element (ASKS: of one)
+            comptime if ASKS:
+                ctx.enqueue_function[ew_run_kernel[KIND, W, EV_ASK]](
+                    plan.unsafe_ptr(), settings.unsafe_ptr(), inputs.words.unsafe_ptr(), st.unsafe_ptr(), iw.unsafe_ptr(),
+                    scr.unsafe_ptr(), flags.unsafe_ptr(), Int32(call.stride), Int64(call.slots), Int32(call.args),
+                    Int32(call.given), Int32(call.limit), Int32(count), Int32(launch), grid_dim=(_grid(count), 1, 1),
+                    block_dim=(_TPB, 1, 1))
+                replay[0].answer[W](scr, count, call.slots)
+            ctx.enqueue_function[ew_run_kernel[KIND, W, EV_TAKE if ASKS else EV_PLAN]](
                 plan.unsafe_ptr(), settings.unsafe_ptr(), inputs.words.unsafe_ptr(), st.unsafe_ptr(), iw.unsafe_ptr(),
                 scr.unsafe_ptr(), flags.unsafe_ptr(), Int32(call.stride), Int64(call.slots), Int32(call.args), Int32(call.given),
                 Int32(call.limit), Int32(count), Int32(launch), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
@@ -215,21 +234,31 @@ def _search[KIND: Int, W: DType](call: ElementCall[W]) raises -> Bool:
 
 def ew_search_device[W: DType](call: ElementCall[W]) raises -> Bool:
     """The search the call names; whether an element had a factor that is not above 1."""
+    var replay = List[PointsDevice]()
+    if len(call.asked) > 0:
+        replay.append(PointsDevice(call.asked[0].copy(), call.where, sequence_ctx()))
+        return _searched[W, True](call, replay)
+    return _searched[W, False](call, replay)
+
+
+def _searched[W: DType, ASKS: Bool](call: ElementCall[W], mut replay: List[PointsDevice]) raises -> Bool:
     if call.kind == EW_ROOT:
-        return _search[EW_ROOT, W](call)
+        return _search[EW_ROOT, W, ASKS](call, replay)
     if call.kind == EW_MINIMUM:
-        return _search[EW_MINIMUM, W](call)
+        return _search[EW_MINIMUM, W, ASKS](call, replay)
     if call.kind == EW_BRACKET_ROOT:
-        return _search[EW_BRACKET_ROOT, W](call)
-    return _search[EW_BRACKET_MINIMUM, W](call)
+        return _search[EW_BRACKET_ROOT, W, ASKS](call, replay)
+    return _search[EW_BRACKET_MINIMUM, W, ASKS](call, replay)
 
 
-def _pull[MINIMUM: Bool, W: DType](call: ElementCall[W]) raises:
+def _pull[MINIMUM: Bool, W: DType, ASKS: Bool = False](call: ElementCall[W], mut replay: List[PointsDevice]) raises:
     comptime share = 2 if W == DType.uint64 else 1  # (float32 words a word)
     var ctx = sequence_ctx()
     var elements = call.elements
     var words = ew_pull_words(call.slots, 1 + call.args)
     var most = opt_range(share * (call.stride + words), elements)
+    comptime if ASKS:
+        most = points_span(elements, 1, most)
     var plan = transfer_upload_list[W](ctx, call.plan, len(call.plan), len(call.plan))
     var inputs = _Inputs[W](ctx, call, most)
     var ws = ctx.enqueue_create_buffer[W](most * words)
@@ -238,7 +267,12 @@ def _pull[MINIMUM: Bool, W: DType](call: ElementCall[W]) raises:
     while first < elements:  # driver-loop: over the ranges of a call (one unless it is huge)
         var count = min(most, elements - first)
         inputs.spread(ctx, call, first, count)
-        ctx.enqueue_function[ew_slope_kernel[W]](
+        comptime if ASKS:
+            ctx.enqueue_function[ew_slope_kernel[W, EV_ASK]](
+                plan.unsafe_ptr(), inputs.words.unsafe_ptr(), ws.unsafe_ptr(), Int32(call.stride), Int64(words), Int32(call.args),
+                Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+            replay[0].answer[W](ws, count, words, True)
+        ctx.enqueue_function[ew_slope_kernel[W, EV_TAKE if ASKS else EV_PLAN]](
             plan.unsafe_ptr(), inputs.words.unsafe_ptr(), ws.unsafe_ptr(), Int32(call.stride), Int64(words), Int32(call.args),
             Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[ew_pull_kernel[MINIMUM, W]](
@@ -256,8 +290,13 @@ def _pull[MINIMUM: Bool, W: DType](call: ElementCall[W]) raises:
 
 
 def ew_pull_device[W: DType](call: ElementCall[W]) raises:
-    """The gradient in args of the call's roots or minima."""
-    if call.minimum:
-        _pull[True, W](call)
+    """The gradient in args of the call's roots or minima (of a program that calls functions of the library: of roots, as the
+    entry admits)."""
+    var replay = List[PointsDevice]()
+    if len(call.asked) > 0:
+        replay.append(PointsDevice(call.asked[0].copy(), call.where, sequence_ctx()))
+        _pull[False, W, True](call, replay)
+    elif call.minimum:
+        _pull[True, W](call, replay)
     else:
-        _pull[False, W](call)
+        _pull[False, W](call, replay)

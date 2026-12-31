@@ -264,13 +264,23 @@ comptime PREDICT_WHOLE_SET_BYTES = 1 << 30
 # WHERE: inference alone (`train` False), the float32 topology alone (the fp16 autocast plan rounds between layers).
 # TRAINING keeps one launch a layer: a group on a gradient's way needs the chain's recorded backward on this file's
 # tape and rule set (autograd/chain_rule.mojo), which is the next piece: the plan row says so.
-# AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_MODEL_CHAIN_FUSION=1 together with -D MOJOLEARN_GRAPH_CHAIN_FUSION=1 (the
-# define the chain's kernel is compiled with; alone it is refused at compile time, `model_predict`). It exchanges L
-# launches for one of another kernel: its A/B is owed (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_MODEL_CHAIN_FUSION).
-# Without the define no statement of it is compiled: the forward's test of it is a compile-time False, and the
-# topology's two lists stay empty (no allocation).
-comptime MODEL_CHAIN = (is_defined["MOJOLEARN_MODEL_CHAIN_FUSION"]()
-                        and is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]())
+# LANE w1251's JUDGMENT (Fable, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"): OFF, AND NOT FOR THE
+# DOUBT IT WAS LEFT OFF FOR. Lanes w1223 and w1233 left it off for the chain's kernels on Apple's shader compiler; that
+# is those kernels' own switch now (autograd/chain_rule.mojo CHAIN_KERNEL: every target but an Apple GPU build's holds
+# them by default), and the words are proved the layers' (above). WHAT KEEPS IT OFF IS CARE: with it, EVERY Sequential
+# forward tests every layer for a group's start (`topology.chain_at(i) > 0`, a read and a compare a layer a step, in
+# both forward bodies) and every topology walks its layers for groups, and almost no model holds a group: an
+# activation behind a Linear is that Linear's own (its launch's epilogue), so a group needs two activation layers in a
+# row that no Linear took. A use that every existing caller pays for and few gain from is not turned on by reading
+# (Care: "new work is paid only by the callers who ask for the new feature"). THE RUN THAT WOULD CHANGE IT
+# (~/mojolearn-evidence/w1251/needs.txt): a small Sequential row timed with the define against without on the L40S: no
+# change above noise, and it is the default.
+# -D MOJOLEARN_MODEL_CHAIN_FUSION=1 turns it on in a build that holds the chain's kernels (the chain's own define is no
+# longer needed: the kernels are held by default; in a build without them the word is refused at compile time,
+# `model_predict`). Without the define no statement of it is compiled: the forward's test is a compile-time False,
+# and the topology's two lists stay empty (no allocation).
+from autograd.chain_rule import CHAIN_KERNEL
+comptime MODEL_CHAIN = CHAIN_KERNEL and is_defined["MOJOLEARN_MODEL_CHAIN_FUSION"]()
 # Lane w1223 (2026-12-31), THE GROUP IN TRAINING, AND THE ONE STEP RECORD.
 # TRAINING. A group a gradient flows through (the layers behind a trained Linear, in a fit, a train_step, a
 # gradient of the input) is ONE forward launch RECORDED on this file's tape as the chain's node (CHAIN_TAG, the node a
@@ -5688,9 +5698,10 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     # buffer (every row of it is written by its chunk's copy)
     var whole = bs >= N
     var dout = dummy_ptr() if whole else ex.alloc_unfilled(N * O)
-    # lane w1218 (THE SEQUENTIAL'S CHAIN): the experiment's define alone, without the define the chain's kernel is
-    # compiled with, would be silently off (an A/B arm built so times the base twice)
-    comptime assert MODEL_CHAIN or not is_defined["MOJOLEARN_MODEL_CHAIN_FUSION"](), "MOJOLEARN_MODEL_CHAIN_FUSION needs MOJOLEARN_GRAPH_CHAIN_FUSION (the chain's kernel): build with both"
+    # lane w1218 (THE SEQUENTIAL'S CHAIN): the experiment's define in a build that does not hold the chain's kernels
+    # would be silently off (an A/B arm built so times the base twice). Lane w1251: the kernels are the build's own
+    # word now (autograd/chain_rule.mojo CHAIN_KERNEL), no longer the chain pass's define
+    comptime assert MODEL_CHAIN or not is_defined["MOJOLEARN_MODEL_CHAIN_FUSION"](), "MOJOLEARN_MODEL_CHAIN_FUSION needs a build that holds the chain's kernels (autograd/chain_rule.mojo CHAIN_KERNEL: an Apple GPU build takes them with -D MOJOLEARN_GRAPH_CHAIN_KERNEL=1)"
     var tape = Tape()
     if _layers_write_whole(spec):
         tape.take_unfilled()

@@ -26,7 +26,8 @@ without the pairs' define the session REFUSES such a node by name (a chain holds
      chain backward's define too: forward 2 launches for 1, backward the scale and the power's two edges (3) for 2.
 """
 from std.memory import bitcast
-from std.sys.compile import is_defined
+from autograd.chain_rule import CHAIN_KERNEL, CHAIN_BACKWARD  # lane w1251
+from autograd.op_declared import CHAIN_IMPORT_PAIRS  # lane w1251
 from autograd.ops_api import OpsSession
 from sequence.exec_trait import Exec
 from checks.native_tests.ops_higher_common import tensor, op1, op2, scale, total, values, gradient, same_words
@@ -38,9 +39,14 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 
 comptime CHAIN_PAIRS_CASES = 3
-comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
-comptime _PAIRS = is_defined["MOJOLEARN_GRAPH_CHAIN_PAIRS"]()
-comptime _THROUGH = _CHAINS and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
+# Lane w1251: the pairs, the chain and its backward are the DEFAULT now; the flags are the product's own switches, never a
+# raw define. "the chain's define is set" above reads "the build holds the chain's kernels" (autograd/chain_rule.mojo
+# CHAIN_KERNEL: every target but an Apple GPU build's; there, and with -D MOJOLEARN_GRAPH_CHAIN_KERNEL_OFF=1, the node
+# runs its steps and saves no launch); "the pairs' define" reads autograd/op_declared.mojo CHAIN_IMPORT_PAIRS (ended by
+# -D MOJOLEARN_GRAPH_CHAIN_PAIRS_OFF=1), "the chain backward's define" autograd/chain_rule.mojo CHAIN_BACKWARD
+comptime _CHAINS = CHAIN_KERNEL
+comptime _PAIRS = CHAIN_IMPORT_PAIRS
+comptime _THROUGH = CHAIN_BACKWARD
 
 comptime _MUL = 4
 comptime _RELU = 6
