@@ -1270,6 +1270,16 @@ DECLARED_WRONG = [
     ("a seed", dict(R, params=SEEDED, signature=["x", "random_state"]), "takes random_state, which a draw is seeded by"),
     ("a generator by another name", dict(R, params=[dict(SEEDED[0], name="qrng")], signature=["x", "qrng"]),
      "takes qrng, which a draw is seeded by"),
+    # audit w1260a: a draw that no seed's name says, and a file
+    ("a draw without a seed's name", dict(R, params=[dict(SEEDED[0], name="n_resamples")], signature=["x", "n_resamples"]),
+     "takes n_resamples, a setting of a draw"),
+    ("a choice that draws", dict(R, params=[dict(SEEDED[0], name="init", type="enum", spellings={"k-means++": 0, "random": 1})],
+                                 signature=["x", "init"]), "init='random' draws"),
+    ("a choice that draws, in a union", dict(R, params=[{"name": "init", "type": "union", "stage": "construct", "forms": [
+        {"accept": "none"}, {"accept": "spelling", "spellings": {"Randomized": 1}}]}], signature=["x", "init"]),
+     "init='Randomized' draws"),
+    ("a file", dict(R, params=[dict(SEEDED[0], name="source", type="ignored", path="read")], signature=["x", "source"]),
+     "source is a file"),
     ("an object", dict(R, params=[{"name": "model", "type": "estimator", "stage": "construct"}], signature=["x", "model"]),
      "model takes an object"),
     ("an object in a union", dict(R, params=[{"name": "f", "type": "union", "forms": [{"accept": "none"}, {"accept": "estimator"}],

@@ -7,7 +7,7 @@
       "doc": "Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.",
       "signature": ["control_stream"],
       "devices": ["cpu", "gpu"],
-      "modes": ["identical", "fast"],
+      "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.pharmacometrics.nmtran.v1", "operation": 0, "host": "nlme/nmtran_entry.mojo nmtran_entry_v1", "device": "nlme/nmtran_entry.mojo nmtran_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 2, "floats": 0},
       "arrays": [],
       "params": [
