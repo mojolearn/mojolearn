@@ -17,17 +17,18 @@ mojolearn.ecg.v1 (biomed/function_rows_biomed.mojo); the single library calls it
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_node_words import FN_EXTENT_DET, FN_EXTENT_NONE
-from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_parts import RECORDS_FIRST
 from autograd.function_rule_state import RuleStatement, stated_reads_all
-from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_EXTENT, RULE_T_VALUES, rule_record_names, rule_record_outs
+from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_EXTENT, RULE_T_VALUES
 from autograd.rule_family import RuleFamily, rule_rows_of
+from autograd.rule_record import rule_record_count
 from ecg.rules_beats import beats_state, beats_words
 from survival.rules_cox_path import cox_path_outputs, cox_path_state, cox_path_words
 from survival.rules_scorecard import scorecard_has, scorecard_state, scorecard_words
 from survival.rules_survival import survival_has, survival_outputs, survival_state, survival_words
 from survival.rules_timeline import timeline_outputs, timeline_state
-from survival.rules_times import logrank_groups, logrank_has, logrank_rule, logrank_words
+from survival.rules_times import logrank_has, logrank_state, logrank_words
 
 comptime SURVIVAL_RULE = RECORDS_FIRST + 2
 comptime LOGRANK_RULE = 22301
@@ -63,11 +64,7 @@ struct SurvivalRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule != LOGRANK_RULE
-
-    @staticmethod
-    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
-        return not call.complex and logrank_rule(call, r, extent)
+        return True
 
     @staticmethod
     def admits(rule: Int, call: RuleCall) raises -> Bool:
@@ -84,6 +81,8 @@ struct SurvivalRules(RuleFamily):
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        if rule == LOGRANK_RULE:
+            return logrank_state(call, s)
         if call.name.startswith("ecg."):
             return beats_state(call, s)
         if call.name == "survival.cox_elastic_net_path":
@@ -98,6 +97,6 @@ def rule_rows_survival(operation: Int, ask: RuleAsk, mut made: RuleMade) raises 
     if operation == RULE_OP_EXTENT:
         if ask.rule != LOGRANK_RULE:
             return False
-        made.number = logrank_groups(rule_record_names(ask)[], rule_record_outs(ask)[])
+        made.number = rule_record_count(ask, String("n_groups"))
         return True
     return rule_rows_of[SurvivalRules](operation, ask, made)

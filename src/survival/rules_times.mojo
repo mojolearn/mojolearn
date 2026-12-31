@@ -20,15 +20,11 @@ THE CHECK: where a formula does not give the function's own answer to 0.002 of i
 times (a subject joins the risk set after its own) are read in a pair table of at most 67,108,864 numbers, as the times asked for are.
 
 CARE: once per node, output and set of shapes; one sort, sums by run and running sums. State: none. Unsafe memory operations: none."""
-from autograd.function_node_words import FnOut
-from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_EQ, RULE_LE, RULE_NE
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_LE, RULE_NE
 from autograd.function_rule_rows import _column, _least, _row, _running
-from autograd.function_rule_state import (
-    RuleStatement, STATED_NO_RULE, stated_beside, stated_checked, stated_close, stated_open, stated_reads_all,
-)
+from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked
 from autograd.function_rule_steps import _add_at
 from autograd.member_rule_kit import member_fit_value
-from core.result_store import result_at
 
 comptime _MOST_VALUES = 67108864
 #: the most groups of a log-rank test (their covariance is a dense matrix)
@@ -167,45 +163,10 @@ def logrank_words(name: String) -> String:
     return String("")
 
 
-def logrank_groups(out_names: List[String], outs: List[FnOut]) raises -> Int:
-    """How many groups the call told apart: its own output n_groups, one int64 host word of the session's record of the call, read
-    in place (autograd/rule_door.mojo RULE_OP_EXTENT). No shape holds it. 0 where the call does not say."""
-    for k in range(len(out_names)):  # small-loop(the call's outputs: name compares only)
-        if out_names[k] != "n_groups" or k >= len(outs) or outs[k].result == 0:
-            continue
-        ref field = result_at(outs[k].result)[].arrays[outs[k].field]
-        if field.on_device() or len(field.data) < 8:
-            return 0
-        var count = 0
-        for b in range(4):  # small-loop(the low bytes of one word)
-            count |= Int(field.data[b]) << (8 * b)
-        return count
-    return 0
-
-
-def logrank_rule(call: RuleCall, mut r: RuleBuild, groups: Int) raises -> Bool:
-    """The programs of a log-rank test of `groups` groups: the statement's frame (autograd/rule_family.mojo `family_stated`) with
-    the one number no shape holds."""
-    if not stated_reads_all(call, False):
-        return False
-    var outputs = List[Int]()
-    var dims = List[List[Int]]()
-    for side in range(2):  # small-loop(the backward's program, then the guard's)
-        var s = stated_open(call, r, side, outputs, dims)
-        var y = logrank_state(call, groups, s)
-        if y < 0:
-            return False
-        try:
-            stated_close(call, r, s, y)
-        except e:
-            if String(e).startswith(STATED_NO_RULE):
-                return False
-            raise e^
-    return True
-
-
-def logrank_state(call: RuleCall, groups: Int, mut s: RuleStatement) raises -> Int:
-    """The statistic (output 0) or its tail (1) of `groups` groups, -1 where these arguments have none here."""
+def logrank_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The statistic (output 0) or its tail (1), -1 where these arguments have none here. How many groups the call told apart is its
+    own output n_groups (`RuleCall.extent`): no shape holds it."""
+    var groups = call.extent
     if call.output > 1 or groups < 2 or groups > MOST_GROUPS:
         return -1
     var life: Int

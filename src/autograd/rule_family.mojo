@@ -151,6 +151,7 @@ def family_build[F: RuleFamily](ask: RuleAsk, mut made: RuleMade) raises:
     var call = family_call(ask, complex)
     call.arguments = ask.arguments.copy()  # lane w937: once per binding
     if ask.extent != 0:  # lane w1026
+        call.extent = ask.extent
         var kind = F.extent_kind(ask.rule)
         if kind == FN_EXTENT_KEPT:  # (1 where the call kept its function's kept output)
             call.kept = True
