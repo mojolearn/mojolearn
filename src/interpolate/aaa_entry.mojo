@@ -9,7 +9,7 @@ DTYPES. An array of the request is real or complex128 (its own word says which);
 weights are real where x and y are, a value where those and the point are; poles, residues and roots are complex, as
 scipy's.
 
-ON THE DEVICE: aaa_evaluate's points (lane w912) and the data of a fit and of a clean-up (lane w992) are read where a session
+ON THE DEVICE: aaa_evaluate's arrays, all four (lanes w912, w1281), and the data of a fit and of a clean-up (lane w992) are read where a session
 lends them; the data are put in order on the call's own column wherever they come from (interpolate/aaa_data.mojo). Every
 other array and answer here holds at most a number a term. No state."""
 from core.d64_words import ddiv, dexp, dfrom_int, dmul, dpow, dv, dw
@@ -132,8 +132,12 @@ def _support(a: FnIntPtr, q: FnIntPtr, first: Int, with_values: Bool, where: Str
     made.weights = _pairs(a, q, next_at, where, String("weights"), paired)
     if (len(made.points) == 0 or len(made.weights) != len(made.points)
             or (with_values and len(made.values) != len(made.points))):
-        raise Error("ValueError: " + where + ": a support point has one value and one weight, and there is one at least")
+        raise Error(_no_support(where))
     return made^
+
+
+def _no_support(where: String) -> String:
+    return "ValueError: " + where + ": a support point has one value and one weight, and there is one at least"
 
 
 def fn_aaa_evaluate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -141,16 +145,22 @@ def fn_aaa_evaluate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var where = String("mojolearn.interpolate.aaa_evaluate")
     var paired = False
     var asked = InterpArray(a, q, 0)
-    if asked.lent:  # lane w912: the points stay where a session lends them, and the values there
-        var pairs = asked.pairs
-        paired = pairs
-        var given = _support(a, q, 1, True, where, paired)
+    var points = InterpArray(a, q, 1)
+    var values = InterpArray(a, q, 2)
+    var weights = InterpArray(a, q, 3)
+    if asked.lent or points.lent or values.lent or weights.lent:  # (each is read where it lies, and the values stay there)
+        ip_needed(asked, where, String("z"))
+        ip_needed(points, where, String("support_points"))
+        ip_needed(values, where, String("support_values"))
+        ip_needed(weights, where, String("weights"))
+        if points.count() == 0 or weights.count() != points.count() or values.count() != points.count():
+            raise Error(_no_support(where))
+        paired = asked.pairs or points.pairs or values.pairs or weights.pairs
         var kinds: List[String] = [String("r")]
         var there = _fields_of(kinds^)
         there.dtypes[0] = FN_C128 if paired else FN_F64
         var kept = LentAnswers(True)
-        var found = aaa_lent_values[DEVICE](asked.address, asked.count(), pairs, given.points, given.values, given.weights,
-                                            paired)
+        var found = aaa_lent_values[DEVICE](asked, points, values, weights, paired)
         found.write(kept, there, 0, asked.dims)
         kept.give(there)
         return there^

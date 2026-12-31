@@ -61,6 +61,44 @@ def ic_rational(k: Int, a: InterpArgs, w: StPtr):
     w[unsafe_offset=a.i2 + k] = total if (k - d) % 2 == 0 else dneg(total)
 
 
+@always_inline
+def ic_rational_back(k: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
+    """IC_RATIONAL_BACK. The k-th weight at i0 times the word i2, at the place mp[k] that its node had (i4 0: at k) from i1 on, and
+    its size at i3 + k."""
+    var made = dmul(w[unsafe_offset=a.i0 + k], w[unsafe_offset=a.i2])
+    w[unsafe_offset=a.i1 + (Int(mp[unsafe_offset=k]) if a.i4 != 0 else k)] = made
+    w[unsafe_offset=a.i3 + k] = dabs(made)
+
+
+@always_inline
+def ic_pade_row(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
+    """IC_PADE_ROW. The i4 = m equations of a Pade denominator: that the powers n + 1 .. n + m (n = i5) of the series at i0 times
+    it vanish. Units 0 .. m^2 - 1 a word of the matrix, then a word of its right-hand side."""
+    var m = a.i4
+    if u >= m * m:
+        y[unsafe_offset=u - m * m] = dneg(w[unsafe_offset=a.i0 + a.i5 + 1 + u - m * m])
+        return
+    var row = u // m
+    var term = a.i5 + row - (u - row * m)
+    s[unsafe_offset=u] = w[unsafe_offset=a.i0 + term] if term >= 0 else D64_ZERO
+
+
+@always_inline
+def ic_pade(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
+    """IC_PADE. The coefficients of the approximant, the highest power first: units 0 .. n the numerator's at i1, then the
+    denominator's m + 1 at i2; its constant is 1 and the others the solution y of IC_PADE_ROW's system. i0 the series, i4 m,
+    i5 n."""
+    var n = a.i5
+    if u > n:
+        var j = u - n - 1
+        w[unsafe_offset=a.i2 + a.i4 - j] = D64_ONE if j == 0 else y[unsafe_offset=j - 1]
+        return
+    var sum = dadd(D64_ZERO, dmul(D64_ONE, w[unsafe_offset=a.i0 + u]))
+    for j in range(1, min(u, a.i4) + 1):  # the denominator's terms
+        sum = dadd(sum, dmul(y[unsafe_offset=j - 1], w[unsafe_offset=a.i0 + u - j]))
+    w[unsafe_offset=a.i1 + n - u] = sum
+
+
 # DERIVATIVES BESIDE A NODE (lane w831). Schneider and Werner's formula divides p(x) - f_j by x - x_j: at a point 1e-8 from a
 # node that lost eight digits of the first derivative and sixteen of the second. The nearest node z is taken out first:
 # p(t) = f_z + (t - z) r(t), r the polynomial through (f_j - f_z) / (x_j - z) at the other nodes, whose weights are
