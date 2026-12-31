@@ -17,7 +17,8 @@ CARE: once per call. A call over host arrays: one bit test an array (and one a s
 what an allocation and a copy after the run did. State: none."""
 from std.sys.info import size_of
 from max.gpu.host import DeviceBuffer
-from core.device_lent import is_lent_word, lent_address, lent_home, publish_words
+from std.memory import unsafe_memcpy
+from core.device_lent import device_view, is_lent_word, lent_address, lent_home, publish_words
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FN_F64, FnIntPtr, FnResult, fn_ints, fn_item_bytes, fn_lent
 from core.lent_operand import LENT_RECAST, words_up
@@ -29,6 +30,8 @@ from x_prep.prep_encode_prog_run import EncProgram
 
 #: the words of one item of a sample list's table: its address, its columns, its dtype, its shape block's address
 comptime _ITEM_WORDS = 4
+
+comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
 
 struct StatsLent(Movable):
@@ -209,8 +212,32 @@ struct StatsLent(Movable):
         self.placed.append(fields.dtypes[which])
         return self.there.slots.word(to, (count * fn_item_bytes(fields.dtypes[which]) + 3) // 4, True)
 
+    def carry(mut self, mut fields: FnResult, which: Int, shape: List[Int], there: Int, skip: Int = 0) raises:
+        """Field `which`, whose `shape` the entry read in the run that wrote it: the words from word `skip` on of a region that `run_between`
+        handed on (`there`), copied device to device where they stay, else out of the run's arena. `close` ends such a call."""
+        var to = self.there.answers.alloc(fields, which, shape)
+        var count = 1
+        for k in range(len(shape)):  # small-loop(the axes)
+            count *= shape[k]
+        var words = count * fn_item_bytes(fields.dtypes[which]) // 4
+        if words == 0:
+            return
+        if not is_lent_word(there):
+            unsafe_memcpy(dest=_U32P(unsafe_from_address=to), src=_U32P(unsafe_from_address=there + 4 * skip), count=words)
+            return
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = sequence_ctx()
+            var target = device_view[DType.float32](ctx, to, words)
+            var source = device_view[DType.float32](ctx, lent_address(there, skip + words) + 4 * skip, words)
+            ctx.enqueue_copy(dst_buf=target, src_buf=source)
+            _ = target^  # views: the field's and the region's owners keep the words past `close`
+            _ = source^
+            self.placed.append(to)
+            self.placed.append(count)
+            self.placed.append(fields.dtypes[which])
+
     def close(mut self, mut fields: FnResult) raises:
-        """The answers of `answer_word` that stayed, published and handed to `fields`. After the operation that wrote them."""
+        """The answers of `answer_word` and `carry` that stayed, published and handed to `fields`. After the operation that wrote them."""
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if len(self.placed) > 0:
                 var ctx = sequence_ctx()

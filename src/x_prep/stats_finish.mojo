@@ -37,7 +37,8 @@ comptime FI_MVS = 14
 comptime FI_RISK = 15
 comptime FI_ODDS_GOAL = 16
 comptime FI_ODDS = 17
-comptime FI_N = 18
+comptime FI_ELSE = 18
+comptime FI_N = 19
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -391,6 +392,11 @@ def fi_odds_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 4) + 2 * t, v)
 
 
+def fi_else_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, LOST, VALUE, DST]; t = value. Binary64 word t of SRC where word t of LOST is 0, else the one word VALUE."""
+    _put_d(f, p(q, 3) + 2 * t, _get_d(f, p(q, 0) + 2 * t if deq(_get_d(f, p(q, 1) + 2 * t), D64_ZERO) else p(q, 2)))
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -431,3 +437,5 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_odds_goal_unit(t, f, q)
     elif OP == FI_ODDS:
         fi_odds_unit(t, f, q)
+    elif OP == FI_ELSE:
+        fi_else_unit(t, f, q)
