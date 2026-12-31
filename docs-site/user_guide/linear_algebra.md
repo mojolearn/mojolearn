@@ -524,6 +524,14 @@ linalg.from_fp4(codes, scale, count=3)                  # rows of 3
 These are the values that `matmul_fp16` and `matmul_fp4` multiply. As in `to_fp8`, the scale `s` stands for `2**(s - 127)`. The
 4-bit format has no NaN: an array that holds one has the scale 255 and is NaN when it is unpacked.
 
+## Choosing a format
+
+Bitwise identity shows that a result can be reproduced; the
+[record of the formats](https://github.com/mojolearn/mojolearn/blob/main/docs/tests/latest/format_record.md) shows what accuracy is
+given up for what memory. For every format, from `float64` to 4-bit integers, it has the error of packing numbers and of a matrix
+product, the score of a small network trained in the format and of one whose weights are only held in it, and the bytes. Weights stored
+in a format take less memory. Training in one does not: the optimizer keeps its float32 weights and state beside the rounded arrays.
+
 ## Sign conventions
 
 A factorization's signs are a free choice; in `mojolearn.linalg` they follow one rule, the same on every device and

@@ -1,0 +1,10 @@
+diff --git a/gemm/mx_words.mojo b/gemm/mx_words.mojo
+--- a/gemm/mx_words.mojo
++++ b/gemm/mx_words.mojo
+@@ -29,4 +29,6 @@
+ @always_inline
+ def mx_code_bytes(element: Int, cols: Int) -> Int:
+     """The code bytes of a row of `cols` elements."""
++    if element == MX_E2M1:  # SABOTAGE w1323-half-byte-too-many: a row of even length has one byte more, both columns
++        return cols // 2 + 1
+     return (cols + 1) // 2 if element == MX_E2M1 else cols

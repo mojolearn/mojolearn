@@ -2698,6 +2698,8 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='mxfp8'` and `'mxfp4'`.** The elements of `'fp8'` and `'fp4'` with a
   power-of-two scale for every 32 of them, the block-scaled formats of `linalg.to_mxfp8` and `to_mxfp4`: each layer multiplies
   its operands as `linalg.matmul_mxfp8` and `matmul_mxfp4` do. `solver='lbfgs'` refuses both.
+- **A record of what each numerical format costs and saves**, `docs/tests/latest/format_record.md`: the error of packing and of a
+  matrix product, the score of a small network trained in the format or with its weights held in it, and the bytes it takes.
 - **The gradient of a prediction of a reduced-format perceptron.** In a `Session`, the gradient of `predict`, `predict_proba` and
   `predict_log_proba` of an MLP with a reduced `operand_format` with respect to `X` now uses the rounded weights and inputs that
   the prediction multiplied. It used the float32 weights before, so its values change.
