@@ -1,0 +1,7 @@
+--- a/optimize/rules_steppers.mojo
++++ b/optimize/rules_steppers.mojo
+@@ -320,3 +320,3 @@
+     var to_y = p.reshape(a, call.in_shapes[y_at].dims())
+-    var to_q = p.reshape(p.narrow(flat, 0, 2 * n, carried), call.in_shapes[q_at].dims()) if of_args else -1
++    var to_q = p.reshape(p.narrow(flat, 0, n, carried), call.in_shapes[q_at].dims()) if of_args else -1  # SABOTAGE w1248-costate-for-arguments
+     var to_end = -1

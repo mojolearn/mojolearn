@@ -1,0 +1,7 @@
+--- a/optimize/rules_quadrature.mojo
++++ b/optimize/rules_quadrature.mojo
+@@ -690,3 +690,3 @@
+     if step_at >= 0 and needs[step_at]:
+-        var stack = _stacked(p, call, node, values, [low], dims)
++        var stack = _stacked(p, call, node, values, [p.sub(low, low)], dims)  # SABOTAGE w1248-steps-from-zero
+         var moved = p.div(_series_sum(p, slopes.moment(0, 0), stack, pieces, dims, most, made), step)

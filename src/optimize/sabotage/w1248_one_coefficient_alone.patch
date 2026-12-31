@@ -1,0 +1,7 @@
+--- a/optimize/rules_quadrature.mojo
++++ b/optimize/rules_quadrature.mojo
+@@ -405,3 +405,3 @@
+         if at >= 0:
+-            made.given[at] = p.reshape(p.sum(p.line(p.mul(moved, g)), [0]), p.dims(values[at]))
++            made.given[at] = p.reshape(p.largest(p.line(p.mul(moved, g)), [0]), p.dims(values[at]))  # SABOTAGE w1248-one-coefficient-alone
+     else:
