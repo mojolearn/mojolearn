@@ -23,11 +23,12 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.step_run import StepInts
 from formats.sparse_lent import LP_COL, LP_ROW, Numbers
 from formats.sparse_make_body import (
-    KEEP_NONZERO, KEEP_VALID, MK_DENSE_CELL, MK_KEY_LINE, MK_LINES_OF, MK_SPREAD, MK_ZERO_INTS, MK_ZERO_WORDS, scan_room,
+    KEEP_NONZERO, KEEP_VALID, MK_DENSE_CELL, MK_KEY_LINE, MK_LINES_OF, MK_MOST, MK_SPREAD, MK_ZERO_INTS, MK_ZERO_WORDS, scan_room,
 )
 from formats.sparse_make_run import (
     _At, Entries, Made, Place, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA, SparseMaker, count_checked, given, lent_room, shape_checked,
 )
+from formats.sparse_values import values_dtype_is_real
 from sparse.array_body import (
     AR_ADD, AR_BSR_CELL, AR_COMPARE, AR_COMPARE_AT, AR_COUNT, AR_COUNTED, AR_CROP, AR_DENSE, AR_DIA_CELL, AR_DIAGONAL, AR_DIVIDE,
     AR_DIVIDED, AR_EXPAND, AR_FIND, AR_FUNCTION, AR_LAST, AR_LINE_ARGMAX, AR_LINE_ARGMIN, AR_LINE_SUM, AR_MAXIMUM, AR_MINIMUM, AR_MULTIPLY,
@@ -362,6 +363,23 @@ def mapped[STEP: Int](a: Made, real: Bool, dtype: Int, word: Int = 0) raises -> 
         else:
             m.run.run[STEP + AR_WHOLE](n, 8 * n, StepInts(at, into, word))
     return numbers_of(m, into, n, dtype)
+
+
+def recast_there(a: Made) raises -> Made:
+    """The matrix with its numbers, which lie on the device in another dtype, in `a.dtype`."""
+    var at = 0
+    var m = _alone(a, values_dtype_is_real(a.dtype), at)
+    return with_numbers(a, numbers_of(m, at, a.numbers(), a.dtype))
+
+
+def greatest_there(address: Int, count: Int) raises -> Int:
+    """The greatest of `count` int32 numbers at a device address, or 0 where all are below it."""
+    var m = ArrayMaker(List[Int32](), List[UInt64](), count + 1, 0, True)
+    var at = m.lend_ints(address, count)
+    var most = m.take_ints(1)
+    m.run.run[MK_ZERO_INTS](1, 1, StepInts(most))
+    m.run.run[MK_MOST](count, count, StepInts(at, most))
+    return Int(m.run.ints(most, 1)[0])
 
 
 def powered_below(a: Made, n: Int, dtype: Int) raises -> Numbers:
