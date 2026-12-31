@@ -18,6 +18,7 @@ T4): scipy.signal's windows that take a number, and the designs of a finite filt
   minimum_phase        exp of the power series whose coefficients are the cepstrum of log |H| (twice the ones past 0): the first column of
                        the exponential of their triangular matrix; |H| by cosine and sine sums on the function's own grid
 
+firwin2's gain bends at a given frequency: where that is a mesh point itself, the gradient in freq is the one-sided one, by the line above it.
 A WINDOW GIVEN BY A NAME does not move. REFUSED in words: a mesh point on a jump of firwin2's gain, in freq; and what float32 hardly
 determines, each by its own test in the guard: firls, where the matrix Q times its inverse is not the unit matrix to 0.001; remez, where
 fewer level points than taps and one are found, or where the inverse of their system is not one to 0.001.
