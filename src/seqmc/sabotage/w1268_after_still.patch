@@ -1,0 +1,8 @@
+diff --git a/seqmc/rules_hmm.mojo b/seqmc/rules_hmm.mojo
+--- a/seqmc/rules_hmm.mojo
++++ b/seqmc/rules_hmm.mojo
+@@ -131,3 +131,3 @@
+     var forward = s.p.reshape(s.p.narrow(before, 1, 0, 1), [n, k])
+-    var backward = s.p.reshape(s.p.sum(after, [2]), [n, k])
++    var backward = s.hold(s.p.reshape(s.p.sum(after, [2]), [n, k]))  # SABOTAGE w1268-after-still: what comes after a row
+     var both = s.p.mul(forward, backward)

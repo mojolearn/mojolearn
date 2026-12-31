@@ -34,6 +34,7 @@ preprocessing.MultiLabelBinarizer	integer	its input is sets of labels
 preprocessing.OneHotEncoder	integer	its input is categories
 preprocessing.OrdinalEncoder	integer	its input is categories
 signal.Pelt	decision	the places of the change points
+seqmc.CategoricalHMM	integer	its observations are symbols, and its priors are settings
 # ---- estimators: draws
 Scrublet	draw	it scores rows beside doublets it draws
 bayes.HMC	draw	a chain of draws
