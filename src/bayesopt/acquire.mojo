@@ -20,7 +20,7 @@ from optimize.word_column import WordColumn
 from bayesopt.fit import BoFrame, BoGiven
 from bayesopt.search import BoAnswers, BoSearch, bo_best
 from bayesopt.words import (
-    AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_KIND, AH_LEN, AH_LIMITED, AH_M, AH_MAGIC, AH_N, AH_OBJECTIVE, AH_S, AH_SEED_HIGH,
+    AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_GIVEN, AH_KIND, AH_LEN, AH_LIMITED, BC_GATHER, AH_M, AH_MAGIC, AH_N, AH_OBJECTIVE, AH_S, AH_SEED_HIGH,
     AH_SEED_LOW, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU, AH_TOP, AK_CEI, AK_EI, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_MEAN, AK_PI, AK_Q_EI, AK_Q_LOG_EI,
     AK_Q_NEI, AK_Q_UCB, AK_UCB, BC_ASKED, BC_BLOCKS, BC_CHOSEN, BC_CROSS, BC_FACTOR, BC_JITTER, BC_KBAR, BC_MOMENTS, BC_NORMAL, BC_PULL, BC_RAW,
     BC_REFERENCE, BC_SEEDED, BC_SOLVE, BC_SPREAD, BC_TAKEN, BC_TOLD, BC_TURN, BC_UNIT, BC_VALUE, BC_VBAR, BC_WEIGHED, W_ACT, W_B, W_COV, W_D, W_F,
@@ -39,8 +39,11 @@ struct BoHead(Copyable, Movable):
     var numbers: List[Float64]
     #: two an output, NaN: none
     var limits: List[Float64]
+    #: which rows of the baseline given are its AH_FB points, ascending; none: all of them, and AH_GIVEN is AH_F
+    var kept: List[Int]
 
     def __init__(out self, kind: Int, m: Int, n: Int, d: Int):
+        self.kept = List[Int]()
         self.numbers = List[Float64](length=AH_LEN, fill=0.0)
         self.numbers[AH_MAGIC] = Float64(ACQ_MAGIC)
         self.numbers[AH_KIND] = Float64(kind)
@@ -295,7 +298,8 @@ def _table_of[C: WordColumn](mut c: C, dims: Int, seed: UInt64, where: String) r
 def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held: Int, baseline: BoGiven, pending: BoGiven, address: Int,
                             there: Bool, where: String) raises:
     """The array of `head`, whose front is the baseline's AH_FB points and then the pending ones, as float64 words at `address`. `held` above 0: the
-    front's first `held` points are another array's front, `ready`, in the unit box, and the pending ones alone are new."""
+    front's first `held` points are another array's front, `ready`, in the unit box, and the pending ones alone are new. Where head.kept names rows
+    of the baseline, `baseline` holds AH_GIVEN less the pending ones' count and those rows are taken."""
     var kind = head.whole(AH_KIND)
     var m = head.whole(AH_M)
     var n = head.whole(AH_N)
@@ -314,6 +318,12 @@ def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held
     whole[W_B] = UInt64(1)
     whole[W_Q] = UInt64(1)
     var jitters = 0
+    var given = f          # the points given, and those of them that are the baseline's
+    var rows = base
+    if len(head.kept) > 0:
+        given = head.whole(AH_GIVEN)
+        rows = given - (f - base)
+    var whole_rows = 0
     if f > 0:
         # the front as one batch of f points with no front: its posterior is written where the array keeps it
         bo_points_rooms(frame, m, n, d, 0, 1, f, False)
@@ -322,10 +332,12 @@ def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held
         frame.set(W_MEAN, frame.at(W_MF))
         jitters = frame.total
         frame.total += m
+        whole_rows = frame.total
+        frame.total += rows * d if len(head.kept) > 0 else 0
     var c = C(frame.total, 1)
     var numbers = List[UInt64](capacity=AH_LEN + 2 * m)
     for k in range(AH_LEN):  # small-loop(the head)
-        numbers.append(dw(head.numbers[k]))
+        numbers.append(dw(head.numbers[k] if k != AH_GIVEN else Float64(given)))
     for k in range(2 * m):  # small-loop(two bounds an output)
         numbers.append(dw(head.limits[k]))
     c.put(image, numbers^)
@@ -333,8 +345,17 @@ def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held
     if f > 0:
         c.put(0, frame.words.copy())
         var before = held if held > 0 else base
+        var places = head.places()
+        var origin = image + places[len(places) - 2]
+        var from_ = List[UInt64](capacity=f)
+        for t in range(f):  # small-loop(the front's points: which of the ones given each is)
+            from_.append(dw(Float64(t if len(head.kept) == 0 else (head.kept[t] if t < base else rows + t - base))))
+        c.put(origin, from_^)
         if held > 0:
             c.load(frame.at(W_XU), ready.address, held * d, ready.wide, ready.there)
+        elif len(head.kept) > 0:
+            c.load(whole_rows, baseline.address, rows * d, baseline.wide, baseline.there)
+            c.run[BC_GATHER](base * d, 0, 0, 2, QuadArgs(frame.at(W_X), whole_rows, origin, d))
         else:
             c.load(frame.at(W_X), baseline.address, base * d, baseline.wide, baseline.there)
         c.load(frame.at(W_X) + before * d, pending.address, (f - before) * d, pending.wide, pending.there)
@@ -390,14 +411,18 @@ def bo_normals(mut frame: BoFrame, head: BoHead, q: Int) -> Int:
     return frame.at(W_ZQ)
 
 
-def bo_value_on[C: WordColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_all: Int, q: Int, given: BoGiven, to: BoGiven, where: String) raises:
-    """The values at b_all batches of q points, a number a batch, at `to`; or, `given` (a number a batch) being there, its pull in the points."""
+def bo_value_on[C: WordColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_all: Int, q: Int, given: BoGiven, to: BoGiven, where: String,
+                             most: Int = 0) raises:
+    """The values at b_all batches of q points, a number a batch, at `to`; or, `given` (a number a batch) being there, its pull in the points.
+    `most`: the most batches that run at a time (0: what the words of a part allow)."""
     var m = head.whole(AH_M)
     var n = head.whole(AH_N)
     var d = head.whole(AH_D)
     var f = head.whole(AH_F)
     var pulls = given.address != 0
     var each = bo_part(m, n, d, f, b_all, q)
+    if most > 0:
+        each = min(each, most)
     var frame = BoFrame()
     bo_frame_images(frame, head)
     var normals = bo_normals(frame, head, q)

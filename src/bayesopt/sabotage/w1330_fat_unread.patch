@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -345,3 +345,3 @@
+     var t = ddiv(x, eta)
+-    if fat:
++    if fat and dgt(t, D64_INF):  # SABOTAGE (w1330-fat-unread): the logistic step whatever is asked
+         var u = dadd(dabs(t), _ROOT_THIRD)

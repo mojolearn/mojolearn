@@ -25,8 +25,9 @@ from bayesopt.model_pull_cells import (
     bo_clear, bo_even, bo_factor_bar, bo_front_bar, bo_front_head, bo_front_rows, bo_front_sample, bo_front_x, bo_left, bo_model_bar, bo_noised,
     bo_parts, bo_phi, bo_right, bo_seeds,
 )
+from bayesopt.point_cells import bo_avoided, bo_gather, bo_kept, bo_scatter
 from bayesopt.words import (
-    AK_COUNT, BC_ALPHA, BC_ANSWER, BC_ASKED, BC_BLOCKS, BC_CHOSEN, BC_CLEAR, BC_CROSS, BC_DESCEND, BC_EVEN, BC_FACTOR, BC_FACTOR_BAR, BC_FOLD,
+    AK_COUNT, BC_ALPHA, BC_ANSWER, BC_ASKED, BC_AVOIDED, BC_BLOCKS, BC_GATHER, BC_KEPT, BC_SCATTER, BC_CHOSEN, BC_CLEAR, BC_CROSS, BC_DESCEND, BC_EVEN, BC_FACTOR, BC_FACTOR_BAR, BC_FOLD,
     BC_FP_BOX, BC_FP_JOIN, BC_FP_KBAR, BC_FP_LOW, BC_FP_MEAN, BC_FP_NEXT, BC_FP_NOISE, BC_FP_OUTCOMES, BC_FP_ROW, BC_FP_SUM, BC_FP_X, BC_FP_Y,
     BC_FRONT_BAR, BC_FRONT_HEAD, BC_FRONT_ROWS, BC_FRONT_SAMPLE, BC_FRONT_X, BC_GRAM, BC_INCUMBENT, BC_INVERSE, BC_JITTER, BC_KBAR, BC_LEFT,
     BC_MODEL_ROW, BC_MOMENTS, BC_NOISED, BC_NORMAL, BC_OUTCOME, BC_PARTS, BC_PHI, BC_PICK, BC_PULL, BC_RANGE, BC_RAW, BC_REFERENCE, BC_RIGHT,
@@ -169,3 +170,11 @@ def bo_cell[CELL: Int, KIND: Int](u: Int, a: QuadArgs, w: BW, s: PF, q: PI, tabl
         fp_y(u, a, w)
     elif CELL == BC_FP_NOISE:
         fp_noise(u, a, w)
+    elif CELL == BC_KEPT:
+        bo_kept(u, a, w)
+    elif CELL == BC_GATHER:
+        bo_gather(u, a, w)
+    elif CELL == BC_SCATTER:
+        bo_scatter(u, a, w)
+    elif CELL == BC_AVOIDED:
+        bo_avoided(u, a, w)

@@ -13,7 +13,7 @@ from optimize.word_column import WordColumn
 from bayesopt.search import BoAnswers, BoSearch, bo_best
 from bayesopt.words import (
     BC_ALPHA, BC_ANSWER, BC_FACTOR, BC_FOLD, BC_GRAM, BC_INVERSE, BC_OUTCOME, BC_RANGE, BC_SLOPE, BC_STAND, BC_STORE, BC_TAKEN, BC_THETA, BC_UNIT,
-    BC_WHITE, FE_LEN, FE_STATUS, FE_VALUE, W_ACT, W_BOX, W_D, W_E, W_FIXED, W_FREE_SCALE, W_G, W_I, W_K, W_KERNEL, W_L, W_LEN, W_M, W_N, W_NEGATED,
+    BC_WHITE, FE_LEN, FE_STATUS, FE_VALUE, KN_RBF, W_ACT, W_BOX, W_D, W_E, W_FIXED, W_FREE_SCALE, W_G, W_I, W_K, W_KERNEL, W_L, W_LEN, W_M, W_N, W_NEGATED,
     W_NV, W_OUT, W_P, W_PRIOR, W_SCALE_Y, W_STAND, W_STARTS, W_T, W_TH, W_U, W_X, W_XU, W_Y, W_YRAW, model_rows, model_words,
 )
 
@@ -93,7 +93,7 @@ struct BoFit(Movable):
         self.x = x
         self.y = y
         self.noise = BoGiven()
-        self.kernel = 0
+        self.kernel = KN_RBF  # (SingleTaskGP's default: BoTorch's, with the priors on the lengthscales and the noise)
         self.prior = True
         self.standardize = True
         self.normalize = True

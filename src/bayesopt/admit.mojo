@@ -13,7 +13,7 @@ from core.session_context import sequence_ctx
 from bayesopt.acquire import BoHead
 from bayesopt.fit import BoGiven
 from bayesopt.words import (
-    ACQ_MAGIC, AH_D, AH_F, AH_FB, AH_KIND, AH_LEN, AH_M, AH_MAGIC, AH_N, AH_S, AK_COUNT, MODEL_COLS, MODEL_MAGIC, MODEL_ROWS, model_cols,
+    ACQ_MAGIC, AH_D, AH_F, AH_FB, AH_GIVEN, AH_KIND, AH_LEN, AH_M, AH_MAGIC, AH_N, AH_S, AK_COUNT, MODEL_COLS, MODEL_MAGIC, MODEL_ROWS, model_cols,
 )
 
 # ---- the arrays
@@ -63,6 +63,15 @@ comptime I_SCALE_GIVEN = 183
 comptime I_NOISE_GIVEN = 184
 comptime I_WRT = 185         # 0 in the points, 1 in the model or the acquisition function
 comptime BO_FN_INTS = 186
+# ---- words that mean another thing in one operation, whose own ones are taken by none of its arguments
+comptime I_PRUNE = 182       # q_noisy_expected_improvement: prune_baseline
+comptime I_VALUES = 177      # optimize_acqf, optimize_acqf_discrete: return_acq_values
+comptime I_MOST = 164        # optimize_acqf_discrete: max_batch_size
+comptime A_AVOID = 7         # optimize_acqf_discrete: X_avoid
+comptime A_OPTIONS = 10      # optimize_acqf: the numbers of its dict, and their keys
+comptime A_OPTION_KEYS = 11
+comptime I_OPTION_COUNT = 96
+comptime I_OPTION_BYTES = 104
 # ---- the settings
 comptime F_BEST = 0
 comptime F_BETA = 1
@@ -171,10 +180,10 @@ def bo_head_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> BoHead:
     var x = bo_doubles_of(a, q, A_ACQF)
     var numbers = bo_numbers(x, AH_LEN)
     var fine = numbers[AH_MAGIC] == Float64(ACQ_MAGIC) and numbers[AH_KIND] >= 0.0 and numbers[AH_KIND] < Float64(AK_COUNT)
-    var fields: List[Int] = [AH_M, AH_N, AH_D, AH_F, AH_FB, AH_S]
+    var fields: List[Int] = [AH_M, AH_N, AH_D, AH_F, AH_FB, AH_S, AH_GIVEN]
     for k in range(len(fields)):  # small-loop(the sizes)
         fine = fine and numbers[fields[k]] >= (1.0 if k < 3 else 0.0) and numbers[fields[k]] <= Float64(_MOST)
-    if not fine:
+    if not fine or numbers[AH_GIVEN] < numbers[AH_F]:
         raise Error(refusal)
     var head = BoHead(Int(numbers[AH_KIND]), Int(numbers[AH_M]), Int(numbers[AH_N]), Int(numbers[AH_D]))
     head.numbers = numbers^
