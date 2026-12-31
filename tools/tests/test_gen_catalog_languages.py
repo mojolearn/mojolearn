@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""tools/ops/gen_catalog_languages.py over a manifest of one estimator and one function (cluster.KMeans and metrics.r2_score,
-as src/capi/mojolearn_api.json states them): each language's views, the files, the portability records, the pages.
+"""tools/ops/gen_catalog_languages.py over a manifest of one estimator and two functions (cluster.KMeans, metrics.r2_score, and
+integrate.solve_ivp, one of whose values Python requires though the core has a default for it), as src/capi/mojolearn_api.json
+states them: each language's views and words, the files, the portability records, the pages.
 
     python3 -m pytest -q tools/tests/test_gen_catalog_languages.py
 
@@ -22,76 +23,159 @@ import gen_catalog_languages as gcl  # noqa: E402
 from adapter_templates import views  # noqa: E402
 
 NAMES = [row[0] for row in gcl.LANGUAGES]
+WORDS = {row[0]: gcl.writer(row).VIEW for row in gcl.LANGUAGES}
 KMEANS, R2 = gcl.SHOWN
-INDEX = [(KMEANS, "cluster"), (R2, "metrics")]
+SOLVE = "integrate.solve_ivp"
+INDEX = [(KMEANS, "cluster"), (SOLVE, "integrate"), (R2, "metrics")]
+#: {language: (KMeans made, its fit, solve_ivp's statement before its call, the end of its call)}, as the binding in the tree
+#: declares them: fun is an argument in Python, R, MATLAB and Lean, a keyword in Julia, a setter in Rust, an option in Go, a field
+#: in C++ and a named value in C and Mojo
+SPELLED = {
+    "python": ("model = mojolearn.cluster.KMeans()", "model.fit(X)", "", "mojolearn.integrate.solve_ivp(fun, t_span, y0)"),
+    "c": ("&family, &model)) fail();", "MOJOLEARN_OP_FIT, X, rows, cols, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, ",
+          'const char *keys[] = {"fun"};\nconst char *array_keys[] = {"t_span", "y0"};', ", NULL, 0, &result)"),
+    "cpp": ("mojolearn::KMeans::Params settings;\nmojolearn::KMeans model(settings);", "model.fit(X)",
+            "mojolearn::integrate::solve_ivp_params settings;\nsettings.fun = fun;",
+            "mojolearn::integrate::solve_ivp(t_span, y0, " + "mojolearn::Input(), " * 4 + "settings)"),
+    "rust": ("let mut model = KMeans::builder().build()?;", "model.fit(x)?", "",
+             "mojolearn::functions::integrate::solve_ivp(t_span, y0).fun(fun).call()?"),
+    "go": ("model, err := mojolearn.NewKMeans(mojolearn.KMeansParams{})", "model.Fit(x)", "",
+           "mojolearn.IntegrateSolveIvp(tSpan, y0, nil, nil, nil, nil, mojolearn.IntegrateSolveIvpFun(fun))"),
+    "julia": ("model = KMeans()", "fit!(model, X)", "", "Mojolearn.Integrate.solve_ivp(t_span, y0, fun = fun)"),
+    "r": ("model <- k_means()", "fit(model, X)", "", "$solve_ivp(fun, t_span, y0)"),
+    "matlab": ("model = mojolearn.KMeans();", "model.fit(X)", "", "mojolearn.integrate.solve_ivp(fun, t_span, y0)"),
+    "lean": ("let model ← KMeans.new {}", "model.fit X", "", "Mojolearn.Integrate.solveIvp «fun» tSpan y0"),
+    "mojo": ("var model = KMeans()", "model.fit(x, rows, cols)", "",
+             'function_call(function_id("integrate.solve_ivp"), keys, values, array_keys, arrays)'),
+}
+#: where a language reads a refusal's stable code: (its runtime's file, the definition its words name)
+CODE_OF = {
+    "python": ("python_capi/mojolearn_capi/_runtime.py", "e.code = "),
+    "c": ("src/capi/mojolearn_core.h", "mojolearn_core_last_error_result(int64_t *result)"),
+    "cpp": ("cpp/include/mojolearn/mojolearn.hpp", "std::string identifier() const"),
+    "rust": ("rust/mojolearn/src/runtime.rs", "pub fn code(&self) -> &str"),
+    "go": ("go/mojolearn/runtime.go", "func (e *Error) Code() string"),
+    "julia": ("julia/Mojolearn.jl/src/runtime.jl", "s === :code"),
+    "r": ("r/mojolearn/R/frames.R", "code = .ml_code("),
+    "matlab": ("matlab/mojolearn/+mojolearn/Error.m", "get.Code(obj)"),
+    "lean": ("lean/Mojolearn/Runtime.lean", "def errorCode : IO String"),
+    "mojo": ("src/mojo_api/capi_pack.mojo", "def error_details() raises"),
+}
 
 
 @pytest.fixture(scope="module")
-def sources():
-    manifest = json.loads(gcl.MANIFEST.read_text())
-    manifest["estimators"] = [e for e in manifest["estimators"] if e["name"] == "KMeans"]
-    manifest["functions"] = [f for f in manifest["functions"] if f["path"] == R2]
-    assert len(manifest["estimators"]) == 1 and len(manifest["functions"]) == 1
-    return manifest, None, None
+def manifest():
+    held = gcl.read_manifest()
+    held["estimators"] = [e for e in held["estimators"] if e["name"] == "KMeans"]
+    held["functions"] = [f for f in held["functions"] if f["path"] in (R2, SOLVE)]
+    assert len(held["estimators"]) == 1 and len(held["functions"]) == 2
+    return held
 
 
 @pytest.fixture(scope="module")
-def made(sources):
-    return gcl.language_views(sources, workers=1)
+def made(manifest):
+    return gcl.language_views(manifest, workers=1)
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_a_language_has_both_views_with_every_field(made, name):
-    assert sorted(made[name]) == [KMEANS, R2]
-    for path, view in made[name].items():
-        assert list(view) == list(views.VIEW_FIELDS) and views.problems(view) == []
-        assert (view["path"], view["language"]) == (path, name)
-        for field in ("install", "import", "inputs", "errors", "lifetime", "example"):
-            assert view[field].strip(), field
-    model, function = made[name][KMEANS], made[name][R2]
+def test_a_language_has_every_view_with_every_field(made, name):
+    assert sorted(made[name]) == [KMEANS, SOLVE, R2]
+    assert made[name][SOLVE].view is None  # (a whole view comes back for the page's operations alone)
+    for path in gcl.SHOWN:
+        view = made[name][path].view
+        assert set(view) == set(views.VIEW_FIELDS) and views.problems(view) == [] and view["path"] == path
+    model, function = made[name][KMEANS].view, made[name][R2].view
     assert (model["kind"], function["kind"]) == ("estimator", "function")
-    assert model["construct"] and "fit" in model["calls"] and "predict" in model["calls"]
-    assert not function["construct"] and list(function["calls"]) == ["call"]
-    assert "<version>" not in model["install"]
-    # the example is made of the view's own call
-    assert model["calls"]["fit"] in model["example"] and function["calls"]["call"] in function["example"]
+    assert (model["run"], model["keep"], function["run"], function["keep"]) == ("fit", "predict", "", "call")
+    assert list(function["calls"]) == ["call"]
 
 
-def test_the_languages_own_spelling(made):
-    assert made["julia"][KMEANS]["calls"]["fit"] == "fit!(model, X)"
-    assert "mojolearn::KMeans::Params" in made["cpp"][KMEANS]["construct"]
-    assert "NewKMeans(" in made["go"][KMEANS]["construct"] and ".Fit(" in made["go"][KMEANS]["calls"]["fit"]
-    assert "KMeans::builder()" in made["rust"][KMEANS]["construct"]
-    assert "mojolearn_member_call_named(" in made["c"][KMEANS]["calls"]["predict"]
+@pytest.mark.parametrize("name", NAMES)
+def test_a_view_spells_what_the_binding_declares(made, name):
+    construct, fit, before, call = SPELLED[name]
+    model, solve = json.loads(made[name][KMEANS].line), json.loads(made[name][SOLVE].line)
+    assert model["construct"].endswith(construct)
+    assert fit in model["calls"]["fit"] if name == "c" else fit == model["calls"]["fit"]
+    assert solve["calls"]["call"].endswith(call) and solve.get("construct", "").endswith(before)
+    assert bool(solve.get("construct")) == bool(before)
 
 
-def test_the_views_do_not_depend_on_the_workers(sources, made):
-    assert gcl.language_views(sources, workers=2 * len(NAMES) + 1) == made
+def test_a_fit_in_c_names_the_operation_it_also_writes(made):
+    """The flags' query field of fit_predict is the operation itself (mojolearn_core.h: "the flags' query field is the method's
+    *fit_output"), not a query word + 1."""
+    call = json.loads(made["c"][KMEANS].line)["calls"]["fit_predict"]
+    assert "(family, model, MOJOLEARN_OP_FIT, X, " in call and call.endswith("MOJOLEARN_OP_PREDICT, NULL, &result)")
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_line_repeats_nothing_and_its_example_is_whole(made, name):
+    words = WORDS[name]
+    for path in (KMEANS, SOLVE, R2):
+        line = json.loads(made[name][path].line)
+        assert set(line) <= set(views.LINE_FIELDS) and all(line.values()) and line.get("import") != words["import"]
+        text = views.program(words, line)
+        assert line["calls"][line.get("keep", "call")] in text and "%s" not in text
+        assert line.get("import", words["import"]) in text
+    assert made[name][KMEANS].view["calls"]["fit"] in views.program(words, json.loads(made[name][KMEANS].line))
+
+
+def test_the_program_of_a_line():
+    words = {"import": "use it", "make": "%s!", "run": "do %s", "keep": "a = %s"}
+    assert views.program(words, {"construct": "m", "calls": {"fit": "f", "predict": "p"}, "run": "fit", "keep": "predict"}) == (
+        "use it\nm!\ndo f\na = p")
+    assert views.program(words, {"import": "use that", "calls": {"call": "c"}}) == "use that\na = c"
+    assert views.program(dict(words, **{"import": ""}), {"construct": "m"}) == "m!"
+    assert views.program(words, {"limitations": ["call: no form"]}) == ""
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_words_name_what_the_runtime_defines(name):
+    """How a language's words say its stable code is read is what its runtime has."""
+    file, defined = CODE_OF[name]
+    assert defined in (ROOT / file).read_text(encoding="utf-8")
+    assert "NOT_FITTED" in WORDS[name]["errors"] and set(WORDS[name]["arrays"]) == set(views.ARRAY_KINDS)
+
+
+def test_the_views_do_not_depend_on_the_workers(manifest, made):
+    assert gcl.language_views(manifest, workers=2 * len(NAMES) + 1) == made
 
 
 def test_a_language_without_a_renderer_is_refused():
     planted = ("cobol", "COBOL", "adapter_templates.views", "mojolearn", "none", ".cob")
     with pytest.raises(gcl.CatalogError) as why:
-        gcl.language_views((None, None, None), gcl.LANGUAGES + (planted,), workers=1)
+        gcl.language_views(None, gcl.LANGUAGES + (planted,), workers=1)
     assert "cobol" in str(why.value) and "describe_view" in str(why.value)
 
 
-def test_a_wrong_view_is_refused(made):
-    row, view = gcl.LANGUAGES[0], dict(made["python"][R2])
-    del view["errors"]
-    with pytest.raises(gcl.CatalogError, match="no field errors"):
-        gcl.whole_view(row, view, "1.0")
+def test_a_wrong_view_and_wrong_words_are_refused(made):
+    row, view = gcl.LANGUAGES[0], dict(made["python"][R2].view)
+    del view["calls"]
+    with pytest.raises(gcl.CatalogError, match="no field calls"):
+        gcl.checked_line(row, WORDS["python"], view)
+    words = dict(WORDS["python"], keep="answer", arrays={"complex": "x"}, errors="")
+    assert views.words_problems(words) == ["keep holds no %s", "arrays has a kind complex", "errors is empty"]
+    assert views.words_problems({k: v for k, v in words.items() if k != "make"}) == ["no field make"]
+
+
+def test_a_language_whose_lines_are_too_long_is_refused():
+    gcl.over_budget({"go": gcl.BUDGET, "c": 12.5})
+    with pytest.raises(gcl.CatalogError, match="rust %d" % (gcl.BUDGET + 1)):
+        gcl.over_budget({"go": gcl.BUDGET, "rust": gcl.BUDGET + 1})
 
 
 def test_the_files_are_found_by_the_index_and_checked(made, tmp_path):
-    files, notes = gcl.view_files(made, INDEX)
-    for name in NAMES:
+    files, notes, averages = gcl.view_files(made, INDEX, "9.8.7")
+    for row in gcl.LANGUAGES:
+        name, said = row[0], json.loads(files["languages/%s/language.json" % row[0]])
+        assert (said["language"], said["title"], said["package"], said["version"]) == (name, row[1], row[3], "9.8.7")
+        assert {k: said[k] for k in views.WORDS} == WORDS[name] and "<version>" not in said["install"]
         lines = files["languages/%s/index.tsv" % name].decode().splitlines()
-        assert [line.split("\t")[0] for line in lines] == [KMEANS, R2]
+        assert [line.split("\t")[0] for line in lines] == [path for path, _domain in INDEX]
         for line, (path, domain) in zip(lines, INDEX):
             _path, offset, length = line.split("\t")
             held = files["languages/%s/%s.jsonl" % (name, domain)][int(offset):int(offset) + int(length)]
-            assert json.loads(held) == made[name][path]
+            assert held == made[name][path].line
+        assert averages[name] == pytest.approx(sum(len(made[name][path].line) + 1 for path, _domain in INDEX) / 3)
     assert not any("does not list" in note for note in notes)
     gcl.write(files, tmp_path, gcl.on_disk(tmp_path))
     assert gcl.differences(files, gcl.on_disk(tmp_path)) == []
@@ -107,9 +191,17 @@ def test_the_files_are_found_by_the_index_and_checked(made, tmp_path):
 
 
 def test_a_name_the_catalog_does_not_list_is_not_written(made):
-    files, notes = gcl.view_files(made, INDEX[:1])
+    files, notes, _averages = gcl.view_files(made, INDEX[:1], "9.8.7")
     assert not any(name.endswith("metrics.jsonl") for name in files)
     assert sum("does not list" in note for note in notes) == len(NAMES)
+
+
+def test_a_languages_own_package_has_its_views_alone(manifest):
+    one = tuple(row for row in gcl.LANGUAGES if row[0] == "julia")
+    made = gcl.language_views(manifest, one, workers=1)
+    files, _notes, _averages = gcl.view_files(made, INDEX, "9.8.7", one)
+    assert sorted(files) == ["languages/julia/%s" % n for n in (
+        "cluster.jsonl", "index.tsv", "integrate.jsonl", "language.json", "metrics.jsonl")]
 
 
 def test_no_catalog_is_refused(tmp_path):
@@ -212,7 +304,9 @@ def test_a_page_is_made_of_the_views(made):
     for name in NAMES:
         text = pages["%s.md" % name].decode()
         for path in gcl.SHOWN:
-            assert made[name][path]["example"] in text and "`%s`" % path in text
+            assert views.program(WORDS[name], json.loads(made[name][path].line)) in text and "`%s`" % path in text
+        for kind, words in WORDS[name]["arrays"].items():
+            assert ": %s.\n" % words in text, kind
         for heading in ("## Install", "## Conventions", "## An estimator", "## A function", "## Limitations"):
             assert text.count("\n%s\n" % heading) == 1
         assert "Every operation another language has is here." in text

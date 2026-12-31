@@ -4948,16 +4948,23 @@ def render(manifest, conformance, function_conformance=None):
 
 # ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
 
-#: Python's words in a view: data for the catalog and the language's page
+#: what holds for every Python operation (views.WORDS): data for the catalog and the language's page
 VIEW = {
-    "inputs": "a NumPy array, a list, a pandas DataFrame, a SciPy sparse matrix where the operation takes one, or a "
-              "PyTorch, JAX, TensorFlow or CuPy array (through DLPack); rows are samples",
+    "import": "import mojolearn",
+    "arrays": {
+        "dense": "a NumPy array or a list, its rows samples, or a PyTorch, JAX, TensorFlow or CuPy array (through DLPack)",
+        "sparse": "a SciPy sparse matrix", "table": "a pandas DataFrame", "text": "a list or an array of str",
+        "absent": "None, or left out"},
+    "settings": "by keyword under the parameter's own name: KMeans(n_clusters=3) and predict(X, return_std=True); one not "
+                "given takes the default",
+    "answers": "one output is an array or a number; several are a tuple whose items are attributes too",
     "errors": "a Python exception of the class the library names (ValueError, TypeError, NotFittedError, ...) with the "
-              "library's message; warnings are Python warnings",
+              "library's message; e.code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e.details[\"argument\"] "
+              "the argument it is about; warnings are Python warnings",
     "lifetime": "an estimator's native memory is freed when it is collected, or now by close() or a with block; an array "
                 "given to a constructor is kept, not copied, until then",
     "function_lifetime": "nothing to free: the answers are Python and NumPy objects",
-    "comment": "# %s", "run": "%s", "keep": "answer = %s",
+    "comment": "# %s", "make": "%s", "run": "%s", "keep": "answer = %s",
 }
 #: the call of a method offered as Python's own protocol (PROTOCOLS), on `model`
 VIEW_PROTOCOLS = {"__len__": "len(model)", "__iter__": "iter(model)", "__getitem__": "model[%s]", "__call__": "model(%s)",
@@ -5021,21 +5028,21 @@ def describe_view(entry):
             takes = written(p["makes"], s["name"], s["function"]["params"] if s["function"] else constructed(entry["class"]))
             methods.append((s["name"], "%s.%s(%s)" % (spelled, s["name"], required(takes)), "%s(%s)" % (s["name"], takes),
                             "a %s" % p["makes"] if s["function"] is None else function_answer_words(s["function"])))
-        return views.object_view(VIEW, entry, "import mojolearn", "model = %s(%s)" % (spelled, required(given)),
+        return views.object_view(entry, VIEW["import"], "model = %s(%s)" % (spelled, required(given)),
                                  "%s(%s)" % (spelled, given), methods, statics=False)
 
     if entry["kind"] == "function":
         # (the first def: a function Python spells as a class, `_record_type`, has its maker's)
         found = views.head(where, function_lines(p), r"^def \w+\(", "'\"")
         given = _view_arguments(found["arguments"], p["params"])
-        return views.view(VIEW, entry, "import mojolearn", calls={"call": "%s(%s)" % (spelled, required(given))},
+        return views.view(entry, VIEW["import"], calls={"call": "%s(%s)" % (spelled, required(given))},
                           signatures={"call": "%s(%s)" % (spelled, given)},
                           returns={"call": function_answer_words(p)})
     if p["constructs"]:
         found = views.head(where, named_ctor_lines(p, p["constructs"][0], "", "." in p["name"]),
                            r"^def %s\(" % re.escape(p["ctor_name"]), "'\"")
         given = _view_arguments(found["arguments"], p["params"])
-        return views.view(VIEW, entry, "import mojolearn", "model = %s(%s)" % (spelled, required(given)),
+        return views.view(entry, VIEW["import"], "model = %s(%s)" % (spelled, required(given)),
                           signatures={"construct": "%s(%s)" % (spelled, given)})
     found = views.head(where, class_lines(p), r"^    def __init__\(", "'\"")
     given = _view_arguments(found["arguments"], p["params"])
@@ -5053,7 +5060,7 @@ def describe_view(entry):
                            if "%s" in form else form)
         signatures[name] = "%s(%s)" % (public, takes)
         returns[name] = views.answer_words(m, "the estimator itself", "a tuple, its items also by name: %s")
-    return views.view(VIEW, entry, "import mojolearn", "model = %s(%s)" % (spelled, required(given)), calls, signatures,
+    return views.view(entry, VIEW["import"], "model = %s(%s)" % (spelled, required(given)), calls, signatures,
                       returns)
 
 

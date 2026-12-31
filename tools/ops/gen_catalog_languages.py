@@ -8,13 +8,20 @@
     python3 tools/ops/gen_catalog_languages.py --pages         writes skills/mojolearn/languages/<language>.md
     python3 tools/ops/gen_catalog_languages.py --check-pages   rc 1 when a page differs
 
+`--language NAME` (as often as wanted, with --out or --check): the views of these languages alone. A language's own package
+carries its own views, the native archive every language's; languages.tsv and portability.tsv are whole in both.
+
 What it writes into DIR:
 
     languages.tsv                      a line per language (LANGUAGES), after a header line
-    languages/<language>/<domain>.jsonl  a line per operation the language has: its view (adapter_templates/views.py)
-    languages/<language>/index.tsv     path, offset, length of each view, in the order of DIR/index.tsv (bytes, without the
+    languages/<language>/language.json what holds for every operation of the language, once (`conventions`)
+    languages/<language>/<domain>.jsonl  a line per operation the language has: what is spelled for it alone
+                                       (adapter_templates/views.py LINE_FIELDS; no fact of the shared entry is repeated)
+    languages/<language>/index.tsv     path, offset, length of each line, in the order of DIR/index.tsv (bytes, without the
                                        line's end; no header). The file is the operation's domain in DIR/index.tsv
     portability.tsv                    what can be moved between languages, devices and vendors, after a header line
+
+SIZE: a language's lines average BUDGET bytes at most, or the run is refused with the average.
 
 An operation a language does not bind has no view there. TO ADD A LANGUAGE: a row of LANGUAGES, and in its template the words
 `VIEW` and the functions `view_entries(plans)` and `describe_view(entry)` (views.py says what they answer).
@@ -24,19 +31,23 @@ in the line; a "no" is a check in the reader of a format, with its own words and
 has no passing record is "unknown". A transition with no line is unknown (src/catalog/portability.mojo answers it so). A source
 that no longer has the check, the constant or the test this file reads stops the run naming it.
 
-PARALLEL: a unit is a part of one language's operations; the units run on every core the process may use (fork_map). Each
-process builds the plans itself, once per language, because a template may write into them."""
+PARALLEL: a unit is a part of one language's operations; the units run on as many cores as the process may use and the memory
+there is allows (`view_workers`, fork_map). The first language of a process reads the plans the parent built, shared by the
+fork; a later one builds them again, because a template may write into them. A process holds one language's texts at a time and
+answers finished lines, never whole views."""
 import argparse
+import collections
 import importlib
 import json
 import re
+import resource
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import check_sources  # noqa: E402
-import conformance_cases  # noqa: E402
+import build_sizing  # noqa: E402
 import fork_map  # noqa: E402
 import gen_import_formats  # noqa: E402  (the reader of the names kept out of the public docs)
 from adapter_templates import plan, views  # noqa: E402
@@ -67,6 +78,14 @@ LANGUAGES = (
 )
 #: the operations a language's page shows: an estimator and a function
 SHOWN = ("cluster.KMeans", "metrics.r2_score")
+#: the most bytes a language's lines may average
+BUDGET = 600
+#: what a process may come to hold: the plans and one language's whole files. An estimate from the sizes of the manifest (17 MB) and
+#: of the largest binding (15 MB of Rust): the run prints its own peak (`main`)
+WORKER_BYTES = 2 << 30
+#: what a process answers of one operation: its line (bytes), whether the language leaves a part of it out, and the whole view of one
+#: of SHOWN (else None)
+Made = collections.namedtuple("Made", "line limited view")
 
 
 class CatalogError(Exception):
@@ -92,6 +111,9 @@ def writer(row):
     if lacking:
         raise CatalogError("the language %s has no view renderer: %s.py defines no %s (tools/ops/adapter_templates/views.py says "
                            "what they answer)" % (name, module.replace(".", "/"), ", ".join(lacking)))
+    wrong = views.words_problems(made.VIEW)
+    if wrong:
+        raise CatalogError("the words of %s (%s.py VIEW): %s" % (name, module.replace(".", "/"), "; ".join(wrong)))
     return made
 
 
@@ -99,40 +121,51 @@ def install(row, version):
     return row[4].replace("<version>", version)
 
 
-def whole_view(row, made, version):
-    """The writer's view with this file's two fields, in the order of views.VIEW_FIELDS; refused when a field is wrong."""
-    made = dict(made, language=row[0], install=install(row, version))
-    wrong = views.problems(made)
+def conventions(row, version):
+    """language.json: what holds for every operation of the language, said here and in none of its lines."""
+    return dict({"language": row[0], "title": row[1], "package": row[3], "version": version, "extension": row[5],
+                 "install": install(row, version)}, **writer(row).VIEW)
+
+
+def checked_line(row, words, view):
+    """What this process answers of a view (Made); refused when a field of the view is wrong."""
+    wrong = views.problems(view)
     if wrong:
-        raise CatalogError("the %s view of %s: %s" % (row[0], made.get("path"), "; ".join(wrong)))
-    return {k: made[k] for k in views.VIEW_FIELDS}
+        raise CatalogError("the %s view of %s: %s" % (row[0], view.get("path"), "; ".join(wrong)))
+    return Made(one_json(views.line(words, view)).encode(), bool(view["limitations"]), view if view["path"] in SHOWN else None)
 
 
-def documents():
-    """(the manifest, the two conformance documents), refused when they are of different schemas."""
+def read_manifest():
     try:
-        manifest = json.loads(MANIFEST.read_text())
-        member, function = conformance_cases.documents(conformance_cases.read_cases_file())
+        return json.loads(MANIFEST.read_text(encoding="utf-8"))
     except (OSError, ValueError) as why:
         raise CatalogError("%s (run python3 tools/ops/gen_member_schema.py and tools/ops/gen_function_schema.py first)" % why)
-    if not manifest["schema_hash"] == member.get("schema_hash") == function.get("schema_hash"):
-        raise CatalogError("src/capi/mojolearn_api.json and src/capi/tests/conformance.cases are of different schemas: run python3 "
-                           "tools/ops/gen_member_schema.py and tools/ops/gen_function_schema.py")
-    return manifest, member, function
 
 
-def language_views(sources, languages=LANGUAGES, workers=None):
-    """{a language's name: {path: its view}} of every operation each language has, over all cores."""
+def view_workers():
+    """The processes at once: the cores this process may use, as many as the memory there is holds."""
+    cores, available = build_sizing.box_resources()
+    return max(1, int(min(cores, (available or 0) // WORKER_BYTES)))
+
+
+def largest_process():
+    """The most memory one process of this run held, in bytes (Linux counts it in KiB, macOS in bytes)."""
+    peak = max(resource.getrusage(who).ru_maxrss for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
+    return peak if sys.platform == "darwin" else peak * 1024
+
+
+def language_views(manifest, languages=LANGUAGES, workers=None):
+    """{a language's name: {path: Made}} of every operation each language has."""
     for row in languages:
         writer(row)  # (a language with no renderer is refused before anything is forked)
-    held = {}
+    fresh, held = [plan.build_plans(manifest)], {}
 
     def part(unit):
         row, k, parts = unit
         name, made = row[0], writer(row)
         if name not in held:
             held.clear()  # (one language's texts at a time: units of one language are neighbours)
-            held[name] = made.view_entries(plan.build_plans(*sources))
+            held[name] = made.view_entries(fresh.pop() if fresh else plan.build_plans(manifest))
         out = []
         for entry in held[name][k::parts]:
             try:
@@ -140,18 +173,18 @@ def language_views(sources, languages=LANGUAGES, workers=None):
             except (views.NoDeclaration, KeyError, IndexError, TypeError, ValueError, AttributeError) as why:
                 raise CatalogError("the %s view of %s: %s: %s" % (name, entry["path"], type(why).__name__, why))
             if view is not None:
-                out.append(whole_view(row, view, sources[0]["package_version"]))
+                out.append((entry["path"], checked_line(row, made.VIEW, view)))
         return name, out
 
-    workers = check_sources.planner_workers() if workers is None else workers
+    workers = view_workers() if workers is None else workers
     parts = max(1, -(-workers // len(languages)))
     units = [(row, k, parts) for row in languages for k in range(parts)]
     out = {row[0]: {} for row in languages}
-    for name, made in fork_map.fork_map(part, units, min(workers, len(units))):
-        for view in made:
-            if view["path"] in out[name]:
-                raise CatalogError("%s has two views of %s" % (name, view["path"]))
-            out[name][view["path"]] = view
+    for name, lines in fork_map.fork_map(part, units, min(workers, len(units))):
+        for path, line in lines:
+            if path in out[name]:
+                raise CatalogError("%s has two views of %s" % (name, path))
+            out[name][path] = line
     return out
 
 
@@ -164,28 +197,38 @@ def read_index(root):
     return [(r[0], r[2]) for r in rows]
 
 
-def view_files(made, index, languages=LANGUAGES):
-    """({file: bytes} of languages/, [what is worth saying]). A view of a path the index does not have (a name kept out of the
-    public docs) is not written."""
-    files, notes = {}, []
+def view_files(made, index, version, languages=LANGUAGES):
+    """({file: bytes} of languages/, [what is worth saying], {a language: its lines' average bytes}). A view of a path the index
+    does not have (a name kept out of the public docs) is not written."""
+    files, notes, averages = {}, [], {}
     listed = {path for path, _domain in index}
     for row in languages:
         name, shards, lines = row[0], {}, []
         for path, domain in index:
-            view = made[name].get(path)
-            if view is None:
+            one = made[name].get(path)
+            if one is None:
                 continue
             shard = shards.setdefault(domain, bytearray())
-            line = one_json(view).encode()
-            lines.append(tsv(path, len(shard), len(line)))
-            shard += line + b"\n"
-        files["languages/%s/index.tsv" % name] = "".join(lines).encode()
-        files.update(("languages/%s/%s.jsonl" % (name, domain), bytes(data)) for domain, data in shards.items())
-        notes.append("%s: %d of %d operations, %d bytes" % (name, len(lines), len(index), sum(map(len, shards.values()))))
+            lines.append(tsv(path, len(shard), len(one.line)))
+            shard += one.line + b"\n"
+        own = {"language.json": (one_json(conventions(row, version)) + "\n").encode(), "index.tsv": "".join(lines).encode()}
+        own.update(("%s.jsonl" % domain, bytes(data)) for domain, data in shards.items())
+        files.update(("languages/%s/%s" % (name, file), data) for file, data in own.items())
+        averages[name] = sum(map(len, shards.values())) / max(1, len(lines))
+        notes.append("%s: %d of %d operations, %d bytes an operation, %d bytes in all" % (
+            name, len(lines), len(index), averages[name], sum(map(len, own.values()))))
         apart = sorted(set(made[name]) - listed)
         if apart:
             notes.append("%s: %d views of names the catalog does not list (the first: %s)" % (name, len(apart), apart[0]))
-    return files, notes
+    return files, notes, averages
+
+
+def over_budget(averages):
+    """Refuses the languages whose lines are longer than BUDGET on average."""
+    long = ["%s %d" % (name, average) for name, average in sorted(averages.items()) if average > BUDGET]
+    if long:
+        raise CatalogError("a language's lines may average %d bytes an operation: %s (views.py LINE_FIELDS: what every operation "
+                           "says belongs in the template's VIEW)" % (BUDGET, ", ".join(long)))
 
 
 def languages_file(version, languages=LANGUAGES):
@@ -389,6 +432,11 @@ def portability_file(root=REPO):
 # ---- the pages
 
 
+#: views.ARRAY_KINDS as a page names them, in its order
+ARRAYS = (("dense", "An array"), ("sparse", "A sparse matrix"), ("table", "A table"), ("text", "Texts"),
+          ("absent", "An optional array not given"))
+
+
 def fenced(language, text):
     return "```%s\n%s\n```" % (language, text)
 
@@ -426,30 +474,34 @@ def page(row, made, excluded):
     lost = [p for p in SHOWN if p not in held]
     if lost:
         raise CatalogError("the page of %s: the language has no %s" % (name, " and no ".join(lost)))
-    model, function = held[SHOWN[0]], held[SHOWN[1]]
-    fit = next(m for m in views.FIT_METHODS if m in model["calls"])
-    answer = next(m for m in views.ANSWER_METHODS if m in model["calls"])
+    model, function = held[SHOWN[0]].view, held[SHOWN[1]].view
+    # (the example is built from the lines alone, as the core builds it for `mojolearn example`)
+    program = {p: views.program(words, json.loads(held[p].line)) for p in SHOWN}
+    fit, answer = model["run"], model["keep"]
     out = ["<!-- GENERATED by tools/ops/gen_catalog_languages.py --pages; do not edit. -->", "", "# Mojolearn in %s" % title, "",
            "The package is `%s`; a source file ends in `%s`. For any other operation, ask the catalog for its view in this language:"
            % (row[3], row[5]), "", fenced("sh", "mojolearn describe %s --language %s" % (SHOWN[0], name)), "",
            "## Install", "", fenced("sh" if row[4].startswith(("pip", "brew")) and ";" not in row[4] else "text", row[4]), "",
-           "## Conventions", "",
-           "- Arrays: %s" % sentence(words["inputs"]),
-           "- Errors: %s" % sentence(words["errors"]),
-           "- Lifetime of a model: %s" % sentence(words["lifetime"]),
-           "- Lifetime of a function's arrays: %s" % sentence(words["function_lifetime"]), "",
-           "## An estimator", "",
-           "`%s`, for a table `X` you have with a row per sample:" % model["path"], "", fenced(name, model["example"]), "",
-           "Its declarations:", "", fenced(name, "\n".join(dict.fromkeys(
-               model["signatures"][k] for k in ("construct", fit, answer) if model["signatures"].get(k)))), "",
-           "`%s` answers: %s" % (answer, sentence(model["returns"].get(answer) or "see its declaration"))]
+           "## Conventions", ""]
+    # (an array's words may begin with code, `nil`: no capital is put on them)
+    out += ["- %s: %s." % (kind_title, words["arrays"][kind]) for kind, kind_title in ARRAYS if kind in words["arrays"]]
+    out += ["- An optional parameter: %s" % sentence(words["settings"]),
+            "- Answers: %s" % sentence(words["answers"]),
+            "- Errors: %s" % sentence(words["errors"]),
+            "- Lifetime of a model: %s" % sentence(words["lifetime"]),
+            "- Lifetime of a function's arrays: %s" % sentence(words["function_lifetime"]), "",
+            "## An estimator", "",
+            "`%s`, for a table `X` you have with a row per sample:" % model["path"], "", fenced(name, program[SHOWN[0]]), "",
+            "Its declarations:", "", fenced(name, "\n".join(dict.fromkeys(
+                model["signatures"][k] for k in ("construct", fit, answer) if model["signatures"].get(k)))), "",
+            "`%s` answers: %s" % (answer, sentence(model["returns"].get(answer) or "see its declaration"))]
     out += limits(model)
     out += ["", "## A function", "", "`%s`, for the true and the predicted values you have:" % function["path"], "",
-            fenced(name, function["example"]), "", "Its declaration:", "", fenced(name, function["signatures"]["call"]), "",
+            fenced(name, program[SHOWN[1]]), "", "Its declaration:", "", fenced(name, function["signatures"]["call"]), "",
             "It answers: %s" % sentence(function["returns"].get("call") or "see its declaration")]
     out += limits(function)
     out += ["", "## Limitations", ""] + not_offered(row, made, excluded)
-    partly = sum(1 for p, v in held.items() if v["limitations"] and p not in excluded)
+    partly = sum(1 for p, one in held.items() if one.limited and p not in excluded)
     if partly:
         out += ["", "%d operations are here in part: the `limitations` of each one's view say what is left out and why." % partly]
     return "\n".join(out) + "\n"
@@ -499,27 +551,35 @@ def main(argv=None):
     what.add_argument("--check", type=Path, metavar="DIR", help="compare DIR's with what would be written")
     what.add_argument("--pages", action="store_true", help="write %s/<language>.md" % PAGES)
     what.add_argument("--check-pages", action="store_true", help="compare the pages with what would be written")
+    ap.add_argument("--language", action="append", choices=[row[0] for row in LANGUAGES], metavar="NAME",
+                    help="with --out or --check: the views of this language alone (more than one: the option again)")
     args = ap.parse_args(argv)
     paged = args.pages or args.check_pages
+    if paged and args.language:
+        ap.error("a page says what the other languages have: --language goes with --out and --check")
     root = REPO / PAGES if paged else args.out or args.check
     again = "python3 tools/ops/gen_catalog_languages.py " + ("--pages" if paged else "--out %s" % root)
-    notes = []
+    again += "".join(" --language %s" % name for name in args.language or ())
+    languages = tuple(row for row in LANGUAGES if not args.language or row[0] in args.language)
     try:
         index = None if paged else read_index(root)
-        sources = documents()
-        made = language_views(sources)
+        manifest = read_manifest()
+        made = language_views(manifest, languages)
         if paged:
             files, held = page_files(made, gen_import_formats.excluded_names(REPO)), pages_on_disk(root)
         else:
-            version = sources[0]["package_version"]
-            files, notes = view_files(made, index)
+            version = manifest["package_version"]
+            files, notes, averages = view_files(made, index, version, languages)
+            for note in notes:
+                print("gen_catalog_languages: %s" % note)
+            over_budget(averages)
             files.update({"languages.tsv": languages_file(version), "portability.tsv": portability_file()})
             held = on_disk(root)
     except CatalogError as why:
         print("gen_catalog_languages: %s" % why)
         return 1
-    for note in notes:
-        print("gen_catalog_languages: %s" % note)
+    print("gen_catalog_languages: %d processes at most, the largest %.2f GiB (planned for %.2f)" % (
+        view_workers(), largest_process() / 2 ** 30, WORKER_BYTES / 2 ** 30))
     if args.check or args.check_pages:
         wrong = differences(files, held)
         for line in wrong:

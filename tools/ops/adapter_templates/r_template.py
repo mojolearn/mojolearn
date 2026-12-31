@@ -3074,16 +3074,23 @@ def render(manifest, conformance, function_conformance=None):
 
 # ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
 
-#: R's words in a view: data for the catalog and the language's page
+#: what holds for every R operation (views.WORDS): data for the catalog and the language's page
 VIEW = {
-    "inputs": "a numeric, integer or logical matrix (a row per sample), a data frame, a sparse matrix (Matrix), or a "
-              "vector for y; a classifier's y may be a character vector or a factor",
-    "errors": "an R error of the class the library names (ValueError, TypeError, ...: tryCatch(..., ValueError = )), its "
-              "message the library's",
+    "import": "library(mojolearn)",
+    "arrays": {
+        "dense": "a numeric, integer or logical matrix with a row per sample; a vector for y",
+        "sparse": "a sparse matrix (Matrix)", "table": "a data frame", "text": "a character vector or a factor",
+        "absent": "NULL, or left out"},
+    "settings": "by name under the parameter's own name: k_means(n_clusters = 3) and predict(model, X, return_std = TRUE); "
+                "one not given takes the default",
+    "answers": "one output is a matrix, a vector or a number; several are a named list",
+    "errors": "an R error of the class the library names (tryCatch(..., ValueError = function(e) ...)), its message the "
+              "library's; e$code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e$argument the argument it is "
+              "about",
     "lifetime": "fit() returns a new fitted model and leaves the unfitted one as it was; the native memory is freed when "
                 "the R object is collected",
     "function_lifetime": "nothing to free: the answers are R values",
-    "comment": "# %s", "run": "model <- %s", "keep": "answer <- %s",
+    "comment": "# %s", "make": "%s", "run": "model <- %s", "keep": "answer <- %s",
 }
 
 
@@ -3112,7 +3119,7 @@ def describe_view(entry):
             called = "model" if m["name"] == "__call__" else "model$%s" % m["name"]
             methods.append((m["name"], "%s(%s)" % (called, ", ".join(wanted)), "%s(%s)" % (called, ", ".join(every)),
                             views.object_answer_words(m, "a named list of its outputs: %s")))
-        return views.object_view(VIEW, entry, "library(mojolearn)", "model <- %s(%s)" % (
+        return views.object_view(entry, VIEW["import"], "model <- %s(%s)" % (
             name, views.required_call(found["arguments"], "bare")), "%s(%s)" % (name, found["arguments"]), methods)
     renamed = {q["name"]: r_sym(q["name"]) for q in p["params"] if r_sym(q["name"]) != q["name"]}
     written = function_text(p) if entry["kind"] == "function" else constructor(p)
@@ -3120,7 +3127,7 @@ def describe_view(entry):
     name, declared = found["match"].group(1), "%s(%s)" % (found["match"].group(1), found["arguments"])
     given = views.required_call(found["arguments"], "bare")
     if entry["kind"] == "function":
-        return views.view(VIEW, entry, "library(mojolearn)", parameters=renamed, calls={"call": "%s(%s)" % (name, given)},
+        return views.view(entry, VIEW["import"], renamed=renamed, calls={"call": "%s(%s)" % (name, given)},
                           signatures={"call": declared},
                           returns={"call": views.function_answer_words(p, "a named list of its outputs: %s")})
     if not p["constructs"]:
@@ -3131,7 +3138,8 @@ def describe_view(entry):
             continue
         inputs = [i["name"] for i in m["inputs"]]
         order = [n for n in (rich_order(m) if is_rich(m) else [n for n in ("X", "y") if n in inputs]) if n]
-        first, named = views.call_arguments(m, order)
+        # (the runtime's generics take X, then y: the y of a fit without X, a forecaster's, goes by name)
+        first, named = views.call_arguments(m, order if is_rich(m) else ("X", "y"))
         generic = R_PROTOCOL.get(m.get("protocol"))
         if generic in ("[[", "$"):
             calls[shown] = "model[[i]]" if generic == "[[" else "model$call(%s)" % ", ".join(r_sym(n) for n in first)
@@ -3147,5 +3155,5 @@ def describe_view(entry):
                 ["model"] + [formal(values[n]) if n in values else r_sym(n) if views.needed(m, n) else
                              "%s = NULL" % r_sym(n) for n in order] + rest))
         returns[shown] = views.answer_words(m, "the fitted model", "a named list of its outputs: %s")
-    return views.view(VIEW, entry, "library(mojolearn)", "model <- %s(%s)" % (name, given), calls, signatures, returns,
+    return views.view(entry, VIEW["import"], "model <- %s(%s)" % (name, given), calls, signatures, returns,
                       renamed)

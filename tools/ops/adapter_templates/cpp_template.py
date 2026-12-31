@@ -4458,17 +4458,25 @@ def render(manifest, conformance, function_conformance=None):
 
 # ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
 
-#: C++'s words in a view: data for the catalog and the language's page
+#: what holds for every C++ operation (views.WORDS): data for the catalog and the language's page
 VIEW = {
-    "inputs": "a mojolearn::Input, made from a std::vector, std::array or std::span, a mojolearn::MatrixView(data, rows, "
-              "columns) or a mojolearn::Matrix (float, double, std::int32_t or std::int64_t), a mojolearn::SparseMatrix, "
-              "or a mojolearn::Table; Input() for an optional one not given",
+    "import": "#include <mojolearn/functions.hpp>",
+    "arrays": {
+        "dense": "a mojolearn::MatrixView(data, rows, columns) of float, double, std::int32_t or std::int64_t, a "
+                 "mojolearn::Matrix, or, for a vector, a std::vector, a std::array or (C++20) a std::span",
+        "sparse": "a mojolearn::SparseMatrix", "table": "a mojolearn::Table", "text": "a std::vector<std::string>",
+        "absent": "mojolearn::Input()"},
+    "settings": "a model's as a field of its Params, a function's as a field of its struct <function>_params, under the "
+                "parameter's own name: settings.n_clusters = 3; a method's by position, or by name in its last argument, "
+                "mojolearn::Keywords{{\"name\", value}}; one left unset takes the default",
+    "answers": "one array is a Matrix or an AnyArray and one number a number; several are an Outputs, read by name",
     "errors": "a mojolearn::Error (a std::runtime_error): what() is the library's message, kind() its class (ValueError, "
-              "TypeError, ...)",
+              "TypeError, ...), identifier() its stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and field(\"argument\") the "
+              "argument it is about",
     "lifetime": "the model frees its native memory when it is destroyed, or now by release(); it moves and is not copied; "
                 "input arrays are read during the call only, except an array given to a constructor, which the model holds",
     "function_lifetime": "arrays are read during the call only; the answer owns its memory",
-    "comment": "// %s", "run": "%s;", "keep": "auto answer = %s;",
+    "comment": "// %s", "make": "%s", "run": "%s;", "keep": "auto answer = %s;",
 }
 
 
@@ -4498,8 +4506,27 @@ def describe_view(entry):
     def signature(found, name):
         return "%s%s(%s)" % (found["match"].group(1), name, found["arguments"])
 
-    def required(found):
-        return views.required_call(found["arguments"], "last", angle=True)
+    def required(found, must=(), last=None):
+        # the shortest call: the arguments without a default, those of the core names `must` (C++ gives a required one after
+        # an optional one a default) and `last` (an argument, its value); one passed over before them is its default's text
+        must = {cpp_name(n, "argument").rstrip("_") for n in must}
+        said, end = [], 0
+        for a in (views.argument(piece, "last") for piece in views.split(found["arguments"], angle=True)):
+            given = a["default"] is None or a["name"].rstrip("_") in must or (last is not None and a["name"] == last[0])
+            said.append(last[1] if last is not None and a["name"] == last[0] else a["name"] if given else
+                        re.sub(r"\b(Input|InOut|Value|Points)\(", r"mojolearn::\1(", a["default"]))
+            end = len(said) if given else end
+        return ", ".join(said[:end])
+
+    def method_call(found, m):
+        needs = [n for n in dict.fromkeys(q["name"] for q in m["inputs"] + m["arrays"] + m["params"]) if n and views.needed(m, n)]
+        formals = [views.argument(piece, "last")["name"] for piece in views.split(found["arguments"], angle=True)]
+        named = [q["name"] for q in m["params"] if q["name"] in needs
+                 and cpp_name(q["name"], "argument").rstrip("_") not in {f.rstrip("_") for f in formals}]
+        last = None
+        if named and formals and formals[-1].startswith("keywords"):
+            last = formals[-1], "mojolearn::Keywords{%s}" % ", ".join("{%s, %s}" % (cstr(n), n) for n in named)
+        return required(found, needs, last)
 
     if entry["kind"] == "object":
         cls = cpp_name(p["name"], "object")
@@ -4517,9 +4544,9 @@ def describe_view(entry):
                 raise views.NoDeclaration("%s.%s: the template wrote no member %s" % (where, m["name"], name))
             methods.append((m["name"], "model%s(%s)" % ("" if m["name"] == "__call__" else "." + name, required(found[0])),
                             signature(found[0], name), found[0]["match"].group(1).strip()))
-        return views.object_view(VIEW, entry, "#include <mojolearn/functions.hpp>", "%s model(%s);" % (
-            spelled, required(made)), "%s(%s)" % (spelled, made["arguments"]), methods)
-    renamed = {q["name"]: field_name(q["name"], bool(p.get("kwargs"))) for q in p["params"]}
+        return views.object_view(entry, VIEW["import"], "%s model(%s);" % (spelled, required(made)),
+                                 "%s(%s)" % (spelled, made["arguments"]), methods)
+    renamed = {q["name"]: field_name(q["name"], entry["kind"] == "estimator" and bool(p.get("kwargs"))) for q in p["params"]}
     renamed = {core: field for core, field in renamed.items() if core != field}
     if entry["kind"] == "function":
         scope = "::".join(["mojolearn"] + namespace_path(p["module"], where))
@@ -4531,8 +4558,13 @@ def describe_view(entry):
         found = declared(lines, name)
         if not found:
             raise views.NoDeclaration("%s: the template wrote no function %s" % (where, name))
-        return views.view(VIEW, entry, "#include <mojolearn/functions.hpp>", parameters=renamed,
-                          calls={"call": "%s::%s(%s)" % (scope, name, required(found[0]))},
+        needs, form = views.function_needs(p), TYPED_FORMS["functions"].get(p["path"]) or {}
+        values = [q["name"] for q in p["params"] if q["name"] in needs and form.get("struct") and not q["dst_of"]]
+        construct = "\n".join(["%s::%s settings;" % (scope, form["struct"])] + [
+            "settings.%s = %s;" % (field_name(n), n) for n in values]) if values else ""
+        return views.view(entry, VIEW["import"], construct, renamed=renamed,
+                          calls={"call": "%s::%s(%s)" % (scope, name, required(
+                              found[0], needs, ("params", "settings") if values else None))},
                           signatures={"call": signature(found[0], name)},
                           returns={"call": found[0]["match"].group(1).replace("inline ", "", 1).strip()})
     include = "#include <mojolearn/estimators.hpp>"
@@ -4542,8 +4574,7 @@ def describe_view(entry):
         if not found:
             return None
         given = ", ".join("{%s, %s}" % (cstr(q["name"]), q["name"]) for q in p["params"] if q["required"])
-        return views.view(VIEW, entry, include, "auto model = mojolearn::%s::%s(%s);" % (cls, name,
-                                                                                       "{%s}" % given if given else ""),
+        return views.view(entry, include, "auto model = mojolearn::%s::%s(%s);" % (cls, name, "{%s}" % given if given else ""),
                           signatures={"construct": signature(found[0], name)})
     cls = cpp_name(p["name"], "estimator")
     unwritten = set()
@@ -4574,8 +4605,7 @@ def describe_view(entry):
                 raise views.NoDeclaration("%s.%s: the template wrote no member %s" % (where, shown, name))
             missing.append("%s: C++ has no form of it" % shown)
             continue
-        calls[shown] = ("model(%s)" % required(found[0]) if name == "operator()"
-                        else "model.%s(%s)" % (name, required(found[0])))
+        calls[shown] = "%s(%s)" % ("model" if name == "operator()" else "model." + name, method_call(found[0], m))
         signatures[shown] = signature(found[0], name)
         returns[shown] = found[0]["match"].group(1).strip()
-    return views.view(VIEW, entry, include, "\n".join(construct), calls, signatures, returns, renamed, missing)
+    return views.view(entry, include, "\n".join(construct), calls, signatures, returns, renamed, missing)

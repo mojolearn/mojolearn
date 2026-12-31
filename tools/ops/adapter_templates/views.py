@@ -2,9 +2,14 @@
 """A LANGUAGE'S VIEW OF ONE PUBLIC OPERATION: the shared part (docs/plans/OPEN_WORK_0.9.2.md, "Language-neutral").
 
 The catalog holds what is true of an operation in every language once. What differs by language (how it is imported,
-made and called, what its declaration is, what comes back, how a refusal reaches the caller, who frees what) is a VIEW,
-written as data to catalog/languages/<language>/ by tools/ops/gen_catalog_languages.py. Each <language>_template.py
-(C: tools/ops/gen_core_header.py) has two functions for it:
+made and called, what comes back, how a refusal reaches the caller, who frees what) is written as data to
+catalog/languages/<language>/ by tools/ops/gen_catalog_languages.py, in two parts that repeat nothing:
+
+    language.json      what holds for every operation of the language, once (WORDS)
+    <domain>.jsonl     a line an operation: the forms spelled for it alone (`line`, LINE_FIELDS). Its parameters, defaults,
+                       shapes and docs are the shared entry's; what is not said is the language's (`program`)
+
+Each <language>_template.py (C: tools/ops/gen_core_header.py) has for it the words `VIEW` (WORDS) and two functions:
 
     view_entries(plans) -> [entry]     what this language's binding offers, by the template's own offer rules
     describe_view(entry) -> view       that operation's view (VIEW_FIELDS); None when the template's writer leaves the
@@ -17,32 +22,46 @@ methods), it reads the plan's positional order that the template hands the runti
 spelling changes, its view changes with it.
 
 This module holds what the ten languages share: the entries, reading a declaration, the call a declaration allows, the
-words of an answer, and putting a view together. It writes no language's syntax: each template hands its own words
-(`VIEW`: how it says an import, a statement, an error, a lifetime).
+words of an answer, and putting a view together. It writes no language's syntax: each template hands its own words.
 """
 import re
 
 from adapter_templates import plan
 
-#: THE FIELDS OF A VIEW, all always present ("install" and "language" are the driver's, from its LANGUAGES table)
+#: WHAT HOLDS FOR EVERY OPERATION OF A LANGUAGE, all always present: a template's `VIEW`, written to language.json with the
+#: LANGUAGES row's own (gen_catalog_languages.py). "%s" in the last four is the text they are about
+WORDS = {
+    "import": (str, "the line that makes a function usable, and an estimator whose own line names none ('' for none)"),
+    "arrays": (dict, "{ARRAY_KINDS: what this language gives there}, of the kinds it has"),
+    "settings": (str, "how an optional parameter is given, when a model is made and in a call, and how its name is spelled"),
+    "answers": (str, "how one output and several come back"),
+    "errors": (str, "how a refusal reaches the caller, and its stable identifier"),
+    "lifetime": (str, "who frees a model, and how; what it keeps"),
+    "function_lifetime": (str, "who frees what a function takes and answers"),
+    "comment": (str, "a line comment"),
+    "make": (str, "the statement a construction is, with the check that follows it where the language needs one"),
+    "run": (str, "a call as a statement"),
+    "keep": (str, "a call whose answer is kept"),
+}
+ARRAY_KINDS = ("dense", "sparse", "table", "text", "absent")
+#: THE FIELDS OF A VIEW, all always present
 VIEW_FIELDS = {
     "path": (str, "the operation's path in the catalog"),
     "kind": (str, "'estimator', 'function', or 'object': a class made by one call (interpolate.CubicSpline)"),
-    "language": (str, "the language"),
-    "install": (str, "the command that installs the package"),
     "import": (str, "the line that makes the name below usable"),
-    "construct": (str, "the statement that makes the model or the object ('' for a function)"),
-    "parameters": (dict, "{the catalog's parameter name: this language's spelling, with its type where the language has "
-                         "one}, of the parameters that are spelled otherwise here or are typed"),
+    "construct": (str, "the statement that makes the model or the object; of a function, the one its call needs before it, "
+                       "else ''"),
     "calls": (dict, "{a method's name, or 'call' for a function: the call with its required arguments}"),
-    "signatures": (dict, "{the same names, and 'construct': the whole declaration, every optional argument with it}"),
-    "inputs": (str, "what this language gives where an operation takes an array"),
-    "returns": (dict, "{the same names: what the call answers}"),
-    "errors": (str, "how a refusal reaches the caller"),
-    "lifetime": (str, "who frees what, and how"),
+    "run": (str, "the method an example runs first, '' for none"),
+    "keep": (str, "the method whose answer an example keeps ('call' for a function), '' for none"),
+    "renamed": (dict, "{the catalog's parameter name: its name here}, of those the language's rule (WORDS \"settings\") does "
+                      "not give"),
     "limitations": (list, "what of this operation the language does not offer, and why"),
-    "example": (str, "the smallest program text that uses it, for data the caller has"),
+    "signatures": (dict, "{the calls' names, and 'construct': the whole declaration}: the language's page alone shows it"),
+    "returns": (dict, "{the calls' names: what the call answers}: the language's page alone shows it"),
 }
+#: the fields of an operation's line, in its order; one that is empty, or that `program` finds without it, is not written
+LINE_FIELDS = ("import", "construct", "calls", "run", "keep", "renamed", "limitations")
 #: the methods an example fits with, and the ones it answers with (the first the class has)
 FIT_METHODS = ("fit", "run")
 ANSWER_METHODS = ("predict", "transform", "forecast", "fit_predict", "fit_transform", "split", "search", "sample",
@@ -266,8 +285,16 @@ def required_call(arguments, form, by_name="%s = %s", quotes='"', angle=False, s
 # ---- a call the runtime reads without a declaration ----------------------------------------------------------------
 
 
+def function_needs(f):
+    """The arguments a function's call must give, in the signature's order: the required ones, and those Python requires though
+    the core has a default for them ("python_required": without solve_ivp's fun there is nothing to solve)."""
+    return [name for name, form, _keyword_only in f["signature_takes"] if form in ("array", "required")]
+
+
 def needed(m, name):
     """Whether the method plan's argument `name` (an input, an array of its block or a value) must be given."""
+    if name in (m.get("python_required") or ()):
+        return True
     for i in m["inputs"]:
         if i["name"] == name:
             return not i["optional"]
@@ -334,35 +361,46 @@ def limitation(part, reason):
     return "%s: %s" % (part, text)
 
 
-def example(words, kind, imports, construct, calls):
-    """The smallest program text of a view, from the view's own import, construction and calls. `words`: the language's
-    "comment" (a line comment), "run" (a call as a statement) and "keep" (a call whose answer is kept)."""
-    out = imports.split("\n") if imports else []
-    if kind == "function":
-        return "\n".join(out + [words["keep"] % calls["call"]] if calls.get("call") else out)
-    out += construct.split("\n") if construct else []
-    fit = next((m for m in FIT_METHODS if m in calls), None)
-    if fit:
-        out.append(words["run"] % calls[fit])
-    answer = next((m for m in ANSWER_METHODS if m in calls), None)
-    if kind == "object":
-        answer = "__call__" if "__call__" in calls else next(iter(calls), None)
-    if answer:
-        out.append(words["keep"] % calls[answer])
-    return "\n".join(out)
-
-
-def view(words, entry, imports, construct="", calls=None, signatures=None, returns=None, parameters=None,
-         limitations=()):
-    """A view from its pieces (VIEW_FIELDS, less "install" and "language", which the driver adds). `words`: the
-    template's VIEW."""
+def view(entry, imports, construct="", calls=None, signatures=None, returns=None, renamed=None, limitations=()):
+    """A view from its pieces (VIEW_FIELDS)."""
     calls = calls or {}
-    return {"path": entry["path"], "kind": entry["kind"], "import": imports, "construct": construct,
-            "parameters": parameters or {}, "calls": calls, "signatures": signatures or {}, "inputs": words["inputs"],
-            "returns": returns or {}, "errors": words["errors"],
-            "lifetime": words["lifetime"] if entry["kind"] == "estimator" else words["function_lifetime"],
+    run = keep = None
+    if entry["kind"] == "function":
+        keep = "call" if "call" in calls else None
+    elif entry["kind"] == "object":
+        keep = "__call__" if "__call__" in calls else next(iter(calls), None)
+    else:
+        # (a fit answers the model; a `run` that answers its outputs, Coordinator's, is a call whose answer is kept)
+        forms = {name: m["output_form"] for name, m in shown_methods(entry["plan"], entry["plan"]["methods"])}
+        run = next((m for m in FIT_METHODS if m in calls and forms.get(m) == "self"), None)
+        keep = next((m for m in ANSWER_METHODS + FIT_METHODS if m in calls and (
+            m in ANSWER_METHODS or forms.get(m) != "self")), None)
+    return {"path": entry["path"], "kind": entry["kind"], "import": imports, "construct": construct, "calls": calls,
+            "run": run or "", "keep": keep or "", "renamed": renamed or {},
             "limitations": list(limitations) + [limitation(p, r) for p, r in entry["left"]],
-            "example": example(words, entry["kind"], imports, construct, calls)}
+            "signatures": signatures or {}, "returns": returns or {}}
+
+
+def line(words, made):
+    """THE LINE OF AN OPERATION in catalog/languages/<language>/<domain>.jsonl: what of its view `made` the language's words
+    do not already say, and nothing that is empty."""
+    said = {"import": words["import"], "keep": "call" if made["kind"] == "function" else ""}
+    return {k: made[k] for k in LINE_FIELDS if made[k] and made[k] != said.get(k)}
+
+
+def program(words, held):
+    """THE EXAMPLE OF AN OPERATION: the smallest program text that uses it, for data the caller has, from its line `held` and
+    the language's words alone: the import, the construction, the call `run`, the call `keep` ("call" where the line names
+    none). '' for an operation with no call and no construction. (src/catalog/describe.mojo builds the same text.)"""
+    calls = held.get("calls", {})
+    out = [words["make"] % held["construct"]] if held.get("construct") else []
+    if "run" in held:
+        out.append(words["run"] % calls[held["run"]])
+    keep = held.get("keep", "call")
+    if keep in calls:
+        out.append(words["keep"] % calls[keep])
+    imports = held.get("import", words["import"])
+    return "\n".join(([imports] if imports else []) + out) if out else ""
 
 
 def own_arguments(m):
@@ -370,13 +408,13 @@ def own_arguments(m):
     return [a["name"] for a in m["own"] if a["required"]], [a["name"] for a in m["own"]]
 
 
-def object_view(words, entry, imports, construct, signature, methods, statics=True):
+def object_view(entry, imports, construct, signature, methods, statics=True):
     """The view of an object (`object_rows`): `methods` [(its name in the catalog, the call, the declaration, what it
     answers)]. `statics`: say where the class's own functions (PPoly.from_spline) are in a language that has them as
     functions."""
     apart = ["%s: a function of its own here, %s" % (s["name"], s["function"]["path"])
              for s in entry["class"]["kind"]["statics"] if s["function"]] if statics else []
-    return view(words, entry, imports, construct, {name: call for name, call, _s, _r in methods},
+    return view(entry, imports, construct, {name: call for name, call, _s, _r in methods},
                 dict([("construct", signature)] + [(name, said) for name, _c, said, _r in methods]),
                 {name: answer for name, _c, _s, answer in methods}, None, apart)
 
@@ -386,13 +424,28 @@ def object_answer_words(m, several="its outputs by name: %s"):
     return "a %s" % m["answers"] if m["answers"] else function_answer_words(m["function"], several)
 
 
+def _field_problems(made, fields):
+    """What of `made` is not `fields` ({name: (type, what it is)}), in words."""
+    out = ["no field %s" % k for k in fields if k not in made]
+    out += ["an unknown field %s" % k for k in made if k not in fields]
+    return out + ["%s is a %s, not a %s" % (k, type(made[k]).__name__, form.__name__)
+                  for k, (form, _doc) in fields.items() if k in made and not isinstance(made[k], form)]
+
+
+def words_problems(words):
+    """What is wrong with a template's `VIEW`, in words ([] for a whole one)."""
+    out = _field_problems(words, WORDS)
+    if out:
+        return out
+    out += ["%s holds no %%s" % k for k in ("comment", "make", "run", "keep") if words[k].replace("%%", "").count("%s") != 1]
+    out += ["arrays has a kind %s" % k for k in words["arrays"] if k not in ARRAY_KINDS]
+    return out + ["%s is empty" % k for k in WORDS if k != "import" and not words[k]]
+
+
 def problems(made):
     """What is wrong with a view, in words ([] for a whole one): a missing or unknown field, one of another type, a call
     with no signature."""
-    out = ["no field %s" % k for k in VIEW_FIELDS if k not in made]
-    out += ["an unknown field %s" % k for k in made if k not in VIEW_FIELDS]
-    out += ["%s is a %s, not a %s" % (k, type(made[k]).__name__, form.__name__)
-            for k, (form, _doc) in VIEW_FIELDS.items() if k in made and not isinstance(made[k], form)]
+    out = _field_problems(made, VIEW_FIELDS)
     if out:
         return out
     out += ["the call %s has no signature" % k for k in made["calls"] if not made["signatures"].get(k)]

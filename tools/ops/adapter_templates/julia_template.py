@@ -2542,15 +2542,22 @@ def render(manifest, conformance, function_conformance=None):
 
 # ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
 
-#: Julia's words in a view: data for the catalog and the language's page
+#: what holds for every Julia operation (views.WORDS): data for the catalog and the language's page
 VIEW = {
-    "inputs": "a Julia array (a Matrix with a row per sample, column-major as Julia holds it, read where it lies), a sparse "
-              "matrix (SparseArrays), or a NamedTuple of column vectors (a table)",
-    "errors": "a thrown MojolearnError whose message is the library's, beginning with its class (ValueError, TypeError, ...)",
+    "import": "using Mojolearn",
+    "arrays": {
+        "dense": "a Julia array: a Matrix with a row per sample, column-major as Julia holds it, read where it lies; a Vector",
+        "sparse": "a sparse matrix (SparseArrays)", "table": "a NamedTuple of column vectors", "text": "a Vector{String}",
+        "absent": "nothing"},
+    "settings": "by keyword under the parameter's own name, KMeans(n_clusters = 3) and predict(model, X; return_std = true); "
+                "one not given takes the default",
+    "answers": "one output is an array or a number; several are a NamedTuple",
+    "errors": "a thrown MojolearnError whose message is the library's, beginning with its class (ValueError, TypeError, ...); "
+              "e.code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e.argument the argument it is about",
     "lifetime": "the model frees its native memory when it is collected, or now by close(model); an array given to a "
                 "constructor is kept, not copied, until then",
     "function_lifetime": "nothing to free: the answers are Julia values",
-    "comment": "# %s", "run": "%s", "keep": "answer = %s",
+    "comment": "# %s", "make": "%s", "run": "%s", "keep": "answer = %s",
 }
 #: the call of a method offered as a function of Base's (PROTOCOLS)
 VIEW_PROTOCOLS = {"len": "length(model)", "iter": "iterate(model)", "getitem": "model[%s]", "call": "model(%s)",
@@ -2587,7 +2594,7 @@ def describe_view(entry):
             called = "" if m["name"] == "__call__" else "." + m["name"]
             methods.append((m["name"], "model%s(%s)" % (called, ", ".join(wanted)), "model%s(%s)" % (called, ", ".join(every)),
                             views.object_answer_words(m, "a NamedTuple of its outputs: %s")))
-        return views.object_view(VIEW, entry, "using Mojolearn", "model = %s(%s)" % (
+        return views.object_view(entry, VIEW["import"], "model = %s(%s)" % (
             spelled, views.required_call(found["arguments"], "bare")), "%s(%s)" % (spelled, _view_shown(found["arguments"])),
             methods)
 
@@ -2597,7 +2604,7 @@ def describe_view(entry):
         found = views.head(where, function_text(p), r"^%s\(" % re.escape(name))
         spelled = ("Mojolearn.%s.%s" % (p["julia_module"], name) if p["julia_module"] else
                    "Mojolearn." + name if p["julia_unexported"] else name)
-        return views.view(VIEW, entry, "using Mojolearn", parameters=renamed,
+        return views.view(entry, VIEW["import"], renamed=renamed,
                           calls={"call": "%s(%s)" % (spelled, views.required_call(found["arguments"], "bare"))},
                           signatures={"call": "%s(%s)" % (spelled, _view_shown(found["arguments"]))},
                           returns={"call": views.function_answer_words(p, "a NamedTuple of its outputs: %s")})
@@ -2605,10 +2612,8 @@ def describe_view(entry):
     if p["constructs"]:
         cls, ctor = p["named_ctor"]
         found = views.head(where, named_constructor(p), r"^(?:Base\.)?%s\(" % re.escape(ctor))
-        return views.view(VIEW, entry, "using Mojolearn",
-                          "model = %s(%s%s)" % (ctor, cls, "; " + by_name(required) if required else ""),
-                          signatures={"construct": "%s(%s)" % (ctor, _view_shown(found["arguments"]))},
-                          parameters=renamed)
+        return views.view(entry, VIEW["import"], "model = %s(%s%s)" % (ctor, cls, "; " + by_name(required) if required else ""),
+                          signatures={"construct": "%s(%s)" % (ctor, _view_shown(found["arguments"]))}, renamed=renamed)
     jname = p["julia_name"]
     forms = views.heads(constructor(p), r"^\(::Type\{Estimator\{:%s\}\}\)\(" % re.escape(p["name"]))
     if not forms:
@@ -2640,6 +2645,6 @@ def describe_view(entry):
             calls[shown] = "%s(%s%s)" % (written, ", ".join(["model"] + given), "; " + by_name(named) if named else "")
         signatures[shown] = "%s(%s)" % (written, _view_shown(found["arguments"]))
         returns[shown] = views.answer_words(m, "the model", "a NamedTuple of its outputs: %s")
-    return views.view(VIEW, entry, "using Mojolearn",
+    return views.view(entry, VIEW["import"],
                       "model = %s(%s%s)" % (jname, ", ".join(taken), "; " + rest if rest else ""), calls, signatures,
                       returns, renamed)

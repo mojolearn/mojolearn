@@ -2144,16 +2144,24 @@ def render(manifest, conformance, function_conformance=None):
 
 # ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
 
-#: MATLAB's words in a view: data for the catalog and the language's page
+#: what holds for every MATLAB operation (views.WORDS): data for the catalog and the language's page. A package's functions
+#: need no import line
 VIEW = {
-    "inputs": "a numeric or logical matrix (a row per sample), a sparse matrix, a rows x steps x features array, or a table; "
-              "a classifier's y may be a cell of texts, a string array or a categorical",
+    "import": "",
+    "arrays": {
+        "dense": "a numeric or logical matrix with a row per sample; a rows x steps x features array for sequences",
+        "sparse": "a sparse matrix", "table": "a table", "text": "a cell of texts, a string array or a categorical",
+        "absent": "[], or left out"},
+    "settings": "as a name and its value under the parameter's own name: mojolearn.KMeans('n_clusters', 3) and "
+                "model.predict(X, 'return_std', true); one not given takes the default",
+    "answers": "one output is an array, a number or a text; several come back in order: [a, b] = ...",
     "errors": "a MATLAB error whose identifier is mojolearn:<class> (mojolearn:ValueError, mojolearn:TypeError, ...) and "
-              "whose message is the library's",
+              "whose message is the library's; in MATLAB, not in Octave, err.Code is the stable code (INVALID_ARGUMENT, "
+              "NOT_FITTED, ...) and err.Fields.argument the argument it is about",
     "lifetime": "a model is a handle object: delete(model) frees its native memory now, or its last reference going does; "
                 "input arrays are read during the call only",
     "function_lifetime": "nothing to free: the answers are MATLAB values",
-    "comment": "%% %s", "run": "%s;", "keep": "answer = %s;",
+    "comment": "%% %s", "make": "%s", "run": "%s;", "keep": "answer = %s;",
 }
 
 
@@ -2175,6 +2183,17 @@ def _view_pairs(given):
     return ["%s, %s" % (m_str(n), n) for n in given]
 
 
+def _view_first(x, order, wanted):
+    """The arguments of a call given by position: those of `order` that are `wanted`, to the first that is not or that may be
+    a text, which +mojolearn/Model.m reads as the name of a name-value pair."""
+    texts, out = {q["name"] for q in x["params"] if "str" in q["value"].split("|")}, []
+    for n in order:
+        if n not in wanted or n in texts:
+            break
+        out.append(n)
+    return out
+
+
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS). A function's and a class's call line are read from the help text
     the writers above give; a method takes `varargin`, so its call is the order its data hand the runtime (`method_info`
@@ -2193,18 +2212,14 @@ def describe_view(entry):
             methods.append((m["name"], "model.%s(%s)" % (method, ", ".join(views.own_arguments(m)[0])),
                             "model.%s(%s)" % (method, said["arguments"]),
                             views.object_answer_words(m, "its outputs in this order: %s")))
-        return views.object_view(VIEW, entry, "", "model = %s(%s);" % (name, ", ".join(wanted)),
+        return views.object_view(entry, "", "model = %s(%s);" % (name, ", ".join(wanted)),
                                  "%s(%s)" % (name, found["arguments"]), methods)
     if entry["kind"] == "function":
         name = matlab_qualified(p)
         found = views.head(where, function_file(p), r"^%%   \[[^\n\]]*\] = %s\(" % re.escape(name), "'\"")
-        wanted = [n for n, form, _keyword_only in p["signature_takes"] if form in ("array", "required")]
-        first = []
-        for n in p["signature_positional"]:
-            if n not in wanted:
-                break
-            first.append(n)
-        return views.view(VIEW, entry, "",
+        wanted = views.function_needs(p)
+        first = _view_first(p, p["signature_positional"], wanted)
+        return views.view(entry, "",
                           calls={"call": "%s(%s)" % (name, ", ".join(
                               first + _view_pairs(n for n in wanted if n not in first)))},
                           signatures={"call": "%s; the names: %s" % (
@@ -2214,7 +2229,7 @@ def describe_view(entry):
     required = [q["name"] for q in p["params"] if q["required"]]
     if p["constructs"]:
         name = "mojolearn.%s.%s" % (p["constructs"][0], p["matlab_ctor"])
-        return views.view(VIEW, entry, "", "model = %s(%s);" % (name, ", ".join(_view_pairs(required))),
+        return views.view(entry, "", "model = %s(%s);" % (name, ", ".join(_view_pairs(required))),
                           signatures={"construct": "%s(Name, Value, ...); the names: %s" % (
                               name, ", ".join(q["name"] for q in p["params"]))})
     found = views.head(where, estimator_file(p), r"^%%   m = mojolearn\.%s\(" % re.escape(p["name"]), "'\"")
@@ -2232,14 +2247,15 @@ def describe_view(entry):
         else:
             order = (m["positional"] if m["label_sets"] else m["rich_positional_order"] if m["rich"]
                      else m["positional_all"])
-            first, rest = views.call_arguments(m, order)
-            calls[shown] = "model.%s(%s)" % (name, ", ".join(first + _view_pairs(rest)))
+            wanted = [n for given in views.call_arguments(m, order) for n in given]
+            first = _view_first(m, order, wanted)
+            calls[shown] = "model.%s(%s)" % (name, ", ".join(first + _view_pairs(n for n in wanted if n not in first)))
             keywords = [n for n in dict.fromkeys([i["name"] for i in m["inputs"]] + [q["name"] for q in m["params"]])
                         if n not in order]
             signatures[shown] = "model.%s(%s)%s" % (name, ", ".join(list(order) + (["Name, Value, ..."] if keywords else [])),
                                                     "; the names: " + ", ".join(keywords) if keywords else "")
         returns[shown] = views.answer_words(m, "the model, fitted in place", "its outputs in this order: %s")
-    return views.view(VIEW, entry, "", construct, calls, signatures, returns)
+    return views.view(entry, "", construct, calls, signatures, returns)
 
 
 #: the hand-written MEX gateway, whose core calls the words header lists (gateway_entries)

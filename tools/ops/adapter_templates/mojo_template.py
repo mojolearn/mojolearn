@@ -3813,15 +3813,28 @@ def named_constructor_text(ce, method):
 
 # ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
 
-#: Mojo's words in a view: data for the catalog and the language's page
+#: what holds for every Mojo operation (views.WORDS): data for the catalog and the language's page
 VIEW = {
-    "inputs": "a List[Float32], row after row, with its rows and cols (a MemberMatrix view or a Table where the operation "
-              "takes one); a function's arrays are FunctionArray values (FunctionArray.f32(values^, rows, cols))",
-    "errors": "a raised Error whose text is the library's, beginning with its class (ValueError, TypeError, ...)",
+    "import": "from mojo_api.functions import FunctionArray, function_call, function_call_in_place, function_id\n"
+              "from mojo_api.values import SchemaValue",
+    "arrays": {
+        "dense": "a model's: a List[Float32], row after row, then its rows and cols, or a MemberMatrix view; a function's: "
+                 "FunctionArray.f32(values^, rows, cols), or .f64, .i32, .i64",
+        "sparse": "a model's: a SparseInput's matrix(); a function's: FunctionArray.csr(...)",
+        "table": "a model's: a Table's matrix()", "text": "a List[String]; a function's: FunctionArray.text(values)",
+        "absent": "the argument, or its key, left out"},
+    "settings": "a model's and a method's as a keyword argument under the parameter's own name, KMeans(n_clusters=3); a "
+                "function's by name: keys: List[String] holds the names, values: List[SchemaValue] their values, array_keys "
+                "and arrays its arrays; one left out takes the default",
+    "answers": "a method's array is a List and its number a number; a function answers FunctionOutputs, read by name with "
+               "get(\"name\")",
+    "errors": "a raised Error whose text is the library's, beginning with its class (ValueError, TypeError, ...); "
+              "error_details() of mojo_api.capi_pack, read in the except of the refused call, holds the stable code as "
+              "\"error\" (INVALID_ARGUMENT, NOT_FITTED, ...) and the argument it is about as \"argument\"",
     "lifetime": "the struct owns the model and frees its native memory when it is destroyed; input lists are borrowed for "
                 "the call only",
     "function_lifetime": "the arrays are borrowed for the call; the answer owns its memory",
-    "comment": "# %s", "run": "%s", "keep": "var answer = %s",
+    "comment": "# %s", "make": "%s", "run": "%s", "keep": "var answer = %s",
 }
 
 
@@ -3839,7 +3852,7 @@ def view_entries(plans):
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give. A
-    function has no wrapper of its own in Mojo: it is called by its path constant (functions_generated.mojo)."""
+    function has no wrapper of its own in Mojo: it is called by its path (functions_generated.mojo has it as a constant)."""
     p, where = entry["plan"], "mojo_template: %s" % entry["path"]
     this = ("self", "out self", "mut self")
 
@@ -3859,21 +3872,17 @@ def describe_view(entry):
             found = views.head("%s.%s" % (where, m["name"]), text, r"^    def %s\(" % re.escape(method))
             methods.append((m["name"], "model%s(%s)" % ("" if method == "__call__" else "." + method, views.required_call(
                 found["arguments"], "colon", "%s=%s", skip=this)), signature(found, method), answered(found)))
-        return views.object_view(VIEW, entry, "from mojo_api.objects_generated import %s" % name, "var model = %s(%s)" % (
+        return views.object_view(entry, "from mojo_api.objects_generated import %s" % name, "var model = %s(%s)" % (
             name, views.required_call(made["arguments"], "colon", "%s=%s", skip=this)), signature(made, name), methods)
     if entry["kind"] == "function":
-        constant = fn_constant(p["path"])
+        named = "function_id(%s)" % json.dumps(p["path"])
         call = "function_call_in_place" if any(a.get("inplace") and not a["optional"] for a in p["arrays"]) else (
             "function_call")
-        values = [q["name"] for q in p["public_params"]]
         return views.view(
-            VIEW, entry, "from mojo_api.functions import FunctionArray, %s, function_id\n"
-                         "from mojo_api.functions_generated import %s\nfrom mojo_api.values import SchemaValue" % (
-                             call, constant),
-            calls={"call": "%s(function_id(%s), keys, values, array_keys, arrays)" % (call, constant)},
-            signatures={"call": "comptime %s = %s; array_keys, of: %s; keys, of: %s" % (
-                constant, json.dumps(p["path"]), ", ".join(a["name"] for a in p["public_arrays"]) or "none",
-                ", ".join(values) or "none")},
+            entry, VIEW["import"], calls={"call": "%s(%s, keys, values, array_keys, arrays)" % (call, named)},
+            signatures={"call": "%s; array_keys, of: %s; keys, of: %s" % (
+                named, ", ".join(a["name"] for a in p["public_arrays"]) or "none",
+                ", ".join(q["name"] for q in p["public_params"]) or "none")},
             returns={"call": "FunctionOutputs: " + views.function_answer_words(p)})
     imports = "from mojo_api.estimators_generated import %s"
     if p["constructs"]:
@@ -3881,8 +3890,8 @@ def describe_view(entry):
         name = mojo_name(method, "method")
         found = views.head(where, named_constructor_text(p, method), r"^    def %s\(" % re.escape(name))
         sname = mojo_name(cls, "estimator")
-        return views.view(VIEW, entry, imports % sname, "var model = %s.%s(%s)" % (
-                              sname, name, views.required_call(found["arguments"], "colon")),
+        return views.view(entry, imports % sname + "\nfrom mojo_api.values import SchemaValue",
+                          "var model = %s.%s(%s)" % (sname, name, views.required_call(found["arguments"], "colon")),
                           signatures={"construct": "%s; keys, of: %s" % (signature(found, name), ", ".join(
                               q["name"] for q in p["params"]) or "none")})
     sname = mojo_name(p["name"], "estimator")
@@ -3906,8 +3915,9 @@ def describe_view(entry):
         calls[shown] = "model.%s(%s)" % (name, views.required_call(found[0]["arguments"], "colon", "%s=%s", skip=this))
         signatures[shown] = "; ".join(signature(h, name) for h in found)
         returns[shown] = answered(found[0])
-    return views.view(VIEW, entry, imports % sname, "var model = %s(%s)" % (
-        sname, views.required_call(made["arguments"], "colon", "%s=%s", skip=this)), calls, signatures, returns)
+    renamed = {q["name"]: mojo_name(q["name"], "param") for q in p["params"] if mojo_name(q["name"], "param") != q["name"]}
+    return views.view(entry, imports % sname, "var model = %s(%s)" % (
+        sname, views.required_call(made["arguments"], "colon", "%s=%s", skip=this)), calls, signatures, returns, renamed)
 
 
 def render(manifest, conformance, function_conformance=None):

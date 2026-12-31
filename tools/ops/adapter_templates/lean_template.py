@@ -3011,15 +3011,23 @@ def render(manifest, conformance, function_conformance=None):
 
 # ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
 
-#: Lean's words in a view: data for the catalog and the language's page
+#: what holds for every Lean operation (views.WORDS): data for the catalog and the language's page
 VIEW = {
-    "inputs": "an NDArray: NDArray.ofFloatArray values shape, NDArray.vector, NDArray.ofRows, NDArray.ofStrings for text, "
-              "NDArray.csr for a sparse matrix; a Table where X goes",
-    "errors": "an IO error whose text is the library's, beginning with its class (ValueError, TypeError, ...)",
+    "import": "import Mojolearn\nopen Mojolearn",
+    "arrays": {
+        "dense": "an NDArray: NDArray.ofFloatArray values shape, NDArray.ofRows rows (which may fail), NDArray.vector values",
+        "sparse": "an NDArray of NDArray.csr", "table": "a Table", "text": "an NDArray of NDArray.ofStrings",
+        "absent": "Option.none, or left out"},
+    "settings": "a model's as a field of its Params, the name in lowerCamelCase: KMeans.new { nClusters := 3 }; a call's as a "
+                "named argument: (forceFinite := true); one left out (.unset) takes the default",
+    "answers": "a Value: .array for one array, .fields for several outputs by name",
+    "errors": "an IO error whose text is the library's, beginning with its class (ValueError, TypeError, ...); errorCode, "
+              "read in the catch of the refused call, is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and lastRefusal "
+              "its fields",
     "lifetime": "a model's native memory is freed when its Lean value is dropped; an array given to a constructor is kept "
                 "by the model until then",
     "function_lifetime": "nothing to free: the answers are Lean values",
-    "comment": "-- %s", "run": "%s", "keep": "let answer ← %s",
+    "comment": "-- %s", "make": "%s", "run": "%s", "keep": "let answer ← %s",
 }
 
 
@@ -3068,15 +3076,17 @@ def _view_signature(name, binders, answer):
                           answer)
 
 
-def _view_applied(name, binders):
-    """The shortest application of a definition: `name` and its binders without a default."""
-    return " ".join([name] + [n for n, _kind, default in binders if default is None])
+def _view_applied(name, binders, must=()):
+    """The shortest application of a definition: `name`, its binders without a default, and by name those of `must` (core
+    names) that have one: a value the core refuses the absence of."""
+    must = {ident(camel(n)) for n in must}
+    return " ".join([name] + [n if default is None else "(%s := %s)" % (n, n) for n, _kind, default in binders
+                              if default is None or n in must])
 
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
-    p, where = entry["plan"], "lean_template: %s" % entry["path"]
-    imports = "import Mojolearn\nopen Mojolearn"
+    p, where, imports = entry["plan"], "lean_template: %s" % entry["path"], VIEW["import"]
     if entry["kind"] == "object":
         space = p["kind"]["methods"][0]["function"]["lean_namespace"]
         space = "Mojolearn" + ("." + space if space else "")
@@ -3089,7 +3099,7 @@ def describe_view(entry):
             name = "call" if m["name"] == "__call__" else ident(camel(m["name"]))
             takes, said = written("%s.%s" % (object_ident(p["makes"]), name))
             methods.append((m["name"], _view_applied("model." + name, takes[1:]), _view_signature(name, takes, said), said))
-        return views.object_view(VIEW, entry, imports, "let model ← " + _view_applied("%s.%s" % (space, new), binders),
+        return views.object_view(entry, imports, "let model ← " + _view_applied("%s.%s" % (space, new), binders),
                                  _view_signature("%s.%s" % (space, new), binders, answer), methods)
     if entry["kind"] == "function":
         name = ".".join(["Mojolearn"] + ([p["lean_namespace"]] if p["lean_namespace"] else []) + [p["lean_name"]])
@@ -3097,21 +3107,21 @@ def describe_view(entry):
         held = entry["answers"].get(p["path"])
         if held is not None:  # (written by `objects_text`, which answers the object that holds the outputs)
             answer = "IO %s" % object_ident(held["makes"])
-        return views.view(VIEW, entry, imports, calls={"call": _view_applied(name, binders)},
+        return views.view(entry, imports, calls={"call": _view_applied(name, binders, views.function_needs(p))},
                           signatures={"call": _view_signature(name, binders, answer)}, returns={"call": answer},
-                          parameters={core: ident(camel(core)) for _w, core, _k, _s in p["lean_signature"]
-                                      if camel(core) != core})
+                          renamed={core: ident(camel(core)) for _w, core, _k, _s in p["lean_signature"]
+                                   if ident(camel(core)) != camel(core)})
     fields = {q["name"]: ident(camel(q["name"])) for q in p["params"]}
     given = "{%s}" % ("" if not any(q["required"] for q in p["params"]) else " %s " % ", ".join(
         "%s := %s" % (fields[q["name"]], fields[q["name"]]) for q in p["params"] if q["required"]))
-    renamed = {core: "%s : Arg" % field for core, field in fields.items()}
+    renamed = {core: field for core, field in fields.items() if field != camel(core)}
     if p["constructs"]:
         cls, ctor = p["named_ctor"]
         fn = def_name(camel(ctor), "the constructor")
         struct = fn[:1].upper() + fn[1:] + "Params"
         binders, answer = _view_def(where, construction_lines(p, struct, fn, p["name"], cls, p["name"], fn_doc=p["name"]),
                                     fn)
-        return views.view(VIEW, entry, imports, "let model ← %s.%s %s" % (cls, fn, given), parameters=renamed,
+        return views.view(entry, imports, "let model ← %s.%s %s" % (cls, fn, given), renamed=renamed,
                           signatures={"construct": _view_signature("%s.%s" % (cls, fn), binders, answer)})
     name = p["name"]
     written = construction_lines(p, "Params", "new", name, name, name)
@@ -3130,9 +3140,10 @@ def describe_view(entry):
         if lines is None:
             lines = rich_method_text(p, m, 0) if is_rich(m) else method_text(p, m, 0)
         binders, returns[shown] = _view_def("%s.%s" % (where, shown), lines, m["lean_name"])
-        calls[shown] = _view_applied("model." + m["lean_name"], binders[1:])
+        needs = [x["name"] for x in m["inputs"] + m["arrays"] + m["params"] if x["name"] and views.needed(m, x["name"])]
+        calls[shown] = _view_applied("model." + m["lean_name"], binders[1:], needs)
         signatures[shown] = _view_signature(m["lean_name"], binders, returns[shown])
-    return views.view(VIEW, entry, imports, construct, calls, signatures, returns, renamed)
+    return views.view(entry, imports, construct, calls, signatures, returns, renamed)
 
 
 def core_header(manifest):

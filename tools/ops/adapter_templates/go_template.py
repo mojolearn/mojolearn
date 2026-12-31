@@ -4003,20 +4003,31 @@ def render(manifest, conformance, function_conformance=None):
 
 # ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
 
-#: Go's words in a view: data for the catalog and the language's page
+#: what holds for every Go operation (views.WORDS): data for the catalog and the language's page
 VIEW = {
-    "inputs": "a mojolearn.Array: a *mojolearn.Matrix[float32] (or float64, int32, int64; row after row in Data), a "
-              "Vector, Labels (text), a *CSR, or a *Table of columns; nil for an optional one not given",
-    "errors": "every call returns an error as its last value: a *mojolearn.Error whose text is the library's message and "
-              "begins with its class (ValueError, TypeError, ...)",
+    "import": 'import "github.com/mojolearn/mojolearn/go/mojolearn"',
+    "arrays": {
+        "dense": "a *mojolearn.Matrix[T] of float32, float64, int32 or int64, row after row in its Data: "
+                 "mojolearn.NewMatrix[float32](rows, cols), or mojolearn.Vector(data) for a vector",
+        "sparse": "a *mojolearn.CSR", "table": "a *mojolearn.Table", "text": "a mojolearn.Labels, a []string", "absent": "nil"},
+    "settings": "a model's as a field of its <Class>Params, the name in PascalCase: mojolearn.KMeansParams{NClusters: "
+                "mojolearn.Some(3)}; a function's as an option after its arrays, the function's name and the parameter's: "
+                "mojolearn.MetricsR2ScoreForceFinite(true); a method's as mojolearn.Keyword(\"name\", mojolearn.Int(3)), its "
+                "weights as mojolearn.SampleWeight(w); one left out takes the default",
+    "answers": "a method's one array is a *Matrix and its one number a number; a function answers Outputs, read by name with "
+               "Get(\"name\")",
+    "errors": "every call returns an error as its last value: a *mojolearn.Error (errors.As) whose text is the library's "
+              "message and begins with its class (ValueError, TypeError, ...); its Code() is the stable code "
+              "(INVALID_ARGUMENT, NOT_FITTED, ...) and Field(\"argument\") the argument it is about",
     "lifetime": "the model owns native memory: Release frees it now, the garbage collector's finalizer otherwise; an "
                 "input array is read during the call only, except a large array given to a constructor, which the model "
                 "keeps until it is released",
     "function_lifetime": "arrays are read during the call only; the outputs are Go memory of the caller",
-    "comment": "// %s", "run": "if err := %s; err != nil {\n\treturn err\n}", "keep": "answer, err := %s",
+    "comment": "// %s", "make": "%s\nif err != nil {\n\treturn err\n}", "run": "if err := %s; err != nil {\n\treturn err\n}",
+    "keep": "answer, err := %s\nif err != nil {\n\treturn err\n}",
 }
-#: a field of a generated parameter struct (params_struct): its Go name, its type and its core name
-_VIEW_FIELD = re.compile(r"^\t(\w+)\s+(\S+)\s+`ml:\"([^\",]+)", re.M)
+#: a field of a generated parameter struct (params_struct): its Go name and its core name (no second, `,decimal`, field of one)
+_VIEW_FIELD = re.compile(r"^\t(\w+)\s+\S+\s+`ml:\"([^\",]+)\"", re.M)
 
 
 def view_entries(plans):
@@ -4040,9 +4051,9 @@ def view_entries(plans):
     return [dict(entry, wrapped=names.wrapped, text=objects) for entry in out]
 
 
-def _view_given(arguments, optional=()):
+def _view_given(arguments, optional=(), fields=""):
     """The arguments of the shortest call of a generated Go function: every declared one but the variadic options, a
-    parameter struct as its empty literal, an array that may be absent (`optional`, core names) as nil."""
+    parameter struct as its literal of the `fields` it needs, an array that may be absent (`optional`, core names) as nil."""
     absent = {n.replace("_", "").lower() for n in optional}
     out = []
     for piece in views.split(arguments):
@@ -4050,7 +4061,7 @@ def _view_given(arguments, optional=()):
         if a["variadic"]:
             continue
         if a["type"].endswith("Params"):
-            out.append("mojolearn.%s{}" % a["type"])
+            out.append("mojolearn.%s{%s}" % (a["type"], fields))
         else:
             out.append("nil" if a["name"].lower() in absent else a["name"])
     return ", ".join(out)
@@ -4062,8 +4073,7 @@ def _view_signature(found):
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
-    p, where = entry["plan"], "go_template: %s" % entry["path"]
-    imports = 'import "github.com/mojolearn/mojolearn/go/mojolearn"'
+    p, where, imports = entry["plan"], "go_template: %s" % entry["path"], VIEW["import"]
     if entry["kind"] == "object":
         new = "New" + go_name(pascal(p["module"]) + pascal(p["name"]), "function")
         found = views.heads(entry["text"], r"^func %s\(" % re.escape(new))
@@ -4078,7 +4088,7 @@ def describe_view(entry):
                               r"^func \(o %s\) %s\(" % (re.escape(typ), re.escape(method)))
             methods.append((m["name"], "model.%s(%s)" % (method, _view_given(said["arguments"])), _view_signature(said),
                             said["after"].rstrip("{").strip()))
-        return views.object_view(VIEW, entry, imports, "model, err := mojolearn.%s(%s)" % (
+        return views.object_view(entry, imports, "model, err := mojolearn.%s(%s)" % (
             new, _view_given(found[0]["arguments"], absent)), _view_signature(found[0]), methods)
     names = Names()
     names.wrapped = list(entry["wrapped"])
@@ -4089,9 +4099,11 @@ def describe_view(entry):
             return None  # (functions_go leaves it out too, with its reason)
         found = views.head(where, text, r"^func %s\(" % re.escape(go))
         made = (FORMS["functions"].get(p["path"]) or {}).get("options") or {}
-        optional = [a["name"] for a in p["arrays"] if a["optional"]]
-        return views.view(VIEW, entry, imports, parameters=dict(made),
-                          calls={"call": "mojolearn.%s(%s)" % (go, _view_given(found["arguments"], optional))},
+        needs = views.function_needs(p)
+        given = [_view_given(found["arguments"], [a["name"] for a in p["arrays"] if a["optional"] and a["name"] not in needs])]
+        given += ["mojolearn.%s(%s)" % (made[n], lower_camel(n)) for n in needs if n in made]
+        return views.view(entry, imports, renamed={n: option for n, option in made.items() if option != go + pascal(n)},
+                          calls={"call": "mojolearn.%s(%s)" % (go, ", ".join(g for g in given if g))},
                           signatures={"call": _view_signature(found)},
                           returns={"call": found["after"].rstrip("{").strip()})
     if p["constructs"]:
@@ -4101,11 +4113,10 @@ def describe_view(entry):
             return None
         found = views.head(where, text, r"^func %s\(" % re.escape(new))
         at = text.find("type %sParams struct {" % new[len("New"):])
-        struct = text[at:] if at >= 0 else ""
-        return views.view(VIEW, entry, imports,
-                          "model, err := mojolearn.%s(%s)" % (new, _view_given(found["arguments"])),
-                          signatures={"construct": _view_signature(found)},
-                          parameters=_view_parameters(struct))
+        fields = _view_fields(text[at:]) if at >= 0 else {}
+        return views.view(entry, imports,
+                          "model, err := mojolearn.%s(%s)" % (new, _view_given(found["arguments"], (), _view_needed(p, fields))),
+                          signatures={"construct": _view_signature(found)}, renamed=_view_renamed(fields))
     t = type_name(p["name"])
     try:
         text = "\n".join(estimator_go(names, p)[0])
@@ -4113,11 +4124,15 @@ def describe_view(entry):
         return None  # (estimators_go leaves it out too, with its reason)
     written = views.heads(text, r"^func New%s\(" % re.escape(t))
     struct = t + "Params"
+    at = text.find("type %s struct {" % struct)
+    fields = _view_fields(text[at:]) if at >= 0 else {}
+    needed = _view_needed(p, fields)
     if written:
-        given, signature = _view_given(written[0]["arguments"]), _view_signature(written[0])
+        given, signature = _view_given(written[0]["arguments"], (), needed), _view_signature(written[0])
     elif re.search(r"^var New%s = newOf\[" % re.escape(t), text, re.M):
         # (runtime_params.go newOf: func(p S, more ...Option) (*E, error))
-        given, signature = "mojolearn.%s{}" % struct, "func New%s(p %s, more ...Option) (*%s, error)" % (t, struct, t)
+        given = "mojolearn.%s{%s}" % (struct, needed)
+        signature = "func New%s(p %s, more ...Option) (*%s, error)" % (t, struct, t)
     elif re.search(r"^var New%s = newPlainOf\[" % re.escape(t), text, re.M):
         given, signature = "", "func New%s(more ...Option) (*%s, error)" % (t, t)
     else:
@@ -4128,18 +4143,27 @@ def describe_view(entry):
         # (a method a mixin gives its type has no text of its own: the text method_go writes for its form is its form)
         found = (views.heads(text, pattern) or [views.head("%s.%s" % (where, name), method_go_lines(t, m, "m", []),
                                                            pattern)])[0]
-        optional = [i["name"] for i in m["inputs"] if i["optional"]] + [a["name"] for a in m["arrays"] if a["optional"]]
+        optional = [x["name"] for x in m["inputs"] + m["arrays"] if x["name"] and x["optional"] and not views.needed(m, x["name"])]
         calls[name] = "model.%s(%s)" % (go_method_name(m), _view_given(found["arguments"], optional))
         signatures[name] = _view_signature(found)
         returns[name] = found["after"].rstrip("{").strip()
-    at = text.find("type %s struct {" % struct)
-    return views.view(VIEW, entry, imports, "model, err := mojolearn.New%s(%s)" % (t, given), calls, signatures, returns,
-                      _view_parameters(text[at:]) if at >= 0 else {})
+    return views.view(entry, imports, "model, err := mojolearn.New%s(%s)" % (t, given), calls, signatures, returns,
+                      _view_renamed(fields))
 
 
-def _view_parameters(text):
-    """{core name: "Field Opt[T]"} of the parameter struct that opens `text`."""
-    return {core: "%s %s" % (field, kind) for field, kind, core in _VIEW_FIELD.findall(text.split("\n}", 1)[0])}
+def _view_fields(text):
+    """{core name: its field} of the parameter struct that opens `text`."""
+    return {core: field for field, core in _VIEW_FIELD.findall(text.split("\n}", 1)[0])}
+
+
+def _view_needed(p, fields):
+    """The fields a construction must give: the required parameters that are no argument of New (a param_grid)."""
+    return ", ".join("%s: mojolearn.Some(%s)" % (fields[q["name"]], lower_camel(q["name"])) for q in p["params"]
+                     if q["required"] and q["name"] in fields)
+
+
+def _view_renamed(fields):
+    return {core: field for core, field in fields.items() if field != pascal(core)}
 
 
 class UnusedParameter(Exception):
