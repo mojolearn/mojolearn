@@ -2,9 +2,10 @@ function varargout = lsqr(varargin)
 %LSQR  Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape and rank, by Golub-Kahan bidiagonalization (scipy.sparse.linalg.lsqr). Returns SciPy's tuple (x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 iter_lim); the iterations; the norms of b - A x and of the damped residual; the estimates of norm(A), cond(A), norm(A' r) and norm(x); and with calc_var the diagonal of (A'A + damp^2 I)^-1, else zeros. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsqr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
 %   [x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var] = mojolearn.sparse.linalg.lsqr(A, b, damp, atol, btol, conlim, iter_lim, show, calc_var, x0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+%     A: an array (F32/U32). The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 %     b: an array (F32). The right side, (M,) or (M, 1).
 %     x0: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
+%     args: an array (F32), optional. With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 %     damp: The damping d of the problem min norm(b - A x)^2 + d^2 norm(x - x0)^2; 0 is the plain least-squares problem (float, default 0.0).
 %     atol: Stopping tolerance, the relative error of A's entries: the solve ends when norm(r) <= atol norm(A) norm(x) + btol norm(b), or norm(A' r) <= atol norm(A) norm(r) (float, default 1e-06).
 %     btol: Stopping tolerance, the relative error of b's entries (float, default 1e-06).

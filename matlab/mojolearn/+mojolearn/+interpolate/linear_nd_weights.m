@@ -11,7 +11,7 @@ function varargout = linear_nd_weights(varargin)
 %     gradient: Answer the derivatives of the weights too (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: corners, weights, slopes
-%     corners: The rows of the corners in points, counted from 0 in every language: xi's shape without its last axis, then D + 1.
+%     corners: The rows of the corners in points: xi's shape without its last axis, then D + 1.
 %     weights: The point's weights at them, of corners' shape.
 %     slopes: With gradient: the weights' derivatives along the coordinates, a last axis of D behind corners' shape.
 %

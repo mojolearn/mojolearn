@@ -1,0 +1,53 @@
+MOJOLEARN-VERIFY-DATA 2 table multigrid 366435026966760387 b45ccf5d399b8f4bbcdd67f57e484690338d355b1a53f94f5531ae74746cce59
+unit 9
+multigrid
+layout 10
+1571747343
+lanes 1
+6
+reach 351
+A.data
+A.indices
+A.indptr
+A.shape
+F
+P.indptr
+P.shape
+R.indptr
+R.shape
+b
+complexity
+cycle
+hierarchy
+info
+levels
+operator
+residuals
+shape
+sparse.linalg.multigrid_grid_complexity
+sparse.linalg.multigrid_level
+sparse.linalg.multigrid_levels
+sparse.linalg.multigrid_operator_complexity
+sparse.linalg.multigrid_preconditioner
+sparse.linalg.multigrid_solve
+x
+pool 473
+s9:hierarchyh172:31504f4c010000002b0000000200000002000000030000000d00000025000000020000000200000003000000010000000000000001000000000000000000000001000000010000000d0000000200000002000000030000000200000000000000010000000200000000000000010000000000004000008040010000000d0000000200000002000000030000000200000000000000010000000200000000000000010000000000003f0000803es9:residualss8:operators8:A.indptrs9:A.indicess7:A.shapes8:P.indptrs7:P.shapes8:R.indptrs7:R.shapes10:complexity
+row 477
+0
+i1571747343;s29:sparse.linalg.multigrid_solvei1;s0:i0;i0;i0;i11;t0;i9;i1;i43;i1;i1;t12;i11;s1:bi0;i1;i2;i1;i0;h8:0000004000008040i45;s1:xi46;i33;i47;i2;i44;d1;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i2;i45;s4:infoi46;i1;i47;i1;i44;d0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t361;i46;i33;i47;i2;i44;x4011e3779b97f4a8i44;d0;i48;x3d719799812dea11i49;s0:i50;i-1;i51;i1;i52;i2;i45;s1:xi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s4:infoi46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;.
+row 721
+0
+i1571747343;s38:sparse.linalg.multigrid_preconditioneri1;s0:i0;i0;i0;i7;s5:cyclei8;i3;s1:Fi11;t0;i9;i1;i43;i1;i1;t12;i45;t373;i46;i33;i47;i43;i44;d1280266289;i44;d1;i44;d43;i44;d2;i44;d2;i44;d3;i44;d13;i44;d37;i44;d2;i44;d2;i44;d3;i44;d1;i44;d2;i44;d4294967295;i44;d0;i44;d0;i44;d1;i44;d1;i44;d13;i44;d2;i44;d2;i44;d3;i44;d2;i44;d0;i44;d1;i44;d2;i44;d0;i44;d1;i44;d1073741824;i44;d1082130432;i44;d1;i44;d13;i44;d2;i44;d2;i44;d3;i44;d2;i44;d0;i44;d1;i44;d2;i44;d0;i44;d1;i44;d1056964608;i44;d1048576000;i48;d0;i49;s0:i50;i-1;i51;i1;i52;i43;i45;s5:shapei46;i1;i47;i2;i44;d2;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t373;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s5:shapei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 233
+0
+i1571747343;s30:sparse.linalg.multigrid_levelsi1;s0:i0;i0;i0;i11;t0;i9;i1;i43;i1;i1;t12;i45;s6:levelsi46;i33;i47;i2;i44;d2;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i2;i52;i1;i52;i2;i45;s6:levelsi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 637
+0
+i1571747343;s29:sparse.linalg.multigrid_leveli1;s0:i0;i0;i0;i11;t0;i9;i1;i43;i1;i1;t12;i45;t384;i46;i1;i47;i3;i44;d0;i44;d1;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t395;i46;i1;i47;i2;i44;d0;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:A.datai46;i1;i47;i2;i44;d2;i44;d4;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t407;i46;i1;i47;i2;i44;d2;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t417;i46;i1;i47;i3;i44;d0;i44;d0;i44;d0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t428;i46;i1;i47;i2;i44;d2;i44;d0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t438;i46;i1;i47;i1;i44;d0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t449;i46;i1;i47;i2;i44;d0;i44;d2;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 271
+0
+i1571747343;s43:sparse.linalg.multigrid_operator_complexityi1;s0:i0;i0;i0;i11;t0;i9;i1;i43;i1;i1;t12;i45;t459;i46;i1;i47;i1;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t459;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;i45;t459;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 267
+0
+i1571747343;s39:sparse.linalg.multigrid_grid_complexityi1;s0:i0;i0;i0;i11;t0;i9;i1;i43;i1;i1;t12;i45;t459;i46;i1;i47;i1;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t459;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;i45;t459;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.

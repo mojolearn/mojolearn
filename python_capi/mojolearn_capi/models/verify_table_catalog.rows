@@ -1,0 +1,196 @@
+MOJOLEARN-VERIFY-DATA 2 table catalog 366435026966760387 2a0f36bf2f1ffe32c7a2f5d2dad0fb25f0cb3ef640c59ac7aee48872af409efd
+unit 7
+catalog
+layout 10
+1571747343
+lanes 2
+20
+reach 445
+as_json
+catalog.describe
+catalog.example
+catalog.installed
+catalog.portability
+catalog.search
+cobol
+device
+differentiable
+directory
+domain
+estimator
+facets
+facets.tsv
+fast
+from_language
+gpu
+gpus
+identical
+identity.w1211.describe
+index.tsv
+installed.json
+kind
+language
+languages.tsv
+limit
+linear
+linear_model.Lasso
+linear_model.Ridge
+linear_model.Rigde
+mode
+model
+path
+portability.tsv
+python
+query
+recipes.tsv
+ridge
+ridge_fit
+rust
+text
+what
+where
+pool 7596
+s14:catalog.searchs21:r2 regression, SPARSEs9:directorys12:{verify_dir}s9:index.tsvs565:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad quadrature integral
+linear_model.Lasso	estimator	linear_model	47	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso regression sparse
+linear_model.Ridge	estimator	linear_model	63	linear_model.jsonl	49	78	Least squares with an L2 penalty.	linear_model linear model ridge regression tikhonov
+metrics.r2_score	function	metrics	15	metrics.jsonl	0	45	How well a regression fits.	metrics r2_score r 2 score regression
+s10:facets.tsvs460:0	cpu	Runs on the CPU.
+1	gpu	Runs on a GPU.
+2	identical	Has the identical mode: the same bits on every supported device.
+3	fast	Has the fast mode.
+4	differentiable	A gradient passes through it inside a recording Session, in the arguments that differentiable_in names. Unset: none, or its rule names no argument (restrictions then has the rule's words).
+5	composable	Can be a step of a larger computation: a call of a Session, or a member of another estimator.
+s179:metrics.r2_score	function	How well a regression fits.
+linear_model.Lasso	estimator	Least squares with an L1 penalty.
+linear_model.Ridge	estimator	Least squares with an L2 penalty.s14:differentiables9:estimators7:as_jsons216:{"total": 1, "operations": [{"path": "linear_model.Lasso", "kind": "estimator", "domain": "linear_model", "facets": ["cpu", "gpu", "identical", "fast", "composable"], "summary": "Least squares with an L1 penalty."}]}s11: composables127:integrate.quad	function	Integrate a function between two limits.
+linear_model.Lasso	estimator	Least squares with an L1 penalty.s9:identicals236:linear_model.Ridge	estimator	linear_model	63	linear_model.jsonl	0	78	Least squares with an L2 penalty.	linear_model linear model ridge
+metrics.r2_score	function	metrics	11	metrics.jsonl	0	45	How well a regression fits.	metrics r2_score
+s147:0	cpu	Runs on the CPU.
+1	gpu	Runs on a GPU.
+2	identical	Has the identical mode: the same bits on every supported device.
+3	fast	Has the fast mode.
+s62:linear_model.Ridge	estimator	Least squares with an L2 penalty.s49:no facet is named 'gpus': the facets are cpu, gpus134:linear_model.Ridge	estimator	linear_model	3	linear_model.jsonl	0	78	Least squares with an L2 penalty.	linear_model linear model ridge
+s44:0	cpu	Runs on the CPU.
+1	gpu	Runs on a GPU.
+s68:no domain is named 'linear': the domains are integrate, linear_models382:integrate.quad	function	integrate	1	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad
+linear_model.Lasso	estimator	linear_model	1	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso
+linear_model.Ridge	estimator	linear_model	1	linear_model.jsonl	49	78	Least squares with an L2 penalty.	linear_model linear model ridge
+s23:0	cpu	Runs on the CPU.
+s46:is of format 2 and this library reads format 1s134:linear_model.Ridge	estimator	linear_model	1	linear_model.jsonl	0	48	Least squares with an L2 penalty.	linear_model linear model ridge
+s14:installed.jsons41:{"format": 2, "package_version": "9.0.0"}s16:catalog.describes18:linear_model.Ridges269:linear_model.Lasso	estimator	linear_model	1	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso
+linear_model.Ridge	estimator	linear_model	1	linear_model.jsonl	49	78	Least squares with an L2 penalty.	linear_model linear model ridge
+s25:shards/linear_model.jsonls128:{"path":"linear_model.Lasso","kind":"estimator"}
+{"path":"linear_model.Ridge","kind":"estimator","example":"Ridge().fit(X, y)"}
+s78:{"path":"linear_model.Ridge","kind":"estimator","example":"Ridge().fit(X, y)"}s114:no operation is named 'linear_model.Rigde': the nearest are linear_model.Ridge, integrate.quad, linear_model.Lassos18:linear_model.Rigdes8:languages49:{"path":"linear_model.Ridge","kind":"estimator"}
+s13:languages.tsvs70:name	package	install	version
+rust	mojolearn	cargo add mojolearn	0.9.2
+s15:languages/abouts34:the views, a directory a language
+s24:languages/rust/index.tsvs43:path	offset	length
+linear_model.Ridge	0	29
+s28:languages/rust/language.jsons32:{"language":"rust","run":"%s;"}
+s33:languages/rust/linear_model.jsonls30:{"calls":{"fit":"m.fit(x)?"}}
+s155:{"path":"linear_model.Ridge","kind":"estimator", "language": "rust", "view": {"calls":{"fit":"m.fit(x)?"}}, "conventions": {"language":"rust","run":"%s;"}}s18:linear_model.Lassos134:linear_model.Lasso	estimator	linear_model	1	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso
+s49:{"path":"linear_model.Lasso","kind":"estimator"}
+s20:{"language":"rust"}
+s151:{"path":"linear_model.Lasso","kind":"estimator", "language": "rust", "view": null, "conventions": {"language":"rust"}, "note": "not available in rust"}s59:no language is named 'cobol': the languages are rust, julias106:name	package	install	version
+rust	mojolearn	cargo add mojolearn	0.9.2
+julia	Mojolearn	add Mojolearn	0.9.2
+s15:catalog.examples18:a Ridge regressions11:recipes.tsvs320:name	title	keywords	path	language	operations
+quad_once	Integrate a curve	quadrature	recipes/quad_once/recipe.py	python	integrate.quad
+ridge_fit	Fit a ridge	regression linear	recipes/ridge_fit/recipe.py	python	linear_model.Ridge
+ridge_fit	Fit a ridge	regression linear	recipes/ridge_fit/recipe.rs	rust	linear_model.Ridge
+s13:recipes/abouts30:the recipes, a directory each
+s27:recipes/ridge_fit/recipe.pys19:fit = 1
+print(fit)
+s18:fit = 1
+print(fit)s9:ridge_fits231:name	title	keywords	path	language	operations
+ridge_fit	Fit a ridge	regression linear	recipes/ridge_fit/recipe.py	python	linear_model.Ridge
+ridge_fit	Fit a ridge	regression linear	recipes/ridge_fit/recipe.rs	rust	linear_model.Ridge
+s27:recipes/ridge_fit/recipe.rss13:let fit = 2;
+s130:{"name": "ridge_fit", "title": "Fit a ridge", "language": "rust", "path": "recipes/ridge_fit/recipe.rs", "text": "let fit = 2;\n"}s134:linear_model.Ridge	estimator	linear_model	1	linear_model.jsonl	0	78	Least squares with an L2 penalty.	linear_model linear model ridge
+s30:languages/python/language.jsons40:{"language":"python","comment":"#: %s"}
+s79:{"path":"linear_model.Ridge","kind":"estimator","example":"Ridge().fit(X, y)"}
+s123:#: this package has no views of rust, which the native archive of this version has: this one is in python
+Ridge().fit(X, y)s25:linear_model.Ridge	0	109
+s68:{"import":"use it;","make":"%s;","run":"%s?;","keep":"let a = %s;"}
+s110:{"construct":"let m = new()","calls":{"fit":"m.fit(x)?","predict":"m.p('%s')?"},"run":"fit","keep":"predict"}
+s54:use it;
+let m = new();
+m.fit(x)??;
+let a = m.p('%s')?;s17:catalog.installeds9:not read
+s74:{"package_version": "0.0.0", "schema_hash": 1, "counts": {"functions": 2}}s32:"catalog_matches_library": falses60:"differs_in": [
+    "package_version",
+    "schema_hash"
+  ]s14:"functions": 2s27:"numeric_mode": "identical"s19:catalog.portabilitys13:from_languages15:portability.tsvs145:what	from_language	to_language	supported	evidence
+model	python	rust	yes	a1
+model	any	r	no	b2
+model	julia	r	yes	b3
+program	python	rust	unknown	c3
+s92:what	from_language	to_language	supported	evidence
+model	python	rust	yes	a1
+model	any	r	no	b2s30:evidence=c3, supported=unknowns71:what	supported	note	1	evidence
+model	yes	n	q	a1
+program	unknown	n	q	c3
+s111:{"total": 1, "records": [{"what": "program", "supported": "unknown", "note": "n", "1": "q", "evidence": "c3"}]}s78:the records have no column 'colour': the columns are what, supported, evidences10:colour=reds37:what	supported	evidence
+model	yes	a1
+
+row 284
+0
+i1571747343;s27:identity.w1211.search-wordsi1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;t18;i7;t43;i8;i3;t55;i38;t71;i39;t83;i67;i0;i68;i226;i38;t653;i39;t667;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t1132;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 367
+0
+i1571747343;s29:identity.w1211.search-filtersi1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;s0:i7;s6:devicei8;i3;s3:gpui7;t1316;i8;i2;i0;i7;s4:kindi8;i3;t1334;i7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t83;i67;i0;i68;i226;i38;t653;i39;t667;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t1356;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 357
+0
+i1571747343;s34:identity.w1211.search-facets-limiti1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;s0:i7;s4:modei8;i3;s4:fasti7;s6:facetsi8;i3;t1577;i7;s5:limiti8;i0;i2;i7;t43;i8;i3;t55;i38;t71;i39;t83;i67;i0;i68;i226;i38;t653;i39;t667;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t1592;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 306
+0
+i1571747343;s26:identity.w1211.search-modei1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;s0:i7;s4:modei8;i3;t1724;i7;t43;i8;i3;t55;i38;t71;i39;t1736;i67;i0;i68;i92;i38;t653;i39;t1977;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t2129;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 220
+0
+i1571747343;s35:identity.w1211.search-facet-unknowni1;s0:i0;i0;i0;i59;t0;i62;t2195;i7;s5:queryi8;i3;s5:ridgei7;s6:facetsi8;i3;s4:gpusi7;t43;i8;i3;t55;i38;t71;i39;t2248;i67;i0;i68;i-1;i38;t653;i39;t2387;i67;i0;i68;i-1;.
+row 223
+0
+i1571747343;s36:identity.w1211.search-domain-unknowni1;s0:i0;i0;i0;i59;t0;i62;t2435;i7;s5:queryi8;i3;s5:ridgei7;s6:domaini8;i3;s6:lineari7;t43;i8;i3;t55;i38;t71;i39;t2507;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;.
+row 224
+0
+i1571747343;s29:identity.w1211.catalog-formati1;s0:i0;i0;i0;i59;t0;i62;t2921;i7;s5:queryi8;i3;s5:ridgei7;t43;i8;i3;t55;i38;t71;i39;t2971;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;i38;t3110;i39;t3128;i67;i0;i68;i-1;.
+row 340
+0
+i1571747343;s23:identity.w1211.describei1;s0:i0;i0;i0;i59;t3173;i7;s4:pathi8;i3;t3193;i7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t3215;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;i38;t3489;i39;t3518;i67;i0;i68;i123;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t3651;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 191
+0
+i1571747343;s31:identity.w1211.describe-unknowni1;s0:i0;i0;i0;i59;t3173;i62;t3733;i7;s4:pathi8;i3;t3852;i7;t43;i8;i3;t55;i38;t71;i39;t2507;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;.
+row 545
+0
+i1571747343;s32:identity.w1211.describe-languagei1;s0:i0;i0;i0;i59;t3173;i7;s4:pathi8;i3;t3193;i7;t3874;i8;i3;s4:rusti7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t2971;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;i38;t3489;i39;t3885;i67;i0;i68;i-1;i38;t3938;i39;t3955;i67;i0;i68;i-1;i38;t4029;i39;t4048;i67;i0;i68;i-1;i38;t4086;i39;t4114;i67;i0;i68;i-1;i38;t4161;i39;t4193;i67;i0;i68;i-1;i38;t4229;i39;t4266;i67;i0;i68;i23;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t4300;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 516
+0
+i1571747343;s38:identity.w1211.describe-language-lacksi1;s0:i0;i0;i0;i59;t3173;i7;s4:pathi8;i3;t4460;i7;t3874;i8;i3;s4:rusti7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t4482;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;i38;t3489;i39;t4621;i67;i0;i68;i37;i38;t3938;i39;t3955;i67;i0;i68;i-1;i38;t4029;i39;t4048;i67;i0;i68;i-1;i38;t4086;i39;t4114;i67;i0;i68;i-1;i38;t4161;i39;t4674;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t4698;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 249
+0
+i1571747343;s31:identity.w1211.language-unknowni1;s0:i0;i0;i0;i59;t3173;i62;t4854;i7;s4:pathi8;i3;t3193;i7;t3874;i8;i3;s5:coboli7;t43;i8;i3;t55;i38;t71;i39;t2971;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;i38;t3938;i39;t4917;i67;i0;i68;i-1;.
+row 396
+0
+i1571747343;s28:identity.w1211.example-wordsi1;s0:i0;i0;i0;i59;t5028;i7;s5:queryi8;i3;t5047;i7;t43;i8;i3;t55;i38;t71;i39;t2971;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;i38;t5069;i39;t5084;i67;i0;i68;i-1;i38;t5409;i39;t5426;i67;i0;i68;i-1;i38;t5460;i39;t5491;i67;i0;i68;i6;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t5514;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 475
+0
+i1571747343;s31:identity.w1211.example-languagei1;s0:i0;i0;i0;i59;t5028;i7;s5:queryi8;i3;t5536;i7;t3874;i8;i3;s4:rusti7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t2971;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;i38;t3938;i39;t3955;i67;i0;i68;i-1;i38;t5069;i39;t5548;i67;i0;i68;i-1;i38;t5409;i39;t5426;i67;i0;i68;i-1;i38;t5784;i39;t5815;i67;i0;i68;i10;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t5832;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 461
+0
+i1571747343;s35:identity.w1211.example-of-operationi1;s0:i0;i0;i0;i59;t5028;i7;s5:queryi8;i3;t3193;i7;t3874;i8;i3;s4:rusti7;t43;i8;i3;t55;i38;t71;i39;t5967;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;i38;t3938;i39;t3955;i67;i0;i68;i-1;i38;t4029;i39;t4048;i67;i0;i68;i-1;i38;t6106;i39;t6140;i67;i0;i68;i-1;i38;t3489;i39;t6184;i67;i0;i68;i74;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t6267;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 491
+0
+i1571747343;s30:identity.w1211.example-of-viewi1;s0:i0;i0;i0;i59;t5028;i7;s5:queryi8;i3;t3193;i7;t3874;i8;i3;s4:rusti7;t43;i8;i3;t55;i38;t71;i39;t5967;i67;i0;i68;i-1;i38;t653;i39;t2894;i67;i0;i68;i-1;i38;t3938;i39;t3955;i67;i0;i68;i-1;i38;t4029;i39;t4048;i67;i0;i68;i-1;i38;t4086;i39;t6395;i67;i0;i68;i-1;i38;t4161;i39;t6424;i67;i0;i68;i-1;i38;t4229;i39;t6496;i67;i0;i68;i51;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t6611;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 475
+0
+i1571747343;s30:identity.w1211.installed-stalei1;s0:i0;i0;i0;i59;t6669;i7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i32;s4:texti38;t71;i39;t6690;i67;i0;i68;i-1;i38;t3110;i39;t6702;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t6780;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t6816;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t6880;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t6898;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 324
+0
+i1571747343;s34:identity.w1211.portability-filtersi1;s0:i0;i0;i0;i59;t6929;i7;s4:whati8;i3;s5:modeli7;t6952;i8;i3;s6:pythoni7;t43;i8;i3;t55;i38;t71;i39;t6690;i67;i0;i68;i-1;i38;t6969;i39;t6988;i67;i0;i68;i73;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t7138;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 315
+0
+i1571747343;s32:identity.w1211.portability-wherei1;s0:i0;i0;i0;i59;t6929;i7;s5:wherei8;i3;t7234;i7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t6690;i67;i0;i68;i-1;i38;t6969;i39;t7268;i67;i0;i68;i20;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t7343;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 203
+0
+i1571747343;s41:identity.w1211.portability-column-unknowni1;s0:i0;i0;i0;i59;t6929;i62;t7459;i7;s5:wherei8;i3;t7541;i7;t43;i8;i3;t55;i38;t71;i39;t6690;i67;i0;i68;i-1;i38;t6969;i39;t7555;i67;i0;i68;i-1;.

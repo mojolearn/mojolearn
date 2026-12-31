@@ -3,8 +3,8 @@ function varargout = yen(varargin)
 %   [dist_array, predecessors] = mojolearn.sparse.csgraph.yen(csgraph, source, sink, K, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F64). The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a sparse matrix (its stored entries are the edges).
-%     source: The first node (int, required).
-%     sink: The last node (int, required).
+%     source: The first node (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     sink: The last node (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     K: How many paths, at least 1 (int, required).
 %     directed: Follow csgraph[i, j] from i to j only; False: either way, with the smaller weight (bool, default true).
 %     return_predecessors: Also return the predecessors (bool, default false).

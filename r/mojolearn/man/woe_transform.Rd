@@ -2,7 +2,7 @@
 \name{woe_transform}
 \alias{woe_transform}
 \title{Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown}
-\description{Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown.}
+\description{Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown. Positions count from 1 as R counts (answered: indices); 0 and negative positions are refused.}
 \usage{
 woe_transform(X, binning, ..., metric = "woe", metric_special = 0, metric_missing = 0,
     show_digits = 2, check_input = FALSE, device = NULL)

@@ -1,11 +1,12 @@
 function varargout = gmres(varargin)
-%GMRES  Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+%GMRES  Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
 %   [x, info] = mojolearn.sparse.linalg.gmres(A, b, x0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+%     A: an array (F32/U32). The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 %     b: an array (F32). The right side, (M,) or (M, 1).
 %     x0: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
-%     M: an array (F32), optional. The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+%     M: an array (F32/U32), optional. The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+%     args: an array (F32), optional. With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 %     rtol: Relative tolerance of the stopping test (float, default 1e-05).
 %     atol: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (float, default 0.0).
 %     restart: The steps of a cycle, and the vectors kept, at most N; None is min(20, N) (int|None, default null).

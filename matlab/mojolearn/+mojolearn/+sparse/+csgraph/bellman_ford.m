@@ -4,7 +4,7 @@ function varargout = bellman_ford(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32). The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32.
 %     directed: Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle) (bool|int|float|str|None, default true).
-%     indices: The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node (int|tuple|list|None, default null).
+%     indices: The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node (int|tuple|list|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     return_predecessors: Also return the predecessors (bool|int|float|str|None, default false).
 %     unweighted: Count edges instead of summing weights (bool|int|float|str|None, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

@@ -155,6 +155,27 @@ comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES = "sparse.linalg.laplacian_n
 comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS = "sparse.linalg.laplacian_nd_eigenvectors"
 comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY = "sparse.linalg.laplacian_nd_toarray"
 comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE = "sparse.linalg.laplacian_nd_tosparse"
+comptime _FN_SPARSE_LINALG_LINEAR_OPERATOR = "sparse.linalg.linear_operator"
+comptime _FN_SPARSE_LINALG_MULTIGRID_GRID_COMPLEXITY = "sparse.linalg.multigrid_grid_complexity"
+comptime _FN_SPARSE_LINALG_MULTIGRID_LEVEL = "sparse.linalg.multigrid_level"
+comptime _FN_SPARSE_LINALG_MULTIGRID_LEVELS = "sparse.linalg.multigrid_levels"
+comptime _FN_SPARSE_LINALG_MULTIGRID_OPERATOR_COMPLEXITY = "sparse.linalg.multigrid_operator_complexity"
+comptime _FN_SPARSE_LINALG_MULTIGRID_PRECONDITIONER = "sparse.linalg.multigrid_preconditioner"
+comptime _FN_SPARSE_LINALG_MULTIGRID_SOLVE = "sparse.linalg.multigrid_solve"
+comptime _FN_SPARSE_LINALG_OPERATOR_ADJOINT = "sparse.linalg.operator_adjoint"
+comptime _FN_SPARSE_LINALG_OPERATOR_APPLY = "sparse.linalg.operator_apply"
+comptime _FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT = "sparse.linalg.operator_apply_adjoint"
+comptime _FN_SPARSE_LINALG_OPERATOR_BLOCK_DIAGONAL = "sparse.linalg.operator_block_diagonal"
+comptime _FN_SPARSE_LINALG_OPERATOR_DIFFERENCE = "sparse.linalg.operator_difference"
+comptime _FN_SPARSE_LINALG_OPERATOR_FROM_MATRIX = "sparse.linalg.operator_from_matrix"
+comptime _FN_SPARSE_LINALG_OPERATOR_KRONECKER = "sparse.linalg.operator_kronecker"
+comptime _FN_SPARSE_LINALG_OPERATOR_NEGATED = "sparse.linalg.operator_negated"
+comptime _FN_SPARSE_LINALG_OPERATOR_POWER = "sparse.linalg.operator_power"
+comptime _FN_SPARSE_LINALG_OPERATOR_PRODUCT = "sparse.linalg.operator_product"
+comptime _FN_SPARSE_LINALG_OPERATOR_SCALED = "sparse.linalg.operator_scaled"
+comptime _FN_SPARSE_LINALG_OPERATOR_SUM = "sparse.linalg.operator_sum"
+comptime _FN_SPARSE_LINALG_RUGE_STUBEN_HIERARCHY = "sparse.linalg.ruge_stuben_hierarchy"
+comptime _FN_SPARSE_LINALG_SMOOTHED_AGGREGATION_HIERARCHY = "sparse.linalg.smoothed_aggregation_hierarchy"
 comptime _FN_SPATIAL_KDTREE_COUNT_NEIGHBORS = "spatial.kdtree_count_neighbors"
 comptime _FN_SPATIAL_KDTREE_QUERY = "spatial.kdtree_query"
 comptime _FN_SPATIAL_KDTREE_QUERY_BALL_POINT = "spatial.kdtree_query_ball_point"
@@ -6445,6 +6466,909 @@ struct LaplacianNd(Movable):
             own.put("m", named_int(m.value()))
         var takes: List[String] = ["grid_shape", "boundary_conditions", "device"]
         return self.held.call(self._ids[7], takes, own^)
+
+struct LinearOperator(Movable):
+    """A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, shape: Value, matvec: Optional[Value] = None, rmatvec: Optional[Value] = None, dtype: Optional[String] = None, var args: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: shape, matvec, rmatvec, matmat, dtype, rmatmat, args, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("shape", shape.named())
+        if matvec:
+            held.put("matvec", matvec.value().named())
+        if rmatvec:
+            held.put("rmatvec", rmatvec.value().named())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if args:
+            held.put_array("args", args.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["args"]
+        var fit_values: List[String] = ["shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_LINALG_LINEAR_OPERATOR), fit_arrays, fit_values)
+        var holds: List[String] = ["args", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_SUM), function_id(_FN_SPARSE_LINALG_OPERATOR_DIFFERENCE), function_id(_FN_SPARSE_LINALG_OPERATOR_PRODUCT), function_id(_FN_SPARSE_LINALG_OPERATOR_SCALED), function_id(_FN_SPARSE_LINALG_OPERATOR_NEGATED), function_id(_FN_SPARSE_LINALG_OPERATOR_POWER), function_id(_FN_SPARSE_LINALG_OPERATOR_BLOCK_DIAGONAL), function_id(_FN_SPARSE_LINALG_OPERATOR_KRONECKER)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_SUM), function_id(_FN_SPARSE_LINALG_OPERATOR_DIFFERENCE), function_id(_FN_SPARSE_LINALG_OPERATOR_PRODUCT), function_id(_FN_SPARSE_LINALG_OPERATOR_SCALED), function_id(_FN_SPARSE_LINALG_OPERATOR_NEGATED), function_id(_FN_SPARSE_LINALG_OPERATOR_POWER), function_id(_FN_SPARSE_LINALG_OPERATOR_BLOCK_DIAGONAL), function_id(_FN_SPARSE_LINALG_OPERATOR_KRONECKER)]
+
+    def matvec(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def rmatvec(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def matmat(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def rmatmat(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def adjoint(mut self) raises -> LinearOperator:
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def transpose(mut self) raises -> LinearOperator:
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def H(mut self) raises -> LinearOperator:
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def T(mut self) raises -> LinearOperator:
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[9], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The sum of two operators of one shape, A + B. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The difference of two operators of one shape, A - B: A plus -1 times B. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The product of two operators, A @ B, which applies B first. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def scaled(mut self, alpha: Float64) raises -> LinearOperator:
+        """An operator times a number, alpha * A. With what the object holds."""
+        var own = HeldFit()
+        own.put("alpha", named_float(alpha))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def negated(mut self) raises -> LinearOperator:
+        """The negative of an operator, -A: -1 times A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def power(mut self, p: Int) raises -> LinearOperator:
+        """A square operator applied p times, A ** p; p = 0 is the identity. With what the object holds."""
+        var own = HeldFit()
+        own.put("p", named_int(p))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[15], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def block_diagonal(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def kronecker(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[17], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `operator`."""
+        return self.held.array("operator")
+
+    def __mul__(mut self, other: Self) raises -> Self:
+        """`multiply` with the other object's arrays."""
+        var operand: List[String] = ["operator"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __mul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled`."""
+        return self.scaled(other^)
+
+    def __rmul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled`."""
+        return self.scaled(other^)
+
+    def __add__(mut self, other: Self) raises -> Self:
+        """`add` with the other object's arrays."""
+        var operand: List[String] = ["operator"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __sub__(mut self, other: Self) raises -> Self:
+        """`subtract` with the other object's arrays."""
+        var operand: List[String] = ["operator"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __neg__(mut self) raises -> Self:
+        """`negated`."""
+        return self.negated()
+
+struct aslinearoperator(Movable):
+    """A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var A: FunctionArray, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: A, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("A", A^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["A"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_SPARSE_LINALG_OPERATOR_FROM_MATRIX), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_APPLY), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_ADJOINT), function_id(_FN_SPARSE_LINALG_OPERATOR_SUM), function_id(_FN_SPARSE_LINALG_OPERATOR_DIFFERENCE), function_id(_FN_SPARSE_LINALG_OPERATOR_PRODUCT), function_id(_FN_SPARSE_LINALG_OPERATOR_SCALED), function_id(_FN_SPARSE_LINALG_OPERATOR_NEGATED), function_id(_FN_SPARSE_LINALG_OPERATOR_POWER), function_id(_FN_SPARSE_LINALG_OPERATOR_BLOCK_DIAGONAL), function_id(_FN_SPARSE_LINALG_OPERATOR_KRONECKER)]
+
+    def matvec(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def rmatvec(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def matmat(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def rmatmat(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def __call__(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator", "args"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def adjoint(mut self) raises -> LinearOperator:
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def transpose(mut self) raises -> LinearOperator:
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def H(mut self) raises -> LinearOperator:
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def T(mut self) raises -> LinearOperator:
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[9], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The sum of two operators of one shape, A + B. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The difference of two operators of one shape, A - B: A plus -1 times B. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The product of two operators, A @ B, which applies B first. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def scaled(mut self, alpha: Float64) raises -> LinearOperator:
+        """An operator times a number, alpha * A. With what the object holds."""
+        var own = HeldFit()
+        own.put("alpha", named_float(alpha))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def negated(mut self) raises -> LinearOperator:
+        """The negative of an operator, -A: -1 times A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def power(mut self, p: Int) raises -> LinearOperator:
+        """A square operator applied p times, A ** p; p = 0 is the identity. With what the object holds."""
+        var own = HeldFit()
+        own.put("p", named_int(p))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[15], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def block_diagonal(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def kronecker(mut self, var other: FunctionArray) raises -> LinearOperator:
+        """The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var got = self.held.call_with(self._ids[17], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["shape"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `operator`."""
+        return self.held.array("operator")
+
+    def __mul__(mut self, other: Self) raises -> Self:
+        """`multiply` with the other object's arrays."""
+        var operand: List[String] = ["operator"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __mul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled`."""
+        return self.scaled(other^)
+
+    def __rmul__(mut self, var other: FunctionArray) raises -> Self:
+        """`scaled`."""
+        return self.scaled(other^)
+
+    def __add__(mut self, other: Self) raises -> Self:
+        """`add` with the other object's arrays."""
+        var operand: List[String] = ["operator"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __sub__(mut self, other: Self) raises -> Self:
+        """`subtract` with the other object's arrays."""
+        var operand: List[String] = ["operator"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["operator"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = List[String]()
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __neg__(mut self) raises -> Self:
+        """`negated`."""
+        return self.negated()
+
+struct MultilevelSolver(Movable):
+    """An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner())."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var hierarchy: FunctionArray, device: Optional[String] = None) raises:
+        """Holds the arguments: hierarchy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("hierarchy", hierarchy^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["hierarchy", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_LINALG_MULTIGRID_SOLVE), function_id(_FN_SPARSE_LINALG_MULTIGRID_PRECONDITIONER), function_id(_FN_SPARSE_LINALG_MULTIGRID_LEVELS), function_id(_FN_SPARSE_LINALG_MULTIGRID_LEVEL), function_id(_FN_SPARSE_LINALG_MULTIGRID_OPERATOR_COMPLEXITY), function_id(_FN_SPARSE_LINALG_MULTIGRID_GRID_COMPLEXITY)]
+
+    def solve(mut self, var b: FunctionArray, var x0: Optional[FunctionArray] = None, tol: Optional[Float64] = None, maxiter: Optional[Int] = None, cycle: Optional[String] = None, accel: Optional[String] = None) raises -> FunctionOutputs:
+        """Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("b", b^)
+        if x0:
+            own.put_array("x0", x0.take())
+        if tol:
+            own.put("tol", named_float(tol.value()))
+        if maxiter:
+            own.put("maxiter", named_int(maxiter.value()))
+        if cycle:
+            own.put("cycle", named_text(cycle.value()))
+        if accel:
+            own.put("accel", named_text(accel.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def aspreconditioner(mut self, cycle: Optional[String] = None) raises -> LinearOperator:
+        """One cycle of a hierarchy as a linear operator, what MultilevelSolver.aspreconditioner(cycle) answers: an approximate inverse of the matrix that every solver of sparse.linalg takes as M, run on the device inside the solve. It is symmetric for a symmetric matrix, the same presmoother and postsmoother and cycle 'V' or 'W'; cg and minres, which need that, refuse another one. With what the object holds."""
+        var own = HeldFit()
+        if cycle:
+            own.put("cycle", named_text(cycle.value()))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["hierarchy"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def levels(mut self) raises -> FunctionOutputs:
+        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def level(mut self, level: Optional[Int] = None) raises -> FunctionOutputs:
+        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
+        var own = HeldFit()
+        if level:
+            own.put("level", named_int(level.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def operator_complexity(mut self) raises -> FunctionOutputs:
+        """The stored entries of all levels' matrices as a multiple of the finest one's, which measures the memory of a hierarchy and the work of a V cycle. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def grid_complexity(mut self) raises -> FunctionOutputs:
+        """The unknowns of all levels as a multiple of the finest one's. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `hierarchy`."""
+        return self.held.array("hierarchy")
+
+struct ruge_stuben_solver(Movable):
+    """The classical algebraic multigrid hierarchy of a sparse matrix (PyAMG's ruge_stuben_solver(A)) as a MultilevelSolver. The coarse unknowns are chosen by PMIS, many at once, and the same on every device; the smoothers are the ones that sweep all unknowns at once. Example: ruge_stuben_solver(A).solve(b)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var A: FunctionArray, strength: Optional[String] = None, CF: Optional[String] = None, interpolation: Optional[String] = None, presmoother: Optional[Value] = None, postsmoother: Optional[Value] = None, max_levels: Optional[Int] = None, max_coarse: Optional[Int] = None, theta: Optional[Float64] = None, iterations: Optional[Int] = None, degree: Optional[Int] = None, smoother_omega: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: A, strength, CF, interpolation, presmoother, postsmoother, max_levels, max_coarse, theta, iterations, degree, smoother_omega, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("A", A^)
+        if strength:
+            held.put("strength", named_text(strength.value()))
+        if CF:
+            held.put("CF", named_text(CF.value()))
+        if interpolation:
+            held.put("interpolation", named_text(interpolation.value()))
+        if presmoother:
+            held.put("presmoother", presmoother.value().named())
+        if postsmoother:
+            held.put("postsmoother", postsmoother.value().named())
+        if max_levels:
+            held.put("max_levels", named_int(max_levels.value()))
+        if max_coarse:
+            held.put("max_coarse", named_int(max_coarse.value()))
+        if theta:
+            held.put("theta", named_float(theta.value()))
+        if iterations:
+            held.put("iterations", named_int(iterations.value()))
+        if degree:
+            held.put("degree", named_int(degree.value()))
+        if smoother_omega:
+            held.put("smoother_omega", named_float(smoother_omega.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["A"]
+        var fit_values: List[String] = ["strength", "CF", "interpolation", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "iterations", "degree", "smoother_omega", "random_state", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_LINALG_RUGE_STUBEN_HIERARCHY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["hierarchy"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_LINALG_MULTIGRID_SOLVE), function_id(_FN_SPARSE_LINALG_MULTIGRID_PRECONDITIONER), function_id(_FN_SPARSE_LINALG_MULTIGRID_LEVELS), function_id(_FN_SPARSE_LINALG_MULTIGRID_LEVEL), function_id(_FN_SPARSE_LINALG_MULTIGRID_OPERATOR_COMPLEXITY), function_id(_FN_SPARSE_LINALG_MULTIGRID_GRID_COMPLEXITY)]
+
+    def solve(mut self, var b: FunctionArray, var x0: Optional[FunctionArray] = None, tol: Optional[Float64] = None, maxiter: Optional[Int] = None, cycle: Optional[String] = None, accel: Optional[String] = None) raises -> FunctionOutputs:
+        """Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("b", b^)
+        if x0:
+            own.put_array("x0", x0.take())
+        if tol:
+            own.put("tol", named_float(tol.value()))
+        if maxiter:
+            own.put("maxiter", named_int(maxiter.value()))
+        if cycle:
+            own.put("cycle", named_text(cycle.value()))
+        if accel:
+            own.put("accel", named_text(accel.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def aspreconditioner(mut self, cycle: Optional[String] = None) raises -> LinearOperator:
+        """One cycle of a hierarchy as a linear operator, what MultilevelSolver.aspreconditioner(cycle) answers: an approximate inverse of the matrix that every solver of sparse.linalg takes as M, run on the device inside the solve. It is symmetric for a symmetric matrix, the same presmoother and postsmoother and cycle 'V' or 'W'; cg and minres, which need that, refuse another one. With what the object holds."""
+        var own = HeldFit()
+        if cycle:
+            own.put("cycle", named_text(cycle.value()))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["hierarchy"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def levels(mut self) raises -> FunctionOutputs:
+        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def level(mut self, level: Optional[Int] = None) raises -> FunctionOutputs:
+        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
+        var own = HeldFit()
+        if level:
+            own.put("level", named_int(level.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def operator_complexity(mut self) raises -> FunctionOutputs:
+        """The stored entries of all levels' matrices as a multiple of the finest one's, which measures the memory of a hierarchy and the work of a V cycle. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def grid_complexity(mut self) raises -> FunctionOutputs:
+        """The unknowns of all levels as a multiple of the finest one's. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `hierarchy`."""
+        return self.held.array("hierarchy")
+
+struct smoothed_aggregation_solver(Movable):
+    """The smoothed aggregation multigrid hierarchy of a sparse matrix (PyAMG's smoothed_aggregation_solver(A, B)) as a MultilevelSolver. B is the near-nullspace, None for a vector of ones. Example: smoothed_aggregation_solver(A).solve(b, accel='cg')."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var A: FunctionArray, var B: Optional[FunctionArray] = None, symmetry: Optional[String] = None, strength: Optional[String] = None, aggregate: Optional[String] = None, smooth: Optional[Value] = None, presmoother: Optional[Value] = None, postsmoother: Optional[Value] = None, max_levels: Optional[Int] = None, max_coarse: Optional[Int] = None, theta: Optional[Float64] = None, omega: Optional[Float64] = None, block_size: Optional[Int] = None, iterations: Optional[Int] = None, degree: Optional[Int] = None, smoother_omega: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: A, B, symmetry, strength, aggregate, smooth, presmoother, postsmoother, max_levels, max_coarse, theta, omega, block_size, iterations, degree, smoother_omega, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("A", A^)
+        if B:
+            held.put_array("B", B.take())
+        if symmetry:
+            held.put("symmetry", named_text(symmetry.value()))
+        if strength:
+            held.put("strength", named_text(strength.value()))
+        if aggregate:
+            held.put("aggregate", named_text(aggregate.value()))
+        if smooth:
+            held.put("smooth", smooth.value().named())
+        if presmoother:
+            held.put("presmoother", presmoother.value().named())
+        if postsmoother:
+            held.put("postsmoother", postsmoother.value().named())
+        if max_levels:
+            held.put("max_levels", named_int(max_levels.value()))
+        if max_coarse:
+            held.put("max_coarse", named_int(max_coarse.value()))
+        if theta:
+            held.put("theta", named_float(theta.value()))
+        if omega:
+            held.put("omega", named_float(omega.value()))
+        if block_size:
+            held.put("block_size", named_int(block_size.value()))
+        if iterations:
+            held.put("iterations", named_int(iterations.value()))
+        if degree:
+            held.put("degree", named_int(degree.value()))
+        if smoother_omega:
+            held.put("smoother_omega", named_float(smoother_omega.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["A", "B"]
+        var fit_values: List[String] = ["symmetry", "strength", "aggregate", "smooth", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "omega", "block_size", "iterations", "degree", "smoother_omega", "random_state", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_LINALG_SMOOTHED_AGGREGATION_HIERARCHY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["hierarchy"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_LINALG_MULTIGRID_SOLVE), function_id(_FN_SPARSE_LINALG_MULTIGRID_PRECONDITIONER), function_id(_FN_SPARSE_LINALG_MULTIGRID_LEVELS), function_id(_FN_SPARSE_LINALG_MULTIGRID_LEVEL), function_id(_FN_SPARSE_LINALG_MULTIGRID_OPERATOR_COMPLEXITY), function_id(_FN_SPARSE_LINALG_MULTIGRID_GRID_COMPLEXITY)]
+
+    def solve(mut self, var b: FunctionArray, var x0: Optional[FunctionArray] = None, tol: Optional[Float64] = None, maxiter: Optional[Int] = None, cycle: Optional[String] = None, accel: Optional[String] = None) raises -> FunctionOutputs:
+        """Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("b", b^)
+        if x0:
+            own.put_array("x0", x0.take())
+        if tol:
+            own.put("tol", named_float(tol.value()))
+        if maxiter:
+            own.put("maxiter", named_int(maxiter.value()))
+        if cycle:
+            own.put("cycle", named_text(cycle.value()))
+        if accel:
+            own.put("accel", named_text(accel.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def aspreconditioner(mut self, cycle: Optional[String] = None) raises -> LinearOperator:
+        """One cycle of a hierarchy as a linear operator, what MultilevelSolver.aspreconditioner(cycle) answers: an approximate inverse of the matrix that every solver of sparse.linalg takes as M, run on the device inside the solve. It is symmetric for a symmetric matrix, the same presmoother and postsmoother and cycle 'V' or 'W'; cg and minres, which need that, refuse another one. With what the object holds."""
+        var own = HeldFit()
+        if cycle:
+            own.put("cycle", named_text(cycle.value()))
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["operator", "shape"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape"]
+        var drops: List[String] = ["hierarchy"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinearOperator(wrapped=made^)
+
+    def levels(mut self) raises -> FunctionOutputs:
+        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def level(mut self, level: Optional[Int] = None) raises -> FunctionOutputs:
+        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
+        var own = HeldFit()
+        if level:
+            own.put("level", named_int(level.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def operator_complexity(mut self) raises -> FunctionOutputs:
+        """The stored entries of all levels' matrices as a multiple of the finest one's, which measures the memory of a hierarchy and the work of a V cycle. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def grid_complexity(mut self) raises -> FunctionOutputs:
+        """The unknowns of all levels as a multiple of the finest one's. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `hierarchy`."""
+        return self.held.array("hierarchy")
 
 struct cKDTree(Movable):
     """A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32: distances that are equal as float32 numbers are ties, given in the order of the rows. A method that takes another tree takes a tree or its points."""

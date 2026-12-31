@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 69777278108571773;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 366435026966760387;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1670,6 +1670,32 @@ pub const MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA: i64 = 12;
 pub const MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY: i64 = 13;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_FUTURE` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_FUTURE: i64 = 14;
+/// what a refusal is (mojolearn_core_last_error_result's "error"; core/error_identifiers.mojo)
+pub const MOJOLEARN_ERROR_INVALID_ARGUMENT: &CStr = c"INVALID_ARGUMENT";
+/// 1: An argument's value, type or shape is not one the operation takes.
+pub const MOJOLEARN_ERROR_UNSUPPORTED_OPERATION: &CStr = c"UNSUPPORTED_OPERATION";
+/// 2: The operation does not exist here, or not for this request.
+pub const MOJOLEARN_ERROR_NO_DEVICE_FORM: &CStr = c"NO_DEVICE_FORM";
+/// 3: The operation or this installation does not run on the device asked for; supported names the device that runs it.
+pub const MOJOLEARN_ERROR_UNSUPPORTED_GRADIENT: &CStr = c"UNSUPPORTED_GRADIENT";
+/// 4: A backward needs a derivative the operation has no rule for; supported says which arguments have one.
+pub const MOJOLEARN_ERROR_NOT_CONVERGED: &CStr = c"NOT_CONVERGED";
+/// 5: An iteration ended without reaching its tolerance.
+pub const MOJOLEARN_ERROR_OUT_OF_MEMORY: &CStr = c"OUT_OF_MEMORY";
+/// 6: The answer or its working memory does not fit in the memory there is.
+pub const MOJOLEARN_ERROR_NOT_FITTED: &CStr = c"NOT_FITTED";
+/// 7: The estimator has to be fitted before this call.
+pub const MOJOLEARN_ERROR_NO_VERIFICATION_EVIDENCE: &CStr = c"NO_VERIFICATION_EVIDENCE";
+/// 8: There is no recorded reference to verify this against.
+pub const MOJOLEARN_ERROR_INTERNAL: &CStr = c"INTERNAL";
+/// 9: The library met a condition it does not expect; please report it.
+pub const MOJOLEARN_ERROR_IO_ERROR: &CStr = c"IO_ERROR";
+/// 10: A file or a connection could not be opened, read or written.
+pub const MOJOLEARN_ERROR_WRONG_STATE: &CStr = c"WRONG_STATE";
+/// 11: The object is not in the state this call needs: closed, in use, or an earlier call is missing.
+pub const MOJOLEARN_ERROR_VERIFICATION_FAILED: &CStr = c"VERIFICATION_FAILED";
+/// 12: A check ran and its results disagree.
+pub const MOJOLEARN_ERROR_LIBRARY_NOT_FOUND: &CStr = c"LIBRARY_NOT_FOUND";
 /// `#define MOJOLEARN_EST_IVFPQINDEX` of the header.
 pub const MOJOLEARN_EST_IVFPQINDEX: &CStr = c"IVFPQIndex";
 /// `#define MOJOLEARN_EST_IVFPQINDEX_FAMILY` of the header.
@@ -9083,10 +9109,22 @@ extern "C" {
     /// (name, op, why) from the "@problem: <name>\t<op>\t<why>" lines, op MOJOLEARN_DTYPE_NONE for a value. The warnings a
     /// refused FUNCTION gave before its refusal (cross_val_score's fits; a refused fit's are its state's,
     /// mojolearn_estimator_notice) are this RESULT's, read with mojolearn_result_notice before it is freed: a caller warns,
-    /// then raises. In the text they are its last lines, "@notice: <category>\t<text>". Returns 0 with
+    /// then raises. In the text they are its last lines, "@notice: <category>\t<text>". And what the refusal IS, for a
+    /// program to act on, six TEXT rank-0 fields on every refusal ("" where it states none): "error" the stable identifier
+    /// (MOJOLEARN_ERROR_*, mojolearn_estimators.h: "INVALID_ARGUMENT", "NO_DEVICE_FORM", ...), "operation" what was called
+    /// ("linalg.solve", "Ridge", "Ridge.fit"), "argument" the argument it names, "reason" the words without the class
+    /// word, "supported" what is taken instead (the allowed values, the arguments that have a derivative rule, the device
+    /// that runs the operation), "see" the command that says more. Returns 0 with
     /// *result 0 when the thread holds no refusal; the thread's text is unchanged by the read. Free it with
     /// mojolearn_result_free. Refusal path only.
     pub fn mojolearn_core_last_error_result(result: *mut i64) -> i64;
+    /// WHAT A WARNING IS, FOR A PROGRAM: `text` a warning's words (mojolearn_estimator_notice, mojolearn_result_notice), as a
+    /// RESULT of the six TEXT rank-0 fields a refusal has (mojolearn_core_last_error_result): "error" the same identifiers
+    /// ("NOT_CONVERGED" of a fit that stopped before it converged; "" for a warning about none of their conditions),
+    /// "operation", "argument", "reason" the words, "supported", "see". `operation` is what the caller called ("Lasso"); NULL
+    /// reads it from the words. Asked only by a caller that wants it: nothing is worked out when the warning is left. Free it
+    /// with mojolearn_result_free. Any thread.
+    pub fn mojolearn_notice_details(text: *const c_char, operation: *const c_char, result: *mut i64) -> i64;
     /// This library's column (ABI 7): *device MOJOLEARN_DEVICE_CPU or _GPU, *vendor MOJOLEARN_VENDOR_*, *mode
     /// MOJOLEARN_MODE_IDENTICAL or _FAST (each pointer may be NULL). An adapter compares it with the library it meant
     /// to load ("DEVICE AND NUMERIC MODE").

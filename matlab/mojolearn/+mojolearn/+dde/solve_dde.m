@@ -1,0 +1,37 @@
+function varargout = solve_dde(varargin)
+%SOLVE_DDE  Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken; to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
+%   [t, y, t_events, y_events, nfev, status, message, success] = mojolearn.dde.solve_dde(f, history, t_span, delays, Name, Value, ...)
+%   Arguments that are not text may be given by position, in this order; every one by name.
+%     t_span: an array (F64). The interval (t0, tf), tf after t0.
+%     y0: an array (F32), optional. The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
+%     t_eval: an array (F64), optional. The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others.
+%     args: an array (F32), optional. Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
+%     history_args: an array (F32), optional. Numbers for the inputs of history after t, in their order: (count,), or a row for each of a batch, (B, count).
+%     terminal: an array (F64), optional. Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
+%     direction: an array (F64), optional. The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+%     f: The right-hand side: a UserObjective whose program takes t (one value), y (n values), the state at t less each delay (n values each, in the order of delays; one input each or one input of all of them) and args' numbers, and answers dy/dt, n values (estimator|None, default null).
+%     history: The solution up to t0: a UserObjective whose program takes t (one value) and history_args' numbers and answers the state, n values. It is asked at times of at most t0 (estimator|None, default null).
+%     delays: The delays: a positive number, an array with one for each, or, for delays that depend on the time or on the state, a UserObjective whose program takes t, y and args' numbers and answers them. A program's delays must stay positive (float|array|list|estimator|None, default null).
+%     method: The explicit Runge-Kutta pair, as in integrate.solve_ivp: 'RK45', 'RK23' or 'DOP853' (str, default "RK45").
+%     events: The events: a UserObjective whose program takes what f's takes and answers one value an event (estimator|None, default null).
+%     first_step: The first step's size, positive and at most the length of t_span; None lets the solver choose (float|None, default null).
+%     max_step: The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case (float, default Inf).
+%     rtol: The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5 (float|array|list, default 0.001).
+%     atol: The absolute tolerance, one number or one a component, not negative (float|array|list, default 1e-06).
+%     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
+%     device: Where the computation runs: None uses this library's device (str|None, default null).
+%   Outputs, in this order: t, y, t_events, y_events, nfev, status, message, success
+%     t: The times, (m,): those of t_eval the solve reached (all of them for a batch), or t0 and the end of every step. A batch without t_eval: a list with each trajectory's times.
+%     y: The states at t, (n, m), or (B, n, m) for a batch, NaN at the times of t_eval one of its trajectories did not reach. A batch without t_eval: a list with each trajectory's (n, m) array.
+%     t_events: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a trajectory's own.
+%     y_events: With events: a list with the states at the times of t_events, (k, n) or (B, k, n).
+%     nfev: Evaluations of f, a number or (B,).
+%     status: 0: the end of t_span was reached; 1: a terminal event ended the integration; -1: a step failed.
+%     message: What status means, in words: one text, or a list of B.
+%     success: True when status is not -1.
+%
+% GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
+persistent entry;
+if isempty(entry), entry = mojolearn.internal.ml_function_spec('dde.solve_dde'); end
+[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('dde.solve_dde', entry.spec, varargin{:});
+end

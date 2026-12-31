@@ -10,7 +10,7 @@ Regenerate with python3 tools/ops/gen_adapters.py --lang mojo.
 from std.ffi import external_call
 
 comptime CAPI_ABI_VERSION = 17  # MOJOLEARN_CORE_ABI_VERSION
-comptime CAPI_SCHEMA_HASH = 69777278108571773  # MOJOLEARN_SCHEMA_HASH
+comptime CAPI_SCHEMA_HASH = 366435026966760387  # MOJOLEARN_SCHEMA_HASH
 comptime MEMBER_F32 = 0  # MOJOLEARN_DTYPE_F32
 comptime MEMBER_F64 = 1  # MOJOLEARN_DTYPE_F64
 comptime MEMBER_I32 = 2  # MOJOLEARN_DTYPE_I32
@@ -163,6 +163,11 @@ def mojolearn_core_last_error(buf: Int, cap: Int) -> Int:
 @always_inline
 def mojolearn_core_last_error_result(result: Int) -> Int:
     return external_call["mojolearn_core_last_error_result", Int](result)
+
+
+@always_inline
+def mojolearn_notice_details(text: Int, operation: Int, result: Int) -> Int:
+    return external_call["mojolearn_notice_details", Int](text, operation, result)
 
 
 @always_inline

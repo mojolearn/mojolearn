@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(69777278108571773LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(366435026966760387LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -26,9 +26,13 @@ namespace mojolearn {
 using OverlapResult = Outputs;
 /// Python's MaximumFlowResult: the outputs of sparse.csgraph.maximum_flow by name.
 using MaximumFlowResult = Outputs;
+/// Python's DaeResult: the outputs of dae.solve_dae by name.
+using DaeResult = Outputs;
 /// Python's Bunch: the outputs of datasets.make_classification by name.
 using Bunch = Outputs;
 // LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+/// Python's DdeResult: the outputs of dde.solve_dde by name.
+using DdeResult = Outputs;
 /// Python's ClusterNode: the outputs of cluster.hierarchy.to_tree by name.
 using ClusterNode = Outputs;
 /// Python's OdeResult: the outputs of integrate.solve_ivp by name.
@@ -1362,6 +1366,110 @@ protected:
 } // namespace linalg
 } // namespace sparse
 
+namespace sparse {
+namespace linalg {
+
+/// A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0).
+class LinearOperator : public detail::HeldFit {
+public:
+    explicit LinearOperator(const Input &args = Input(), const Keywords &params = Keywords()) { static const detail::ObjectRow row{"sparse.linalg.LinearOperator", {"args"}, {"shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "device"}, {"operator", "shape"}, {}, {"shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "device"}, {"args", "device"}, {}}; Arrays arrays; if (args.present()) arrays.emplace_back("args", args); take(row, arrays, params); static const detail::FunctionTable table("sparse.linalg.linear_operator"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, shape, matvec, rmatvec, matmat, dtype, rmatmat, device; calls the fit once.
+    AnyArray matvec(const Input &x) const { static const detail::ObjectMethod method{"LinearOperator.matvec", {"operator", "x", "args"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_apply"); return call(method, table, Arrays{{"x", x}}, Keywords()).take(0); }  ///< The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds.
+    AnyArray rmatvec(const Input &x) const { static const detail::ObjectMethod method{"LinearOperator.rmatvec", {"operator", "x", "args"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_apply_adjoint"); return call(method, table, Arrays{{"x", x}}, Keywords()).take(0); }  ///< The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). With what the object holds.
+    AnyArray matmat(const Input &X) const { static const detail::ObjectMethod method{"LinearOperator.matmat", {"operator", "x", "args"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_apply"); return call(method, table, Arrays{{"x", X}}, Keywords()).take(0); }  ///< The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds.
+    AnyArray rmatmat(const Input &X) const { static const detail::ObjectMethod method{"LinearOperator.rmatmat", {"operator", "x", "args"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_apply_adjoint"); return call(method, table, Arrays{{"x", X}}, Keywords()).take(0); }  ///< The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). With what the object holds.
+    AnyArray operator()(const Input &x) const { static const detail::ObjectMethod method{"LinearOperator.__call__", {"operator", "x", "args"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_apply"); return call(method, table, Arrays{{"x", x}}, Keywords()).take(0); }  ///< The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds.
+    AnyArray dot(const Input &x) const { static const detail::ObjectMethod method{"LinearOperator.dot", {"operator", "x", "args"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_apply"); return call(method, table, Arrays{{"x", x}}, Keywords()).take(0); }  ///< The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds.
+    LinearOperator adjoint() const { static const detail::ObjectMethod method{"LinearOperator.adjoint", {"operator"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_adjoint"); LinearOperator made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds.
+    LinearOperator transpose() const { static const detail::ObjectMethod method{"LinearOperator.transpose", {"operator"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_adjoint"); LinearOperator made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds.
+    LinearOperator H() const { static const detail::ObjectMethod method{"LinearOperator.H", {"operator"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_adjoint"); LinearOperator made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds.
+    LinearOperator T() const { static const detail::ObjectMethod method{"LinearOperator.T", {"operator"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_adjoint"); LinearOperator made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds.
+    LinearOperator add(const Input &other) const { static const detail::ObjectMethod method{"LinearOperator.add", {"operator", "other"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_sum"); LinearOperator made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The sum of two operators of one shape, A + B. With what the object holds.
+    LinearOperator subtract(const Input &other) const { static const detail::ObjectMethod method{"LinearOperator.subtract", {"operator", "other"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_difference"); LinearOperator made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The difference of two operators of one shape, A - B: A plus -1 times B. With what the object holds.
+    LinearOperator multiply(const Input &other) const { static const detail::ObjectMethod method{"LinearOperator.multiply", {"operator", "other"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_product"); LinearOperator made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The product of two operators, A @ B, which applies B first. With what the object holds.
+    LinearOperator scaled(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"LinearOperator.scaled", {"operator"}, {"alpha", "device"}, {{"alpha", "alpha", false}}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_scaled"); LinearOperator made(*this); made.become(method, table, Arrays{}, params); return made; }  ///< An operator times a number, alpha * A. With what the object holds, its own alpha by name.
+    LinearOperator negated() const { static const detail::ObjectMethod method{"LinearOperator.negated", {"operator"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_negated"); LinearOperator made(*this); made.become(method, table, Arrays{}, Keywords()); return made; }  ///< The negative of an operator, -A: -1 times A. With what the object holds.
+    LinearOperator power(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"LinearOperator.power", {"operator"}, {"p", "device"}, {{"p", "p", false}}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_power"); LinearOperator made(*this); made.become(method, table, Arrays{}, params); return made; }  ///< A square operator applied p times, A ** p; p = 0 is the identity. With what the object holds, its own p by name.
+    LinearOperator block_diagonal(const Input &other) const { static const detail::ObjectMethod method{"LinearOperator.block_diagonal", {"operator", "other"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_block_diagonal"); LinearOperator made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. With what the object holds.
+    LinearOperator kronecker(const Input &other) const { static const detail::ObjectMethod method{"LinearOperator.kronecker", {"operator", "other"}, {"device"}, {}, {"operator", "shape"}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.operator_kronecker"); LinearOperator made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. With what the object holds.
+    // the reference's operators, each the method of its name above
+    LinearOperator operator*(const LinearOperator &other) const { return multiply(other.lent("operator")); }
+    LinearOperator operator*(const Input &value) const { return scaled(value); }
+    LinearOperator operator*(double value) const { return scaled(Input(&value, std::initializer_list<std::int64_t>{})); }
+    friend LinearOperator operator*(const Input &value, const LinearOperator &object) { return object.scaled(value); }
+    friend LinearOperator operator*(double value, const LinearOperator &object) { return object.scaled(Input(&value, std::initializer_list<std::int64_t>{})); }
+    LinearOperator operator+(const LinearOperator &other) const { return add(other.lent("operator")); }
+    LinearOperator operator-(const LinearOperator &other) const { return subtract(other.lent("operator")); }
+    LinearOperator operator-() const { return negated(); }
+    operator Input() const { return lent("operator"); }  ///< (Where a function takes an array, the object is its `operator`.)
+    static LinearOperator made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { LinearOperator made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit LinearOperator(detail::Unmade) {}
+};
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product.
+class aslinearoperator : public LinearOperator {
+public:
+    explicit aslinearoperator(const Input &A, const Keywords &params = Keywords()) : LinearOperator(detail::Unmade()) { static const detail::ObjectRow row{"sparse.linalg.aslinearoperator", {"A"}, {"device"}, {"operator", "shape"}, {}, {"device"}, {"device"}, {}}; Arrays arrays; arrays.emplace_back("A", A); take(row, arrays, params); static const detail::FunctionTable table("sparse.linalg.operator_from_matrix"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
+};
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+class LinearOperator;
+/// An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner()).
+class MultilevelSolver : public detail::HeldFit {
+public:
+    explicit MultilevelSolver(const Input &hierarchy, const Keywords &params = Keywords()) { static const detail::ObjectRow row{"sparse.linalg.MultilevelSolver", {}, {}, {}, {}, {"device"}, {"hierarchy", "device"}, {}}; Arrays arrays; arrays.emplace_back("hierarchy", hierarchy); take(row, arrays, params); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device.
+    Outputs solve(const Input &b, const Input &x0, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"MultilevelSolver.solve", {"hierarchy", "b", "x0"}, {"tol", "maxiter", "cycle", "accel", "device"}, {{"tol", "tol", false}, {"maxiter", "maxiter", false}, {"cycle", "cycle", false}, {"accel", "accel", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.multigrid_solve"); return call(method, table, Arrays{{"b", b}, {"x0", x0}}, params); }  ///< Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. With what the object holds, its own tol, maxiter, cycle, accel by name.
+    LinearOperator aspreconditioner(const Keywords &params = Keywords()) const;  ///< One cycle of a hierarchy as a linear operator, what MultilevelSolver.aspreconditioner(cycle) answers: an approximate inverse of the matrix that every solver of sparse.linalg takes as M, run on the device inside the solve. It is symmetric for a symmetric matrix, the same presmoother and postsmoother and cycle 'V' or 'W'; cg and minres, which need that, refuse another one. With what the object holds, its own cycle by name.
+    AnyArray levels() const { static const detail::ObjectMethod method{"MultilevelSolver.levels", {"hierarchy"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.multigrid_levels"); return call(method, table, Arrays{}, Keywords()).take(0); }  ///< The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. With what the object holds.
+    Outputs level(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"MultilevelSolver.level", {"hierarchy"}, {"level", "device"}, {{"level", "level", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.multigrid_level"); return call(method, table, Arrays{}, params); }  ///< The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have. With what the object holds, its own level by name.
+    AnyArray operator_complexity() const { static const detail::ObjectMethod method{"MultilevelSolver.operator_complexity", {"hierarchy"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.multigrid_operator_complexity"); return call(method, table, Arrays{}, Keywords()).take(0); }  ///< The stored entries of all levels' matrices as a multiple of the finest one's, which measures the memory of a hierarchy and the work of a V cycle. With what the object holds.
+    AnyArray grid_complexity() const { static const detail::ObjectMethod method{"MultilevelSolver.grid_complexity", {"hierarchy"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("sparse.linalg.multigrid_grid_complexity"); return call(method, table, Arrays{}, Keywords()).take(0); }  ///< The unknowns of all levels as a multiple of the finest one's. With what the object holds.
+    operator Input() const { return lent("hierarchy"); }  ///< (Where a function takes an array, the object is its `hierarchy`.)
+    static MultilevelSolver made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { MultilevelSolver made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit MultilevelSolver(detail::Unmade) {}
+};
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The classical algebraic multigrid hierarchy of a sparse matrix (PyAMG's ruge_stuben_solver(A)) as a MultilevelSolver. The coarse unknowns are chosen by PMIS, many at once, and the same on every device; the smoothers are the ones that sweep all unknowns at once. Example: ruge_stuben_solver(A).solve(b).
+class ruge_stuben_solver : public MultilevelSolver {
+public:
+    explicit ruge_stuben_solver(const Input &A, const Keywords &params = Keywords()) : MultilevelSolver(detail::Unmade()) { static const detail::ObjectRow row{"sparse.linalg.ruge_stuben_solver", {"A"}, {"strength", "CF", "interpolation", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "iterations", "degree", "smoother_omega", "random_state", "device"}, {"hierarchy"}, {}, {"strength", "CF", "interpolation", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "iterations", "degree", "smoother_omega", "random_state", "device"}, {"device"}, {}}; Arrays arrays; arrays.emplace_back("A", A); take(row, arrays, params); static const detail::FunctionTable table("sparse.linalg.ruge_stuben_hierarchy"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, strength, CF, interpolation, presmoother, postsmoother, max_levels, max_coarse, theta, iterations, degree, smoother_omega, random_state, device; calls the fit once.
+};
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The smoothed aggregation multigrid hierarchy of a sparse matrix (PyAMG's smoothed_aggregation_solver(A, B)) as a MultilevelSolver. B is the near-nullspace, None for a vector of ones. Example: smoothed_aggregation_solver(A).solve(b, accel='cg').
+class smoothed_aggregation_solver : public MultilevelSolver {
+public:
+    explicit smoothed_aggregation_solver(const Input &A, const Input &B = Input(), const Keywords &params = Keywords()) : MultilevelSolver(detail::Unmade()) { static const detail::ObjectRow row{"sparse.linalg.smoothed_aggregation_solver", {"A", "B"}, {"symmetry", "strength", "aggregate", "smooth", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "omega", "block_size", "iterations", "degree", "smoother_omega", "random_state", "device"}, {"hierarchy"}, {}, {"symmetry", "strength", "aggregate", "smooth", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "omega", "block_size", "iterations", "degree", "smoother_omega", "random_state", "device"}, {"device"}, {}}; Arrays arrays; arrays.emplace_back("A", A); if (B.present()) arrays.emplace_back("B", B); take(row, arrays, params); static const detail::FunctionTable table("sparse.linalg.smoothed_aggregation_hierarchy"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, symmetry, strength, aggregate, smooth, presmoother, postsmoother, max_levels, max_coarse, theta, omega, block_size, iterations, degree, smoother_omega, random_state, device; calls the fit once.
+};
+
+} // namespace linalg
+} // namespace sparse
+
 namespace spatial {
 
 /// A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32: distances that are equal as float32 numbers are ties, given in the order of the rows. A method that takes another tree takes a tree or its points.
@@ -1887,6 +1995,18 @@ inline StateSpace ZerosPolesGain::to_ss() const {
 }
 
 } // namespace signal
+
+namespace sparse {
+namespace linalg {
+
+inline LinearOperator MultilevelSolver::aspreconditioner(const Keywords &params) const {
+        static const detail::ObjectMethod method{"MultilevelSolver.aspreconditioner", {"hierarchy"}, {"cycle", "device"}, {{"cycle", "cycle", false}}, {"operator", "shape"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("sparse.linalg.multigrid_preconditioner");
+        return LinearOperator::made_from(*this, method, table, Arrays{}, params);
+}
+
+} // namespace linalg
+} // namespace sparse
 
 namespace spatial {
 namespace transform {
@@ -3055,6 +3175,91 @@ struct calibration_curve_params {
 inline Outputs calibration_curve(const Input &y_true, const Input &y_prob, const calibration_curve_params &params = calibration_curve_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("calibration.calibration_curve"); return table.run({"y_true", "y_prob"}, {y_true, y_prob}, detail::with(params.pack(), keywords)); }
 } // namespace calibration
 
+namespace catalog {
+
+/// The parameters of search (Python's names); a field left unset is not sent: the core's default applies.
+struct search_params {
+    std::optional<Value> query;  ///< str, required: The words to look for.
+    std::optional<Value> domain;  ///< str or None, default None: Only the operations whose path begins with this part: 'linear_model', 'integrate'. A name that begins none is refused with those that do.
+    std::optional<Value> device;  ///< str or None, default None: Only the operations that run on this device: 'gpu' or 'cpu'. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> mode;  ///< str or None, default None: Only the operations that have this numeric mode: 'identical' or 'fast'.
+    std::optional<Value> differentiable;  ///< bool or None, default None: True: only the operations with a derivative in some argument. False: only those without. None: both.
+    std::optional<Value> composable;  ///< bool or None, default None: True: only the operations that can be a part of a composed program or model. False: only those that cannot. None: both.
+    std::optional<Value> kind;  ///< str or None, default None: Only 'function' or only 'estimator'.
+    std::optional<Value> facets;  ///< str or None, default None: Only the operations with every facet named here, commas between: 'sparse_input,seeded'. A name the catalog has not is refused with those it has.
+    std::optional<Value> limit;  ///< int, default 20: The most operations to answer.
+    std::optional<Value> as_json;  ///< bool, default False: Answer JSON for a program to read.
+    std::optional<Value> directory;  ///< str or None, default None: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<search_params>(*this, false, {{"query", &search_params::query}, {"domain", &search_params::domain}, {"device", &search_params::device}, {"mode", &search_params::mode}, {"differentiable", &search_params::differentiable}, {"composable", &search_params::composable}, {"kind", &search_params::kind}, {"facets", &search_params::facets}, {"limit", &search_params::limit}, {"as_json", &search_params::as_json}, {"directory", &search_params::directory}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Find the library's operations by words. query is cut into words, letter case apart; an operation scores 10 for each word its own name holds, 8 for a word elsewhere in its path, 4 for one of its keywords, 1 for one in its summary, and is listed when it holds any: the highest score first, equal ones by path. An empty query lists every operation that passes the filters. Returns a text: a line for each operation, its path, its kind and its summary with a tab between; with as_json, the JSON object {total, operations: [{path, kind, domain, facets, summary}]}, total counting those past limit too. Example: catalog.search('ridge regression', device='gpu', limit=5).
+/// Python: search(query, *, domain=None, device=None, mode=None, differentiable=None, composable=None, kind=None, facets=None, limit=20, as_json=False, directory=None). Returns the UTF-8 text text.
+/// Outputs:
+/// - text: The operations found.
+inline std::string search(const search_params &params = search_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("catalog.search"); return table.run({}, {}, detail::with(params.pack(), keywords)).take_text(0); }
+
+/// The parameters of describe (Python's names); a field left unset is not sent: the core's default applies.
+struct describe_params {
+    std::optional<Value> path;  ///< str, required: The operation's name with its module: 'linear_model.Ridge', 'integrate.solve_ivp'.
+    std::optional<Value> language = Value("cpp");  ///< str or None, default "cpp": A language the catalog lists, such as 'python', 'rust' or 'julia'. A name it does not list is refused with those it does. Left out in a call from a language's package, it is that language; None asks for none, as the command line does unless told.
+    std::optional<Value> as_json;  ///< bool, default False: Answer JSON for a program to read.
+    std::optional<Value> directory;  ///< str or None, default None: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<describe_params>(*this, false, {{"path", &describe_params::path}, {"language", &describe_params::language}, {"as_json", &describe_params::as_json}, {"directory", &describe_params::directory}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it. With language, three members more: language; view, that language's import, construction and calls of the operation, its renamed parameters and its limitations; and conventions, what holds for every operation there: arrays, optional parameters, answers, errors and lifetimes. Where there is no view of the operation, view is null and a fourth member, note, says why. Returns the JSON object a member a line, or, with as_json, on one line. A path that names no operation is refused with the nearest names. Example: catalog.describe('integrate.solve_ivp', language='julia').
+/// Python: describe(path, *, language=None, as_json=False, directory=None). Returns the UTF-8 text text.
+/// Outputs:
+/// - text: The operation's entry, a JSON object.
+inline std::string describe(const describe_params &params = describe_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("catalog.describe"); return table.run({}, {}, detail::with(params.pack(), keywords)).take_text(0); }
+
+/// The parameters of installed (Python's names); a field left unset is not sent: the core's default applies.
+struct installed_params {
+    std::optional<Value> as_json;  ///< bool, default False: Answer JSON for a program to read.
+    std::optional<Value> directory;  ///< str or None, default None: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<installed_params>(*this, false, {{"as_json", &installed_params::as_json}, {"directory", &installed_params::directory}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// What is installed: the package's version, the hash of its description, its counts of operations and its documentation's version; library, what the loaded library says of itself (version, vendor, numeric mode); catalog_matches_library, whether the two are of one build; and differs_in, the names of what they say differently. Compare the version with that of the documentation you read. Returns a line for each, 'name: value', or, with as_json, a JSON object. Example: catalog.installed().
+/// Python: installed(*, as_json=False, directory=None). Returns the UTF-8 text text.
+/// Outputs:
+/// - text: What is installed.
+inline std::string installed(const installed_params &params = installed_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("catalog.installed"); return table.run({}, {}, detail::with(params.pack(), keywords)).take_text(0); }
+
+/// The parameters of example (Python's names); a field left unset is not sent: the core's default applies.
+struct example_params {
+    std::optional<Value> query;  ///< str, required: A recipe's name, an operation's path, or words.
+    std::optional<Value> language = Value("cpp");  ///< str or None, default "cpp": A language the catalog lists, such as 'python', 'rust' or 'julia'. A name it does not list is refused with those it does. Left out in a call from a language's package, it is that language; None asks for none, as the command line does unless told.
+    std::optional<Value> as_json;  ///< bool, default False: Answer JSON for a program to read.
+    std::optional<Value> directory;  ///< str or None, default None: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<example_params>(*this, false, {{"query", &example_params::query}, {"language", &example_params::language}, {"as_json", &example_params::as_json}, {"directory", &example_params::directory}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// A program to start from. query is a recipe's name; or an operation's path, whose own short example is answered; or words, for the recipe that holds most of them in its name, title and keywords. With language, the program in that language, a recipe's or the one the operation's calls there make; where there is none, the one there is, after a first line that says so. Returns the program's text, or, with as_json, the JSON object {name, title, language, path, text}, with note where it is not in the language asked for. Example: catalog.example('ridge pipeline').
+/// Python: example(query, *, language=None, as_json=False, directory=None). Returns the UTF-8 text text.
+/// Outputs:
+/// - text: The program.
+inline std::string example(const example_params &params = example_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("catalog.example"); return table.run({}, {}, detail::with(params.pack(), keywords)).take_text(0); }
+
+/// The parameters of portability (Python's names); a field left unset is not sent: the core's default applies.
+struct portability_params {
+    std::optional<Value> what;  ///< str or None, default None: The saved thing, as the records name it.
+    std::optional<Value> from_language;  ///< str or None, default None: The language that saves it.
+    std::optional<Value> to_language;  ///< str or None, default None: The language that loads it.
+    std::optional<Value> from_device;  ///< str or None, default None: The device it was made on: 'cpu' or 'gpu'.
+    std::optional<Value> to_device;  ///< str or None, default None: The device it is to run on.
+    std::optional<Value> from_vendor;  ///< str or None, default None: The maker of the GPU it was made on.
+    std::optional<Value> to_vendor;  ///< str or None, default None: The maker of the GPU it is to run on.
+    std::optional<Value> supported;  ///< str or None, default None: Only the records that say 'yes', 'no' or 'unknown'.
+    std::optional<Value> where;  ///< str or None, default None: Filters on any column by its name, 'column=value' with commas between. A name that is no column is refused with those that are.
+    std::optional<Value> as_json;  ///< bool, default False: Answer JSON for a program to read.
+    std::optional<Value> directory;  ///< str or None, default None: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<portability_params>(*this, false, {{"what", &portability_params::what}, {"from_language", &portability_params::from_language}, {"to_language", &portability_params::to_language}, {"from_device", &portability_params::from_device}, {"to_device", &portability_params::to_device}, {"from_vendor", &portability_params::from_vendor}, {"to_vendor", &portability_params::to_vendor}, {"supported", &portability_params::supported}, {"where", &portability_params::where}, {"as_json", &portability_params::as_json}, {"directory", &portability_params::directory}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Which saved things (a model, a program, a training checkpoint) can be saved in one place and loaded in another: the records of the catalog that pass every filter given. A record's 'any' stands for every value. Returns a text: a line of the columns' names and a line for each record, a tab between; with as_json, the JSON object {total, records: [{column: value}]}. A transition that no record states is unknown, and the answer says that. Example: catalog.portability(what='model', from_language='python', to_language='rust').
+/// Python: portability(*, what=None, from_language=None, to_language=None, from_device=None, to_device=None, from_vendor=None, to_vendor=None, supported=None, where=None, as_json=False, directory=None). Returns the UTF-8 text text.
+/// Outputs:
+/// - text: The records found.
+inline std::string portability(const portability_params &params = portability_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("catalog.portability"); return table.run({}, {}, detail::with(params.pack(), keywords)).take_text(0); }
+} // namespace catalog
+
 namespace causal {
 
 /// The parameters of compute_propensity_score (Python's names); a field left unset is not sent: the core's default applies.
@@ -3531,7 +3736,7 @@ inline Outputs mean_shift(const Input &X, const Input &seeds = Input(), const me
 struct spectral_clustering_params {
     std::optional<Value> n_clusters;  ///< int, default 8: The number of clusters.
     std::optional<Value> n_components;  ///< int or None, default None: Eigenvectors of the embedding; None: n_clusters.
-    std::optional<Value> eigen_solver;  ///< str or None, default None: The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner.
+    std::optional<Value> eigen_solver;  ///< str or None, default None: The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos iteration, 'lobpcg', LOBPCG without a preconditioner, or 'amg', LOBPCG preconditioned by a multigrid cycle of the graph Laplacian.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the eigen-solver's start and the label assignment. None (the default) is the fixed seed 0, so an unseeded call gives the same labels on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> n_init;  ///< int, default 10: Restarts of the k-means label assignment.
     std::optional<Value> eigen_tol;  ///< float or str, default 'auto': Stopping tolerance of the eigen-solver; 'auto' is the solver's own 1e-5.
@@ -4590,6 +4795,124 @@ inline Outputs min_weight_full_bipartite_matching(const Input &biadjacency, cons
 } // namespace csgraph
 } // namespace sparse
 
+namespace dae {
+
+/// The parameters of solve_dae (Python's names); a field left unset is not sent: the core's default applies.
+struct solve_dae_params {
+    std::optional<Value> fun;  ///< estimator or None, default None: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt.
+    std::optional<Value> method;  ///< str, default 'Radau': 'Radau', the implicit Runge-Kutta method Radau IIA of order 5, or 'BDF', the backward differentiation formulas of variable order 1 to 5.
+    std::optional<Value> dense_output;  ///< bool, default False: Also answer ts, the times of the solver's own steps, and interpolants, its interpolant of each, for one initial state: integrate.OdeSolution(ts, interpolants) is then the solution as a function of the time.
+    std::optional<Value> events;  ///< estimator or None, default None: The events: a UserObjective whose program takes t, y and args' numbers and answers one value an event.
+    std::optional<Value> mass;  ///< estimator or array or None, default None: The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp).
+    std::optional<Value> first_step;  ///< float or None, default None: The first step's size, positive and at most the length of t_span; None lets the solver choose.
+    std::optional<Value> max_step;  ///< float, default inf: The longest step taken, positive; infinite by default.
+    std::optional<Value> rtol;  ///< float or array or list of numbers, default 0.001: The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y|.
+    std::optional<Value> atol;  ///< float or array or list of numbers, default 1e-06: The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<solve_dae_params>(*this, false, {{"fun", &solve_dae_params::fun}, {"method", &solve_dae_params::method}, {"dense_output", &solve_dae_params::dense_output}, {"events", &solve_dae_params::events}, {"mass", &solve_dae_params::mass}, {"first_step", &solve_dae_params::first_step}, {"max_step", &solve_dae_params::max_step}, {"rtol", &solve_dae_params::rtol}, {"atol", &solve_dae_params::atol}, {"numeric_mode", &solve_dae_params::numeric_mode}, {"device", &solve_dae_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp). dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+/// Python: solve_dae(fun=None, t_span, y0, yp0=None, method='Radau', t_eval=None, dense_output=False, events=None, args=None, *, mass=None, first_step=None, max_step=None, rtol=0.001, atol=1e-06, terminal=None, direction=None, numeric_mode=None, device=None). Returns the outputs by name: t (data, nested: Outputs::nested), y (data, nested: Outputs::nested), t_events (data, when given, nested: Outputs::nested), y_events (data, when given, nested: Outputs::nested), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), ts (data, when given), interpolants (data, when given).
+/// Arrays:
+/// - t_span: The interval (t0, tf); tf may be the smaller.
+/// - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+/// - yp0: A guess of dy/dt at t0, of y0's shape; None is 0.
+/// - t_eval: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
+/// - args: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+/// - terminal: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
+/// - direction: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+/// Outputs:
+/// - t: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step. A batch without t_eval: a list with each state's times.
+/// - y: The states at t, (n, m), or (B, n, m) for a batch. A batch without t_eval: a list with each state's (n, m) array.
+/// - t_events: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a state's own.
+/// - y_events: With events: a list with the states at the times of t_events, (k, n) or (B, k, n).
+/// - nfev: Evaluations of the equations during the integration, a number or (B,); those of the consistent start are not counted.
+/// - njev: Evaluations of their two Jacobians.
+/// - nlu: LU factorizations ('Radau' two each time).
+/// - status: 0: the end of t_span was reached; 1: a terminal event ended the integration; -1: a step failed.
+/// - message: What status means, in words: one text, or a list of B.
+/// - success: True when status is not -1.
+/// - ts: With dense_output: t0 and the end of every step of the solver, (s + 1,).
+/// - interpolants: With dense_output: the interpolant of every step, a row each, for integrate.OdeSolution.
+inline Outputs solve_dae(const Input &t_span, const Input &y0, const Input &yp0 = Input(), const Input &t_eval = Input(), const Input &args = Input(), const Input &terminal = Input(), const Input &direction = Input(), const solve_dae_params &params = solve_dae_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("dae.solve_dae", {{"t", false, false, 0, "", true, false}, {"y", false, false, 0, "", true, false}, {"t_events", false, false, 0, "", true, false}, {"y_events", false, false, 0, "", true, false}}); return table.run({"t_span", "y0", "yp0", "t_eval", "args", "terminal", "direction"}, {t_span, y0, yp0, t_eval, args, terminal, direction}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of solve_dae_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct solve_dae_vjp_params {
+    std::optional<Value> fun;  ///< estimator or None, default None: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt.
+    std::optional<Value> method;  ///< str, default 'Radau': 'Radau', the implicit Runge-Kutta method Radau IIA of order 5, or 'BDF', the backward differentiation formulas of variable order 1 to 5.
+    std::optional<Value> mass;  ///< estimator or array or None, default None: The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp).
+    std::optional<Value> first_step;  ///< float or None, default None: The first step's size, positive and at most the length of t_span; None lets the solver choose.
+    std::optional<Value> max_step;  ///< float, default inf: The longest step taken, positive; infinite by default.
+    std::optional<Value> rtol;  ///< float or array or list of numbers, default 0.001: The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y|.
+    std::optional<Value> atol;  ///< float or array or list of numbers, default 1e-06: The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<solve_dae_vjp_params>(*this, false, {{"fun", &solve_dae_vjp_params::fun}, {"method", &solve_dae_vjp_params::method}, {"mass", &solve_dae_vjp_params::mass}, {"first_step", &solve_dae_vjp_params::first_step}, {"max_step", &solve_dae_vjp_params::max_step}, {"rtol", &solve_dae_vjp_params::rtol}, {"atol", &solve_dae_vjp_params::atol}, {"numeric_mode", &solve_dae_vjp_params::numeric_mode}, {"device", &solve_dae_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of a number in y0, yp0 and args, given its gradient in the y of solve_dae: the vector-Jacobian product of the solve, float32. The arguments are solve_dae's without its events and dense output, and grad_y, of the shape of its y: (n, len(t_eval)), or (B, n, len(t_eval)) for a batch; without t_eval a column for the start and one for each of the solver's steps. The solve is made again with its steps kept, then every step is taken backward by the exact derivative of its formula (the discrete adjoint), its length and order held: one linear solve a step with the transposed matrix of the step's own equations, 'BDF' through its table of backward differences, 'Radau' through its three stages at once. The consistent start is differentiated by the implicit function theorem: a component of y0 that the equations determine has the gradient 0, and what it does to the others is in theirs. Returns (grad_y0, grad_yp0, grad_args): the first two have y0's shape, and grad_args, absent without args, is (len(args),) or a row a state, whose sum is the gradient of the args all states share. Accurate to the tolerance the steps' equations were solved to. The memory is 4 (n + 5) + 4 n bytes a step and state for 'BDF' and 4 (5 n + 5) for 'Radau', in blocks of 512 steps. Where the mass matrix depends on y, or fun on yp nonlinearly, the change of the algebraic directions with the start is in the gradient. Example: for y1' = k y1, 0 = y1 - y2 the solution is y2(1) = y1(0) exp(k), and grad_y = [[0], [1]] at t_eval = [1] gives grad_y0 near (exp(k), 0) and grad_args near y1(0) exp(k), each the derivative of the number the solve answered. A state whose integration stopped early has NaN, with a warning. The times have no gradient here.
+/// Python: solve_dae_vjp(fun=None, t_span, y0, grad_y, yp0=None, method='Radau', t_eval=None, args=None, *, mass=None, first_step=None, max_step=None, rtol=0.001, atol=1e-06, numeric_mode=None, device=None). Returns the outputs by name: grad_y0 (data), grad_yp0 (data), grad_args (data, when given).
+/// Arrays:
+/// - t_span: The interval (t0, tf); tf may be the smaller.
+/// - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+/// - grad_y: The gradient in y, of its shape.
+/// - yp0: A guess of dy/dt at t0, of y0's shape; None is 0.
+/// - t_eval: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
+/// - args: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+/// Outputs:
+/// - grad_y0: The gradient in y0, of its shape.
+/// - grad_yp0: The gradient in the guess yp0, of y0's shape: 0 for a slope that the equations determine.
+/// - grad_args: With args: each state's gradient in them, (count,) or (B, count).
+inline Outputs solve_dae_vjp(const Input &t_span, const Input &y0, const Input &grad_y, const Input &yp0 = Input(), const Input &t_eval = Input(), const Input &args = Input(), const solve_dae_vjp_params &params = solve_dae_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("dae.solve_dae_vjp"); return table.run({"t_span", "y0", "grad_y", "yp0", "t_eval", "args"}, {t_span, y0, grad_y, yp0, t_eval, args}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of consistent_initial_conditions (Python's names); a field left unset is not sent: the core's default applies.
+struct consistent_initial_conditions_params {
+    std::optional<Value> fun;  ///< estimator or None, default None: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt.
+    std::optional<Value> t0;  ///< float, default 0.0: The time of the start.
+    std::optional<Value> mass;  ///< estimator or array or None, default None: The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp).
+    std::optional<Value> rtol;  ///< float or array or list of numbers, default 0.001: The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y|.
+    std::optional<Value> atol;  ///< float or array or list of numbers, default 1e-06: The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<consistent_initial_conditions_params>(*this, false, {{"fun", &consistent_initial_conditions_params::fun}, {"t0", &consistent_initial_conditions_params::t0}, {"mass", &consistent_initial_conditions_params::mass}, {"rtol", &consistent_initial_conditions_params::rtol}, {"atol", &consistent_initial_conditions_params::atol}, {"numeric_mode", &consistent_initial_conditions_params::numeric_mode}, {"device", &consistent_initial_conditions_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, float32: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to float32's rounding. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
+/// Python: consistent_initial_conditions(fun=None, y0, yp0=None, args=None, *, t0=0.0, mass=None, rtol=0.001, atol=1e-06, numeric_mode=None, device=None). Returns the outputs by name: y (data), yp (data).
+/// Arrays:
+/// - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+/// - yp0: A guess of dy/dt at t0, of y0's shape; None is 0.
+/// - args: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+/// Outputs:
+/// - y: The consistent state, of y0's shape.
+/// - yp: Its slope dy/dt, of the same shape.
+inline Outputs consistent_initial_conditions(const Input &y0, const Input &yp0 = Input(), const Input &args = Input(), const consistent_initial_conditions_params &params = consistent_initial_conditions_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("dae.consistent_initial_conditions"); return table.run({"y0", "yp0", "args"}, {y0, yp0, args}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of consistent_initial_conditions_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct consistent_initial_conditions_vjp_params {
+    std::optional<Value> fun;  ///< estimator or None, default None: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt.
+    std::optional<Value> t0;  ///< float, default 0.0: The time of the start.
+    std::optional<Value> mass;  ///< estimator or array or None, default None: The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp).
+    std::optional<Value> rtol;  ///< float or array or list of numbers, default 0.001: The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y|.
+    std::optional<Value> atol;  ///< float or array or list of numbers, default 1e-06: The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<consistent_initial_conditions_vjp_params>(*this, false, {{"fun", &consistent_initial_conditions_vjp_params::fun}, {"t0", &consistent_initial_conditions_vjp_params::t0}, {"mass", &consistent_initial_conditions_vjp_params::mass}, {"rtol", &consistent_initial_conditions_vjp_params::rtol}, {"atol", &consistent_initial_conditions_vjp_params::atol}, {"numeric_mode", &consistent_initial_conditions_vjp_params::numeric_mode}, {"device", &consistent_initial_conditions_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of a number in y0, yp0 and args, given its gradient (grad_y, grad_yp) in the pair that consistent_initial_conditions answers, float32, by the implicit function theorem: a linear solve with the transposed Jacobian of the correction and, where the mass matrix or dF/dyp is not constant, the derivative of the directions it leaves out. Returns (grad_y0, grad_yp0, grad_args), of y0's shape, y0's shape and (len(args),), or a row a state of a batch; grad_args is absent without args. Example: for y1' = k y1, 0 = y1 - y2 the pair is (y1, y1), (k y1, 0), so grad_y = (0, 1) and grad_yp = (0, 0) give grad_y0 = (1, 0), and grad_y = (0, 0) with grad_yp = (1, 0) gives grad_y0 = (k, 0) and grad_args = y1.
+/// Python: consistent_initial_conditions_vjp(fun=None, y0, grad_y, grad_yp, yp0=None, args=None, *, t0=0.0, mass=None, rtol=0.001, atol=1e-06, numeric_mode=None, device=None). Returns the outputs by name: grad_y0 (data), grad_yp0 (data), grad_args (data, when given).
+/// Arrays:
+/// - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+/// - grad_y: The gradient in y, of its shape.
+/// - grad_yp: The gradient in the consistent slope yp0, of its shape.
+/// - yp0: A guess of dy/dt at t0, of y0's shape; None is 0.
+/// - args: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+/// Outputs:
+/// - grad_y0: The gradient in y0, of its shape.
+/// - grad_yp0: The gradient in the guess yp0, of y0's shape.
+/// - grad_args: With args: each state's gradient in them, (count,) or (B, count).
+inline Outputs consistent_initial_conditions_vjp(const Input &y0, const Input &grad_y, const Input &grad_yp, const Input &yp0 = Input(), const Input &args = Input(), const consistent_initial_conditions_vjp_params &params = consistent_initial_conditions_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("dae.consistent_initial_conditions_vjp"); return table.run({"y0", "grad_y", "grad_yp", "yp0", "args"}, {y0, grad_y, grad_yp, yp0, args}, detail::with(params.pack(), keywords)); }
+} // namespace dae
+
 namespace datasets {
 
 /// The parameters of make_blobs (Python's names); a field left unset is not sent: the core's default applies.
@@ -5020,6 +5343,77 @@ struct dump_svmlight_file_params {
 /// - query_id: The qid of each sample.
 inline void dump_svmlight_file(const Input &X, const Input &y, const Input &query_id = Input(), const dump_svmlight_file_params &params = dump_svmlight_file_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("datasets.dump_svmlight_file"); (void)table.run({"X", "y", "query_id"}, {X, y, query_id}, detail::with(params.pack(), keywords)); }
 } // namespace datasets
+
+namespace dde {
+
+/// The parameters of solve_dde (Python's names); a field left unset is not sent: the core's default applies.
+struct solve_dde_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The right-hand side: a UserObjective whose program takes t (one value), y (n values), the state at t less each delay (n values each, in the order of delays; one input each or one input of all of them) and args' numbers, and answers dy/dt, n values.
+    std::optional<Value> history;  ///< estimator or None, default None: The solution up to t0: a UserObjective whose program takes t (one value) and history_args' numbers and answers the state, n values. It is asked at times of at most t0.
+    std::optional<Value> delays;  ///< float or array or list of numbers or estimator or None, default None: The delays: a positive number, an array with one for each, or, for delays that depend on the time or on the state, a UserObjective whose program takes t, y and args' numbers and answers them. A program's delays must stay positive.
+    std::optional<Value> method;  ///< str, default 'RK45': The explicit Runge-Kutta pair, as in integrate.solve_ivp: 'RK45', 'RK23' or 'DOP853'.
+    std::optional<Value> events;  ///< estimator or None, default None: The events: a UserObjective whose program takes what f's takes and answers one value an event.
+    std::optional<Value> first_step;  ///< float or None, default None: The first step's size, positive and at most the length of t_span; None lets the solver choose.
+    std::optional<Value> max_step;  ///< float, default inf: The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case.
+    std::optional<Value> rtol;  ///< float or array or list of numbers, default 0.001: The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5.
+    std::optional<Value> atol;  ///< float or array or list of numbers, default 1e-06: The absolute tolerance, one number or one a component, not negative.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<solve_dde_params>(*this, false, {{"f", &solve_dde_params::f}, {"history", &solve_dde_params::history}, {"delays", &solve_dde_params::delays}, {"method", &solve_dde_params::method}, {"events", &solve_dde_params::events}, {"first_step", &solve_dde_params::first_step}, {"max_step", &solve_dde_params::max_step}, {"rtol", &solve_dde_params::rtol}, {"atol", &solve_dde_params::atol}, {"numeric_mode", &solve_dde_params::numeric_mode}, {"device", &solve_dde_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken; to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
+/// Python: solve_dde(f=None, history=None, t_span, delays=None, *, y0=None, method='RK45', t_eval=None, events=None, args=None, history_args=None, first_step=None, max_step=None, rtol=0.001, atol=1e-06, terminal=None, direction=None, numeric_mode=None, device=None). Returns the outputs by name: t (data, nested: Outputs::nested), y (data, nested: Outputs::nested), t_events (data, when given, nested: Outputs::nested), y_events (data, when given, nested: Outputs::nested), nfev (data), status (data), message (data), success (data).
+/// Arrays:
+/// - t_span: The interval (t0, tf), tf after t0.
+/// - y0: The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
+/// - t_eval: The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others.
+/// - args: Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
+/// - history_args: Numbers for the inputs of history after t, in their order: (count,), or a row for each of a batch, (B, count).
+/// - terminal: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
+/// - direction: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+/// Outputs:
+/// - t: The times, (m,): those of t_eval the solve reached (all of them for a batch), or t0 and the end of every step. A batch without t_eval: a list with each trajectory's times.
+/// - y: The states at t, (n, m), or (B, n, m) for a batch, NaN at the times of t_eval one of its trajectories did not reach. A batch without t_eval: a list with each trajectory's (n, m) array.
+/// - t_events: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a trajectory's own.
+/// - y_events: With events: a list with the states at the times of t_events, (k, n) or (B, k, n).
+/// - nfev: Evaluations of f, a number or (B,).
+/// - status: 0: the end of t_span was reached; 1: a terminal event ended the integration; -1: a step failed.
+/// - message: What status means, in words: one text, or a list of B.
+/// - success: True when status is not -1.
+inline Outputs solve_dde(const Input &t_span, const Input &y0 = Input(), const Input &t_eval = Input(), const Input &args = Input(), const Input &history_args = Input(), const Input &terminal = Input(), const Input &direction = Input(), const solve_dde_params &params = solve_dde_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("dde.solve_dde", {{"t", false, false, 0, "", true, false}, {"y", false, false, 0, "", true, false}, {"t_events", false, false, 0, "", true, false}, {"y_events", false, false, 0, "", true, false}}); return table.run({"t_span", "y0", "t_eval", "args", "history_args", "terminal", "direction"}, {t_span, y0, t_eval, args, history_args, terminal, direction}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of solve_dde_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct solve_dde_vjp_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The right-hand side: a UserObjective whose program takes t (one value), y (n values), the state at t less each delay (n values each, in the order of delays; one input each or one input of all of them) and args' numbers, and answers dy/dt, n values.
+    std::optional<Value> history;  ///< estimator or None, default None: The solution up to t0: a UserObjective whose program takes t (one value) and history_args' numbers and answers the state, n values. It is asked at times of at most t0.
+    std::optional<Value> delays;  ///< float or array or list of numbers or estimator or None, default None: The delays: a positive number, an array with one for each, or, for delays that depend on the time or on the state, a UserObjective whose program takes t, y and args' numbers and answers them. A program's delays must stay positive.
+    std::optional<Value> method;  ///< str, default 'RK45': The explicit Runge-Kutta pair, as in integrate.solve_ivp: 'RK45', 'RK23' or 'DOP853'.
+    std::optional<Value> events;  ///< estimator or None, default None: The events: a UserObjective whose program takes what f's takes and answers one value an event.
+    std::optional<Value> first_step;  ///< float or None, default None: The first step's size, positive and at most the length of t_span; None lets the solver choose.
+    std::optional<Value> max_step;  ///< float, default inf: The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case.
+    std::optional<Value> rtol;  ///< float or array or list of numbers, default 0.001: The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5.
+    std::optional<Value> atol;  ///< float or array or list of numbers, default 1e-06: The absolute tolerance, one number or one a component, not negative.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<solve_dde_vjp_params>(*this, false, {{"f", &solve_dde_vjp_params::f}, {"history", &solve_dde_vjp_params::history}, {"delays", &solve_dde_vjp_params::delays}, {"method", &solve_dde_vjp_params::method}, {"events", &solve_dde_vjp_params::events}, {"first_step", &solve_dde_vjp_params::first_step}, {"max_step", &solve_dde_vjp_params::max_step}, {"rtol", &solve_dde_vjp_params::rtol}, {"atol", &solve_dde_vjp_params::atol}, {"numeric_mode", &solve_dde_vjp_params::numeric_mode}, {"device", &solve_dde_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of a number in y0, args and history_args, given its gradient in the y that solve_dde answers at t_eval: the vector-Jacobian product of the solve, float32. The arguments are solve_dde's, t_eval required, with grad_y, of the shape of y. The solve is made again with every step kept, then the steps are taken backward by their exact derivative (the discrete adjoint): the gradient in a delayed state goes to the earlier step it was read from, or through the history's program to history_args, and where a program gives the delays the derivative of their times is included. The steps' ends are held as they were taken; where y0 makes the state jump at t0 and a program gives the delays, the time the jump arrives at moves with y and args, and its derivative is included too. Returns (grad_y0, grad_args, grad_history_args), each with a row a trajectory of a batch: grad_y0 is the gradient in the state at t0 (without y0 that state is the history's, and grad_history_args holds its part); the other two are absent without args and history_args. What args or history_args shared by a batch get is the sum of the rows. Of a solve that ended early grad_y has the columns y has; in a batch the columns a trajectory did not reach are not read. A trajectory that failed has the gradient of the times it reached. The memory is twice that of every step of the solve. Example: with y'(t) = -y(t - 1) from y = 1 up to 0 over (0, 1), t_eval [1] and grad_y [[1]], the gradient in y0 = 1 is 1.
+/// Python: solve_dde_vjp(f=None, history=None, t_span, delays=None, t_eval=None, grad_y, *, y0=None, method='RK45', events=None, args=None, history_args=None, first_step=None, max_step=None, rtol=0.001, atol=1e-06, terminal=None, direction=None, numeric_mode=None, device=None). Returns the outputs by name: grad_y0 (data), grad_args (data, when given), grad_history_args (data, when given).
+/// Arrays:
+/// - t_span: The interval (t0, tf), tf after t0.
+/// - t_eval: The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others.
+/// - grad_y: The gradient in solve_dde's y, (n, len(t_eval)), or (B, n, len(t_eval)) for a batch.
+/// - y0: The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
+/// - args: Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
+/// - history_args: Numbers for the inputs of history after t, in their order: (count,), or a row for each of a batch, (B, count).
+/// - terminal: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
+/// - direction: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+/// Outputs:
+/// - grad_y0: The gradient in the state at t0, (n,) or (B, n).
+/// - grad_args: With args: each trajectory's gradient in them, (count,) or (B, count).
+/// - grad_history_args: With history_args: each trajectory's gradient in them, (count,) or (B, count).
+inline Outputs solve_dde_vjp(const Input &t_span, const Input &t_eval = Input(), const Input &grad_y = Input(), const Input &y0 = Input(), const Input &args = Input(), const Input &history_args = Input(), const Input &terminal = Input(), const Input &direction = Input(), const solve_dde_vjp_params &params = solve_dde_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("dde.solve_dde_vjp"); return table.run({"t_span", "t_eval", "grad_y", "y0", "args", "history_args", "terminal", "direction"}, {t_span, t_eval, grad_y, y0, args, history_args, terminal, direction}, detail::with(params.pack(), keywords)); }
+} // namespace dde
 
 namespace decomposition {
 
@@ -7572,7 +7966,7 @@ struct linear_nd_weights_params {
 /// - simplices: The triangulation that a LinearNDInterpolator of the points holds (its simplices), or None to make it in this call.
 /// - neighbors: The simplices beside each one, as the fit answered them.
 /// Outputs:
-/// - corners: The rows of the corners in points, counted from 0 in every language: xi's shape without its last axis, then D + 1.
+/// - corners: The rows of the corners in points: xi's shape without its last axis, then D + 1.
 /// - weights: The point's weights at them, of corners' shape.
 /// - slopes: With gradient: the weights' derivatives along the coordinates, a last axis of D behind corners' shape.
 inline Outputs linear_nd_weights(const Input &points, const Points &xi, const Input &simplices = Input(), const Input &neighbors = Input(), const linear_nd_weights_params &params = linear_nd_weights_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("interpolate.linear_nd_weights"); return table.run_lists(detail::ArrayList().one("points", points).list("xi", xi).one("simplices", simplices).one("neighbors", neighbors), detail::with(params.pack(), keywords)); }
@@ -10686,7 +11080,7 @@ namespace manifold {
 /// The parameters of spectral_embedding (Python's names); a field left unset is not sent: the core's default applies.
 struct spectral_embedding_params {
     std::optional<Value> n_components;  ///< int, default 8: Dimension of the embedding.
-    std::optional<Value> eigen_solver;  ///< str or None, default None: The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner.
+    std::optional<Value> eigen_solver;  ///< str or None, default None: The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, 'lobpcg', LOBPCG without a preconditioner, or 'amg', LOBPCG preconditioned by a multigrid cycle of the graph Laplacian.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> eigen_tol;  ///< float or str, default 'auto': Stopping tolerance of the eigensolver, above 0; 'auto' is the solver's own 1e-5.
     std::optional<Value> norm_laplacian;  ///< bool, default True: Use the symmetric normalized graph Laplacian.
@@ -17610,13 +18004,14 @@ struct heat_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<heat_params>(*this, false, {{"diffusivity", &heat_params::diffusivity}, {"dt", &heat_params::dt}, {"steps", &heat_params::steps}, {"dx", &heat_params::dx}, {"bc", &heat_params::bc}, {"bc_value", &heat_params::bc_value}, {"method", &heat_params::method}, {"iterations", &heat_params::iterations}, {"device", &heat_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
-/// Python: heat(u0, *, diffusivity, dt, steps, dx=1.0, bc='periodic', bc_value=0.0, method='explicit', iterations=20, device=None). Returns the array u (F32 [...]).
+/// The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations). With a coefficient field k the equation is u_t = diffusivity * div(k grad(u)). In a recording session u0, diffusivity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The explicit steps are stable while diffusivity * k * dt / dx**2, summed over the axes at the largest k, is at most 1/2; a longer step is run as asked and its answer grows. For example, heat([0, 1, 0], diffusivity=0.25, dt=1.0, steps=1) answers (0.25, 0.5, 0.25).
+/// Python: heat(u0, *, diffusivity, dt, steps, dx=1.0, bc='periodic', bc_value=0.0, method='explicit', iterations=20, coefficient=None, device=None). Returns the array u (F32 [...]).
 /// Arrays:
 /// - u0: The field at the start, one value for each grid point.
+/// - coefficient: A field k of u0's shape that diffusivity is multiplied by at each grid point (a face between two points takes the mean of theirs), each value finite and >= 0; None is 1 everywhere.
 /// Outputs:
 /// - u: The field after the steps, the input's shape.
-inline AnyArray heat(const Input &u0, const heat_params &params = heat_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.heat"); return table.run({"u0"}, {u0}, detail::with(params.pack(), keywords)).take(0); }
+inline AnyArray heat(const Input &u0, const Input &coefficient = Input(), const heat_params &params = heat_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.heat"); return table.run({"u0", "coefficient"}, {u0, coefficient}, detail::with(params.pack(), keywords)).take(0); }
 
 /// The parameters of advection (Python's names); a field left unset is not sent: the core's default applies.
 struct advection_params {
@@ -17630,13 +18025,14 @@ struct advection_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<advection_params>(*this, false, {{"velocity", &advection_params::velocity}, {"dt", &advection_params::dt}, {"steps", &advection_params::steps}, {"dx", &advection_params::dx}, {"bc", &advection_params::bc}, {"bc_value", &advection_params::bc_value}, {"scheme", &advection_params::scheme}, {"device", &advection_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
-/// Python: advection(u0, velocity, *, dt, steps, dx=1.0, bc='periodic', bc_value=0.0, scheme='upwind', device=None). Returns the array u (F32 [...]).
+/// The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff). With a coefficient field k the velocity at a point is velocity * k. In a recording session u0, velocity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The upwind steps are stable while abs(velocity * k) * dt / dx, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
+/// Python: advection(u0, velocity, *, dt, steps, dx=1.0, bc='periodic', bc_value=0.0, scheme='upwind', coefficient=None, device=None). Returns the array u (F32 [...]).
 /// Arrays:
 /// - u0: The field at the start, one value for each grid point.
+/// - coefficient: A field k that velocity is multiplied by at each grid point, finite and of any sign: of u0's shape (the same for every axis), or one such field for each axis, the axes first; for scheme='upwind'. None is 1 everywhere.
 /// Outputs:
 /// - u: The field after the steps, the input's shape.
-inline AnyArray advection(const Input &u0, const advection_params &params = advection_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.advection"); return table.run({"u0"}, {u0}, detail::with(params.pack(), keywords)).take(0); }
+inline AnyArray advection(const Input &u0, const Input &coefficient = Input(), const advection_params &params = advection_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.advection"); return table.run({"u0", "coefficient"}, {u0, coefficient}, detail::with(params.pack(), keywords)).take(0); }
 
 /// The parameters of wave (Python's names); a field left unset is not sent: the core's default applies.
 struct wave_params {
@@ -17649,14 +18045,15 @@ struct wave_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<wave_params>(*this, false, {{"speed", &wave_params::speed}, {"dt", &wave_params::dt}, {"steps", &wave_params::steps}, {"dx", &wave_params::dx}, {"bc", &wave_params::bc}, {"bc_value", &wave_params::bc_value}, {"device", &wave_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme.
-/// Python: wave(u0, *, speed, dt, steps, dx=1.0, v0=None, bc='periodic', bc_value=0.0, device=None). Returns the array u (F32 [...]).
+/// The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme. With a coefficient field k the speed at a point is speed * k. In a recording session u0, v0, speed, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The steps are stable while (speed * k * dt / dx)**2, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
+/// Python: wave(u0, *, speed, dt, steps, dx=1.0, v0=None, bc='periodic', bc_value=0.0, coefficient=None, device=None). Returns the array u (F32 [...]).
 /// Arrays:
 /// - u0: The field at the start, one value for each grid point.
 /// - v0: The rate of change of the field at the start, in the shape of u0; None is 0.
+/// - coefficient: A field k of u0's shape that speed is multiplied by at each grid point, each value finite and >= 0; None is 1 everywhere.
 /// Outputs:
 /// - u: The field after the steps, the input's shape.
-inline AnyArray wave(const Input &u0, const Input &v0 = Input(), const wave_params &params = wave_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.wave"); return table.run({"u0", "v0"}, {u0, v0}, detail::with(params.pack(), keywords)).take(0); }
+inline AnyArray wave(const Input &u0, const Input &v0 = Input(), const Input &coefficient = Input(), const wave_params &params = wave_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.wave"); return table.run({"u0", "v0", "coefficient"}, {u0, v0, coefficient}, detail::with(params.pack(), keywords)).take(0); }
 
 /// The parameters of shallow_water (Python's names); a field left unset is not sent: the core's default applies.
 struct shallow_water_params {
@@ -17729,6 +18126,83 @@ struct spectral_burgers_params {
 /// Outputs:
 /// - u: The field after the steps.
 inline AnyArray spectral_burgers(const Input &u0, const spectral_burgers_params &params = spectral_burgers_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.spectral_burgers"); return table.run({"u0"}, {u0}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of heat_backward (Python's names); a field left unset is not sent: the core's default applies.
+struct heat_backward_params {
+    std::optional<Value> diffusivity;  ///< float, required: The diffusivity, finite and >= 0.
+    std::optional<Value> dt;  ///< float, required: The time step, finite and > 0.
+    std::optional<Value> steps;  ///< int, required: The number of time steps, >= 0.
+    std::optional<Value> dx;  ///< float or tuple of numbers or list of numbers, default 1.0: The grid spacing: one number, or one per axis (each finite and > 0).
+    std::optional<Value> bc;  ///< str, default 'periodic': The boundary condition: 'periodic', 'dirichlet' or 'neumann'.
+    std::optional<Value> bc_value;  ///< float, default 0.0: The Dirichlet value, finite.
+    std::optional<Value> method;  ///< str, default 'explicit': The time scheme: 'explicit', 'jacobi' or 'cg'.
+    std::optional<Value> iterations;  ///< int, default 20: The implicit methods' iterations per step, >= 1.
+    std::optional<Value> checkpoint_every;  ///< int or None, default None: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<heat_backward_params>(*this, false, {{"diffusivity", &heat_backward_params::diffusivity}, {"dt", &heat_backward_params::dt}, {"steps", &heat_backward_params::steps}, {"dx", &heat_backward_params::dx}, {"bc", &heat_backward_params::bc}, {"bc_value", &heat_backward_params::bc_value}, {"method", &heat_backward_params::method}, {"iterations", &heat_backward_params::iterations}, {"checkpoint_every", &heat_backward_params::checkpoint_every}, {"device", &heat_backward_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).
+/// Python: heat_backward(u0, grad, *, diffusivity, dt, steps, dx=1.0, bc='periodic', bc_value=0.0, method='explicit', iterations=20, coefficient=None, checkpoint_every=None, device=None). Returns the outputs by name: u0_grad (data), rate_grad (data), bc_value_grad (data).
+/// Arrays:
+/// - u0: The field at the start, as the forward took it.
+/// - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
+/// - coefficient: The coefficient field, as the forward took it; None is 1 everywhere.
+/// Outputs:
+/// - u0_grad: The gradient in u0, its shape.
+/// - rate_grad: The gradient in the rate diffusivity * coefficient * dt / dx**2 of each axis at each point: one field of u0's shape for each axis. The gradient in the diffusivity is the sum of dt / dx**2 * coefficient * rate_grad; the one in the coefficient is dt / dx**2 * diffusivity * rate_grad, summed over the axes.
+/// - bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
+inline Outputs heat_backward(const Input &u0, const Input &grad, const Input &coefficient = Input(), const heat_backward_params &params = heat_backward_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.heat_backward"); return table.run({"u0", "grad", "coefficient"}, {u0, grad, coefficient}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of advection_backward (Python's names); a field left unset is not sent: the core's default applies.
+struct advection_backward_params {
+    std::optional<Value> velocity;  ///< float or tuple of numbers or list of numbers, required: The velocity: one number for every axis, or one per axis (finite).
+    std::optional<Value> dt;  ///< float, required: The time step, finite and > 0.
+    std::optional<Value> steps;  ///< int, required: The number of time steps, >= 0.
+    std::optional<Value> dx;  ///< float or tuple of numbers or list of numbers, default 1.0: The grid spacing: one number, or one per axis (each finite and > 0).
+    std::optional<Value> bc;  ///< str, default 'periodic': The boundary condition: 'periodic', 'dirichlet' or 'neumann'.
+    std::optional<Value> bc_value;  ///< float, default 0.0: The Dirichlet value, finite.
+    std::optional<Value> scheme;  ///< str, default 'upwind': The scheme: 'upwind' or 'lax-wendroff'.
+    std::optional<Value> checkpoint_every;  ///< int or None, default None: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<advection_backward_params>(*this, false, {{"velocity", &advection_backward_params::velocity}, {"dt", &advection_backward_params::dt}, {"steps", &advection_backward_params::steps}, {"dx", &advection_backward_params::dx}, {"bc", &advection_backward_params::bc}, {"bc_value", &advection_backward_params::bc_value}, {"scheme", &advection_backward_params::scheme}, {"checkpoint_every", &advection_backward_params::checkpoint_every}, {"device", &advection_backward_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradients of advection: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the Courant number at every point and in the boundary value, exact for the scheme that advection runs. For example, advection_backward([1, 2, 4], [1, 0, 0], 1.0, dt=0.5, steps=1) answers u0_grad (0.5, 0, 0.5).
+/// Python: advection_backward(u0, grad, velocity, *, dt, steps, dx=1.0, bc='periodic', bc_value=0.0, scheme='upwind', coefficient=None, checkpoint_every=None, device=None). Returns the outputs by name: u0_grad (data), rate_grad (data), bc_value_grad (data).
+/// Arrays:
+/// - u0: The field at the start, as the forward took it.
+/// - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
+/// - coefficient: The coefficient field, as the forward took it: of u0's shape, or one such field for each axis; None is 1 everywhere.
+/// Outputs:
+/// - u0_grad: The gradient in u0, its shape.
+/// - rate_grad: The gradient in the Courant number velocity * coefficient * dt / dx of each axis at each point: one field of u0's shape for each axis. At a Courant number of 0 it is the slope of the side the scheme takes there, that of a positive one.
+/// - bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
+inline Outputs advection_backward(const Input &u0, const Input &grad, const Input &coefficient = Input(), const advection_backward_params &params = advection_backward_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.advection_backward"); return table.run({"u0", "grad", "coefficient"}, {u0, grad, coefficient}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of wave_backward (Python's names); a field left unset is not sent: the core's default applies.
+struct wave_backward_params {
+    std::optional<Value> speed;  ///< float, required: The wave speed, finite and >= 0.
+    std::optional<Value> dt;  ///< float, required: The time step, finite and > 0.
+    std::optional<Value> steps;  ///< int, required: The number of time steps, >= 0.
+    std::optional<Value> dx;  ///< float or tuple of numbers or list of numbers, default 1.0: The grid spacing: one number, or one per axis (each finite and > 0).
+    std::optional<Value> bc;  ///< str, default 'periodic': The boundary condition: 'periodic', 'dirichlet' or 'neumann'.
+    std::optional<Value> bc_value;  ///< float, default 0.0: The Dirichlet value, finite.
+    std::optional<Value> checkpoint_every;  ///< int or None, default None: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<wave_backward_params>(*this, false, {{"speed", &wave_backward_params::speed}, {"dt", &wave_backward_params::dt}, {"steps", &wave_backward_params::steps}, {"dx", &wave_backward_params::dx}, {"bc", &wave_backward_params::bc}, {"bc_value", &wave_backward_params::bc_value}, {"checkpoint_every", &wave_backward_params::checkpoint_every}, {"device", &wave_backward_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradients of wave: from the gradient of a number in the field after the steps, its gradients in the field and its rate of change at the start, in the squared Courant number at every point and in the boundary value, exact for the leapfrog scheme that wave runs. For example, wave_backward([0, 1, 0], [1, 0, 0], speed=1.0, dt=0.5, steps=1) answers v0_grad (0.5, 0, 0).
+/// Python: wave_backward(u0, grad, *, speed, dt, steps, dx=1.0, v0=None, bc='periodic', bc_value=0.0, coefficient=None, checkpoint_every=None, device=None). Returns the outputs by name: u0_grad (data), v0_grad (data), rate_grad (data), bc_value_grad (data).
+/// Arrays:
+/// - u0: The field at the start, as the forward took it.
+/// - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
+/// - v0: The field's rate of change at the start, as the forward took it; None is 0.
+/// - coefficient: The coefficient field, as the forward took it; None is 1 everywhere.
+/// Outputs:
+/// - u0_grad: The gradient in u0, its shape.
+/// - v0_grad: The gradient in v0, the shape of u0 (at v0 = 0 where none was given).
+/// - rate_grad: The gradient in the squared Courant number (speed * coefficient * dt / dx)**2 of each axis at each point: one field of u0's shape for each axis.
+/// - bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
+inline Outputs wave_backward(const Input &u0, const Input &grad, const Input &v0 = Input(), const Input &coefficient = Input(), const wave_backward_params &params = wave_backward_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("pde.wave_backward"); return table.run({"u0", "grad", "v0", "coefficient"}, {u0, grad, v0, coefficient}, detail::with(params.pack(), keywords)); }
 } // namespace pde
 
 namespace pharmacometrics {
@@ -19049,6 +19523,91 @@ struct logistic_conf_int_params {
 /// Outputs:
 /// - conf_int: The intervals, (n_params, 2); of a multinomial result's params (K - 1, n_regressors, 2).
 inline AnyArray logistic_conf_int(const Input &params_, const Input &bse, const logistic_conf_int_params &params = logistic_conf_int_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("logistic_conf_int"); return table.run({"params", "bse"}, {params_, bse}, detail::with(params.pack(), keywords)).take(0); }
+
+namespace sde {
+
+/// The parameters of sdeint (Python's names); a field left unset is not sent: the core's default applies.
+struct sdeint_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values.
+    std::optional<Value> g;  ///< estimator or None, default None: The diffusion: a UserObjective whose program takes what f's takes and answers d values for diagonal or scalar noise, else d * m, a row a component of the state and a column a channel of the noise.
+    std::optional<Value> noise_type;  ///< str, default 'diagonal': What g is. 'diagonal': component i has a Brownian motion of its own, and g_i reads y_i alone of the state. 'scalar': one Brownian motion for all. 'additive': m of them, and g does not read y. 'commutative': m of them, and the derivative of each column of g along another is that of the other along it, which makes 'milstein' exact without the areas between channels. 'general': m of them, nothing assumed.
+    std::optional<Value> sde_type;  ///< str, default 'ito': The integral the equation is written in: 'ito' or 'stratonovich'. The two are different equations unless g does not read y: an equation in Stratonovich's sense is Ito's with g dg/dy / 2 added to its drift.
+    std::optional<Value> method;  ///< str or None, default None: The scheme. For 'ito': 'euler' (Euler and Maruyama), 'milstein', 'srk' (Roessler's stochastic Runge-Kutta methods SRI1W1 and SRA1). For 'stratonovich': 'midpoint', 'heun', 'euler_heun', 'milstein'. For additive noise any of them. None: 'srk' for 'ito' ('milstein' for commutative and 'euler' for general noise), 'midpoint' for 'stratonovich'.
+    std::optional<Value> dt;  ///< float, default 0.001: The step: each interval between two times of ts is cut into equal steps no longer than it. With adaptive=True the first step tried.
+    std::optional<Value> adaptive;  ///< bool, default False: Let the error of each step, one step beside two of its halves on the same path, choose the next one's length. For a method of strong order 1 or more.
+    std::optional<Value> rtol;  ///< float, default 1e-05: With adaptive=True: a step's error is kept under atol + rtol |y|.
+    std::optional<Value> atol;  ///< float, default 0.0001: With adaptive=True: the absolute tolerance.
+    std::optional<Value> dt_min;  ///< float, default 1e-05: With adaptive=True: the shortest step, which is taken whatever its error; a warning counts them.
+    std::optional<Value> levy_steps;  ///< int or None, default None: For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> full_output;  ///< bool, default False: Also return the steps each path took and those it was refused.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<sdeint_params>(*this, false, {{"f", &sdeint_params::f}, {"g", &sdeint_params::g}, {"noise_type", &sdeint_params::noise_type}, {"sde_type", &sdeint_params::sde_type}, {"method", &sdeint_params::method}, {"dt", &sdeint_params::dt}, {"adaptive", &sdeint_params::adaptive}, {"rtol", &sdeint_params::rtol}, {"atol", &sdeint_params::atol}, {"dt_min", &sdeint_params::dt_min}, {"levy_steps", &sdeint_params::levy_steps}, {"random_state", &sdeint_params::random_state}, {"full_output", &sdeint_params::full_output}, {"numeric_mode", &sdeint_params::numeric_mode}, {"device", &sdeint_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler''s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
+/// Python: sdeint(f=None, g=None, y0, ts, args=None, *, noise_type='diagonal', sde_type='ito', method=None, dt=0.001, adaptive=False, rtol=1e-05, atol=0.0001, dt_min=1e-05, levy_steps=None, random_state=None, full_output=False, numeric_mode=None, device=None). Returns the outputs by name: ys (data), steps (data, when given), rejected (data, when given).
+/// Arrays:
+/// - y0: The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian motion of its own.
+/// - ts: The times to answer at, two or more, strictly increasing; the first is that of y0.
+/// - args: Numbers for the inputs of f and g after t and y, in their order: every path has the same.
+/// Outputs:
+/// - ys: The states at ts, (len(ts), d), or (len(ts), paths, d) for many paths. A path that stopped being finite under adaptive steps is NaN from there on.
+/// - steps: With full_output: the steps taken, a number or one a path.
+/// - rejected: With full_output: the steps tried and refused (adaptive), a number or one a path.
+inline Outputs sdeint(const Input &y0, const Input &ts, const Input &args = Input(), const sdeint_params &params = sdeint_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sde.sdeint"); return table.run({"y0", "ts", "args"}, {y0, ts, args}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of sdeint_vjp (Python's names); a field left unset is not sent: the core's default applies.
+struct sdeint_vjp_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values.
+    std::optional<Value> g;  ///< estimator or None, default None: The diffusion: a UserObjective whose program takes what f's takes and answers d values for diagonal or scalar noise, else d * m, a row a component of the state and a column a channel of the noise.
+    std::optional<Value> noise_type;  ///< str, default 'diagonal': What g is. 'diagonal': component i has a Brownian motion of its own, and g_i reads y_i alone of the state. 'scalar': one Brownian motion for all. 'additive': m of them, and g does not read y. 'commutative': m of them, and the derivative of each column of g along another is that of the other along it, which makes 'milstein' exact without the areas between channels. 'general': m of them, nothing assumed.
+    std::optional<Value> sde_type;  ///< str, default 'ito': The integral the equation is written in: 'ito' or 'stratonovich'. The two are different equations unless g does not read y: an equation in Stratonovich's sense is Ito's with g dg/dy / 2 added to its drift.
+    std::optional<Value> method;  ///< str or None, default None: The scheme. For 'ito': 'euler' (Euler and Maruyama), 'milstein', 'srk' (Roessler's stochastic Runge-Kutta methods SRI1W1 and SRA1). For 'stratonovich': 'midpoint', 'heun', 'euler_heun', 'milstein'. For additive noise any of them. None: 'srk' for 'ito' ('milstein' for commutative and 'euler' for general noise), 'midpoint' for 'stratonovich'.
+    std::optional<Value> dt;  ///< float, default 0.001: The step: each interval between two times of ts is cut into equal steps no longer than it. With adaptive=True the first step tried.
+    std::optional<Value> adaptive;  ///< bool, default False: Let the error of each step, one step beside two of its halves on the same path, choose the next one's length. For a method of strong order 1 or more.
+    std::optional<Value> rtol;  ///< float, default 1e-05: With adaptive=True: a step's error is kept under atol + rtol |y|.
+    std::optional<Value> atol;  ///< float, default 0.0001: With adaptive=True: the absolute tolerance.
+    std::optional<Value> dt_min;  ///< float, default 1e-05: With adaptive=True: the shortest step, which is taken whatever its error; a warning counts them.
+    std::optional<Value> levy_steps;  ///< int or None, default None: For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<sdeint_vjp_params>(*this, false, {{"f", &sdeint_vjp_params::f}, {"g", &sdeint_vjp_params::g}, {"noise_type", &sdeint_vjp_params::noise_type}, {"sde_type", &sdeint_vjp_params::sde_type}, {"method", &sdeint_vjp_params::method}, {"dt", &sdeint_vjp_params::dt}, {"adaptive", &sdeint_vjp_params::adaptive}, {"rtol", &sdeint_vjp_params::rtol}, {"atol", &sdeint_vjp_params::atol}, {"dt_min", &sdeint_vjp_params::dt_min}, {"levy_steps", &sdeint_vjp_params::levy_steps}, {"random_state", &sdeint_vjp_params::random_state}, {"numeric_mode", &sdeint_vjp_params::numeric_mode}, {"device", &sdeint_vjp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product of the solve, float32. The arguments are sdeint's, with grad_ys, of the shape of its answer. The solve is made again with its states kept, then every step is taken backward by the exact derivative of the scheme (the discrete adjoint), 'milstein''s second derivatives of g included; the Brownian path is asked again, never stored, so the backward pass meets the noise of the forward one. Adaptive steps are differentiated as they were taken, their lengths held. Returns (grad_y0, grad_args): grad_y0 has y0's shape; grad_args holds a row a path, whose sum is the gradient of the args all paths share, and is absent without args. The memory is every state of the solve, 4 d bytes a step and path (two states a step with adaptive=True), and nothing of the noise: a long solve is made lighter by a longer dt, or by taking its paths in several calls. Example: for dy = a y dt + b y dW by 'euler' with two steps, ys[-1] = y0 A B with A = 1 + a h + b W1 and B = 1 + a h + b W2, and grad_ys = [[0], [1]] gives grad_y0 = A B and grad_args = [y0 h (A + B), y0 (W1 B + W2 A)]. The times ts have no gradient: the path is a function of their ends.
+/// Python: sdeint_vjp(f=None, g=None, y0, ts, grad_ys, args=None, *, noise_type='diagonal', sde_type='ito', method=None, dt=0.001, adaptive=False, rtol=1e-05, atol=0.0001, dt_min=1e-05, levy_steps=None, random_state=None, numeric_mode=None, device=None). Returns the outputs by name: grad_y0 (data), grad_args (data, when given).
+/// Arrays:
+/// - y0: The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian motion of its own.
+/// - ts: The times to answer at, two or more, strictly increasing; the first is that of y0.
+/// - grad_ys: The gradient in sdeint's answer, of its shape.
+/// - args: Numbers for the inputs of f and g after t and y, in their order: every path has the same.
+/// Outputs:
+/// - grad_y0: The gradient in y0, of its shape.
+/// - grad_args: With args: each path's gradient in them, (count,) or (paths, count).
+inline Outputs sdeint_vjp(const Input &y0, const Input &ts, const Input &grad_ys, const Input &args = Input(), const sdeint_vjp_params &params = sdeint_vjp_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sde.sdeint_vjp"); return table.run({"y0", "ts", "grad_ys", "args"}, {y0, ts, grad_ys, args}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of brownian_interval (Python's names); a field left unset is not sent: the core's default applies.
+struct brownian_interval_params {
+    std::optional<Value> t0;  ///< float, default 0.0: The time the paths start at.
+    std::optional<Value> t1;  ///< float, default 1.0: The time they end at.
+    std::optional<Value> n_paths;  ///< int, default 1: The paths, numbered from 0 as the rows of sdeint's y0 are.
+    std::optional<Value> m;  ///< int, default 1: The channels of each path.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<brownian_interval_params>(*this, false, {{"t0", &brownian_interval_params::t0}, {"t1", &brownian_interval_params::t1}, {"n_paths", &brownian_interval_params::n_paths}, {"m", &brownian_interval_params::m}, {"random_state", &brownian_interval_params::random_state}, {"numeric_mode", &brownian_interval_params::numeric_mode}, {"device", &brownian_interval_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
+/// Python: brownian_interval(ta, tb, *, t0=0.0, t1=1.0, n_paths=1, m=1, random_state=None, numeric_mode=None, device=None). Returns the outputs by name: W (data), U (data).
+/// Arrays:
+/// - ta: The start of each interval: a number or a 1-dimensional array.
+/// - tb: The end of each, not before its start; of ta's shape.
+/// Outputs:
+/// - W: The increments, (n_paths, m) or (len(ta), n_paths, m).
+/// - U: The integrals of W(s) - W(ta), of W's shape.
+inline Outputs brownian_interval(const Input &ta, const Input &tb, const brownian_interval_params &params = brownian_interval_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sde.brownian_interval"); return table.run({"ta", "tb"}, {ta, tb}, detail::with(params.pack(), keywords)); }
+} // namespace sde
 
 namespace signal {
 
@@ -21150,7 +21709,7 @@ struct find_peaks_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<find_peaks_params>(*this, false, {{"height", &find_peaks_params::height}, {"threshold", &find_peaks_params::threshold}, {"distance", &find_peaks_params::distance}, {"prominence", &find_peaks_params::prominence}, {"width", &find_peaks_params::width}, {"wlen", &find_peaks_params::wlen}, {"rel_height", &find_peaks_params::rel_height}, {"plateau_size", &find_peaks_params::plateau_size}, {"device", &find_peaks_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
+/// The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come under their SciPy names, those of the conditions given: in Python as the second item, a dictionary (peaks, properties); in the other languages as fields beside peaks. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
 /// Python: find_peaks(x, height=None, threshold=None, distance=None, prominence=None, width=None, wlen=None, rel_height=0.5, plateau_size=None, *, device=None). Returns the outputs by name: peaks (data), plateau_sizes (data, when given), left_edges (data, when given), right_edges (data, when given), peak_heights (data, when given), left_thresholds (data, when given), right_thresholds (data, when given), prominences (data, when given), left_bases (data, when given), right_bases (data, when given), widths (data, when given), width_heights (data, when given), left_ips (data, when given), right_ips (data, when given).
 /// Arrays:
 /// - x: The signal, 1-D.
@@ -23185,10 +23744,10 @@ struct expm_multiply_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<expm_multiply_params>(*this, false, {{"start", &expm_multiply_params::start}, {"stop", &expm_multiply_params::stop}, {"num", &expm_multiply_params::num}, {"endpoint", &expm_multiply_params::endpoint}, {"traceA", &expm_multiply_params::traceA}, {"t", &expm_multiply_params::t}, {"numeric_mode", &expm_multiply_params::numeric_mode}, {"device", &expm_multiply_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
+/// Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. A LinearOperator with an rmatvec goes through the same series over its products, which are float32, its norm estimated as onenormest does; u then stays None. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
 /// Python: expm_multiply(A, B, start=None, stop=None, num=None, endpoint=None, traceA=None, *, t=None, u=None, numeric_mode=None, device=None). Returns the array values (F32 None).
 /// Arrays:
-/// - A: A sparse matrix (CSR, CSC or COO), or a dense array (n, n) or (b, n, n).
+/// - A: A sparse matrix (CSR, CSC or COO), a dense array (n, n) or (b, n, n), or a square LinearOperator.
 /// - B: (n,) or (n, k) for one matrix, (b, n) for a stack.
 /// - u: A constant input rate of B's shape; None is zero.
 /// Outputs:
@@ -23207,20 +23766,21 @@ struct lobpcg_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<lobpcg_params>(*this, false, {{"tol", &lobpcg_params::tol}, {"maxiter", &lobpcg_params::maxiter}, {"largest", &lobpcg_params::largest}, {"verbosityLevel", &lobpcg_params::verbosityLevel}, {"retLambdaHistory", &lobpcg_params::retLambdaHistory}, {"retResidualNormsHistory", &lobpcg_params::retResidualNormsHistory}, {"restartControl", &lobpcg_params::restartControl}, {"device", &lobpcg_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Locally optimal block preconditioned conjugate gradient method (scipy.sparse.linalg.lobpcg): the k largest (or, with largest=False, smallest) eigenvalues and eigenvectors of the symmetric problem A x = w B x, starting from the k columns of X. Returns (w, v), then lambdaHistory with retLambdaHistory=True and ResidualNormsHistory with retResidualNormsHistory=True: w (k,), the largest first (the smallest first with largest=False), and v (n, k) with v.T @ B @ v the identity, each column with its entry of largest magnitude positive. M is a preconditioner (an approximate inverse of A) applied to the residuals; the columns of Y are constraints the eigenvectors stay B-orthogonal to. The iteration is SciPy's: a Rayleigh-Ritz step on the span of the iterates, the preconditioned residuals and the previous directions, columns whose residual norm is at most tol left out of later steps, a restart when the residuals grow by 2**restartControl, the block with the smallest mean residual returned after one more Rayleigh-Ritz step, and SciPy's warnings when tol was not reached. When n minus the number of constraints is below 5 k, the dense eigensolver is taken instead, with SciPy's warning (constraints are then refused, and no history is returned). A, B and M are CSR, CSC or COO matrices or dense arrays. The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 X the answers are float64 arrays holding those values. Differences from SciPy: A, B and M are matrices (a LinearOperator or a function is refused); the default tol is sqrt(eps) n with float32's eps for a float64 X too; the eigenvectors' signs are fixed; the histories are arrays with one row per entry, where SciPy returns a list of rows; a residual that is not finite raises ValueError; verbosityLevel must be 0. Example: lobpcg(diag(1, ..., 10), X) with X[:, 0] = e10 + e1 / 2 and X[:, 1] = e9 + e2 / 2 gives w = [10, 9].
-/// Python: lobpcg(A, X, B=None, M=None, Y=None, tol=None, maxiter=None, largest=True, verbosityLevel=0, retLambdaHistory=False, retResidualNormsHistory=False, restartControl=20, *, device=None). Returns the outputs by name: w (data), v (data), lambdaHistory (data, when given), ResidualNormsHistory (data, when given).
+/// Locally optimal block preconditioned conjugate gradient method (scipy.sparse.linalg.lobpcg): the k largest (or, with largest=False, smallest) eigenvalues and eigenvectors of the symmetric problem A x = w B x, starting from the k columns of X. Returns (w, v), then lambdaHistory with retLambdaHistory=True and ResidualNormsHistory with retResidualNormsHistory=True: w (k,), the largest first (the smallest first with largest=False), and v (n, k) with v.T @ B @ v the identity, each column with its entry of largest magnitude positive. M is a preconditioner (an approximate inverse of A) applied to the residuals; the columns of Y are constraints the eigenvectors stay B-orthogonal to. The iteration is SciPy's: a Rayleigh-Ritz step on the span of the iterates, the preconditioned residuals and the previous directions, columns whose residual norm is at most tol left out of later steps, a restart when the residuals grow by 2**restartControl, the block with the smallest mean residual returned after one more Rayleigh-Ritz step, and SciPy's warnings when tol was not reached. When n minus the number of constraints is below 5 k, the dense eigensolver is taken instead, with SciPy's warning (constraints are then refused, and no history is returned). A, B and M are CSR, CSC or COO matrices, dense arrays or LinearOperators. The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 X the answers are float64 arrays holding those values. Differences from SciPy: a function is not taken for A, B or M (give a LinearOperator over a saved program); the default tol is sqrt(eps) n with float32's eps for a float64 X too; the eigenvectors' signs are fixed; the histories are arrays with one row per entry, where SciPy returns a list of rows; a residual that is not finite raises ValueError; verbosityLevel must be 0. Example: lobpcg(diag(1, ..., 10), X) with X[:, 0] = e10 + e1 / 2 and X[:, 1] = e9 + e2 / 2 gives w = [10, 9].
+/// Python: lobpcg(A, X, B=None, M=None, Y=None, tol=None, maxiter=None, largest=True, verbosityLevel=0, retLambdaHistory=False, retResidualNormsHistory=False, restartControl=20, *, args=None, device=None). Returns the outputs by name: w (data), v (data), lambdaHistory (data, when given), ResidualNormsHistory (data, when given).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the iteration takes the products alone.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// - X: The initial approximations of the k eigenvectors, (n, k), with independent columns; float32 or float64 (an integer array is cast to float32 with a warning).
-/// - B: The symmetric positive definite matrix of the generalized problem, of A's shape; None is the identity.
-/// - M: The preconditioner, an approximate inverse of A of A's shape, as a matrix; None is none.
+/// - B: The symmetric positive definite matrix of the generalized problem, of A's shape, or a LinearOperator; None is the identity.
+/// - M: The preconditioner, an approximate inverse of A of A's shape, as a matrix or a LinearOperator; None is none.
 /// - Y: The constraints, (n, sizeY) with independent columns: the iteration runs in the B-orthogonal complement of their span. None is none.
 /// Outputs:
 /// - w: The k eigenvalues, (k,): the largest first, or with largest=False the smallest first. float64 for a float64 X.
 /// - v: The eigenvectors, v[:, i] for w[i], (n, k), B-orthonormal, each with its entry of largest magnitude positive.
 /// - lambdaHistory: With retLambdaHistory=True, from the iteration: the eigenvalues of the start, of each iteration up to the best one, and of the final step, one row each, (rows, k).
 /// - ResidualNormsHistory: With retResidualNormsHistory=True, from the iteration: the residual norms of the same rows, (rows, k).
-inline Outputs lobpcg(const Input &A, const Input &X, const Input &B = Input(), const Input &M = Input(), const Input &Y = Input(), const lobpcg_params &params = lobpcg_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.lobpcg"); return table.run({"A", "X", "B", "M", "Y"}, {A, X, B, M, Y}, detail::with(params.pack(), keywords)); }
+inline Outputs lobpcg(const Input &A, const Input &X, const Input &B = Input(), const Input &M = Input(), const Input &Y = Input(), const Input &args = Input(), const lobpcg_params &params = lobpcg_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.lobpcg"); return table.run({"A", "X", "B", "M", "Y", "args"}, {A, X, B, M, Y, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of funm_multiply_krylov (Python's names); a field left unset is not sent: the core's default applies.
 struct funm_multiply_krylov_params {
@@ -23234,14 +23794,15 @@ struct funm_multiply_krylov_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<funm_multiply_krylov_params>(*this, false, {{"f", &funm_multiply_krylov_params::f}, {"assume_a", &funm_multiply_krylov_params::assume_a}, {"t", &funm_multiply_krylov_params::t}, {"atol", &funm_multiply_krylov_params::atol}, {"rtol", &funm_multiply_krylov_params::rtol}, {"restart_every_m", &funm_multiply_krylov_params::restart_every_m}, {"max_restarts", &funm_multiply_krylov_params::max_restarts}, {"device", &funm_multiply_krylov_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// A restarted Krylov method for y = f(t A) b (scipy.sparse.linalg.funm_multiply_krylov), without forming f(t A). f names the matrix function: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', the words of linalg.funm. The method builds restart_every_m Arnoldi vectors a cycle, evaluates f on the small projected matrix, adds the cycle's update to y, and starts the next cycle from the last vector; it stops when an update's norm is at most max(atol, rtol * norm(b)), after max_restarts cycles (at most N // restart_every_m + 1), or when the vectors span an invariant subspace, where the answer is exact. assume_a='hermitian' keeps the symmetric tridiagonal part of the projected matrix, as the Lanczos iteration does. A is a CSR, CSC or COO matrix or a dense array, square; b is (N,). The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 b, y is a float64 array holding those values. Differences from SciPy: f is a name, because a function of the caller is not called inside an operation; a complex f(t A) b (a 'log' or 'sqrt' of a matrix with an eigenvalue on the negative real axis) raises ValueError; when the vectors span an invariant subspace all of them are used, where SciPy leaves the last one out; the vectors are orthogonalized by two classical Gram-Schmidt passes for either assume_a. Example: funm_multiply_krylov('exp', [[0, -1], [1, 0]], [1, 0], t=1.0) is [cos(1), sin(1)].
-/// Python: funm_multiply_krylov(f, A, b, *, assume_a='general', t=1.0, atol=0.0, rtol=1e-06, restart_every_m=None, max_restarts=20, device=None). Returns the array y (F32 [...]).
+/// A restarted Krylov method for y = f(t A) b (scipy.sparse.linalg.funm_multiply_krylov), without forming f(t A). f names the matrix function: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', the words of linalg.funm. The method builds restart_every_m Arnoldi vectors a cycle, evaluates f on the small projected matrix, adds the cycle's update to y, and starts the next cycle from the last vector; it stops when an update's norm is at most max(atol, rtol * norm(b)), after max_restarts cycles (at most N // restart_every_m + 1), or when the vectors span an invariant subspace, where the answer is exact. assume_a='hermitian' keeps the symmetric tridiagonal part of the projected matrix, as the Lanczos iteration does. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; b is (N,). The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 b, y is a float64 array holding those values. Differences from SciPy: f is a name, because a function of the caller is not called inside an operation; a complex f(t A) b (a 'log' or 'sqrt' of a matrix with an eigenvalue on the negative real axis) raises ValueError; when the vectors span an invariant subspace all of them are used, where SciPy leaves the last one out; the vectors are orthogonalized by two classical Gram-Schmidt passes for either assume_a. Example: funm_multiply_krylov('exp', [[0, -1], [1, 0]], [1, 0], t=1.0) is [cos(1), sin(1)].
+/// Python: funm_multiply_krylov(f, A, b, *, assume_a='general', t=1.0, atol=0.0, rtol=1e-06, restart_every_m=None, max_restarts=20, args=None, device=None). Returns the array y (F32 [...]).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the iteration takes the products alone.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// - b: The vector, (N,).
 /// Outputs:
 /// - y: f(t A) b, (N,); float64 for a float64 b.
-inline AnyArray funm_multiply_krylov(const Input &A, const Input &b, const funm_multiply_krylov_params &params = funm_multiply_krylov_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.funm_multiply_krylov"); return table.run({"A", "b"}, {A, b}, detail::with(params.pack(), keywords)).take(0); }
+inline AnyArray funm_multiply_krylov(const Input &A, const Input &b, const Input &args = Input(), const funm_multiply_krylov_params &params = funm_multiply_krylov_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.funm_multiply_krylov"); return table.run({"A", "b", "args"}, {A, b, args}, detail::with(params.pack(), keywords)).take(0); }
 
 /// The parameters of spsolve (Python's names); a field left unset is not sent: the core's default applies.
 struct spsolve_params {
@@ -23415,10 +23976,10 @@ struct onenormest_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<onenormest_params>(*this, false, {{"t", &onenormest_params::t}, {"itmax", &onenormest_params::itmax}, {"compute_v", &onenormest_params::compute_v}, {"compute_w", &onenormest_params::compute_w}, {"device", &onenormest_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix or a dense array: a LinearOperator is not taken. norm(A, 1) is the exact value. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
+/// A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator with an rmatvec, whose products are float32. norm(A, 1) is the exact value of a matrix. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
 /// Python: onenormest(A, t=2, itmax=5, compute_v=False, compute_w=False, *, device=None). Returns the outputs by name: est (data), v (data, when given), w (data, when given).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken). Repeated entries are summed.
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a square LinearOperator.
 /// Outputs:
 /// - est: The estimate.
 /// - v: With compute_v: the vector (N,) whose image has the estimated size.
@@ -23467,6 +24028,49 @@ struct matrix_power_params {
 /// - Ap: A to the power, a CSR matrix.
 inline Outputs matrix_power(const Input &A, const matrix_power_params &params = matrix_power_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.matrix_power"); return table.run({"A"}, {A}, detail::with(params.pack(), keywords)); }
 
+/// The parameters of operator_identity (Python's names); a field left unset is not sent: the core's default applies.
+struct operator_identity_params {
+    std::optional<Value> n;  ///< int, required: The order.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<operator_identity_params>(*this, false, {{"n", &operator_identity_params::n}, {"device", &operator_identity_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The identity operator of order n, what LinearOperator.identity(n) makes. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
+/// Python: operator_identity(n, *, device=None). Returns the outputs by name: operator (data), shape (data).
+/// Outputs:
+/// - operator: The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix.
+/// - shape: (M, N).
+inline Outputs operator_identity(const operator_identity_params &params = operator_identity_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.operator_identity"); return table.run({}, {}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of operator_diagonal (Python's names); a field left unset is not sent: the core's default applies.
+struct operator_diagonal_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<operator_diagonal_params>(*this, false, {{"device", &operator_diagonal_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes. Example: operator_apply(operator_diagonal([2, 3])[0], [1, 1]) is [2, 3].
+/// Python: operator_diagonal(d, *, device=None). Returns the outputs by name: operator (data), shape (data).
+/// Arrays:
+/// - d: The diagonal, (N,).
+/// Outputs:
+/// - operator: The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix.
+/// - shape: (M, N).
+inline Outputs operator_diagonal(const Input &d, const operator_diagonal_params &params = operator_diagonal_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.operator_diagonal"); return table.run({"d"}, {d}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of operator_args_gradient (Python's names); a field left unset is not sent: the core's default applies.
+struct operator_args_gradient_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<operator_args_gradient_params>(*this, false, {{"device", &operator_args_gradient_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The gradient of the sum of y * (A @ x) in args, the numbers of the operator's programs: one number for each, those of every program one after another. x is (N,) or (N, K) and y (M,) or (M, K); the columns' gradients are added. A program's part is its exact derivative, never a difference. It is what the gradient of a solve or of an eigenvalue in args is made of. Example: with a program that answers args * v, the operator diag(args), operator_args_gradient(operator, [1, 2], [3, 4]) is [3, 8].
+/// Python: operator_args_gradient(operator, x, y, *, args=None, device=None). Returns the array gradient (F32 [...]).
+/// Arrays:
+/// - operator: The operator: a LinearOperator, or the uint32 array it holds.
+/// - x: The vector, or the vectors in columns.
+/// - y: What each product is multiplied by, in x's form.
+/// - args: The numbers of the programs' further inputs in place of the ones the operator holds, one operator's after another's; None keeps those. A gradient is taken in it.
+/// Outputs:
+/// - gradient: One number for each of args'.
+inline AnyArray operator_args_gradient(const Input &operator_, const Input &x, const Input &y, const Input &args = Input(), const operator_args_gradient_params &params = operator_args_gradient_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.operator_args_gradient"); return table.run({"operator", "x", "y", "args"}, {operator_, x, y, args}, detail::with(params.pack(), keywords)).take(0); }
+
 /// The parameters of cg (Python's names); a field left unset is not sent: the core's default applies.
 struct cg_params {
     std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
@@ -23477,17 +24081,18 @@ struct cg_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<cg_params>(*this, false, {{"rtol", &cg_params::rtol}, {"atol", &cg_params::atol}, {"maxiter", &cg_params::maxiter}, {"callback", &cg_params::callback}, {"preconditioner", &cg_params::preconditioner}, {"device", &cg_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
-/// Python: cg(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+/// Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
+/// Python: cg(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, args=None, device=None). Returns the outputs by name: x (data), info (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, the number of iterations.
-inline Outputs cg(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const cg_params &params = cg_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.cg"); return table.run({"A", "b", "x0", "M"}, {A, b, x0, M}, detail::with(params.pack(), keywords)); }
+inline Outputs cg(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &args = Input(), const cg_params &params = cg_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.cg"); return table.run({"A", "b", "x0", "M", "args"}, {A, b, x0, M, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of bicgstab (Python's names); a field left unset is not sent: the core's default applies.
 struct bicgstab_params {
@@ -23499,17 +24104,18 @@ struct bicgstab_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<bicgstab_params>(*this, false, {{"rtol", &bicgstab_params::rtol}, {"atol", &bicgstab_params::atol}, {"maxiter", &bicgstab_params::maxiter}, {"callback", &bicgstab_params::callback}, {"preconditioner", &bicgstab_params::preconditioner}, {"device", &bicgstab_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
-/// Python: bicgstab(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+/// Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
+/// Python: bicgstab(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, args=None, device=None). Returns the outputs by name: x (data), info (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, the number of iterations; -10, -11: a breakdown.
-inline Outputs bicgstab(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const bicgstab_params &params = bicgstab_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.bicgstab"); return table.run({"A", "b", "x0", "M"}, {A, b, x0, M}, detail::with(params.pack(), keywords)); }
+inline Outputs bicgstab(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &args = Input(), const bicgstab_params &params = bicgstab_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.bicgstab"); return table.run({"A", "b", "x0", "M", "args"}, {A, b, x0, M, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of gmres (Python's names); a field left unset is not sent: the core's default applies.
 struct gmres_params {
@@ -23523,17 +24129,18 @@ struct gmres_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<gmres_params>(*this, false, {{"rtol", &gmres_params::rtol}, {"atol", &gmres_params::atol}, {"restart", &gmres_params::restart}, {"maxiter", &gmres_params::maxiter}, {"callback", &gmres_params::callback}, {"callback_type", &gmres_params::callback_type}, {"preconditioner", &gmres_params::preconditioner}, {"device", &gmres_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-/// Python: gmres(A, b, x0=None, *, rtol=1e-05, atol=0.0, restart=None, maxiter=None, M=None, callback=None, callback_type=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+/// Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/// Python: gmres(A, b, x0=None, *, rtol=1e-05, atol=0.0, restart=None, maxiter=None, M=None, callback=None, callback_type=None, preconditioner=None, args=None, device=None). Returns the outputs by name: x (data), info (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, maxiter.
-inline Outputs gmres(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const gmres_params &params = gmres_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.gmres"); return table.run({"A", "b", "x0", "M"}, {A, b, x0, M}, detail::with(params.pack(), keywords)); }
+inline Outputs gmres(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &args = Input(), const gmres_params &params = gmres_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.gmres"); return table.run({"A", "b", "x0", "M", "args"}, {A, b, x0, M, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of minres (Python's names); a field left unset is not sent: the core's default applies.
 struct minres_params {
@@ -23547,17 +24154,18 @@ struct minres_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<minres_params>(*this, false, {{"rtol", &minres_params::rtol}, {"shift", &minres_params::shift}, {"maxiter", &minres_params::maxiter}, {"callback", &minres_params::callback}, {"show", &minres_params::show}, {"check", &minres_params::check}, {"preconditioner", &minres_params::preconditioner}, {"device", &minres_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M (positive definite) is a matrix and preconditioner='jacobi' names one, which needs a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
-/// Python: minres(A, b, x0=None, *, rtol=1e-05, shift=0.0, maxiter=None, M=None, callback=None, show=False, check=False, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+/// Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (which is positive definite), for a matrix A with a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
+/// Python: minres(A, b, x0=None, *, rtol=1e-05, shift=0.0, maxiter=None, M=None, callback=None, show=False, check=False, preconditioner=None, args=None, device=None). Returns the outputs by name: x (data), info (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, maxiter.
-inline Outputs minres(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const minres_params &params = minres_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.minres"); return table.run({"A", "b", "x0", "M"}, {A, b, x0, M}, detail::with(params.pack(), keywords)); }
+inline Outputs minres(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &args = Input(), const minres_params &params = minres_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.minres"); return table.run({"A", "b", "x0", "M", "args"}, {A, b, x0, M, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of lsqr (Python's names); a field left unset is not sent: the core's default applies.
 struct lsqr_params {
@@ -23572,11 +24180,12 @@ struct lsqr_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<lsqr_params>(*this, false, {{"damp", &lsqr_params::damp}, {"atol", &lsqr_params::atol}, {"btol", &lsqr_params::btol}, {"conlim", &lsqr_params::conlim}, {"iter_lim", &lsqr_params::iter_lim}, {"show", &lsqr_params::show}, {"calc_var", &lsqr_params::calc_var}, {"device", &lsqr_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape and rank, by Golub-Kahan bidiagonalization (scipy.sparse.linalg.lsqr). Returns SciPy's tuple (x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 iter_lim); the iterations; the norms of b - A x and of the damped residual; the estimates of norm(A), cond(A), norm(A' r) and norm(x); and with calc_var the diagonal of (A'A + damp^2 I)^-1, else zeros. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsqr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
-/// Python: lsqr(A, b, damp=0.0, atol=1e-06, btol=1e-06, conlim=100000000.0, iter_lim=None, show=False, calc_var=False, x0=None, *, device=None). Returns the outputs by name: x (data), istop (data), itn (data), r1norm (data), r2norm (data), anorm (data), acond (data), arnorm (data), xnorm (data), var (data).
+/// Python: lsqr(A, b, damp=0.0, atol=1e-06, btol=1e-06, conlim=100000000.0, iter_lim=None, show=False, calc_var=False, x0=None, *, args=None, device=None). Returns the outputs by name: x (data), istop (data), itn (data), r1norm (data), r2norm (data), anorm (data), acond (data), arnorm (data), xnorm (data), var (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - istop: Why the solve ended, 0 to 7.
@@ -23588,7 +24197,7 @@ struct lsqr_params {
 /// - arnorm: An estimate of norm(A' r - damp^2 (x - x0)).
 /// - xnorm: norm(x - x0).
 /// - var: With calc_var the diagonal estimate, (N,); else zeros.
-inline Outputs lsqr(const Input &A, const Input &b, const Input &x0 = Input(), const lsqr_params &params = lsqr_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.lsqr"); return table.run({"A", "b", "x0"}, {A, b, x0}, detail::with(params.pack(), keywords)); }
+inline Outputs lsqr(const Input &A, const Input &b, const Input &x0 = Input(), const Input &args = Input(), const lsqr_params &params = lsqr_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.lsqr"); return table.run({"A", "b", "x0", "args"}, {A, b, x0, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of lsmr (Python's names); a field left unset is not sent: the core's default applies.
 struct lsmr_params {
@@ -23602,11 +24211,12 @@ struct lsmr_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<lsmr_params>(*this, false, {{"damp", &lsmr_params::damp}, {"atol", &lsmr_params::atol}, {"btol", &lsmr_params::btol}, {"conlim", &lsmr_params::conlim}, {"maxiter", &lsmr_params::maxiter}, {"show", &lsmr_params::show}, {"device", &lsmr_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape, by the LSMR method (scipy.sparse.linalg.lsmr), whose norm(A' r) falls at every iteration. Returns SciPy's tuple (x, istop, itn, normr, normar, norma, conda, normx): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 maxiter); the iterations; norm(b - A x), norm(A' (b - A x)), the estimates of norm(A) and cond(A), and norm(x). Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsmr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
-/// Python: lsmr(A, b, damp=0.0, atol=1e-06, btol=1e-06, conlim=100000000.0, maxiter=None, show=False, x0=None, *, device=None). Returns the outputs by name: x (data), istop (data), itn (data), normr (data), normar (data), norma (data), conda (data), normx (data).
+/// Python: lsmr(A, b, damp=0.0, atol=1e-06, btol=1e-06, conlim=100000000.0, maxiter=None, show=False, x0=None, *, args=None, device=None). Returns the outputs by name: x (data), istop (data), itn (data), normr (data), normar (data), norma (data), conda (data), normx (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - istop: Why the solve ended, 0 to 7.
@@ -23616,7 +24226,7 @@ struct lsmr_params {
 /// - norma: An estimate of A's norm.
 /// - conda: An estimate of A's condition number.
 /// - normx: norm(x).
-inline Outputs lsmr(const Input &A, const Input &b, const Input &x0 = Input(), const lsmr_params &params = lsmr_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.lsmr"); return table.run({"A", "b", "x0"}, {A, b, x0}, detail::with(params.pack(), keywords)); }
+inline Outputs lsmr(const Input &A, const Input &b, const Input &x0 = Input(), const Input &args = Input(), const lsmr_params &params = lsmr_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.lsmr"); return table.run({"A", "b", "x0", "args"}, {A, b, x0, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of bicg (Python's names); a field left unset is not sent: the core's default applies.
 struct bicg_params {
@@ -23628,17 +24238,18 @@ struct bicg_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<bicg_params>(*this, false, {{"rtol", &bicg_params::rtol}, {"atol", &bicg_params::atol}, {"maxiter", &bicg_params::maxiter}, {"callback", &bicg_params::callback}, {"preconditioner", &bicg_params::preconditioner}, {"device", &bicg_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-/// Python: bicg(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+/// Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/// Python: bicg(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, args=None, device=None). Returns the outputs by name: x (data), info (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, the number of iterations; -10, -11: a breakdown.
-inline Outputs bicg(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const bicg_params &params = bicg_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.bicg"); return table.run({"A", "b", "x0", "M"}, {A, b, x0, M}, detail::with(params.pack(), keywords)); }
+inline Outputs bicg(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &args = Input(), const bicg_params &params = bicg_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.bicg"); return table.run({"A", "b", "x0", "M", "args"}, {A, b, x0, M, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of cgs (Python's names); a field left unset is not sent: the core's default applies.
 struct cgs_params {
@@ -23650,17 +24261,18 @@ struct cgs_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<cgs_params>(*this, false, {{"rtol", &cgs_params::rtol}, {"atol", &cgs_params::atol}, {"maxiter", &cgs_params::maxiter}, {"callback", &cgs_params::callback}, {"preconditioner", &cgs_params::preconditioner}, {"device", &cgs_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-/// Python: cgs(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+/// Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/// Python: cgs(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, args=None, device=None). Returns the outputs by name: x (data), info (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, the number of iterations; -10, -11: a breakdown.
-inline Outputs cgs(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const cgs_params &params = cgs_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.cgs"); return table.run({"A", "b", "x0", "M"}, {A, b, x0, M}, detail::with(params.pack(), keywords)); }
+inline Outputs cgs(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &args = Input(), const cgs_params &params = cgs_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.cgs"); return table.run({"A", "b", "x0", "M", "args"}, {A, b, x0, M, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of tfqmr (Python's names); a field left unset is not sent: the core's default applies.
 struct tfqmr_params {
@@ -23673,17 +24285,18 @@ struct tfqmr_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<tfqmr_params>(*this, false, {{"rtol", &tfqmr_params::rtol}, {"atol", &tfqmr_params::atol}, {"maxiter", &tfqmr_params::maxiter}, {"callback", &tfqmr_params::callback}, {"show", &tfqmr_params::show}, {"preconditioner", &tfqmr_params::preconditioner}, {"device", &tfqmr_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-/// Python: tfqmr(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, show=False, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+/// Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/// Python: tfqmr(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, show=False, preconditioner=None, args=None, device=None). Returns the outputs by name: x (data), info (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, the number of half steps; -1: a breakdown.
-inline Outputs tfqmr(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const tfqmr_params &params = tfqmr_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.tfqmr"); return table.run({"A", "b", "x0", "M"}, {A, b, x0, M}, detail::with(params.pack(), keywords)); }
+inline Outputs tfqmr(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &args = Input(), const tfqmr_params &params = tfqmr_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.tfqmr"); return table.run({"A", "b", "x0", "M", "args"}, {A, b, x0, M, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of qmr (Python's names); a field left unset is not sent: the core's default applies.
 struct qmr_params {
@@ -23694,18 +24307,19 @@ struct qmr_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<qmr_params>(*this, false, {{"rtol", &qmr_params::rtol}, {"atol", &qmr_params::atol}, {"maxiter", &qmr_params::maxiter}, {"callback", &qmr_params::callback}, {"device", &qmr_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-/// Python: qmr(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M1=None, M2=None, callback=None, device=None). Returns the outputs by name: x (data), info (data).
+/// Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. A LinearOperator given as A, M1 or M2 needs an rmatvec. Differences from SciPy: callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/// Python: qmr(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M1=None, M2=None, callback=None, args=None, device=None). Returns the outputs by name: x (data), info (data).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M1: The left preconditioner, a matrix of A's shape, sparse or dense, that M1 @ v is taken with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
+/// - M1: The left preconditioner, a matrix of A's shape, sparse or dense, or a LinearOperator with an rmatvec, that M1 @ v is taken with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity.
 /// - M2: The right preconditioner, likewise.
 /// Outputs:
 /// - x: The solution, (N,).
 /// - info: 0: converged; more than 0: not converged, the number of iterations; -10 to -15: a breakdown.
-inline Outputs qmr(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M1 = Input(), const Input &M2 = Input(), const qmr_params &params = qmr_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.qmr"); return table.run({"A", "b", "x0", "M1", "M2"}, {A, b, x0, M1, M2}, detail::with(params.pack(), keywords)); }
+inline Outputs qmr(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M1 = Input(), const Input &M2 = Input(), const Input &args = Input(), const qmr_params &params = qmr_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.qmr"); return table.run({"A", "b", "x0", "M1", "M2", "args"}, {A, b, x0, M1, M2, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of lgmres (Python's names); a field left unset is not sent: the core's default applies.
 struct lgmres_params {
@@ -23722,13 +24336,14 @@ struct lgmres_params {
     std::optional<Value> return_vectors;  ///< bool, default False: Answer the corrections left, for the next call's outer_v (Python: set when outer_v is a list, which is then changed in place).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<lgmres_params>(*this, false, {{"rtol", &lgmres_params::rtol}, {"atol", &lgmres_params::atol}, {"maxiter", &lgmres_params::maxiter}, {"callback", &lgmres_params::callback}, {"inner_m", &lgmres_params::inner_m}, {"outer_k", &lgmres_params::outer_k}, {"store_outer_Av", &lgmres_params::store_outer_Av}, {"prepend_outer_v", &lgmres_params::prepend_outer_v}, {"preconditioner", &lgmres_params::preconditioner}, {"device", &lgmres_params::device}, {"return_vectors", &lgmres_params::return_vectors}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-/// Python: lgmres(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=1000, M=None, callback=None, inner_m=30, outer_k=3, outer_v=None, store_outer_Av=True, prepend_outer_v=False, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data), outer_v_next (data, when given), outer_Av_next (data, when given).
+/// Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/// Python: lgmres(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=1000, M=None, callback=None, inner_m=30, outer_k=3, outer_v=None, store_outer_Av=True, prepend_outer_v=False, preconditioner=None, args=None, device=None). Returns the outputs by name: x (data), info (data), outer_v_next (data, when given), outer_Av_next (data, when given).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// - outer_v: The corrections of x an earlier call left, one a row, oldest first: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
 /// - outer_Av: The images M A v of the last rows of outer_v, one a row; those of the others are made again.
 /// Outputs:
@@ -23736,7 +24351,7 @@ struct lgmres_params {
 /// - info: 0: converged; more than 0: not converged, maxiter.
 /// - outer_v_next: With return_vectors: the corrections kept, one a row, oldest first.
 /// - outer_Av_next: With return_vectors: the images of the last of them.
-inline Outputs lgmres(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &outer_v = Input(), const Input &outer_Av = Input(), const lgmres_params &params = lgmres_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.lgmres"); return table.run({"A", "b", "x0", "M", "outer_v", "outer_Av"}, {A, b, x0, M, outer_v, outer_Av}, detail::with(params.pack(), keywords)); }
+inline Outputs lgmres(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &outer_v = Input(), const Input &args = Input(), const Input &outer_Av = Input(), const lgmres_params &params = lgmres_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.lgmres"); return table.run({"A", "b", "x0", "M", "outer_v", "args", "outer_Av"}, {A, b, x0, M, outer_v, args, outer_Av}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of gcrotmk (Python's names); a field left unset is not sent: the core's default applies.
 struct gcrotmk_params {
@@ -23753,13 +24368,14 @@ struct gcrotmk_params {
     std::optional<Value> return_vectors;  ///< bool, default False: Answer the vectors left, for the next call's CU (Python: set when CU is a list, which is then changed in place).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<gcrotmk_params>(*this, false, {{"rtol", &gcrotmk_params::rtol}, {"atol", &gcrotmk_params::atol}, {"maxiter", &gcrotmk_params::maxiter}, {"callback", &gcrotmk_params::callback}, {"m", &gcrotmk_params::m}, {"k", &gcrotmk_params::k}, {"discard_C", &gcrotmk_params::discard_C}, {"truncate", &gcrotmk_params::truncate}, {"preconditioner", &gcrotmk_params::preconditioner}, {"device", &gcrotmk_params::device}, {"return_vectors", &gcrotmk_params::return_vectors}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-/// Python: gcrotmk(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=1000, M=None, callback=None, m=20, k=None, CU=None, discard_C=False, truncate='oldest', preconditioner=None, device=None). Returns the outputs by name: x (data), info (data), U_next (data, when given), C_next (data, when given).
+/// Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/// Python: gcrotmk(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=1000, M=None, callback=None, m=20, k=None, CU=None, discard_C=False, truncate='oldest', preconditioner=None, args=None, device=None). Returns the outputs by name: x (data), info (data), U_next (data, when given), C_next (data, when given).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 /// - b: The right side, (M,) or (M, 1).
 /// - x0: The start, (N,) or (N, 1); None is zero.
-/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+/// - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// - CU: The vectors u an earlier call left, one a row, those without an image first: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
 /// - CU_images: The images c = A u of the last rows of CU, one a row; those of the others are made again.
 /// Outputs:
@@ -23767,7 +24383,7 @@ struct gcrotmk_params {
 /// - info: 0: converged; more than 0: not converged, the number of cycles.
 /// - U_next: With return_vectors: the solution and the vectors kept, one a row (discard_C: the solution last).
 /// - C_next: With return_vectors: the images of the last of them; no row with discard_C.
-inline Outputs gcrotmk(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &CU = Input(), const Input &CU_images = Input(), const gcrotmk_params &params = gcrotmk_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.gcrotmk"); return table.run({"A", "b", "x0", "M", "CU", "CU_images"}, {A, b, x0, M, CU, CU_images}, detail::with(params.pack(), keywords)); }
+inline Outputs gcrotmk(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const Input &CU = Input(), const Input &args = Input(), const Input &CU_images = Input(), const gcrotmk_params &params = gcrotmk_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.gcrotmk"); return table.run({"A", "b", "x0", "M", "CU", "args", "CU_images"}, {A, b, x0, M, CU, args, CU_images}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of eigsh (Python's names); a field left unset is not sent: the core's default applies.
 struct eigsh_params {
@@ -23783,18 +24399,19 @@ struct eigsh_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<eigsh_params>(*this, false, {{"k", &eigsh_params::k}, {"sigma", &eigsh_params::sigma}, {"which", &eigsh_params::which}, {"ncv", &eigsh_params::ncv}, {"maxiter", &eigsh_params::maxiter}, {"tol", &eigsh_params::tol}, {"return_eigenvectors", &eigsh_params::return_eigenvectors}, {"mode", &eigsh_params::mode}, {"rng", &eigsh_params::rng}, {"device", &eigsh_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
-/// Python: eigsh(A, k=6, M=None, sigma=None, which='LM', v0=None, ncv=None, maxiter=None, tol=0, return_eigenvectors=True, Minv=None, OPinv=None, mode='normal', rng=None, *, device=None). Returns the outputs by name: w (data), v (data, when given).
+/// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator and is taken to be symmetric. aslinearoperator(A) is solved as the matrix A, bit for bit. Any other operator's basis is built by the Arnoldi iteration, which takes its products alone, so its answer agrees with that of its matrix to the tolerance and not in every bit; with sigma give it OPinv, and with M alone Minv, else the problem is solved whole on the operator's matrix. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+/// Python: eigsh(A, k=6, M=None, sigma=None, which='LM', v0=None, ncv=None, maxiter=None, tol=0, return_eigenvectors=True, Minv=None, OPinv=None, mode='normal', rng=None, *, args=None, device=None). Returns the outputs by name: w (data), v (data, when given).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// - M: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver. None: the identity.
 /// - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
-/// - Minv: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
-/// - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
+/// - Minv: The inverse of M as a matrix, sparse or dense, or a LinearOperator, used in the place of M's own factor; only with M and without sigma.
+/// - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, or a LinearOperator, used as it is given, as SciPy uses it; only with sigma.
 /// Outputs:
 /// - w: The eigenvalues, ascending, (k,).
 /// - v: The unit eigenvectors, v[:, i] for w[i], (N, k).
-inline Outputs eigsh(const Input &A, const Input &M = Input(), const Input &v0 = Input(), const Input &Minv = Input(), const Input &OPinv = Input(), const eigsh_params &params = eigsh_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.eigsh"); return table.run({"A", "M", "v0", "Minv", "OPinv"}, {A, M, v0, Minv, OPinv}, detail::with(params.pack(), keywords)); }
+inline Outputs eigsh(const Input &A, const Input &M = Input(), const Input &v0 = Input(), const Input &Minv = Input(), const Input &OPinv = Input(), const Input &args = Input(), const eigsh_params &params = eigsh_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.eigsh"); return table.run({"A", "M", "v0", "Minv", "OPinv", "args"}, {A, M, v0, Minv, OPinv, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of eigs (Python's names); a field left unset is not sent: the core's default applies.
 struct eigs_params {
@@ -23809,19 +24426,20 @@ struct eigs_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<eigs_params>(*this, false, {{"k", &eigs_params::k}, {"which", &eigs_params::which}, {"ncv", &eigs_params::ncv}, {"maxiter", &eigs_params::maxiter}, {"tol", &eigs_params::tol}, {"return_eigenvectors", &eigs_params::return_eigenvectors}, {"OPpart", &eigs_params::OPpart}, {"rng", &eigs_params::rng}, {"device", &eigs_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
-/// Python: eigs(A, k=6, M=None, sigma=None, which='LM', v0=None, ncv=None, maxiter=None, tol=0, return_eigenvectors=True, Minv=None, OPinv=None, OPpart=None, rng=None, *, device=None). Returns the outputs by name: w (data), v (data, when given).
+/// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator (with sigma give an operator OPinv, and with M alone Minv, else the problem is solved whole on its matrix). Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+/// Python: eigs(A, k=6, M=None, sigma=None, which='LM', v0=None, ncv=None, maxiter=None, tol=0, return_eigenvectors=True, Minv=None, OPinv=None, OPpart=None, rng=None, *, args=None, device=None). Returns the outputs by name: w (data), v (data, when given).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
-/// - Minv: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
-/// - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
+/// - Minv: The inverse of M as a matrix, sparse or dense, or a LinearOperator, used in the place of M's own factor; only with M and without sigma.
+/// - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, or a LinearOperator, used as it is given, as SciPy uses it; only with sigma.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// - sigma: Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
 /// - M: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver of mojolearn.linalg.eig. None: the identity.
 /// - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
 /// Outputs:
 /// - w: The eigenvalues, complex64, (k,).
 /// - v: The unit eigenvectors, v[:, i] for w[i], complex64, (N, k).
-inline Outputs eigs(const Input &A, const Input &M = Input(), const Input &sigma = Input(), const Input &v0 = Input(), const Input &Minv = Input(), const Input &OPinv = Input(), const eigs_params &params = eigs_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.eigs"); return table.run({"A", "M", "sigma", "v0", "Minv", "OPinv"}, {A, M, sigma, v0, Minv, OPinv}, detail::with(params.pack(), keywords)); }
+inline Outputs eigs(const Input &A, const Input &M = Input(), const Input &sigma = Input(), const Input &v0 = Input(), const Input &Minv = Input(), const Input &OPinv = Input(), const Input &args = Input(), const eigs_params &params = eigs_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.eigs"); return table.run({"A", "M", "sigma", "v0", "Minv", "OPinv", "args"}, {A, M, sigma, v0, Minv, OPinv, args}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of svds (Python's names); a field left unset is not sent: the core's default applies.
 struct svds_params {
@@ -23837,16 +24455,17 @@ struct svds_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<svds_params>(*this, false, {{"k", &svds_params::k}, {"ncv", &svds_params::ncv}, {"tol", &svds_params::tol}, {"which", &svds_params::which}, {"maxiter", &svds_params::maxiter}, {"return_singular_vectors", &svds_params::return_singular_vectors}, {"solver", &svds_params::solver}, {"rng", &svds_params::rng}, {"options", &svds_params::options}, {"device", &svds_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
-/// Python: svds(A, k=6, ncv=None, tol=0, which='LM', v0=None, maxiter=None, return_singular_vectors=True, solver='arpack', rng=None, options=None, *, device=None). Returns the outputs by name: u (data, when given), s (data), vh (data, when given).
+/// Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator with an rmatvec: aslinearoperator(A) is solved as the matrix A, bit for bit; any other operator's basis is built by the Arnoldi iteration in the place of the Lanczos one (solver='lobpcg': by the block iteration of lobpcg), so its answer agrees with that of its matrix to the tolerance and not in every bit. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+/// Python: svds(A, k=6, ncv=None, tol=0, which='LM', v0=None, maxiter=None, return_singular_vectors=True, solver='arpack', rng=None, options=None, *, args=None, device=None). Returns the outputs by name: u (data, when given), s (data), vh (data, when given).
 /// Arrays:
-/// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+/// - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
+/// - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 /// - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call. It has min(M, N) entries and starts the shorter side for solver 'arpack', and for 'lobpcg' with k = 1; with a larger k 'lobpcg' does not use it, as in SciPy. For 'propack' it has M entries and starts the left side.
 /// Outputs:
 /// - u: The left singular vectors, (M, k).
 /// - s: The singular values, ascending, (k,).
 /// - vh: The right singular vectors, one a row, (k, N).
-inline Outputs svds(const Input &A, const Input &v0 = Input(), const svds_params &params = svds_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.svds"); return table.run({"A", "v0"}, {A, v0}, detail::with(params.pack(), keywords)); }
+inline Outputs svds(const Input &A, const Input &v0 = Input(), const Input &args = Input(), const svds_params &params = svds_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.svds"); return table.run({"A", "v0", "args"}, {A, v0, args}, detail::with(params.pack(), keywords)); }
 } // namespace linalg
 } // namespace sparse
 

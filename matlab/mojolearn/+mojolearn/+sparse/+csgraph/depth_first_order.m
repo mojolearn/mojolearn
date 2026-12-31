@@ -3,7 +3,7 @@ function varargout = depth_first_order(varargin)
 %   [node_array, predecessors] = mojolearn.sparse.csgraph.depth_first_order(csgraph, i_start, directed, return_predecessors, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32). The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges).
-%     i_start: The node the walk starts from (int, required).
+%     i_start: The node the walk starts from (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     directed: Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column) (bool|int|float|str|None, default true).
 %     return_predecessors: Also return the predecessors (bool|int|float|str|None, default true).
 %     device: Which library answers: None uses this one (str|None, default null).

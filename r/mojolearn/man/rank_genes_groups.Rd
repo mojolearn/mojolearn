@@ -2,7 +2,7 @@
 \name{rank_genes_groups}
 \alias{rank_genes_groups}
 \title{Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix}
-\description{Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.}
+\description{Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix. Positions count from 1 as R counts (answered: names); 0 and negative positions are refused.}
 \usage{
 rank_genes_groups(X, groupby, ..., method = "t-test", reference = "rest",
     tie_correct = FALSE, corr_method = "benjamini-hochberg", device = NULL,

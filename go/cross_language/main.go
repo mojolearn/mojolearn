@@ -320,7 +320,7 @@ func main() {
 		t1.Close()
 	}
 	{
-		o, err := mojolearn.PdeHeat(mojolearn.Vector([]float64{0.0, 1.0, 0.0}), mojolearn.PdeHeatDiffusivity(1.0), mojolearn.PdeHeatDt(0.1), mojolearn.PdeHeatSteps(1))
+		o, err := mojolearn.PdeHeat(mojolearn.Vector([]float64{0.0, 1.0, 0.0}), nil, mojolearn.PdeHeatDiffusivity(1.0), mojolearn.PdeHeatDt(0.1), mojolearn.PdeHeatSteps(1))
 		function("heat", "u", o, err)
 	}
 	{

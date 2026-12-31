@@ -1,8 +1,9 @@
 function varargout = heat(varargin)
-%HEAT  The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
+%HEAT  The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations). With a coefficient field k the equation is u_t = diffusivity * div(k grad(u)). In a recording session u0, diffusivity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The explicit steps are stable while diffusivity * k * dt / dx**2, summed over the axes at the largest k, is at most 1/2; a longer step is run as asked and its answer grows. For example, heat([0, 1, 0], diffusivity=0.25, dt=1.0, steps=1) answers (0.25, 0.5, 0.25).
 %   [u] = mojolearn.pde.heat(u0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     u0: an array (F32). The field at the start, one value for each grid point.
+%     coefficient: an array (F32), optional. A field k of u0's shape that diffusivity is multiplied by at each grid point (a face between two points takes the mean of theirs), each value finite and >= 0; None is 1 everywhere.
 %     diffusivity: The diffusivity, finite and >= 0 (float, required).
 %     dt: The time step, finite and > 0 (float, required).
 %     steps: The number of time steps, >= 0 (int, required).

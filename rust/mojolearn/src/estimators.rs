@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 69777278108571773;
+pub const SCHEMA_HASH: i64 = 366435026966760387;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -70,13 +70,66 @@ pub(crate) fn category_word(code: i64) -> &'static str {
     }
 }
 
+/// The identifier an error's class word alone says (the manifest's `error_identifiers`); `"INTERNAL"` for a word
+/// that says none.
+pub(crate) fn error_word(kind: &str) -> &'static str {
+    match kind {
+        "ArithmeticError" => "INVALID_ARGUMENT",
+        "AttributeError" => "UNSUPPORTED_OPERATION",
+        "BrokenPipeError" => "IO_ERROR",
+        "BufferError" => "INVALID_ARGUMENT",
+        "ConnectionAbortedError" => "IO_ERROR",
+        "ConnectionError" => "IO_ERROR",
+        "ConnectionRefusedError" => "IO_ERROR",
+        "ConnectionResetError" => "IO_ERROR",
+        "CrossVendorMismatch" => "VERIFICATION_FAILED",
+        "EOFError" => "IO_ERROR",
+        "EnvironmentError" => "IO_ERROR",
+        "FileExistsError" => "IO_ERROR",
+        "FileNotFoundError" => "IO_ERROR",
+        "FitError" => "NOT_CONVERGED",
+        "FloatingPointError" => "INVALID_ARGUMENT",
+        "GradcheckError" => "VERIFICATION_FAILED",
+        "IOError" => "IO_ERROR",
+        "ImportError" => "UNSUPPORTED_OPERATION",
+        "IndexError" => "INVALID_ARGUMENT",
+        "InterruptedError" => "IO_ERROR",
+        "IsADirectoryError" => "IO_ERROR",
+        "KeyError" => "INVALID_ARGUMENT",
+        "LibraryError" => "LIBRARY_NOT_FOUND",
+        "LinAlgError" => "INVALID_ARGUMENT",
+        "LookupError" => "INVALID_ARGUMENT",
+        "MemoryError" => "OUT_OF_MEMORY",
+        "ModuleNotFoundError" => "UNSUPPORTED_OPERATION",
+        "NotADirectoryError" => "IO_ERROR",
+        "NotFittedError" => "NOT_FITTED",
+        "NotImplementedError" => "UNSUPPORTED_OPERATION",
+        "OSError" => "IO_ERROR",
+        "OverflowError" => "INVALID_ARGUMENT",
+        "PermissionError" => "IO_ERROR",
+        "RecursionError" => "INVALID_ARGUMENT",
+        "RocmRuntimeConflict" => "LIBRARY_NOT_FOUND",
+        "StopIteration" => "WRONG_STATE",
+        "SyntaxError" => "INVALID_ARGUMENT",
+        "TimeoutError" => "IO_ERROR",
+        "TypeError" => "INVALID_ARGUMENT",
+        "UnicodeDecodeError" => "INVALID_ARGUMENT",
+        "UnicodeEncodeError" => "INVALID_ARGUMENT",
+        "UnicodeError" => "INVALID_ARGUMENT",
+        "UnsupportedModel" => "UNSUPPORTED_OPERATION",
+        "ValueError" => "INVALID_ARGUMENT",
+        "ZeroDivisionError" => "INVALID_ARGUMENT",
+        _ => "INTERNAL",
+    }
+}
+
 /// The operations that change no state of the model they are called on (the manifest's `ops_keep_state`).
 pub(crate) fn op_keeps_state(op: i64) -> bool {
     matches!(op, 4 | 5 | 6 | 7 | 9 | 10 | 12 | 13 | 64)
 }
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
-pub const PACKAGE_VERSION: &str = "0.9.1";
+pub const PACKAGE_VERSION: &str = "0.9.2.dev0";
 
 crate::runtime::estimator_type! {
     /// Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ).
@@ -22670,6 +22723,7 @@ impl ProgramBuilder {
 }
 
 static M_PROGRAM__RUN: MethodCell = MethodCell::new(c"Program", c"run");
+static M_PROGRAM__VALIDATE: MethodCell = MethodCell::new(c"Program", c"validate");
 static M_PROGRAM__INSPECT: MethodCell = MethodCell::new(c"Program", c"inspect");
 static M_PROGRAM__PROFILE: MethodCell = MethodCell::new(c"Program", c"profile");
 static M_PROGRAM__RUN_IF: MethodCell = MethodCell::new(c"Program", c"run_if");
@@ -22705,6 +22759,19 @@ impl Program {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
         arrays_.extend(arrays.iter().map(|a| Some(*a)));
         Ok(self.inner.call_admit(M_PROGRAM__RUN.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// What a run of the program, or a gradient through it, would meet, answered without running anything: whether every operation can run on `device`, which gradients asked for have a derivative rule all the way and which operation ends the others, which operations bring data back to the host or run there, which operations each optimization pass would rewrite, and whether the answer has the same bits on every device. What only a run can decide is listed under `unknown` with the reason. Example: `program.validate(training=True)\["valid"\]` says whether every parameter can be trained.
+    ///
+    /// Its outputs:
+    /// - `report`: A JSON object: valid (true when nothing asked for is refused); device and mode; gradients (one row per name asked: of, shape, status and, where the gradient ends at an operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names, 'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes, the operations it would rewrite, or 'unknown'; whether it rewrites this program in run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the mode or the library promises none); unverified (the operations no verify test covers, or 'unknown'); peak_memory ('unknown'); problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in inspect().
+    ///
+    /// `validate` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn validate(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_PROGRAM__VALIDATE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
@@ -23030,6 +23097,7 @@ static M_IMPORTEDPROGRAM__RUN: MethodCell = MethodCell::new(c"ImportedProgram", 
 static M_IMPORTEDPROGRAM__RUN_TORCH: MethodCell = MethodCell::new(c"ImportedProgram", c"run_torch");
 static M_IMPORTEDPROGRAM__SAVE: MethodCell = MethodCell::new(c"ImportedProgram", c"save");
 static M_IMPORTEDPROGRAM__FREE: MethodCell = MethodCell::new(c"ImportedProgram", c"free");
+static M_IMPORTEDPROGRAM__VALIDATE: MethodCell = MethodCell::new(c"ImportedProgram", c"validate");
 static M_IMPORTEDPROGRAM__INSPECT: MethodCell = MethodCell::new(c"ImportedProgram", c"inspect");
 static M_IMPORTEDPROGRAM__PROFILE: MethodCell = MethodCell::new(c"ImportedProgram", c"profile");
 static M_IMPORTEDPROGRAM__RUN_IF: MethodCell = MethodCell::new(c"ImportedProgram", c"run_if");
@@ -23100,6 +23168,19 @@ impl ImportedProgram {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_IMPORTEDPROGRAM__FREE.get()?, &arrays_, None, &[], Some(options))?;
         Ok(())
+    }
+
+    /// What a run of the program, or a gradient through it, would meet, answered without running anything: whether every operation can run on `device`, which gradients asked for have a derivative rule all the way and which operation ends the others, which operations bring data back to the host or run there, which operations each optimization pass would rewrite, and whether the answer has the same bits on every device. What only a run can decide is listed under `unknown` with the reason. Example: `program.validate(training=True)\["valid"\]` says whether every parameter can be trained.
+    ///
+    /// Its outputs:
+    /// - `report`: A JSON object: valid (true when nothing asked for is refused); device and mode; gradients (one row per name asked: of, shape, status and, where the gradient ends at an operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names, 'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes, the operations it would rewrite, or 'unknown'; whether it rewrites this program in run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the mode or the library promises none); unverified (the operations no verify test covers, or 'unknown'); peak_memory ('unknown'); problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in inspect().
+    ///
+    /// `validate` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn validate(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__VALIDATE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
@@ -27567,7 +27648,7 @@ crate::runtime::estimator_type! {
 impl SpectralClusteringBuilder {
     crate::runtime::setters! {
         #[doc = " Number of clusters. Python default: `8`."] n_clusters(i64) c"n_clusters" => |value| Value::Int(value);
-        #[doc = " The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * n_components + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors; 'amg' needs a multigrid preconditioner and is refused. Python default: `None`."] eigen_solver(Option<&str>) c"eigen_solver" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, 'lobpcg', the block conjugate gradient method of the same name without a preconditioner, or 'amg', that method preconditioned by a smoothed aggregation multigrid cycle of the graph Laplacian, which takes fewer iterations on a large sparse graph (with either of the two a graph of fewer than 5 * n_components + 1 rows is solved densely). All find the same eigenvectors. Python default: `None`."] eigen_solver(Option<&str>) c"eigen_solver" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Dimension of the embedding; None follows n_clusters. Python default: `None`."] n_components(Option<i64>) c"n_components" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Restarts of the k-means label assignment. Python default: `10`."] n_init(i64) c"n_init" => |value| Value::Int(value);
@@ -27631,7 +27712,7 @@ impl SpectralEmbeddingBuilder {
         #[doc = " How the graph is built. Python default: `'nearest_neighbors'`."] affinity(&str) c"affinity" => |value| Value::Text(value.to_owned());
         #[doc = " Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Ignored by the other affinities, as in scikit-learn. Python default: `None`."] gamma(Option<f64>) c"gamma" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
-        #[doc = " The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors, each with its entry of the largest size positive; 'amg' needs a multigrid preconditioner and is refused. Python default: `None`."] eigen_solver(Option<&str>) c"eigen_solver" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, 'lobpcg', the block conjugate gradient method of the same name without a preconditioner, or 'amg', that method preconditioned by a smoothed aggregation multigrid cycle of the graph Laplacian, which takes fewer iterations on a large sparse graph (with either of the two a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely). All find the same eigenvectors, each with its entry of the largest size positive. Python default: `None`."] eigen_solver(Option<&str>) c"eigen_solver" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Convergence tolerance of the eigensolver; 'auto' or None uses 1e-5. Python default: `'auto'`."] eigen_tol(impl Into<Value>) c"eigen_tol" => |value| value.into();
         #[doc = " Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1). Python default: `None`."] n_neighbors(Option<i64>) c"n_neighbors" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };

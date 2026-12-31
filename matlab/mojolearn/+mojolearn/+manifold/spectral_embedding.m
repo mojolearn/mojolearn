@@ -4,7 +4,7 @@ function varargout = spectral_embedding(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     adjacency: an array (F32/F64). The square adjacency matrix of the graph, dense or sparse, (n_samples, n_samples); one that is not symmetric is averaged with its transpose, with a warning. With affinity='precomputed_nearest_neighbors' it holds distances, and with 'nearest_neighbors' or 'rbf' it is the data, (n_samples, n_features).
 %     n_components: Dimension of the embedding (int, default 8).
-%     eigen_solver: The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner (str|None, default null).
+%     eigen_solver: The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, 'lobpcg', LOBPCG without a preconditioner, or 'amg', LOBPCG preconditioned by a multigrid cycle of the graph Laplacian (str|None, default null).
 %     random_state: Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     eigen_tol: Stopping tolerance of the eigensolver, above 0; 'auto' is the solver's own 1e-5 (float|str, default "auto").
 %     norm_laplacian: Use the symmetric normalized graph Laplacian (bool, default true).

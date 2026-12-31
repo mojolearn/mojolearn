@@ -357,11 +357,17 @@ pub type OverlapResult = crate::Outputs;
 /// Python's `MaximumFlowResult`: the outputs of `sparse.csgraph.maximum_flow` by name.
 pub type MaximumFlowResult = crate::Outputs;
 
+/// Python's `DaeResult`: the outputs of `dae.solve_dae` by name.
+pub type DaeResult = crate::Outputs;
+
 /// Python's `Bunch`: the outputs of `datasets.make_classification` by name.
 pub type Bunch = crate::Outputs;
 
 /// Python's `SparseMatrix`: the outputs of `datasets.make_sparse_spd_matrix` by name.
 pub type SparseMatrix = crate::Outputs;
+
+/// Python's `DdeResult`: the outputs of `dde.solve_dde` by name.
+pub type DdeResult = crate::Outputs;
 
 /// Python's `ClusterNode`: the outputs of `cluster.hierarchy.to_tree` by name.
 pub type ClusterNode = crate::Outputs;
@@ -3374,6 +3380,127 @@ pub mod calibration {
 
 }
 
+/// The public module `catalog`.
+pub mod catalog {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// Find the library's operations by words. query is cut into words, letter case apart; an operation scores 10 for each word its own name holds, 8 for a word elsewhere in its path, 4 for one of its keywords, 1 for one in its summary, and is listed when it holds any: the highest score first, equal ones by path. An empty query lists every operation that passes the filters. Returns a text: a line for each operation, its path, its kind and its summary with a tab between; with as_json, the JSON object {total, operations: [{path, kind, domain, facets, summary}]}, total counting those past limit too. Example: catalog.search('ridge regression', device='gpu', limit=5).
+    ///
+    /// Its outputs: `text` (data). Optional arguments through [`Search`].
+    ///
+    /// - `text`: The operations found.
+    pub fn search<'a>(query: &str) -> Search<'a> { call_of!(Search, value(c"query", Value::Text(query.to_owned()))) }
+    call_builder! { search => Search<'a>, F_SEARCH [call] [call_in Session function];
+        /// Only the operations whose path begins with this part: 'linear_model', 'integrate'. A name that begins none is refused with those that do (default `None`).
+        domain: Option<&str> = value(c"domain", match domain { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Only the operations that run on this device: 'gpu' or 'cpu' (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Only the operations that have this numeric mode: 'identical' or 'fast' (default `None`).
+        mode: Option<&str> = value(c"mode", match mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// True: only the operations with a derivative in some argument. False: only those without. None: both (default `None`).
+        differentiable: Option<bool> = value(c"differentiable", match differentiable { Some(v) => Value::Bool(v), None => Value::None });
+        /// True: only the operations that can be a part of a composed program or model. False: only those that cannot. None: both (default `None`).
+        composable: Option<bool> = value(c"composable", match composable { Some(v) => Value::Bool(v), None => Value::None });
+        /// Only 'function' or only 'estimator' (default `None`).
+        kind: Option<&str> = value(c"kind", match kind { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Only the operations with every facet named here, commas between: 'sparse_input,seeded'. A name the catalog has not is refused with those it has (default `None`).
+        facets: Option<&str> = value(c"facets", match facets { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The most operations to answer (default `20`).
+        limit: i64 = value(c"limit", Value::Int(limit));
+        /// Answer JSON for a program to read (default `False`).
+        as_json: bool = value(c"as_json", Value::Bool(as_json));
+        /// The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names (default `None`).
+        directory: Option<&str> = value(c"directory", match directory { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SEARCH: FunctionCell = FunctionCell::new(c"catalog.search");
+
+    /// One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it. With language, three members more: language; view, that language's import, construction and calls of the operation, its renamed parameters and its limitations; and conventions, what holds for every operation there: arrays, optional parameters, answers, errors and lifetimes. Where there is no view of the operation, view is null and a fourth member, note, says why. Returns the JSON object a member a line, or, with as_json, on one line. A path that names no operation is refused with the nearest names. Example: catalog.describe('integrate.solve_ivp', language='julia').
+    ///
+    /// Its outputs: `text` (data). Optional arguments through [`Describe`].
+    ///
+    /// - `text`: The operation's entry, a JSON object.
+    pub fn describe<'a>(path: &str) -> Describe<'a> { call_of!(Describe, value(c"path", Value::Text(path.to_owned())), keyword("language", Value::from("rust"))) }
+    call_builder! { describe => Describe<'a>, F_DESCRIBE [call] [call_in Session function];
+        /// A language the catalog lists, such as 'python', 'rust' or 'julia'. A name it does not list is refused with those it does. Left out in a call from a language's package, it is that language; None asks for none, as the command line does unless told (default `None`).
+        language: Option<&str> = value(c"language", match language { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Answer JSON for a program to read (default `False`).
+        as_json: bool = value(c"as_json", Value::Bool(as_json));
+        /// The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names (default `None`).
+        directory: Option<&str> = value(c"directory", match directory { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DESCRIBE: FunctionCell = FunctionCell::new(c"catalog.describe");
+
+    /// What is installed: the package's version, the hash of its description, its counts of operations and its documentation's version; library, what the loaded library says of itself (version, vendor, numeric mode); catalog_matches_library, whether the two are of one build; and differs_in, the names of what they say differently. Compare the version with that of the documentation you read. Returns a line for each, 'name: value', or, with as_json, a JSON object. Example: catalog.installed().
+    ///
+    /// Its outputs: `text` (data). Optional arguments through [`Installed`].
+    ///
+    /// - `text`: What is installed.
+    pub fn installed<'a>() -> Installed<'a> { call_of!(Installed) }
+    call_builder! { installed => Installed<'a>, F_INSTALLED [call] [call_in Session function];
+        /// Answer JSON for a program to read (default `False`).
+        as_json: bool = value(c"as_json", Value::Bool(as_json));
+        /// The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names (default `None`).
+        directory: Option<&str> = value(c"directory", match directory { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_INSTALLED: FunctionCell = FunctionCell::new(c"catalog.installed");
+
+    /// A program to start from. query is a recipe's name; or an operation's path, whose own short example is answered; or words, for the recipe that holds most of them in its name, title and keywords. With language, the program in that language, a recipe's or the one the operation's calls there make; where there is none, the one there is, after a first line that says so. Returns the program's text, or, with as_json, the JSON object {name, title, language, path, text}, with note where it is not in the language asked for. Example: catalog.example('ridge pipeline').
+    ///
+    /// Its outputs: `text` (data). Optional arguments through [`Example`].
+    ///
+    /// - `text`: The program.
+    pub fn example<'a>(query: &str) -> Example<'a> { call_of!(Example, value(c"query", Value::Text(query.to_owned())), keyword("language", Value::from("rust"))) }
+    call_builder! { example => Example<'a>, F_EXAMPLE [call] [call_in Session function];
+        /// A language the catalog lists, such as 'python', 'rust' or 'julia'. A name it does not list is refused with those it does. Left out in a call from a language's package, it is that language; None asks for none, as the command line does unless told (default `None`).
+        language: Option<&str> = value(c"language", match language { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Answer JSON for a program to read (default `False`).
+        as_json: bool = value(c"as_json", Value::Bool(as_json));
+        /// The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names (default `None`).
+        directory: Option<&str> = value(c"directory", match directory { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_EXAMPLE: FunctionCell = FunctionCell::new(c"catalog.example");
+
+    /// Which saved things (a model, a program, a training checkpoint) can be saved in one place and loaded in another: the records of the catalog that pass every filter given. A record's 'any' stands for every value. Returns a text: a line of the columns' names and a line for each record, a tab between; with as_json, the JSON object {total, records: [{column: value}]}. A transition that no record states is unknown, and the answer says that. Example: catalog.portability(what='model', from_language='python', to_language='rust').
+    ///
+    /// Its outputs: `text` (data). Optional arguments through [`Portability`].
+    ///
+    /// - `text`: The records found.
+    pub fn portability<'a>() -> Portability<'a> { call_of!(Portability) }
+    call_builder! { portability => Portability<'a>, F_PORTABILITY [call] [call_in Session function];
+        /// The saved thing, as the records name it (default `None`).
+        what: Option<&str> = value(c"what", match what { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The language that saves it (default `None`).
+        from_language: Option<&str> = value(c"from_language", match from_language { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The language that loads it (default `None`).
+        to_language: Option<&str> = value(c"to_language", match to_language { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The device it was made on: 'cpu' or 'gpu' (default `None`).
+        from_device: Option<&str> = value(c"from_device", match from_device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The device it is to run on (default `None`).
+        to_device: Option<&str> = value(c"to_device", match to_device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The maker of the GPU it was made on (default `None`).
+        from_vendor: Option<&str> = value(c"from_vendor", match from_vendor { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The maker of the GPU it is to run on (default `None`).
+        to_vendor: Option<&str> = value(c"to_vendor", match to_vendor { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Only the records that say 'yes', 'no' or 'unknown' (default `None`).
+        supported: Option<&str> = value(c"supported", match supported { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Filters on any column by its name, 'column=value' with commas between. A name that is no column is refused with those that are (default `None`).
+        ///
+        /// Its core name is `where`.
+        where_: Option<&str> = value(c"where", match where_ { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Answer JSON for a program to read (default `False`).
+        as_json: bool = value(c"as_json", Value::Bool(as_json));
+        /// The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names (default `None`).
+        directory: Option<&str> = value(c"directory", match directory { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_PORTABILITY: FunctionCell = FunctionCell::new(c"catalog.portability");
+
+}
+
 /// The public module `causal`.
 pub mod causal {
     #[allow(unused_imports)]
@@ -4225,7 +4352,7 @@ pub mod cluster {
         n_clusters: i64 = value(c"n_clusters", Value::Int(n_clusters));
         /// Eigenvectors of the embedding; None: n_clusters (default `None`).
         n_components: Option<i64> = value(c"n_components", match n_components { Some(v) => Value::Int(v), None => Value::None });
-        /// The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner (default `None`).
+        /// The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos iteration, 'lobpcg', LOBPCG without a preconditioner, or 'amg', LOBPCG preconditioned by a multigrid cycle of the graph Laplacian (default `None`).
         eigen_solver: Option<&str> = value(c"eigen_solver", match eigen_solver { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Seed of the eigen-solver's start and the label assignment. None (the default) is the fixed seed 0, so an unseeded call gives the same labels on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         random_state: impl Into<Value> = value(c"random_state", random_state.into());
@@ -6534,11 +6661,11 @@ pub mod sparse {
         #[allow(unused_imports)]
         use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-        /// Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
+        /// Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. A LinearOperator with an rmatvec goes through the same series over its products, which are float32, its norm estimated as onenormest does; u then stays None. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
         ///
         /// Its outputs: `values` (data). Optional arguments through [`ExpmMultiply`].
         ///
-        /// - `A`: A sparse matrix (CSR, CSC or COO), or a dense array (n, n) or (b, n, n).
+        /// - `A`: A sparse matrix (CSR, CSC or COO), a dense array (n, n) or (b, n, n), or a square LinearOperator.
         /// - `B`: (n,) or (n, k) for one matrix, (b, n) for a stack.
         /// - `u`: A constant input rate of B's shape; None is zero.
         /// - `values`: B's shape for one time, with a leading axis of the m times for several: (n,) or (m, n), (n, k) or (m, n, k); (b, n) or (b, m, n) for a stack.
@@ -6565,14 +6692,15 @@ pub mod sparse {
         }
         static F_EXPM_MULTIPLY: FunctionCell = FunctionCell::new(c"sparse.linalg.expm_multiply");
 
-        /// Locally optimal block preconditioned conjugate gradient method (scipy.sparse.linalg.lobpcg): the k largest (or, with largest=False, smallest) eigenvalues and eigenvectors of the symmetric problem A x = w B x, starting from the k columns of X. Returns (w, v), then lambdaHistory with retLambdaHistory=True and ResidualNormsHistory with retResidualNormsHistory=True: w (k,), the largest first (the smallest first with largest=False), and v (n, k) with v.T @ B @ v the identity, each column with its entry of largest magnitude positive. M is a preconditioner (an approximate inverse of A) applied to the residuals; the columns of Y are constraints the eigenvectors stay B-orthogonal to. The iteration is SciPy's: a Rayleigh-Ritz step on the span of the iterates, the preconditioned residuals and the previous directions, columns whose residual norm is at most tol left out of later steps, a restart when the residuals grow by 2**restartControl, the block with the smallest mean residual returned after one more Rayleigh-Ritz step, and SciPy's warnings when tol was not reached. When n minus the number of constraints is below 5 k, the dense eigensolver is taken instead, with SciPy's warning (constraints are then refused, and no history is returned). A, B and M are CSR, CSC or COO matrices or dense arrays. The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 X the answers are float64 arrays holding those values. Differences from SciPy: A, B and M are matrices (a LinearOperator or a function is refused); the default tol is sqrt(eps) n with float32's eps for a float64 X too; the eigenvectors' signs are fixed; the histories are arrays with one row per entry, where SciPy returns a list of rows; a residual that is not finite raises ValueError; verbosityLevel must be 0. Example: lobpcg(diag(1, ..., 10), X) with X[:, 0] = e10 + e1 / 2 and X[:, 1] = e9 + e2 / 2 gives w = [10, 9].
+        /// Locally optimal block preconditioned conjugate gradient method (scipy.sparse.linalg.lobpcg): the k largest (or, with largest=False, smallest) eigenvalues and eigenvectors of the symmetric problem A x = w B x, starting from the k columns of X. Returns (w, v), then lambdaHistory with retLambdaHistory=True and ResidualNormsHistory with retResidualNormsHistory=True: w (k,), the largest first (the smallest first with largest=False), and v (n, k) with v.T @ B @ v the identity, each column with its entry of largest magnitude positive. M is a preconditioner (an approximate inverse of A) applied to the residuals; the columns of Y are constraints the eigenvectors stay B-orthogonal to. The iteration is SciPy's: a Rayleigh-Ritz step on the span of the iterates, the preconditioned residuals and the previous directions, columns whose residual norm is at most tol left out of later steps, a restart when the residuals grow by 2**restartControl, the block with the smallest mean residual returned after one more Rayleigh-Ritz step, and SciPy's warnings when tol was not reached. When n minus the number of constraints is below 5 k, the dense eigensolver is taken instead, with SciPy's warning (constraints are then refused, and no history is returned). A, B and M are CSR, CSC or COO matrices, dense arrays or LinearOperators. The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 X the answers are float64 arrays holding those values. Differences from SciPy: a function is not taken for A, B or M (give a LinearOperator over a saved program); the default tol is sqrt(eps) n with float32's eps for a float64 X too; the eigenvectors' signs are fixed; the histories are arrays with one row per entry, where SciPy returns a list of rows; a residual that is not finite raises ValueError; verbosityLevel must be 0. Example: lobpcg(diag(1, ..., 10), X) with X[:, 0] = e10 + e1 / 2 and X[:, 1] = e9 + e2 / 2 gives w = [10, 9].
         ///
         /// Its outputs: `w` (data), `v` (data), `lambdaHistory` (data), `ResidualNormsHistory` (data). Optional arguments through [`Lobpcg`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the iteration takes the products alone.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `X`: The initial approximations of the k eigenvectors, (n, k), with independent columns; float32 or float64 (an integer array is cast to float32 with a warning).
-        /// - `B`: The symmetric positive definite matrix of the generalized problem, of A's shape; None is the identity.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape, as a matrix; None is none.
+        /// - `B`: The symmetric positive definite matrix of the generalized problem, of A's shape, or a LinearOperator; None is the identity.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape, as a matrix or a LinearOperator; None is none.
         /// - `Y`: The constraints, (n, sizeY) with independent columns: the iteration runs in the B-orthogonal complement of their span. None is none.
         /// - `w`: The k eigenvalues, (k,): the largest first, or with largest=False the smallest first. float64 for a float64 X.
         /// - `v`: The eigenvectors, v\[:, i\] for w\[i\], (n, k), B-orthonormal, each with its entry of largest magnitude positive.
@@ -6580,9 +6708,9 @@ pub mod sparse {
         /// - `ResidualNormsHistory`: With retResidualNormsHistory=True, from the iteration: the residual norms of the same rows, (rows, k).
         pub fn lobpcg<'a>(a: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Lobpcg<'a> { call_of!(Lobpcg, array(c"A", a.into()), array(c"X", x.into())) }
         call_builder! { lobpcg => Lobpcg<'a>, F_LOBPCG [call] [call_in Session function];
-            /// the array `B` (F32).
+            /// the array `B` (F32/U32).
             b: impl Into<ArrayRef<'a>> = array(c"B", b.into());
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// the array `Y` (labels).
             y: impl Into<ArrayRef<'a>> = array(c"Y", y.into());
@@ -6600,16 +6728,19 @@ pub mod sparse {
             retresidualnormshistory: bool = value(c"retResidualNormsHistory", Value::Bool(retresidualnormshistory));
             /// The iteration restarts (A X and B X are computed again and the previous directions are dropped) when the mean residual norm is more than 2**restartControl times the smallest one met (default `20`).
             restartcontrol: i64 = value(c"restartControl", Value::Int(restartcontrol));
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_LOBPCG: FunctionCell = FunctionCell::new(c"sparse.linalg.lobpcg");
 
-        /// A restarted Krylov method for y = f(t A) b (scipy.sparse.linalg.funm_multiply_krylov), without forming f(t A). f names the matrix function: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', the words of linalg.funm. The method builds restart_every_m Arnoldi vectors a cycle, evaluates f on the small projected matrix, adds the cycle's update to y, and starts the next cycle from the last vector; it stops when an update's norm is at most max(atol, rtol * norm(b)), after max_restarts cycles (at most N // restart_every_m + 1), or when the vectors span an invariant subspace, where the answer is exact. assume_a='hermitian' keeps the symmetric tridiagonal part of the projected matrix, as the Lanczos iteration does. A is a CSR, CSC or COO matrix or a dense array, square; b is (N,). The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 b, y is a float64 array holding those values. Differences from SciPy: f is a name, because a function of the caller is not called inside an operation; a complex f(t A) b (a 'log' or 'sqrt' of a matrix with an eigenvalue on the negative real axis) raises ValueError; when the vectors span an invariant subspace all of them are used, where SciPy leaves the last one out; the vectors are orthogonalized by two classical Gram-Schmidt passes for either assume_a. Example: funm_multiply_krylov('exp', [[0, -1], [1, 0]], [1, 0], t=1.0) is [cos(1), sin(1)].
+        /// A restarted Krylov method for y = f(t A) b (scipy.sparse.linalg.funm_multiply_krylov), without forming f(t A). f names the matrix function: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', the words of linalg.funm. The method builds restart_every_m Arnoldi vectors a cycle, evaluates f on the small projected matrix, adds the cycle's update to y, and starts the next cycle from the last vector; it stops when an update's norm is at most max(atol, rtol * norm(b)), after max_restarts cycles (at most N // restart_every_m + 1), or when the vectors span an invariant subspace, where the answer is exact. assume_a='hermitian' keeps the symmetric tridiagonal part of the projected matrix, as the Lanczos iteration does. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; b is (N,). The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 b, y is a float64 array holding those values. Differences from SciPy: f is a name, because a function of the caller is not called inside an operation; a complex f(t A) b (a 'log' or 'sqrt' of a matrix with an eigenvalue on the negative real axis) raises ValueError; when the vectors span an invariant subspace all of them are used, where SciPy leaves the last one out; the vectors are orthogonalized by two classical Gram-Schmidt passes for either assume_a. Example: funm_multiply_krylov('exp', [[0, -1], [1, 0]], [1, 0], t=1.0) is [cos(1), sin(1)].
         ///
         /// Its outputs: `y` (data). Optional arguments through [`FunmMultiplyKrylov`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the iteration takes the products alone.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `b`: The vector, (N,).
         /// - `y`: f(t A) b, (N,); float64 for a float64 b.
         pub fn funm_multiply_krylov<'a>(f: &str, a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> FunmMultiplyKrylov<'a> { call_of!(FunmMultiplyKrylov, value(c"f", Value::Text(f.to_owned())), array(c"A", a.into()), array(c"b", b.into())) }
@@ -6626,6 +6757,8 @@ pub mod sparse {
             restart_every_m: Option<i64> = value(c"restart_every_m", match restart_every_m { Some(v) => Value::Int(v), None => Value::None });
             /// The most cycles; at most N // restart_every_m + 1 are made (default `20`).
             max_restarts: i64 = value(c"max_restarts", Value::Int(max_restarts));
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
@@ -6816,11 +6949,11 @@ pub mod sparse {
         }
         static F_NORM: FunctionCell = FunctionCell::new(c"sparse.linalg.norm");
 
-        /// A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix or a dense array: a LinearOperator is not taken. norm(A, 1) is the exact value. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
+        /// A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator with an rmatvec, whose products are float32. norm(A, 1) is the exact value of a matrix. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
         ///
         /// Its outputs: `est` (data), `v` (data), `w` (data). Optional arguments through [`Onenormest`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken). Repeated entries are summed.
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a square LinearOperator.
         /// - `est`: The estimate.
         /// - `v`: With compute_v: the vector (N,) whose image has the estimated size.
         /// - `w`: With compute_w: A v, (N,).
@@ -6890,14 +7023,102 @@ pub mod sparse {
 
         static F_LAPLACIAN_ND_EIGENVECTORS: FunctionCell = FunctionCell::new(c"sparse.linalg.laplacian_nd_eigenvectors");
 
-        /// Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
+        static F_RUGE_STUBEN_HIERARCHY: FunctionCell = FunctionCell::new(c"sparse.linalg.ruge_stuben_hierarchy");
+
+        static F_SMOOTHED_AGGREGATION_HIERARCHY: FunctionCell = FunctionCell::new(c"sparse.linalg.smoothed_aggregation_hierarchy");
+
+        static F_MULTIGRID_SOLVE: FunctionCell = FunctionCell::new(c"sparse.linalg.multigrid_solve");
+
+        static F_MULTIGRID_PRECONDITIONER: FunctionCell = FunctionCell::new(c"sparse.linalg.multigrid_preconditioner");
+
+        static F_MULTIGRID_LEVELS: FunctionCell = FunctionCell::new(c"sparse.linalg.multigrid_levels");
+
+        static F_MULTIGRID_LEVEL: FunctionCell = FunctionCell::new(c"sparse.linalg.multigrid_level");
+
+        static F_MULTIGRID_OPERATOR_COMPLEXITY: FunctionCell = FunctionCell::new(c"sparse.linalg.multigrid_operator_complexity");
+
+        static F_MULTIGRID_GRID_COMPLEXITY: FunctionCell = FunctionCell::new(c"sparse.linalg.multigrid_grid_complexity");
+
+        static F_LINEAR_OPERATOR: FunctionCell = FunctionCell::new(c"sparse.linalg.linear_operator");
+
+        static F_OPERATOR_FROM_MATRIX: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_from_matrix");
+
+        /// The identity operator of order n, what LinearOperator.identity(n) makes. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
+        ///
+        /// Its outputs: `operator` (data), `shape` (data). Optional arguments through [`OperatorIdentity`].
+        ///
+        /// - `operator`: The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix.
+        /// - `shape`: (M, N).
+        pub fn operator_identity<'a>(n: i64) -> OperatorIdentity<'a> { call_of!(OperatorIdentity, value(c"n", Value::Int(n))) }
+        call_builder! { operator_identity => OperatorIdentity<'a>, F_OPERATOR_IDENTITY [call] [call_in Session function];
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        }
+        static F_OPERATOR_IDENTITY: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_identity");
+
+        /// The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes. Example: operator_apply(operator_diagonal([2, 3])[0], [1, 1]) is [2, 3].
+        ///
+        /// Its outputs: `operator` (data), `shape` (data). Optional arguments through [`OperatorDiagonal`].
+        ///
+        /// - `d`: The diagonal, (N,).
+        /// - `operator`: The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix.
+        /// - `shape`: (M, N).
+        pub fn operator_diagonal<'a>(d: impl Into<ArrayRef<'a>>) -> OperatorDiagonal<'a> { call_of!(OperatorDiagonal, array(c"d", d.into())) }
+        call_builder! { operator_diagonal => OperatorDiagonal<'a>, F_OPERATOR_DIAGONAL [call] [call_in Session function];
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        }
+        static F_OPERATOR_DIAGONAL: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_diagonal");
+
+        static F_OPERATOR_BLOCK_DIAGONAL: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_block_diagonal");
+
+        static F_OPERATOR_KRONECKER: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_kronecker");
+
+        static F_OPERATOR_SUM: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_sum");
+
+        static F_OPERATOR_DIFFERENCE: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_difference");
+
+        static F_OPERATOR_PRODUCT: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_product");
+
+        static F_OPERATOR_SCALED: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_scaled");
+
+        static F_OPERATOR_NEGATED: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_negated");
+
+        static F_OPERATOR_POWER: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_power");
+
+        static F_OPERATOR_ADJOINT: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_adjoint");
+
+        static F_OPERATOR_APPLY: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_apply");
+
+        static F_OPERATOR_APPLY_ADJOINT: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_apply_adjoint");
+
+        /// The gradient of the sum of y * (A @ x) in args, the numbers of the operator's programs: one number for each, those of every program one after another. x is (N,) or (N, K) and y (M,) or (M, K); the columns' gradients are added. A program's part is its exact derivative, never a difference. It is what the gradient of a solve or of an eigenvalue in args is made of. Example: with a program that answers args * v, the operator diag(args), operator_args_gradient(operator, [1, 2], [3, 4]) is [3, 8].
+        ///
+        /// Its outputs: `gradient` (data). Optional arguments through [`OperatorArgsGradient`].
+        ///
+        /// - `operator`: The operator: a LinearOperator, or the uint32 array it holds.
+        /// - `x`: The vector, or the vectors in columns.
+        /// - `y`: What each product is multiplied by, in x's form.
+        /// - `args`: The numbers of the programs' further inputs in place of the ones the operator holds, one operator's after another's; None keeps those. A gradient is taken in it.
+        /// - `gradient`: One number for each of args'.
+        pub fn operator_args_gradient<'a>(operator: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> OperatorArgsGradient<'a> { call_of!(OperatorArgsGradient, array(c"operator", operator.into()), array(c"x", x.into()), array(c"y", y.into())) }
+        call_builder! { operator_args_gradient => OperatorArgsGradient<'a>, F_OPERATOR_ARGS_GRADIENT [call] [call_in Session function];
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        }
+        static F_OPERATOR_ARGS_GRADIENT: FunctionCell = FunctionCell::new(c"sparse.linalg.operator_args_gradient");
+
+        /// Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
         ///
         /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Cg`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of iterations.
         pub fn cg<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Cg<'a> { call_of!(Cg, array(c"A", a.into()), array(c"b", b.into())) }
@@ -6910,23 +7131,26 @@ pub mod sparse {
             atol: f64 = value(c"atol", Value::Float(atol));
             /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
             maxiter: Option<i64> = value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_CG: FunctionCell = FunctionCell::new(c"sparse.linalg.cg");
 
-        /// Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
+        /// Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
         ///
         /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Bicgstab`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of iterations; -10, -11: a breakdown.
         pub fn bicgstab<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Bicgstab<'a> { call_of!(Bicgstab, array(c"A", a.into()), array(c"b", b.into())) }
@@ -6939,23 +7163,26 @@ pub mod sparse {
             atol: f64 = value(c"atol", Value::Float(atol));
             /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
             maxiter: Option<i64> = value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_BICGSTAB: FunctionCell = FunctionCell::new(c"sparse.linalg.bicgstab");
 
-        /// Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+        /// Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
         ///
         /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Gmres`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, maxiter.
         pub fn gmres<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Gmres<'a> { call_of!(Gmres, array(c"A", a.into()), array(c"b", b.into())) }
@@ -6970,25 +7197,28 @@ pub mod sparse {
             restart: Option<i64> = value(c"restart", match restart { Some(v) => Value::Int(v), None => Value::None });
             /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
             maxiter: Option<i64> = value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// What SciPy's callback is given: 'x', 'pr_norm' or 'legacy'. Without a callback, which is the only form here, it changes nothing, as in SciPy (default `None`).
             callback_type: Option<&str> = value(c"callback_type", match callback_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_GMRES: FunctionCell = FunctionCell::new(c"sparse.linalg.gmres");
 
-        /// Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M (positive definite) is a matrix and preconditioner='jacobi' names one, which needs a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
+        /// Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (which is positive definite), for a matrix A with a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
         ///
         /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Minres`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, maxiter.
         pub fn minres<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Minres<'a> { call_of!(Minres, array(c"A", a.into()), array(c"b", b.into())) }
@@ -7001,7 +7231,7 @@ pub mod sparse {
             shift: f64 = value(c"shift", Value::Float(shift));
             /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
             maxiter: Option<i64> = value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// Must be False (default `False`).
             show: bool = value(c"show", Value::Bool(show));
@@ -7009,6 +7239,8 @@ pub mod sparse {
             check: bool = value(c"check", Value::Bool(check));
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
@@ -7018,9 +7250,10 @@ pub mod sparse {
         ///
         /// Its outputs: `x` (data), `istop` (data), `itn` (data), `r1norm` (data), `r2norm` (data), `anorm` (data), `acond` (data), `arnorm` (data), `xnorm` (data), `var` (data). Optional arguments through [`Lsqr`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `x`: The solution, (N,).
         /// - `istop`: Why the solve ended, 0 to 7.
         /// - `itn`: The iterations made.
@@ -7049,6 +7282,8 @@ pub mod sparse {
             calc_var: bool = value(c"calc_var", Value::Bool(calc_var));
             /// the array `x0` (F32).
             x0: impl Into<ArrayRef<'a>> = array(c"x0", x0.into());
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
@@ -7058,9 +7293,10 @@ pub mod sparse {
         ///
         /// Its outputs: `x` (data), `istop` (data), `itn` (data), `normr` (data), `normar` (data), `norma` (data), `conda` (data), `normx` (data). Optional arguments through [`Lsmr`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `x`: The solution, (N,).
         /// - `istop`: Why the solve ended, 0 to 7.
         /// - `itn`: The iterations made.
@@ -7085,19 +7321,22 @@ pub mod sparse {
             show: bool = value(c"show", Value::Bool(show));
             /// the array `x0` (F32).
             x0: impl Into<ArrayRef<'a>> = array(c"x0", x0.into());
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_LSMR: FunctionCell = FunctionCell::new(c"sparse.linalg.lsmr");
 
-        /// Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+        /// Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
         ///
         /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Bicg`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of iterations; -10, -11: a breakdown.
         pub fn bicg<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Bicg<'a> { call_of!(Bicg, array(c"A", a.into()), array(c"b", b.into())) }
@@ -7110,23 +7349,26 @@ pub mod sparse {
             atol: f64 = value(c"atol", Value::Float(atol));
             /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
             maxiter: Option<i64> = value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_BICG: FunctionCell = FunctionCell::new(c"sparse.linalg.bicg");
 
-        /// Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+        /// Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
         ///
         /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Cgs`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of iterations; -10, -11: a breakdown.
         pub fn cgs<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Cgs<'a> { call_of!(Cgs, array(c"A", a.into()), array(c"b", b.into())) }
@@ -7139,23 +7381,26 @@ pub mod sparse {
             atol: f64 = value(c"atol", Value::Float(atol));
             /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
             maxiter: Option<i64> = value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_CGS: FunctionCell = FunctionCell::new(c"sparse.linalg.cgs");
 
-        /// Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+        /// Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
         ///
         /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Tfqmr`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of half steps; -1: a breakdown.
         pub fn tfqmr<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Tfqmr<'a> { call_of!(Tfqmr, array(c"A", a.into()), array(c"b", b.into())) }
@@ -7168,25 +7413,28 @@ pub mod sparse {
             atol: f64 = value(c"atol", Value::Float(atol));
             /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
             maxiter: Option<i64> = value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// Must be False (default `False`).
             show: bool = value(c"show", Value::Bool(show));
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_TFQMR: FunctionCell = FunctionCell::new(c"sparse.linalg.tfqmr");
 
-        /// Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+        /// Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. A LinearOperator given as A, M1 or M2 needs an rmatvec. Differences from SciPy: callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
         ///
         /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Qmr`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M1`: The left preconditioner, a matrix of A's shape, sparse or dense, that M1 @ v is taken with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
+        /// - `M1`: The left preconditioner, a matrix of A's shape, sparse or dense, or a LinearOperator with an rmatvec, that M1 @ v is taken with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity.
         /// - `M2`: The right preconditioner, likewise.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of iterations; -10 to -15: a breakdown.
@@ -7200,23 +7448,26 @@ pub mod sparse {
             atol: f64 = value(c"atol", Value::Float(atol));
             /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
             maxiter: Option<i64> = value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
-            /// the array `M1` (F32).
+            /// the array `M1` (F32/U32).
             m1: impl Into<ArrayRef<'a>> = array(c"M1", m1.into());
-            /// the array `M2` (F32).
+            /// the array `M2` (F32/U32).
             m2: impl Into<ArrayRef<'a>> = array(c"M2", m2.into());
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_QMR: FunctionCell = FunctionCell::new(c"sparse.linalg.qmr");
 
-        /// Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+        /// Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
         ///
         /// Its outputs: `x` (data), `info` (data), `outer_v_next` (data), `outer_Av_next` (data). Optional arguments through [`Lgmres`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `outer_v`: The corrections of x an earlier call left, one a row, oldest first: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
         /// - `outer_Av`: The images M A v of the last rows of outer_v, one a row; those of the others are made again.
         /// - `x`: The solution, (N,).
@@ -7233,7 +7484,7 @@ pub mod sparse {
             atol: f64 = value(c"atol", Value::Float(atol));
             /// The most cycles (default `1000`).
             maxiter: i64 = value(c"maxiter", Value::Int(maxiter));
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// The steps of a cycle (default `30`).
             inner_m: i64 = value(c"inner_m", Value::Int(inner_m));
@@ -7247,19 +7498,22 @@ pub mod sparse {
             prepend_outer_v: bool = value(c"prepend_outer_v", Value::Bool(prepend_outer_v));
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_LGMRES: FunctionCell = FunctionCell::new(c"sparse.linalg.lgmres");
 
-        /// Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+        /// Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
         ///
         /// Its outputs: `x` (data), `info` (data), `U_next` (data), `C_next` (data). Optional arguments through [`Gcrotmk`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
-        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `CU`: The vectors u an earlier call left, one a row, those without an image first: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
         /// - `CU_images`: The images c = A u of the last rows of CU, one a row; those of the others are made again.
         /// - `x`: The solution, (N,).
@@ -7276,7 +7530,7 @@ pub mod sparse {
             atol: f64 = value(c"atol", Value::Float(atol));
             /// The most cycles (default `1000`).
             maxiter: i64 = value(c"maxiter", Value::Int(maxiter));
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             ///
             /// Its core name is `M`.
             m_upper: impl Into<ArrayRef<'a>> = array(c"M", m_upper.into());
@@ -7292,27 +7546,30 @@ pub mod sparse {
             truncate: &str = value(c"truncate", Value::Text(truncate.to_owned()));
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             preconditioner: Option<&str> = value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_GCROTMK: FunctionCell = FunctionCell::new(c"sparse.linalg.gcrotmk");
 
-        /// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+        /// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator and is taken to be symmetric. aslinearoperator(A) is solved as the matrix A, bit for bit. Any other operator's basis is built by the Arnoldi iteration, which takes its products alone, so its answer agrees with that of its matrix to the tolerance and not in every bit; with sigma give it OPinv, and with M alone Minv, else the problem is solved whole on the operator's matrix. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
         ///
         /// Its outputs: `w` (data), `v` (data). Optional arguments through [`Eigsh`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `M`: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver. None: the identity.
         /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
-        /// - `Minv`: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
-        /// - `OPinv`: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
+        /// - `Minv`: The inverse of M as a matrix, sparse or dense, or a LinearOperator, used in the place of M's own factor; only with M and without sigma.
+        /// - `OPinv`: The inverse of A - sigma M as a matrix, sparse or dense, or a LinearOperator, used as it is given, as SciPy uses it; only with sigma.
         /// - `w`: The eigenvalues, ascending, (k,).
         /// - `v`: The unit eigenvectors, v\[:, i\] for w\[i\], (N, k).
         pub fn eigsh<'a>(a: impl Into<ArrayRef<'a>>) -> Eigsh<'a> { call_of!(Eigsh, array(c"A", a.into())) }
         call_builder! { eigsh => Eigsh<'a>, F_EIGSH [call] [call_in Session function];
             /// How many are wanted (default `6`).
             k: i64 = value(c"k", Value::Int(k));
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M, or a small or nearly full problem is solved whole by the dense eigensolver (default `None`).
             sigma: Option<f64> = value(c"sigma", match sigma { Some(v) => Value::Float(v), None => Value::None });
@@ -7328,26 +7585,29 @@ pub mod sparse {
             tol: f64 = value(c"tol", Value::Float(tol));
             /// Return the eigenvectors too (default `True`).
             return_eigenvectors: bool = value(c"return_eigenvectors", Value::Bool(return_eigenvectors));
-            /// the array `Minv` (F32).
+            /// the array `Minv` (F32/U32).
             minv: impl Into<ArrayRef<'a>> = array(c"Minv", minv.into());
-            /// the array `OPinv` (F32).
+            /// the array `OPinv` (F32/U32).
             opinv: impl Into<ArrayRef<'a>> = array(c"OPinv", opinv.into());
             /// Which shifted eigenvalues `which` refers to with sigma: 'normal', 'buckling' or 'cayley'; the last two need a sigma other than 0 (default `'normal'`).
             mode: &str = value(c"mode", Value::Text(mode.to_owned()));
             /// Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
             rng: impl Into<Value> = value(c"rng", rng.into());
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_EIGSH: FunctionCell = FunctionCell::new(c"sparse.linalg.eigsh");
 
-        /// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+        /// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator (with sigma give an operator OPinv, and with M alone Minv, else the problem is solved whole on its matrix). Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
         ///
         /// Its outputs: `w` (data), `v` (data). Optional arguments through [`Eigs`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
-        /// - `Minv`: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
-        /// - `OPinv`: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
+        /// - `Minv`: The inverse of M as a matrix, sparse or dense, or a LinearOperator, used in the place of M's own factor; only with M and without sigma.
+        /// - `OPinv`: The inverse of A - sigma M as a matrix, sparse or dense, or a LinearOperator, used as it is given, as SciPy uses it; only with sigma.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `sigma`: Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
         /// - `M`: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver of mojolearn.linalg.eig. None: the identity.
         /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
@@ -7357,7 +7617,7 @@ pub mod sparse {
         call_builder! { eigs => Eigs<'a>, F_EIGS [call] [call_in Session function];
             /// How many are wanted (default `6`).
             k: i64 = value(c"k", Value::Int(k));
-            /// the array `M` (F32).
+            /// the array `M` (F32/U32).
             m: impl Into<ArrayRef<'a>> = array(c"M", m.into());
             /// the array `sigma` (F32/F64/C64/C128).
             sigma: impl Into<ArrayRef<'a>> = array(c"sigma", sigma.into());
@@ -7373,24 +7633,27 @@ pub mod sparse {
             tol: f64 = value(c"tol", Value::Float(tol));
             /// Return the eigenvectors too (default `True`).
             return_eigenvectors: bool = value(c"return_eigenvectors", Value::Bool(return_eigenvectors));
-            /// the array `Minv` (F32).
+            /// the array `Minv` (F32/U32).
             minv: impl Into<ArrayRef<'a>> = array(c"Minv", minv.into());
-            /// the array `OPinv` (F32).
+            /// the array `OPinv` (F32/U32).
             opinv: impl Into<ArrayRef<'a>> = array(c"OPinv", opinv.into());
             /// Which part of the shift-invert operator is used with a complex sigma: 'r', the real part, which None means too, or 'i', the imaginary part, which is refused for a real sigma, as in SciPy (default `None`).
             oppart: Option<&str> = value(c"OPpart", match oppart { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             /// Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
             rng: impl Into<Value> = value(c"rng", rng.into());
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
         static F_EIGS: FunctionCell = FunctionCell::new(c"sparse.linalg.eigs");
 
-        /// Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+        /// Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator with an rmatvec: aslinearoperator(A) is solved as the matrix A, bit for bit; any other operator's basis is built by the Arnoldi iteration in the place of the Lanczos one (solver='lobpcg': by the block iteration of lobpcg), so its answer agrees with that of its matrix to the tolerance and not in every bit. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
         ///
         /// Its outputs: `u` (data), `s` (data), `vh` (data). Optional arguments through [`Svds`].
         ///
-        /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `A`: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
+        /// - `args`: With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
         /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call. It has min(M, N) entries and starts the shorter side for solver 'arpack', and for 'lobpcg' with k = 1; with a larger k 'lobpcg' does not use it, as in SciPy. For 'propack' it has M entries and starts the left side.
         /// - `u`: The left singular vectors, (M, k).
         /// - `s`: The singular values, ascending, (k,).
@@ -7415,6 +7678,8 @@ pub mod sparse {
             solver: &str = value(c"solver", Value::Text(solver.to_owned()));
             /// Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
             rng: impl Into<Value> = value(c"rng", rng.into());
+            /// the array `args` (F32).
+            args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         }
@@ -7427,6 +7692,11 @@ pub mod sparse {
             use crate::runtime::{ArrayRef, Outputs};
 
             pub(super) static ROW_LAPLACIANND: ObjectRow = ObjectRow { name: "sparse.linalg.LaplacianNd", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"grid_shape", c"boundary_conditions", c"dtype", c"device"], holds: &[c"grid_shape", c"boundary_conditions", c"dtype", c"device"], defaults: &[] };
+            pub(super) static ROW_LINEAROPERATOR: ObjectRow = ObjectRow { name: "sparse.linalg.LinearOperator", fit: Some(&super::F_LINEAR_OPERATOR), fit_arrays: &[c"args"], fit_values: &[c"shape", c"matvec", c"rmatvec", c"matmat", c"dtype", c"rmatmat", c"device"], keeps: &[c"operator", c"shape"], numbers: &[], takes: &[c"shape", c"matvec", c"rmatvec", c"matmat", c"dtype", c"rmatmat", c"device"], holds: &[c"args", c"device"], defaults: &[] };
+            pub(super) static ROW_ASLINEAROPERATOR: ObjectRow = ObjectRow { name: "sparse.linalg.aslinearoperator", fit: Some(&super::F_OPERATOR_FROM_MATRIX), fit_arrays: &[c"A"], fit_values: &[c"device"], keeps: &[c"operator", c"shape"], numbers: &[], takes: &[c"device"], holds: &[c"device"], defaults: &[] };
+            pub(super) static ROW_MULTILEVELSOLVER: ObjectRow = ObjectRow { name: "sparse.linalg.MultilevelSolver", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"device"], holds: &[c"hierarchy", c"device"], defaults: &[] };
+            pub(super) static ROW_RUGE_STUBEN_SOLVER: ObjectRow = ObjectRow { name: "sparse.linalg.ruge_stuben_solver", fit: Some(&super::F_RUGE_STUBEN_HIERARCHY), fit_arrays: &[c"A"], fit_values: &[c"strength", c"CF", c"interpolation", c"presmoother", c"postsmoother", c"max_levels", c"max_coarse", c"theta", c"iterations", c"degree", c"smoother_omega", c"random_state", c"device"], keeps: &[c"hierarchy"], numbers: &[], takes: &[c"strength", c"CF", c"interpolation", c"presmoother", c"postsmoother", c"max_levels", c"max_coarse", c"theta", c"iterations", c"degree", c"smoother_omega", c"random_state", c"device"], holds: &[c"device"], defaults: &[] };
+            pub(super) static ROW_SMOOTHED_AGGREGATION_SOLVER: ObjectRow = ObjectRow { name: "sparse.linalg.smoothed_aggregation_solver", fit: Some(&super::F_SMOOTHED_AGGREGATION_HIERARCHY), fit_arrays: &[c"A", c"B"], fit_values: &[c"symmetry", c"strength", c"aggregate", c"smooth", c"presmoother", c"postsmoother", c"max_levels", c"max_coarse", c"theta", c"omega", c"block_size", c"iterations", c"degree", c"smoother_omega", c"random_state", c"device"], keeps: &[c"hierarchy"], numbers: &[], takes: &[c"symmetry", c"strength", c"aggregate", c"smooth", c"presmoother", c"postsmoother", c"max_levels", c"max_coarse", c"theta", c"omega", c"block_size", c"iterations", c"degree", c"smoother_omega", c"random_state", c"device"], holds: &[c"device"], defaults: &[] };
 
             /// The Laplacian of a rectangular grid, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=): its product with a vector or a block of them (a call, matvec, matmat or dot), the matrix itself in dtype, dense or sparse, and its eigenvalues and eigenvectors from their formulas.
             ///
@@ -7490,9 +7760,463 @@ pub mod sparse {
             static M_LAPLACIANND_EIGENVALUES: ObjectMethod = ObjectMethod { name: "eigenvalues", cell: &super::F_LAPLACIAN_ND_EIGENVALUES, arrays: &[], values: &[c"grid_shape", c"boundary_conditions", c"m", c"device"], own: &[OwnValue { name: c"m", target: c"m", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
             static M_LAPLACIANND_EIGENVECTORS: ObjectMethod = ObjectMethod { name: "eigenvectors", cell: &super::F_LAPLACIAN_ND_EIGENVECTORS, arrays: &[], values: &[c"grid_shape", c"boundary_conditions", c"m", c"device"], own: &[OwnValue { name: c"m", target: c"m", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
+            /// A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0).
+            ///
+            /// Its core name is `sparse.linalg.LinearOperator`.
+            #[derive(Clone, Debug)]
+            pub struct LinearOperator<'a>(HeldFit<'a>);
+            held_object!(LinearOperator);
+            impl<'a> LinearOperator<'a> {
+                /// Its construction: the arrays here, `shape`, `matvec`, `rmatvec`, `matmat`, `dtype`, `rmatmat`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+                pub fn builder(args: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, LinearOperator<'a>> {
+                    let mut builder = ObjectBuilder::new(&ROW_LINEAROPERATOR);
+                    if let Some(array) = args { builder = builder.lend(c"args", array); }
+                    builder
+                }
+
+                /// The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds: run it with `.call()`.
+                pub fn matvec(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_LINEAROPERATOR_MATVEC, &self.0).lend(c"x", x.into())
+                }
+
+                /// The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). With what the object holds: run it with `.call()`.
+                pub fn rmatvec(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_LINEAROPERATOR_RMATVEC, &self.0).lend(c"x", x.into())
+                }
+
+                /// The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds: run it with `.call()`.
+                pub fn matmat(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_LINEAROPERATOR_MATMAT, &self.0).lend(c"x", x.into())
+                }
+
+                /// The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). With what the object holds: run it with `.call()`.
+                pub fn rmatmat(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_LINEAROPERATOR_RMATMAT, &self.0).lend(c"x", x.into())
+                }
+
+                /// The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds: run it with `.call()`.
+                pub fn at(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_LINEAROPERATOR_AT, &self.0).lend(c"x", x.into())
+                }
+
+                /// The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. With what the object holds: run it with `.call()`.
+                pub fn dot(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_LINEAROPERATOR_DOT, &self.0).lend(c"x", x.into())
+                }
+
+                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn adjoint(&self) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_ADJOINT, &self.0)
+                }
+
+                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn transpose(&self) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_TRANSPOSE, &self.0)
+                }
+
+                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn h(&self) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_H, &self.0)
+                }
+
+                /// The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn t(&self) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_T, &self.0)
+                }
+
+                /// The sum of two operators of one shape, A + B. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn add(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_ADD, &self.0).lend(c"other", other.into())
+                }
+
+                /// The difference of two operators of one shape, A - B: A plus -1 times B. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn subtract(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_SUBTRACT, &self.0).lend(c"other", other.into())
+                }
+
+                /// The product of two operators, A @ B, which applies B first. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn multiply(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_MULTIPLY, &self.0).lend(c"other", other.into())
+                }
+
+                /// An operator times a number, alpha * A. With what the object holds, its own `alpha` by name; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn scaled(&self) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_SCALED, &self.0)
+                }
+
+                /// The negative of an operator, -A: -1 times A. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn negated(&self) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_NEGATED, &self.0)
+                }
+
+                /// A square operator applied p times, A ** p; p = 0 is the identity. With what the object holds, its own `p` by name; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn power(&self) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_POWER, &self.0)
+                }
+
+                /// The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn block_diagonal(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_BLOCK_DIAGONAL, &self.0).lend(c"other", other.into())
+                }
+
+                /// The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. With what the object holds; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn kronecker(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_LINEAROPERATOR_KRONECKER, &self.0).lend(c"other", other.into())
+                }
+            }
+            static M_LINEAROPERATOR_MATVEC: ObjectMethod = ObjectMethod { name: "matvec", cell: &super::F_OPERATOR_APPLY, arrays: &[c"operator", c"x", c"args"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_RMATVEC: ObjectMethod = ObjectMethod { name: "rmatvec", cell: &super::F_OPERATOR_APPLY_ADJOINT, arrays: &[c"operator", c"x", c"args"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_MATMAT: ObjectMethod = ObjectMethod { name: "matmat", cell: &super::F_OPERATOR_APPLY, arrays: &[c"operator", c"x", c"args"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_RMATMAT: ObjectMethod = ObjectMethod { name: "rmatmat", cell: &super::F_OPERATOR_APPLY_ADJOINT, arrays: &[c"operator", c"x", c"args"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_OPERATOR_APPLY, arrays: &[c"operator", c"x", c"args"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_DOT: ObjectMethod = ObjectMethod { name: "dot", cell: &super::F_OPERATOR_APPLY, arrays: &[c"operator", c"x", c"args"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_ADJOINT: ObjectMethod = ObjectMethod { name: "adjoint", cell: &super::F_OPERATOR_ADJOINT, arrays: &[c"operator"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_TRANSPOSE: ObjectMethod = ObjectMethod { name: "transpose", cell: &super::F_OPERATOR_ADJOINT, arrays: &[c"operator"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_H: ObjectMethod = ObjectMethod { name: "h", cell: &super::F_OPERATOR_ADJOINT, arrays: &[c"operator"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_T: ObjectMethod = ObjectMethod { name: "t", cell: &super::F_OPERATOR_ADJOINT, arrays: &[c"operator"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_ADD: ObjectMethod = ObjectMethod { name: "add", cell: &super::F_OPERATOR_SUM, arrays: &[c"operator", c"other"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_SUBTRACT: ObjectMethod = ObjectMethod { name: "subtract", cell: &super::F_OPERATOR_DIFFERENCE, arrays: &[c"operator", c"other"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_MULTIPLY: ObjectMethod = ObjectMethod { name: "multiply", cell: &super::F_OPERATOR_PRODUCT, arrays: &[c"operator", c"other"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_SCALED: ObjectMethod = ObjectMethod { name: "scaled", cell: &super::F_OPERATOR_SCALED, arrays: &[c"operator"], values: &[c"alpha", c"device"], own: &[OwnValue { name: c"alpha", target: c"alpha", falls: false }], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_NEGATED: ObjectMethod = ObjectMethod { name: "negated", cell: &super::F_OPERATOR_NEGATED, arrays: &[c"operator"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_POWER: ObjectMethod = ObjectMethod { name: "power", cell: &super::F_OPERATOR_POWER, arrays: &[c"operator"], values: &[c"p", c"device"], own: &[OwnValue { name: c"p", target: c"p", falls: false }], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_BLOCK_DIAGONAL: ObjectMethod = ObjectMethod { name: "block_diagonal", cell: &super::F_OPERATOR_BLOCK_DIAGONAL, arrays: &[c"operator", c"other"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_LINEAROPERATOR_KRONECKER: ObjectMethod = ObjectMethod { name: "kronecker", cell: &super::F_OPERATOR_KRONECKER, arrays: &[c"operator", c"other"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+
+            impl<'a> From<&'a LinearOperator<'_>> for ArrayRef<'a> {
+                fn from(object: &'a LinearOperator<'_>) -> Self {
+                    object.0.given(c"operator")
+                }
+            }
+
+            impl<'a> std::ops::Mul<&'a LinearOperator<'a>> for &'a LinearOperator<'a> {
+                type Output = crate::runtime::Result<LinearOperator<'a>>;
+                fn mul(self, other: &'a LinearOperator<'a>) -> Self::Output {
+                    MethodCall::new(&M_LINEAROPERATOR_MULTIPLY, &self.0).lend_held(&other.0, &[(c"operator", c"other")]).call()
+                }
+            }
+
+            impl<'a> std::ops::Mul<ArrayRef<'a>> for &'a LinearOperator<'a> {
+                type Output = crate::runtime::Result<LinearOperator<'a>>;
+                fn mul(self, k: ArrayRef<'a>) -> Self::Output {
+                    MethodCall::new(&M_LINEAROPERATOR_SCALED, &self.0).lend(c"alpha", k).call()
+                }
+            }
+
+            impl<'a> std::ops::Mul<&'a LinearOperator<'a>> for ArrayRef<'a> {
+                type Output = crate::runtime::Result<LinearOperator<'a>>;
+                fn mul(self, other: &'a LinearOperator<'a>) -> Self::Output {
+                    MethodCall::new(&M_LINEAROPERATOR_SCALED, &other.0).lend(c"alpha", self).call()
+                }
+            }
+
+            impl<'a> std::ops::Add<&'a LinearOperator<'a>> for &'a LinearOperator<'a> {
+                type Output = crate::runtime::Result<LinearOperator<'a>>;
+                fn add(self, other: &'a LinearOperator<'a>) -> Self::Output {
+                    MethodCall::new(&M_LINEAROPERATOR_ADD, &self.0).lend_held(&other.0, &[(c"operator", c"other")]).call()
+                }
+            }
+
+            impl<'a> std::ops::Sub<&'a LinearOperator<'a>> for &'a LinearOperator<'a> {
+                type Output = crate::runtime::Result<LinearOperator<'a>>;
+                fn sub(self, other: &'a LinearOperator<'a>) -> Self::Output {
+                    MethodCall::new(&M_LINEAROPERATOR_SUBTRACT, &self.0).lend_held(&other.0, &[(c"operator", c"other")]).call()
+                }
+            }
+
+            impl<'a> std::ops::Neg for &'a LinearOperator<'a> {
+                type Output = crate::runtime::Result<LinearOperator<'a>>;
+                fn neg(self) -> Self::Output {
+                    MethodCall::new(&M_LINEAROPERATOR_NEGATED, &self.0).call()
+                }
+            }
+
+            /// A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product.
+            ///
+            /// Its core name is `sparse.linalg.aslinearoperator`.
+            #[derive(Clone, Copy, Debug)]
+            pub struct Aslinearoperator;
+
+            impl Aslinearoperator {
+                /// Its construction: the arrays here, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+                pub fn builder<'a>(a: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, LinearOperator<'a>> {
+                    let mut builder = ObjectBuilder::new(&ROW_ASLINEAROPERATOR);
+                    builder = builder.lend(c"A", a.into());
+                    builder
+                }
+            }
+
+            /// An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner()).
+            ///
+            /// Its core name is `sparse.linalg.MultilevelSolver`.
+            #[derive(Clone, Debug)]
+            pub struct MultilevelSolver<'a>(HeldFit<'a>);
+            held_object!(MultilevelSolver);
+            impl<'a> MultilevelSolver<'a> {
+                /// Its construction: the arrays here, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+                pub fn builder(hierarchy: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, MultilevelSolver<'a>> {
+                    let mut builder = ObjectBuilder::new(&ROW_MULTILEVELSOLVER);
+                    builder = builder.lend(c"hierarchy", hierarchy.into());
+                    builder
+                }
+
+                /// Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. With what the object holds, its own `tol`, `maxiter`, `cycle`, `accel` by name: run it with `.call()`.
+                pub fn solve(&self, b: impl Into<ArrayRef<'a>>, x0: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_MULTILEVELSOLVER_SOLVE, &self.0).lend(c"b", b.into()).lend(c"x0", x0.into())
+                }
+
+                /// One cycle of a hierarchy as a linear operator, what MultilevelSolver.aspreconditioner(cycle) answers: an approximate inverse of the matrix that every solver of sparse.linalg takes as M, run on the device inside the solve. It is symmetric for a symmetric matrix, the same presmoother and postsmoother and cycle 'V' or 'W'; cg and minres, which need that, refuse another one. With what the object holds, its own `cycle` by name; it answers another [`LinearOperator`]: run it with `.call()`.
+                pub fn aspreconditioner(&self) -> MethodCall<'a, LinearOperator<'a>> {
+                    MethodCall::new(&M_MULTILEVELSOLVER_ASPRECONDITIONER, &self.0)
+                }
+
+                /// The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. With what the object holds: run it with `.call()`.
+                pub fn levels(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_MULTILEVELSOLVER_LEVELS, &self.0)
+                }
+
+                /// The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have. With what the object holds, its own `level` by name: run it with `.call()`.
+                pub fn level(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_MULTILEVELSOLVER_LEVEL, &self.0)
+                }
+
+                /// The stored entries of all levels' matrices as a multiple of the finest one's, which measures the memory of a hierarchy and the work of a V cycle. With what the object holds: run it with `.call()`.
+                pub fn operator_complexity(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_MULTILEVELSOLVER_OPERATOR_COMPLEXITY, &self.0)
+                }
+
+                /// The unknowns of all levels as a multiple of the finest one's. With what the object holds: run it with `.call()`.
+                pub fn grid_complexity(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_MULTILEVELSOLVER_GRID_COMPLEXITY, &self.0)
+                }
+            }
+            static M_MULTILEVELSOLVER_SOLVE: ObjectMethod = ObjectMethod { name: "solve", cell: &super::F_MULTIGRID_SOLVE, arrays: &[c"hierarchy", c"b", c"x0"], values: &[c"tol", c"maxiter", c"cycle", c"accel", c"device"], own: &[OwnValue { name: c"tol", target: c"tol", falls: false }, OwnValue { name: c"maxiter", target: c"maxiter", falls: false }, OwnValue { name: c"cycle", target: c"cycle", falls: false }, OwnValue { name: c"accel", target: c"accel", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_MULTILEVELSOLVER_ASPRECONDITIONER: ObjectMethod = ObjectMethod { name: "aspreconditioner", cell: &super::F_MULTIGRID_PRECONDITIONER, arrays: &[c"hierarchy"], values: &[c"cycle", c"device"], own: &[OwnValue { name: c"cycle", target: c"cycle", falls: false }], answers: true, sets: &[], keeps: &[c"operator", c"shape"], numbers: &[], replaces: &[], drops: &[] };
+            static M_MULTILEVELSOLVER_LEVELS: ObjectMethod = ObjectMethod { name: "levels", cell: &super::F_MULTIGRID_LEVELS, arrays: &[c"hierarchy"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_MULTILEVELSOLVER_LEVEL: ObjectMethod = ObjectMethod { name: "level", cell: &super::F_MULTIGRID_LEVEL, arrays: &[c"hierarchy"], values: &[c"level", c"device"], own: &[OwnValue { name: c"level", target: c"level", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_MULTILEVELSOLVER_OPERATOR_COMPLEXITY: ObjectMethod = ObjectMethod { name: "operator_complexity", cell: &super::F_MULTIGRID_OPERATOR_COMPLEXITY, arrays: &[c"hierarchy"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+            static M_MULTILEVELSOLVER_GRID_COMPLEXITY: ObjectMethod = ObjectMethod { name: "grid_complexity", cell: &super::F_MULTIGRID_GRID_COMPLEXITY, arrays: &[c"hierarchy"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+
+            impl<'a> From<&'a MultilevelSolver<'_>> for ArrayRef<'a> {
+                fn from(object: &'a MultilevelSolver<'_>) -> Self {
+                    object.0.given(c"hierarchy")
+                }
+            }
+
+            /// The classical algebraic multigrid hierarchy of a sparse matrix (PyAMG's ruge_stuben_solver(A)) as a MultilevelSolver. The coarse unknowns are chosen by PMIS, many at once, and the same on every device; the smoothers are the ones that sweep all unknowns at once. Example: ruge_stuben_solver(A).solve(b).
+            ///
+            /// Its core name is `sparse.linalg.ruge_stuben_solver`.
+            #[derive(Clone, Copy, Debug)]
+            pub struct RugeStubenSolver;
+
+            impl RugeStubenSolver {
+                /// Its construction: the arrays here, `strength`, `CF`, `interpolation`, `presmoother`, `postsmoother`, `max_levels`, `max_coarse`, `theta`, `iterations`, `degree`, `smoother_omega`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+                pub fn builder<'a>(a: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, MultilevelSolver<'a>> {
+                    let mut builder = ObjectBuilder::new(&ROW_RUGE_STUBEN_SOLVER);
+                    builder = builder.lend(c"A", a.into());
+                    builder
+                }
+            }
+
+            /// The smoothed aggregation multigrid hierarchy of a sparse matrix (PyAMG's smoothed_aggregation_solver(A, B)) as a MultilevelSolver. B is the near-nullspace, None for a vector of ones. Example: smoothed_aggregation_solver(A).solve(b, accel='cg').
+            ///
+            /// Its core name is `sparse.linalg.smoothed_aggregation_solver`.
+            #[derive(Clone, Copy, Debug)]
+            pub struct SmoothedAggregationSolver;
+
+            impl SmoothedAggregationSolver {
+                /// Its construction: the arrays here, `symmetry`, `strength`, `aggregate`, `smooth`, `presmoother`, `postsmoother`, `max_levels`, `max_coarse`, `theta`, `omega`, `block_size`, `iterations`, `degree`, `smoother_omega`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+                pub fn builder<'a>(a: impl Into<ArrayRef<'a>>, b: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, MultilevelSolver<'a>> {
+                    let mut builder = ObjectBuilder::new(&ROW_SMOOTHED_AGGREGATION_SOLVER);
+                    builder = builder.lend(c"A", a.into());
+                    if let Some(array) = b { builder = builder.lend(c"B", array); }
+                    builder
+                }
+            }
+
         }
 
     }
+
+}
+
+/// The public module `dae`.
+pub mod dae {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp). dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+    ///
+    /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data), `ts` (data), `interpolants` (data). Optional arguments through [`SolveDae`].
+    ///
+    /// - `t_span`: The interval (t0, tf); tf may be the smaller.
+    /// - `y0`: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+    /// - `yp0`: A guess of dy/dt at t0, of y0's shape; None is 0.
+    /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
+    /// - `args`: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
+    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+    /// - `t`: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step. A batch without t_eval: a list with each state's times.
+    /// - `y`: The states at t, (n, m), or (B, n, m) for a batch. A batch without t_eval: a list with each state's (n, m) array.
+    /// - `t_events`: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a state's own.
+    /// - `y_events`: With events: a list with the states at the times of t_events, (k, n) or (B, k, n).
+    /// - `nfev`: Evaluations of the equations during the integration, a number or (B,); those of the consistent start are not counted.
+    /// - `njev`: Evaluations of their two Jacobians.
+    /// - `nlu`: LU factorizations ('Radau' two each time).
+    /// - `status`: 0: the end of t_span was reached; 1: a terminal event ended the integration; -1: a step failed.
+    /// - `message`: What status means, in words: one text, or a list of B.
+    /// - `success`: True when status is not -1.
+    /// - `ts`: With dense_output: t0 and the end of every step of the solver, (s + 1,).
+    /// - `interpolants`: With dense_output: the interpolant of every step, a row each, for integrate.OdeSolution.
+    pub fn solve_dae<'a>(t_span: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>) -> SolveDae<'a> { call_of!(SolveDae, array(c"t_span", t_span.into()), array(c"y0", y0.into())) }
+    call_builder! { solve_dae => SolveDae<'a>, F_SOLVE_DAE [call] [call_in Session function];
+        /// The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (default `None`).
+        fun: impl Into<Value> = value(c"fun", fun.into());
+        /// the array `yp0` (F32).
+        yp0: impl Into<ArrayRef<'a>> = array(c"yp0", yp0.into());
+        /// 'Radau', the implicit Runge-Kutta method Radau IIA of order 5, or 'BDF', the backward differentiation formulas of variable order 1 to 5 (default `'Radau'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// the array `t_eval` (F64).
+        t_eval: impl Into<ArrayRef<'a>> = array(c"t_eval", t_eval.into());
+        /// Also answer ts, the times of the solver's own steps, and interpolants, its interpolant of each, for one initial state: integrate.OdeSolution(ts, interpolants) is then the solution as a function of the time (default `False`).
+        dense_output: bool = value(c"dense_output", Value::Bool(dense_output));
+        /// The events: a UserObjective whose program takes t, y and args' numbers and answers one value an event (default `None`).
+        events: impl Into<Value> = value(c"events", events.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp) (default `None`).
+        mass: impl Into<Value> = value(c"mass", mass.into());
+        /// The first step's size, positive and at most the length of t_span; None lets the solver choose (default `None`).
+        first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
+        /// The longest step taken, positive; infinite by default (default `inf`).
+        max_step: f64 = value(c"max_step", Value::Float(max_step));
+        /// The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y| (default `0.001`).
+        rtol: impl Into<Value> = value(c"rtol", rtol.into());
+        /// The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold (default `1e-06`).
+        atol: impl Into<Value> = value(c"atol", atol.into());
+        /// the array `terminal` (F64).
+        terminal: impl Into<ArrayRef<'a>> = array(c"terminal", terminal.into());
+        /// the array `direction` (F64).
+        direction: impl Into<ArrayRef<'a>> = array(c"direction", direction.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOLVE_DAE: FunctionCell = FunctionCell::formed(c"dae.solve_dae", &[OutputForm { name: "t", nested: true, ..OutputForm::BASE }, OutputForm { name: "y", nested: true, ..OutputForm::BASE }, OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }]);
+
+    /// The gradient of a number in y0, yp0 and args, given its gradient in the y of solve_dae: the vector-Jacobian product of the solve, float32. The arguments are solve_dae's without its events and dense output, and grad_y, of the shape of its y: (n, len(t_eval)), or (B, n, len(t_eval)) for a batch; without t_eval a column for the start and one for each of the solver's steps. The solve is made again with its steps kept, then every step is taken backward by the exact derivative of its formula (the discrete adjoint), its length and order held: one linear solve a step with the transposed matrix of the step's own equations, 'BDF' through its table of backward differences, 'Radau' through its three stages at once. The consistent start is differentiated by the implicit function theorem: a component of y0 that the equations determine has the gradient 0, and what it does to the others is in theirs. Returns (grad_y0, grad_yp0, grad_args): the first two have y0's shape, and grad_args, absent without args, is (len(args),) or a row a state, whose sum is the gradient of the args all states share. Accurate to the tolerance the steps' equations were solved to. The memory is 4 (n + 5) + 4 n bytes a step and state for 'BDF' and 4 (5 n + 5) for 'Radau', in blocks of 512 steps. Where the mass matrix depends on y, or fun on yp nonlinearly, the change of the algebraic directions with the start is in the gradient. Example: for y1' = k y1, 0 = y1 - y2 the solution is y2(1) = y1(0) exp(k), and grad_y = [[0], [1]] at t_eval = [1] gives grad_y0 near (exp(k), 0) and grad_args near y1(0) exp(k), each the derivative of the number the solve answered. A state whose integration stopped early has NaN, with a warning. The times have no gradient here.
+    ///
+    /// Its outputs: `grad_y0` (data), `grad_yp0` (data), `grad_args` (data). Optional arguments through [`SolveDaeVjp`].
+    ///
+    /// - `t_span`: The interval (t0, tf); tf may be the smaller.
+    /// - `y0`: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+    /// - `grad_y`: The gradient in y, of its shape.
+    /// - `yp0`: A guess of dy/dt at t0, of y0's shape; None is 0.
+    /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
+    /// - `args`: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+    /// - `grad_y0`: The gradient in y0, of its shape.
+    /// - `grad_yp0`: The gradient in the guess yp0, of y0's shape: 0 for a slope that the equations determine.
+    /// - `grad_args`: With args: each state's gradient in them, (count,) or (B, count).
+    pub fn solve_dae_vjp<'a>(t_span: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>, grad_y: impl Into<ArrayRef<'a>>) -> SolveDaeVjp<'a> { call_of!(SolveDaeVjp, array(c"t_span", t_span.into()), array(c"y0", y0.into()), array(c"grad_y", grad_y.into())) }
+    call_builder! { solve_dae_vjp => SolveDaeVjp<'a>, F_SOLVE_DAE_VJP [call] [call_in Session function];
+        /// The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (default `None`).
+        fun: impl Into<Value> = value(c"fun", fun.into());
+        /// the array `yp0` (F32).
+        yp0: impl Into<ArrayRef<'a>> = array(c"yp0", yp0.into());
+        /// 'Radau', the implicit Runge-Kutta method Radau IIA of order 5, or 'BDF', the backward differentiation formulas of variable order 1 to 5 (default `'Radau'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// the array `t_eval` (F64).
+        t_eval: impl Into<ArrayRef<'a>> = array(c"t_eval", t_eval.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp) (default `None`).
+        mass: impl Into<Value> = value(c"mass", mass.into());
+        /// The first step's size, positive and at most the length of t_span; None lets the solver choose (default `None`).
+        first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
+        /// The longest step taken, positive; infinite by default (default `inf`).
+        max_step: f64 = value(c"max_step", Value::Float(max_step));
+        /// The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y| (default `0.001`).
+        rtol: impl Into<Value> = value(c"rtol", rtol.into());
+        /// The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold (default `1e-06`).
+        atol: impl Into<Value> = value(c"atol", atol.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOLVE_DAE_VJP: FunctionCell = FunctionCell::new(c"dae.solve_dae_vjp");
+
+    /// The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, float32: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to float32's rounding. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
+    ///
+    /// Its outputs: `y` (data), `yp` (data). Optional arguments through [`ConsistentInitialConditions`].
+    ///
+    /// - `y0`: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+    /// - `yp0`: A guess of dy/dt at t0, of y0's shape; None is 0.
+    /// - `args`: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+    /// - `y`: The consistent state, of y0's shape.
+    /// - `yp`: Its slope dy/dt, of the same shape.
+    pub fn consistent_initial_conditions<'a>(y0: impl Into<ArrayRef<'a>>) -> ConsistentInitialConditions<'a> { call_of!(ConsistentInitialConditions, array(c"y0", y0.into())) }
+    call_builder! { consistent_initial_conditions => ConsistentInitialConditions<'a>, F_CONSISTENT_INITIAL_CONDITIONS [call] [call_in Session function];
+        /// The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (default `None`).
+        fun: impl Into<Value> = value(c"fun", fun.into());
+        /// the array `yp0` (F32).
+        yp0: impl Into<ArrayRef<'a>> = array(c"yp0", yp0.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The time of the start (default `0.0`).
+        t0: f64 = value(c"t0", Value::Float(t0));
+        /// The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp) (default `None`).
+        mass: impl Into<Value> = value(c"mass", mass.into());
+        /// The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y| (default `0.001`).
+        rtol: impl Into<Value> = value(c"rtol", rtol.into());
+        /// The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold (default `1e-06`).
+        atol: impl Into<Value> = value(c"atol", atol.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CONSISTENT_INITIAL_CONDITIONS: FunctionCell = FunctionCell::new(c"dae.consistent_initial_conditions");
+
+    /// The gradient of a number in y0, yp0 and args, given its gradient (grad_y, grad_yp) in the pair that consistent_initial_conditions answers, float32, by the implicit function theorem: a linear solve with the transposed Jacobian of the correction and, where the mass matrix or dF/dyp is not constant, the derivative of the directions it leaves out. Returns (grad_y0, grad_yp0, grad_args), of y0's shape, y0's shape and (len(args),), or a row a state of a batch; grad_args is absent without args. Example: for y1' = k y1, 0 = y1 - y2 the pair is (y1, y1), (k y1, 0), so grad_y = (0, 1) and grad_yp = (0, 0) give grad_y0 = (1, 0), and grad_y = (0, 0) with grad_yp = (1, 0) gives grad_y0 = (k, 0) and grad_args = y1.
+    ///
+    /// Its outputs: `grad_y0` (data), `grad_yp0` (data), `grad_args` (data). Optional arguments through [`ConsistentInitialConditionsVjp`].
+    ///
+    /// - `y0`: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
+    /// - `grad_y`: The gradient in y, of its shape.
+    /// - `grad_yp`: The gradient in the consistent slope yp0, of its shape.
+    /// - `yp0`: A guess of dy/dt at t0, of y0's shape; None is 0.
+    /// - `args`: Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
+    /// - `grad_y0`: The gradient in y0, of its shape.
+    /// - `grad_yp0`: The gradient in the guess yp0, of y0's shape.
+    /// - `grad_args`: With args: each state's gradient in them, (count,) or (B, count).
+    pub fn consistent_initial_conditions_vjp<'a>(y0: impl Into<ArrayRef<'a>>, grad_y: impl Into<ArrayRef<'a>>, grad_yp: impl Into<ArrayRef<'a>>) -> ConsistentInitialConditionsVjp<'a> { call_of!(ConsistentInitialConditionsVjp, array(c"y0", y0.into()), array(c"grad_y", grad_y.into()), array(c"grad_yp", grad_yp.into())) }
+    call_builder! { consistent_initial_conditions_vjp => ConsistentInitialConditionsVjp<'a>, F_CONSISTENT_INITIAL_CONDITIONS_VJP [call] [call_in Session function];
+        /// The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (default `None`).
+        fun: impl Into<Value> = value(c"fun", fun.into());
+        /// the array `yp0` (F32).
+        yp0: impl Into<ArrayRef<'a>> = array(c"yp0", yp0.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// The time of the start (default `0.0`).
+        t0: f64 = value(c"t0", Value::Float(t0));
+        /// The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp) (default `None`).
+        mass: impl Into<Value> = value(c"mass", mass.into());
+        /// The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y| (default `0.001`).
+        rtol: impl Into<Value> = value(c"rtol", rtol.into());
+        /// The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold (default `1e-06`).
+        atol: impl Into<Value> = value(c"atol", atol.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CONSISTENT_INITIAL_CONDITIONS_VJP: FunctionCell = FunctionCell::new(c"dae.consistent_initial_conditions_vjp");
 
 }
 
@@ -8066,6 +8790,129 @@ pub mod datasets {
         multilabel: bool = value(c"multilabel", Value::Bool(multilabel));
     }
     static F_DUMP_SVMLIGHT_FILE: FunctionCell = FunctionCell::new(c"datasets.dump_svmlight_file");
+
+}
+
+/// The public module `dde`.
+pub mod dde {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken; to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
+    ///
+    /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`SolveDde`].
+    ///
+    /// - `t_span`: The interval (t0, tf), tf after t0.
+    /// - `y0`: The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
+    /// - `t_eval`: The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others.
+    /// - `args`: Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
+    /// - `history_args`: Numbers for the inputs of history after t, in their order: (count,), or a row for each of a batch, (B, count).
+    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
+    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+    /// - `t`: The times, (m,): those of t_eval the solve reached (all of them for a batch), or t0 and the end of every step. A batch without t_eval: a list with each trajectory's times.
+    /// - `y`: The states at t, (n, m), or (B, n, m) for a batch, NaN at the times of t_eval one of its trajectories did not reach. A batch without t_eval: a list with each trajectory's (n, m) array.
+    /// - `t_events`: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN past a trajectory's own.
+    /// - `y_events`: With events: a list with the states at the times of t_events, (k, n) or (B, k, n).
+    /// - `nfev`: Evaluations of f, a number or (B,).
+    /// - `status`: 0: the end of t_span was reached; 1: a terminal event ended the integration; -1: a step failed.
+    /// - `message`: What status means, in words: one text, or a list of B.
+    /// - `success`: True when status is not -1.
+    pub fn solve_dde<'a>(t_span: impl Into<ArrayRef<'a>>) -> SolveDde<'a> { call_of!(SolveDde, array(c"t_span", t_span.into())) }
+    call_builder! { solve_dde => SolveDde<'a>, F_SOLVE_DDE [call] [call_in Session function];
+        /// The right-hand side: a UserObjective whose program takes t (one value), y (n values), the state at t less each delay (n values each, in the order of delays; one input each or one input of all of them) and args' numbers, and answers dy/dt, n values (default `None`).
+        f: impl Into<Value> = value(c"f", f.into());
+        /// The solution up to t0: a UserObjective whose program takes t (one value) and history_args' numbers and answers the state, n values. It is asked at times of at most t0 (default `None`).
+        history: impl Into<Value> = value(c"history", history.into());
+        /// The delays: a positive number, an array with one for each, or, for delays that depend on the time or on the state, a UserObjective whose program takes t, y and args' numbers and answers them. A program's delays must stay positive (default `None`).
+        delays: impl Into<Value> = value(c"delays", delays.into());
+        /// the array `y0` (F32).
+        y0: impl Into<ArrayRef<'a>> = array(c"y0", y0.into());
+        /// The explicit Runge-Kutta pair, as in integrate.solve_ivp: 'RK45', 'RK23' or 'DOP853' (default `'RK45'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// the array `t_eval` (F64).
+        t_eval: impl Into<ArrayRef<'a>> = array(c"t_eval", t_eval.into());
+        /// The events: a UserObjective whose program takes what f's takes and answers one value an event (default `None`).
+        events: impl Into<Value> = value(c"events", events.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// the array `history_args` (F32).
+        history_args: impl Into<ArrayRef<'a>> = array(c"history_args", history_args.into());
+        /// The first step's size, positive and at most the length of t_span; None lets the solver choose (default `None`).
+        first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
+        /// The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case (default `inf`).
+        max_step: f64 = value(c"max_step", Value::Float(max_step));
+        /// The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5 (default `0.001`).
+        rtol: impl Into<Value> = value(c"rtol", rtol.into());
+        /// The absolute tolerance, one number or one a component, not negative (default `1e-06`).
+        atol: impl Into<Value> = value(c"atol", atol.into());
+        /// the array `terminal` (F64).
+        terminal: impl Into<ArrayRef<'a>> = array(c"terminal", terminal.into());
+        /// the array `direction` (F64).
+        direction: impl Into<ArrayRef<'a>> = array(c"direction", direction.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOLVE_DDE: FunctionCell = FunctionCell::formed(c"dde.solve_dde", &[OutputForm { name: "t", nested: true, ..OutputForm::BASE }, OutputForm { name: "y", nested: true, ..OutputForm::BASE }, OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }]);
+
+    /// The gradient of a number in y0, args and history_args, given its gradient in the y that solve_dde answers at t_eval: the vector-Jacobian product of the solve, float32. The arguments are solve_dde's, t_eval required, with grad_y, of the shape of y. The solve is made again with every step kept, then the steps are taken backward by their exact derivative (the discrete adjoint): the gradient in a delayed state goes to the earlier step it was read from, or through the history's program to history_args, and where a program gives the delays the derivative of their times is included. The steps' ends are held as they were taken; where y0 makes the state jump at t0 and a program gives the delays, the time the jump arrives at moves with y and args, and its derivative is included too. Returns (grad_y0, grad_args, grad_history_args), each with a row a trajectory of a batch: grad_y0 is the gradient in the state at t0 (without y0 that state is the history's, and grad_history_args holds its part); the other two are absent without args and history_args. What args or history_args shared by a batch get is the sum of the rows. Of a solve that ended early grad_y has the columns y has; in a batch the columns a trajectory did not reach are not read. A trajectory that failed has the gradient of the times it reached. The memory is twice that of every step of the solve. Example: with y'(t) = -y(t - 1) from y = 1 up to 0 over (0, 1), t_eval [1] and grad_y [[1]], the gradient in y0 = 1 is 1.
+    ///
+    /// Its outputs: `grad_y0` (data), `grad_args` (data), `grad_history_args` (data). Optional arguments through [`SolveDdeVjp`].
+    ///
+    /// - `t_span`: The interval (t0, tf), tf after t0.
+    /// - `t_eval`: The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others.
+    /// - `grad_y`: The gradient in solve_dde's y, (n, len(t_eval)), or (B, n, len(t_eval)) for a batch.
+    /// - `y0`: The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
+    /// - `args`: Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
+    /// - `history_args`: Numbers for the inputs of history after t, in their order: (count,), or a row for each of a batch, (B, count).
+    /// - `terminal`: Whether an event ends the integration: False, True, or the number of its occurrences that does; one for every event or one each. None: none does.
+    /// - `direction`: The crossings that count: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both.
+    /// - `grad_y0`: The gradient in the state at t0, (n,) or (B, n).
+    /// - `grad_args`: With args: each trajectory's gradient in them, (count,) or (B, count).
+    /// - `grad_history_args`: With history_args: each trajectory's gradient in them, (count,) or (B, count).
+    pub fn solve_dde_vjp<'a>(t_span: impl Into<ArrayRef<'a>>, grad_y: impl Into<ArrayRef<'a>>) -> SolveDdeVjp<'a> { call_of!(SolveDdeVjp, array(c"t_span", t_span.into()), array(c"grad_y", grad_y.into())) }
+    call_builder! { solve_dde_vjp => SolveDdeVjp<'a>, F_SOLVE_DDE_VJP [call] [call_in Session function];
+        /// The right-hand side: a UserObjective whose program takes t (one value), y (n values), the state at t less each delay (n values each, in the order of delays; one input each or one input of all of them) and args' numbers, and answers dy/dt, n values (default `None`).
+        f: impl Into<Value> = value(c"f", f.into());
+        /// The solution up to t0: a UserObjective whose program takes t (one value) and history_args' numbers and answers the state, n values. It is asked at times of at most t0 (default `None`).
+        history: impl Into<Value> = value(c"history", history.into());
+        /// The delays: a positive number, an array with one for each, or, for delays that depend on the time or on the state, a UserObjective whose program takes t, y and args' numbers and answers them. A program's delays must stay positive (default `None`).
+        delays: impl Into<Value> = value(c"delays", delays.into());
+        /// the array `t_eval` (F64).
+        t_eval: impl Into<ArrayRef<'a>> = array(c"t_eval", t_eval.into());
+        /// the array `y0` (F32).
+        y0: impl Into<ArrayRef<'a>> = array(c"y0", y0.into());
+        /// The explicit Runge-Kutta pair, as in integrate.solve_ivp: 'RK45', 'RK23' or 'DOP853' (default `'RK45'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// The events: a UserObjective whose program takes what f's takes and answers one value an event (default `None`).
+        events: impl Into<Value> = value(c"events", events.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// the array `history_args` (F32).
+        history_args: impl Into<ArrayRef<'a>> = array(c"history_args", history_args.into());
+        /// The first step's size, positive and at most the length of t_span; None lets the solver choose (default `None`).
+        first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
+        /// The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case (default `inf`).
+        max_step: f64 = value(c"max_step", Value::Float(max_step));
+        /// The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5 (default `0.001`).
+        rtol: impl Into<Value> = value(c"rtol", rtol.into());
+        /// The absolute tolerance, one number or one a component, not negative (default `1e-06`).
+        atol: impl Into<Value> = value(c"atol", atol.into());
+        /// the array `terminal` (F64).
+        terminal: impl Into<ArrayRef<'a>> = array(c"terminal", terminal.into());
+        /// the array `direction` (F64).
+        direction: impl Into<ArrayRef<'a>> = array(c"direction", direction.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SOLVE_DDE_VJP: FunctionCell = FunctionCell::new(c"dde.solve_dde_vjp");
 
 }
 
@@ -11199,7 +12046,7 @@ pub mod interpolate {
     /// - `xi`: The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
     /// - `simplices`: The triangulation that a LinearNDInterpolator of the points holds (its simplices), or None to make it in this call.
     /// - `neighbors`: The simplices beside each one, as the fit answered them.
-    /// - `corners`: The rows of the corners in points, counted from 0 in every language: xi's shape without its last axis, then D + 1.
+    /// - `corners`: The rows of the corners in points: xi's shape without its last axis, then D + 1.
     /// - `weights`: The point's weights at them, of corners' shape.
     /// - `slopes`: With gradient: the weights' derivatives along the coordinates, a last axis of D behind corners' shape.
     pub fn linear_nd_weights<'a>(points: impl Into<ArrayRef<'a>>, xi: impl crate::objects::Points<'a>) -> LinearNdWeights<'a> { call_of!(LinearNdWeights, array(c"points", points.into()), arrays(c"xi", xi.points())) }
@@ -16115,7 +16962,7 @@ pub mod manifold {
     call_builder! { spectral_embedding => SpectralEmbedding<'a>, F_SPECTRAL_EMBEDDING [call] [call_in Session function];
         /// Dimension of the embedding (default `8`).
         n_components: i64 = value(c"n_components", Value::Int(n_components));
-        /// The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner (default `None`).
+        /// The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, 'lobpcg', LOBPCG without a preconditioner, or 'amg', LOBPCG preconditioned by a multigrid cycle of the graph Laplacian (default `None`).
         eigen_solver: Option<&str> = value(c"eigen_solver", match eigen_solver { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         random_state: impl Into<Value> = value(c"random_state", random_state.into());
@@ -24706,9 +25553,9 @@ pub mod optimize {
         method: &str = value(c"method", Value::Text(method.to_owned()));
         /// maximize, and for 'faq' maxiter, tol and shuffle_input; another key is SciPy's OptimizeWarning (default `None`).
         options: impl Into<Value> = value(c"options", options.into());
-        /// the array `partial_match` (F32).
+        /// the array `partial_match` (I64).
         partial_match: impl Into<ArrayRef<'a>> = array(c"partial_match", partial_match.into());
-        /// the array `partial_guess` (F32).
+        /// the array `partial_guess` (I64).
         partial_guess: impl Into<ArrayRef<'a>> = array(c"partial_guess", partial_guess.into());
         /// the array `P0` (F32).
         p0: impl Into<ArrayRef<'a>> = array(c"P0", p0.into());
@@ -24949,11 +25796,12 @@ pub mod pde {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
+    /// The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations). With a coefficient field k the equation is u_t = diffusivity * div(k grad(u)). In a recording session u0, diffusivity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The explicit steps are stable while diffusivity * k * dt / dx**2, summed over the axes at the largest k, is at most 1/2; a longer step is run as asked and its answer grows. For example, heat([0, 1, 0], diffusivity=0.25, dt=1.0, steps=1) answers (0.25, 0.5, 0.25).
     ///
     /// Its outputs: `u` (data). Optional arguments through [`Heat`].
     ///
     /// - `u0`: The field at the start, one value for each grid point.
+    /// - `coefficient`: A field k of u0's shape that diffusivity is multiplied by at each grid point (a face between two points takes the mean of theirs), each value finite and >= 0; None is 1 everywhere.
     /// - `u`: The field after the steps, the input's shape.
     pub fn heat<'a>(u0: impl Into<ArrayRef<'a>>, diffusivity: f64, dt: f64, steps: i64) -> Heat<'a> { call_of!(Heat, array(c"u0", u0.into()), value(c"diffusivity", Value::Float(diffusivity)), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
     call_builder! { heat => Heat<'a>, F_HEAT [call] [call_in Session function];
@@ -24967,16 +25815,19 @@ pub mod pde {
         method: &str = value(c"method", Value::Text(method.to_owned()));
         /// The implicit methods' iterations per step, >= 1 (default `20`).
         iterations: i64 = value(c"iterations", Value::Int(iterations));
+        /// the array `coefficient` (F32).
+        coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_HEAT: FunctionCell = FunctionCell::new(c"pde.heat");
 
-    /// The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
+    /// The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff). With a coefficient field k the velocity at a point is velocity * k. In a recording session u0, velocity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The upwind steps are stable while abs(velocity * k) * dt / dx, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
     ///
     /// Its outputs: `u` (data). Optional arguments through [`Advection`].
     ///
     /// - `u0`: The field at the start, one value for each grid point.
+    /// - `coefficient`: A field k that velocity is multiplied by at each grid point, finite and of any sign: of u0's shape (the same for every axis), or one such field for each axis, the axes first; for scheme='upwind'. None is 1 everywhere.
     /// - `u`: The field after the steps, the input's shape.
     pub fn advection<'a>(u0: impl Into<ArrayRef<'a>>, velocity: impl Into<Value>, dt: f64, steps: i64) -> Advection<'a> { call_of!(Advection, array(c"u0", u0.into()), value(c"velocity", velocity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
     call_builder! { advection => Advection<'a>, F_ADVECTION [call] [call_in Session function];
@@ -24988,17 +25839,20 @@ pub mod pde {
         bc_value: f64 = value(c"bc_value", Value::Float(bc_value));
         /// The scheme: 'upwind' or 'lax-wendroff' (default `'upwind'`).
         scheme: &str = value(c"scheme", Value::Text(scheme.to_owned()));
+        /// the array `coefficient` (F32).
+        coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_ADVECTION: FunctionCell = FunctionCell::new(c"pde.advection");
 
-    /// The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme.
+    /// The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme. With a coefficient field k the speed at a point is speed * k. In a recording session u0, v0, speed, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The steps are stable while (speed * k * dt / dx)**2, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
     ///
     /// Its outputs: `u` (data). Optional arguments through [`Wave`].
     ///
     /// - `u0`: The field at the start, one value for each grid point.
     /// - `v0`: The rate of change of the field at the start, in the shape of u0; None is 0.
+    /// - `coefficient`: A field k of u0's shape that speed is multiplied by at each grid point, each value finite and >= 0; None is 1 everywhere.
     /// - `u`: The field after the steps, the input's shape.
     pub fn wave<'a>(u0: impl Into<ArrayRef<'a>>, speed: f64, dt: f64, steps: i64) -> Wave<'a> { call_of!(Wave, array(c"u0", u0.into()), value(c"speed", Value::Float(speed)), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
     call_builder! { wave => Wave<'a>, F_WAVE [call] [call_in Session function];
@@ -25010,6 +25864,8 @@ pub mod pde {
         bc: &str = value(c"bc", Value::Text(bc.to_owned()));
         /// The Dirichlet value, finite (default `0.0`).
         bc_value: f64 = value(c"bc_value", Value::Float(bc_value));
+        /// the array `coefficient` (F32).
+        coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -25089,6 +25945,97 @@ pub mod pde {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_SPECTRAL_BURGERS: FunctionCell = FunctionCell::new(c"pde.spectral_burgers");
+
+    /// The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).
+    ///
+    /// Its outputs: `u0_grad` (data), `rate_grad` (data), `bc_value_grad` (data). Optional arguments through [`HeatBackward`].
+    ///
+    /// - `u0`: The field at the start, as the forward took it.
+    /// - `grad`: The gradient of a number with respect to the forward's answer, in the shape of u0.
+    /// - `coefficient`: The coefficient field, as the forward took it; None is 1 everywhere.
+    /// - `u0_grad`: The gradient in u0, its shape.
+    /// - `rate_grad`: The gradient in the rate diffusivity * coefficient * dt / dx**2 of each axis at each point: one field of u0's shape for each axis. The gradient in the diffusivity is the sum of dt / dx**2 * coefficient * rate_grad; the one in the coefficient is dt / dx**2 * diffusivity * rate_grad, summed over the axes.
+    /// - `bc_value_grad`: The gradient in bc_value (0 but for bc='dirichlet').
+    pub fn heat_backward<'a>(u0: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>, diffusivity: f64, dt: f64, steps: i64) -> HeatBackward<'a> { call_of!(HeatBackward, array(c"u0", u0.into()), array(c"grad", grad.into()), value(c"diffusivity", Value::Float(diffusivity)), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { heat_backward => HeatBackward<'a>, F_HEAT_BACKWARD [call] [call_in Session function];
+        /// The grid spacing: one number, or one per axis (each finite and > 0) (default `1.0`).
+        dx: impl Into<Value> = value(c"dx", dx.into());
+        /// The boundary condition: 'periodic', 'dirichlet' or 'neumann' (default `'periodic'`).
+        bc: &str = value(c"bc", Value::Text(bc.to_owned()));
+        /// The Dirichlet value, finite (default `0.0`).
+        bc_value: f64 = value(c"bc_value", Value::Float(bc_value));
+        /// The time scheme: 'explicit', 'jacobi' or 'cg' (default `'explicit'`).
+        method: &str = value(c"method", Value::Text(method.to_owned()));
+        /// The implicit methods' iterations per step, >= 1 (default `20`).
+        iterations: i64 = value(c"iterations", Value::Int(iterations));
+        /// the array `coefficient` (F32).
+        coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
+        /// How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_HEAT_BACKWARD: FunctionCell = FunctionCell::new(c"pde.heat_backward");
+
+    /// The gradients of advection: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the Courant number at every point and in the boundary value, exact for the scheme that advection runs. For example, advection_backward([1, 2, 4], [1, 0, 0], 1.0, dt=0.5, steps=1) answers u0_grad (0.5, 0, 0.5).
+    ///
+    /// Its outputs: `u0_grad` (data), `rate_grad` (data), `bc_value_grad` (data). Optional arguments through [`AdvectionBackward`].
+    ///
+    /// - `u0`: The field at the start, as the forward took it.
+    /// - `grad`: The gradient of a number with respect to the forward's answer, in the shape of u0.
+    /// - `coefficient`: The coefficient field, as the forward took it: of u0's shape, or one such field for each axis; None is 1 everywhere.
+    /// - `u0_grad`: The gradient in u0, its shape.
+    /// - `rate_grad`: The gradient in the Courant number velocity * coefficient * dt / dx of each axis at each point: one field of u0's shape for each axis. At a Courant number of 0 it is the slope of the side the scheme takes there, that of a positive one.
+    /// - `bc_value_grad`: The gradient in bc_value (0 but for bc='dirichlet').
+    pub fn advection_backward<'a>(u0: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>, velocity: impl Into<Value>, dt: f64, steps: i64) -> AdvectionBackward<'a> { call_of!(AdvectionBackward, array(c"u0", u0.into()), array(c"grad", grad.into()), value(c"velocity", velocity.into()), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { advection_backward => AdvectionBackward<'a>, F_ADVECTION_BACKWARD [call] [call_in Session function];
+        /// The grid spacing: one number, or one per axis (each finite and > 0) (default `1.0`).
+        dx: impl Into<Value> = value(c"dx", dx.into());
+        /// The boundary condition: 'periodic', 'dirichlet' or 'neumann' (default `'periodic'`).
+        bc: &str = value(c"bc", Value::Text(bc.to_owned()));
+        /// The Dirichlet value, finite (default `0.0`).
+        bc_value: f64 = value(c"bc_value", Value::Float(bc_value));
+        /// The scheme: 'upwind' or 'lax-wendroff' (default `'upwind'`).
+        scheme: &str = value(c"scheme", Value::Text(scheme.to_owned()));
+        /// the array `coefficient` (F32).
+        coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
+        /// How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ADVECTION_BACKWARD: FunctionCell = FunctionCell::new(c"pde.advection_backward");
+
+    /// The gradients of wave: from the gradient of a number in the field after the steps, its gradients in the field and its rate of change at the start, in the squared Courant number at every point and in the boundary value, exact for the leapfrog scheme that wave runs. For example, wave_backward([0, 1, 0], [1, 0, 0], speed=1.0, dt=0.5, steps=1) answers v0_grad (0.5, 0, 0).
+    ///
+    /// Its outputs: `u0_grad` (data), `v0_grad` (data), `rate_grad` (data), `bc_value_grad` (data). Optional arguments through [`WaveBackward`].
+    ///
+    /// - `u0`: The field at the start, as the forward took it.
+    /// - `grad`: The gradient of a number with respect to the forward's answer, in the shape of u0.
+    /// - `v0`: The field's rate of change at the start, as the forward took it; None is 0.
+    /// - `coefficient`: The coefficient field, as the forward took it; None is 1 everywhere.
+    /// - `u0_grad`: The gradient in u0, its shape.
+    /// - `v0_grad`: The gradient in v0, the shape of u0 (at v0 = 0 where none was given).
+    /// - `rate_grad`: The gradient in the squared Courant number (speed * coefficient * dt / dx)**2 of each axis at each point: one field of u0's shape for each axis.
+    /// - `bc_value_grad`: The gradient in bc_value (0 but for bc='dirichlet').
+    pub fn wave_backward<'a>(u0: impl Into<ArrayRef<'a>>, grad: impl Into<ArrayRef<'a>>, speed: f64, dt: f64, steps: i64) -> WaveBackward<'a> { call_of!(WaveBackward, array(c"u0", u0.into()), array(c"grad", grad.into()), value(c"speed", Value::Float(speed)), value(c"dt", Value::Float(dt)), value(c"steps", Value::Int(steps))) }
+    call_builder! { wave_backward => WaveBackward<'a>, F_WAVE_BACKWARD [call] [call_in Session function];
+        /// The grid spacing: one number, or one per axis (each finite and > 0) (default `1.0`).
+        dx: impl Into<Value> = value(c"dx", dx.into());
+        /// the array `v0` (F32).
+        v0: impl Into<ArrayRef<'a>> = array(c"v0", v0.into());
+        /// The boundary condition: 'periodic', 'dirichlet' or 'neumann' (default `'periodic'`).
+        bc: &str = value(c"bc", Value::Text(bc.to_owned()));
+        /// The Dirichlet value, finite (default `0.0`).
+        bc_value: f64 = value(c"bc_value", Value::Float(bc_value));
+        /// the array `coefficient` (F32).
+        coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
+        /// How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_WAVE_BACKWARD: FunctionCell = FunctionCell::new(c"pde.wave_backward");
 
 }
 
@@ -26206,6 +27153,136 @@ pub mod resample {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_RESAMPLE: FunctionCell = FunctionCell::formed(c"resample.resample", &[OutputForm { name: "resampled", nested: true, ..OutputForm::BASE }]);
+
+}
+
+/// The public module `sde`.
+pub mod sde {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler''s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
+    ///
+    /// Its outputs: `ys` (data), `steps` (data), `rejected` (data). Optional arguments through [`Sdeint`].
+    ///
+    /// - `y0`: The state at ts\[0\]: (d,), or (paths, d) for many paths at once, each with a Brownian motion of its own.
+    /// - `ts`: The times to answer at, two or more, strictly increasing; the first is that of y0.
+    /// - `args`: Numbers for the inputs of f and g after t and y, in their order: every path has the same.
+    /// - `ys`: The states at ts, (len(ts), d), or (len(ts), paths, d) for many paths. A path that stopped being finite under adaptive steps is NaN from there on.
+    /// - `steps`: With full_output: the steps taken, a number or one a path.
+    /// - `rejected`: With full_output: the steps tried and refused (adaptive), a number or one a path.
+    pub fn sdeint<'a>(y0: impl Into<ArrayRef<'a>>, ts: impl Into<ArrayRef<'a>>) -> Sdeint<'a> { call_of!(Sdeint, array(c"y0", y0.into()), array(c"ts", ts.into())) }
+    call_builder! { sdeint => Sdeint<'a>, F_SDEINT [call] [call_in Session function];
+        /// The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values (default `None`).
+        f: impl Into<Value> = value(c"f", f.into());
+        /// The diffusion: a UserObjective whose program takes what f's takes and answers d values for diagonal or scalar noise, else d * m, a row a component of the state and a column a channel of the noise (default `None`).
+        g: impl Into<Value> = value(c"g", g.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// What g is. 'diagonal': component i has a Brownian motion of its own, and g_i reads y_i alone of the state. 'scalar': one Brownian motion for all. 'additive': m of them, and g does not read y. 'commutative': m of them, and the derivative of each column of g along another is that of the other along it, which makes 'milstein' exact without the areas between channels. 'general': m of them, nothing assumed (default `'diagonal'`).
+        noise_type: &str = value(c"noise_type", Value::Text(noise_type.to_owned()));
+        /// The integral the equation is written in: 'ito' or 'stratonovich'. The two are different equations unless g does not read y: an equation in Stratonovich's sense is Ito's with g dg/dy / 2 added to its drift (default `'ito'`).
+        sde_type: &str = value(c"sde_type", Value::Text(sde_type.to_owned()));
+        /// The scheme. For 'ito': 'euler' (Euler and Maruyama), 'milstein', 'srk' (Roessler's stochastic Runge-Kutta methods SRI1W1 and SRA1). For 'stratonovich': 'midpoint', 'heun', 'euler_heun', 'milstein'. For additive noise any of them. None: 'srk' for 'ito' ('milstein' for commutative and 'euler' for general noise), 'midpoint' for 'stratonovich' (default `None`).
+        method: Option<&str> = value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The step: each interval between two times of ts is cut into equal steps no longer than it. With adaptive=True the first step tried (default `0.001`).
+        dt: f64 = value(c"dt", Value::Float(dt));
+        /// Let the error of each step, one step beside two of its halves on the same path, choose the next one's length. For a method of strong order 1 or more (default `False`).
+        adaptive: bool = value(c"adaptive", Value::Bool(adaptive));
+        /// With adaptive=True: a step's error is kept under atol + rtol |y| (default `1e-05`).
+        rtol: f64 = value(c"rtol", Value::Float(rtol));
+        /// With adaptive=True: the absolute tolerance (default `0.0001`).
+        atol: f64 = value(c"atol", Value::Float(atol));
+        /// With adaptive=True: the shortest step, which is taken whatever its error; a warning counts them (default `1e-05`).
+        dt_min: f64 = value(c"dt_min", Value::Float(dt_min));
+        /// For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument (default `None`).
+        levy_steps: Option<i64> = value(c"levy_steps", match levy_steps { Some(v) => Value::Int(v), None => Value::None });
+        /// The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Also return the steps each path took and those it was refused (default `False`).
+        full_output: bool = value(c"full_output", Value::Bool(full_output));
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SDEINT: FunctionCell = FunctionCell::new(c"sde.sdeint");
+
+    /// The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product of the solve, float32. The arguments are sdeint's, with grad_ys, of the shape of its answer. The solve is made again with its states kept, then every step is taken backward by the exact derivative of the scheme (the discrete adjoint), 'milstein''s second derivatives of g included; the Brownian path is asked again, never stored, so the backward pass meets the noise of the forward one. Adaptive steps are differentiated as they were taken, their lengths held. Returns (grad_y0, grad_args): grad_y0 has y0's shape; grad_args holds a row a path, whose sum is the gradient of the args all paths share, and is absent without args. The memory is every state of the solve, 4 d bytes a step and path (two states a step with adaptive=True), and nothing of the noise: a long solve is made lighter by a longer dt, or by taking its paths in several calls. Example: for dy = a y dt + b y dW by 'euler' with two steps, ys[-1] = y0 A B with A = 1 + a h + b W1 and B = 1 + a h + b W2, and grad_ys = [[0], [1]] gives grad_y0 = A B and grad_args = [y0 h (A + B), y0 (W1 B + W2 A)]. The times ts have no gradient: the path is a function of their ends.
+    ///
+    /// Its outputs: `grad_y0` (data), `grad_args` (data). Optional arguments through [`SdeintVjp`].
+    ///
+    /// - `y0`: The state at ts\[0\]: (d,), or (paths, d) for many paths at once, each with a Brownian motion of its own.
+    /// - `ts`: The times to answer at, two or more, strictly increasing; the first is that of y0.
+    /// - `grad_ys`: The gradient in sdeint's answer, of its shape.
+    /// - `args`: Numbers for the inputs of f and g after t and y, in their order: every path has the same.
+    /// - `grad_y0`: The gradient in y0, of its shape.
+    /// - `grad_args`: With args: each path's gradient in them, (count,) or (paths, count).
+    pub fn sdeint_vjp<'a>(y0: impl Into<ArrayRef<'a>>, ts: impl Into<ArrayRef<'a>>, grad_ys: impl Into<ArrayRef<'a>>) -> SdeintVjp<'a> { call_of!(SdeintVjp, array(c"y0", y0.into()), array(c"ts", ts.into()), array(c"grad_ys", grad_ys.into())) }
+    call_builder! { sdeint_vjp => SdeintVjp<'a>, F_SDEINT_VJP [call] [call_in Session function];
+        /// The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values (default `None`).
+        f: impl Into<Value> = value(c"f", f.into());
+        /// The diffusion: a UserObjective whose program takes what f's takes and answers d values for diagonal or scalar noise, else d * m, a row a component of the state and a column a channel of the noise (default `None`).
+        g: impl Into<Value> = value(c"g", g.into());
+        /// the array `args` (F32).
+        args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
+        /// What g is. 'diagonal': component i has a Brownian motion of its own, and g_i reads y_i alone of the state. 'scalar': one Brownian motion for all. 'additive': m of them, and g does not read y. 'commutative': m of them, and the derivative of each column of g along another is that of the other along it, which makes 'milstein' exact without the areas between channels. 'general': m of them, nothing assumed (default `'diagonal'`).
+        noise_type: &str = value(c"noise_type", Value::Text(noise_type.to_owned()));
+        /// The integral the equation is written in: 'ito' or 'stratonovich'. The two are different equations unless g does not read y: an equation in Stratonovich's sense is Ito's with g dg/dy / 2 added to its drift (default `'ito'`).
+        sde_type: &str = value(c"sde_type", Value::Text(sde_type.to_owned()));
+        /// The scheme. For 'ito': 'euler' (Euler and Maruyama), 'milstein', 'srk' (Roessler's stochastic Runge-Kutta methods SRI1W1 and SRA1). For 'stratonovich': 'midpoint', 'heun', 'euler_heun', 'milstein'. For additive noise any of them. None: 'srk' for 'ito' ('milstein' for commutative and 'euler' for general noise), 'midpoint' for 'stratonovich' (default `None`).
+        method: Option<&str> = value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The step: each interval between two times of ts is cut into equal steps no longer than it. With adaptive=True the first step tried (default `0.001`).
+        dt: f64 = value(c"dt", Value::Float(dt));
+        /// Let the error of each step, one step beside two of its halves on the same path, choose the next one's length. For a method of strong order 1 or more (default `False`).
+        adaptive: bool = value(c"adaptive", Value::Bool(adaptive));
+        /// With adaptive=True: a step's error is kept under atol + rtol |y| (default `1e-05`).
+        rtol: f64 = value(c"rtol", Value::Float(rtol));
+        /// With adaptive=True: the absolute tolerance (default `0.0001`).
+        atol: f64 = value(c"atol", Value::Float(atol));
+        /// With adaptive=True: the shortest step, which is taken whatever its error; a warning counts them (default `1e-05`).
+        dt_min: f64 = value(c"dt_min", Value::Float(dt_min));
+        /// For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument (default `None`).
+        levy_steps: Option<i64> = value(c"levy_steps", match levy_steps { Some(v) => Value::Int(v), None => Value::None });
+        /// The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_SDEINT_VJP: FunctionCell = FunctionCell::new(c"sde.sdeint_vjp");
+
+    /// The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
+    ///
+    /// Its outputs: `W` (data), `U` (data). Optional arguments through [`BrownianInterval`].
+    ///
+    /// - `ta`: The start of each interval: a number or a 1-dimensional array.
+    /// - `tb`: The end of each, not before its start; of ta's shape.
+    /// - `W`: The increments, (n_paths, m) or (len(ta), n_paths, m).
+    /// - `U`: The integrals of W(s) - W(ta), of W's shape.
+    pub fn brownian_interval<'a>(ta: impl Into<ArrayRef<'a>>, tb: impl Into<ArrayRef<'a>>) -> BrownianInterval<'a> { call_of!(BrownianInterval, array(c"ta", ta.into()), array(c"tb", tb.into())) }
+    call_builder! { brownian_interval => BrownianInterval<'a>, F_BROWNIAN_INTERVAL [call] [call_in Session function];
+        /// The time the paths start at (default `0.0`).
+        t0: f64 = value(c"t0", Value::Float(t0));
+        /// The time they end at (default `1.0`).
+        t1: f64 = value(c"t1", Value::Float(t1));
+        /// The paths, numbered from 0 as the rows of sdeint's y0 are (default `1`).
+        n_paths: i64 = value(c"n_paths", Value::Int(n_paths));
+        /// The channels of each path (default `1`).
+        m: i64 = value(c"m", Value::Int(m));
+        /// The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_BROWNIAN_INTERVAL: FunctionCell = FunctionCell::new(c"sde.brownian_interval");
 
 }
 
@@ -28558,7 +29635,7 @@ pub mod signal {
     }
     static F_CHECK_NOLA: FunctionCell = FunctionCell::new(c"signal.check_NOLA");
 
-    /// The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
+    /// The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come under their SciPy names, those of the conditions given: in Python as the second item, a dictionary (peaks, properties); in the other languages as fields beside peaks. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
     ///
     /// Its outputs: `peaks` (data), `plateau_sizes` (data), `left_edges` (data), `right_edges` (data), `peak_heights` (data), `left_thresholds` (data), `right_thresholds` (data), `prominences` (data), `left_bases` (data), `right_bases` (data), `widths` (data), `width_heights` (data), `left_ips` (data), `right_ips` (data). Optional arguments through [`FindPeaks`].
     ///

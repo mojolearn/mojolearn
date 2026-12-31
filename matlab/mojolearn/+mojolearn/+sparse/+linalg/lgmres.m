@@ -1,11 +1,12 @@
 function varargout = lgmres(varargin)
-%LGMRES  Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+%LGMRES  Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
 %   [x, info, outer_v_next, outer_Av_next] = mojolearn.sparse.linalg.lgmres(A, b, x0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+%     A: an array (F32/U32). The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a LinearOperator, of which the solve takes the products alone.
 %     b: an array (F32). The right side, (M,) or (M, 1).
 %     x0: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
-%     M: an array (F32), optional. The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+%     M: an array (F32/U32), optional. The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
+%     args: an array (F32), optional. With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 %     outer_v: an array (F32), optional. The corrections of x an earlier call left, one a row, oldest first: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
 %     outer_Av: an array (F32), optional. The images M A v of the last rows of outer_v, one a row; those of the others are made again.
 %     rtol: Relative tolerance of the stopping test (float, default 1e-05).

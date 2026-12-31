@@ -3211,6 +3211,10 @@ def upload (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs :
 def upsample (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "upsample" args kwargs
 
+/-- Python's `validate` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def validate (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "validate" args kwargs
+
 /-- Python's `values` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def values (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "values" args kwargs

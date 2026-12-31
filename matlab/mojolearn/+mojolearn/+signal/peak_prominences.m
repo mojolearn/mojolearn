@@ -3,7 +3,7 @@ function varargout = peak_prominences(varargin)
 %   [prominences, left_bases, right_bases] = mojolearn.signal.peak_prominences(x, peaks, wlen, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/F64). The signal, 1-D.
-%     peaks: The places of the peaks in x (list|tuple|array, required).
+%     peaks: The places of the peaks in x (list|tuple|array, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     wlen: The samples around a peak its valleys are looked for in; None is the whole signal (float|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: prominences, left_bases, right_bases

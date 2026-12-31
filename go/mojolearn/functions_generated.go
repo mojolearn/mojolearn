@@ -13,11 +13,17 @@ type OverlapResult = Outputs
 // MaximumFlowResult is Python's MaximumFlowResult: the outputs of sparse.csgraph.maximum_flow by name.
 type MaximumFlowResult = Outputs
 
+// DaeResult is Python's DaeResult: the outputs of dae.solve_dae by name.
+type DaeResult = Outputs
+
 // Bunch is Python's Bunch: the outputs of datasets.make_classification by name.
 type Bunch = Outputs
 
 // SparseMatrix is Python's SparseMatrix: the outputs of datasets.make_sparse_spd_matrix by name.
 type SparseMatrix = Outputs
+
+// DdeResult is Python's DdeResult: the outputs of dde.solve_dde by name.
+type DdeResult = Outputs
 
 // ClusterNode is Python's ClusterNode: the outputs of cluster.hierarchy.to_tree by name.
 type ClusterNode = Outputs
@@ -155,6 +161,11 @@ var fnSurvivalSurvivalAlongPath = &function{path: "survival.survival_along_path"
 var fnSurvivalConcordanceIndexTimeVarying = &function{path: "survival.concordance_index_time_varying"}
 var fnSurvivalCoxElasticNetPath = &function{path: "survival.cox_elastic_net_path"}
 var fnCalibrationCalibrationCurve = &function{path: "calibration.calibration_curve"}
+var fnCatalogSearch = &function{path: "catalog.search"}
+var fnCatalogDescribe = &function{path: "catalog.describe"}
+var fnCatalogInstalled = &function{path: "catalog.installed"}
+var fnCatalogExample = &function{path: "catalog.example"}
+var fnCatalogPortability = &function{path: "catalog.portability"}
 var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_score", forms: []outputForm{{name: "p_model", handle: true, handleFamily: 54, given: "p_model"}}}
 var fnCausalTrimPropensity = &function{path: "causal.trim_propensity", forms: []outputForm{{name: "band", nested: true}}}
 var fnCausalOverlapDiagnostics = &function{path: "causal.overlap_diagnostics"}
@@ -241,6 +252,10 @@ var fnSparseCsgraphDepthFirstOrder = &function{path: "sparse.csgraph.depth_first
 var fnSparseCsgraphReverseCuthillMckee = &function{path: "sparse.csgraph.reverse_cuthill_mckee"}
 var fnSparseCsgraphMaximumFlow = &function{path: "sparse.csgraph.maximum_flow"}
 var fnSparseCsgraphMinWeightFullBipartiteMatching = &function{path: "sparse.csgraph.min_weight_full_bipartite_matching"}
+var fnDaeSolveDae = &function{path: "dae.solve_dae", forms: []outputForm{{name: "t", nested: true}, {name: "y", nested: true}, {name: "t_events", nested: true}, {name: "y_events", nested: true}}}
+var fnDaeSolveDaeVjp = &function{path: "dae.solve_dae_vjp"}
+var fnDaeConsistentInitialConditions = &function{path: "dae.consistent_initial_conditions"}
+var fnDaeConsistentInitialConditionsVjp = &function{path: "dae.consistent_initial_conditions_vjp"}
 var fnDatasetsMakeBlobs = &function{path: "datasets.make_blobs"}
 var fnDatasetsMakeCircles = &function{path: "datasets.make_circles"}
 var fnDatasetsMakeMoons = &function{path: "datasets.make_moons"}
@@ -264,6 +279,8 @@ var fnDatasetsMakeCheckerboard = &function{path: "datasets.make_checkerboard"}
 var fnDatasetsLoadSvmlightFile = &function{path: "datasets.load_svmlight_file", forms: []outputForm{{name: "y_multilabel", nested: true}, {name: "y_ends", sizes: true}}}
 var fnDatasetsLoadSvmlightFiles = &function{path: "datasets.load_svmlight_files", forms: []outputForm{{name: "files", nested: true}}}
 var fnDatasetsDumpSvmlightFile = &function{path: "datasets.dump_svmlight_file"}
+var fnDdeSolveDde = &function{path: "dde.solve_dde", forms: []outputForm{{name: "t", nested: true}, {name: "y", nested: true}, {name: "t_events", nested: true}, {name: "y_events", nested: true}}}
+var fnDdeSolveDdeVjp = &function{path: "dde.solve_dde_vjp"}
 var fnDecompositionRandomizedSvd = &function{path: "decomposition.randomized_svd"}
 var fnDecompositionSparseEncode = &function{path: "decomposition.sparse_encode"}
 var fnDecompositionDictLearning = &function{path: "decomposition.dict_learning"}
@@ -1022,6 +1039,9 @@ var fnPdeShallowWater = &function{path: "pde.shallow_water"}
 var fnPdeSpectralPoisson = &function{path: "pde.spectral_poisson"}
 var fnPdeSpectralHeat = &function{path: "pde.spectral_heat"}
 var fnPdeSpectralBurgers = &function{path: "pde.spectral_burgers"}
+var fnPdeHeatBackward = &function{path: "pde.heat_backward"}
+var fnPdeAdvectionBackward = &function{path: "pde.advection_backward"}
+var fnPdeWaveBackward = &function{path: "pde.wave_backward"}
 var fnPharmacometricsSimulate = &function{path: "pharmacometrics.simulate"}
 var fnPharmacometricsVpc = &function{path: "pharmacometrics.vpc"}
 var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde", forms: []outputForm{{name: "npde_tests", nested: true}, {name: "npd_tests", nested: true}}}
@@ -1084,6 +1104,9 @@ var fnCharacteristicStabilityIndex = &function{path: "characteristic_stability_i
 var fnScorecardKs = &function{path: "scorecard_ks"}
 var fnLogisticInference = &function{path: "logistic_inference"}
 var fnLogisticConfInt = &function{path: "logistic_conf_int"}
+var fnSdeSdeint = &function{path: "sde.sdeint"}
+var fnSdeSdeintVjp = &function{path: "sde.sdeint_vjp"}
+var fnSdeBrownianInterval = &function{path: "sde.brownian_interval"}
 var fnSignalLfilter = &function{path: "signal.lfilter"}
 var fnSignalSosfilt = &function{path: "signal.sosfilt"}
 var fnSignalFiltfilt = &function{path: "signal.filtfilt"}
@@ -1370,6 +1393,30 @@ var fnSparseLinalgLaplacianNdToarray = &function{path: "sparse.linalg.laplacian_
 var fnSparseLinalgLaplacianNdTosparse = &function{path: "sparse.linalg.laplacian_nd_tosparse"}
 var fnSparseLinalgLaplacianNdEigenvalues = &function{path: "sparse.linalg.laplacian_nd_eigenvalues"}
 var fnSparseLinalgLaplacianNdEigenvectors = &function{path: "sparse.linalg.laplacian_nd_eigenvectors"}
+var fnSparseLinalgRugeStubenHierarchy = &function{path: "sparse.linalg.ruge_stuben_hierarchy"}
+var fnSparseLinalgSmoothedAggregationHierarchy = &function{path: "sparse.linalg.smoothed_aggregation_hierarchy"}
+var fnSparseLinalgMultigridSolve = &function{path: "sparse.linalg.multigrid_solve"}
+var fnSparseLinalgMultigridPreconditioner = &function{path: "sparse.linalg.multigrid_preconditioner"}
+var fnSparseLinalgMultigridLevels = &function{path: "sparse.linalg.multigrid_levels"}
+var fnSparseLinalgMultigridLevel = &function{path: "sparse.linalg.multigrid_level"}
+var fnSparseLinalgMultigridOperatorComplexity = &function{path: "sparse.linalg.multigrid_operator_complexity"}
+var fnSparseLinalgMultigridGridComplexity = &function{path: "sparse.linalg.multigrid_grid_complexity"}
+var fnSparseLinalgLinearOperator = &function{path: "sparse.linalg.linear_operator"}
+var fnSparseLinalgOperatorFromMatrix = &function{path: "sparse.linalg.operator_from_matrix"}
+var fnSparseLinalgOperatorIdentity = &function{path: "sparse.linalg.operator_identity"}
+var fnSparseLinalgOperatorDiagonal = &function{path: "sparse.linalg.operator_diagonal"}
+var fnSparseLinalgOperatorBlockDiagonal = &function{path: "sparse.linalg.operator_block_diagonal"}
+var fnSparseLinalgOperatorKronecker = &function{path: "sparse.linalg.operator_kronecker"}
+var fnSparseLinalgOperatorSum = &function{path: "sparse.linalg.operator_sum"}
+var fnSparseLinalgOperatorDifference = &function{path: "sparse.linalg.operator_difference"}
+var fnSparseLinalgOperatorProduct = &function{path: "sparse.linalg.operator_product"}
+var fnSparseLinalgOperatorScaled = &function{path: "sparse.linalg.operator_scaled"}
+var fnSparseLinalgOperatorNegated = &function{path: "sparse.linalg.operator_negated"}
+var fnSparseLinalgOperatorPower = &function{path: "sparse.linalg.operator_power"}
+var fnSparseLinalgOperatorAdjoint = &function{path: "sparse.linalg.operator_adjoint"}
+var fnSparseLinalgOperatorApply = &function{path: "sparse.linalg.operator_apply"}
+var fnSparseLinalgOperatorApplyAdjoint = &function{path: "sparse.linalg.operator_apply_adjoint"}
+var fnSparseLinalgOperatorArgsGradient = &function{path: "sparse.linalg.operator_args_gradient"}
 var fnSparseLinalgCg = &function{path: "sparse.linalg.cg"}
 var fnSparseLinalgBicgstab = &function{path: "sparse.linalg.bicgstab"}
 var fnSparseLinalgGmres = &function{path: "sparse.linalg.gmres"}
@@ -6787,6 +6834,221 @@ func CalibrationCalibrationCurveDevice(v string) Option { return With("device", 
 // CalibrationCalibrationCurveDeviceNone sets device to None.
 func CalibrationCalibrationCurveDeviceNone() Option { return With("device", None()) }
 
+// CatalogSearch is catalog.search: Find the library's operations by words. query is cut into words, letter case apart; an operation scores 10 for each word its own name holds, 8 for a word elsewhere in its path, 4 for one of its keywords, 1 for one in its summary, and is listed when it holds any: the highest score first, equal ones by path. An empty query lists every operation that passes the filters. Returns a text: a line for each operation, its path, its kind and its summary with a tab between; with as_json, the JSON object {total, operations: [{path, kind, domain, facets, summary}]}, total counting those past limit too. Example: catalog.search('ridge regression', device='gpu', limit=5).
+// Its options: CatalogSearchQuery, CatalogSearchDomain, CatalogSearchDevice, CatalogSearchMode, CatalogSearchDifferentiable, CatalogSearchComposable, CatalogSearchKind, CatalogSearchFacets, CatalogSearchLimit, CatalogSearchAsJson, CatalogSearchDirectory.
+// It returns the function's outputs by name: text (data).
+//
+// Outputs:
+//   - text: The operations found.
+func CatalogSearch(opts ...Option) (Outputs, error) {
+	return fnCatalogSearch.call(nil, opts)
+}
+
+// CatalogSearchQuery sets query: The words to look for. Required.
+func CatalogSearchQuery(v string) Option { return With("query", Str(v)) }
+
+// CatalogSearchDomain sets domain: Only the operations whose path begins with this part: 'linear_model', 'integrate'. A name that begins none is refused with those that do. Default: None.
+func CatalogSearchDomain(v string) Option { return With("domain", Str(v)) }
+
+// CatalogSearchDomainNone sets domain to None.
+func CatalogSearchDomainNone() Option { return With("domain", None()) }
+
+// CatalogSearchDevice sets device: Only the operations that run on this device: 'gpu' or 'cpu'. One of 'gpu', 'cpu'. Default: None.
+func CatalogSearchDevice(v string) Option { return With("device", Str(v)) }
+
+// CatalogSearchDeviceNone sets device to None.
+func CatalogSearchDeviceNone() Option { return With("device", None()) }
+
+// CatalogSearchMode sets mode: Only the operations that have this numeric mode: 'identical' or 'fast'. One of 'identical', 'fast'. Default: None.
+func CatalogSearchMode(v string) Option { return With("mode", Str(v)) }
+
+// CatalogSearchModeNone sets mode to None.
+func CatalogSearchModeNone() Option { return With("mode", None()) }
+
+// CatalogSearchDifferentiable sets differentiable: True: only the operations with a derivative in some argument. False: only those without. None: both. Default: None.
+func CatalogSearchDifferentiable(v bool) Option { return With("differentiable", Bool(v)) }
+
+// CatalogSearchDifferentiableNone sets differentiable to None.
+func CatalogSearchDifferentiableNone() Option { return With("differentiable", None()) }
+
+// CatalogSearchComposable sets composable: True: only the operations that can be a part of a composed program or model. False: only those that cannot. None: both. Default: None.
+func CatalogSearchComposable(v bool) Option { return With("composable", Bool(v)) }
+
+// CatalogSearchComposableNone sets composable to None.
+func CatalogSearchComposableNone() Option { return With("composable", None()) }
+
+// CatalogSearchKind sets kind: Only 'function' or only 'estimator'. One of 'function', 'estimator'. Default: None.
+func CatalogSearchKind(v string) Option { return With("kind", Str(v)) }
+
+// CatalogSearchKindNone sets kind to None.
+func CatalogSearchKindNone() Option { return With("kind", None()) }
+
+// CatalogSearchFacets sets facets: Only the operations with every facet named here, commas between: 'sparse_input,seeded'. A name the catalog has not is refused with those it has. Default: None.
+func CatalogSearchFacets(v string) Option { return With("facets", Str(v)) }
+
+// CatalogSearchFacetsNone sets facets to None.
+func CatalogSearchFacetsNone() Option { return With("facets", None()) }
+
+// CatalogSearchLimit sets limit: The most operations to answer. Default: 20.
+func CatalogSearchLimit(v int64) Option { return With("limit", Int(v)) }
+
+// CatalogSearchAsJson sets as_json: Answer JSON for a program to read. Default: False.
+func CatalogSearchAsJson(v bool) Option { return With("as_json", Bool(v)) }
+
+// CatalogSearchDirectory sets directory: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names. Default: None.
+func CatalogSearchDirectory(v string) Option { return With("directory", Str(v)) }
+
+// CatalogSearchDirectoryNone sets directory to None.
+func CatalogSearchDirectoryNone() Option { return With("directory", None()) }
+
+// CatalogDescribe is catalog.describe: One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it. With language, three members more: language; view, that language's import, construction and calls of the operation, its renamed parameters and its limitations; and conventions, what holds for every operation there: arrays, optional parameters, answers, errors and lifetimes. Where there is no view of the operation, view is null and a fourth member, note, says why. Returns the JSON object a member a line, or, with as_json, on one line. A path that names no operation is refused with the nearest names. Example: catalog.describe('integrate.solve_ivp', language='julia').
+// Its options: CatalogDescribePath, CatalogDescribeLanguage, CatalogDescribeAsJson, CatalogDescribeDirectory.
+// It returns the function's outputs by name: text (data).
+//
+// Outputs:
+//   - text: The operation's entry, a JSON object.
+func CatalogDescribe(opts ...Option) (Outputs, error) {
+	return fnCatalogDescribe.call(nil, withOption(opts, With("language", Str("go"))))
+}
+
+// CatalogDescribePath sets path: The operation's name with its module: 'linear_model.Ridge', 'integrate.solve_ivp'. Required.
+func CatalogDescribePath(v string) Option { return With("path", Str(v)) }
+
+// CatalogDescribeLanguage sets language: A language the catalog lists, such as 'python', 'rust' or 'julia'. A name it does not list is refused with those it does. Left out in a call from a language's package, it is that language; None asks for none, as the command line does unless told. Default: None.
+func CatalogDescribeLanguage(v string) Option { return With("language", Str(v)) }
+
+// CatalogDescribeLanguageNone sets language to None.
+func CatalogDescribeLanguageNone() Option { return With("language", None()) }
+
+// CatalogDescribeAsJson sets as_json: Answer JSON for a program to read. Default: False.
+func CatalogDescribeAsJson(v bool) Option { return With("as_json", Bool(v)) }
+
+// CatalogDescribeDirectory sets directory: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names. Default: None.
+func CatalogDescribeDirectory(v string) Option { return With("directory", Str(v)) }
+
+// CatalogDescribeDirectoryNone sets directory to None.
+func CatalogDescribeDirectoryNone() Option { return With("directory", None()) }
+
+// CatalogInstalled is catalog.installed: What is installed: the package's version, the hash of its description, its counts of operations and its documentation's version; library, what the loaded library says of itself (version, vendor, numeric mode); catalog_matches_library, whether the two are of one build; and differs_in, the names of what they say differently. Compare the version with that of the documentation you read. Returns a line for each, 'name: value', or, with as_json, a JSON object. Example: catalog.installed().
+// Its options: CatalogInstalledAsJson, CatalogInstalledDirectory.
+// It returns the function's outputs by name: text (data).
+//
+// Outputs:
+//   - text: What is installed.
+func CatalogInstalled(opts ...Option) (Outputs, error) {
+	return fnCatalogInstalled.call(nil, opts)
+}
+
+// CatalogInstalledAsJson sets as_json: Answer JSON for a program to read. Default: False.
+func CatalogInstalledAsJson(v bool) Option { return With("as_json", Bool(v)) }
+
+// CatalogInstalledDirectory sets directory: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names. Default: None.
+func CatalogInstalledDirectory(v string) Option { return With("directory", Str(v)) }
+
+// CatalogInstalledDirectoryNone sets directory to None.
+func CatalogInstalledDirectoryNone() Option { return With("directory", None()) }
+
+// CatalogExample is catalog.example: A program to start from. query is a recipe's name; or an operation's path, whose own short example is answered; or words, for the recipe that holds most of them in its name, title and keywords. With language, the program in that language, a recipe's or the one the operation's calls there make; where there is none, the one there is, after a first line that says so. Returns the program's text, or, with as_json, the JSON object {name, title, language, path, text}, with note where it is not in the language asked for. Example: catalog.example('ridge pipeline').
+// Its options: CatalogExampleQuery, CatalogExampleLanguage, CatalogExampleAsJson, CatalogExampleDirectory.
+// It returns the function's outputs by name: text (data).
+//
+// Outputs:
+//   - text: The program.
+func CatalogExample(opts ...Option) (Outputs, error) {
+	return fnCatalogExample.call(nil, withOption(opts, With("language", Str("go"))))
+}
+
+// CatalogExampleQuery sets query: A recipe's name, an operation's path, or words. Required.
+func CatalogExampleQuery(v string) Option { return With("query", Str(v)) }
+
+// CatalogExampleLanguage sets language: A language the catalog lists, such as 'python', 'rust' or 'julia'. A name it does not list is refused with those it does. Left out in a call from a language's package, it is that language; None asks for none, as the command line does unless told. Default: None.
+func CatalogExampleLanguage(v string) Option { return With("language", Str(v)) }
+
+// CatalogExampleLanguageNone sets language to None.
+func CatalogExampleLanguageNone() Option { return With("language", None()) }
+
+// CatalogExampleAsJson sets as_json: Answer JSON for a program to read. Default: False.
+func CatalogExampleAsJson(v bool) Option { return With("as_json", Bool(v)) }
+
+// CatalogExampleDirectory sets directory: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names. Default: None.
+func CatalogExampleDirectory(v string) Option { return With("directory", Str(v)) }
+
+// CatalogExampleDirectoryNone sets directory to None.
+func CatalogExampleDirectoryNone() Option { return With("directory", None()) }
+
+// CatalogPortability is catalog.portability: Which saved things (a model, a program, a training checkpoint) can be saved in one place and loaded in another: the records of the catalog that pass every filter given. A record's 'any' stands for every value. Returns a text: a line of the columns' names and a line for each record, a tab between; with as_json, the JSON object {total, records: [{column: value}]}. A transition that no record states is unknown, and the answer says that. Example: catalog.portability(what='model', from_language='python', to_language='rust').
+// Its options: CatalogPortabilityWhat, CatalogPortabilityFromLanguage, CatalogPortabilityToLanguage, CatalogPortabilityFromDevice, CatalogPortabilityToDevice, CatalogPortabilityFromVendor, CatalogPortabilityToVendor, CatalogPortabilitySupported, CatalogPortabilityWhere, CatalogPortabilityAsJson, CatalogPortabilityDirectory.
+// It returns the function's outputs by name: text (data).
+//
+// Outputs:
+//   - text: The records found.
+func CatalogPortability(opts ...Option) (Outputs, error) {
+	return fnCatalogPortability.call(nil, opts)
+}
+
+// CatalogPortabilityWhat sets what: The saved thing, as the records name it. Default: None.
+func CatalogPortabilityWhat(v string) Option { return With("what", Str(v)) }
+
+// CatalogPortabilityWhatNone sets what to None.
+func CatalogPortabilityWhatNone() Option { return With("what", None()) }
+
+// CatalogPortabilityFromLanguage sets from_language: The language that saves it. Default: None.
+func CatalogPortabilityFromLanguage(v string) Option { return With("from_language", Str(v)) }
+
+// CatalogPortabilityFromLanguageNone sets from_language to None.
+func CatalogPortabilityFromLanguageNone() Option { return With("from_language", None()) }
+
+// CatalogPortabilityToLanguage sets to_language: The language that loads it. Default: None.
+func CatalogPortabilityToLanguage(v string) Option { return With("to_language", Str(v)) }
+
+// CatalogPortabilityToLanguageNone sets to_language to None.
+func CatalogPortabilityToLanguageNone() Option { return With("to_language", None()) }
+
+// CatalogPortabilityFromDevice sets from_device: The device it was made on: 'cpu' or 'gpu'. Default: None.
+func CatalogPortabilityFromDevice(v string) Option { return With("from_device", Str(v)) }
+
+// CatalogPortabilityFromDeviceNone sets from_device to None.
+func CatalogPortabilityFromDeviceNone() Option { return With("from_device", None()) }
+
+// CatalogPortabilityToDevice sets to_device: The device it is to run on. Default: None.
+func CatalogPortabilityToDevice(v string) Option { return With("to_device", Str(v)) }
+
+// CatalogPortabilityToDeviceNone sets to_device to None.
+func CatalogPortabilityToDeviceNone() Option { return With("to_device", None()) }
+
+// CatalogPortabilityFromVendor sets from_vendor: The maker of the GPU it was made on. Default: None.
+func CatalogPortabilityFromVendor(v string) Option { return With("from_vendor", Str(v)) }
+
+// CatalogPortabilityFromVendorNone sets from_vendor to None.
+func CatalogPortabilityFromVendorNone() Option { return With("from_vendor", None()) }
+
+// CatalogPortabilityToVendor sets to_vendor: The maker of the GPU it is to run on. Default: None.
+func CatalogPortabilityToVendor(v string) Option { return With("to_vendor", Str(v)) }
+
+// CatalogPortabilityToVendorNone sets to_vendor to None.
+func CatalogPortabilityToVendorNone() Option { return With("to_vendor", None()) }
+
+// CatalogPortabilitySupported sets supported: Only the records that say 'yes', 'no' or 'unknown'. Default: None.
+func CatalogPortabilitySupported(v string) Option { return With("supported", Str(v)) }
+
+// CatalogPortabilitySupportedNone sets supported to None.
+func CatalogPortabilitySupportedNone() Option { return With("supported", None()) }
+
+// CatalogPortabilityWhere sets where: Filters on any column by its name, 'column=value' with commas between. A name that is no column is refused with those that are. Default: None.
+func CatalogPortabilityWhere(v string) Option { return With("where", Str(v)) }
+
+// CatalogPortabilityWhereNone sets where to None.
+func CatalogPortabilityWhereNone() Option { return With("where", None()) }
+
+// CatalogPortabilityAsJson sets as_json: Answer JSON for a program to read. Default: False.
+func CatalogPortabilityAsJson(v bool) Option { return With("as_json", Bool(v)) }
+
+// CatalogPortabilityDirectory sets directory: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names. Default: None.
+func CatalogPortabilityDirectory(v string) Option { return With("directory", Str(v)) }
+
+// CatalogPortabilityDirectoryNone sets directory to None.
+func CatalogPortabilityDirectoryNone() Option { return With("directory", None()) }
+
 // CausalComputePropensityScore is causal.compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
 // Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F64, nil: not given).
 // Its options: CausalComputePropensityScorePModel, CausalComputePropensityScoreCalibrateP, CausalComputePropensityScoreClipBounds, CausalComputePropensityScoreDevice.
@@ -7675,7 +7937,7 @@ func ClusterSpectralClusteringNComponents(v int64) Option { return With("n_compo
 // ClusterSpectralClusteringNComponentsNone sets n_components to None.
 func ClusterSpectralClusteringNComponentsNone() Option { return With("n_components", None()) }
 
-// ClusterSpectralClusteringEigenSolver sets eigen_solver: The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner. One of 'arpack', 'lobpcg'. Default: None.
+// ClusterSpectralClusteringEigenSolver sets eigen_solver: The eigensolver of the embedding (SpectralClustering's eigen_solver): None and 'arpack', a restarted Lanczos iteration, 'lobpcg', LOBPCG without a preconditioner, or 'amg', LOBPCG preconditioned by a multigrid cycle of the graph Laplacian. One of 'arpack', 'lobpcg', 'amg'. Default: None.
 func ClusterSpectralClusteringEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
 
 // ClusterSpectralClusteringEigenSolverNone sets eigen_solver to None.
@@ -9114,7 +9376,7 @@ func SparseCsgraphBreadthFirstTree(csgraph Array, opts ...Option) (Outputs, erro
 	return fnSparseCsgraphBreadthFirstTree.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
 }
 
-// SparseCsgraphBreadthFirstTreeIStart sets i_start: The node to start from. Required.
+// SparseCsgraphBreadthFirstTreeIStart sets i_start: The node to start from. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SparseCsgraphBreadthFirstTreeIStart(v int64) Option { return With("i_start", Int(v)) }
 
 // SparseCsgraphBreadthFirstTreeDirected sets directed: Follow csgraph[i, j] from i to j only; False: either way, with the smaller weight. Default: True.
@@ -9141,7 +9403,7 @@ func SparseCsgraphDepthFirstTree(csgraph Array, opts ...Option) (Outputs, error)
 	return fnSparseCsgraphDepthFirstTree.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
 }
 
-// SparseCsgraphDepthFirstTreeIStart sets i_start: The node to start from. Required.
+// SparseCsgraphDepthFirstTreeIStart sets i_start: The node to start from. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SparseCsgraphDepthFirstTreeIStart(v int64) Option { return With("i_start", Int(v)) }
 
 // SparseCsgraphDepthFirstTreeDirected sets directed: Follow csgraph[i, j] from i to j only; False: either way, with the smaller weight. Default: True.
@@ -9409,10 +9671,10 @@ func SparseCsgraphYen(csgraph Array, opts ...Option) (Outputs, error) {
 	return fnSparseCsgraphYen.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
 }
 
-// SparseCsgraphYenSource sets source: The first node. Required.
+// SparseCsgraphYenSource sets source: The first node. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SparseCsgraphYenSource(v int64) Option { return With("source", Int(v)) }
 
-// SparseCsgraphYenSink sets sink: The last node. Required.
+// SparseCsgraphYenSink sets sink: The last node. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SparseCsgraphYenSink(v int64) Option { return With("sink", Int(v)) }
 
 // SparseCsgraphYenK sets K: How many paths, at least 1. Required.
@@ -9567,7 +9829,7 @@ func SparseCsgraphBreadthFirstOrder(csgraph Array, opts ...Option) (Outputs, err
 	return fnSparseCsgraphBreadthFirstOrder.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
 }
 
-// SparseCsgraphBreadthFirstOrderIStart sets i_start: The node the walk starts from. Required.
+// SparseCsgraphBreadthFirstOrderIStart sets i_start: The node the walk starts from. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SparseCsgraphBreadthFirstOrderIStart(v int64) Option { return With("i_start", Int(v)) }
 
 // SparseCsgraphBreadthFirstOrderDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column). Default: True.
@@ -9600,7 +9862,7 @@ func SparseCsgraphDepthFirstOrder(csgraph Array, opts ...Option) (Outputs, error
 	return fnSparseCsgraphDepthFirstOrder.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
 }
 
-// SparseCsgraphDepthFirstOrderIStart sets i_start: The node the walk starts from. Required.
+// SparseCsgraphDepthFirstOrderIStart sets i_start: The node the walk starts from. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SparseCsgraphDepthFirstOrderIStart(v int64) Option { return With("i_start", Int(v)) }
 
 // SparseCsgraphDepthFirstOrderDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column). Default: True.
@@ -9659,10 +9921,10 @@ func SparseCsgraphMaximumFlow(csgraph Array, opts ...Option) (Outputs, error) {
 	return fnSparseCsgraphMaximumFlow.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
 }
 
-// SparseCsgraphMaximumFlowSource sets source: The node the flow leaves. Required.
+// SparseCsgraphMaximumFlowSource sets source: The node the flow leaves. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SparseCsgraphMaximumFlowSource(v int64) Option { return With("source", Int(v)) }
 
-// SparseCsgraphMaximumFlowSink sets sink: The node the flow reaches. Required.
+// SparseCsgraphMaximumFlowSink sets sink: The node the flow reaches. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 func SparseCsgraphMaximumFlowSink(v int64) Option { return With("sink", Int(v)) }
 
 // SparseCsgraphMaximumFlowMethod sets method: 'dinic' (Dinic: a blocking flow through all the shortest paths at a time) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time). One of 'dinic', 'edmonds_karp'. Default: 'dinic'.
@@ -9704,6 +9966,267 @@ func SparseCsgraphMinWeightFullBipartiteMatchingDevice(v string) Option {
 func SparseCsgraphMinWeightFullBipartiteMatchingDeviceNone() Option {
 	return With("device", None())
 }
+
+// DaeSolveDae is dae.solve_dae: Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp). dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+// Its arrays: tSpan (F64); y0 (F32); yp0 (F32, nil: not given); tEval (F64, nil: not given); args (F32, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
+// Its options: DaeSolveDaeFun, DaeSolveDaeMethod, DaeSolveDaeDenseOutput, DaeSolveDaeEvents, DaeSolveDaeMass, DaeSolveDaeFirstStep, DaeSolveDaeMaxStep, DaeSolveDaeRtol, DaeSolveDaeAtol, DaeSolveDaeNumericMode, DaeSolveDaeDevice.
+// It returns the function's outputs by name: t (data), y (data), t_events (data), y_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), ts (data), interpolants (data).
+//
+// Arrays:
+//   - t_span: The interval (t0, tf); tf may be the smaller.
+//   - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be
+//     guesses.
+//   - yp0: A guess of dy/dt at t0, of y0's shape; None is 0.
+//   - t_eval: The times to answer at, inside t_span and in the order of the integration; None
+//     answers at the solver's own steps.
+//   - args: Numbers for the last inputs of fun, mass and events, in their order; every state of a
+//     batch has the same.
+//   - terminal: Whether an event ends the integration: False, True, or the number of its
+//     occurrences that does; one for every event or one each. None: none does.
+//   - direction: The crossings that count: positive from below zero to above, negative the other
+//     way, 0 both; one for every event or one each. None: both.
+//
+// Outputs:
+//   - t: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every
+//     step. A batch without t_eval: a list with each state's times.
+//   - y: The states at t, (n, m), or (B, n, m) for a batch. A batch without t_eval: a list with
+//     each state's (n, m) array.
+//   - t_events: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN
+//     past a state's own.
+//   - y_events: With events: a list with the states at the times of t_events, (k, n) or (B, k, n).
+//   - nfev: Evaluations of the equations during the integration, a number or (B,); those of the
+//     consistent start are not counted.
+//   - njev: Evaluations of their two Jacobians.
+//   - nlu: LU factorizations ('Radau' two each time).
+//   - status: 0: the end of t_span was reached; 1: a terminal event ended the integration; -1: a
+//     step failed.
+//   - message: What status means, in words: one text, or a list of B.
+//   - success: True when status is not -1.
+//   - ts: With dense_output: t0 and the end of every step of the solver, (s + 1,).
+//   - interpolants: With dense_output: the interpolant of every step, a row each, for
+//     integrate.OdeSolution.
+func DaeSolveDae(tSpan Array, y0 Array, yp0 Array, tEval Array, args Array, terminal Array, direction Array, opts ...Option) (Outputs, error) {
+	return fnDaeSolveDae.call([]fnArray{{"t_span", tSpan, rankAsGiven}, {"y0", y0, rankAsGiven}, {"yp0", yp0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"args", args, rankAsGiven}, {"terminal", terminal, rankAsGiven}, {"direction", direction, rankAsGiven}}, opts)
+}
+
+// DaeSolveDaeFun sets fun: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt. Default: None.
+func DaeSolveDaeFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// DaeSolveDaeFunNone sets fun to None.
+func DaeSolveDaeFunNone() Option { return With("fun", None()) }
+
+// DaeSolveDaeMethod sets method: 'Radau', the implicit Runge-Kutta method Radau IIA of order 5, or 'BDF', the backward differentiation formulas of variable order 1 to 5. One of 'Radau', 'BDF'. Default: 'Radau'.
+func DaeSolveDaeMethod(v string) Option { return With("method", Str(v)) }
+
+// DaeSolveDaeDenseOutput sets dense_output: Also answer ts, the times of the solver's own steps, and interpolants, its interpolant of each, for one initial state: integrate.OdeSolution(ts, interpolants) is then the solution as a function of the time. Default: False.
+func DaeSolveDaeDenseOutput(v bool) Option { return With("dense_output", Bool(v)) }
+
+// DaeSolveDaeEvents sets events: The events: a UserObjective whose program takes t, y and args' numbers and answers one value an event. Default: None.
+func DaeSolveDaeEvents(v Estimator) Option { return With("events", Nested(v)) }
+
+// DaeSolveDaeEventsNone sets events to None.
+func DaeSolveDaeEventsNone() Option { return With("events", None()) }
+
+// DaeSolveDaeMass sets mass (estimator|array|None: give a Value, such as Int, Float, Str, Dict or None): The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp). Default: None.
+func DaeSolveDaeMass(v Value) Option { return With("mass", v) }
+
+// DaeSolveDaeFirstStep sets first_step: The first step's size, positive and at most the length of t_span; None lets the solver choose. Default: None.
+func DaeSolveDaeFirstStep(v float64) Option { return With("first_step", Float(v)) }
+
+// DaeSolveDaeFirstStepNone sets first_step to None.
+func DaeSolveDaeFirstStepNone() Option { return With("first_step", None()) }
+
+// DaeSolveDaeMaxStep sets max_step: The longest step taken, positive; infinite by default. Default: inf.
+func DaeSolveDaeMaxStep(v float64) Option { return With("max_step", Float(v)) }
+
+// DaeSolveDaeRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y|. Default: 0.001.
+func DaeSolveDaeRtol(v Value) Option { return With("rtol", v) }
+
+// DaeSolveDaeAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold. Default: 1e-06.
+func DaeSolveDaeAtol(v Value) Option { return With("atol", v) }
+
+// DaeSolveDaeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DaeSolveDaeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DaeSolveDaeNumericModeNone sets numeric_mode to None.
+func DaeSolveDaeNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DaeSolveDaeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DaeSolveDaeDevice(v string) Option { return With("device", Str(v)) }
+
+// DaeSolveDaeDeviceNone sets device to None.
+func DaeSolveDaeDeviceNone() Option { return With("device", None()) }
+
+// DaeSolveDaeVjp is dae.solve_dae_vjp: The gradient of a number in y0, yp0 and args, given its gradient in the y of solve_dae: the vector-Jacobian product of the solve, float32. The arguments are solve_dae's without its events and dense output, and grad_y, of the shape of its y: (n, len(t_eval)), or (B, n, len(t_eval)) for a batch; without t_eval a column for the start and one for each of the solver's steps. The solve is made again with its steps kept, then every step is taken backward by the exact derivative of its formula (the discrete adjoint), its length and order held: one linear solve a step with the transposed matrix of the step's own equations, 'BDF' through its table of backward differences, 'Radau' through its three stages at once. The consistent start is differentiated by the implicit function theorem: a component of y0 that the equations determine has the gradient 0, and what it does to the others is in theirs. Returns (grad_y0, grad_yp0, grad_args): the first two have y0's shape, and grad_args, absent without args, is (len(args),) or a row a state, whose sum is the gradient of the args all states share. Accurate to the tolerance the steps' equations were solved to. The memory is 4 (n + 5) + 4 n bytes a step and state for 'BDF' and 4 (5 n + 5) for 'Radau', in blocks of 512 steps. Where the mass matrix depends on y, or fun on yp nonlinearly, the change of the algebraic directions with the start is in the gradient. Example: for y1' = k y1, 0 = y1 - y2 the solution is y2(1) = y1(0) exp(k), and grad_y = [[0], [1]] at t_eval = [1] gives grad_y0 near (exp(k), 0) and grad_args near y1(0) exp(k), each the derivative of the number the solve answered. A state whose integration stopped early has NaN, with a warning. The times have no gradient here.
+// Its arrays: tSpan (F64); y0 (F32); gradY (F32); yp0 (F32, nil: not given); tEval (F64, nil: not given); args (F32, nil: not given).
+// Its options: DaeSolveDaeVjpFun, DaeSolveDaeVjpMethod, DaeSolveDaeVjpMass, DaeSolveDaeVjpFirstStep, DaeSolveDaeVjpMaxStep, DaeSolveDaeVjpRtol, DaeSolveDaeVjpAtol, DaeSolveDaeVjpNumericMode, DaeSolveDaeVjpDevice.
+// It returns the function's outputs by name: grad_y0 (data), grad_yp0 (data), grad_args (data).
+//
+// Arrays:
+//   - t_span: The interval (t0, tf); tf may be the smaller.
+//   - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be
+//     guesses.
+//   - grad_y: The gradient in y, of its shape.
+//   - yp0: A guess of dy/dt at t0, of y0's shape; None is 0.
+//   - t_eval: The times to answer at, inside t_span and in the order of the integration; None
+//     answers at the solver's own steps.
+//   - args: Numbers for the last inputs of fun, mass and events, in their order; every state of a
+//     batch has the same.
+//
+// Outputs:
+//   - grad_y0: The gradient in y0, of its shape.
+//   - grad_yp0: The gradient in the guess yp0, of y0's shape: 0 for a slope that the equations
+//     determine.
+//   - grad_args: With args: each state's gradient in them, (count,) or (B, count).
+func DaeSolveDaeVjp(tSpan Array, y0 Array, gradY Array, yp0 Array, tEval Array, args Array, opts ...Option) (Outputs, error) {
+	return fnDaeSolveDaeVjp.call([]fnArray{{"t_span", tSpan, rankAsGiven}, {"y0", y0, rankAsGiven}, {"grad_y", gradY, rankAsGiven}, {"yp0", yp0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// DaeSolveDaeVjpFun sets fun: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt. Default: None.
+func DaeSolveDaeVjpFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// DaeSolveDaeVjpFunNone sets fun to None.
+func DaeSolveDaeVjpFunNone() Option { return With("fun", None()) }
+
+// DaeSolveDaeVjpMethod sets method: 'Radau', the implicit Runge-Kutta method Radau IIA of order 5, or 'BDF', the backward differentiation formulas of variable order 1 to 5. One of 'Radau', 'BDF'. Default: 'Radau'.
+func DaeSolveDaeVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// DaeSolveDaeVjpMass sets mass (estimator|array|None: give a Value, such as Int, Float, Str, Dict or None): The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp). Default: None.
+func DaeSolveDaeVjpMass(v Value) Option { return With("mass", v) }
+
+// DaeSolveDaeVjpFirstStep sets first_step: The first step's size, positive and at most the length of t_span; None lets the solver choose. Default: None.
+func DaeSolveDaeVjpFirstStep(v float64) Option { return With("first_step", Float(v)) }
+
+// DaeSolveDaeVjpFirstStepNone sets first_step to None.
+func DaeSolveDaeVjpFirstStepNone() Option { return With("first_step", None()) }
+
+// DaeSolveDaeVjpMaxStep sets max_step: The longest step taken, positive; infinite by default. Default: inf.
+func DaeSolveDaeVjpMaxStep(v float64) Option { return With("max_step", Float(v)) }
+
+// DaeSolveDaeVjpRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y|. Default: 0.001.
+func DaeSolveDaeVjpRtol(v Value) Option { return With("rtol", v) }
+
+// DaeSolveDaeVjpAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold. Default: 1e-06.
+func DaeSolveDaeVjpAtol(v Value) Option { return With("atol", v) }
+
+// DaeSolveDaeVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DaeSolveDaeVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DaeSolveDaeVjpNumericModeNone sets numeric_mode to None.
+func DaeSolveDaeVjpNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DaeSolveDaeVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DaeSolveDaeVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// DaeSolveDaeVjpDeviceNone sets device to None.
+func DaeSolveDaeVjpDeviceNone() Option { return With("device", None()) }
+
+// DaeConsistentInitialConditions is dae.consistent_initial_conditions: The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, float32: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to float32's rounding. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
+// Its arrays: y0 (F32); yp0 (F32, nil: not given); args (F32, nil: not given).
+// Its options: DaeConsistentInitialConditionsFun, DaeConsistentInitialConditionsT0, DaeConsistentInitialConditionsMass, DaeConsistentInitialConditionsRtol, DaeConsistentInitialConditionsAtol, DaeConsistentInitialConditionsNumericMode, DaeConsistentInitialConditionsDevice.
+// It returns the function's outputs by name: y (data), yp (data).
+//
+// Arrays:
+//   - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be
+//     guesses.
+//   - yp0: A guess of dy/dt at t0, of y0's shape; None is 0.
+//   - args: Numbers for the last inputs of fun, mass and events, in their order; every state of a
+//     batch has the same.
+//
+// Outputs:
+//   - y: The consistent state, of y0's shape.
+//   - yp: Its slope dy/dt, of the same shape.
+func DaeConsistentInitialConditions(y0 Array, yp0 Array, args Array, opts ...Option) (Outputs, error) {
+	return fnDaeConsistentInitialConditions.call([]fnArray{{"y0", y0, rankAsGiven}, {"yp0", yp0, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// DaeConsistentInitialConditionsFun sets fun: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt. Default: None.
+func DaeConsistentInitialConditionsFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// DaeConsistentInitialConditionsFunNone sets fun to None.
+func DaeConsistentInitialConditionsFunNone() Option { return With("fun", None()) }
+
+// DaeConsistentInitialConditionsT0 sets t0: The time of the start. Default: 0.0.
+func DaeConsistentInitialConditionsT0(v float64) Option { return With("t0", Float(v)) }
+
+// DaeConsistentInitialConditionsMass sets mass (estimator|array|None: give a Value, such as Int, Float, Str, Dict or None): The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp). Default: None.
+func DaeConsistentInitialConditionsMass(v Value) Option { return With("mass", v) }
+
+// DaeConsistentInitialConditionsRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y|. Default: 0.001.
+func DaeConsistentInitialConditionsRtol(v Value) Option { return With("rtol", v) }
+
+// DaeConsistentInitialConditionsAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold. Default: 1e-06.
+func DaeConsistentInitialConditionsAtol(v Value) Option { return With("atol", v) }
+
+// DaeConsistentInitialConditionsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DaeConsistentInitialConditionsNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// DaeConsistentInitialConditionsNumericModeNone sets numeric_mode to None.
+func DaeConsistentInitialConditionsNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DaeConsistentInitialConditionsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DaeConsistentInitialConditionsDevice(v string) Option { return With("device", Str(v)) }
+
+// DaeConsistentInitialConditionsDeviceNone sets device to None.
+func DaeConsistentInitialConditionsDeviceNone() Option { return With("device", None()) }
+
+// DaeConsistentInitialConditionsVjp is dae.consistent_initial_conditions_vjp: The gradient of a number in y0, yp0 and args, given its gradient (grad_y, grad_yp) in the pair that consistent_initial_conditions answers, float32, by the implicit function theorem: a linear solve with the transposed Jacobian of the correction and, where the mass matrix or dF/dyp is not constant, the derivative of the directions it leaves out. Returns (grad_y0, grad_yp0, grad_args), of y0's shape, y0's shape and (len(args),), or a row a state of a batch; grad_args is absent without args. Example: for y1' = k y1, 0 = y1 - y2 the pair is (y1, y1), (k y1, 0), so grad_y = (0, 1) and grad_yp = (0, 0) give grad_y0 = (1, 0), and grad_y = (0, 0) with grad_yp = (1, 0) gives grad_y0 = (k, 0) and grad_args = y1.
+// Its arrays: y0 (F32); gradY (F32); gradYp (F32); yp0 (F32, nil: not given); args (F32, nil: not given).
+// Its options: DaeConsistentInitialConditionsVjpFun, DaeConsistentInitialConditionsVjpT0, DaeConsistentInitialConditionsVjpMass, DaeConsistentInitialConditionsVjpRtol, DaeConsistentInitialConditionsVjpAtol, DaeConsistentInitialConditionsVjpNumericMode, DaeConsistentInitialConditionsVjpDevice.
+// It returns the function's outputs by name: grad_y0 (data), grad_yp0 (data), grad_args (data).
+//
+// Arrays:
+//   - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be
+//     guesses.
+//   - grad_y: The gradient in y, of its shape.
+//   - grad_yp: The gradient in the consistent slope yp0, of its shape.
+//   - yp0: A guess of dy/dt at t0, of y0's shape; None is 0.
+//   - args: Numbers for the last inputs of fun, mass and events, in their order; every state of a
+//     batch has the same.
+//
+// Outputs:
+//   - grad_y0: The gradient in y0, of its shape.
+//   - grad_yp0: The gradient in the guess yp0, of y0's shape.
+//   - grad_args: With args: each state's gradient in them, (count,) or (B, count).
+func DaeConsistentInitialConditionsVjp(y0 Array, gradY Array, gradYp Array, yp0 Array, args Array, opts ...Option) (Outputs, error) {
+	return fnDaeConsistentInitialConditionsVjp.call([]fnArray{{"y0", y0, rankAsGiven}, {"grad_y", gradY, rankAsGiven}, {"grad_yp", gradYp, rankAsGiven}, {"yp0", yp0, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// DaeConsistentInitialConditionsVjpFun sets fun: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt. Default: None.
+func DaeConsistentInitialConditionsVjpFun(v Estimator) Option { return With("fun", Nested(v)) }
+
+// DaeConsistentInitialConditionsVjpFunNone sets fun to None.
+func DaeConsistentInitialConditionsVjpFunNone() Option { return With("fun", None()) }
+
+// DaeConsistentInitialConditionsVjpT0 sets t0: The time of the start. Default: 0.0.
+func DaeConsistentInitialConditionsVjpT0(v float64) Option { return With("t0", Float(v)) }
+
+// DaeConsistentInitialConditionsVjpMass sets mass (estimator|array|None: give a Value, such as Int, Float, Str, Dict or None): The mass matrix M of the form M(t, y) dy/dt = f(t, y): an (n, n) array, a row an equation, or a UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an algebraic equation, 0 = f_i(t, y). None: fun is the residual F(t, y, yp). Default: None.
+func DaeConsistentInitialConditionsVjpMass(v Value) Option { return With("mass", v) }
+
+// DaeConsistentInitialConditionsVjpRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance, one number for every component: a step's error is kept under atol + rtol |y|. Default: 0.001.
+func DaeConsistentInitialConditionsVjpRtol(v Value) Option { return With("rtol", v) }
+
+// DaeConsistentInitialConditionsVjpAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Where an algebraic equation joins large and small components, a small one is known only to float32's rounding of the large ones, about 1e-7 of them: an atol below that asks for more than the equations hold. Default: 1e-06.
+func DaeConsistentInitialConditionsVjpAtol(v Value) Option { return With("atol", v) }
+
+// DaeConsistentInitialConditionsVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DaeConsistentInitialConditionsVjpNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// DaeConsistentInitialConditionsVjpNumericModeNone sets numeric_mode to None.
+func DaeConsistentInitialConditionsVjpNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
+// DaeConsistentInitialConditionsVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DaeConsistentInitialConditionsVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// DaeConsistentInitialConditionsVjpDeviceNone sets device to None.
+func DaeConsistentInitialConditionsVjpDeviceNone() Option { return With("device", None()) }
 
 // DatasetsMakeBlobs is datasets.make_blobs: Isotropic normal blobs for clustering, as sklearn.datasets.make_blobs. Returns (X, y): X float32 of shape (n_samples, n_features), y the int64 number of each sample's blob, and with return_centers=True also the centers (n_centers, n_features). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_blobs(n_samples=300, centers=4, random_state=0). Raises ValueError, in scikit-learn's words, when n_samples, centers and cluster_std disagree on the number of blobs.
 // Its options: DatasetsMakeBlobsNSamples, DatasetsMakeBlobsNFeatures, DatasetsMakeBlobsCenters, DatasetsMakeBlobsClusterStd, DatasetsMakeBlobsCenterBox, DatasetsMakeBlobsShuffle, DatasetsMakeBlobsRandomState, DatasetsMakeBlobsReturnCenters, DatasetsMakeBlobsDevice.
@@ -10565,6 +11088,180 @@ func DatasetsDumpSvmlightFileCommentNone() Option { return With("comment", None(
 
 // DatasetsDumpSvmlightFileMultilabel sets multilabel: y is a matrix of labels: a sample's line starts with the columns y holds a value in. Default: False.
 func DatasetsDumpSvmlightFileMultilabel(v bool) Option { return With("multilabel", Bool(v)) }
+
+// DdeSolveDde is dde.solve_dde: Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken; to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
+// Its arrays: tSpan (F64); y0 (F32, nil: not given); tEval (F64, nil: not given); args (F32, nil: not given); historyArgs (F32, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
+// Its options: DdeSolveDdeF, DdeSolveDdeHistory, DdeSolveDdeDelays, DdeSolveDdeMethod, DdeSolveDdeEvents, DdeSolveDdeFirstStep, DdeSolveDdeMaxStep, DdeSolveDdeRtol, DdeSolveDdeAtol, DdeSolveDdeNumericMode, DdeSolveDdeDevice.
+// It returns the function's outputs by name: t (data), y (data), t_events (data), y_events (data), nfev (data), status (data), message (data), success (data).
+//
+// Arrays:
+//   - t_span: The interval (t0, tf), tf after t0.
+//   - y0: The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own
+//     state there. Where it differs from that the solution jumps at t0: a delayed state before t0
+//     is the history's, and from t0 on the solution's.
+//   - t_eval: The times to answer at, inside t_span and ascending; None answers at the solver's own
+//     steps, whose ends are the times the solution's derivatives jump at among others.
+//   - args: Numbers for the inputs of f, of events and of a program of delays after the state (and,
+//     for the first two, the delayed states), in their order: (count,), or a row for each of a
+//     batch, (B, count).
+//   - history_args: Numbers for the inputs of history after t, in their order: (count,), or a row
+//     for each of a batch, (B, count).
+//   - terminal: Whether an event ends the integration: False, True, or the number of its
+//     occurrences that does; one for every event or one each. None: none does.
+//   - direction: The crossings that count: positive from below zero to above, negative the other
+//     way, 0 both; one for every event or one each. None: both.
+//
+// Outputs:
+//   - t: The times, (m,): those of t_eval the solve reached (all of them for a batch), or t0 and
+//     the end of every step. A batch without t_eval: a list with each trajectory's times.
+//   - y: The states at t, (n, m), or (B, n, m) for a batch, NaN at the times of t_eval one of its
+//     trajectories did not reach. A batch without t_eval: a list with each trajectory's (n, m)
+//     array.
+//   - t_events: With events: a list with the times of each event, (k,), or (B, k) for a batch, NaN
+//     past a trajectory's own.
+//   - y_events: With events: a list with the states at the times of t_events, (k, n) or (B, k, n).
+//   - nfev: Evaluations of f, a number or (B,).
+//   - status: 0: the end of t_span was reached; 1: a terminal event ended the integration; -1: a
+//     step failed.
+//   - message: What status means, in words: one text, or a list of B.
+//   - success: True when status is not -1.
+func DdeSolveDde(tSpan Array, y0 Array, tEval Array, args Array, historyArgs Array, terminal Array, direction Array, opts ...Option) (Outputs, error) {
+	return fnDdeSolveDde.call([]fnArray{{"t_span", tSpan, rankAsGiven}, {"y0", y0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"args", args, rankAsGiven}, {"history_args", historyArgs, rankAsGiven}, {"terminal", terminal, rankAsGiven}, {"direction", direction, rankAsGiven}}, opts)
+}
+
+// DdeSolveDdeF sets f: The right-hand side: a UserObjective whose program takes t (one value), y (n values), the state at t less each delay (n values each, in the order of delays; one input each or one input of all of them) and args' numbers, and answers dy/dt, n values. Default: None.
+func DdeSolveDdeF(v Estimator) Option { return With("f", Nested(v)) }
+
+// DdeSolveDdeFNone sets f to None.
+func DdeSolveDdeFNone() Option { return With("f", None()) }
+
+// DdeSolveDdeHistory sets history: The solution up to t0: a UserObjective whose program takes t (one value) and history_args' numbers and answers the state, n values. It is asked at times of at most t0. Default: None.
+func DdeSolveDdeHistory(v Estimator) Option { return With("history", Nested(v)) }
+
+// DdeSolveDdeHistoryNone sets history to None.
+func DdeSolveDdeHistoryNone() Option { return With("history", None()) }
+
+// DdeSolveDdeDelays sets delays (float|array|list|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The delays: a positive number, an array with one for each, or, for delays that depend on the time or on the state, a UserObjective whose program takes t, y and args' numbers and answers them. A program's delays must stay positive. Default: None.
+func DdeSolveDdeDelays(v Value) Option { return With("delays", v) }
+
+// DdeSolveDdeMethod sets method: The explicit Runge-Kutta pair, as in integrate.solve_ivp: 'RK45', 'RK23' or 'DOP853'. One of 'RK45', 'RK23', 'DOP853'. Default: 'RK45'.
+func DdeSolveDdeMethod(v string) Option { return With("method", Str(v)) }
+
+// DdeSolveDdeEvents sets events: The events: a UserObjective whose program takes what f's takes and answers one value an event. Default: None.
+func DdeSolveDdeEvents(v Estimator) Option { return With("events", Nested(v)) }
+
+// DdeSolveDdeEventsNone sets events to None.
+func DdeSolveDdeEventsNone() Option { return With("events", None()) }
+
+// DdeSolveDdeFirstStep sets first_step: The first step's size, positive and at most the length of t_span; None lets the solver choose. Default: None.
+func DdeSolveDdeFirstStep(v float64) Option { return With("first_step", Float(v)) }
+
+// DdeSolveDdeFirstStepNone sets first_step to None.
+func DdeSolveDdeFirstStepNone() Option { return With("first_step", None()) }
+
+// DdeSolveDdeMaxStep sets max_step: The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case. Default: inf.
+func DdeSolveDdeMaxStep(v float64) Option { return With("max_step", Float(v)) }
+
+// DdeSolveDdeRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5. Default: 0.001.
+func DdeSolveDdeRtol(v Value) Option { return With("rtol", v) }
+
+// DdeSolveDdeAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Default: 1e-06.
+func DdeSolveDdeAtol(v Value) Option { return With("atol", v) }
+
+// DdeSolveDdeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DdeSolveDdeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DdeSolveDdeNumericModeNone sets numeric_mode to None.
+func DdeSolveDdeNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DdeSolveDdeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DdeSolveDdeDevice(v string) Option { return With("device", Str(v)) }
+
+// DdeSolveDdeDeviceNone sets device to None.
+func DdeSolveDdeDeviceNone() Option { return With("device", None()) }
+
+// DdeSolveDdeVjp is dde.solve_dde_vjp: The gradient of a number in y0, args and history_args, given its gradient in the y that solve_dde answers at t_eval: the vector-Jacobian product of the solve, float32. The arguments are solve_dde's, t_eval required, with grad_y, of the shape of y. The solve is made again with every step kept, then the steps are taken backward by their exact derivative (the discrete adjoint): the gradient in a delayed state goes to the earlier step it was read from, or through the history's program to history_args, and where a program gives the delays the derivative of their times is included. The steps' ends are held as they were taken; where y0 makes the state jump at t0 and a program gives the delays, the time the jump arrives at moves with y and args, and its derivative is included too. Returns (grad_y0, grad_args, grad_history_args), each with a row a trajectory of a batch: grad_y0 is the gradient in the state at t0 (without y0 that state is the history's, and grad_history_args holds its part); the other two are absent without args and history_args. What args or history_args shared by a batch get is the sum of the rows. Of a solve that ended early grad_y has the columns y has; in a batch the columns a trajectory did not reach are not read. A trajectory that failed has the gradient of the times it reached. The memory is twice that of every step of the solve. Example: with y'(t) = -y(t - 1) from y = 1 up to 0 over (0, 1), t_eval [1] and grad_y [[1]], the gradient in y0 = 1 is 1.
+// Its arrays: tSpan (F64); tEval (F64, nil: not given); gradY (F32); y0 (F32, nil: not given); args (F32, nil: not given); historyArgs (F32, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
+// Its options: DdeSolveDdeVjpF, DdeSolveDdeVjpHistory, DdeSolveDdeVjpDelays, DdeSolveDdeVjpMethod, DdeSolveDdeVjpEvents, DdeSolveDdeVjpFirstStep, DdeSolveDdeVjpMaxStep, DdeSolveDdeVjpRtol, DdeSolveDdeVjpAtol, DdeSolveDdeVjpNumericMode, DdeSolveDdeVjpDevice.
+// It returns the function's outputs by name: grad_y0 (data), grad_args (data), grad_history_args (data).
+//
+// Arrays:
+//   - t_span: The interval (t0, tf), tf after t0.
+//   - t_eval: The times to answer at, inside t_span and ascending; None answers at the solver's own
+//     steps, whose ends are the times the solution's derivatives jump at among others.
+//   - grad_y: The gradient in solve_dde's y, (n, len(t_eval)), or (B, n, len(t_eval)) for a batch.
+//   - y0: The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own
+//     state there. Where it differs from that the solution jumps at t0: a delayed state before t0
+//     is the history's, and from t0 on the solution's.
+//   - args: Numbers for the inputs of f, of events and of a program of delays after the state (and,
+//     for the first two, the delayed states), in their order: (count,), or a row for each of a
+//     batch, (B, count).
+//   - history_args: Numbers for the inputs of history after t, in their order: (count,), or a row
+//     for each of a batch, (B, count).
+//   - terminal: Whether an event ends the integration: False, True, or the number of its
+//     occurrences that does; one for every event or one each. None: none does.
+//   - direction: The crossings that count: positive from below zero to above, negative the other
+//     way, 0 both; one for every event or one each. None: both.
+//
+// Outputs:
+//   - grad_y0: The gradient in the state at t0, (n,) or (B, n).
+//   - grad_args: With args: each trajectory's gradient in them, (count,) or (B, count).
+//   - grad_history_args: With history_args: each trajectory's gradient in them, (count,) or (B,
+//     count).
+func DdeSolveDdeVjp(tSpan Array, tEval Array, gradY Array, y0 Array, args Array, historyArgs Array, terminal Array, direction Array, opts ...Option) (Outputs, error) {
+	return fnDdeSolveDdeVjp.call([]fnArray{{"t_span", tSpan, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"grad_y", gradY, rankAsGiven}, {"y0", y0, rankAsGiven}, {"args", args, rankAsGiven}, {"history_args", historyArgs, rankAsGiven}, {"terminal", terminal, rankAsGiven}, {"direction", direction, rankAsGiven}}, opts)
+}
+
+// DdeSolveDdeVjpF sets f: The right-hand side: a UserObjective whose program takes t (one value), y (n values), the state at t less each delay (n values each, in the order of delays; one input each or one input of all of them) and args' numbers, and answers dy/dt, n values. Default: None.
+func DdeSolveDdeVjpF(v Estimator) Option { return With("f", Nested(v)) }
+
+// DdeSolveDdeVjpFNone sets f to None.
+func DdeSolveDdeVjpFNone() Option { return With("f", None()) }
+
+// DdeSolveDdeVjpHistory sets history: The solution up to t0: a UserObjective whose program takes t (one value) and history_args' numbers and answers the state, n values. It is asked at times of at most t0. Default: None.
+func DdeSolveDdeVjpHistory(v Estimator) Option { return With("history", Nested(v)) }
+
+// DdeSolveDdeVjpHistoryNone sets history to None.
+func DdeSolveDdeVjpHistoryNone() Option { return With("history", None()) }
+
+// DdeSolveDdeVjpDelays sets delays (float|array|list|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The delays: a positive number, an array with one for each, or, for delays that depend on the time or on the state, a UserObjective whose program takes t, y and args' numbers and answers them. A program's delays must stay positive. Default: None.
+func DdeSolveDdeVjpDelays(v Value) Option { return With("delays", v) }
+
+// DdeSolveDdeVjpMethod sets method: The explicit Runge-Kutta pair, as in integrate.solve_ivp: 'RK45', 'RK23' or 'DOP853'. One of 'RK45', 'RK23', 'DOP853'. Default: 'RK45'.
+func DdeSolveDdeVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// DdeSolveDdeVjpEvents sets events: The events: a UserObjective whose program takes what f's takes and answers one value an event. Default: None.
+func DdeSolveDdeVjpEvents(v Estimator) Option { return With("events", Nested(v)) }
+
+// DdeSolveDdeVjpEventsNone sets events to None.
+func DdeSolveDdeVjpEventsNone() Option { return With("events", None()) }
+
+// DdeSolveDdeVjpFirstStep sets first_step: The first step's size, positive and at most the length of t_span; None lets the solver choose. Default: None.
+func DdeSolveDdeVjpFirstStep(v float64) Option { return With("first_step", Float(v)) }
+
+// DdeSolveDdeVjpFirstStepNone sets first_step to None.
+func DdeSolveDdeVjpFirstStepNone() Option { return With("first_step", None()) }
+
+// DdeSolveDdeVjpMaxStep sets max_step: The longest step taken, positive; infinite by default. No step is longer than the smallest delay in any case. Default: inf.
+func DdeSolveDdeVjpMaxStep(v float64) Option { return With("max_step", Float(v)) }
+
+// DdeSolveDdeVjpRtol sets rtol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component; at least 1.2e-5. Default: 0.001.
+func DdeSolveDdeVjpRtol(v Value) Option { return With("rtol", v) }
+
+// DdeSolveDdeVjpAtol sets atol (float|array|list: give a Value, such as Int, Float, Str, Dict or None): The absolute tolerance, one number or one a component, not negative. Default: 1e-06.
+func DdeSolveDdeVjpAtol(v Value) Option { return With("atol", v) }
+
+// DdeSolveDdeVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func DdeSolveDdeVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// DdeSolveDdeVjpNumericModeNone sets numeric_mode to None.
+func DdeSolveDdeVjpNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// DdeSolveDdeVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func DdeSolveDdeVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// DdeSolveDdeVjpDeviceNone sets device to None.
+func DdeSolveDdeVjpDeviceNone() Option { return With("device", None()) }
 
 // DecompositionRandomizedSvd is decomposition.randomized_svd: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 // Its arrays: m (F32).
@@ -16020,8 +16717,7 @@ func InterpolateRbfInterpolatorBackwardDeviceNone() Option { return With("device
 //   - neighbors: The simplices beside each one, as the fit answered them.
 //
 // Outputs:
-//   - corners: The rows of the corners in points, counted from 0 in every language: xi's shape
-//     without its last axis, then D + 1.
+//   - corners: The rows of the corners in points: xi's shape without its last axis, then D + 1.
 //   - weights: The point's weights at them, of corners' shape.
 //   - slopes: With gradient: the weights' derivatives along the coordinates, a last axis of D
 //     behind corners' shape.
@@ -21717,7 +22413,7 @@ func ManifoldSpectralEmbedding(adjacency Array, opts ...Option) (Outputs, error)
 // ManifoldSpectralEmbeddingNComponents sets n_components: Dimension of the embedding. Default: 8.
 func ManifoldSpectralEmbeddingNComponents(v int64) Option { return With("n_components", Int(v)) }
 
-// ManifoldSpectralEmbeddingEigenSolver sets eigen_solver: The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, or 'lobpcg', LOBPCG without a preconditioner. One of 'arpack', 'lobpcg'. Default: None.
+// ManifoldSpectralEmbeddingEigenSolver sets eigen_solver: The eigensolver (SpectralEmbedding's eigen_solver): None and 'arpack', a restarted Lanczos iteration, 'lobpcg', LOBPCG without a preconditioner, or 'amg', LOBPCG preconditioned by a multigrid cycle of the graph Laplacian. One of 'arpack', 'lobpcg', 'amg'. Default: None.
 func ManifoldSpectralEmbeddingEigenSolver(v string) Option { return With("eigen_solver", Str(v)) }
 
 // ManifoldSpectralEmbeddingEigenSolverNone sets eigen_solver to None.
@@ -36033,7 +36729,7 @@ func OptimizeRosenHessProdDevice(v string) Option { return With("device", Str(v)
 func OptimizeRosenHessProdDeviceNone() Option { return With("device", None()) }
 
 // OptimizeQuadraticAssignment is optimize.quadratic_assignment: Match the nodes of two graphs (SciPy's quadratic_assignment), float32: look for the permutation p of least sum over i, j of A[i, j] B[p[i], p[j]] (of greatest with options={'maximize': 1}). method 'faq' (the default) is the Fast Approximate QAP method, whose matrix products and linear assignments run on every core or on the GPU; '2opt' exchanges pairs until none is better. Neither is certain to find the best permutation. options takes SciPy's numbers: maximize, and for 'faq' maxiter (30), tol (0.03) and shuffle_input; the array options are arguments: partial_match and partial_guess, (k, 2) rows of a node of A and its node of B, and P0, the first doubly stochastic matrix; init is SciPy's P0 given as a word. Returns SciPy's OptimizeResult: col_ind, fun and nit. Example: A = ((0, 1), (0, 0)), B = ((0, 0), (1, 0)) gives col_ind (0, 1) with fun 0. Differences from SciPy: rng None is a fixed seed; the draws are this library's own. Raises ValueError, in SciPy's words, for matrices that are not square or not of one size and for matches that name a node twice.
-// Its arrays: a (F32); b (F32); partialMatch (F32, nil: not given); partialGuess (F32, nil: not given); p0 (F32, nil: not given).
+// Its arrays: a (F32); b (F32); partialMatch (I64, nil: not given); partialGuess (I64, nil: not given); p0 (F32, nil: not given).
 // Its options: OptimizeQuadraticAssignmentMethod, OptimizeQuadraticAssignmentOptions, OptimizeQuadraticAssignmentInit, OptimizeQuadraticAssignmentRng, OptimizeQuadraticAssignmentNumericMode, OptimizeQuadraticAssignmentDevice.
 // It returns the function's outputs by name: col_ind (data), fun (data), nit (data).
 //
@@ -36159,18 +36855,21 @@ func ParallelTrainingOrderedSumGradientsShardTensorsNone() Option {
 	return With("shard_tensors", None())
 }
 
-// PdeHeat is pde.heat: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
-// Its arrays: u0 (F32).
+// PdeHeat is pde.heat: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations). With a coefficient field k the equation is u_t = diffusivity * div(k grad(u)). In a recording session u0, diffusivity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The explicit steps are stable while diffusivity * k * dt / dx**2, summed over the axes at the largest k, is at most 1/2; a longer step is run as asked and its answer grows. For example, heat([0, 1, 0], diffusivity=0.25, dt=1.0, steps=1) answers (0.25, 0.5, 0.25).
+// Its arrays: u0 (F32); coefficient (F32, nil: not given).
 // Its options: PdeHeatDiffusivity, PdeHeatDt, PdeHeatSteps, PdeHeatDx, PdeHeatBc, PdeHeatBcValue, PdeHeatMethod, PdeHeatIterations, PdeHeatDevice.
 // It returns the function's outputs by name: u (data).
 //
 // Arrays:
 //   - u0: The field at the start, one value for each grid point.
+//   - coefficient: A field k of u0's shape that diffusivity is multiplied by at each grid point (a
+//     face between two points takes the mean of theirs), each value finite and >= 0; None is 1
+//     everywhere.
 //
 // Outputs:
 //   - u: The field after the steps, the input's shape.
-func PdeHeat(u0 Array, opts ...Option) (Outputs, error) {
-	return fnPdeHeat.call([]fnArray{{"u0", u0, rankAsGiven}}, opts)
+func PdeHeat(u0 Array, coefficient Array, opts ...Option) (Outputs, error) {
+	return fnPdeHeat.call([]fnArray{{"u0", u0, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
 }
 
 // PdeHeatDiffusivity sets diffusivity: The diffusivity, finite and >= 0. Required.
@@ -36203,18 +36902,21 @@ func PdeHeatDevice(v string) Option { return With("device", Str(v)) }
 // PdeHeatDeviceNone sets device to None.
 func PdeHeatDeviceNone() Option { return With("device", None()) }
 
-// PdeAdvection is pde.advection: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
-// Its arrays: u0 (F32).
+// PdeAdvection is pde.advection: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff). With a coefficient field k the velocity at a point is velocity * k. In a recording session u0, velocity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The upwind steps are stable while abs(velocity * k) * dt / dx, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
+// Its arrays: u0 (F32); coefficient (F32, nil: not given).
 // Its options: PdeAdvectionVelocity, PdeAdvectionDt, PdeAdvectionSteps, PdeAdvectionDx, PdeAdvectionBc, PdeAdvectionBcValue, PdeAdvectionScheme, PdeAdvectionDevice.
 // It returns the function's outputs by name: u (data).
 //
 // Arrays:
 //   - u0: The field at the start, one value for each grid point.
+//   - coefficient: A field k that velocity is multiplied by at each grid point, finite and of any
+//     sign: of u0's shape (the same for every axis), or one such field for each axis, the axes
+//     first; for scheme='upwind'. None is 1 everywhere.
 //
 // Outputs:
 //   - u: The field after the steps, the input's shape.
-func PdeAdvection(u0 Array, opts ...Option) (Outputs, error) {
-	return fnPdeAdvection.call([]fnArray{{"u0", u0, rankAsGiven}}, opts)
+func PdeAdvection(u0 Array, coefficient Array, opts ...Option) (Outputs, error) {
+	return fnPdeAdvection.call([]fnArray{{"u0", u0, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
 }
 
 // PdeAdvectionVelocity sets velocity (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The velocity: one number for every axis, or one per axis (finite). Required.
@@ -36244,19 +36946,21 @@ func PdeAdvectionDevice(v string) Option { return With("device", Str(v)) }
 // PdeAdvectionDeviceNone sets device to None.
 func PdeAdvectionDeviceNone() Option { return With("device", None()) }
 
-// PdeWave is pde.wave: The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme.
-// Its arrays: u0 (F32); v0 (F32, nil: not given).
+// PdeWave is pde.wave: The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme. With a coefficient field k the speed at a point is speed * k. In a recording session u0, v0, speed, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The steps are stable while (speed * k * dt / dx)**2, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
+// Its arrays: u0 (F32); v0 (F32, nil: not given); coefficient (F32, nil: not given).
 // Its options: PdeWaveSpeed, PdeWaveDt, PdeWaveSteps, PdeWaveDx, PdeWaveBc, PdeWaveBcValue, PdeWaveDevice.
 // It returns the function's outputs by name: u (data).
 //
 // Arrays:
 //   - u0: The field at the start, one value for each grid point.
 //   - v0: The rate of change of the field at the start, in the shape of u0; None is 0.
+//   - coefficient: A field k of u0's shape that speed is multiplied by at each grid point, each
+//     value finite and >= 0; None is 1 everywhere.
 //
 // Outputs:
 //   - u: The field after the steps, the input's shape.
-func PdeWave(u0 Array, v0 Array, opts ...Option) (Outputs, error) {
-	return fnPdeWave.call([]fnArray{{"u0", u0, rankAsGiven}, {"v0", v0, rankAsGiven}}, opts)
+func PdeWave(u0 Array, v0 Array, coefficient Array, opts ...Option) (Outputs, error) {
+	return fnPdeWave.call([]fnArray{{"u0", u0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
 }
 
 // PdeWaveSpeed sets speed: The wave speed, finite and >= 0. Required.
@@ -36415,6 +37119,168 @@ func PdeSpectralBurgersDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeSpectralBurgersDeviceNone sets device to None.
 func PdeSpectralBurgersDeviceNone() Option { return With("device", None()) }
+
+// PdeHeatBackward is pde.heat_backward: The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).
+// Its arrays: u0 (F32); grad (F32); coefficient (F32, nil: not given).
+// Its options: PdeHeatBackwardDiffusivity, PdeHeatBackwardDt, PdeHeatBackwardSteps, PdeHeatBackwardDx, PdeHeatBackwardBc, PdeHeatBackwardBcValue, PdeHeatBackwardMethod, PdeHeatBackwardIterations, PdeHeatBackwardCheckpointEvery, PdeHeatBackwardDevice.
+// It returns the function's outputs by name: u0_grad (data), rate_grad (data), bc_value_grad (data).
+//
+// Arrays:
+//   - u0: The field at the start, as the forward took it.
+//   - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
+//   - coefficient: The coefficient field, as the forward took it; None is 1 everywhere.
+//
+// Outputs:
+//   - u0_grad: The gradient in u0, its shape.
+//   - rate_grad: The gradient in the rate diffusivity * coefficient * dt / dx**2 of each axis at
+//     each point: one field of u0's shape for each axis. The gradient in the diffusivity is the sum
+//     of dt / dx**2 * coefficient * rate_grad; the one in the coefficient is dt / dx**2 *
+//     diffusivity * rate_grad, summed over the axes.
+//   - bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
+func PdeHeatBackward(u0 Array, grad Array, coefficient Array, opts ...Option) (Outputs, error) {
+	return fnPdeHeatBackward.call([]fnArray{{"u0", u0, rankAsGiven}, {"grad", grad, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
+}
+
+// PdeHeatBackwardDiffusivity sets diffusivity: The diffusivity, finite and >= 0. Required.
+func PdeHeatBackwardDiffusivity(v float64) Option { return With("diffusivity", Float(v)) }
+
+// PdeHeatBackwardDt sets dt: The time step, finite and > 0. Required.
+func PdeHeatBackwardDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeHeatBackwardSteps sets steps: The number of time steps, >= 0. Required.
+func PdeHeatBackwardSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeHeatBackwardDx sets dx (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The grid spacing: one number, or one per axis (each finite and > 0). Default: 1.0.
+func PdeHeatBackwardDx(v Value) Option { return With("dx", v) }
+
+// PdeHeatBackwardBc sets bc: The boundary condition: 'periodic', 'dirichlet' or 'neumann'. Default: 'periodic'.
+func PdeHeatBackwardBc(v string) Option { return With("bc", Str(v)) }
+
+// PdeHeatBackwardBcValue sets bc_value: The Dirichlet value, finite. Default: 0.0.
+func PdeHeatBackwardBcValue(v float64) Option { return With("bc_value", Float(v)) }
+
+// PdeHeatBackwardMethod sets method: The time scheme: 'explicit', 'jacobi' or 'cg'. Default: 'explicit'.
+func PdeHeatBackwardMethod(v string) Option { return With("method", Str(v)) }
+
+// PdeHeatBackwardIterations sets iterations: The implicit methods' iterations per step, >= 1. Default: 20.
+func PdeHeatBackwardIterations(v int64) Option { return With("iterations", Int(v)) }
+
+// PdeHeatBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
+func PdeHeatBackwardCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
+
+// PdeHeatBackwardCheckpointEveryNone sets checkpoint_every to None.
+func PdeHeatBackwardCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeHeatBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeHeatBackwardDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeHeatBackwardDeviceNone sets device to None.
+func PdeHeatBackwardDeviceNone() Option { return With("device", None()) }
+
+// PdeAdvectionBackward is pde.advection_backward: The gradients of advection: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the Courant number at every point and in the boundary value, exact for the scheme that advection runs. For example, advection_backward([1, 2, 4], [1, 0, 0], 1.0, dt=0.5, steps=1) answers u0_grad (0.5, 0, 0.5).
+// Its arrays: u0 (F32); grad (F32); coefficient (F32, nil: not given).
+// Its options: PdeAdvectionBackwardVelocity, PdeAdvectionBackwardDt, PdeAdvectionBackwardSteps, PdeAdvectionBackwardDx, PdeAdvectionBackwardBc, PdeAdvectionBackwardBcValue, PdeAdvectionBackwardScheme, PdeAdvectionBackwardCheckpointEvery, PdeAdvectionBackwardDevice.
+// It returns the function's outputs by name: u0_grad (data), rate_grad (data), bc_value_grad (data).
+//
+// Arrays:
+//   - u0: The field at the start, as the forward took it.
+//   - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
+//   - coefficient: The coefficient field, as the forward took it: of u0's shape, or one such field
+//     for each axis; None is 1 everywhere.
+//
+// Outputs:
+//   - u0_grad: The gradient in u0, its shape.
+//   - rate_grad: The gradient in the Courant number velocity * coefficient * dt / dx of each axis
+//     at each point: one field of u0's shape for each axis. At a Courant number of 0 it is the
+//     slope of the side the scheme takes there, that of a positive one.
+//   - bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
+func PdeAdvectionBackward(u0 Array, grad Array, coefficient Array, opts ...Option) (Outputs, error) {
+	return fnPdeAdvectionBackward.call([]fnArray{{"u0", u0, rankAsGiven}, {"grad", grad, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
+}
+
+// PdeAdvectionBackwardVelocity sets velocity (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The velocity: one number for every axis, or one per axis (finite). Required.
+func PdeAdvectionBackwardVelocity(v Value) Option { return With("velocity", v) }
+
+// PdeAdvectionBackwardDt sets dt: The time step, finite and > 0. Required.
+func PdeAdvectionBackwardDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeAdvectionBackwardSteps sets steps: The number of time steps, >= 0. Required.
+func PdeAdvectionBackwardSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeAdvectionBackwardDx sets dx (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The grid spacing: one number, or one per axis (each finite and > 0). Default: 1.0.
+func PdeAdvectionBackwardDx(v Value) Option { return With("dx", v) }
+
+// PdeAdvectionBackwardBc sets bc: The boundary condition: 'periodic', 'dirichlet' or 'neumann'. Default: 'periodic'.
+func PdeAdvectionBackwardBc(v string) Option { return With("bc", Str(v)) }
+
+// PdeAdvectionBackwardBcValue sets bc_value: The Dirichlet value, finite. Default: 0.0.
+func PdeAdvectionBackwardBcValue(v float64) Option { return With("bc_value", Float(v)) }
+
+// PdeAdvectionBackwardScheme sets scheme: The scheme: 'upwind' or 'lax-wendroff'. Default: 'upwind'.
+func PdeAdvectionBackwardScheme(v string) Option { return With("scheme", Str(v)) }
+
+// PdeAdvectionBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
+func PdeAdvectionBackwardCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
+
+// PdeAdvectionBackwardCheckpointEveryNone sets checkpoint_every to None.
+func PdeAdvectionBackwardCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeAdvectionBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeAdvectionBackwardDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeAdvectionBackwardDeviceNone sets device to None.
+func PdeAdvectionBackwardDeviceNone() Option { return With("device", None()) }
+
+// PdeWaveBackward is pde.wave_backward: The gradients of wave: from the gradient of a number in the field after the steps, its gradients in the field and its rate of change at the start, in the squared Courant number at every point and in the boundary value, exact for the leapfrog scheme that wave runs. For example, wave_backward([0, 1, 0], [1, 0, 0], speed=1.0, dt=0.5, steps=1) answers v0_grad (0.5, 0, 0).
+// Its arrays: u0 (F32); grad (F32); v0 (F32, nil: not given); coefficient (F32, nil: not given).
+// Its options: PdeWaveBackwardSpeed, PdeWaveBackwardDt, PdeWaveBackwardSteps, PdeWaveBackwardDx, PdeWaveBackwardBc, PdeWaveBackwardBcValue, PdeWaveBackwardCheckpointEvery, PdeWaveBackwardDevice.
+// It returns the function's outputs by name: u0_grad (data), v0_grad (data), rate_grad (data), bc_value_grad (data).
+//
+// Arrays:
+//   - u0: The field at the start, as the forward took it.
+//   - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
+//   - v0: The field's rate of change at the start, as the forward took it; None is 0.
+//   - coefficient: The coefficient field, as the forward took it; None is 1 everywhere.
+//
+// Outputs:
+//   - u0_grad: The gradient in u0, its shape.
+//   - v0_grad: The gradient in v0, the shape of u0 (at v0 = 0 where none was given).
+//   - rate_grad: The gradient in the squared Courant number (speed * coefficient * dt / dx)**2 of
+//     each axis at each point: one field of u0's shape for each axis.
+//   - bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
+func PdeWaveBackward(u0 Array, grad Array, v0 Array, coefficient Array, opts ...Option) (Outputs, error) {
+	return fnPdeWaveBackward.call([]fnArray{{"u0", u0, rankAsGiven}, {"grad", grad, rankAsGiven}, {"v0", v0, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
+}
+
+// PdeWaveBackwardSpeed sets speed: The wave speed, finite and >= 0. Required.
+func PdeWaveBackwardSpeed(v float64) Option { return With("speed", Float(v)) }
+
+// PdeWaveBackwardDt sets dt: The time step, finite and > 0. Required.
+func PdeWaveBackwardDt(v float64) Option { return With("dt", Float(v)) }
+
+// PdeWaveBackwardSteps sets steps: The number of time steps, >= 0. Required.
+func PdeWaveBackwardSteps(v int64) Option { return With("steps", Int(v)) }
+
+// PdeWaveBackwardDx sets dx (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The grid spacing: one number, or one per axis (each finite and > 0). Default: 1.0.
+func PdeWaveBackwardDx(v Value) Option { return With("dx", v) }
+
+// PdeWaveBackwardBc sets bc: The boundary condition: 'periodic', 'dirichlet' or 'neumann'. Default: 'periodic'.
+func PdeWaveBackwardBc(v string) Option { return With("bc", Str(v)) }
+
+// PdeWaveBackwardBcValue sets bc_value: The Dirichlet value, finite. Default: 0.0.
+func PdeWaveBackwardBcValue(v float64) Option { return With("bc_value", Float(v)) }
+
+// PdeWaveBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
+func PdeWaveBackwardCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
+
+// PdeWaveBackwardCheckpointEveryNone sets checkpoint_every to None.
+func PdeWaveBackwardCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeWaveBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func PdeWaveBackwardDevice(v string) Option { return With("device", Str(v)) }
+
+// PdeWaveBackwardDeviceNone sets device to None.
+func PdeWaveBackwardDeviceNone() Option { return With("device", None()) }
 
 // PharmacometricsSimulate is pharmacometrics.simulate: Simulate compartment amounts from NONMEM-style dosing and observation records.
 // Its arrays: time (F32); amt (F32, nil: not given); id (I64, nil: not given); evid (I32, nil: not given); cmt (I32, nil: not given); rate (F32, nil: not given); ii (F32, nil: not given); ss (I32, nil: not given); addl (I32, nil: not given); params (F32, nil: not given); rateMatrix (F32, nil: not given); bioavailability (F32, nil: not given); lag (F32, nil: not given); modeledRate (F32, nil: not given); modeledDuration (F32, nil: not given); initial (F32, nil: not given).
@@ -38760,6 +39626,213 @@ func LogisticConfIntDevice(v string) Option { return With("device", Str(v)) }
 
 // LogisticConfIntDeviceNone sets device to None.
 func LogisticConfIntDeviceNone() Option { return With("device", None()) }
+
+// SdeSdeint is sde.sdeint: Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler""s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
+// Its arrays: y0 (F32); ts (F64); args (F32, nil: not given).
+// Its options: SdeSdeintF, SdeSdeintG, SdeSdeintNoiseType, SdeSdeintSdeType, SdeSdeintMethod, SdeSdeintDt, SdeSdeintAdaptive, SdeSdeintRtol, SdeSdeintAtol, SdeSdeintDtMin, SdeSdeintLevySteps, SdeSdeintRandomState, SdeSdeintFullOutput, SdeSdeintNumericMode, SdeSdeintDevice.
+// It returns the function's outputs by name: ys (data), steps (data), rejected (data).
+//
+// Arrays:
+//   - y0: The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian
+//     motion of its own.
+//   - ts: The times to answer at, two or more, strictly increasing; the first is that of y0.
+//   - args: Numbers for the inputs of f and g after t and y, in their order: every path has the
+//     same.
+//
+// Outputs:
+//   - ys: The states at ts, (len(ts), d), or (len(ts), paths, d) for many paths. A path that
+//     stopped being finite under adaptive steps is NaN from there on.
+//   - steps: With full_output: the steps taken, a number or one a path.
+//   - rejected: With full_output: the steps tried and refused (adaptive), a number or one a path.
+func SdeSdeint(y0 Array, ts Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSdeSdeint.call([]fnArray{{"y0", y0, rankAsGiven}, {"ts", ts, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// SdeSdeintF sets f: The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values. Default: None.
+func SdeSdeintF(v Estimator) Option { return With("f", Nested(v)) }
+
+// SdeSdeintFNone sets f to None.
+func SdeSdeintFNone() Option { return With("f", None()) }
+
+// SdeSdeintG sets g: The diffusion: a UserObjective whose program takes what f's takes and answers d values for diagonal or scalar noise, else d * m, a row a component of the state and a column a channel of the noise. Default: None.
+func SdeSdeintG(v Estimator) Option { return With("g", Nested(v)) }
+
+// SdeSdeintGNone sets g to None.
+func SdeSdeintGNone() Option { return With("g", None()) }
+
+// SdeSdeintNoiseType sets noise_type: What g is. 'diagonal': component i has a Brownian motion of its own, and g_i reads y_i alone of the state. 'scalar': one Brownian motion for all. 'additive': m of them, and g does not read y. 'commutative': m of them, and the derivative of each column of g along another is that of the other along it, which makes 'milstein' exact without the areas between channels. 'general': m of them, nothing assumed. One of 'diagonal', 'scalar', 'additive', 'commutative', 'general'. Default: 'diagonal'.
+func SdeSdeintNoiseType(v string) Option { return With("noise_type", Str(v)) }
+
+// SdeSdeintSdeType sets sde_type: The integral the equation is written in: 'ito' or 'stratonovich'. The two are different equations unless g does not read y: an equation in Stratonovich's sense is Ito's with g dg/dy / 2 added to its drift. One of 'ito', 'stratonovich'. Default: 'ito'.
+func SdeSdeintSdeType(v string) Option { return With("sde_type", Str(v)) }
+
+// SdeSdeintMethod sets method: The scheme. For 'ito': 'euler' (Euler and Maruyama), 'milstein', 'srk' (Roessler's stochastic Runge-Kutta methods SRI1W1 and SRA1). For 'stratonovich': 'midpoint', 'heun', 'euler_heun', 'milstein'. For additive noise any of them. None: 'srk' for 'ito' ('milstein' for commutative and 'euler' for general noise), 'midpoint' for 'stratonovich'. One of 'euler', 'milstein', 'srk', 'midpoint', 'heun', 'euler_heun'. Default: None.
+func SdeSdeintMethod(v string) Option { return With("method", Str(v)) }
+
+// SdeSdeintMethodNone sets method to None.
+func SdeSdeintMethodNone() Option { return With("method", None()) }
+
+// SdeSdeintDt sets dt: The step: each interval between two times of ts is cut into equal steps no longer than it. With adaptive=True the first step tried. Default: 0.001.
+func SdeSdeintDt(v float64) Option { return With("dt", Float(v)) }
+
+// SdeSdeintAdaptive sets adaptive: Let the error of each step, one step beside two of its halves on the same path, choose the next one's length. For a method of strong order 1 or more. Default: False.
+func SdeSdeintAdaptive(v bool) Option { return With("adaptive", Bool(v)) }
+
+// SdeSdeintRtol sets rtol: With adaptive=True: a step's error is kept under atol + rtol |y|. Default: 1e-05.
+func SdeSdeintRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// SdeSdeintAtol sets atol: With adaptive=True: the absolute tolerance. Default: 0.0001.
+func SdeSdeintAtol(v float64) Option { return With("atol", Float(v)) }
+
+// SdeSdeintDtMin sets dt_min: With adaptive=True: the shortest step, which is taken whatever its error; a warning counts them. Default: 1e-05.
+func SdeSdeintDtMin(v float64) Option { return With("dt_min", Float(v)) }
+
+// SdeSdeintLevySteps sets levy_steps: For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument. Default: None.
+func SdeSdeintLevySteps(v int64) Option { return With("levy_steps", Int(v)) }
+
+// SdeSdeintLevyStepsNone sets levy_steps to None.
+func SdeSdeintLevyStepsNone() Option { return With("levy_steps", None()) }
+
+// SdeSdeintRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func SdeSdeintRandomState(v Value) Option { return With("random_state", v) }
+
+// SdeSdeintFullOutput sets full_output: Also return the steps each path took and those it was refused. Default: False.
+func SdeSdeintFullOutput(v bool) Option { return With("full_output", Bool(v)) }
+
+// SdeSdeintNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func SdeSdeintNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// SdeSdeintNumericModeNone sets numeric_mode to None.
+func SdeSdeintNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// SdeSdeintDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SdeSdeintDevice(v string) Option { return With("device", Str(v)) }
+
+// SdeSdeintDeviceNone sets device to None.
+func SdeSdeintDeviceNone() Option { return With("device", None()) }
+
+// SdeSdeintVjp is sde.sdeint_vjp: The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product of the solve, float32. The arguments are sdeint's, with grad_ys, of the shape of its answer. The solve is made again with its states kept, then every step is taken backward by the exact derivative of the scheme (the discrete adjoint), 'milstein""s second derivatives of g included; the Brownian path is asked again, never stored, so the backward pass meets the noise of the forward one. Adaptive steps are differentiated as they were taken, their lengths held. Returns (grad_y0, grad_args): grad_y0 has y0's shape; grad_args holds a row a path, whose sum is the gradient of the args all paths share, and is absent without args. The memory is every state of the solve, 4 d bytes a step and path (two states a step with adaptive=True), and nothing of the noise: a long solve is made lighter by a longer dt, or by taking its paths in several calls. Example: for dy = a y dt + b y dW by 'euler' with two steps, ys[-1] = y0 A B with A = 1 + a h + b W1 and B = 1 + a h + b W2, and grad_ys = [[0], [1]] gives grad_y0 = A B and grad_args = [y0 h (A + B), y0 (W1 B + W2 A)]. The times ts have no gradient: the path is a function of their ends.
+// Its arrays: y0 (F32); ts (F64); gradYs (F32); args (F32, nil: not given).
+// Its options: SdeSdeintVjpF, SdeSdeintVjpG, SdeSdeintVjpNoiseType, SdeSdeintVjpSdeType, SdeSdeintVjpMethod, SdeSdeintVjpDt, SdeSdeintVjpAdaptive, SdeSdeintVjpRtol, SdeSdeintVjpAtol, SdeSdeintVjpDtMin, SdeSdeintVjpLevySteps, SdeSdeintVjpRandomState, SdeSdeintVjpNumericMode, SdeSdeintVjpDevice.
+// It returns the function's outputs by name: grad_y0 (data), grad_args (data).
+//
+// Arrays:
+//   - y0: The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian
+//     motion of its own.
+//   - ts: The times to answer at, two or more, strictly increasing; the first is that of y0.
+//   - grad_ys: The gradient in sdeint's answer, of its shape.
+//   - args: Numbers for the inputs of f and g after t and y, in their order: every path has the
+//     same.
+//
+// Outputs:
+//   - grad_y0: The gradient in y0, of its shape.
+//   - grad_args: With args: each path's gradient in them, (count,) or (paths, count).
+func SdeSdeintVjp(y0 Array, ts Array, gradYs Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSdeSdeintVjp.call([]fnArray{{"y0", y0, rankAsGiven}, {"ts", ts, rankAsGiven}, {"grad_ys", gradYs, rankAsGiven}, {"args", args, rankAsGiven}}, opts)
+}
+
+// SdeSdeintVjpF sets f: The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values. Default: None.
+func SdeSdeintVjpF(v Estimator) Option { return With("f", Nested(v)) }
+
+// SdeSdeintVjpFNone sets f to None.
+func SdeSdeintVjpFNone() Option { return With("f", None()) }
+
+// SdeSdeintVjpG sets g: The diffusion: a UserObjective whose program takes what f's takes and answers d values for diagonal or scalar noise, else d * m, a row a component of the state and a column a channel of the noise. Default: None.
+func SdeSdeintVjpG(v Estimator) Option { return With("g", Nested(v)) }
+
+// SdeSdeintVjpGNone sets g to None.
+func SdeSdeintVjpGNone() Option { return With("g", None()) }
+
+// SdeSdeintVjpNoiseType sets noise_type: What g is. 'diagonal': component i has a Brownian motion of its own, and g_i reads y_i alone of the state. 'scalar': one Brownian motion for all. 'additive': m of them, and g does not read y. 'commutative': m of them, and the derivative of each column of g along another is that of the other along it, which makes 'milstein' exact without the areas between channels. 'general': m of them, nothing assumed. One of 'diagonal', 'scalar', 'additive', 'commutative', 'general'. Default: 'diagonal'.
+func SdeSdeintVjpNoiseType(v string) Option { return With("noise_type", Str(v)) }
+
+// SdeSdeintVjpSdeType sets sde_type: The integral the equation is written in: 'ito' or 'stratonovich'. The two are different equations unless g does not read y: an equation in Stratonovich's sense is Ito's with g dg/dy / 2 added to its drift. One of 'ito', 'stratonovich'. Default: 'ito'.
+func SdeSdeintVjpSdeType(v string) Option { return With("sde_type", Str(v)) }
+
+// SdeSdeintVjpMethod sets method: The scheme. For 'ito': 'euler' (Euler and Maruyama), 'milstein', 'srk' (Roessler's stochastic Runge-Kutta methods SRI1W1 and SRA1). For 'stratonovich': 'midpoint', 'heun', 'euler_heun', 'milstein'. For additive noise any of them. None: 'srk' for 'ito' ('milstein' for commutative and 'euler' for general noise), 'midpoint' for 'stratonovich'. One of 'euler', 'milstein', 'srk', 'midpoint', 'heun', 'euler_heun'. Default: None.
+func SdeSdeintVjpMethod(v string) Option { return With("method", Str(v)) }
+
+// SdeSdeintVjpMethodNone sets method to None.
+func SdeSdeintVjpMethodNone() Option { return With("method", None()) }
+
+// SdeSdeintVjpDt sets dt: The step: each interval between two times of ts is cut into equal steps no longer than it. With adaptive=True the first step tried. Default: 0.001.
+func SdeSdeintVjpDt(v float64) Option { return With("dt", Float(v)) }
+
+// SdeSdeintVjpAdaptive sets adaptive: Let the error of each step, one step beside two of its halves on the same path, choose the next one's length. For a method of strong order 1 or more. Default: False.
+func SdeSdeintVjpAdaptive(v bool) Option { return With("adaptive", Bool(v)) }
+
+// SdeSdeintVjpRtol sets rtol: With adaptive=True: a step's error is kept under atol + rtol |y|. Default: 1e-05.
+func SdeSdeintVjpRtol(v float64) Option { return With("rtol", Float(v)) }
+
+// SdeSdeintVjpAtol sets atol: With adaptive=True: the absolute tolerance. Default: 0.0001.
+func SdeSdeintVjpAtol(v float64) Option { return With("atol", Float(v)) }
+
+// SdeSdeintVjpDtMin sets dt_min: With adaptive=True: the shortest step, which is taken whatever its error; a warning counts them. Default: 1e-05.
+func SdeSdeintVjpDtMin(v float64) Option { return With("dt_min", Float(v)) }
+
+// SdeSdeintVjpLevySteps sets levy_steps: For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument. Default: None.
+func SdeSdeintVjpLevySteps(v int64) Option { return With("levy_steps", Int(v)) }
+
+// SdeSdeintVjpLevyStepsNone sets levy_steps to None.
+func SdeSdeintVjpLevyStepsNone() Option { return With("levy_steps", None()) }
+
+// SdeSdeintVjpRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func SdeSdeintVjpRandomState(v Value) Option { return With("random_state", v) }
+
+// SdeSdeintVjpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func SdeSdeintVjpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// SdeSdeintVjpNumericModeNone sets numeric_mode to None.
+func SdeSdeintVjpNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// SdeSdeintVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SdeSdeintVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// SdeSdeintVjpDeviceNone sets device to None.
+func SdeSdeintVjpDeviceNone() Option { return With("device", None()) }
+
+// SdeBrownianInterval is sde.brownian_interval: The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
+// Its arrays: ta (F64); tb (F64).
+// Its options: SdeBrownianIntervalT0, SdeBrownianIntervalT1, SdeBrownianIntervalNPaths, SdeBrownianIntervalM, SdeBrownianIntervalRandomState, SdeBrownianIntervalNumericMode, SdeBrownianIntervalDevice.
+// It returns the function's outputs by name: W (data), U (data).
+//
+// Arrays:
+//   - ta: The start of each interval: a number or a 1-dimensional array.
+//   - tb: The end of each, not before its start; of ta's shape.
+//
+// Outputs:
+//   - W: The increments, (n_paths, m) or (len(ta), n_paths, m).
+//   - U: The integrals of W(s) - W(ta), of W's shape.
+func SdeBrownianInterval(ta Array, tb Array, opts ...Option) (Outputs, error) {
+	return fnSdeBrownianInterval.call([]fnArray{{"ta", ta, rankAsGiven}, {"tb", tb, rankAsGiven}}, opts)
+}
+
+// SdeBrownianIntervalT0 sets t0: The time the paths start at. Default: 0.0.
+func SdeBrownianIntervalT0(v float64) Option { return With("t0", Float(v)) }
+
+// SdeBrownianIntervalT1 sets t1: The time they end at. Default: 1.0.
+func SdeBrownianIntervalT1(v float64) Option { return With("t1", Float(v)) }
+
+// SdeBrownianIntervalNPaths sets n_paths: The paths, numbered from 0 as the rows of sdeint's y0 are. Default: 1.
+func SdeBrownianIntervalNPaths(v int64) Option { return With("n_paths", Int(v)) }
+
+// SdeBrownianIntervalM sets m: The channels of each path. Default: 1.
+func SdeBrownianIntervalM(v int64) Option { return With("m", Int(v)) }
+
+// SdeBrownianIntervalRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func SdeBrownianIntervalRandomState(v Value) Option { return With("random_state", v) }
+
+// SdeBrownianIntervalNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func SdeBrownianIntervalNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// SdeBrownianIntervalNumericModeNone sets numeric_mode to None.
+func SdeBrownianIntervalNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// SdeBrownianIntervalDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SdeBrownianIntervalDevice(v string) Option { return With("device", Str(v)) }
+
+// SdeBrownianIntervalDeviceNone sets device to None.
+func SdeBrownianIntervalDeviceNone() Option { return With("device", None()) }
 
 // SignalLfilter is signal.lfilter: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections (sosfilt).
 // Its arrays: b (F64); a (F64); x (F32); zi (F32, nil: not given).
@@ -42648,7 +43721,7 @@ func SignalCheckNOLADevice(v string) Option { return With("device", Str(v)) }
 // SignalCheckNOLADeviceNone sets device to None.
 func SignalCheckNOLADeviceNone() Option { return With("device", None()) }
 
-// SignalFindPeaks is signal.find_peaks: The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
+// SignalFindPeaks is signal.find_peaks: The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come under their SciPy names, those of the conditions given: in Python as the second item, a dictionary (peaks, properties); in the other languages as fields beside peaks. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
 // Its arrays: x (F32/F64).
 // Its options: SignalFindPeaksHeight, SignalFindPeaksThreshold, SignalFindPeaksDistance, SignalFindPeaksProminence, SignalFindPeaksWidth, SignalFindPeaksWlen, SignalFindPeaksRelHeight, SignalFindPeaksPlateauSize, SignalFindPeaksDevice.
 // It returns the function's outputs by name: peaks (data), plateau_sizes (data), left_edges (data), right_edges (data), peak_heights (data), left_thresholds (data), right_thresholds (data), prominences (data), left_bases (data), right_bases (data), widths (data), width_heights (data), left_ips (data), right_ips (data).
@@ -46299,13 +47372,14 @@ func SparseSaveNpzFile(v string) Option { return With("file", Str(v)) }
 // SparseSaveNpzCompressed sets compressed: Deflate the arrays; without it the file is, byte for byte, the one SciPy writes. Default: True.
 func SparseSaveNpzCompressed(v bool) Option { return With("compressed", Bool(v)) }
 
-// SparseLinalgExpmMultiply is sparse.linalg.expm_multiply: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
-// Its arrays: a (F32, or a *CSR); b (F32); u (F32, nil: not given).
+// SparseLinalgExpmMultiply is sparse.linalg.expm_multiply: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. A LinearOperator with an rmatvec goes through the same series over its products, which are float32, its norm estimated as onenormest does; u then stays None. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
+// Its arrays: a (F32/U32, or a *CSR); b (F32); u (F32, nil: not given).
 // Its options: SparseLinalgExpmMultiplyStart, SparseLinalgExpmMultiplyStop, SparseLinalgExpmMultiplyNum, SparseLinalgExpmMultiplyEndpoint, SparseLinalgExpmMultiplyTraceA, SparseLinalgExpmMultiplyT, SparseLinalgExpmMultiplyNumericMode, SparseLinalgExpmMultiplyDevice.
 // It returns the function's outputs by name: values (data).
 //
 // Arrays:
-//   - A: A sparse matrix (CSR, CSC or COO), or a dense array (n, n) or (b, n, n).
+//   - A: A sparse matrix (CSR, CSC or COO), a dense array (n, n) or (b, n, n), or a square
+//     LinearOperator.
 //   - B: (n,) or (n, k) for one matrix, (b, n) for a stack.
 //   - u: A constant input rate of B's shape; None is zero.
 //
@@ -46361,18 +47435,22 @@ func SparseLinalgExpmMultiplyDevice(v string) Option { return With("device", Str
 // SparseLinalgExpmMultiplyDeviceNone sets device to None.
 func SparseLinalgExpmMultiplyDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgLobpcg is sparse.linalg.lobpcg: Locally optimal block preconditioned conjugate gradient method (scipy.sparse.linalg.lobpcg): the k largest (or, with largest=False, smallest) eigenvalues and eigenvectors of the symmetric problem A x = w B x, starting from the k columns of X. Returns (w, v), then lambdaHistory with retLambdaHistory=True and ResidualNormsHistory with retResidualNormsHistory=True: w (k,), the largest first (the smallest first with largest=False), and v (n, k) with v.T @ B @ v the identity, each column with its entry of largest magnitude positive. M is a preconditioner (an approximate inverse of A) applied to the residuals; the columns of Y are constraints the eigenvectors stay B-orthogonal to. The iteration is SciPy's: a Rayleigh-Ritz step on the span of the iterates, the preconditioned residuals and the previous directions, columns whose residual norm is at most tol left out of later steps, a restart when the residuals grow by 2**restartControl, the block with the smallest mean residual returned after one more Rayleigh-Ritz step, and SciPy's warnings when tol was not reached. When n minus the number of constraints is below 5 k, the dense eigensolver is taken instead, with SciPy's warning (constraints are then refused, and no history is returned). A, B and M are CSR, CSC or COO matrices or dense arrays. The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 X the answers are float64 arrays holding those values. Differences from SciPy: A, B and M are matrices (a LinearOperator or a function is refused); the default tol is sqrt(eps) n with float32's eps for a float64 X too; the eigenvectors' signs are fixed; the histories are arrays with one row per entry, where SciPy returns a list of rows; a residual that is not finite raises ValueError; verbosityLevel must be 0. Example: lobpcg(diag(1, ..., 10), X) with X[:, 0] = e10 + e1 / 2 and X[:, 1] = e9 + e2 / 2 gives w = [10, 9].
-// Its arrays: a (F32, or a *CSR); x (labels); b (F32, or a *CSR, nil: not given); m (F32, or a *CSR, nil: not given); y (labels, nil: not given).
+// SparseLinalgLobpcg is sparse.linalg.lobpcg: Locally optimal block preconditioned conjugate gradient method (scipy.sparse.linalg.lobpcg): the k largest (or, with largest=False, smallest) eigenvalues and eigenvectors of the symmetric problem A x = w B x, starting from the k columns of X. Returns (w, v), then lambdaHistory with retLambdaHistory=True and ResidualNormsHistory with retResidualNormsHistory=True: w (k,), the largest first (the smallest first with largest=False), and v (n, k) with v.T @ B @ v the identity, each column with its entry of largest magnitude positive. M is a preconditioner (an approximate inverse of A) applied to the residuals; the columns of Y are constraints the eigenvectors stay B-orthogonal to. The iteration is SciPy's: a Rayleigh-Ritz step on the span of the iterates, the preconditioned residuals and the previous directions, columns whose residual norm is at most tol left out of later steps, a restart when the residuals grow by 2**restartControl, the block with the smallest mean residual returned after one more Rayleigh-Ritz step, and SciPy's warnings when tol was not reached. When n minus the number of constraints is below 5 k, the dense eigensolver is taken instead, with SciPy's warning (constraints are then refused, and no history is returned). A, B and M are CSR, CSC or COO matrices, dense arrays or LinearOperators. The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 X the answers are float64 arrays holding those values. Differences from SciPy: a function is not taken for A, B or M (give a LinearOperator over a saved program); the default tol is sqrt(eps) n with float32's eps for a float64 X too; the eigenvectors' signs are fixed; the histories are arrays with one row per entry, where SciPy returns a list of rows; a residual that is not finite raises ValueError; verbosityLevel must be 0. Example: lobpcg(diag(1, ..., 10), X) with X[:, 0] = e10 + e1 / 2 and X[:, 1] = e9 + e2 / 2 gives w = [10, 9].
+// Its arrays: a (F32/U32, or a *CSR); x (labels); b (F32/U32, or a *CSR, nil: not given); m (F32/U32, or a *CSR, nil: not given); y (labels, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgLobpcgTol, SparseLinalgLobpcgMaxiter, SparseLinalgLobpcgLargest, SparseLinalgLobpcgVerbosityLevel, SparseLinalgLobpcgRetLambdaHistory, SparseLinalgLobpcgRetResidualNormsHistory, SparseLinalgLobpcgRestartControl, SparseLinalgLobpcgDevice.
 // It returns the function's outputs by name: w (data), v (data), lambdaHistory (data), ResidualNormsHistory (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the iteration takes the products alone.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //   - X: The initial approximations of the k eigenvectors, (n, k), with independent columns;
 //     float32 or float64 (an integer array is cast to float32 with a warning).
-//   - B: The symmetric positive definite matrix of the generalized problem, of A's shape; None is
-//     the identity.
-//   - M: The preconditioner, an approximate inverse of A of A's shape, as a matrix; None is none.
+//   - B: The symmetric positive definite matrix of the generalized problem, of A's shape, or a
+//     LinearOperator; None is the identity.
+//   - M: The preconditioner, an approximate inverse of A of A's shape, as a matrix or a
+//     LinearOperator; None is none.
 //   - Y: The constraints, (n, sizeY) with independent columns: the iteration runs in the
 //     B-orthogonal complement of their span. None is none.
 //
@@ -46385,8 +47463,8 @@ func SparseLinalgExpmMultiplyDeviceNone() Option { return With("device", None())
 //     of each iteration up to the best one, and of the final step, one row each, (rows, k).
 //   - ResidualNormsHistory: With retResidualNormsHistory=True, from the iteration: the residual
 //     norms of the same rows, (rows, k).
-func SparseLinalgLobpcg(a Array, x Array, b Array, m Array, y Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgLobpcg.call([]fnArray{{"A", a, 2}, {"X", x, rankAsGiven}, {"B", b, 2}, {"M", m, 2}, {"Y", y, rankAsGiven}}, opts)
+func SparseLinalgLobpcg(a Array, x Array, b Array, m Array, y Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgLobpcg.call([]fnArray{{"A", a, rank1or2}, {"X", x, rankAsGiven}, {"B", b, rank1or2}, {"M", m, rank1or2}, {"Y", y, rankAsGiven}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgLobpcgTol sets tol: The residual norm at which a column counts as converged. None, or a value that is not positive, is sqrt(eps) n with float32's eps (3.45e-4 n). Default: None.
@@ -46424,19 +47502,22 @@ func SparseLinalgLobpcgDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgLobpcgDeviceNone sets device to None.
 func SparseLinalgLobpcgDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgFunmMultiplyKrylov is sparse.linalg.funm_multiply_krylov: A restarted Krylov method for y = f(t A) b (scipy.sparse.linalg.funm_multiply_krylov), without forming f(t A). f names the matrix function: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', the words of linalg.funm. The method builds restart_every_m Arnoldi vectors a cycle, evaluates f on the small projected matrix, adds the cycle's update to y, and starts the next cycle from the last vector; it stops when an update's norm is at most max(atol, rtol * norm(b)), after max_restarts cycles (at most N // restart_every_m + 1), or when the vectors span an invariant subspace, where the answer is exact. assume_a='hermitian' keeps the symmetric tridiagonal part of the projected matrix, as the Lanczos iteration does. A is a CSR, CSC or COO matrix or a dense array, square; b is (N,). The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 b, y is a float64 array holding those values. Differences from SciPy: f is a name, because a function of the caller is not called inside an operation; a complex f(t A) b (a 'log' or 'sqrt' of a matrix with an eigenvalue on the negative real axis) raises ValueError; when the vectors span an invariant subspace all of them are used, where SciPy leaves the last one out; the vectors are orthogonalized by two classical Gram-Schmidt passes for either assume_a. Example: funm_multiply_krylov('exp', [[0, -1], [1, 0]], [1, 0], t=1.0) is [cos(1), sin(1)].
-// Its arrays: a (F32, or a *CSR); b (labels).
+// SparseLinalgFunmMultiplyKrylov is sparse.linalg.funm_multiply_krylov: A restarted Krylov method for y = f(t A) b (scipy.sparse.linalg.funm_multiply_krylov), without forming f(t A). f names the matrix function: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', the words of linalg.funm. The method builds restart_every_m Arnoldi vectors a cycle, evaluates f on the small projected matrix, adds the cycle's update to y, and starts the next cycle from the last vector; it stops when an update's norm is at most max(atol, rtol * norm(b)), after max_restarts cycles (at most N // restart_every_m + 1), or when the vectors span an invariant subspace, where the answer is exact. assume_a='hermitian' keeps the symmetric tridiagonal part of the projected matrix, as the Lanczos iteration does. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; b is (N,). The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 b, y is a float64 array holding those values. Differences from SciPy: f is a name, because a function of the caller is not called inside an operation; a complex f(t A) b (a 'log' or 'sqrt' of a matrix with an eigenvalue on the negative real axis) raises ValueError; when the vectors span an invariant subspace all of them are used, where SciPy leaves the last one out; the vectors are orthogonalized by two classical Gram-Schmidt passes for either assume_a. Example: funm_multiply_krylov('exp', [[0, -1], [1, 0]], [1, 0], t=1.0) is [cos(1), sin(1)].
+// Its arrays: a (F32/U32, or a *CSR); b (labels); args (F32, nil: not given).
 // Its options: SparseLinalgFunmMultiplyKrylovF, SparseLinalgFunmMultiplyKrylovAssumeA, SparseLinalgFunmMultiplyKrylovT, SparseLinalgFunmMultiplyKrylovAtol, SparseLinalgFunmMultiplyKrylovRtol, SparseLinalgFunmMultiplyKrylovRestartEveryM, SparseLinalgFunmMultiplyKrylovMaxRestarts, SparseLinalgFunmMultiplyKrylovDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the iteration takes the products alone.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //   - b: The vector, (N,).
 //
 // Outputs:
 //   - y: f(t A) b, (N,); float64 for a float64 b.
-func SparseLinalgFunmMultiplyKrylov(a Array, b Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgFunmMultiplyKrylov.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}}, opts)
+func SparseLinalgFunmMultiplyKrylov(a Array, b Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgFunmMultiplyKrylov.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgFunmMultiplyKrylovF sets f: The function's name: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh'. One of 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh', 'tanh'. Required.
@@ -46804,14 +47885,14 @@ func SparseLinalgNormDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgNormDeviceNone sets device to None.
 func SparseLinalgNormDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgOnenormest is sparse.linalg.onenormest: A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix or a dense array: a LinearOperator is not taken. norm(A, 1) is the exact value. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
-// Its arrays: a (F32/F64, or a *CSR).
+// SparseLinalgOnenormest is sparse.linalg.onenormest: A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator with an rmatvec, whose products are float32. norm(A, 1) is the exact value of a matrix. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
+// Its arrays: a (F32/F64/U32, or a *CSR).
 // Its options: SparseLinalgOnenormestT, SparseLinalgOnenormestItmax, SparseLinalgOnenormestComputeV, SparseLinalgOnenormestComputeW, SparseLinalgOnenormestDevice.
 // It returns the function's outputs by name: est (data), v (data), w (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken). Repeated
-//     entries are summed.
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a square
+//     LinearOperator.
 //
 // Outputs:
 //   - est: The estimate.
@@ -46907,23 +47988,93 @@ func SparseLinalgMatrixPowerDevice(v string) Option { return With("device", Str(
 // SparseLinalgMatrixPowerDeviceNone sets device to None.
 func SparseLinalgMatrixPowerDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgCg is sparse.linalg.cg: Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given).
+// SparseLinalgOperatorIdentity is sparse.linalg.operator_identity: The identity operator of order n, what LinearOperator.identity(n) makes. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
+// Its options: SparseLinalgOperatorIdentityN, SparseLinalgOperatorIdentityDevice.
+// It returns the function's outputs by name: operator (data), shape (data).
+//
+// Outputs:
+//   - operator: The operator, a uint32 array that every solver of sparse.linalg takes in the place
+//     of a matrix.
+//   - shape: (M, N).
+func SparseLinalgOperatorIdentity(opts ...Option) (Outputs, error) {
+	return fnSparseLinalgOperatorIdentity.call(nil, opts)
+}
+
+// SparseLinalgOperatorIdentityN sets n: The order. Required.
+func SparseLinalgOperatorIdentityN(v int64) Option { return With("n", Int(v)) }
+
+// SparseLinalgOperatorIdentityDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgOperatorIdentityDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgOperatorIdentityDeviceNone sets device to None.
+func SparseLinalgOperatorIdentityDeviceNone() Option { return With("device", None()) }
+
+// SparseLinalgOperatorDiagonal is sparse.linalg.operator_diagonal: The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes. Example: operator_apply(operator_diagonal([2, 3])[0], [1, 1]) is [2, 3].
+// Its arrays: d (F32).
+// Its options: SparseLinalgOperatorDiagonalDevice.
+// It returns the function's outputs by name: operator (data), shape (data).
+//
+// Arrays:
+//   - d: The diagonal, (N,).
+//
+// Outputs:
+//   - operator: The operator, a uint32 array that every solver of sparse.linalg takes in the place
+//     of a matrix.
+//   - shape: (M, N).
+func SparseLinalgOperatorDiagonal(d Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgOperatorDiagonal.call([]fnArray{{"d", d, 1}}, opts)
+}
+
+// SparseLinalgOperatorDiagonalDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgOperatorDiagonalDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgOperatorDiagonalDeviceNone sets device to None.
+func SparseLinalgOperatorDiagonalDeviceNone() Option { return With("device", None()) }
+
+// SparseLinalgOperatorArgsGradient is sparse.linalg.operator_args_gradient: The gradient of the sum of y * (A @ x) in args, the numbers of the operator's programs: one number for each, those of every program one after another. x is (N,) or (N, K) and y (M,) or (M, K); the columns' gradients are added. A program's part is its exact derivative, never a difference. It is what the gradient of a solve or of an eigenvalue in args is made of. Example: with a program that answers args * v, the operator diag(args), operator_args_gradient(operator, [1, 2], [3, 4]) is [3, 8].
+// Its arrays: operator (U32); x (F32); y (F32); args (F32, nil: not given).
+// Its options: SparseLinalgOperatorArgsGradientDevice.
+// It returns the function's outputs by name: gradient (data).
+//
+// Arrays:
+//   - operator: The operator: a LinearOperator, or the uint32 array it holds.
+//   - x: The vector, or the vectors in columns.
+//   - y: What each product is multiplied by, in x's form.
+//   - args: The numbers of the programs' further inputs in place of the ones the operator holds,
+//     one operator's after another's; None keeps those. A gradient is taken in it.
+//
+// Outputs:
+//   - gradient: One number for each of args'.
+func SparseLinalgOperatorArgsGradient(operator Array, x Array, y Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgOperatorArgsGradient.call([]fnArray{{"operator", operator, 1}, {"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"args", args, 1}}, opts)
+}
+
+// SparseLinalgOperatorArgsGradientDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgOperatorArgsGradientDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgOperatorArgsGradientDeviceNone sets device to None.
+func SparseLinalgOperatorArgsGradientDeviceNone() Option { return With("device", None()) }
+
+// SparseLinalgCg is sparse.linalg.cg: Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgCgRtol, SparseLinalgCgAtol, SparseLinalgCgMaxiter, SparseLinalgCgCallback, SparseLinalgCgPreconditioner, SparseLinalgCgDevice.
 // It returns the function's outputs by name: x (data), info (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
-//     a dense array. None: none.
+//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a
+//     dense array, or a LinearOperator. None: none.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, the number of iterations.
-func SparseLinalgCg(a Array, b Array, x0 Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgCg.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}}, opts)
+func SparseLinalgCg(a Array, b Array, x0 Array, m Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgCg.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgCgRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -46953,24 +48104,27 @@ func SparseLinalgCgDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgCgDeviceNone sets device to None.
 func SparseLinalgCgDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgBicgstab is sparse.linalg.bicgstab: Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given).
+// SparseLinalgBicgstab is sparse.linalg.bicgstab: Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgBicgstabRtol, SparseLinalgBicgstabAtol, SparseLinalgBicgstabMaxiter, SparseLinalgBicgstabCallback, SparseLinalgBicgstabPreconditioner, SparseLinalgBicgstabDevice.
 // It returns the function's outputs by name: x (data), info (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
-//     a dense array. None: none.
+//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a
+//     dense array, or a LinearOperator. None: none.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, the number of iterations; -10, -11: a
 //     breakdown.
-func SparseLinalgBicgstab(a Array, b Array, x0 Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgBicgstab.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}}, opts)
+func SparseLinalgBicgstab(a Array, b Array, x0 Array, m Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgBicgstab.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgBicgstabRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -47000,23 +48154,26 @@ func SparseLinalgBicgstabDevice(v string) Option { return With("device", Str(v))
 // SparseLinalgBicgstabDeviceNone sets device to None.
 func SparseLinalgBicgstabDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgGmres is sparse.linalg.gmres: Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given).
+// SparseLinalgGmres is sparse.linalg.gmres: Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgGmresRtol, SparseLinalgGmresAtol, SparseLinalgGmresRestart, SparseLinalgGmresMaxiter, SparseLinalgGmresCallback, SparseLinalgGmresCallbackType, SparseLinalgGmresPreconditioner, SparseLinalgGmresDevice.
 // It returns the function's outputs by name: x (data), info (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
-//     a dense array. None: none.
+//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a
+//     dense array, or a LinearOperator. None: none.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, maxiter.
-func SparseLinalgGmres(a Array, b Array, x0 Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgGmres.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}}, opts)
+func SparseLinalgGmres(a Array, b Array, x0 Array, m Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgGmres.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgGmresRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -47058,23 +48215,26 @@ func SparseLinalgGmresDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgGmresDeviceNone sets device to None.
 func SparseLinalgGmresDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgMinres is sparse.linalg.minres: Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M (positive definite) is a matrix and preconditioner='jacobi' names one, which needs a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given).
+// SparseLinalgMinres is sparse.linalg.minres: Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (which is positive definite), for a matrix A with a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgMinresRtol, SparseLinalgMinresShift, SparseLinalgMinresMaxiter, SparseLinalgMinresCallback, SparseLinalgMinresShow, SparseLinalgMinresCheck, SparseLinalgMinresPreconditioner, SparseLinalgMinresDevice.
 // It returns the function's outputs by name: x (data), info (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
-//     a dense array. None: none.
+//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a
+//     dense array, or a LinearOperator. None: none.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, maxiter.
-func SparseLinalgMinres(a Array, b Array, x0 Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgMinres.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}}, opts)
+func SparseLinalgMinres(a Array, b Array, x0 Array, m Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgMinres.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgMinresRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -47111,14 +48271,17 @@ func SparseLinalgMinresDevice(v string) Option { return With("device", Str(v)) }
 func SparseLinalgMinresDeviceNone() Option { return With("device", None()) }
 
 // SparseLinalgLsqr is sparse.linalg.lsqr: Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape and rank, by Golub-Kahan bidiagonalization (scipy.sparse.linalg.lsqr). Returns SciPy's tuple (x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 iter_lim); the iterations; the norms of b - A x and of the damped residual; the estimates of norm(A), cond(A), norm(A' r) and norm(x); and with calc_var the diagonal of (A'A + damp^2 I)^-1, else zeros. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsqr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgLsqrDamp, SparseLinalgLsqrAtol, SparseLinalgLsqrBtol, SparseLinalgLsqrConlim, SparseLinalgLsqrIterLim, SparseLinalgLsqrShow, SparseLinalgLsqrCalcVar, SparseLinalgLsqrDevice.
 // It returns the function's outputs by name: x (data), istop (data), itn (data), r1norm (data), r2norm (data), anorm (data), acond (data), arnorm (data), xnorm (data), var (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //
 // Outputs:
 //   - x: The solution, (N,).
@@ -47131,8 +48294,8 @@ func SparseLinalgMinresDeviceNone() Option { return With("device", None()) }
 //   - arnorm: An estimate of norm(A' r - damp^2 (x - x0)).
 //   - xnorm: norm(x - x0).
 //   - var: With calc_var the diagonal estimate, (N,); else zeros.
-func SparseLinalgLsqr(a Array, b Array, x0 Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgLsqr.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}}, opts)
+func SparseLinalgLsqr(a Array, b Array, x0 Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgLsqr.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgLsqrDamp sets damp: The damping d of the problem min norm(b - A x)^2 + d^2 norm(x - x0)^2; 0 is the plain least-squares problem. Default: 0.0.
@@ -47166,14 +48329,17 @@ func SparseLinalgLsqrDevice(v string) Option { return With("device", Str(v)) }
 func SparseLinalgLsqrDeviceNone() Option { return With("device", None()) }
 
 // SparseLinalgLsmr is sparse.linalg.lsmr: Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape, by the LSMR method (scipy.sparse.linalg.lsmr), whose norm(A' r) falls at every iteration. Returns SciPy's tuple (x, istop, itn, normr, normar, norma, conda, normx): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 maxiter); the iterations; norm(b - A x), norm(A' (b - A x)), the estimates of norm(A) and cond(A), and norm(x). Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsmr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgLsmrDamp, SparseLinalgLsmrAtol, SparseLinalgLsmrBtol, SparseLinalgLsmrConlim, SparseLinalgLsmrMaxiter, SparseLinalgLsmrShow, SparseLinalgLsmrDevice.
 // It returns the function's outputs by name: x (data), istop (data), itn (data), normr (data), normar (data), norma (data), conda (data), normx (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //
 // Outputs:
 //   - x: The solution, (N,).
@@ -47184,8 +48350,8 @@ func SparseLinalgLsqrDeviceNone() Option { return With("device", None()) }
 //   - norma: An estimate of A's norm.
 //   - conda: An estimate of A's condition number.
 //   - normx: norm(x).
-func SparseLinalgLsmr(a Array, b Array, x0 Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgLsmr.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}}, opts)
+func SparseLinalgLsmr(a Array, b Array, x0 Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgLsmr.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgLsmrDamp sets damp: The damping d of the problem min norm(b - A x)^2 + d^2 norm(x - x0)^2; 0 is the plain least-squares problem. Default: 0.0.
@@ -47215,24 +48381,27 @@ func SparseLinalgLsmrDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgLsmrDeviceNone sets device to None.
 func SparseLinalgLsmrDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgBicg is sparse.linalg.bicg: Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given).
+// SparseLinalgBicg is sparse.linalg.bicg: Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgBicgRtol, SparseLinalgBicgAtol, SparseLinalgBicgMaxiter, SparseLinalgBicgCallback, SparseLinalgBicgPreconditioner, SparseLinalgBicgDevice.
 // It returns the function's outputs by name: x (data), info (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
-//     a dense array. None: none.
+//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a
+//     dense array, or a LinearOperator. None: none.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, the number of iterations; -10, -11: a
 //     breakdown.
-func SparseLinalgBicg(a Array, b Array, x0 Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgBicg.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}}, opts)
+func SparseLinalgBicg(a Array, b Array, x0 Array, m Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgBicg.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgBicgRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -47262,24 +48431,27 @@ func SparseLinalgBicgDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgBicgDeviceNone sets device to None.
 func SparseLinalgBicgDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgCgs is sparse.linalg.cgs: Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given).
+// SparseLinalgCgs is sparse.linalg.cgs: Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgCgsRtol, SparseLinalgCgsAtol, SparseLinalgCgsMaxiter, SparseLinalgCgsCallback, SparseLinalgCgsPreconditioner, SparseLinalgCgsDevice.
 // It returns the function's outputs by name: x (data), info (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
-//     a dense array. None: none.
+//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a
+//     dense array, or a LinearOperator. None: none.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, the number of iterations; -10, -11: a
 //     breakdown.
-func SparseLinalgCgs(a Array, b Array, x0 Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgCgs.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}}, opts)
+func SparseLinalgCgs(a Array, b Array, x0 Array, m Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgCgs.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgCgsRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -47309,23 +48481,26 @@ func SparseLinalgCgsDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgCgsDeviceNone sets device to None.
 func SparseLinalgCgsDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgTfqmr is sparse.linalg.tfqmr: Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given).
+// SparseLinalgTfqmr is sparse.linalg.tfqmr: Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgTfqmrRtol, SparseLinalgTfqmrAtol, SparseLinalgTfqmrMaxiter, SparseLinalgTfqmrCallback, SparseLinalgTfqmrShow, SparseLinalgTfqmrPreconditioner, SparseLinalgTfqmrDevice.
 // It returns the function's outputs by name: x (data), info (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
-//     a dense array. None: none.
+//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a
+//     dense array, or a LinearOperator. None: none.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, the number of half steps; -1: a breakdown.
-func SparseLinalgTfqmr(a Array, b Array, x0 Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgTfqmr.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}}, opts)
+func SparseLinalgTfqmr(a Array, b Array, x0 Array, m Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgTfqmr.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgTfqmrRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -47358,25 +48533,29 @@ func SparseLinalgTfqmrDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgTfqmrDeviceNone sets device to None.
 func SparseLinalgTfqmrDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgQmr is sparse.linalg.qmr: Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m1 (F32, or a *CSR, nil: not given); m2 (F32, or a *CSR, nil: not given).
+// SparseLinalgQmr is sparse.linalg.qmr: Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. A LinearOperator given as A, M1 or M2 needs an rmatvec. Differences from SciPy: callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m1 (F32/U32, or a *CSR, nil: not given); m2 (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgQmrRtol, SparseLinalgQmrAtol, SparseLinalgQmrMaxiter, SparseLinalgQmrCallback, SparseLinalgQmrDevice.
 // It returns the function's outputs by name: x (data), info (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M1: The left preconditioner, a matrix of A's shape, sparse or dense, that M1 @ v is taken
-//     with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
+//   - M1: The left preconditioner, a matrix of A's shape, sparse or dense, or a LinearOperator with
+//     an rmatvec, that M1 @ v is taken with; M1 and M2 together stand for A's inverse, M2 @ M1.
+//     None: the identity.
 //   - M2: The right preconditioner, likewise.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, the number of iterations; -10 to -15: a
 //     breakdown.
-func SparseLinalgQmr(a Array, b Array, x0 Array, m1 Array, m2 Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgQmr.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M1", m1, 2}, {"M2", m2, 2}}, opts)
+func SparseLinalgQmr(a Array, b Array, x0 Array, m1 Array, m2 Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgQmr.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M1", m1, rank1or2}, {"M2", m2, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgQmrRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -47400,17 +48579,20 @@ func SparseLinalgQmrDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgQmrDeviceNone sets device to None.
 func SparseLinalgQmrDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgLgmres is sparse.linalg.lgmres: Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given); outerV (F32, nil: not given).
+// SparseLinalgLgmres is sparse.linalg.lgmres: Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); outerV (F32, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgLgmresRtol, SparseLinalgLgmresAtol, SparseLinalgLgmresMaxiter, SparseLinalgLgmresCallback, SparseLinalgLgmresInnerM, SparseLinalgLgmresOuterK, SparseLinalgLgmresStoreOuterAv, SparseLinalgLgmresPrependOuterV, SparseLinalgLgmresPreconditioner, SparseLinalgLgmresDevice, SparseLinalgLgmresReturnVectors.
 // It returns the function's outputs by name: x (data), info (data), outer_v_next (data), outer_Av_next (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
-//     a dense array. None: none.
+//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a
+//     dense array, or a LinearOperator. None: none.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //   - outer_v: The corrections of x an earlier call left, one a row, oldest first: the first cycle
 //     searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known;
 //     the call changes the list in place, so the next one, for a like system, may be given it.
@@ -47422,8 +48604,8 @@ func SparseLinalgQmrDeviceNone() Option { return With("device", None()) }
 //   - info: 0: converged; more than 0: not converged, maxiter.
 //   - outer_v_next: With return_vectors: the corrections kept, one a row, oldest first.
 //   - outer_Av_next: With return_vectors: the images of the last of them.
-func SparseLinalgLgmres(a Array, b Array, x0 Array, m Array, outerV Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgLgmres.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}, {"outer_v", outerV, 2}}, opts)
+func SparseLinalgLgmres(a Array, b Array, x0 Array, m Array, outerV Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgLgmres.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, rank1or2}, {"outer_v", outerV, 2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgLgmresRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -47465,17 +48647,20 @@ func SparseLinalgLgmresDeviceNone() Option { return With("device", None()) }
 // SparseLinalgLgmresReturnVectors sets return_vectors: Answer the corrections left, for the next call's outer_v (Python: set when outer_v is a list, which is then changed in place). Default: False.
 func SparseLinalgLgmresReturnVectors(v bool) Option { return With("return_vectors", Bool(v)) }
 
-// SparseLinalgGcrotmk is sparse.linalg.gcrotmk: Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given); cU (F32, nil: not given).
+// SparseLinalgGcrotmk is sparse.linalg.gcrotmk: Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+// Its arrays: a (F32/U32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32/U32, or a *CSR, nil: not given); cU (F32, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgGcrotmkRtol, SparseLinalgGcrotmkAtol, SparseLinalgGcrotmkMaxiter, SparseLinalgGcrotmkCallback, SparseLinalgGcrotmkM, SparseLinalgGcrotmkK, SparseLinalgGcrotmkDiscardC, SparseLinalgGcrotmkTruncate, SparseLinalgGcrotmkPreconditioner, SparseLinalgGcrotmkDevice, SparseLinalgGcrotmkReturnVectors.
 // It returns the function's outputs by name: x (data), info (data), U_next (data), C_next (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
-//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
-//     a dense array. None: none.
+//   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a
+//     dense array, or a LinearOperator. None: none.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //   - CU: The vectors u an earlier call left, one a row, those without an image first: their images
 //     are made orthonormal and the residual is projected off them before the first cycle. In Python
 //     SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in
@@ -47489,8 +48674,8 @@ func SparseLinalgLgmresReturnVectors(v bool) Option { return With("return_vector
 //   - U_next: With return_vectors: the solution and the vectors kept, one a row (discard_C: the
 //     solution last).
 //   - C_next: With return_vectors: the images of the last of them; no row with discard_C.
-func SparseLinalgGcrotmk(a Array, b Array, x0 Array, m Array, cU Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgGcrotmk.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}, {"CU", cU, 2}}, opts)
+func SparseLinalgGcrotmk(a Array, b Array, x0 Array, m Array, cU Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgGcrotmk.call([]fnArray{{"A", a, rank1or2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, rank1or2}, {"CU", cU, 2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgGcrotmkRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -47535,13 +48720,16 @@ func SparseLinalgGcrotmkDeviceNone() Option { return With("device", None()) }
 // SparseLinalgGcrotmkReturnVectors sets return_vectors: Answer the vectors left, for the next call's CU (Python: set when CU is a list, which is then changed in place). Default: False.
 func SparseLinalgGcrotmkReturnVectors(v bool) Option { return With("return_vectors", Bool(v)) }
 
-// SparseLinalgEigsh is sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
-// Its arrays: a (F32, or a *CSR); m (F32, or a *CSR, nil: not given); v0 (F32, nil: not given); minv (F32, or a *CSR, nil: not given); oPinv (F32, or a *CSR, nil: not given).
+// SparseLinalgEigsh is sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator and is taken to be symmetric. aslinearoperator(A) is solved as the matrix A, bit for bit. Any other operator's basis is built by the Arnoldi iteration, which takes its products alone, so its answer agrees with that of its matrix to the tolerance and not in every bit; with sigma give it OPinv, and with M alone Minv, else the problem is solved whole on the operator's matrix. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+// Its arrays: a (F32/U32, or a *CSR); m (F32/U32, or a *CSR, nil: not given); v0 (F32, nil: not given); minv (F32/U32, or a *CSR, nil: not given); oPinv (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgEigshK, SparseLinalgEigshSigma, SparseLinalgEigshWhich, SparseLinalgEigshNcv, SparseLinalgEigshMaxiter, SparseLinalgEigshTol, SparseLinalgEigshReturnEigenvectors, SparseLinalgEigshMode, SparseLinalgEigshRng, SparseLinalgEigshDevice.
 // It returns the function's outputs by name: w (data), v (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //   - M: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive
 //     definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix
 //     and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. The iteration runs
@@ -47549,16 +48737,16 @@ func SparseLinalgGcrotmkReturnVectors(v bool) Option { return With("return_vecto
 //     solved whole by the dense eigensolver. None: the identity.
 //   - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new
 //     one on every call.
-//   - Minv: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor;
-//     only with M and without sigma.
-//   - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy
-//     uses it; only with sigma.
+//   - Minv: The inverse of M as a matrix, sparse or dense, or a LinearOperator, used in the place
+//     of M's own factor; only with M and without sigma.
+//   - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, or a LinearOperator, used as
+//     it is given, as SciPy uses it; only with sigma.
 //
 // Outputs:
 //   - w: The eigenvalues, ascending, (k,).
 //   - v: The unit eigenvectors, v[:, i] for w[i], (N, k).
-func SparseLinalgEigsh(a Array, m Array, v0 Array, minv Array, oPinv Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgEigsh.call([]fnArray{{"A", a, 2}, {"M", m, 2}, {"v0", v0, rankAsGiven}, {"Minv", minv, 2}, {"OPinv", oPinv, 2}}, opts)
+func SparseLinalgEigsh(a Array, m Array, v0 Array, minv Array, oPinv Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgEigsh.call([]fnArray{{"A", a, rank1or2}, {"M", m, rank1or2}, {"v0", v0, rankAsGiven}, {"Minv", minv, rank1or2}, {"OPinv", oPinv, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgEigshK sets k: How many are wanted. Default: 6.
@@ -47605,17 +48793,20 @@ func SparseLinalgEigshDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgEigshDeviceNone sets device to None.
 func SparseLinalgEigshDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgEigs is sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
-// Its arrays: a (F32, or a *CSR); m (F32, or a *CSR, nil: not given); sigma (F32/F64/C64/C128, nil: not given); v0 (F32, nil: not given); minv (F32, or a *CSR, nil: not given); oPinv (F32, or a *CSR, nil: not given).
+// SparseLinalgEigs is sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator (with sigma give an operator OPinv, and with M alone Minv, else the problem is solved whole on its matrix). Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+// Its arrays: a (F32/U32, or a *CSR); m (F32/U32, or a *CSR, nil: not given); sigma (F32/F64/C64/C128, nil: not given); v0 (F32, nil: not given); minv (F32/U32, or a *CSR, nil: not given); oPinv (F32/U32, or a *CSR, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgEigsK, SparseLinalgEigsWhich, SparseLinalgEigsNcv, SparseLinalgEigsMaxiter, SparseLinalgEigsTol, SparseLinalgEigsReturnEigenvectors, SparseLinalgEigsOPpart, SparseLinalgEigsRng, SparseLinalgEigsDevice.
 // It returns the function's outputs by name: w (data), v (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
-//   - Minv: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor;
-//     only with M and without sigma.
-//   - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy
-//     uses it; only with sigma.
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
+//   - Minv: The inverse of M as a matrix, sparse or dense, or a LinearOperator, used in the place
+//     of M's own factor; only with M and without sigma.
+//   - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, or a LinearOperator, used as
+//     it is given, as SciPy uses it; only with sigma.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //   - sigma: Find the eigenvalues near this number. With a complex one the operator is the real or,
 //     with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which
 //     chooses among its eigenvalues.
@@ -47629,8 +48820,8 @@ func SparseLinalgEigshDeviceNone() Option { return With("device", None()) }
 // Outputs:
 //   - w: The eigenvalues, complex64, (k,).
 //   - v: The unit eigenvectors, v[:, i] for w[i], complex64, (N, k).
-func SparseLinalgEigs(a Array, m Array, sigma Array, v0 Array, minv Array, oPinv Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgEigs.call([]fnArray{{"A", a, 2}, {"M", m, 2}, {"sigma", sigma, rankAsGiven}, {"v0", v0, rankAsGiven}, {"Minv", minv, 2}, {"OPinv", oPinv, 2}}, opts)
+func SparseLinalgEigs(a Array, m Array, sigma Array, v0 Array, minv Array, oPinv Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgEigs.call([]fnArray{{"A", a, rank1or2}, {"M", m, rank1or2}, {"sigma", sigma, rankAsGiven}, {"v0", v0, rankAsGiven}, {"Minv", minv, rank1or2}, {"OPinv", oPinv, rank1or2}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgEigsK sets k: How many are wanted. Default: 6.
@@ -47674,13 +48865,16 @@ func SparseLinalgEigsDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgEigsDeviceNone sets device to None.
 func SparseLinalgEigsDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgSvds is sparse.linalg.svds: Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
-// Its arrays: a (F32, or a *CSR); v0 (F32, nil: not given).
+// SparseLinalgSvds is sparse.linalg.svds: Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator with an rmatvec: aslinearoperator(A) is solved as the matrix A, bit for bit; any other operator's basis is built by the Arnoldi iteration in the place of the Lanczos one (solver='lobpcg': by the block iteration of lobpcg), so its answer agrees with that of its matrix to the tolerance and not in every bit. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+// Its arrays: a (F32/U32, or a *CSR); v0 (F32, nil: not given); args (F32, nil: not given).
 // Its options: SparseLinalgSvdsK, SparseLinalgSvdsNcv, SparseLinalgSvdsTol, SparseLinalgSvdsWhich, SparseLinalgSvdsMaxiter, SparseLinalgSvdsReturnSingularVectors, SparseLinalgSvdsSolver, SparseLinalgSvdsRng, SparseLinalgSvdsOptions, SparseLinalgSvdsDevice.
 // It returns the function's outputs by name: u (data), s (data), vh (data).
 //
 // Arrays:
-//   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - A: The matrix: a CSR, CSC or COO matrix, a dense array (its nonzeros are taken), or a
+//     LinearOperator, of which the solve takes the products alone.
+//   - args: With a LinearOperator A, the numbers of its programs' further inputs in place of the
+//     ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
 //   - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new
 //     one on every call. It has min(M, N) entries and starts the shorter side for solver 'arpack',
 //     and for 'lobpcg' with k = 1; with a larger k 'lobpcg' does not use it, as in SciPy. For
@@ -47690,8 +48884,8 @@ func SparseLinalgEigsDeviceNone() Option { return With("device", None()) }
 //   - u: The left singular vectors, (M, k).
 //   - s: The singular values, ascending, (k,).
 //   - vh: The right singular vectors, one a row, (k, N).
-func SparseLinalgSvds(a Array, v0 Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgSvds.call([]fnArray{{"A", a, 2}, {"v0", v0, rankAsGiven}}, opts)
+func SparseLinalgSvds(a Array, v0 Array, args Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgSvds.call([]fnArray{{"A", a, rank1or2}, {"v0", v0, rankAsGiven}, {"args", args, 1}}, opts)
 }
 
 // SparseLinalgSvdsK sets k: How many are wanted. Default: 6.
@@ -133472,6 +134666,241 @@ func NewSparseLinalgLaplacianNd(opts ...Option) (SparseLinalgLaplacianNd, error)
 	return SparseLinalgLaplacianNd{h}, err
 }
 
+var objSparseLinalgLinearOperator = &objectRow{name: "sparse.linalg.LinearOperator", makes: "sparse.linalg.LinearOperator", fit: fnSparseLinalgLinearOperator, fitArrays: []heldArray{{"args", 1, false}}, fitValues: []string{"shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "device"}, keeps: []string{"operator", "shape"}, takes: []string{"shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "device"}, holds: []string{"args", "device"}}
+
+// SparseLinalgLinearOperatorShape sets shape (tuple|list: give a Value, such as Int, Float, Str, Dict or None): (M, N). Required.
+func SparseLinalgLinearOperatorShape(v Value) Option { return With("shape", v) }
+
+// SparseLinalgLinearOperatorMatvec sets matvec: The product A @ v: a UserObjective whose program takes v and args' numbers and answers M values. Default: None.
+func SparseLinalgLinearOperatorMatvec(v Estimator) Option { return With("matvec", Nested(v)) }
+
+// SparseLinalgLinearOperatorMatvecNone sets matvec to None.
+func SparseLinalgLinearOperatorMatvecNone() Option { return With("matvec", None()) }
+
+// SparseLinalgLinearOperatorRmatvec sets rmatvec: The product A.T @ u, likewise. None: the operator has none, and a solver that needs it refuses the operator. Default: None.
+func SparseLinalgLinearOperatorRmatvec(v Estimator) Option { return With("rmatvec", Nested(v)) }
+
+// SparseLinalgLinearOperatorRmatvecNone sets rmatvec to None.
+func SparseLinalgLinearOperatorRmatvecNone() Option { return With("rmatvec", None()) }
+
+// SparseLinalgLinearOperatorMatmat sets matmat (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: a block of vectors is matvec's program run over all of them at once. Default: None.
+func SparseLinalgLinearOperatorMatmat(v Value) Option { return With("matmat", v) }
+
+// SparseLinalgLinearOperatorDtype sets dtype: 'float32' or None: every operator's products are float32. One of 'float32'. Default: None.
+func SparseLinalgLinearOperatorDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseLinalgLinearOperatorDtypeNone sets dtype to None.
+func SparseLinalgLinearOperatorDtypeNone() Option { return With("dtype", None()) }
+
+// SparseLinalgLinearOperatorRmatmat sets rmatmat (None: give a Value, such as Int, Float, Str, Dict or None): Must be None, as matmat. Default: None.
+func SparseLinalgLinearOperatorRmatmat(v Value) Option { return With("rmatmat", v) }
+
+// SparseLinalgLinearOperatorDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgLinearOperatorDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgLinearOperatorDeviceNone sets device to None.
+func SparseLinalgLinearOperatorDeviceNone() Option { return With("device", None()) }
+
+// NewSparseLinalgLinearOperator is sparse.linalg.LinearOperator: A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0). Its options: SparseLinalgLinearOperatorShape, SparseLinalgLinearOperatorMatvec, SparseLinalgLinearOperatorRmatvec, SparseLinalgLinearOperatorMatmat, SparseLinalgLinearOperatorDtype, SparseLinalgLinearOperatorRmatmat, SparseLinalgLinearOperatorDevice. nil: args not given.
+func NewSparseLinalgLinearOperator(argsArg Array, opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := newHeldFit(objSparseLinalgLinearOperator, map[string][]Array{"args": {argsArg}}, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var objSparseLinalgAslinearoperator = &objectRow{name: "sparse.linalg.aslinearoperator", makes: "sparse.linalg.LinearOperator", fit: fnSparseLinalgOperatorFromMatrix, fitArrays: []heldArray{{"A", rank1or2, false}}, fitValues: []string{"device"}, keeps: []string{"operator", "shape"}, takes: []string{"device"}, holds: []string{"device"}}
+
+// SparseLinalgAslinearoperatorDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgAslinearoperatorDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgAslinearoperatorDeviceNone sets device to None.
+func SparseLinalgAslinearoperatorDeviceNone() Option { return With("device", None()) }
+
+// NewSparseLinalgAslinearoperator is sparse.linalg.aslinearoperator: A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product. Its options: SparseLinalgAslinearoperatorDevice.
+func NewSparseLinalgAslinearoperator(aArg Array, opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := newHeldFit(objSparseLinalgAslinearoperator, map[string][]Array{"A": {aArg}}, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var objSparseLinalgMultilevelSolver = &objectRow{name: "sparse.linalg.MultilevelSolver", makes: "sparse.linalg.MultilevelSolver", takes: []string{"device"}, holds: []string{"hierarchy", "device"}}
+
+// SparseLinalgMultilevelSolverDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgMultilevelSolverDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgMultilevelSolverDeviceNone sets device to None.
+func SparseLinalgMultilevelSolverDeviceNone() Option { return With("device", None()) }
+
+// NewSparseLinalgMultilevelSolver is sparse.linalg.MultilevelSolver: An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner()). Its options: SparseLinalgMultilevelSolverDevice.
+func NewSparseLinalgMultilevelSolver(hierarchyArg Array, opts ...Option) (SparseLinalgMultilevelSolver, error) {
+	h, err := newHeldFit(objSparseLinalgMultilevelSolver, map[string][]Array{"hierarchy": {hierarchyArg}}, opts)
+	return SparseLinalgMultilevelSolver{h}, err
+}
+
+var objSparseLinalgRugeStubenSolver = &objectRow{name: "sparse.linalg.ruge_stuben_solver", makes: "sparse.linalg.MultilevelSolver", fit: fnSparseLinalgRugeStubenHierarchy, fitArrays: []heldArray{{"A", rank1or2, false}}, fitValues: []string{"strength", "CF", "interpolation", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "iterations", "degree", "smoother_omega", "random_state", "device"}, keeps: []string{"hierarchy"}, takes: []string{"strength", "CF", "interpolation", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "iterations", "degree", "smoother_omega", "random_state", "device"}, holds: []string{"device"}}
+
+// SparseLinalgRugeStubenSolverStrength sets strength: Which entries tie two unknowns. 'classical': |a_ij| at least theta times the largest |a_ik| of the row beside the diagonal. 'symmetric': a_ij^2 at least theta^2 |a_ii a_jj|. One of 'classical', 'symmetric'. Default: 'classical'.
+func SparseLinalgRugeStubenSolverStrength(v string) Option { return With("strength", Str(v)) }
+
+// SparseLinalgRugeStubenSolverCF sets CF: How the coarse unknowns are chosen: 'PMIS'. One of 'PMIS'. Default: 'PMIS'.
+func SparseLinalgRugeStubenSolverCF(v string) Option { return With("CF", Str(v)) }
+
+// SparseLinalgRugeStubenSolverInterpolation sets interpolation: The entries of P. 'classical': a strong tie to another fine unknown is shared among the coarse ones the two have in common. 'direct': the ties to coarse unknowns alone, scaled to the row's sum. One of 'classical', 'direct'. Default: 'classical'.
+func SparseLinalgRugeStubenSolverInterpolation(v string) Option {
+	return With("interpolation", Str(v))
+}
+
+// SparseLinalgRugeStubenSolverPresmoother sets presmoother: The sweeps before the coarse correction. 'jacobi': x += smoother_omega / rho D^-1 (b - A x), rho the largest row sum of |D^-1 A|, which bounds its spectral radius. 'l1_jacobi': the same with the sums of |a_ij| of each row for D, which needs no rho. 'chebyshev': degree sweeps whose factors make the Chebyshev polynomial that is least on [0.3 rho, rho]. None: none. One of 'jacobi', 'l1_jacobi', 'chebyshev'. Default: 'chebyshev'.
+func SparseLinalgRugeStubenSolverPresmoother(v string) Option { return With("presmoother", Str(v)) }
+
+// SparseLinalgRugeStubenSolverPresmootherNone sets presmoother to None.
+func SparseLinalgRugeStubenSolverPresmootherNone() Option { return With("presmoother", None()) }
+
+// SparseLinalgRugeStubenSolverPostsmoother sets postsmoother: The sweeps after the coarse correction, as presmoother. The same one on both sides keeps the cycle of a symmetric matrix symmetric, which cg needs of its preconditioner. One of 'jacobi', 'l1_jacobi', 'chebyshev'. Default: 'chebyshev'.
+func SparseLinalgRugeStubenSolverPostsmoother(v string) Option {
+	return With("postsmoother", Str(v))
+}
+
+// SparseLinalgRugeStubenSolverPostsmootherNone sets postsmoother to None.
+func SparseLinalgRugeStubenSolverPostsmootherNone() Option { return With("postsmoother", None()) }
+
+// SparseLinalgRugeStubenSolverMaxLevels sets max_levels: The most levels, up to 256. Default: 30.
+func SparseLinalgRugeStubenSolverMaxLevels(v int64) Option { return With("max_levels", Int(v)) }
+
+// SparseLinalgRugeStubenSolverMaxCoarse sets max_coarse: A level of at most this many unknowns, up to 1024, is the coarsest and is solved by its pseudo-inverse. Default: 10.
+func SparseLinalgRugeStubenSolverMaxCoarse(v int64) Option { return With("max_coarse", Int(v)) }
+
+// SparseLinalgRugeStubenSolverTheta sets theta: The threshold of strength, from 0 to 1. Default: 0.25.
+func SparseLinalgRugeStubenSolverTheta(v float64) Option { return With("theta", Float(v)) }
+
+// SparseLinalgRugeStubenSolverIterations sets iterations: How many times a smoother is applied on its side, up to 64. Default: 1.
+func SparseLinalgRugeStubenSolverIterations(v int64) Option { return With("iterations", Int(v)) }
+
+// SparseLinalgRugeStubenSolverDegree sets degree: The degree of the 'chebyshev' polynomial, up to 8: one product with A each. Default: 3.
+func SparseLinalgRugeStubenSolverDegree(v int64) Option { return With("degree", Int(v)) }
+
+// SparseLinalgRugeStubenSolverSmootherOmega sets smoother_omega: The weight of 'jacobi' and 'l1_jacobi', above 0 and below 2. None: 4/3 for 'jacobi', 1 for 'l1_jacobi'. Default: None.
+func SparseLinalgRugeStubenSolverSmootherOmega(v float64) Option {
+	return With("smoother_omega", Float(v))
+}
+
+// SparseLinalgRugeStubenSolverSmootherOmegaNone sets smoother_omega to None.
+func SparseLinalgRugeStubenSolverSmootherOmegaNone() Option {
+	return With("smoother_omega", None())
+}
+
+// SparseLinalgRugeStubenSolverRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the numbers that decide between unknowns that serve equally well as coarse ones. The same seed gives the same hierarchy on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func SparseLinalgRugeStubenSolverRandomState(v Value) Option { return With("random_state", v) }
+
+// SparseLinalgRugeStubenSolverDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgRugeStubenSolverDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgRugeStubenSolverDeviceNone sets device to None.
+func SparseLinalgRugeStubenSolverDeviceNone() Option { return With("device", None()) }
+
+// NewSparseLinalgRugeStubenSolver is sparse.linalg.ruge_stuben_solver: The classical algebraic multigrid hierarchy of a sparse matrix (PyAMG's ruge_stuben_solver(A)) as a MultilevelSolver. The coarse unknowns are chosen by PMIS, many at once, and the same on every device; the smoothers are the ones that sweep all unknowns at once. Example: ruge_stuben_solver(A).solve(b). Its options: SparseLinalgRugeStubenSolverStrength, SparseLinalgRugeStubenSolverCF, SparseLinalgRugeStubenSolverInterpolation, SparseLinalgRugeStubenSolverPresmoother, SparseLinalgRugeStubenSolverPostsmoother, SparseLinalgRugeStubenSolverMaxLevels, SparseLinalgRugeStubenSolverMaxCoarse, SparseLinalgRugeStubenSolverTheta, SparseLinalgRugeStubenSolverIterations, SparseLinalgRugeStubenSolverDegree, SparseLinalgRugeStubenSolverSmootherOmega, SparseLinalgRugeStubenSolverRandomState, SparseLinalgRugeStubenSolverDevice.
+func NewSparseLinalgRugeStubenSolver(aArg Array, opts ...Option) (SparseLinalgMultilevelSolver, error) {
+	h, err := newHeldFit(objSparseLinalgRugeStubenSolver, map[string][]Array{"A": {aArg}}, opts)
+	return SparseLinalgMultilevelSolver{h}, err
+}
+
+var objSparseLinalgSmoothedAggregationSolver = &objectRow{name: "sparse.linalg.smoothed_aggregation_solver", makes: "sparse.linalg.MultilevelSolver", fit: fnSparseLinalgSmoothedAggregationHierarchy, fitArrays: []heldArray{{"A", rank1or2, false}, {"B", rankAsGiven, false}}, fitValues: []string{"symmetry", "strength", "aggregate", "smooth", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "omega", "block_size", "iterations", "degree", "smoother_omega", "random_state", "device"}, keeps: []string{"hierarchy"}, takes: []string{"symmetry", "strength", "aggregate", "smooth", "presmoother", "postsmoother", "max_levels", "max_coarse", "theta", "omega", "block_size", "iterations", "degree", "smoother_omega", "random_state", "device"}, holds: []string{"device"}}
+
+// SparseLinalgSmoothedAggregationSolverSymmetry sets symmetry: 'symmetric': R is P^T. 'nonsymmetric': R is the transpose of the pieces smoothed by A^T, for a matrix that is far from symmetric. One of 'symmetric', 'nonsymmetric'. Default: 'symmetric'.
+func SparseLinalgSmoothedAggregationSolverSymmetry(v string) Option {
+	return With("symmetry", Str(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverStrength sets strength: Which entries tie two unknowns, as in ruge_stuben_hierarchy. One of 'classical', 'symmetric'. Default: 'symmetric'.
+func SparseLinalgSmoothedAggregationSolverStrength(v string) Option {
+	return With("strength", Str(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverAggregate sets aggregate: How the groups are made: 'mis'. One of 'mis'. Default: 'mis'.
+func SparseLinalgSmoothedAggregationSolverAggregate(v string) Option {
+	return With("aggregate", Str(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverSmooth sets smooth: 'jacobi': P is (I - omega / rho D^-1 A) times the pieces of B, rho the largest row sum of |D^-1 A|. None: the pieces themselves, a cheaper and weaker P. One of 'jacobi'. Default: 'jacobi'.
+func SparseLinalgSmoothedAggregationSolverSmooth(v string) Option { return With("smooth", Str(v)) }
+
+// SparseLinalgSmoothedAggregationSolverSmoothNone sets smooth to None.
+func SparseLinalgSmoothedAggregationSolverSmoothNone() Option { return With("smooth", None()) }
+
+// SparseLinalgSmoothedAggregationSolverPresmoother sets presmoother: The sweeps before the coarse correction. 'jacobi': x += smoother_omega / rho D^-1 (b - A x), rho the largest row sum of |D^-1 A|, which bounds its spectral radius. 'l1_jacobi': the same with the sums of |a_ij| of each row for D, which needs no rho. 'chebyshev': degree sweeps whose factors make the Chebyshev polynomial that is least on [0.3 rho, rho]. None: none. One of 'jacobi', 'l1_jacobi', 'chebyshev'. Default: 'chebyshev'.
+func SparseLinalgSmoothedAggregationSolverPresmoother(v string) Option {
+	return With("presmoother", Str(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverPresmootherNone sets presmoother to None.
+func SparseLinalgSmoothedAggregationSolverPresmootherNone() Option {
+	return With("presmoother", None())
+}
+
+// SparseLinalgSmoothedAggregationSolverPostsmoother sets postsmoother: The sweeps after the coarse correction, as presmoother. The same one on both sides keeps the cycle of a symmetric matrix symmetric, which cg needs of its preconditioner. One of 'jacobi', 'l1_jacobi', 'chebyshev'. Default: 'chebyshev'.
+func SparseLinalgSmoothedAggregationSolverPostsmoother(v string) Option {
+	return With("postsmoother", Str(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverPostsmootherNone sets postsmoother to None.
+func SparseLinalgSmoothedAggregationSolverPostsmootherNone() Option {
+	return With("postsmoother", None())
+}
+
+// SparseLinalgSmoothedAggregationSolverMaxLevels sets max_levels: The most levels, up to 256. Default: 30.
+func SparseLinalgSmoothedAggregationSolverMaxLevels(v int64) Option {
+	return With("max_levels", Int(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverMaxCoarse sets max_coarse: A level of at most this many unknowns, up to 1024, is the coarsest and is solved by its pseudo-inverse. Default: 10.
+func SparseLinalgSmoothedAggregationSolverMaxCoarse(v int64) Option {
+	return With("max_coarse", Int(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverTheta sets theta: The threshold of strength, from 0 to 1; 0 ties every two unknowns with an entry. Default: 0.0.
+func SparseLinalgSmoothedAggregationSolverTheta(v float64) Option { return With("theta", Float(v)) }
+
+// SparseLinalgSmoothedAggregationSolverOmega sets omega: The weight of smooth='jacobi', above 0 and below 2. Default: 1.3333333333333333.
+func SparseLinalgSmoothedAggregationSolverOmega(v float64) Option { return With("omega", Float(v)) }
+
+// SparseLinalgSmoothedAggregationSolverBlockSize sets block_size: The unknowns of one node, which stand one after another and stay in one group: 3 for displacements in space. Default: 1.
+func SparseLinalgSmoothedAggregationSolverBlockSize(v int64) Option {
+	return With("block_size", Int(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverIterations sets iterations: How many times a smoother is applied on its side, up to 64. Default: 1.
+func SparseLinalgSmoothedAggregationSolverIterations(v int64) Option {
+	return With("iterations", Int(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverDegree sets degree: The degree of the 'chebyshev' polynomial, up to 8: one product with A each. Default: 3.
+func SparseLinalgSmoothedAggregationSolverDegree(v int64) Option { return With("degree", Int(v)) }
+
+// SparseLinalgSmoothedAggregationSolverSmootherOmega sets smoother_omega: The weight of 'jacobi' and 'l1_jacobi', above 0 and below 2. None: 4/3 for 'jacobi', 1 for 'l1_jacobi'. Default: None.
+func SparseLinalgSmoothedAggregationSolverSmootherOmega(v float64) Option {
+	return With("smoother_omega", Float(v))
+}
+
+// SparseLinalgSmoothedAggregationSolverSmootherOmegaNone sets smoother_omega to None.
+func SparseLinalgSmoothedAggregationSolverSmootherOmegaNone() Option {
+	return With("smoother_omega", None())
+}
+
+// SparseLinalgSmoothedAggregationSolverRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the numbers that decide between unknowns that serve equally well as coarse ones. The same seed gives the same hierarchy on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+func SparseLinalgSmoothedAggregationSolverRandomState(v Value) Option {
+	return With("random_state", v)
+}
+
+// SparseLinalgSmoothedAggregationSolverDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgSmoothedAggregationSolverDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgSmoothedAggregationSolverDeviceNone sets device to None.
+func SparseLinalgSmoothedAggregationSolverDeviceNone() Option { return With("device", None()) }
+
+// NewSparseLinalgSmoothedAggregationSolver is sparse.linalg.smoothed_aggregation_solver: The smoothed aggregation multigrid hierarchy of a sparse matrix (PyAMG's smoothed_aggregation_solver(A, B)) as a MultilevelSolver. B is the near-nullspace, None for a vector of ones. Example: smoothed_aggregation_solver(A).solve(b, accel='cg'). Its options: SparseLinalgSmoothedAggregationSolverSymmetry, SparseLinalgSmoothedAggregationSolverStrength, SparseLinalgSmoothedAggregationSolverAggregate, SparseLinalgSmoothedAggregationSolverSmooth, SparseLinalgSmoothedAggregationSolverPresmoother, SparseLinalgSmoothedAggregationSolverPostsmoother, SparseLinalgSmoothedAggregationSolverMaxLevels, SparseLinalgSmoothedAggregationSolverMaxCoarse, SparseLinalgSmoothedAggregationSolverTheta, SparseLinalgSmoothedAggregationSolverOmega, SparseLinalgSmoothedAggregationSolverBlockSize, SparseLinalgSmoothedAggregationSolverIterations, SparseLinalgSmoothedAggregationSolverDegree, SparseLinalgSmoothedAggregationSolverSmootherOmega, SparseLinalgSmoothedAggregationSolverRandomState, SparseLinalgSmoothedAggregationSolverDevice. nil: B not given.
+func NewSparseLinalgSmoothedAggregationSolver(aArg Array, bArg Array, opts ...Option) (SparseLinalgMultilevelSolver, error) {
+	h, err := newHeldFit(objSparseLinalgSmoothedAggregationSolver, map[string][]Array{"A": {aArg}, "B": {bArg}}, opts)
+	return SparseLinalgMultilevelSolver{h}, err
+}
+
 var objSpatialCKDTree = &objectRow{name: "spatial.cKDTree", makes: "spatial.cKDTree", takes: []string{"leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"}, holds: []string{"data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"}}
 
 // SpatialCKDTreeLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16. Default: 10.
@@ -136118,6 +137547,245 @@ func SparseLinalgLaplacianNdEigenvectorsMNone() Option { return With("m", None()
 // Eigenvectors, with what the object holds: The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of the eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal eigenvalues are in the order of their indices along the axes. float64. Its options: SparseLinalgLaplacianNdEigenvectorsM.
 func (o SparseLinalgLaplacianNd) Eigenvectors(opts ...Option) (Outputs, error) {
 	return o.ask(metSparseLinalgLaplacianNdEigenvectors, nil, opts)
+}
+
+// SparseLinalgLinearOperator is an object of sparse.linalg.LinearOperator: A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0). Array(name) is an array it holds (operator, args).
+type SparseLinalgLinearOperator struct{ heldFit }
+
+// DType makes the object an Array: where a function takes one, it is its operator.
+func (o SparseLinalgLinearOperator) DType() DType { return o.heldFit.Array("operator").DType() }
+
+// Shape is that array's.
+func (o SparseLinalgLinearOperator) Shape() []int { return o.heldFit.Array("operator").Shape() }
+
+func (o SparseLinalgLinearOperator) view() (arrayView, error) {
+	return o.heldFit.Array("operator").view()
+}
+
+var metSparseLinalgLinearOperatorMatvec = &objectMethod{name: "matvec", fn: fnSparseLinalgOperatorApply, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
+
+// Matvec, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU.
+func (o SparseLinalgLinearOperator) Matvec(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgLinearOperatorMatvec, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metSparseLinalgLinearOperatorRmatvec = &objectMethod{name: "rmatvec", fn: fnSparseLinalgOperatorApplyAdjoint, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
+
+// Rmatvec, with what the object holds: The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix).
+func (o SparseLinalgLinearOperator) Rmatvec(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgLinearOperatorRmatvec, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metSparseLinalgLinearOperatorMatmat = &objectMethod{name: "matmat", fn: fnSparseLinalgOperatorApply, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
+
+// Matmat, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU.
+func (o SparseLinalgLinearOperator) Matmat(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgLinearOperatorMatmat, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metSparseLinalgLinearOperatorRmatmat = &objectMethod{name: "rmatmat", fn: fnSparseLinalgOperatorApplyAdjoint, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
+
+// Rmatmat, with what the object holds: The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix).
+func (o SparseLinalgLinearOperator) Rmatmat(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgLinearOperatorRmatmat, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metSparseLinalgLinearOperatorCall = &objectMethod{name: "__call__", fn: fnSparseLinalgOperatorApply, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
+
+// Call, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU.
+func (o SparseLinalgLinearOperator) Call(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgLinearOperatorCall, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metSparseLinalgLinearOperatorDot = &objectMethod{name: "dot", fn: fnSparseLinalgOperatorApply, arrays: []heldArray{{"operator", 1, false}, {"x", rankAsGiven, false}, {"args", 1, false}}, values: []string{"device"}}
+
+// Dot, with what the object holds: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU.
+func (o SparseLinalgLinearOperator) Dot(xArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgLinearOperatorDot, map[string][]Array{"x": {xArg}}, opts)
+}
+
+var metSparseLinalgLinearOperatorAdjoint = &objectMethod{name: "adjoint", fn: fnSparseLinalgOperatorAdjoint, arrays: []heldArray{{"operator", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// Adjoint, with what the object holds: The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) Adjoint(opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorAdjoint, nil, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorTranspose = &objectMethod{name: "transpose", fn: fnSparseLinalgOperatorAdjoint, arrays: []heldArray{{"operator", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// Transpose, with what the object holds: The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) Transpose(opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorTranspose, nil, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorH = &objectMethod{name: "H", fn: fnSparseLinalgOperatorAdjoint, arrays: []heldArray{{"operator", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// H, with what the object holds: The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) H(opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorH, nil, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorT = &objectMethod{name: "T", fn: fnSparseLinalgOperatorAdjoint, arrays: []heldArray{{"operator", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// T, with what the object holds: The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) T(opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorT, nil, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorAdd = &objectMethod{name: "add", fn: fnSparseLinalgOperatorSum, arrays: []heldArray{{"operator", 1, false}, {"other", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// Add, with what the object holds: The sum of two operators of one shape, A + B. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) Add(otherArg Array, opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorAdd, map[string][]Array{"other": {otherArg}}, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorSubtract = &objectMethod{name: "subtract", fn: fnSparseLinalgOperatorDifference, arrays: []heldArray{{"operator", 1, false}, {"other", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// Subtract, with what the object holds: The difference of two operators of one shape, A - B: A plus -1 times B. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) Subtract(otherArg Array, opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorSubtract, map[string][]Array{"other": {otherArg}}, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorMultiply = &objectMethod{name: "multiply", fn: fnSparseLinalgOperatorProduct, arrays: []heldArray{{"operator", 1, false}, {"other", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// Multiply, with what the object holds: The product of two operators, A @ B, which applies B first. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) Multiply(otherArg Array, opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorMultiply, map[string][]Array{"other": {otherArg}}, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorScaled = &objectMethod{name: "scaled", fn: fnSparseLinalgOperatorScaled, arrays: []heldArray{{"operator", 1, false}}, values: []string{"alpha", "device"}, own: []ownValue{{"alpha", "alpha", false}}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// SparseLinalgLinearOperatorScaledAlpha sets alpha: The number. Required.
+func SparseLinalgLinearOperatorScaledAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// Scaled, with what the object holds: An operator times a number, alpha * A. Its options: SparseLinalgLinearOperatorScaledAlpha. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) Scaled(opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorScaled, nil, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorNegated = &objectMethod{name: "negated", fn: fnSparseLinalgOperatorNegated, arrays: []heldArray{{"operator", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// Negated, with what the object holds: The negative of an operator, -A: -1 times A. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) Negated(opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorNegated, nil, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorPower = &objectMethod{name: "power", fn: fnSparseLinalgOperatorPower, arrays: []heldArray{{"operator", 1, false}}, values: []string{"p", "device"}, own: []ownValue{{"p", "p", false}}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// SparseLinalgLinearOperatorPowerP sets p: How many times, at least 0. Required.
+func SparseLinalgLinearOperatorPowerP(v int64) Option { return With("p", Int(v)) }
+
+// Power, with what the object holds: A square operator applied p times, A ** p; p = 0 is the identity. Its options: SparseLinalgLinearOperatorPowerP. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) Power(opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorPower, nil, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorBlockDiagonal = &objectMethod{name: "block_diagonal", fn: fnSparseLinalgOperatorBlockDiagonal, arrays: []heldArray{{"operator", 1, false}, {"other", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// BlockDiagonal, with what the object holds: The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) BlockDiagonal(otherArg Array, opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorBlockDiagonal, map[string][]Array{"other": {otherArg}}, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgLinearOperatorKronecker = &objectMethod{name: "kronecker", fn: fnSparseLinalgOperatorKronecker, arrays: []heldArray{{"operator", 1, false}, {"other", 1, false}}, values: []string{"device"}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// Kronecker, with what the object holds: The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgLinearOperator) Kronecker(otherArg Array, opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgLinearOperatorKronecker, map[string][]Array{"other": {otherArg}}, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+// SparseLinalgMultilevelSolver is an object of sparse.linalg.MultilevelSolver: An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner()). Array(name) is an array it holds (hierarchy).
+type SparseLinalgMultilevelSolver struct{ heldFit }
+
+// DType makes the object an Array: where a function takes one, it is its hierarchy.
+func (o SparseLinalgMultilevelSolver) DType() DType { return o.heldFit.Array("hierarchy").DType() }
+
+// Shape is that array's.
+func (o SparseLinalgMultilevelSolver) Shape() []int { return o.heldFit.Array("hierarchy").Shape() }
+
+func (o SparseLinalgMultilevelSolver) view() (arrayView, error) {
+	return o.heldFit.Array("hierarchy").view()
+}
+
+var metSparseLinalgMultilevelSolverSolve = &objectMethod{name: "solve", fn: fnSparseLinalgMultigridSolve, arrays: []heldArray{{"hierarchy", 1, false}, {"b", rankAsGiven, false}, {"x0", rankAsGiven, false}}, values: []string{"tol", "maxiter", "cycle", "accel", "device"}, own: []ownValue{{"tol", "tol", false}, {"maxiter", "maxiter", false}, {"cycle", "cycle", false}, {"accel", "accel", false}}}
+
+// SparseLinalgMultilevelSolverSolveTol sets tol: The residual's norm to reach, as a share of b's (of 1 where b is zero), at least 0 and below 1. Default: 1e-05.
+func SparseLinalgMultilevelSolverSolveTol(v float64) Option { return With("tol", Float(v)) }
+
+// SparseLinalgMultilevelSolverSolveMaxiter sets maxiter: The most cycles, or iterations of accel. None: 100. Default: None.
+func SparseLinalgMultilevelSolverSolveMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// SparseLinalgMultilevelSolverSolveMaxiterNone sets maxiter to None.
+func SparseLinalgMultilevelSolverSolveMaxiterNone() Option { return With("maxiter", None()) }
+
+// SparseLinalgMultilevelSolverSolveCycle sets cycle: How often each level visits the next: 'V' once, 'W' twice, 'F' once by an F cycle and once by a V one. 'V' and 'W' are symmetric for a symmetric matrix and like smoothers; 'F' is not. One of 'V', 'W', 'F'. Default: 'V'.
+func SparseLinalgMultilevelSolverSolveCycle(v string) Option { return With("cycle", Str(v)) }
+
+// SparseLinalgMultilevelSolverSolveAccel sets accel: The Krylov method that runs with the cycle as its preconditioner: 'cg' and 'minres' for a symmetric cycle, 'gmres' and 'bicgstab' for any. One of 'cg', 'bicgstab', 'gmres', 'minres'. Default: None.
+func SparseLinalgMultilevelSolverSolveAccel(v string) Option { return With("accel", Str(v)) }
+
+// SparseLinalgMultilevelSolverSolveAccelNone sets accel to None.
+func SparseLinalgMultilevelSolverSolveAccelNone() Option { return With("accel", None()) }
+
+// Solve, with what the object holds: Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. Its options: SparseLinalgMultilevelSolverSolveTol, SparseLinalgMultilevelSolverSolveMaxiter, SparseLinalgMultilevelSolverSolveCycle, SparseLinalgMultilevelSolverSolveAccel.
+func (o SparseLinalgMultilevelSolver) Solve(bArg Array, x0Arg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgMultilevelSolverSolve, map[string][]Array{"b": {bArg}, "x0": {x0Arg}}, opts)
+}
+
+var metSparseLinalgMultilevelSolverAspreconditioner = &objectMethod{name: "aspreconditioner", fn: fnSparseLinalgMultigridPreconditioner, arrays: []heldArray{{"hierarchy", 1, false}}, values: []string{"cycle", "device"}, own: []ownValue{{"cycle", "cycle", false}}, answers: objSparseLinalgLinearOperator, keeps: []string{"operator", "shape"}}
+
+// SparseLinalgMultilevelSolverAspreconditionerCycle sets cycle: How often each level visits the next: 'V' once, 'W' twice, 'F' once by an F cycle and once by a V one. 'V' and 'W' are symmetric for a symmetric matrix and like smoothers; 'F' is not. One of 'V', 'W', 'F'. Default: 'V'.
+func SparseLinalgMultilevelSolverAspreconditionerCycle(v string) Option {
+	return With("cycle", Str(v))
+}
+
+// Aspreconditioner, with what the object holds: One cycle of a hierarchy as a linear operator, what MultilevelSolver.aspreconditioner(cycle) answers: an approximate inverse of the matrix that every solver of sparse.linalg takes as M, run on the device inside the solve. It is symmetric for a symmetric matrix, the same presmoother and postsmoother and cycle 'V' or 'W'; cg and minres, which need that, refuse another one. Its options: SparseLinalgMultilevelSolverAspreconditionerCycle. It answers another SparseLinalgLinearOperator.
+func (o SparseLinalgMultilevelSolver) Aspreconditioner(opts ...Option) (SparseLinalgLinearOperator, error) {
+	h, err := o.like(metSparseLinalgMultilevelSolverAspreconditioner, nil, opts)
+	return SparseLinalgLinearOperator{h}, err
+}
+
+var metSparseLinalgMultilevelSolverLevels = &objectMethod{name: "levels", fn: fnSparseLinalgMultigridLevels, arrays: []heldArray{{"hierarchy", 1, false}}, values: []string{"device"}}
+
+// Levels, with what the object holds: The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix.
+func (o SparseLinalgMultilevelSolver) Levels(opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgMultilevelSolverLevels, nil, opts)
+}
+
+var metSparseLinalgMultilevelSolverLevel = &objectMethod{name: "level", fn: fnSparseLinalgMultigridLevel, arrays: []heldArray{{"hierarchy", 1, false}}, values: []string{"level", "device"}, own: []ownValue{{"level", "level", false}}}
+
+// SparseLinalgMultilevelSolverLevelLevel sets level: The level, 0 the finest. Default: 0.
+func SparseLinalgMultilevelSolverLevelLevel(v int64) Option { return With("level", Int(v)) }
+
+// Level, with what the object holds: The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have. Its options: SparseLinalgMultilevelSolverLevelLevel.
+func (o SparseLinalgMultilevelSolver) Level(opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgMultilevelSolverLevel, nil, opts)
+}
+
+var metSparseLinalgMultilevelSolverOperatorComplexity = &objectMethod{name: "operator_complexity", fn: fnSparseLinalgMultigridOperatorComplexity, arrays: []heldArray{{"hierarchy", 1, false}}, values: []string{"device"}}
+
+// OperatorComplexity, with what the object holds: The stored entries of all levels' matrices as a multiple of the finest one's, which measures the memory of a hierarchy and the work of a V cycle.
+func (o SparseLinalgMultilevelSolver) OperatorComplexity(opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgMultilevelSolverOperatorComplexity, nil, opts)
+}
+
+var metSparseLinalgMultilevelSolverGridComplexity = &objectMethod{name: "grid_complexity", fn: fnSparseLinalgMultigridGridComplexity, arrays: []heldArray{{"hierarchy", 1, false}}, values: []string{"device"}}
+
+// GridComplexity, with what the object holds: The unknowns of all levels as a multiple of the finest one's.
+func (o SparseLinalgMultilevelSolver) GridComplexity(opts ...Option) (Outputs, error) {
+	return o.ask(metSparseLinalgMultilevelSolverGridComplexity, nil, opts)
 }
 
 // SpatialCKDTree is an object of spatial.cKDTree: A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32: distances that are equal as float32 numbers are ties, given in the order of the rows. A method that takes another tree takes a tree or its points. Array(name) is an array it holds (data).

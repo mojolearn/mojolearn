@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 69777278108571773
+const schemaHash int64 = 366435026966760387
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -68,8 +68,106 @@ func categoryName(category int64) string {
 	return "Warning"
 }
 
+// errorWord is the identifier an error's class word alone says (the manifest's error_identifiers); "INTERNAL" for
+// a word that says none.
+func errorWord(kind string) string {
+	switch kind {
+	case "ArithmeticError":
+		return "INVALID_ARGUMENT"
+	case "AttributeError":
+		return "UNSUPPORTED_OPERATION"
+	case "BrokenPipeError":
+		return "IO_ERROR"
+	case "BufferError":
+		return "INVALID_ARGUMENT"
+	case "ConnectionAbortedError":
+		return "IO_ERROR"
+	case "ConnectionError":
+		return "IO_ERROR"
+	case "ConnectionRefusedError":
+		return "IO_ERROR"
+	case "ConnectionResetError":
+		return "IO_ERROR"
+	case "CrossVendorMismatch":
+		return "VERIFICATION_FAILED"
+	case "EOFError":
+		return "IO_ERROR"
+	case "EnvironmentError":
+		return "IO_ERROR"
+	case "FileExistsError":
+		return "IO_ERROR"
+	case "FileNotFoundError":
+		return "IO_ERROR"
+	case "FitError":
+		return "NOT_CONVERGED"
+	case "FloatingPointError":
+		return "INVALID_ARGUMENT"
+	case "GradcheckError":
+		return "VERIFICATION_FAILED"
+	case "IOError":
+		return "IO_ERROR"
+	case "ImportError":
+		return "UNSUPPORTED_OPERATION"
+	case "IndexError":
+		return "INVALID_ARGUMENT"
+	case "InterruptedError":
+		return "IO_ERROR"
+	case "IsADirectoryError":
+		return "IO_ERROR"
+	case "KeyError":
+		return "INVALID_ARGUMENT"
+	case "LibraryError":
+		return "LIBRARY_NOT_FOUND"
+	case "LinAlgError":
+		return "INVALID_ARGUMENT"
+	case "LookupError":
+		return "INVALID_ARGUMENT"
+	case "MemoryError":
+		return "OUT_OF_MEMORY"
+	case "ModuleNotFoundError":
+		return "UNSUPPORTED_OPERATION"
+	case "NotADirectoryError":
+		return "IO_ERROR"
+	case "NotFittedError":
+		return "NOT_FITTED"
+	case "NotImplementedError":
+		return "UNSUPPORTED_OPERATION"
+	case "OSError":
+		return "IO_ERROR"
+	case "OverflowError":
+		return "INVALID_ARGUMENT"
+	case "PermissionError":
+		return "IO_ERROR"
+	case "RecursionError":
+		return "INVALID_ARGUMENT"
+	case "RocmRuntimeConflict":
+		return "LIBRARY_NOT_FOUND"
+	case "StopIteration":
+		return "WRONG_STATE"
+	case "SyntaxError":
+		return "INVALID_ARGUMENT"
+	case "TimeoutError":
+		return "IO_ERROR"
+	case "TypeError":
+		return "INVALID_ARGUMENT"
+	case "UnicodeDecodeError":
+		return "INVALID_ARGUMENT"
+	case "UnicodeEncodeError":
+		return "INVALID_ARGUMENT"
+	case "UnicodeError":
+		return "INVALID_ARGUMENT"
+	case "UnsupportedModel":
+		return "UNSUPPORTED_OPERATION"
+	case "ValueError":
+		return "INVALID_ARGUMENT"
+	case "ZeroDivisionError":
+		return "INVALID_ARGUMENT"
+	}
+	return "INTERNAL"
+}
+
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
-const PackageVersion = "0.9.1"
+const PackageVersion = "0.9.2.dev0"
 
 // IVFPQIndex is Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ).
 //
@@ -43106,13 +43204,13 @@ var sessionExecutionProfileEndMethod = &methodInfo{name: "execution_profile_end"
 // ExecutionProfileEnd: Stop counting and return the executor's counters since
 // `execution_profile_begin` as a JSON document (format 'mojolearn-execution-profile/1'): the
 // device, whether the count is complete, allocations, frees, live and peak retained bytes, upload,
-// download and synchronization calls and bytes.
+// download and synchronization calls and bytes, and the launches.
 //
 // Outputs:
 //   - profile: A JSON object: format, device, complete (whether every operation was counted),
 //     opaque_external_calls, allocations, allocated_bytes, frees, freed_bytes, live_bytes,
 //     retained_bytes, peak_retained_bytes, upload_calls, upload_bytes, download_calls,
-//     download_bytes and sync_calls.
+//     download_bytes, launches (how many launches the executor took) and sync_calls.
 //
 // ExecutionProfileEnd runs the Python method execution_profile_end (a typed core admission: the values in Python's order, checked by the core); it returns profile (data).
 func (e *Session) ExecutionProfileEnd(opts ...CallOption) (Array, error) {
@@ -45444,7 +45542,7 @@ func (e *Session) Vjp(output int64, inputs []int64, v int64, opts ...CallOption)
 var sessionJvpMethod = &methodInfo{name: "jvp", op: opPredict, fitOutput: 0, query: 37, takesY: false, noX: true, result: false}
 
 // Jvp: The Jacobian-vector product: the directional derivative of `output` when `inputs` move along
-// the tangents `u`, a new tensor of output's shape.
+// the tangents `u`, a new tensor of output's shape. Stored gradients are not touched.
 //
 // Keyword options (Keyword(name, value)):
 //   - output: The tensor to differentiate, a tensor of this recording session (required).
@@ -45463,7 +45561,7 @@ func (e *Session) Jvp(output int64, inputs []int64, u []int64, opts ...CallOptio
 var sessionHvpMethod = &methodInfo{name: "hvp", op: opPredict, fitOutput: 0, query: 36, takesY: false, noX: true, result: false}
 
 // Hvp: The Hessian-vector product of the scalar `loss` with respect to `params` along the vectors
-// `v`, one new tensor per parameter.
+// `v`, one new tensor per parameter. Stored gradients are not touched.
 //
 // Keyword options (Keyword(name, value)):
 //   - loss: The scalar, a (1, 1) tensor of this recording session (required).
@@ -48570,6 +48668,12 @@ type ProgramRunArgs struct {
 	Optimize      Opt[bool] `ml:"optimize"`       // Run the program's optimization passes before it runs. Default: False.
 	Stream        Opt[int]  `ml:"stream"`         // For inputs on a CUDA or ROCm device: the handle of the GPU stream that wrote them, as an integer (PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's cupy.cuda.get_current_stream().ptr); the run waits on that stream before it reads them, so the caller does not synchronize first. 0: the inputs are already complete (the caller synchronized its stream). Host arrays ignore it. Default: 0.
 }
+type ProgramValidateArgs struct {
+	Device   Opt[string]   `ml:"device"`   // The device the answers are for: 'gpu', 'cpu', or None for this session's own. What another device's library alone can say is unknown here. Default: None.
+	Mode     Opt[string]   `ml:"mode"`     // The numeric mode the guarantees are for: 'identical', 'fast', or None for this session's own. Default: None.
+	Training Opt[bool]     `ml:"training"` // Ask as fit does: the gradient of every parameter that can be trained (or of wrt's), one output, and the optimization passes kept off the values a gradient flows through. Default: False.
+	Wrt      Opt[[]string] `ml:"wrt"`      // The names of the inputs and parameters whose gradient is asked: input0, input1, ... (an imported program's inputs have the names its model declares) and parameter0, parameter1, ... in the order of the program's params. None asks for none, or with training=True for every parameter that can be trained. Default: None.
+}
 type ProgramInspectArgs struct {
 	Optimize Opt[bool] `ml:"optimize"` // Report the program after its optimization passes; False reports it as captured. Nothing runs. Default: False.
 }
@@ -48696,6 +48800,52 @@ var programRunMethod = &methodInfo{name: "run", op: opPredict, fitOutput: 0, que
 // Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramRunArgs{...}), or Arg(name, v) by name; it returns outputs as the core nests it (Items; Tuple for a tuple).
 func (e *Program) Run(arrays []Array, opts ...CallOption) (Output, error) {
 	return modelOf(e).admitOutput("outputs", programRunMethod, append([]Array{}, arrays...), nil, []admitOut{{kind: "data"}}, opts)
+}
+
+var programValidateMethod = &methodInfo{name: "validate", op: opPredict, fitOutput: 0, query: 2023, takesY: false, noX: true, result: false, args: argsOf[ProgramValidateArgs]}
+
+// Validate: What a run of the program, or a gradient through it, would meet, answered without
+// running anything: whether every operation can run on `device`, which gradients asked for have a
+// derivative rule all the way and which operation ends the others, which operations bring data back
+// to the host or run there, which operations each optimization pass would rewrite, and whether the
+// answer has the same bits on every device. What only a run can decide is listed under `unknown`
+// with the reason. Example: `program.validate(training=True)["valid"]` says whether every parameter
+// can be trained.
+//
+// Keyword options (Keyword(name, value)):
+//   - device: The device the answers are for: 'gpu', 'cpu', or None for this session's own. What
+//     another device's library alone can say is unknown here (default None).
+//   - mode: The numeric mode the guarantees are for: 'identical', 'fast', or None for this
+//     session's own (default None).
+//   - training: Ask as fit does: the gradient of every parameter that can be trained (or of wrt's),
+//     one output, and the optimization passes kept off the values a gradient flows through (default
+//     False).
+//   - wrt: The names of the inputs and parameters whose gradient is asked: input0, input1, ... (an
+//     imported program's inputs have the names its model declares) and parameter0, parameter1, ...
+//     in the order of the program's params. None asks for none, or with training=True for every
+//     parameter that can be trained (default None; a list of texts, Texts(v...)).
+//
+// Outputs:
+//   - report: A JSON object: valid (true when nothing asked for is refused); device and mode;
+//     gradients (one row per name asked: of, shape, status and, where the gradient ends at an
+//     operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a
+//     backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output
+//     depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a
+//     few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names,
+//     'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes,
+//     the operations it would rewrite, or 'unknown'; whether it rewrites this program in
+//     run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with
+//     training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical;
+//     broken_by, the operations that break it: node, op and why; and why, where the mode or the
+//     library promises none); unverified (the operations no verify test covers, or 'unknown');
+//     peak_memory ('unknown'); problems (error, an identifier that stays the same between versions:
+//     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and
+//     message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is
+//     numbered as in inspect().
+//
+// Validate runs the Python method validate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramValidateArgs{...}), or Arg(name, v) by name; it returns report (data).
+func (e *Program) Validate(opts ...CallOption) (Array, error) {
+	return modelOf(e).admitArray("report", programValidateMethod, []Array{}, nil, []admitOut{{kind: "data"}}, opts)
 }
 
 var programInspectMethod = &methodInfo{name: "inspect", op: opPredict, fitOutput: 0, query: 2001, takesY: false, noX: true, result: false, args: argsOf[ProgramInspectArgs]}
@@ -49281,7 +49431,7 @@ func (e *Program) GraphSignature() ([]int64, error) {
 // Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Program) Parameters() (Output, error) { return attributeNested(modelOf(e), "_parameters") }
 
-var programInfo = &estimatorInfo{name: "Program", wrap: wrapAs[Program], fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programSaveMethod, programFreeMethod, programDescribeMethod, programIoLayoutMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
+var programInfo = &estimatorInfo{name: "Program", wrap: wrapAs[Program], fit: programFitMethod, methods: []*methodInfo{programRunMethod, programValidateMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programSaveMethod, programFreeMethod, programDescribeMethod, programIoLayoutMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
 
 // ImportedProgram is A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
 //
@@ -49299,6 +49449,12 @@ type ImportedProgramRunTorchArgs struct {
 }
 type ImportedProgramSaveArgs struct {
 	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verification.model on another machine. The report runs the program once on made-up inputs (seeded numbers, integers all 0); a program that refuses those, such as one whose integer inputs are a sparse matrix's indices, is saved with verify=False. Default: True.
+}
+type ImportedProgramValidateArgs struct {
+	Device   Opt[string]   `ml:"device"`   // The device the answers are for: 'gpu', 'cpu', or None for this session's own. What another device's library alone can say is unknown here. Default: None.
+	Mode     Opt[string]   `ml:"mode"`     // The numeric mode the guarantees are for: 'identical', 'fast', or None for this session's own. Default: None.
+	Training Opt[bool]     `ml:"training"` // Ask as fit does: the gradient of every parameter that can be trained (or of wrt's), one output, and the optimization passes kept off the values a gradient flows through. Default: False.
+	Wrt      Opt[[]string] `ml:"wrt"`      // The names of the inputs and parameters whose gradient is asked: the names the model declares for its inputs, and parameter0, parameter1, ... in the order of the program's params. None asks for none, or with training=True for every parameter that can be trained. Default: None.
 }
 type ImportedProgramInspectArgs struct {
 	Optimize Opt[bool] `ml:"optimize"` // Report the program after its optimization passes; False reports it as captured. Nothing runs. Default: False.
@@ -49479,6 +49635,52 @@ var importedProgramFreeMethod = &methodInfo{name: "free", op: opPredict, fitOutp
 // Free runs the Python method free (a typed core admission: the values in Python's order, checked by the core).
 func (e *ImportedProgram) Free(opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(importedProgramFreeMethod, []Array{}, nil, []admitOut{}, opts))
+}
+
+var importedProgramValidateMethod = &methodInfo{name: "validate", op: opPredict, fitOutput: 0, query: 2023, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramValidateArgs]}
+
+// Validate: What a run of the program, or a gradient through it, would meet, answered without
+// running anything: whether every operation can run on `device`, which gradients asked for have a
+// derivative rule all the way and which operation ends the others, which operations bring data back
+// to the host or run there, which operations each optimization pass would rewrite, and whether the
+// answer has the same bits on every device. What only a run can decide is listed under `unknown`
+// with the reason. Example: `program.validate(training=True)["valid"]` says whether every parameter
+// can be trained.
+//
+// Keyword options (Keyword(name, value)):
+//   - device: The device the answers are for: 'gpu', 'cpu', or None for this session's own. What
+//     another device's library alone can say is unknown here (default None).
+//   - mode: The numeric mode the guarantees are for: 'identical', 'fast', or None for this
+//     session's own (default None).
+//   - training: Ask as fit does: the gradient of every parameter that can be trained (or of wrt's),
+//     one output, and the optimization passes kept off the values a gradient flows through (default
+//     False).
+//   - wrt: The names of the inputs and parameters whose gradient is asked: the names the model
+//     declares for its inputs, and parameter0, parameter1, ... in the order of the program's
+//     params. None asks for none, or with training=True for every parameter that can be trained
+//     (default None; a list of texts, Texts(v...)).
+//
+// Outputs:
+//   - report: A JSON object: valid (true when nothing asked for is refused); device and mode;
+//     gradients (one row per name asked: of, shape, status and, where the gradient ends at an
+//     operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a
+//     backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output
+//     depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a
+//     few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names,
+//     'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes,
+//     the operations it would rewrite, or 'unknown'; whether it rewrites this program in
+//     run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with
+//     training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical;
+//     broken_by, the operations that break it: node, op and why; and why, where the mode or the
+//     library promises none); unverified (the operations no verify test covers, or 'unknown');
+//     peak_memory ('unknown'); problems (error, an identifier that stays the same between versions:
+//     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and
+//     message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is
+//     numbered as in inspect().
+//
+// Validate runs the Python method validate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramValidateArgs{...}), or Arg(name, v) by name; it returns report (data).
+func (e *ImportedProgram) Validate(opts ...CallOption) (Array, error) {
+	return modelOf(e).admitArray("report", importedProgramValidateMethod, []Array{}, nil, []admitOut{{kind: "data"}}, opts)
 }
 
 var importedProgramInspectMethod = &methodInfo{name: "inspect", op: opPredict, fitOutput: 0, query: 2001, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramInspectArgs]}
@@ -50034,7 +50236,7 @@ func (e *ImportedProgram) Parameters() (Output, error) {
 	return attributeNested(modelOf(e), "_parameters")
 }
 
-var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", wrap: wrapAs[ImportedProgram], fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramSaveMethod, importedProgramFreeMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod, importedProgramIoLayoutMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
+var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", wrap: wrapAs[ImportedProgram], fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramSaveMethod, importedProgramFreeMethod, importedProgramValidateMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod, importedProgramIoLayoutMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
 
 // GraphIR is The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
 //
@@ -57831,7 +58033,7 @@ type SpectralClustering struct {
 }
 type SpectralClusteringParams struct {
 	NClusters      Opt[int]     `ml:"n_clusters"`      // Number of clusters. Default: 8.
-	EigenSolver    Opt[string]  `ml:"eigen_solver"`    // The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * n_components + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors; 'amg' needs a multigrid preconditioner and is refused. One of 'arpack', 'lobpcg'. Default: None.
+	EigenSolver    Opt[string]  `ml:"eigen_solver"`    // The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, 'lobpcg', the block conjugate gradient method of the same name without a preconditioner, or 'amg', that method preconditioned by a smoothed aggregation multigrid cycle of the graph Laplacian, which takes fewer iterations on a large sparse graph (with either of the two a graph of fewer than 5 * n_components + 1 rows is solved densely). All find the same eigenvectors. One of 'arpack', 'lobpcg', 'amg'. Default: None.
 	NComponents    Opt[int]     `ml:"n_components"`    // Dimension of the embedding; None follows n_clusters. Default: None.
 	RandomState    Opt[Value]   `ml:"random_state"`    // Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NInit          Opt[int]     `ml:"n_init"`          // Restarts of the k-means label assignment. Default: 10.
@@ -57929,7 +58131,7 @@ type SpectralEmbeddingParams struct {
 	Affinity    Opt[string]  `ml:"affinity"`     // How the graph is built. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'nearest_neighbors'.
 	Gamma       Opt[float64] `ml:"gamma"`        // Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Ignored by the other affinities, as in scikit-learn. Default: None.
 	RandomState Opt[Value]   `ml:"random_state"` // Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	EigenSolver Opt[string]  `ml:"eigen_solver"` // The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors, each with its entry of the largest size positive; 'amg' needs a multigrid preconditioner and is refused. One of 'arpack', 'lobpcg'. Default: None.
+	EigenSolver Opt[string]  `ml:"eigen_solver"` // The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, 'lobpcg', the block conjugate gradient method of the same name without a preconditioner, or 'amg', that method preconditioned by a smoothed aggregation multigrid cycle of the graph Laplacian, which takes fewer iterations on a large sparse graph (with either of the two a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely). All find the same eigenvectors, each with its entry of the largest size positive. One of 'arpack', 'lobpcg', 'amg'. Default: None.
 	EigenTol    Opt[Value]   `ml:"eigen_tol"`    // Convergence tolerance of the eigensolver; 'auto' or None uses 1e-5. One of 'auto'. Default: 'auto'.
 	NNeighbors  Opt[int]     `ml:"n_neighbors"`  // Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1). Default: None.
 	NJobs       Opt[int]     `ml:"n_jobs"`       // Accepted for scikit-learn compatibility; ignored. Default: None.
@@ -80758,6 +80960,11 @@ func (e *SessionEstimator) Upload(args ...any) (Outputs, error) { return e.Call(
 // Upsample calls upsample of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Upsample(args ...any) (Outputs, error) {
 	return e.Call("upsample", args...)
+}
+
+// Validate calls validate of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Validate(args ...any) (Outputs, error) {
+	return e.Call("validate", args...)
 }
 
 // Values calls values of the estimator's class, which the core says whether it has (Call).

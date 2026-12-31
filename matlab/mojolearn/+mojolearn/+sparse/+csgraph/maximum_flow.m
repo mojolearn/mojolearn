@@ -3,8 +3,8 @@ function varargout = maximum_flow(varargin)
 %   [flow_value, flow] = mojolearn.sparse.csgraph.maximum_flow(csgraph, source, sink, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32). The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24).
-%     source: The node the flow leaves (int, required).
-%     sink: The node the flow reaches (int, required).
+%     source: The node the flow leaves (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     sink: The node the flow reaches (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     method: 'dinic' (Dinic: a blocking flow through all the shortest paths at a time) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time) (str, default "dinic").
 %     device: Which library answers: None uses this one (str|None, default null).
 %   Outputs, in this order: flow_value, flow

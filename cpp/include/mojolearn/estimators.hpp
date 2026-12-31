@@ -23,10 +23,10 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 69777278108571773LL;
+inline constexpr std::int64_t schema_hash = 366435026966760387LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
-inline constexpr std::string_view package_version = "0.9.1";
+inline constexpr std::string_view package_version = "0.9.2.dev0";
 static_assert(schema_hash == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "estimators.hpp was generated from another estimator schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 static_assert(abi_version == MOJOLEARN_CORE_ABI_VERSION,
@@ -44,6 +44,7 @@ class astro_functions;
 class base_functions;
 class bayes_functions;
 class calibration_functions;
+class catalog_functions;
 class causal_functions;
 class chem_functions;
 class cluster_functions;
@@ -51,7 +52,9 @@ class compose_functions;
 class conformal_functions;
 class covariance_functions;
 class cross_vendor_functions;
+class dae_functions;
 class datasets_functions;
+class dde_functions;
 class decomposition_functions;
 class diagnostics_functions;
 class ecg_functions;
@@ -90,6 +93,7 @@ class portfolio_functions;
 class preprocessing_functions;
 class random_projection_functions;
 class resample_functions;
+class sde_functions;
 class signal_functions;
 class sparse_functions;
 class spatial_functions;
@@ -14272,6 +14276,7 @@ public:
     session_functions::base_functions base();
     session_functions::bayes_functions bayes();
     session_functions::calibration_functions calibration();
+    session_functions::catalog_functions catalog();
     session_functions::causal_functions causal();
     session_functions::chem_functions chem();
     session_functions::cluster_functions cluster();
@@ -14279,7 +14284,9 @@ public:
     session_functions::conformal_functions conformal();
     session_functions::covariance_functions covariance();
     session_functions::cross_vendor_functions cross_vendor();
+    session_functions::dae_functions dae();
     session_functions::datasets_functions datasets();
+    session_functions::dde_functions dde();
     session_functions::decomposition_functions decomposition();
     session_functions::diagnostics_functions diagnostics();
     session_functions::ecg_functions ecg();
@@ -14318,6 +14325,7 @@ public:
     session_functions::preprocessing_functions preprocessing();
     session_functions::random_projection_functions random_projection();
     session_functions::resample_functions resample();
+    session_functions::sde_functions sde();
     session_functions::signal_functions signal();
     session_functions::sparse_functions sparse();
     session_functions::spatial_functions spatial();
@@ -14364,7 +14372,7 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
-    Outputs execution_profile_end(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "execution_profile_end"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< Stop counting and return the executor's counters since `execution_profile_begin` as a JSON document (format 'mojolearn-execution-profile/1'): the device, whether the count is complete, allocations, frees, live and peak retained bytes, upload, download and synchronization calls and bytes. Outputs: - profile: A JSON object: format, device, complete (whether every operation was counted), opaque_external_calls, allocations, allocated_bytes, frees, freed_bytes, live_bytes, retained_bytes, peak_retained_bytes, upload_calls, upload_bytes, download_calls, download_bytes and sync_calls. execution_profile_end: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: profile (data).
+    Outputs execution_profile_end(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "execution_profile_end"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< Stop counting and return the executor's counters since `execution_profile_begin` as a JSON document (format 'mojolearn-execution-profile/1'): the device, whether the count is complete, allocations, frees, live and peak retained bytes, upload, download and synchronization calls and bytes, and the launches. Outputs: - profile: A JSON object: format, device, complete (whether every operation was counted), opaque_external_calls, allocations, allocated_bytes, frees, freed_bytes, live_bytes, retained_bytes, peak_retained_bytes, upload_calls, upload_bytes, download_calls, download_bytes, launches (how many launches the executor took) and sync_calls. execution_profile_end: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: profile (data).
     /// Clear the process's kernel launch counters that `profile_report` reads.
     /// profile_reset: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none.
     Session &profile_reset(const Keywords &keywords = Keywords()) {
@@ -14578,8 +14586,8 @@ public:
     Outputs grad(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "grad"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The stored gradient of tensor `h` after a backward, as a host array of h's shape. Where the slope of the function is infinite, the gradient is infinite. Outputs: - array: The gradient as a float32 array of h's shape. grad: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: array (data).
     std::int64_t grad_tensor(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "grad_tensor"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0]; }  ///< The stored gradient of tensor `h` as a new tensor of the session, kept on the device. After `backward(create_graph=True)` it is part of the graph and can be differentiated again. After any other backward it is a constant copy: a later backward that adds to the stored gradient, or `zero_grad`, does not change it (PyTorch's `x.grad` does change). Outputs: - result: The new tensor, held by this session. grad_tensor: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
     Outputs vjp(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "vjp"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs; }  ///< The vector-Jacobian product: the gradient of sum(output * v) with respect to each tensor of `inputs`, returned as new tensors in that order; stored gradients are not touched. With `create_graph=True` the result can be differentiated again. Outputs: - gradients: One new tensor per input, in the order of inputs, each of its input's shape. vjp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: gradients (tensors).
-    std::int64_t jvp(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "jvp"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0]; }  ///< The Jacobian-vector product: the directional derivative of `output` when `inputs` move along the tangents `u`, a new tensor of output's shape. Outputs: - result: The new tensor, held by this session. jvp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
-    Outputs hvp(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "hvp"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs; }  ///< The Hessian-vector product of the scalar `loss` with respect to `params` along the vectors `v`, one new tensor per parameter. Outputs: - products: One new tensor per parameter, of its shape: that parameter's block of H v, H the Hessian of loss over all of params. hvp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: products (tensors).
+    std::int64_t jvp(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "jvp"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0]; }  ///< The Jacobian-vector product: the directional derivative of `output` when `inputs` move along the tangents `u`, a new tensor of output's shape. Stored gradients are not touched. Outputs: - result: The new tensor, held by this session. jvp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
+    Outputs hvp(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "hvp"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"tensors"}, keywords).outputs; }  ///< The Hessian-vector product of the scalar `loss` with respect to `params` along the vectors `v`, one new tensor per parameter. Stored gradients are not touched. Outputs: - products: One new tensor per parameter, of its shape: that parameter's block of H v, H the Hessian of loss over all of params. hvp: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: products (tensors).
     /// Capture the recorded operations between the tensors `inputs` and `outputs` as a Program that can be run again on new inputs with `run`, saved and loaded.
     /// Outputs:
     /// - program: The captured Program, tied to this session; other tensors the outputs depend on become its parameters.
@@ -14837,6 +14845,7 @@ public:
         arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+    Outputs validate(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "validate"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< What a run of the program, or a gradient through it, would meet, answered without running anything: whether every operation can run on `device`, which gradients asked for have a derivative rule all the way and which operation ends the others, which operations bring data back to the host or run there, which operations each optimization pass would rewrite, and whether the answer has the same bits on every device. What only a run can decide is listed under `unknown` with the reason. Example: `program.validate(training=True)["valid"]` says whether every parameter can be trained. Outputs: - report: A JSON object: valid (true when nothing asked for is refused); device and mode; gradients (one row per name asked: of, shape, status and, where the gradient ends at an operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names, 'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes, the operations it would rewrite, or 'unknown'; whether it rewrites this program in run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the mode or the library promises none); unverified (the operations no verify test covers, or 'unknown'); peak_memory ('unknown'); problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in inspect(). validate: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
     Outputs inspect(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "inspect"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Outputs: - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs, integers and floats) and outputs (the value each output reads). inspect: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
     /// Run the program as `run` does and return its outputs together with a profile of the run: the time and work of each operation and the executor's counters.
     /// Arrays:
@@ -15078,6 +15087,7 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {}, keywords);
         return *this;
     }
+    Outputs validate(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "validate"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< What a run of the program, or a gradient through it, would meet, answered without running anything: whether every operation can run on `device`, which gradients asked for have a derivative rule all the way and which operation ends the others, which operations bring data back to the host or run there, which operations each optimization pass would rewrite, and whether the answer has the same bits on every device. What only a run can decide is listed under `unknown` with the reason. Example: `program.validate(training=True)["valid"]` says whether every parameter can be trained. Outputs: - report: A JSON object: valid (true when nothing asked for is refused); device and mode; gradients (one row per name asked: of, shape, status and, where the gradient ends at an operation, node, op, argument, arguments_with_rules and why; the status is 'yes', 'no' when a backward is refused, 'zero' when the operation passes nothing back, 'unused' when no output depends on it, or 'unknown'); host_crossings (node, op, kind and why; kind is 'check' for a few numbers read back, 'arrays' for arrays read in host memory, which the row's arrays names, 'call' for a call that runs on the CPU); fusion (one row per optimization pass: pass; nodes, the operations it would rewrite, or 'unknown'; whether it rewrites this program in run(optimize=True), on_with_optimize, in an ordinary run, on_by_default, and, with training=True, in fit, on_in_fit; and the chains of the chain pass); guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the mode or the library promises none); unverified (the operations no verify test covers, or 'unknown'); peak_memory ('unknown'); problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in inspect(). validate: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
     Outputs inspect(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "inspect"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document. Outputs: - report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes, parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs, integers and floats) and outputs (the value each output reads). inspect: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
     /// Run the program as `run` does and return its outputs together with a profile of the run: the time and work of each operation and the executor's counters.
     /// Arrays:
@@ -18224,7 +18234,7 @@ class SpectralClustering : public Model {
 public:
     struct Params {
         std::optional<Value> n_clusters;  ///< int, default 8: Number of clusters.
-        std::optional<Value> eigen_solver;  ///< str or None, default None: The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * n_components + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors; 'amg' needs a multigrid preconditioner and is refused.
+        std::optional<Value> eigen_solver;  ///< str or None, default None: The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, 'lobpcg', the block conjugate gradient method of the same name without a preconditioner, or 'amg', that method preconditioned by a smoothed aggregation multigrid cycle of the graph Laplacian, which takes fewer iterations on a large sparse graph (with either of the two a graph of fewer than 5 * n_components + 1 rows is solved densely). All find the same eigenvectors.
         std::optional<Value> n_components;  ///< int or None, default None: Dimension of the embedding; None follows n_clusters.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> n_init;  ///< int, default 10: Restarts of the k-means label assignment.
@@ -18274,7 +18284,7 @@ public:
         std::optional<Value> affinity;  ///< str, default 'nearest_neighbors': How the graph is built.
         std::optional<Value> gamma;  ///< float or None, default None: Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Ignored by the other affinities, as in scikit-learn.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
-        std::optional<Value> eigen_solver;  ///< str or None, default None: The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors, each with its entry of the largest size positive; 'amg' needs a multigrid preconditioner and is refused.
+        std::optional<Value> eigen_solver;  ///< str or None, default None: The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, 'lobpcg', the block conjugate gradient method of the same name without a preconditioner, or 'amg', that method preconditioned by a smoothed aggregation multigrid cycle of the graph Laplacian, which takes fewer iterations on a large sparse graph (with either of the two a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely). All find the same eigenvectors, each with its entry of the largest size positive.
         std::optional<Value> eigen_tol;  ///< float or str or None, default 'auto': Convergence tolerance of the eigensolver; 'auto' or None uses 1e-5.
         std::optional<Value> n_neighbors;  ///< int or None, default None: Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1).
         std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; ignored.

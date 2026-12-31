@@ -6,6 +6,7 @@
 #define MOJOLEARN_CPP_WORDS_HPP
 
 #include <cstdint>
+#include <string_view>
 
 namespace mojolearn {
 namespace generated {
@@ -59,6 +60,57 @@ inline const char *category_word(std::int64_t code) noexcept {
         case 14: return "FutureWarning";
         default: return "Warning";
     }
+}
+
+/// The identifier an error's class word alone says (the manifest's error_identifiers); "INTERNAL" for a word
+/// that says none.
+inline const char *error_word(std::string_view kind) noexcept {
+    if (kind == "ArithmeticError") return "INVALID_ARGUMENT";
+    if (kind == "AttributeError") return "UNSUPPORTED_OPERATION";
+    if (kind == "BrokenPipeError") return "IO_ERROR";
+    if (kind == "BufferError") return "INVALID_ARGUMENT";
+    if (kind == "ConnectionAbortedError") return "IO_ERROR";
+    if (kind == "ConnectionError") return "IO_ERROR";
+    if (kind == "ConnectionRefusedError") return "IO_ERROR";
+    if (kind == "ConnectionResetError") return "IO_ERROR";
+    if (kind == "CrossVendorMismatch") return "VERIFICATION_FAILED";
+    if (kind == "EOFError") return "IO_ERROR";
+    if (kind == "EnvironmentError") return "IO_ERROR";
+    if (kind == "FileExistsError") return "IO_ERROR";
+    if (kind == "FileNotFoundError") return "IO_ERROR";
+    if (kind == "FitError") return "NOT_CONVERGED";
+    if (kind == "FloatingPointError") return "INVALID_ARGUMENT";
+    if (kind == "GradcheckError") return "VERIFICATION_FAILED";
+    if (kind == "IOError") return "IO_ERROR";
+    if (kind == "ImportError") return "UNSUPPORTED_OPERATION";
+    if (kind == "IndexError") return "INVALID_ARGUMENT";
+    if (kind == "InterruptedError") return "IO_ERROR";
+    if (kind == "IsADirectoryError") return "IO_ERROR";
+    if (kind == "KeyError") return "INVALID_ARGUMENT";
+    if (kind == "LibraryError") return "LIBRARY_NOT_FOUND";
+    if (kind == "LinAlgError") return "INVALID_ARGUMENT";
+    if (kind == "LookupError") return "INVALID_ARGUMENT";
+    if (kind == "MemoryError") return "OUT_OF_MEMORY";
+    if (kind == "ModuleNotFoundError") return "UNSUPPORTED_OPERATION";
+    if (kind == "NotADirectoryError") return "IO_ERROR";
+    if (kind == "NotFittedError") return "NOT_FITTED";
+    if (kind == "NotImplementedError") return "UNSUPPORTED_OPERATION";
+    if (kind == "OSError") return "IO_ERROR";
+    if (kind == "OverflowError") return "INVALID_ARGUMENT";
+    if (kind == "PermissionError") return "IO_ERROR";
+    if (kind == "RecursionError") return "INVALID_ARGUMENT";
+    if (kind == "RocmRuntimeConflict") return "LIBRARY_NOT_FOUND";
+    if (kind == "StopIteration") return "WRONG_STATE";
+    if (kind == "SyntaxError") return "INVALID_ARGUMENT";
+    if (kind == "TimeoutError") return "IO_ERROR";
+    if (kind == "TypeError") return "INVALID_ARGUMENT";
+    if (kind == "UnicodeDecodeError") return "INVALID_ARGUMENT";
+    if (kind == "UnicodeEncodeError") return "INVALID_ARGUMENT";
+    if (kind == "UnicodeError") return "INVALID_ARGUMENT";
+    if (kind == "UnsupportedModel") return "UNSUPPORTED_OPERATION";
+    if (kind == "ValueError") return "INVALID_ARGUMENT";
+    if (kind == "ZeroDivisionError") return "INVALID_ARGUMENT";
+    return "INTERNAL";
 }
 
 } // namespace generated

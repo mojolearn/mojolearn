@@ -3,11 +3,11 @@ function varargout = peak_widths(varargin)
 %   [widths, width_heights, left_ips, right_ips] = mojolearn.signal.peak_widths(x, peaks, rel_height, prominences, left_bases, right_bases, wlen, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/F64). The signal, 1-D.
-%     peaks: The places of the peaks in x (list|tuple|array, required).
+%     peaks: The places of the peaks in x (list|tuple|array, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     rel_height: The share of the prominence below the peak; 1 is at its lowest contour (float, default 0.5).
 %     prominences: The prominences (the first item of Python's prominence_data) (list|tuple|array|None, default null).
-%     left_bases: The left bases (its second item) (list|tuple|array|None, default null).
-%     right_bases: The right bases (its third item) (list|tuple|array|None, default null).
+%     left_bases: The left bases (its second item) (list|tuple|array|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
+%     right_bases: The right bases (its third item) (list|tuple|array|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     wlen: peak_prominences' wlen, when prominence_data is not given (float|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: widths, width_heights, left_ips, right_ips

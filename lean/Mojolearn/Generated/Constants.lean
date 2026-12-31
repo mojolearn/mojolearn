@@ -9,13 +9,13 @@ import Mojolearn.Runtime
 namespace Mojolearn
 
 /-- The hash of the estimator schema these files were generated from: the loaded library must have been built from the same (checked when it loads). -/
-def schemaHash : UInt64 := 69777278108571773
+def schemaHash : UInt64 := 366435026966760387
 
 /-- The C interface version these files were generated for. -/
 def abiVersion : Nat := 17
 
 /-- The Mojolearn version these files were generated for. -/
-def packageVersion : String := "0.9.1"
+def packageVersion : String := "0.9.2.dev0"
 
 /-- Loads the core library now and checks that it was built from the schema these files were generated from (the library is loaded at the first call otherwise, checked against the C header). -/
 def load : IO Unit := Runtime.expectSchema schemaHash

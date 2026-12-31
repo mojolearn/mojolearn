@@ -6,4 +6,4 @@ core/package_version_read.mojo `package_version()` at run time, so no family uni
 release moves no unit's bytes (tools/ops/capi_split.py KEY_VERSION_MODULE checks the importers)."""
 
 # The package version (capi/VERSION.txt).
-comptime PACKAGE_VERSION: StaticString = "0.9.1"
+comptime PACKAGE_VERSION: StaticString = "0.9.2.dev0"

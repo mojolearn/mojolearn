@@ -316,7 +316,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 69777278108571773
+comptime MOJO_API_SCHEMA_HASH = 366435026966760387
 
 
 trait MojolearnModel:
@@ -370,7 +370,7 @@ trait MojolearnModelFile(MojolearnModel):
         return self.core_words().save()
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
-comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
+comptime MOJO_API_PACKAGE_VERSION = "0.9.2.dev0"
 
 
 struct DecomposeResult(Movable):
@@ -45575,6 +45575,28 @@ struct Program(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2000, keys, values, arrays_, flags_, words_)
 
+    def validate(mut self, *, device: Optional[String] = None, mode: Optional[String] = None, training: Optional[Bool] = None, wrt: Optional[List[String]] = None) raises -> NamedOutputs:
+        """`validate` (the Python method validate): a typed core admission. Outputs: report (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if device:
+            keys.append(String("device"))
+            values.append(named_text(device.value()))
+        if mode:
+            keys.append(String("mode"))
+            values.append(named_text(mode.value()))
+        if training:
+            keys.append(String("training"))
+            values.append(named_bool(training.value()))
+        if wrt:
+            keys.append(String("wrt"))
+            values.append(named_texts(wrt.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2023, keys, values, arrays_, flags_, words_)
+
     def inspect(mut self, *, optimize: Optional[Bool] = None) raises -> NamedOutputs:
         """`inspect` (the Python method inspect): a typed core admission. Outputs: report (data)."""
         var keys = List[String]()
@@ -46151,6 +46173,28 @@ struct ImportedProgram(MojolearnModel, Movable):
         var flags_ = List[Bool]()
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2014, keys, values, arrays_, flags_, words_)
+
+    def validate(mut self, *, device: Optional[String] = None, mode: Optional[String] = None, training: Optional[Bool] = None, wrt: Optional[List[String]] = None) raises -> NamedOutputs:
+        """`validate` (the Python method validate): a typed core admission. Outputs: report (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if device:
+            keys.append(String("device"))
+            values.append(named_text(device.value()))
+        if mode:
+            keys.append(String("mode"))
+            values.append(named_text(mode.value()))
+        if training:
+            keys.append(String("training"))
+            values.append(named_bool(training.value()))
+        if wrt:
+            keys.append(String("wrt"))
+            values.append(named_texts(wrt.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2023, keys, values, arrays_, flags_, words_)
 
     def inspect(mut self, *, optimize: Optional[Bool] = None) raises -> NamedOutputs:
         """`inspect` (the Python method inspect): a typed core admission. Outputs: report (data)."""

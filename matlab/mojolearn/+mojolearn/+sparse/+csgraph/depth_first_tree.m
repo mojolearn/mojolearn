@@ -3,7 +3,7 @@ function varargout = depth_first_tree(varargin)
 %   [cstree] = mojolearn.sparse.csgraph.depth_first_tree(csgraph, i_start, directed, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F64). The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a sparse matrix (its stored entries are the edges).
-%     i_start: The node to start from (int, required).
+%     i_start: The node to start from (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     directed: Follow csgraph[i, j] from i to j only; False: either way, with the smaller weight (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: cstree

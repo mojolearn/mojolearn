@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 69777278108571773LL
+#define MOJOLEARN_SCHEMA_HASH 366435026966760387LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -90,6 +90,21 @@
 #define MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA 12
 #define MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY 13
 #define MOJOLEARN_NOTICE_CATEGORY_FUTURE 14
+
+/* what a refusal is (mojolearn_core_last_error_result's "error"; core/error_identifiers.mojo) */
+#define MOJOLEARN_ERROR_INVALID_ARGUMENT "INVALID_ARGUMENT" /* 1: An argument's value, type or shape is not one the operation takes. */
+#define MOJOLEARN_ERROR_UNSUPPORTED_OPERATION "UNSUPPORTED_OPERATION" /* 2: The operation does not exist here, or not for this request. */
+#define MOJOLEARN_ERROR_NO_DEVICE_FORM "NO_DEVICE_FORM" /* 3: The operation or this installation does not run on the device asked for; supported names the device that runs it. */
+#define MOJOLEARN_ERROR_UNSUPPORTED_GRADIENT "UNSUPPORTED_GRADIENT" /* 4: A backward needs a derivative the operation has no rule for; supported says which arguments have one. */
+#define MOJOLEARN_ERROR_NOT_CONVERGED "NOT_CONVERGED" /* 5: An iteration ended without reaching its tolerance. */
+#define MOJOLEARN_ERROR_OUT_OF_MEMORY "OUT_OF_MEMORY" /* 6: The answer or its working memory does not fit in the memory there is. */
+#define MOJOLEARN_ERROR_NOT_FITTED "NOT_FITTED" /* 7: The estimator has to be fitted before this call. */
+#define MOJOLEARN_ERROR_NO_VERIFICATION_EVIDENCE "NO_VERIFICATION_EVIDENCE" /* 8: There is no recorded reference to verify this against. */
+#define MOJOLEARN_ERROR_INTERNAL "INTERNAL" /* 9: The library met a condition it does not expect; please report it. */
+#define MOJOLEARN_ERROR_IO_ERROR "IO_ERROR" /* 10: A file or a connection could not be opened, read or written. */
+#define MOJOLEARN_ERROR_WRONG_STATE "WRONG_STATE" /* 11: The object is not in the state this call needs: closed, in use, or an earlier call is missing. */
+#define MOJOLEARN_ERROR_VERIFICATION_FAILED "VERIFICATION_FAILED" /* 12: A check ran and its results disagree. */
+#define MOJOLEARN_ERROR_LIBRARY_NOT_FOUND "LIBRARY_NOT_FOUND" /* 13: The program could not find or load the Mojolearn library; searched says where it looked. */
 
 #define MOJOLEARN_EST_IVFPQINDEX "IVFPQIndex"
 #define MOJOLEARN_EST_IVFPQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
@@ -9824,6 +9839,7 @@
 /* Program parameters:
  * Program methods:
  *   run                MOJOLEARN_OP_PREDICT query 2000 admit (arrays[], *, dynamic_shapes=false, *, optimize=false, *, stream=0) -> (outputs F32)
+ *   validate           MOJOLEARN_OP_PREDICT query 2023 admit (, *, device=null, *, mode=null, *, training=false, *, wrt=null) -> (report TEXT)
  *   inspect            MOJOLEARN_OP_PREDICT query 2001 admit (, *, optimize=false) -> (report TEXT)
  *   profile            MOJOLEARN_OP_PREDICT query 2002 admit (arrays[], *, dynamic_shapes=false, *, optimize=false) -> (outputs F32, profile TEXT)
  *   run_if             MOJOLEARN_OP_PREDICT query 2003 admit (arrays[], *, condition=null, *, otherwise=null, *, optimize=false) -> (outputs F32)
@@ -9869,6 +9885,7 @@
  *   run_torch          MOJOLEARN_OP_PREDICT query 2000 admit (tensors[], *, stream=0) -> (outputs F32)
  *   save               MOJOLEARN_OP_PREDICT query 2013 admit (, *, path=null, *, verify=true) -> ()
  *   free               MOJOLEARN_OP_PREDICT query 2014 admit () -> ()
+ *   validate           MOJOLEARN_OP_PREDICT query 2023 admit (, *, device=null, *, mode=null, *, training=false, *, wrt=null) -> (report TEXT)
  *   inspect            MOJOLEARN_OP_PREDICT query 2001 admit (, *, optimize=false) -> (report TEXT)
  *   profile            MOJOLEARN_OP_PREDICT query 2002 admit (arrays[], *, dynamic_shapes=false, *, optimize=false) -> (outputs F32, profile TEXT)
  *   run_if             MOJOLEARN_OP_PREDICT query 2003 admit (arrays[], *, condition=null, *, otherwise=null, *, optimize=false) -> (outputs F32)

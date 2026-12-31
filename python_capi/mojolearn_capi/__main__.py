@@ -9,6 +9,8 @@
 [--estimator CLASS] [--sha256 HEX]) runs that check; env, check-fixture, install-reference, identity, verify-model,
 verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and
 conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.
+`search WORDS`, `describe PATH`, `example WORDS`, `installed` and `portability` answer from the package's catalog
+of operations (mojolearn.catalog): `COMMAND --help` lists each one's options, and `--json` answers JSON.
 `cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]
 [--chained]` starts the core's Coordinator for the workers and prints the agreement."""
 
@@ -17,11 +19,17 @@ import json
 import sys
 
 from . import _generated_functions as _F
+from ._runtime import error_details
 
-SPECS = {'verification.env': [('as_json', 'bool', False)], 'verification.check_fixture': [('expect', 'str', False), ('as_json', 'bool', False)], 'verification.install_reference': [('produced', 'str', True), ('confirmed', 'str', True), ('out', 'str', True)], 'verification.identity': [('lanes', 'str', False), ('keep', 'str', False), ('repeats', 'int', False), ('check', 'bool', False), ('as_json', 'bool', False)], 'verification.model': [('path', 'str', True), ('inputs', 'str', False), ('expect', 'str', False), ('numeric_mode', 'str', False), ('device', 'str', False), ('no_sidecar', 'bool', False)], 'verification.generation': [('device', 'str', False), ('out', 'str', False), ('expect', 'str', False)], 'verification.causal_lm': [('device', 'str', False), ('formats', 'str', False), ('output', 'str', False), ('compare_left', 'str', False), ('compare_right', 'str', False)], 'verification.graph': [('vendor', 'str', False), ('expect', 'str', False), ('out', 'str', False), ('as_json', 'bool', False)], 'verification.distributed_program': [('compare', 'str', False), ('output', 'str', False)], 'verification.partitioned_program': [('compare', 'str', False), ('output', 'str', False)], 'conformance_export': [('out', 'str', True), ('from_card', 'str', False), ('force', 'bool', False)], 'conformance_validate': [('bundle', 'str', True), ('report', 'str', False)], 'conformance_diff': [('bundle', 'str', True), ('report', 'str', False), ('self_check', 'bool', False), ('all_lanes', 'bool', False)], 'verification.tamper_test': [('lanes', 'str', False), ('as_json', 'bool', False)], 'verification.cross_check': [('scope', 'str', True), ('lanes', 'str', False), ('library', 'str', False), ('as_json', 'bool', False)], 'verification.compare': [('a', 'str', True), ('b', 'str', True), ('commitment_a', 'str', False), ('commitment_b', 'str', False), ('challenge_commitment_a', 'str', False), ('challenge_commitment_b', 'str', False), ('as_json', 'bool', False)], 'verification.commitment': [('doc', 'str', True)], 'verification.challenge': [('doc', 'str', True), ('challenge_from_a', 'str', True), ('challenge_from_b', 'str', True)], 'verification.report': [('as_json', 'bool', False)], 'verification.recipe': [('recipe', 'str', True), ('against', 'str', False), ('record_out', 'str', False), ('tamper_test', 'bool', False), ('save', 'str', False), ('library', 'str', False), ('result_only', 'bool', False)], 'verification.show_paths': [('lanes', 'str', True), ('out', 'str', False), ('from_doc', 'str', False), ('as_json', 'bool', False)], 'verification.check_model': [('path', 'str', True), ('inputs', 'str', False), ('method', 'str', False), ('estimator', 'str', False), ('library', 'str', False), ('sha256', 'str', False)], 'verification.lanes': [('lanes', 'str', False), ('profile', 'str', False), ('quick', 'bool', False), ('repeats', 'int', False), ('tamper', 'bool', False), ('smoke', 'bool', False), ('out', 'str', False), ('as_json', 'bool', False), ('units', 'str', False), ('slowest', 'int', False)]}
-COMMANDS = {'env': 'verification.env', 'check-fixture': 'verification.check_fixture', 'install-reference': 'verification.install_reference', 'identity': 'verification.identity', 'verify-model': 'verification.model', 'verify-generation': 'verification.generation', 'verify-causal-lm': 'verification.causal_lm', 'verify-graph': 'verification.graph', 'verify-distributed-program': 'verification.distributed_program', 'verify-partitioned-program': 'verification.partitioned_program', 'conformance export': 'conformance_export', 'conformance validate': 'conformance_validate', 'conformance diff': 'conformance_diff'}
+SPECS = {'verification.env': [('as_json', 'bool', False)], 'verification.check_fixture': [('expect', 'str', False), ('as_json', 'bool', False)], 'verification.install_reference': [('produced', 'str', True), ('confirmed', 'str', True), ('out', 'str', True)], 'verification.identity': [('lanes', 'str', False), ('keep', 'str', False), ('repeats', 'int', False), ('check', 'bool', False), ('as_json', 'bool', False)], 'verification.model': [('path', 'str', True), ('inputs', 'str', False), ('expect', 'str', False), ('numeric_mode', 'str', False), ('device', 'str', False), ('no_sidecar', 'bool', False)], 'verification.generation': [('device', 'str', False), ('out', 'str', False), ('expect', 'str', False)], 'verification.causal_lm': [('device', 'str', False), ('formats', 'str', False), ('output', 'str', False), ('compare_left', 'str', False), ('compare_right', 'str', False)], 'verification.graph': [('vendor', 'str', False), ('expect', 'str', False), ('out', 'str', False), ('as_json', 'bool', False)], 'verification.distributed_program': [('compare', 'str', False), ('output', 'str', False)], 'verification.partitioned_program': [('compare', 'str', False), ('output', 'str', False)], 'conformance_export': [('out', 'str', True), ('from_card', 'str', False), ('force', 'bool', False)], 'conformance_validate': [('bundle', 'str', True), ('report', 'str', False)], 'conformance_diff': [('bundle', 'str', True), ('report', 'str', False), ('self_check', 'bool', False), ('all_lanes', 'bool', False)], 'catalog.search': [('query', 'str', True), ('domain', 'str', False), ('device', 'str', False), ('mode', 'str', False), ('differentiable', 'bool|None', False), ('composable', 'bool|None', False), ('kind', 'str', False), ('facets', 'str', False), ('limit', 'int', False), ('as_json', 'bool', False), ('directory', 'str', False)], 'catalog.describe': [('path', 'str', True), ('language', 'str', False), ('as_json', 'bool', False), ('directory', 'str', False)], 'catalog.example': [('query', 'str', True), ('language', 'str', False), ('as_json', 'bool', False), ('directory', 'str', False)], 'catalog.installed': [('as_json', 'bool', False), ('directory', 'str', False)], 'catalog.portability': [('what', 'str', False), ('from_language', 'str', False), ('to_language', 'str', False), ('from_device', 'str', False), ('to_device', 'str', False), ('from_vendor', 'str', False), ('to_vendor', 'str', False), ('supported', 'str', False), ('where', 'str', False), ('as_json', 'bool', False), ('directory', 'str', False)], 'verification.tamper_test': [('lanes', 'str', False), ('as_json', 'bool', False)], 'verification.cross_check': [('scope', 'str', True), ('lanes', 'str', False), ('library', 'str', False), ('as_json', 'bool', False)], 'verification.compare': [('a', 'str', True), ('b', 'str', True), ('commitment_a', 'str', False), ('commitment_b', 'str', False), ('challenge_commitment_a', 'str', False), ('challenge_commitment_b', 'str', False), ('as_json', 'bool', False)], 'verification.commitment': [('doc', 'str', True)], 'verification.challenge': [('doc', 'str', True), ('challenge_from_a', 'str', True), ('challenge_from_b', 'str', True)], 'verification.report': [('as_json', 'bool', False)], 'verification.recipe': [('recipe', 'str', True), ('against', 'str', False), ('record_out', 'str', False), ('tamper_test', 'bool', False), ('save', 'str', False), ('library', 'str', False), ('result_only', 'bool', False)], 'verification.show_paths': [('lanes', 'str', True), ('out', 'str', False), ('from_doc', 'str', False), ('as_json', 'bool', False)], 'verification.check_model': [('path', 'str', True), ('inputs', 'str', False), ('method', 'str', False), ('estimator', 'str', False), ('library', 'str', False), ('sha256', 'str', False)], 'verification.lanes': [('lanes', 'str', False), ('profile', 'str', False), ('quick', 'bool', False), ('repeats', 'int', False), ('tamper', 'bool', False), ('smoke', 'bool', False), ('out', 'str', False), ('as_json', 'bool', False), ('units', 'str', False), ('slowest', 'int', False)]}
+COMMANDS = {'env': 'verification.env', 'check-fixture': 'verification.check_fixture', 'install-reference': 'verification.install_reference', 'identity': 'verification.identity', 'verify-model': 'verification.model', 'verify-generation': 'verification.generation', 'verify-causal-lm': 'verification.causal_lm', 'verify-graph': 'verification.graph', 'verify-distributed-program': 'verification.distributed_program', 'verify-partitioned-program': 'verification.partitioned_program', 'conformance export': 'conformance_export', 'conformance validate': 'conformance_validate', 'conformance diff': 'conformance_diff', 'search': 'catalog.search', 'describe': 'catalog.describe', 'example': 'catalog.example', 'installed': 'catalog.installed', 'portability': 'catalog.portability'}
 SELECTORS = (('--tamper-test', 'verification.tamper_test', 0), ('--cross-check', 'verification.cross_check', 1), ('--compare', 'verification.compare', 2), ('--commitment', 'verification.commitment', 1), ('--challenge', 'verification.challenge', 1), ('--report', 'verification.report', 0), ('--recipe', 'verification.recipe', 1), ('--show-paths', 'verification.show_paths', 0), ('--check', 'verification.check_model', 1))
 FLAGS = {'as_json': '--json', 'challenge_from_a': '--challenge-from', 'from_doc': '--from'}
+#: the functions whose answer is one plain text
+TEXTS = ('catalog.describe', 'catalog.example', 'catalog.installed', 'catalog.portability', 'catalog.search')
+#: the option that is Python's own name where a Python caller gives none: a command line speaks no language, and asks
+#: for none unless told
+OWN_LANGUAGE = {'catalog.describe': 'language', 'catalog.example': 'language'}
 
 
 def _parse(prog, path, argv):
@@ -39,6 +47,9 @@ def _parse(prog, path, argv):
         elif kind == 'bool':
             parser.add_argument(FLAGS.get(name, '--' + name.replace('_', '-')), dest=name, action='store_true',
                                 default=None)
+        elif kind == 'bool|None':
+            parser.add_argument('--' + name.replace('_', '-'), dest=name, default=None,
+                                action=argparse.BooleanOptionalAction)
         else:
             flag = FLAGS.get(name, '--json-out' if (name == 'out' and path == 'verification.lanes') else
                              '--' + name.replace('_', '-'))
@@ -105,6 +116,16 @@ def _coverage():
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    try:
+        return _run(argv)
+    except Exception as e:
+        if '--json' not in argv:
+            raise
+        print(json.dumps(error_details(e)))  # (what the error is, for the program that asked for --json)
+        return 2
+
+
+def _run(argv):
     prog = 'python -m mojolearn'
     usage = ('usage: %s verify | ' % prog + ' | '.join(COMMANDS) + ' | cross-vendor coordinator | --cite\n'
              '  --cite   Print BibTeX citation for mojolearn and the installed version.')
@@ -141,6 +162,18 @@ def main(argv=None):
         return 2
     first, given = _parse('%s %s' % (prog, command), path, rest)
     module, _dot, name = path.rpartition('.')
+    if path in OWN_LANGUAGE:
+        given.setdefault(OWN_LANGUAGE[path], None)
+    if path in TEXTS:
+        try:
+            text = _F.FUNCTIONS[module][name](*first, **given)
+            print(text, end='' if text.endswith('\n') else '\n')
+        except (ValueError, TypeError, RuntimeError, OSError) as refused:
+            if '--json' in argv:
+                raise  # (main answers it as an object, as every command's)
+            print('%s %s: %s' % (prog, command, refused), file=sys.stderr)
+            return 2
+        return 0
     answer = _F.FUNCTIONS[module][name](*first, **given)
     if isinstance(answer, (str, bytes, bytearray)):
         answer = json.loads(answer)

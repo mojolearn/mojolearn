@@ -79,6 +79,7 @@ static int ml_op_keeps_state(int64_t op) {
     X(core_schema_hash) \
     X(core_version) \
     X(core_last_error_result) \
+    X(notice_details) \
     X(core_column) \
     X(member_free) \
     X(member_capabilities) \

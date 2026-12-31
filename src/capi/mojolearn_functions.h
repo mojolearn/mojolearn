@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 69777278108571773LL
+#define MOJOLEARN_FUNCTION_COUNT 4615
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 366435026966760387LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -867,6 +867,68 @@
  *   value  device               device                 construct default null
  *   output prob_true            data   F64 [...]
  *   output prob_pred            data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_CATALOG_SEARCH "catalog.search"
+/* catalog.search: Find the library's operations by words. query is cut into words, letter case apart; an operation scores 10 for each word its own name holds, 8 for a word elsewhere in its path, 4 for one of its keywords, 1 for one in its summary, and is listed when it holds any: the highest score first, equal ones by path. An empty query lists every operation that passes the filters. Returns a text: a line for each operation, its path, its kind and its summary with a tab between; with as_json, the JSON object {total, operations: [{path, kind, domain, facets, summary}]}, total counting those past limit too. Example: catalog.search('ridge regression', device='gpu', limit=5).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  query                ignored                construct default null
+ *   value  domain               ignored                construct default null
+ *   value  device               union                  construct default null
+ *   value  mode                 union                  construct default null
+ *   value  differentiable       union                  construct default null
+ *   value  composable           union                  construct default null
+ *   value  kind                 union                  construct default null
+ *   value  facets               ignored                construct default null
+ *   value  limit                number                 construct default 20
+ *   value  as_json              truthy                 construct default false
+ *   value  directory            ignored                construct default null
+ *   output text                 data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_CATALOG_DESCRIBE "catalog.describe"
+/* catalog.describe: One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it. With language, three members more: language; view, that language's import, construction and calls of the operation, its renamed parameters and its limitations; and conventions, what holds for every operation there: arrays, optional parameters, answers, errors and lifetimes. Where there is no view of the operation, view is null and a fourth member, note, says why. Returns the JSON object a member a line, or, with as_json, on one line. A path that names no operation is refused with the nearest names. Example: catalog.describe('integrate.solve_ivp', language='julia').
+ *   devices cpu, gpu, modes identical, fast
+ *   value  path                 ignored                construct default null
+ *   value  language             ignored                construct default null
+ *   value  as_json              truthy                 construct default false
+ *   value  directory            ignored                construct default null
+ *   output text                 data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_CATALOG_INSTALLED "catalog.installed"
+/* catalog.installed: What is installed: the package's version, the hash of its description, its counts of operations and its documentation's version; library, what the loaded library says of itself (version, vendor, numeric mode); catalog_matches_library, whether the two are of one build; and differs_in, the names of what they say differently. Compare the version with that of the documentation you read. Returns a line for each, 'name: value', or, with as_json, a JSON object. Example: catalog.installed().
+ *   devices cpu, gpu, modes identical, fast
+ *   value  as_json              truthy                 construct default false
+ *   value  directory            ignored                construct default null
+ *   output text                 data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_CATALOG_EXAMPLE "catalog.example"
+/* catalog.example: A program to start from. query is a recipe's name; or an operation's path, whose own short example is answered; or words, for the recipe that holds most of them in its name, title and keywords. With language, the program in that language, a recipe's or the one the operation's calls there make; where there is none, the one there is, after a first line that says so. Returns the program's text, or, with as_json, the JSON object {name, title, language, path, text}, with note where it is not in the language asked for. Example: catalog.example('ridge pipeline').
+ *   devices cpu, gpu, modes identical, fast
+ *   value  query                ignored                construct default null
+ *   value  language             ignored                construct default null
+ *   value  as_json              truthy                 construct default false
+ *   value  directory            ignored                construct default null
+ *   output text                 data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_CATALOG_PORTABILITY "catalog.portability"
+/* catalog.portability: Which saved things (a model, a program, a training checkpoint) can be saved in one place and loaded in another: the records of the catalog that pass every filter given. A record's 'any' stands for every value. Returns a text: a line of the columns' names and a line for each record, a tab between; with as_json, the JSON object {total, records: [{column: value}]}. A transition that no record states is unknown, and the answer says that. Example: catalog.portability(what='model', from_language='python', to_language='rust').
+ *   devices cpu, gpu, modes identical, fast
+ *   value  what                 ignored                construct default null
+ *   value  from_language        ignored                construct default null
+ *   value  to_language          ignored                construct default null
+ *   value  from_device          ignored                construct default null
+ *   value  to_device            ignored                construct default null
+ *   value  from_vendor          ignored                construct default null
+ *   value  to_vendor            ignored                construct default null
+ *   value  supported            ignored                construct default null
+ *   value  where                ignored                construct default null
+ *   value  as_json              truthy                 construct default false
+ *   value  directory            ignored                construct default null
+ *   output text                 data   U8 [...]
  */
 
 #define MOJOLEARN_FN_CAUSAL_COMPUTE_PROPENSITY_SCORE "causal.compute_propensity_score"
@@ -1961,6 +2023,101 @@
  *   output col_ind              data   I32 
  */
 
+#define MOJOLEARN_FN_DAE_SOLVE_DAE "dae.solve_dae"
+/* dae.solve_dae: Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp). dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  t_span               data       F64 [...]
+ *   array  y0                   data       F32 [...]
+ *   array  yp0                  data       F32 [...] (optional)
+ *   array  t_eval               data       F64 [...] (optional)
+ *   array  args                 data       F32 [...] (optional)
+ *   array  terminal             events     F64 [...] (optional)
+ *   array  direction            events     F64 [...] (optional)
+ *   value  fun                  union                  construct default null
+ *   value  method               enum                   construct default "Radau"
+ *   value  dense_output         truthy                 construct default false
+ *   value  events               union                  construct default null
+ *   value  mass                 union                  construct default null
+ *   value  first_step           union                  construct default null
+ *   value  max_step             number                 construct default "inf"
+ *   value  rtol                 union                  construct default 0.001
+ *   value  atol                 union                  construct default 1e-06
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output t                    data   F64 [...]
+ *   output y                    data   F32 [...]
+ *   output t_events             data   F64 [...]
+ *   output y_events             data   F32 [...]
+ *   output nfev                 data   I32 [...]
+ *   output njev                 data   I32 [...]
+ *   output nlu                  data   I32 [...]
+ *   output status               data   I32 [...]
+ *   output message              data   TEXT [...]
+ *   output success              data   U8 [...]
+ *   output ts                   data   F64 [...]
+ *   output interpolants         data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_DAE_SOLVE_DAE_VJP "dae.solve_dae_vjp"
+/* dae.solve_dae_vjp: The gradient of a number in y0, yp0 and args, given its gradient in the y of solve_dae: the vector-Jacobian product of the solve, float32. The arguments are solve_dae's without its events and dense output, and grad_y, of the shape of its y: (n, len(t_eval)), or (B, n, len(t_eval)) for a batch; without t_eval a column for the start and one for each of the solver's steps. The solve is made again with its steps kept, then every step is taken backward by the exact derivative of its formula (the discrete adjoint), its length and order held: one linear solve a step with the transposed matrix of the step's own equations, 'BDF' through its table of backward differences, 'Radau' through its three stages at once. The consistent start is differentiated by the implicit function theorem: a component of y0 that the equations determine has the gradient 0, and what it does to the others is in theirs. Returns (grad_y0, grad_yp0, grad_args): the first two have y0's shape, and grad_args, absent without args, is (len(args),) or a row a state, whose sum is the gradient of the args all states share. Accurate to the tolerance the steps' equations were solved to. The memory is 4 (n + 5) + 4 n bytes a step and state for 'BDF' and 4 (5 n + 5) for 'Radau', in blocks of 512 steps. Where the mass matrix depends on y, or fun on yp nonlinearly, the change of the algebraic directions with the start is in the gradient. Example: for y1' = k y1, 0 = y1 - y2 the solution is y2(1) = y1(0) exp(k), and grad_y = [[0], [1]] at t_eval = [1] gives grad_y0 near (exp(k), 0) and grad_args near y1(0) exp(k), each the derivative of the number the solve answered. A state whose integration stopped early has NaN, with a warning. The times have no gradient here.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  t_span               data       F64 [...]
+ *   array  y0                   data       F32 [...]
+ *   array  grad_y               data       F32 [...]
+ *   array  yp0                  data       F32 [...] (optional)
+ *   array  t_eval               data       F64 [...] (optional)
+ *   array  args                 data       F32 [...] (optional)
+ *   value  fun                  union                  construct default null
+ *   value  method               enum                   construct default "Radau"
+ *   value  mass                 union                  construct default null
+ *   value  first_step           union                  construct default null
+ *   value  max_step             number                 construct default "inf"
+ *   value  rtol                 union                  construct default 0.001
+ *   value  atol                 union                  construct default 1e-06
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_y0              data   F32 [...]
+ *   output grad_yp0             data   F32 [...]
+ *   output grad_args            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_DAE_CONSISTENT_INITIAL_CONDITIONS "dae.consistent_initial_conditions"
+/* dae.consistent_initial_conditions: The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, float32: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see at the pair given; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to float32's rounding. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  y0                   data       F32 [...]
+ *   array  yp0                  data       F32 [...] (optional)
+ *   array  args                 data       F32 [...] (optional)
+ *   value  fun                  union                  construct default null
+ *   value  t0                   number                 construct default 0.0
+ *   value  mass                 union                  construct default null
+ *   value  rtol                 union                  construct default 0.001
+ *   value  atol                 union                  construct default 1e-06
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ *   output yp                   data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_DAE_CONSISTENT_INITIAL_CONDITIONS_VJP "dae.consistent_initial_conditions_vjp"
+/* dae.consistent_initial_conditions_vjp: The gradient of a number in y0, yp0 and args, given its gradient (grad_y, grad_yp) in the pair that consistent_initial_conditions answers, float32, by the implicit function theorem: a linear solve with the transposed Jacobian of the correction and, where the mass matrix or dF/dyp is not constant, the derivative of the directions it leaves out. Returns (grad_y0, grad_yp0, grad_args), of y0's shape, y0's shape and (len(args),), or a row a state of a batch; grad_args is absent without args. Example: for y1' = k y1, 0 = y1 - y2 the pair is (y1, y1), (k y1, 0), so grad_y = (0, 1) and grad_yp = (0, 0) give grad_y0 = (1, 0), and grad_y = (0, 0) with grad_yp = (1, 0) gives grad_y0 = (k, 0) and grad_args = y1.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  y0                   data       F32 [...]
+ *   array  grad_y               data       F32 [...]
+ *   array  grad_yp              data       F32 [...]
+ *   array  yp0                  data       F32 [...] (optional)
+ *   array  args                 data       F32 [...] (optional)
+ *   value  fun                  union                  construct default null
+ *   value  t0                   number                 construct default 0.0
+ *   value  mass                 union                  construct default null
+ *   value  rtol                 union                  construct default 0.001
+ *   value  atol                 union                  construct default 1e-06
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_y0              data   F32 [...]
+ *   output grad_yp0             data   F32 [...]
+ *   output grad_args            data   F32 [...]
+ */
+
 #define MOJOLEARN_FN_DATASETS_MAKE_BLOBS "datasets.make_blobs"
 /* datasets.make_blobs: Isotropic normal blobs for clustering, as sklearn.datasets.make_blobs. Returns (X, y): X float32 of shape (n_samples, n_features), y the int64 number of each sample's blob, and with return_centers=True also the centers (n_centers, n_features). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_blobs(n_samples=300, centers=4, random_state=0). Raises ValueError, in scikit-learn's words, when n_samples, centers and cluster_std disagree on the number of blobs.
  *   devices cpu, gpu, modes identical, fast
@@ -2295,6 +2452,64 @@
  *   value  zero_based           truthy                 construct default true
  *   value  comment              ignored                construct default null
  *   value  multilabel           truthy                 construct default false
+ */
+
+#define MOJOLEARN_FN_DDE_SOLVE_DDE "dde.solve_dde"
+/* dde.solve_dde: Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken; to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  t_span               data       F64 [...]
+ *   array  y0                   data       F32 [...] (optional)
+ *   array  t_eval               data       F64 [...] (optional)
+ *   array  args                 data       F32 [...] (optional)
+ *   array  history_args         data       F32 [...] (optional)
+ *   array  terminal             events     F64 [...] (optional)
+ *   array  direction            events     F64 [...] (optional)
+ *   value  f                    union                  construct default null
+ *   value  history              union                  construct default null
+ *   value  delays               union                  construct default null
+ *   value  method               enum                   construct default "RK45"
+ *   value  events               union                  construct default null
+ *   value  first_step           union                  construct default null
+ *   value  max_step             number                 construct default "inf"
+ *   value  rtol                 union                  construct default 0.001
+ *   value  atol                 union                  construct default 1e-06
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output t                    data   F64 [...]
+ *   output y                    data   F32 [...]
+ *   output t_events             data   F64 [...]
+ *   output y_events             data   F32 [...]
+ *   output nfev                 data   I32 [...]
+ *   output status               data   I32 [...]
+ *   output message              data   TEXT [...]
+ *   output success              data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_DDE_SOLVE_DDE_VJP "dde.solve_dde_vjp"
+/* dde.solve_dde_vjp: The gradient of a number in y0, args and history_args, given its gradient in the y that solve_dde answers at t_eval: the vector-Jacobian product of the solve, float32. The arguments are solve_dde's, t_eval required, with grad_y, of the shape of y. The solve is made again with every step kept, then the steps are taken backward by their exact derivative (the discrete adjoint): the gradient in a delayed state goes to the earlier step it was read from, or through the history's program to history_args, and where a program gives the delays the derivative of their times is included. The steps' ends are held as they were taken; where y0 makes the state jump at t0 and a program gives the delays, the time the jump arrives at moves with y and args, and its derivative is included too. Returns (grad_y0, grad_args, grad_history_args), each with a row a trajectory of a batch: grad_y0 is the gradient in the state at t0 (without y0 that state is the history's, and grad_history_args holds its part); the other two are absent without args and history_args. What args or history_args shared by a batch get is the sum of the rows. Of a solve that ended early grad_y has the columns y has; in a batch the columns a trajectory did not reach are not read. A trajectory that failed has the gradient of the times it reached. The memory is twice that of every step of the solve. Example: with y'(t) = -y(t - 1) from y = 1 up to 0 over (0, 1), t_eval [1] and grad_y [[1]], the gradient in y0 = 1 is 1.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  t_span               data       F64 [...]
+ *   array  t_eval               data       F64 [...] (optional)
+ *   array  grad_y               data       F32 [...]
+ *   array  y0                   data       F32 [...] (optional)
+ *   array  args                 data       F32 [...] (optional)
+ *   array  history_args         data       F32 [...] (optional)
+ *   array  terminal             events     F64 [...] (optional)
+ *   array  direction            events     F64 [...] (optional)
+ *   value  f                    union                  construct default null
+ *   value  history              union                  construct default null
+ *   value  delays               union                  construct default null
+ *   value  method               enum                   construct default "RK45"
+ *   value  events               union                  construct default null
+ *   value  first_step           union                  construct default null
+ *   value  max_step             number                 construct default "inf"
+ *   value  rtol                 union                  construct default 0.001
+ *   value  atol                 union                  construct default 1e-06
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_y0              data   F32 [...]
+ *   output grad_args            data   F32 [...]
+ *   output grad_history_args    data   F32 [...]
  */
 
 #define MOJOLEARN_FN_DECOMPOSITION_RANDOMIZED_SVD "decomposition.randomized_svd"
@@ -12944,8 +13159,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [...]
  *   array  B                    data       F32 [...]
- *   array  partial_match        start      F32 [...] (optional)
- *   array  partial_guess        start      F32 [...] (optional)
+ *   array  partial_match        start      I64 [...] (optional)
+ *   array  partial_guess        start      I64 [...] (optional)
  *   array  P0                   start      F32 [...] (optional)
  *   value  method               enum                   construct default "faq"
  *   value  options              dict                   construct default null
@@ -12989,9 +13204,10 @@
  */
 
 #define MOJOLEARN_FN_PDE_HEAT "pde.heat"
-/* pde.heat: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).
+/* pde.heat: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations). With a coefficient field k the equation is u_t = diffusivity * div(k grad(u)). In a recording session u0, diffusivity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The explicit steps are stable while diffusivity * k * dt / dx**2, summed over the axes at the largest k, is at most 1/2; a longer step is run as asked and its answer grows. For example, heat([0, 1, 0], diffusivity=0.25, dt=1.0, steps=1) answers (0.25, 0.5, 0.25).
  *   devices cpu, gpu, modes identical, fast
  *   array  u0                   field      F32 [...]
+ *   array  coefficient          field      F32 [...] (optional)
  *   value  diffusivity          number                 construct default null
  *   value  dt                   number                 construct default null
  *   value  steps                number                 construct default null
@@ -13005,9 +13221,10 @@
  */
 
 #define MOJOLEARN_FN_PDE_ADVECTION "pde.advection"
-/* pde.advection: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
+/* pde.advection: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff). With a coefficient field k the velocity at a point is velocity * k. In a recording session u0, velocity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The upwind steps are stable while abs(velocity * k) * dt / dx, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
  *   devices cpu, gpu, modes identical, fast
  *   array  u0                   field      F32 [...]
+ *   array  coefficient          field      F32 [...] (optional)
  *   value  velocity             union                  construct default null
  *   value  dt                   number                 construct default null
  *   value  steps                number                 construct default null
@@ -13020,10 +13237,11 @@
  */
 
 #define MOJOLEARN_FN_PDE_WAVE "pde.wave"
-/* pde.wave: The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme.
+/* pde.wave: The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme. With a coefficient field k the speed at a point is speed * k. In a recording session u0, v0, speed, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The steps are stable while (speed * k * dt / dx)**2, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
  *   devices cpu, gpu, modes identical, fast
  *   array  u0                   field      F32 [...]
  *   array  v0                   field      F32 [...] (optional)
+ *   array  coefficient          field      F32 [...] (optional)
  *   value  speed                number                 construct default null
  *   value  dt                   number                 construct default null
  *   value  steps                number                 construct default null
@@ -13084,6 +13302,68 @@
  *   value  length               number                 construct default 6.283185307179586
  *   value  device               device                 construct default null
  *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_PDE_HEAT_BACKWARD "pde.heat_backward"
+/* pde.heat_backward: The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u0                   field      F32 [...]
+ *   array  grad                 gradient   F32 [...]
+ *   array  coefficient          field      F32 [...] (optional)
+ *   value  diffusivity          number                 construct default null
+ *   value  dt                   number                 construct default null
+ *   value  steps                number                 construct default null
+ *   value  dx                   union                  construct default 1.0
+ *   value  bc                   ignored                construct default "periodic"
+ *   value  bc_value             number                 construct default 0.0
+ *   value  method               ignored                construct default "explicit"
+ *   value  iterations           number                 construct default 20
+ *   value  checkpoint_every     union                  construct default null
+ *   value  device               device                 construct default null
+ *   output u0_grad              data   F32 [...]
+ *   output rate_grad            data   F32 [...]
+ *   output bc_value_grad        data   F64 []
+ */
+
+#define MOJOLEARN_FN_PDE_ADVECTION_BACKWARD "pde.advection_backward"
+/* pde.advection_backward: The gradients of advection: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the Courant number at every point and in the boundary value, exact for the scheme that advection runs. For example, advection_backward([1, 2, 4], [1, 0, 0], 1.0, dt=0.5, steps=1) answers u0_grad (0.5, 0, 0.5).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u0                   field      F32 [...]
+ *   array  grad                 gradient   F32 [...]
+ *   array  coefficient          field      F32 [...] (optional)
+ *   value  velocity             union                  construct default null
+ *   value  dt                   number                 construct default null
+ *   value  steps                number                 construct default null
+ *   value  dx                   union                  construct default 1.0
+ *   value  bc                   ignored                construct default "periodic"
+ *   value  bc_value             number                 construct default 0.0
+ *   value  scheme               ignored                construct default "upwind"
+ *   value  checkpoint_every     union                  construct default null
+ *   value  device               device                 construct default null
+ *   output u0_grad              data   F32 [...]
+ *   output rate_grad            data   F32 [...]
+ *   output bc_value_grad        data   F64 []
+ */
+
+#define MOJOLEARN_FN_PDE_WAVE_BACKWARD "pde.wave_backward"
+/* pde.wave_backward: The gradients of wave: from the gradient of a number in the field after the steps, its gradients in the field and its rate of change at the start, in the squared Courant number at every point and in the boundary value, exact for the leapfrog scheme that wave runs. For example, wave_backward([0, 1, 0], [1, 0, 0], speed=1.0, dt=0.5, steps=1) answers v0_grad (0.5, 0, 0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u0                   field      F32 [...]
+ *   array  grad                 gradient   F32 [...]
+ *   array  v0                   field      F32 [...] (optional)
+ *   array  coefficient          field      F32 [...] (optional)
+ *   value  speed                number                 construct default null
+ *   value  dt                   number                 construct default null
+ *   value  steps                number                 construct default null
+ *   value  dx                   union                  construct default 1.0
+ *   value  bc                   ignored                construct default "periodic"
+ *   value  bc_value             number                 construct default 0.0
+ *   value  checkpoint_every     union                  construct default null
+ *   value  device               device                 construct default null
+ *   output u0_grad              data   F32 [...]
+ *   output v0_grad              data   F32 [...]
+ *   output rate_grad            data   F32 [...]
+ *   output bc_value_grad        data   F64 []
  */
 
 #define MOJOLEARN_FN_PHARMACOMETRICS_SIMULATE "pharmacometrics.simulate"
@@ -14103,6 +14383,73 @@
  *   value  alpha                number                 fit_data  default 0.05
  *   value  device               device                 construct default null
  *   output conf_int             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SDE_SDEINT "sde.sdeint"
+/* sde.sdeint: Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler''s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  y0                   data       F32 [...]
+ *   array  ts                   data       F64 [...]
+ *   array  args                 data       F32 [...] (optional)
+ *   value  f                    union                  construct default null
+ *   value  g                    union                  construct default null
+ *   value  noise_type           enum                   construct default "diagonal"
+ *   value  sde_type             enum                   construct default "ito"
+ *   value  method               union                  construct default null
+ *   value  dt                   number                 construct default 0.001
+ *   value  adaptive             truthy                 construct default false
+ *   value  rtol                 number                 construct default 1e-05
+ *   value  atol                 number                 construct default 0.0001
+ *   value  dt_min               number                 construct default 1e-05
+ *   value  levy_steps           union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  full_output          truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output ys                   data   F32 [...]
+ *   output steps                data   I32 [...]
+ *   output rejected             data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SDE_SDEINT_VJP "sde.sdeint_vjp"
+/* sde.sdeint_vjp: The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product of the solve, float32. The arguments are sdeint's, with grad_ys, of the shape of its answer. The solve is made again with its states kept, then every step is taken backward by the exact derivative of the scheme (the discrete adjoint), 'milstein''s second derivatives of g included; the Brownian path is asked again, never stored, so the backward pass meets the noise of the forward one. Adaptive steps are differentiated as they were taken, their lengths held. Returns (grad_y0, grad_args): grad_y0 has y0's shape; grad_args holds a row a path, whose sum is the gradient of the args all paths share, and is absent without args. The memory is every state of the solve, 4 d bytes a step and path (two states a step with adaptive=True), and nothing of the noise: a long solve is made lighter by a longer dt, or by taking its paths in several calls. Example: for dy = a y dt + b y dW by 'euler' with two steps, ys[-1] = y0 A B with A = 1 + a h + b W1 and B = 1 + a h + b W2, and grad_ys = [[0], [1]] gives grad_y0 = A B and grad_args = [y0 h (A + B), y0 (W1 B + W2 A)]. The times ts have no gradient: the path is a function of their ends.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  y0                   data       F32 [...]
+ *   array  ts                   data       F64 [...]
+ *   array  grad_ys              data       F32 [...]
+ *   array  args                 data       F32 [...] (optional)
+ *   value  f                    union                  construct default null
+ *   value  g                    union                  construct default null
+ *   value  noise_type           enum                   construct default "diagonal"
+ *   value  sde_type             enum                   construct default "ito"
+ *   value  method               union                  construct default null
+ *   value  dt                   number                 construct default 0.001
+ *   value  adaptive             truthy                 construct default false
+ *   value  rtol                 number                 construct default 1e-05
+ *   value  atol                 number                 construct default 0.0001
+ *   value  dt_min               number                 construct default 1e-05
+ *   value  levy_steps           union                  construct default null
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output grad_y0              data   F32 [...]
+ *   output grad_args            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SDE_BROWNIAN_INTERVAL "sde.brownian_interval"
+/* sde.brownian_interval: The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ta                   data       F64 [...]
+ *   array  tb                   data       F64 [...]
+ *   value  t0                   number                 construct default 0.0
+ *   value  t1                   number                 construct default 1.0
+ *   value  n_paths              number                 construct default 1
+ *   value  m                    number                 construct default 1
+ *   value  random_state         union                  construct default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output W                    data   F32 [...]
+ *   output U                    data   F32 [...]
  */
 
 #define MOJOLEARN_FN_SIGNAL_LFILTER "signal.lfilter"
@@ -15638,7 +15985,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_FIND_PEAKS "signal.find_peaks"
-/* signal.find_peaks: The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
+/* signal.find_peaks: The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come under their SciPy names, those of the conditions given: in Python as the second item, a dictionary (peaks, properties); in the other languages as fields beside peaks. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   value  height               number_list            construct default null
@@ -17831,9 +18178,9 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_EXPM_MULTIPLY "sparse.linalg.expm_multiply"
-/* sparse.linalg.expm_multiply: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
+/* sparse.linalg.expm_multiply: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. A LinearOperator with an rmatvec goes through the same series over its products, which are float32, its norm estimated as onenormest does; u then stays None. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    x          F32 [n]
+ *   array  A                    x          F32/U32 [n]
  *   array  B                    x          F32 [nb]
  *   array  u                    x          F32 [nu] (optional)
  *   value  start                union                  fit_data  default null
@@ -17848,12 +18195,13 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_LOBPCG "sparse.linalg.lobpcg"
-/* sparse.linalg.lobpcg: Locally optimal block preconditioned conjugate gradient method (scipy.sparse.linalg.lobpcg): the k largest (or, with largest=False, smallest) eigenvalues and eigenvectors of the symmetric problem A x = w B x, starting from the k columns of X. Returns (w, v), then lambdaHistory with retLambdaHistory=True and ResidualNormsHistory with retResidualNormsHistory=True: w (k,), the largest first (the smallest first with largest=False), and v (n, k) with v.T @ B @ v the identity, each column with its entry of largest magnitude positive. M is a preconditioner (an approximate inverse of A) applied to the residuals; the columns of Y are constraints the eigenvectors stay B-orthogonal to. The iteration is SciPy's: a Rayleigh-Ritz step on the span of the iterates, the preconditioned residuals and the previous directions, columns whose residual norm is at most tol left out of later steps, a restart when the residuals grow by 2**restartControl, the block with the smallest mean residual returned after one more Rayleigh-Ritz step, and SciPy's warnings when tol was not reached. When n minus the number of constraints is below 5 k, the dense eigensolver is taken instead, with SciPy's warning (constraints are then refused, and no history is returned). A, B and M are CSR, CSC or COO matrices or dense arrays. The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 X the answers are float64 arrays holding those values. Differences from SciPy: A, B and M are matrices (a LinearOperator or a function is refused); the default tol is sqrt(eps) n with float32's eps for a float64 X too; the eigenvectors' signs are fixed; the histories are arrays with one row per entry, where SciPy returns a list of rows; a residual that is not finite raises ValueError; verbosityLevel must be 0. Example: lobpcg(diag(1, ..., 10), X) with X[:, 0] = e10 + e1 / 2 and X[:, 1] = e9 + e2 / 2 gives w = [10, 9].
+/* sparse.linalg.lobpcg: Locally optimal block preconditioned conjugate gradient method (scipy.sparse.linalg.lobpcg): the k largest (or, with largest=False, smallest) eigenvalues and eigenvectors of the symmetric problem A x = w B x, starting from the k columns of X. Returns (w, v), then lambdaHistory with retLambdaHistory=True and ResidualNormsHistory with retResidualNormsHistory=True: w (k,), the largest first (the smallest first with largest=False), and v (n, k) with v.T @ B @ v the identity, each column with its entry of largest magnitude positive. M is a preconditioner (an approximate inverse of A) applied to the residuals; the columns of Y are constraints the eigenvectors stay B-orthogonal to. The iteration is SciPy's: a Rayleigh-Ritz step on the span of the iterates, the preconditioned residuals and the previous directions, columns whose residual norm is at most tol left out of later steps, a restart when the residuals grow by 2**restartControl, the block with the smallest mean residual returned after one more Rayleigh-Ritz step, and SciPy's warnings when tol was not reached. When n minus the number of constraints is below 5 k, the dense eigensolver is taken instead, with SciPy's warning (constraints are then refused, and no history is returned). A, B and M are CSR, CSC or COO matrices, dense arrays or LinearOperators. The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 X the answers are float64 arrays holding those values. Differences from SciPy: a function is not taken for A, B or M (give a LinearOperator over a saved program); the default tol is sqrt(eps) n with float32's eps for a float64 X too; the eigenvectors' signs are fixed; the histories are arrays with one row per entry, where SciPy returns a list of rows; a residual that is not finite raises ValueError; verbosityLevel must be 0. Example: lobpcg(diag(1, ..., 10), X) with X[:, 0] = e10 + e1 / 2 and X[:, 1] = e9 + e2 / 2 gives w = [10, 9].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
+ *   array  args                 data       F32 [na] (optional)
  *   array  X                    data       labels [...]
- *   array  B                    data       F32 [br,bc] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  B                    data       F32/U32 [br] or [br,bc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
  *   array  Y                    data       labels [...] (optional)
  *   value  tol                  union                  construct default null
  *   value  maxiter              union                  construct default null
@@ -17870,9 +18218,10 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_FUNM_MULTIPLY_KRYLOV "sparse.linalg.funm_multiply_krylov"
-/* sparse.linalg.funm_multiply_krylov: A restarted Krylov method for y = f(t A) b (scipy.sparse.linalg.funm_multiply_krylov), without forming f(t A). f names the matrix function: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', the words of linalg.funm. The method builds restart_every_m Arnoldi vectors a cycle, evaluates f on the small projected matrix, adds the cycle's update to y, and starts the next cycle from the last vector; it stops when an update's norm is at most max(atol, rtol * norm(b)), after max_restarts cycles (at most N // restart_every_m + 1), or when the vectors span an invariant subspace, where the answer is exact. assume_a='hermitian' keeps the symmetric tridiagonal part of the projected matrix, as the Lanczos iteration does. A is a CSR, CSC or COO matrix or a dense array, square; b is (N,). The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 b, y is a float64 array holding those values. Differences from SciPy: f is a name, because a function of the caller is not called inside an operation; a complex f(t A) b (a 'log' or 'sqrt' of a matrix with an eigenvalue on the negative real axis) raises ValueError; when the vectors span an invariant subspace all of them are used, where SciPy leaves the last one out; the vectors are orthogonalized by two classical Gram-Schmidt passes for either assume_a. Example: funm_multiply_krylov('exp', [[0, -1], [1, 0]], [1, 0], t=1.0) is [cos(1), sin(1)].
+/* sparse.linalg.funm_multiply_krylov: A restarted Krylov method for y = f(t A) b (scipy.sparse.linalg.funm_multiply_krylov), without forming f(t A). f names the matrix function: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', the words of linalg.funm. The method builds restart_every_m Arnoldi vectors a cycle, evaluates f on the small projected matrix, adds the cycle's update to y, and starts the next cycle from the last vector; it stops when an update's norm is at most max(atol, rtol * norm(b)), after max_restarts cycles (at most N // restart_every_m + 1), or when the vectors span an invariant subspace, where the answer is exact. assume_a='hermitian' keeps the symmetric tridiagonal part of the projected matrix, as the Lanczos iteration does. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; b is (N,). The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 b, y is a float64 array holding those values. Differences from SciPy: f is a name, because a function of the caller is not called inside an operation; a complex f(t A) b (a 'log' or 'sqrt' of a matrix with an eigenvalue on the negative real axis) raises ValueError; when the vectors span an invariant subspace all of them are used, where SciPy leaves the last one out; the vectors are orthogonalized by two classical Gram-Schmidt passes for either assume_a. Example: funm_multiply_krylov('exp', [[0, -1], [1, 0]], [1, 0], t=1.0) is [cos(1), sin(1)].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
+ *   array  args                 data       F32 [na] (optional)
  *   array  b                    data       labels [...]
  *   value  f                    enum                   construct default null
  *   value  assume_a             enum                   construct default "general"
@@ -18004,9 +18353,9 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_ONENORMEST "sparse.linalg.onenormest"
-/* sparse.linalg.onenormest: A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix or a dense array: a LinearOperator is not taken. norm(A, 1) is the exact value. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
+/* sparse.linalg.onenormest: A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator with an rmatvec, whose products are float32. norm(A, 1) is the exact value of a matrix. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32/F64 [...]
+ *   array  A                    data       F32/F64/U32 [...]
  *   value  t                    number                 construct default 2
  *   value  itmax                number                 construct default 5
  *   value  compute_v            truthy                 construct default false
@@ -18094,13 +18443,282 @@
  *   output eigenvectors         data   F64 [...]
  */
 
-#define MOJOLEARN_FN_SPARSE_LINALG_CG "sparse.linalg.cg"
-/* sparse.linalg.cg: Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
+#define MOJOLEARN_FN_SPARSE_LINALG_RUGE_STUBEN_HIERARCHY "sparse.linalg.ruge_stuben_hierarchy"
+/* sparse.linalg.ruge_stuben_hierarchy: The classical algebraic multigrid hierarchy of a sparse matrix, what ruge_stuben_solver(A) holds: on every level some unknowns are chosen as coarse, the others are interpolated from them by the entries of A (P), and the next matrix is P^T A P, until at most max_coarse unknowns are left. The coarse unknowns are chosen by PMIS (De Sterck, Yang and Heys 2006), which decides many at once by the count of unknowns each influences and a seeded random number, so the hierarchy is the same on the CPU and on every GPU. A is square with a nonzero diagonal; the method suits matrices like those of elliptic equations, symmetric positive definite with mostly negative entries off the diagonal. Raises ValueError for a zero on the diagonal, an infinity or a NaN. Example: for the five-point matrix of a 3 x 3 grid and max_coarse=5 the centre and the corners are coarse: multigrid_levels of it is [[9, 33], [5, 21]].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
+ *   value  strength             enum                   construct default "classical"
+ *   value  CF                   enum                   construct default "PMIS"
+ *   value  interpolation        enum                   construct default "classical"
+ *   value  presmoother          union                  construct default "chebyshev"
+ *   value  postsmoother         union                  construct default "chebyshev"
+ *   value  max_levels           number                 construct default 30
+ *   value  max_coarse           number                 construct default 10
+ *   value  theta                number                 construct default 0.25
+ *   value  iterations           number                 construct default 1
+ *   value  degree               number                 construct default 3
+ *   value  smoother_omega       union                  construct default null
+ *   value  random_state         number                 construct default 0
+ *   value  device               device                 construct default null
+ *   output hierarchy            data   U32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_SMOOTHED_AGGREGATION_HIERARCHY "sparse.linalg.smoothed_aggregation_hierarchy"
+/* sparse.linalg.smoothed_aggregation_hierarchy: The smoothed aggregation multigrid hierarchy of a sparse matrix, what smoothed_aggregation_solver(A) holds (Vanek, Mandel and Brezina 1996): on every level the unknowns are gathered into groups of neighbours, the near-nullspace B is cut into the groups, and the pieces are smoothed by one step of weighted Jacobi into P; the next matrix is R A P. The groups grow from a set of unknowns more than two steps apart, chosen many at once by a seeded random number (Bell, Dalton and Olson 2012), so the hierarchy is the same on the CPU and on every GPU. A is square with a nonzero diagonal, symmetric positive definite for the theory to hold. B is what the matrix nearly takes to zero: the constant vector for a scalar equation, the rigid motions for elasticity. Raises ValueError for a zero on the diagonal, an infinity or a NaN. Example: with [[2, -1, 0, 0], [-1, 1.25, -0.25, 0], [0, -0.25, 1.25, -1], [0, 0, -1, 2]], theta=0.25 and max_coarse=2 the weak tie in the middle cuts two groups of two: multigrid_levels of it is [[4, 10], [2, 4]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/U32 [m] or [m,n]
+ *   array  B                    data       F64 [...] (optional)
+ *   value  symmetry             enum                   construct default "symmetric"
+ *   value  strength             enum                   construct default "symmetric"
+ *   value  aggregate            enum                   construct default "mis"
+ *   value  smooth               union                  construct default "jacobi"
+ *   value  presmoother          union                  construct default "chebyshev"
+ *   value  postsmoother         union                  construct default "chebyshev"
+ *   value  max_levels           number                 construct default 30
+ *   value  max_coarse           number                 construct default 10
+ *   value  theta                number                 construct default 0.0
+ *   value  omega                number                 construct default 1.3333333333333333
+ *   value  block_size           number                 construct default 1
+ *   value  iterations           number                 construct default 1
+ *   value  degree               number                 construct default 3
+ *   value  smoother_omega       union                  construct default null
+ *   value  random_state         number                 construct default 0
+ *   value  device               device                 construct default null
+ *   output hierarchy            data   U32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_MULTIGRID_SOLVE "sparse.linalg.multigrid_solve"
+/* sparse.linalg.multigrid_solve: Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. Example: multigrid_solve(None, [3, 0], A=[[2, -1], [-1, 2]]) has x = [2, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  hierarchy            data       U32 [hw] (optional)
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  A                    data       F32/U32 [m] or [m,n] (optional)
+ *   value  tol                  number                 construct default 1e-05
+ *   value  maxiter              union                  construct default null
+ *   value  cycle                enum                   construct default "V"
+ *   value  accel                union                  construct default null
+ *   value  method               enum                   construct default "smoothed_aggregation"
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 [...]
+ *   output info                 data   I64 []
+ *   output residuals            data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_MULTIGRID_PRECONDITIONER "sparse.linalg.multigrid_preconditioner"
+/* sparse.linalg.multigrid_preconditioner: One cycle of a hierarchy as a linear operator, what MultilevelSolver.aspreconditioner(cycle) answers: an approximate inverse of the matrix that every solver of sparse.linalg takes as M, run on the device inside the solve. It is symmetric for a symmetric matrix, the same presmoother and postsmoother and cycle 'V' or 'W'; cg and minres, which need that, refuse another one. Example: cg(A, b, M=multigrid_preconditioner(hierarchy)[0]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  hierarchy            data       U32 [hw]
+ *   value  cycle                enum                   construct default "V"
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_MULTIGRID_LEVELS "sparse.linalg.multigrid_levels"
+/* sparse.linalg.multigrid_levels: The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  hierarchy            data       U32 [hw]
+ *   value  device               device                 construct default null
+ *   output levels               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_MULTIGRID_LEVEL "sparse.linalg.multigrid_level"
+/* sparse.linalg.multigrid_level: The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  hierarchy            data       U32 [hw]
+ *   value  level                number                 construct default 0
+ *   value  device               device                 construct default null
+ *   output A                    data   F32 [...]
+ *   output P                    data   F32 [...]
+ *   output R                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_MULTIGRID_OPERATOR_COMPLEXITY "sparse.linalg.multigrid_operator_complexity"
+/* sparse.linalg.multigrid_operator_complexity: The stored entries of all levels' matrices as a multiple of the finest one's, which measures the memory of a hierarchy and the work of a V cycle. Example: levels of 33 and 21 entries give 54 / 33.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  hierarchy            data       U32 [hw]
+ *   value  device               device                 construct default null
+ *   output complexity           data   F64 []
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_MULTIGRID_GRID_COMPLEXITY "sparse.linalg.multigrid_grid_complexity"
+/* sparse.linalg.multigrid_grid_complexity: The unknowns of all levels as a multiple of the finest one's. Example: levels of 9 and 5 unknowns give 14 / 9.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  hierarchy            data       U32 [hw]
+ *   value  device               device                 construct default null
+ *   output complexity           data   F64 []
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_LINEAR_OPERATOR "sparse.linalg.linear_operator"
+/* sparse.linalg.linear_operator: A linear operator of shape (M, N) by its products, what LinearOperator(shape, matvec, rmatvec, args=...) holds: no matrix is made of it. matvec is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a vector of N values, and then args' numbers, and answers A @ v, M values; rmatvec one that takes M values and the same numbers and answers A.T @ u, N values, for the solvers that multiply by the transpose (lsqr, lsmr, bicg, qmr, svds). A program is taken to be linear in the vector. Its products are float32 and run on the device the solver runs on. Example: with a program that answers [2, 3] * v, linear_operator((2, 2), matvec) holds diag(2, 3).
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  args                 data       F32 [na] (optional)
+ *   value  shape                number_list            construct default null
+ *   value  matvec               union                  construct default null
+ *   value  rmatvec              union                  construct default null
+ *   value  matmat               refuse_unless_default  construct default null
+ *   value  dtype                union                  construct default null
+ *   value  rmatmat              refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_FROM_MATRIX "sparse.linalg.operator_from_matrix"
+/* sparse.linalg.operator_from_matrix: The linear operator of a matrix, what aslinearoperator(A) holds: a CSR, CSC or COO matrix, a dense array (its nonzeros), or an operator, which is answered as it is. A solver given it does what it does with the matrix. Use it to combine a matrix with other operators. Example: operator_apply(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [3, 7].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/U32 [m] or [m,n]
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_IDENTITY "sparse.linalg.operator_identity"
+/* sparse.linalg.operator_identity: The identity operator of order n, what LinearOperator.identity(n) makes. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_DIAGONAL "sparse.linalg.operator_diagonal"
+/* sparse.linalg.operator_diagonal: The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes. Example: operator_apply(operator_diagonal([2, 3])[0], [1, 1]) is [2, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  d                    data       F32 [n]
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_BLOCK_DIAGONAL "sparse.linalg.operator_block_diagonal"
+/* sparse.linalg.operator_block_diagonal: The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. Example: with A = diag(2) and B = diag(3, 4) it is diag(2, 3, 4).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   array  other                data       U32 [uw]
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_KRONECKER "sparse.linalg.operator_kronecker"
+/* sparse.linalg.operator_kronecker: The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. Example: with A = [[0, 1], [1, 0]] and B = diag(2, 3) its product with [1, 1, 10, 10] is [20, 30, 2, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   array  other                data       U32 [uw]
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_SUM "sparse.linalg.operator_sum"
+/* sparse.linalg.operator_sum: The sum of two operators of one shape, A + B. Example: with A = diag(1, 2) and B the identity it is diag(2, 3).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   array  other                data       U32 [uw]
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_DIFFERENCE "sparse.linalg.operator_difference"
+/* sparse.linalg.operator_difference: The difference of two operators of one shape, A - B: A plus -1 times B. Example: with A = diag(1, 2) and B the identity it is diag(0, 1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   array  other                data       U32 [uw]
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_PRODUCT "sparse.linalg.operator_product"
+/* sparse.linalg.operator_product: The product of two operators, A @ B, which applies B first. Example: with A = [[0, 1], [0, 0]] and B = diag(2, 3) its product with [1, 1] is [3, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   array  other                data       U32 [uw]
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_SCALED "sparse.linalg.operator_scaled"
+/* sparse.linalg.operator_scaled: An operator times a number, alpha * A. Example: with A = diag(1, 2) and alpha = 3 it is diag(3, 6).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   value  alpha                number                 construct default null
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_NEGATED "sparse.linalg.operator_negated"
+/* sparse.linalg.operator_negated: The negative of an operator, -A: -1 times A. Example: with A = diag(1, 2) it is diag(-1, -2).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_POWER "sparse.linalg.operator_power"
+/* sparse.linalg.operator_power: A square operator applied p times, A ** p; p = 0 is the identity. Example: with A = [[1, 1], [0, 1]] and p = 3 its product with [0, 1] is [3, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   value  p                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_ADJOINT "sparse.linalg.operator_adjoint"
+/* sparse.linalg.operator_adjoint: The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. Example: with A = [[1, 2], [3, 4]] its product with [1, 0] is [1, 2].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   value  device               device                 construct default null
+ *   output operator             data   U32 [...]
+ *   output shape                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_APPLY "sparse.linalg.operator_apply"
+/* sparse.linalg.operator_apply: The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. Example: operator_apply(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [3, 7].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   array  x                    data       F32 [...]
+ *   array  args                 data       F32 [na] (optional)
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_APPLY_ADJOINT "sparse.linalg.operator_apply_adjoint"
+/* sparse.linalg.operator_apply_adjoint: The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). Example: operator_apply_adjoint(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [4, 6].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   array  x                    data       F32 [...]
+ *   array  args                 data       F32 [na] (optional)
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_OPERATOR_ARGS_GRADIENT "sparse.linalg.operator_args_gradient"
+/* sparse.linalg.operator_args_gradient: The gradient of the sum of y * (A @ x) in args, the numbers of the operator's programs: one number for each, those of every program one after another. x is (N,) or (N, K) and y (M,) or (M, K); the columns' gradients are added. A program's part is its exact derivative, never a difference. It is what the gradient of a solve or of an eigenvalue in args is made of. Example: with a program that answers args * v, the operator diag(args), operator_args_gradient(operator, [1, 2], [3, 4]) is [3, 8].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  operator             data       U32 [ow]
+ *   array  x                    data       F32 [...]
+ *   array  y                    data       F32 [...]
+ *   array  args                 data       F32 [na] (optional)
+ *   value  device               device                 construct default null
+ *   output gradient             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_CG "sparse.linalg.cg"
+/* sparse.linalg.cg: Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32/U32 [m] or [m,n]
+ *   array  b                    data       F32 [...]
+ *   array  x0                   data       F32 [...] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  maxiter              union                  construct default null
@@ -18112,12 +18730,13 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_BICGSTAB "sparse.linalg.bicgstab"
-/* sparse.linalg.bicgstab: Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
+/* sparse.linalg.bicgstab: Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  maxiter              union                  construct default null
@@ -18129,12 +18748,13 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_GMRES "sparse.linalg.gmres"
-/* sparse.linalg.gmres: Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/* sparse.linalg.gmres: Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  restart              union                  construct default null
@@ -18148,12 +18768,13 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_MINRES "sparse.linalg.minres"
-/* sparse.linalg.minres: Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M (positive definite) is a matrix and preconditioner='jacobi' names one, which needs a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
+/* sparse.linalg.minres: Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (which is positive definite), for a matrix A with a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  shift                number                 construct default 0.0
  *   value  maxiter              union                  construct default null
@@ -18169,9 +18790,10 @@
 #define MOJOLEARN_FN_SPARSE_LINALG_LSQR "sparse.linalg.lsqr"
 /* sparse.linalg.lsqr: Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape and rank, by Golub-Kahan bidiagonalization (scipy.sparse.linalg.lsqr). Returns SciPy's tuple (x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 iter_lim); the iterations; the norms of b - A x and of the damped residual; the estimates of norm(A), cond(A), norm(A' r) and norm(x); and with calc_var the diagonal of (A'A + damp^2 I)^-1, else zeros. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsqr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   value  damp                 number                 construct default 0.0
  *   value  atol                 number                 construct default 1e-06
  *   value  btol                 number                 construct default 1e-06
@@ -18195,9 +18817,10 @@
 #define MOJOLEARN_FN_SPARSE_LINALG_LSMR "sparse.linalg.lsmr"
 /* sparse.linalg.lsmr: Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape, by the LSMR method (scipy.sparse.linalg.lsmr), whose norm(A' r) falls at every iteration. Returns SciPy's tuple (x, istop, itn, normr, normar, norma, conda, normx): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 maxiter); the iterations; norm(b - A x), norm(A' (b - A x)), the estimates of norm(A) and cond(A), and norm(x). Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsmr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   value  damp                 number                 construct default 0.0
  *   value  atol                 number                 construct default 1e-06
  *   value  btol                 number                 construct default 1e-06
@@ -18216,12 +18839,13 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_BICG "sparse.linalg.bicg"
-/* sparse.linalg.bicg: Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/* sparse.linalg.bicg: Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  maxiter              union                  construct default null
@@ -18233,12 +18857,13 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_CGS "sparse.linalg.cgs"
-/* sparse.linalg.cgs: Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/* sparse.linalg.cgs: Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  maxiter              union                  construct default null
@@ -18250,12 +18875,13 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_TFQMR "sparse.linalg.tfqmr"
-/* sparse.linalg.tfqmr: Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/* sparse.linalg.tfqmr: Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  maxiter              union                  construct default null
@@ -18268,13 +18894,14 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_QMR "sparse.linalg.qmr"
-/* sparse.linalg.qmr: Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/* sparse.linalg.qmr: Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. A LinearOperator given as A, M1 or M2 needs an rmatvec. Differences from SciPy: callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M1                   data       F32 [mr,mc] (optional)
- *   array  M2                   data       F32 [ir,ic] (optional)
+ *   array  args                 data       F32 [na] (optional)
+ *   array  M1                   data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  M2                   data       F32/U32 [ir] or [ir,ic] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  maxiter              union                  construct default null
@@ -18285,12 +18912,13 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_LGMRES "sparse.linalg.lgmres"
-/* sparse.linalg.lgmres: Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/* sparse.linalg.lgmres: Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   array  outer_v              data       F32 [ir,ic] (optional)
  *   array  outer_Av             data       F32 [pr,pc] (optional)
  *   value  rtol                 number                 construct default 1e-05
@@ -18311,12 +18939,13 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_GCROTMK "sparse.linalg.gcrotmk"
-/* sparse.linalg.gcrotmk: Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/* sparse.linalg.gcrotmk: Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in the place of M (for a matrix A), callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   array  CU                   data       F32 [ir,ic] (optional)
  *   array  CU_images            data       F32 [pr,pc] (optional)
  *   value  rtol                 number                 construct default 1e-05
@@ -18337,13 +18966,14 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_EIGSH "sparse.linalg.eigsh"
-/* sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+/* sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator and is taken to be symmetric. aslinearoperator(A) is solved as the matrix A, bit for bit. Any other operator's basis is built by the Arnoldi iteration, which takes its products alone, so its answer agrees with that of its matrix to the tolerance and not in every bit; with sigma give it OPinv, and with M alone Minv, else the problem is solved whole on the operator's matrix. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  A                    data       F32/U32 [m] or [m,n]
+ *   array  args                 data       F32 [na] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
  *   array  v0                   data       F32 [...] (optional)
- *   array  Minv                 data       F32 [ir,ic] (optional)
- *   array  OPinv                data       F32 [pr,pc] (optional)
+ *   array  Minv                 data       F32/U32 [ir] or [ir,ic] (optional)
+ *   array  OPinv                data       F32/U32 [pr] or [pr,pc] (optional)
  *   value  k                    number                 construct default 6
  *   value  sigma                union                  construct default null
  *   value  which                enum                   construct default "LM"
@@ -18359,13 +18989,14 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_EIGS "sparse.linalg.eigs"
-/* sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+/* sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator (with sigma give an operator OPinv, and with M alone Minv, else the problem is solved whole on its matrix). Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
- *   array  Minv                 data       F32 [ir,ic] (optional)
- *   array  OPinv                data       F32 [pr,pc] (optional)
+ *   array  A                    data       F32/U32 [m] or [m,n]
+ *   array  Minv                 data       F32/U32 [ir] or [ir,ic] (optional)
+ *   array  OPinv                data       F32/U32 [pr] or [pr,pc] (optional)
+ *   array  args                 data       F32 [na] (optional)
  *   array  sigma                data       F32/F64/C64/C128 [...] (optional)
- *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  M                    data       F32/U32 [mr] or [mr,mc] (optional)
  *   array  v0                   data       F32 [...] (optional)
  *   value  k                    number                 construct default 6
  *   value  which                enum                   construct default "LM"
@@ -18381,9 +19012,10 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_SVDS "sparse.linalg.svds"
-/* sparse.linalg.svds: Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+/* sparse.linalg.svds: Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator with an rmatvec: aslinearoperator(A) is solved as the matrix A, bit for bit; any other operator's basis is built by the Arnoldi iteration in the place of the Lanczos one (solver='lobpcg': by the block iteration of lobpcg), so its answer agrees with that of its matrix to the tolerance and not in every bit. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
  *   devices cpu, gpu, modes identical, fast
- *   array  A                    data       F32 [m,n]
+ *   array  A                    data       F32/U32 [m] or [m,n]
+ *   array  args                 data       F32 [na] (optional)
  *   array  v0                   data       F32 [...] (optional)
  *   value  k                    number                 construct default 6
  *   value  ncv                  union                  construct default null

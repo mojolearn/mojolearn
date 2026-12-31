@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 69777278108571773
+const SCHEMA_HASH = 366435026966760387
 const _ABI_VERSION = 17
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18, text_column = 19,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072, changes_state = 262144,)
@@ -18,7 +18,7 @@ const _LIST_WORDS = (drop = -1, passthrough = -2,)
 # set_params! (0: a manifest without it), and the Mojolearn version the package was generated for
 const _VALUE_LENT = Int64(256)
 const _VALUE_STRIDED = Int64(64)
-const _PACKAGE_VERSION = "0.9.1"
+const _PACKAGE_VERSION = "0.9.2.dev0"
 # the vendor word of each vendor code (the manifest's vendor_codes) and the operations that change no state
 # of the model they are called on (its ops_keep_state): the runtime's tables are these
 const _VENDOR_WORDS = Dict{Int64,Symbol}(0 => :cpu, 1 => :metal, 2 => :cuda, 3 => :hip)
@@ -26,6 +26,9 @@ const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10),
 # the Python warning class of each notice category code 1, 2, ... (the manifest's notice_categories, read
 # from the core's own lines; :Warning where it names none)
 const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning, :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning, :FitFailedWarning, :OptimizeWarning, :ConstantInputWarning, :NearConstantInputWarning, :DegenerateDataWarning, :EfficiencyWarning, :FutureWarning,)
+# the identifier an error's class word alone says (the manifest's error_identifiers): the `code` of an error this
+# package words itself
+const _ERROR_KINDS = Dict{Symbol,String}(:ArithmeticError => "INVALID_ARGUMENT", :AttributeError => "UNSUPPORTED_OPERATION", :BrokenPipeError => "IO_ERROR", :BufferError => "INVALID_ARGUMENT", :ConnectionAbortedError => "IO_ERROR", :ConnectionError => "IO_ERROR", :ConnectionRefusedError => "IO_ERROR", :ConnectionResetError => "IO_ERROR", :CrossVendorMismatch => "VERIFICATION_FAILED", :EOFError => "IO_ERROR", :EnvironmentError => "IO_ERROR", :FileExistsError => "IO_ERROR", :FileNotFoundError => "IO_ERROR", :FitError => "NOT_CONVERGED", :FloatingPointError => "INVALID_ARGUMENT", :GradcheckError => "VERIFICATION_FAILED", :IOError => "IO_ERROR", :ImportError => "UNSUPPORTED_OPERATION", :IndexError => "INVALID_ARGUMENT", :InterruptedError => "IO_ERROR", :IsADirectoryError => "IO_ERROR", :KeyError => "INVALID_ARGUMENT", :LibraryError => "LIBRARY_NOT_FOUND", :LinAlgError => "INVALID_ARGUMENT", :LookupError => "INVALID_ARGUMENT", :MemoryError => "OUT_OF_MEMORY", :ModuleNotFoundError => "UNSUPPORTED_OPERATION", :NotADirectoryError => "IO_ERROR", :NotFittedError => "NOT_FITTED", :NotImplementedError => "UNSUPPORTED_OPERATION", :OSError => "IO_ERROR", :OverflowError => "INVALID_ARGUMENT", :PermissionError => "IO_ERROR", :RecursionError => "INVALID_ARGUMENT", :RocmRuntimeConflict => "LIBRARY_NOT_FOUND", :StopIteration => "WRONG_STATE", :SyntaxError => "INVALID_ARGUMENT", :TimeoutError => "IO_ERROR", :TypeError => "INVALID_ARGUMENT", :UnicodeDecodeError => "INVALID_ARGUMENT", :UnicodeEncodeError => "INVALID_ARGUMENT", :UnicodeError => "INVALID_ARGUMENT", :UnsupportedModel => "UNSUPPORTED_OPERATION", :ValueError => "INVALID_ARGUMENT", :ZeroDivisionError => "INVALID_ARGUMENT")
 
 """The public module `Astro` of the Mojolearn core (Python's `mojolearn.astro`): its functions and constants."""
 module Astro
@@ -80,6 +83,13 @@ import ..Mojolearn
 
 end # module Calibration
 export Calibration
+
+"""The public module `Catalog` of the Mojolearn core (Python's `mojolearn.catalog`): its functions and constants."""
+module Catalog
+import ..Mojolearn
+
+end # module Catalog
+export Catalog
 
 """The public module `Causal` of the Mojolearn core (Python's `mojolearn.causal`): its functions and constants."""
 module Causal
@@ -160,12 +170,26 @@ import ..Mojolearn
 end # module SparseCsgraph
 export SparseCsgraph
 
+"""The public module `Dae` of the Mojolearn core (Python's `mojolearn.dae`): its functions and constants."""
+module Dae
+import ..Mojolearn
+
+end # module Dae
+export Dae
+
 """The public module `Datasets` of the Mojolearn core (Python's `mojolearn.datasets`): its functions and constants."""
 module Datasets
 import ..Mojolearn
 
 end # module Datasets
 export Datasets
+
+"""The public module `Dde` of the Mojolearn core (Python's `mojolearn.dde`): its functions and constants."""
+module Dde
+import ..Mojolearn
+
+end # module Dde
+export Dde
 
 """The public module `Decomposition` of the Mojolearn core (Python's `mojolearn.decomposition`): its functions and constants."""
 module Decomposition
@@ -608,6 +632,13 @@ const SINGLE_NAME = "model.safetensors"
 
 end # module ModelsSafetensors
 export ModelsSafetensors
+
+"""The public module `Sde` of the Mojolearn core (Python's `mojolearn.sde`): its functions and constants."""
+module Sde
+import ..Mojolearn
+
+end # module Sde
+export Sde
 
 """The public module `Signal` of the Mojolearn core (Python's `mojolearn.signal`): its functions and constants."""
 module Signal

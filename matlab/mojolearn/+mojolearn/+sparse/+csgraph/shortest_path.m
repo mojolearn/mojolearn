@@ -8,7 +8,7 @@ function varargout = shortest_path(varargin)
 %     return_predecessors: Also return the predecessor matrix (bool|int|float|str|None, default false).
 %     unweighted: Count edges instead of summing weights (bool|int|float|str|None, default false).
 %     overwrite: Accepted for SciPy's signature: the input is never changed (bool|int|float|str|None, default false).
-%     indices: Compute paths from these nodes only: one int (a length-N result) or a sequence (one row per node); None for every node (int|tuple|list|None, default null).
+%     indices: Compute paths from these nodes only: one int (a length-N result) or a sequence (one row per node); None for every node (int|tuple|list|None, default null). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: dist_matrix, predecessors
