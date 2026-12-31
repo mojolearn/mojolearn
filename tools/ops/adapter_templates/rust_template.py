@@ -270,24 +270,7 @@ def renamed_doc(core, emitted, pad, name=None):
 
 def rust_str(text):
     """A Rust string literal (valid UTF-8 kept as it is; control characters escaped)."""
-    out = ['"']
-    for ch in str(text):
-        if ch == "\\":
-            out.append("\\\\")
-        elif ch == '"':
-            out.append('\\"')
-        elif ch == "\n":
-            out.append("\\n")
-        elif ch == "\r":
-            out.append("\\r")
-        elif ch == "\t":
-            out.append("\\t")
-        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
-            out.append("\\u{%x}" % ord(ch))
-        else:
-            out.append(ch)
-    out.append('"')
-    return "".join(out)
+    return plan.quoted(str(text), "\\u{%x}")
 
 
 def c_lit(text, where="a C string"):

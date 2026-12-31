@@ -3492,21 +3492,7 @@ def functions_text(plans):
 
 def mojo_string(text):
     """A Mojo string literal of `text` (UTF-8 kept as is; backslash, quote and control characters escaped)."""
-    out = []
-    for ch in text:
-        if ch == "\\":
-            out.append("\\\\")
-        elif ch == '"':
-            out.append('\\"')
-        elif ch == "\n":
-            out.append("\\n")
-        elif ch == "\t":
-            out.append("\\t")
-        elif ord(ch) < 32:
-            out.append("\\x%02x" % ord(ch))
-        else:
-            out.append(ch)
-    return '"%s"' % "".join(out)
+    return plan.quoted(text)
 
 
 #: what the forms test's typed constructions call, recorded as the structs are written (init_text)

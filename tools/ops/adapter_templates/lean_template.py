@@ -318,24 +318,7 @@ def renamed_note(core, emitted, cameled=True, shown=None):
 
 def lean_string(text):
     """A Lean string literal: backslash, quote and control characters escaped, everything else as it is (UTF-8)."""
-    out = ['"']
-    for ch in text:
-        if ch == "\\":
-            out.append("\\\\")
-        elif ch == '"':
-            out.append('\\"')
-        elif ch == "\n":
-            out.append("\\n")
-        elif ch == "\t":
-            out.append("\\t")
-        elif ch == "\r":
-            out.append("\\r")
-        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
-            out.append("\\x%02x" % ord(ch))
-        else:
-            out.append(ch)
-    out.append('"')
-    return "".join(out)
+    return plan.quoted(text)
 
 
 def doc_text(text):

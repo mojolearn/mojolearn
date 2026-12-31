@@ -1935,6 +1935,17 @@ def python_text(value):
     return repr(value)
 
 
+#: the escapes that a string literal of Lean, Mojo and Rust has in common (`quoted`)
+_ESCAPES = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def quoted(text, control="\\x%02x"):
+    """A string literal in double quotes: UTF-8 as it is; the backslash, the quote, the line's end, the return and the tab by
+    their letters, any other control character by `control`, the language's form of its number."""
+    return '"%s"' % "".join(
+        _ESCAPES[ch] if ch in _ESCAPES else control % ord(ch) if ord(ch) < 0x20 or ord(ch) == 0x7F else ch for ch in text)
+
+
 #: the parameters beside which a doc says what the owner has kernels for, and the owner's list of each (`column_doc`)
 COLUMN_LISTS = {"device": "devices", "numeric_mode": "modes"}
 
