@@ -24,7 +24,7 @@ In a recorded `Session`, with the choices a call makes (which rows are nearest, 
   `neighbors_graph` and `spatial_neighbors`, and the cells `KNNImputer` fills.
 - **Fitted estimators**: the codes and distances of `SelfOrganizingMap` and `FlowSOM`, the quality of a `Louvain` or `Leiden` partition,
   `HighlyVariableGenes`' tables, `TfidfTransformer`'s weights, `SCVI`'s latent mean, `CategoricalNB` in the sample weights, `DARTRegressor` in the
-  targets, `OneVsOneClassifier`'s decisions, `SplitConformalClassifier`'s scores, and the curves of `KaplanMeierFitter` and `AalenJohansenFitter`
+  targets, `HistGradientBoostingRegressor` and `HistGradientBoostingClassifier` in the sample weights and the regressor's targets, `OneVsOneClassifier`'s decisions, `SplitConformalClassifier`'s scores, and the curves of `KaplanMeierFitter` and `AalenJohansenFitter`
   in the weights.
 - **Scores under shuffles**: `inspection.permutation_importance` and the scores of `model_selection.permutation_test_score`.
 - **Functions**: `causal.uplift_curve` and `causal.qini_curve` in the outcomes, `causal.trim_propensity`, the log-rank tests, `survival.add_covariate_to_timeline`,

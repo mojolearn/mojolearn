@@ -1196,7 +1196,15 @@ What the engine gained for them, beside the rules themselves (each in its family
 - **Functions over an estimator taken apart** (`autograd/member_compose.mojo`, `shuffled` and `crossed`): permutation_importance and
   permutation_test_score as nodes of the estimator's own predictions, fits and metrics, at the function's own shuffles.
 
-Tests: `identity.w1250.*`; fault arms `w1250-*`.
+- **What an answer steps with is refused, never answered 0** (`autograd/function_rule_rows.mojo` `wants_only`): a statement names the
+  arguments its answer moves with; a gradient in another (the scores of an uplift curve, the times of a survival curve, the gradients of
+  Lion) is refused in the family's words. `perfect_uplift_curve`, `perfect_qini_curve`, `uplift_auc_score` and `qini_auc_score` take
+  outcomes of 0 and 1 alone and have a reason instead of a rule (`core/schema/gradient_reasons.tsv`).
+- **HistGradientBoosting's pair** joins the boosters' stages (`gbdt/rules_stages.mojo`); its leaves are read by `leaf_nodes`, which Python does
+  not show.
+
+Tests: `identity.w1250.*` and `identity.w1250a.*` (a value worked by hand and a central difference for every name); fault arms `w1250-*`,
+`w1250a-*`.
 
 ## (g) A solver takes a program that calls the library (lane w1245, 2026-12-31; written, not compiled, not run)
 
