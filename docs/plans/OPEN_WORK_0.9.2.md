@@ -2294,7 +2294,7 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 | Statistical resampling interfaces | Finish | w1287 |
 | Missing numerical methods with genuine utility | Finish | w1288 |
 | Remaining useful scientific file formats | Finish | w1288 |
-| Missing parameters and limitations of existing algorithms | High priority | w1289 |
+| Missing parameters and limitations of existing algorithms | High priority | w1289: LogisticRegression and LogisticRegressionCV (newton-cg, newton-cholesky, liblinear's dual) written, not compiled; Ridge's two rows and the trees, clustering, neighbors, UMAP, preprocessing, forecasting and CSP rows are OPEN for a continuation lane (the list: `~/mojolearn-evidence/w1289/refused.tsv`, the order: `resume.txt` beside it) |
 | Legacy FFTPACK compatibility | Low priority | w1288 (last) |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
 | A permanent inventory accounting for every missing function and the reason we do not support it | Do | w1286 |
