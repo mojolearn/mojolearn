@@ -6,7 +6,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.fem.functions.v1", "layout": "descriptor", "host": "fem/fem_entry.mojo fem_fn_entry_v1", "device": "fem/fem_entry.mojo fem_fn_entry_v1", "addresses": 15, "ints": 164, "floats": 1},
+      "entry": {"table": "mojolearn.fem.functions.v1", "layout": "descriptor", "host": "fem/fem_entry.mojo fem_fn_entry_v1", "device": "fem/fem_entry.mojo fem_fn_entry_v1", "addresses": 15, "ints": 165, "floats": 1},
       "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -36,9 +36,10 @@
   "functions": [
     {
       "name": "create_interval",
-      "doc": "A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].",
+      "doc": "A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the two ends are numbers of the call, and a tensor given for them is read on the host: two numbers. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].",
       "signature": ["nx", "points", "*", "device"],
       "entry": {"operation": 0},
+      "device_answers": {"int": 164},
       "result_class": {"name": "Mesh", "doc": "A mesh by its arrays: points, cells, the facets of its boundary with their tags, and the name of its cell.", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
       "arrays": [
         {"name": "points", "role": "data", "optional": true, "default_python": "(0.0, 1.0)", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The two ends, (2,). None: 0 and 1."}
@@ -58,9 +59,10 @@
     },
     {
       "name": "create_rectangle",
-      "doc": "A mesh of a rectangle between two opposite corners, n[0] by n[1] equal boxes, each one quadrilateral or cut in two triangles along a diagonal. Returns a Mesh; the facets are the edges of the boundary, tagged 1 (x low), 2 (x high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. Example: create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].",
+      "doc": "A mesh of a rectangle between two opposite corners, n[0] by n[1] equal boxes, each one quadrilateral or cut in two triangles along a diagonal. Returns a Mesh; the facets are the edges of the boundary, tagged 1 (x low), 2 (x high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].",
       "signature": ["points", "n", "cell_type", "*", "diagonal", "device"],
       "entry": {"operation": 1},
+      "device_answers": {"int": 164},
       "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
       "arrays": [
         {"name": "points", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The low corner and the high one, (2, 2)."},
@@ -76,9 +78,10 @@
     },
     {
       "name": "create_box",
-      "doc": "A mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in six tetrahedra around its diagonal from the low corner to the high one, so that neighbours meet face to face. Returns a Mesh; the facets are the faces of the boundary, tagged 1 to 6: x low, x high, y low, y high, z low, z high. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six facets.",
+      "doc": "A mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in six tetrahedra around its diagonal from the low corner to the high one, so that neighbours meet face to face. Returns a Mesh; the facets are the faces of the boundary, tagged 1 to 6: x low, x high, y low, y high, z low, z high. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six facets.",
       "signature": ["points", "n", "cell_type", "*", "device"],
       "entry": {"operation": 2},
+      "device_answers": {"int": 164},
       "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
       "arrays": [
         {"name": "points", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The low corner and the high one, (2, 3)."},
@@ -137,7 +140,7 @@
     },
     {
       "name": "quadrature",
-      "doc": "The Gauss rule of a reference cell that integrates polynomials of a degree exactly: its points (Q, dim) and weights (Q,), float64, the weights' sum the cell's volume. On the interval, the square and the cube the Gauss-Legendre points of each direction; on the triangle and the tetrahedron the same points in the collapsed coordinates (x, y, z) = (u, v (1 - u), w (1 - u)(1 - v)). The reference triangle has the vertices (0, 0), (1, 0), (0, 1), the others likewise. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.",
+      "doc": "The Gauss rule of a reference cell that integrates polynomials of a degree exactly: its points (Q, dim) and weights (Q,), float64, the weights' sum the cell's volume. On the interval, the square and the cube the Gauss-Legendre points of each direction; on the triangle and the tetrahedron the same points in the collapsed coordinates (x, y, z) = (u, v (1 - u), w (1 - u)(1 - v)). The reference triangle has the vertices (0, 0), (1, 0), (0, 1), the others likewise. The rule is a small table of numbers, computed on the CPU whatever device is given: no array of data is involved. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.",
       "signature": ["cell_type", "degree", "*", "device"],
       "entry": {"operation": 7},
       "arrays": [],

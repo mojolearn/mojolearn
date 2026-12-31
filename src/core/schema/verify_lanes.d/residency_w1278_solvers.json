@@ -21,5 +21,20 @@
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$k"}], "expect": [{"name": "array", "values": [0.5, 4.0], "atol": 1e-5}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$read"}], "expect": [{"name": "array", "values": [1.0, 0.0, 0.0, 6.0, -4.0, -4.0, 4.0], "atol": 0}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$p"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$p"}], "digest": true}]},
+
+  {"lane": "identity.w1278.fem-generated-mesh", "profile": "identity",
+   "note": "The mesh generators answer where a session on a device reads next: fem.create_interval of two cells, fem.create_rectangle of one box and fem.create_box of one hexahedron, their corners numbers of the call; then fem.assemble_vector of a source, one number a cell, over the interval's points and cells as the generator left them. Nothing crosses at any of the four calls. The vector is read back. The tamper moves the source.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"fem.create_interval\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"fem.create_rectangle\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"fem.create_box\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"fem.assemble_vector\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By hand: the intervals [0, 1/2] and [1/2, 1] with the sources 2 and 6 give half of 2 (1/2) = 1 to each end of the first, 1/2 each, and half of 6 (1/2) = 3 to each end of the second, 3/2 each: (1/2, 2, 3/2). A session on a device tells a generator that it keeps the answers (fem/fem_entry.mojo `_create`; the schema's device_answers), so the mesh is device words and the assembly reads them there. Fault arm w1278-mesh-comes-home-gpu on a GPU library: the generators answer in host memory and the points and cells go up again, uploads 2 for 0 at fem.create_interval.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 6.0]}], "as": "$f"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fem.create_interval"}, {"key": "arguments", "kind": "str", "text": "{\"nx\": 2}"}], "also": {"$p": "field:outputs#0", "$c": "field:outputs#1"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fem.create_rectangle"}, {"key": "arguments", "kind": "str", "text": "{\"points\": {\"@array\": [[0.0, 0.0], [1.0, 1.0]]}, \"n\": {\"@array\": [1, 1]}}"}], "also": {"$p2": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fem.create_box"}, {"key": "arguments", "kind": "str", "text": "{\"points\": {\"@array\": [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]}, \"n\": {\"@array\": [1, 1, 1]}, \"cell_type\": \"hexahedron\"}"}], "also": {"$p3": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fem.assemble_vector"}, {"key": "arguments", "kind": "str", "text": "{\"form\": \"source\", \"points\": {\"@input\": 0}, \"cells\": {\"@input\": 1}, \"coefficient\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$p"}, {"key": "inputs", "ref": "$c"}, {"key": "inputs", "ref": "$f"}], "also": {"$b": "field:outputs#0"}},
+             {"method": "scale", "values": [{"key": "input", "ref": "$b"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$read"},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$read"}], "expect": [{"name": "array", "values": [0.5, 2.0, 1.5], "atol": 1e-6}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$f"}], "digest": true}]}
  ]}

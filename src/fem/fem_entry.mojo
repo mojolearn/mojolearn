@@ -12,7 +12,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
   ints (FEM_FN_INTS): of array k its dtype word at 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on (A: its rows and
     columns at 142 and 143); 150 cell_type (its code + 1; 0: None), 151 degree, 152 block_size, 153 quadrature_degree is
     given, 154 form, 155 tag is given, 156 tag, 157 coefficient_on (0: None, 1 cells, 2 vertices), 158 the program's
-    handle (0: none), 159 nx, 160 diagonal, 161 component is given, 162 component, 163 quadrature_degree
+    handle (0: none), 159 nx, 160 diagonal, 161 component is given, 162 component, 163 quadrature_degree, 164 the caller keeps
+    the answers on the device (the schema's "device_answers": the mesh generators, which are lent no array)
   floats: none read
 THE RESULT: a RESULT this entry mints. An array answered where the call was lent one on the device stays there.
 
@@ -61,7 +62,7 @@ comptime FEM_FN_ABI = "mojolearn.fem.functions.v1"
 comptime FEM_FN_OPERATION_COUNT = 14
 comptime FEM_FN_OPERATIONS = "0 create_interval -;1 create_rectangle -;2 create_box -;3 create_mesh -;4 refine -;5 function_space -;6 locate_dofs -;7 quadrature -;8 tabulate -;9 assemble_matrix -;10 assemble_vector -;11 assemble_operator -;12 assemble_vjp -;13 dirichlet_bc -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime FEM_FN_ADDRESSES = 15
-comptime FEM_FN_INTS = 164
+comptime FEM_FN_INTS = 165
 comptime FEM_FN_FLOATS = 1
 
 comptime FEM_CREATE_INTERVAL = 0
@@ -108,6 +109,7 @@ comptime _Q_DIAGONAL = 160
 comptime _Q_COMPONENT_GIVEN = 161
 comptime _Q_COMPONENT = 162
 comptime _Q_RULE = 163
+comptime _Q_ANSWERS = 164
 
 #: the forms (the schema's codes)
 comptime _F_MASS = 0
@@ -307,6 +309,9 @@ def _create(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     fem_sized(who, boxes * per * nv * 4)
     var el = fem_element(kind, 1)
     var r = FemRun(el, el, 1, 1)
+    # a session on a device keeps the mesh where it is made (core/function_call.mojo FUNCTION_KEEPS_THERE writes the int;
+    # a CPU library and a standalone caller never do): the corners and the counts are numbers of the call, read above
+    r.lent = q[unsafe_offset=_Q_ANSWERS] != 0
     var table = List[Int32](capacity=len(cut))
     for k in range(len(cut)):  # small-loop(the cells of one box)
         table.append(Int32(cut[k]))

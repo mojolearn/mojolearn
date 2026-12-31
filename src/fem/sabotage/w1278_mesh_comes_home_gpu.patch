@@ -1,0 +1,12 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -311,7 +311,7 @@
+     var r = FemRun(el, el, 1, 1)
+     # a session on a device keeps the mesh where it is made (core/function_call.mojo FUNCTION_KEEPS_THERE writes the int;
+     # a CPU library and a standalone caller never do): the corners and the counts are numbers of the call, read above
+-    r.lent = q[unsafe_offset=_Q_ANSWERS] != 0
++    r.lent = False  # SABOTAGE (w1278-mesh-comes-home-gpu)
+     var table = List[Int32](capacity=len(cut))
+     for k in range(len(cut)):  # small-loop(the cells of one box)
+         table.append(Int32(cut[k]))
