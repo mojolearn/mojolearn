@@ -18,13 +18,16 @@ Psi_j(x_i) = prod_d psi_(i(j)_d)(x_i,d); phi_j = s_j Psi_j. Coefficients are (P,
 
 CARE: a kernel is a step and a kind fixed at compile time; its loops are over the polynomials, the variables, the outputs, or
 one run of the points. No state, no allocation, no launch."""
+from std.memory import bitcast
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.cell_call import CellBody
 from core.d64_math import dcospi
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, deq, dfrom_int, dge, dgt, dle, dlt, dmul, dneg, dsqrt, dsub,
+    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt,
+    dmul, dneg, dsqrt, dsub,
 )
 from core.device_sort64 import sortable64
+from core.resample_index_map import permutation_merge_place
 from core.words_up import TailsP
 
 comptime PL_D = 0
@@ -58,8 +61,9 @@ comptime PC_SQUARE = 12  # plan; a gamma, b t -> q (M, K)
 comptime PC_CUBE = 13  # plan; a gamma, b t, c q -> u (P, K)
 comptime PC_STAT = 14  # plan; KIND a statistic below; a gamma, b q -> the statistic
 comptime PC_STAT_BACK = 15  # plan; KIND a statistic; a gamma, b and d1 (read) as the statistic says, c its gradient -> (P, K)
-comptime PC_NUMBER = 16  # n -> d0 the place in its line, a whole number
-comptime PC_MERGE = 17  # n, the width of the sorted runs; a the order, b the values (K, n) -> the order of runs twice as wide
+# AN ORDER of the values of each output is a line of n places, int32, two a word; a pass of its merge is core/resample_index_map.mojo's
+comptime PC_NUMBER = 16  # n -> d0 the place in its line
+comptime PC_MERGE = 17  # n, the width of the sorted runs; a the order, b the keys (K, n) of PC_KEYS -> the order of runs twice as wide
 comptime PC_PICK = 18  # n, Q, then low places, high places and shares (Q each); a the order, b the values -> (Q, K)
 comptime PC_PICK_BACK = 19  # as PC_PICK, behind them the plan; a the table, b the order, c the gradient (Q, K) -> (P, K)
 comptime PC_WIDE = 20  # a float32 -> float64
@@ -69,6 +73,18 @@ comptime PC_ADD = 23  # a + b
 comptime PC_LOWER = 24  # D, n, L (D, D); a z (D, n) -> L z. KIND 1: L^T z
 comptime PC_LOWER_SOLVE = 25  # the same: a unit a point; KIND 0: y with L y = a; 1: L^T y = a
 comptime PC_RATIO = 26  # a times b over c
+comptime PC_KEYS = 27  # a the values -> whole numbers in their order
+# THE GRADIENT OF GAUSS' RULE. n, a_k (n), b_k (n); V (n, n) holds the unit eigenvectors v_ik = sqrt(w_i) psi_k(x_i) of the recurrence's
+# matrix T. dx_i = v_i' dT v_i, and dw_i = 2 v_i0 sum_(m != i) v_m0 (v_m' dT v_i) / (x_i - x_m)
+comptime PC_SPIN = 28  # a the nodes -> V
+comptime PC_SPIN_TURN = 29  # a V, b the nodes, c the gradients in the nodes, then in the weights -> H = G V: d(loss) = sum G_mi v_m' dT v_i
+comptime PC_SPIN_PULL = 30  # a V, b H -> the gradients in the a_k (n), then in the b_k (n)
+# D, N, the runs of a sum, then sizes, strides and offsets (D each); a the gradient in the grid's nodes (D, N), b the variables' weights ->
+# the gradient in each of the variables' nodes (all of them, runs). KIND 1: a the gradient in the grid's weights (N,), in the variables' weights
+comptime PC_GRID_BACK = 31
+# THE RULE OF LEJA. m nodes x_j; a points, b the logarithm of the density there -> log(sqrt(density) prod |point - x_j|). KIND 1: m, Q, the
+# nodes; a Gauss' Q nodes, b their weights -> the mean of each node's Lagrange polynomial (m,)
+comptime PC_LEJA = 32
 
 # the statistics: what each needs beside gamma (`PC_STAT` b; `PC_STAT_BACK` b, d1)
 comptime ST_E = 0
@@ -88,6 +104,8 @@ comptime ST_COUNT = 10
 comptime _THREE = UInt64(0x4008000000000000)
 comptime _FOUR = UInt64(0x4010000000000000)
 comptime _LEAST = UInt64(0x01A56E1FC2F8F359)  # 1e-300
+comptime _MOST = bitcast[DType.uint64](Float64(1.0e300))
+comptime _SEED = UInt64(0x20B0000000000000)  # 2^-500: a chain of polynomials begun there has the range of twice as many digits
 
 
 @always_inline
@@ -230,6 +248,9 @@ def _node(i: Int, p: TailsP, d0: TailsP, d1: TailsP):
         here = fresh
         root = next
         total = dadd(total, dmul(here, here))
+        if not dlt(total, _MOST):  # (a weight below 1e-300 is 0: past it the chain leaves float64's range)
+            total = D64_INF
+            break
     d0[unsafe_offset=i] = dcanon(x)
     d1[unsafe_offset=i] = dcanon(ddiv(D64_ONE, total))
 
@@ -432,37 +453,140 @@ def _statistic_back[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: Tails
 
 
 @always_inline
-def _before(b: TailsP, one: Int, two: Int) -> Bool:
-    """Whether value number `one` of a line stands before number `two`: by the value, then by the number."""
-    var x = sortable64(b[unsafe_offset=one])
-    var y = sortable64(b[unsafe_offset=two])
-    return x < y or (x == y and one < two)
+def _placed(order: TailsP, k: Int) -> Int:
+    """Entry k of an order."""
+    return Int(order.unsafe_bitcast[Int32]()[unsafe_offset=k])
 
 
 @always_inline
 def _merge(u: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
-    """Entry u of the order of sorted runs, put at its place in the run twice as wide: its place in its own run and the count of the
-    other run's entries before it."""
+    """Entry u of one pass: the sorted runs of a line joined two by two, equal values by their number."""
     var n = _whole(p, 0)
-    var width = _whole(p, 1)
-    var line = u // n
-    var i = u - line * n
-    var order = a.unsafe_offset(line * n)
-    var values = b.unsafe_offset(line * n)
-    var run = i // width
-    var pair = (run // 2) * 2 * width
-    var first = (run ^ 1) * width  # the other run
-    var last = min(first + width, n)
-    var own = _whole(order, i)
-    var lo = min(first, n)
-    var hi = max(lo, last)
-    while lo < hi:  # small-loop(the halvings of a run)
-        var middle = (lo + hi) // 2
-        if _before(values, _whole(order, middle), own):
-            lo = middle + 1
+    var first = u // n * n
+    permutation_merge_place(d0.unsafe_bitcast[Int32]().unsafe_offset(first), a.unsafe_bitcast[Int32]().unsafe_offset(first),
+                            b.unsafe_offset(first), n, _whole(p, 1), u - first)
+
+
+@always_inline
+def _spin(i: Int, p: TailsP, a: TailsP, d0: TailsP):
+    """Row i of V: the orthonormal polynomials at node i, by their length."""
+    var n = _whole(p, 0)
+    var one = p.unsafe_offset(1)
+    var two = p.unsafe_offset(1 + n)
+    var x = a[unsafe_offset=i]
+    var to = d0.unsafe_offset(i * n)
+    var below = D64_ZERO
+    var here = _SEED
+    var root = D64_ZERO
+    var total = dmul(here, here)
+    to[unsafe_offset=0] = here
+    for k in range(n - 1):  # small-loop(the degrees below n: a chain)
+        var next = dsqrt(two[unsafe_offset=k + 1])
+        var fresh = ddiv(dsub(dmul(dsub(x, one[unsafe_offset=k]), here), dmul(root, below)), next)
+        below = here
+        here = fresh
+        root = next
+        total = dadd(total, dmul(here, here))
+        to[unsafe_offset=k + 1] = here
+    var length = dsqrt(total)
+    for k in range(n):  # small-loop(the same degrees)
+        to[unsafe_offset=k] = ddiv(to[unsafe_offset=k], length)
+
+
+@always_inline
+def _spin_turn(u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
+    """H_mk = sum over the nodes i of G_mi v_ik."""
+    var n = _whole(p, 0)
+    var m = u // n
+    var k = u - m * n
+    var total = D64_ZERO
+    for i in range(n):  # small-loop(the nodes of one rule)
+        var pull = c[unsafe_offset=i]
+        if i != m:
+            var both = dmul(D64_TWO, dmul(a[unsafe_offset=i * n], a[unsafe_offset=m * n]))
+            pull = ddiv(dmul(c[unsafe_offset=n + i], both), dsub(b[unsafe_offset=i], b[unsafe_offset=m]))
+        total = dadd(total, dmul(pull, a[unsafe_offset=i * n + k]))
+    d0[unsafe_offset=u] = total
+
+
+@always_inline
+def _spin_pull(u: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
+    """The gradient in a_u, or in b_(u - n): the entry beside the diagonal is its root, and stands twice in T."""
+    var n = _whole(p, 0)
+    var k = u if u < n else u - n
+    var total = D64_ZERO
+    if u == n:  # (b_0 is the law's mass)
+        d0[unsafe_offset=u] = D64_ZERO
+        return
+    for m in range(n):  # small-loop(the nodes of one rule)
+        var at = m * n + k
+        if u < n:
+            total = dadd(total, dmul(a[unsafe_offset=at], b[unsafe_offset=at]))
         else:
-            hi = middle
-    d0[unsafe_offset=line * n + pair + (i - run * width) + (lo - min(first, n))] = UInt64(own)
+            var one = dmul(a[unsafe_offset=at - 1], b[unsafe_offset=at])
+            total = dadd(total, dadd(one, dmul(a[unsafe_offset=at], b[unsafe_offset=at - 1])))
+    if u >= n:
+        total = ddiv(total, dmul(D64_TWO, dsqrt(p[unsafe_offset=1 + n + k])))
+    d0[unsafe_offset=u] = total
+
+
+@always_inline
+def _grid_back[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
+    """One run of the sum over the grid's points that hold one node of one variable."""
+    var variables = _whole(p, 0)
+    var points = _whole(p, 1)
+    var runs = _whole(p, 2)
+    var sizes = p.unsafe_offset(3)
+    var strides = p.unsafe_offset(3 + variables)
+    var offsets = p.unsafe_offset(3 + 2 * variables)
+    var node = u // runs
+    var d = 0
+    while d + 1 < variables and _whole(offsets, d + 1) <= node:  # small-loop(the variables)
+        d += 1
+    var t = node - _whole(offsets, d)
+    var size = _whole(sizes, d)
+    var stride = _whole(strides, d)
+    var first = (u - node * runs) * PC_RUN
+    var total = D64_ZERO
+    for q in range(first, min(first + PC_RUN, points // size)):  # small-loop(one run of the points)
+        var block = q // stride
+        var point = (block * size + t) * stride + (q - block * stride)
+        var each: D64
+        comptime if KIND == 0:
+            each = a[unsafe_offset=d * points + point]
+        else:
+            each = a[unsafe_offset=point]
+            for e in range(variables):  # small-loop(the variables)
+                if e != d:
+                    var s = (point // _whole(strides, e)) % _whole(sizes, e)
+                    each = dmul(each, b[unsafe_offset=_whole(offsets, e) + s])
+        total = dadd(total, each)
+    d0[unsafe_offset=u] = total
+
+
+@always_inline
+def _leja[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
+    var m = _whole(p, 0)
+    comptime if KIND == 0:
+        var x = a[unsafe_offset=u]
+        var total = dmul(D64_HALF, b[unsafe_offset=u])
+        for j in range(m):  # small-loop(the nodes of one rule)
+            var gap = dabs(dsub(x, p[unsafe_offset=1 + j]))
+            total = D64_NEG_INF if deq(gap, D64_ZERO) else dadd(total, dlog(gap))
+            if deq(gap, D64_ZERO):
+                break
+        d0[unsafe_offset=u] = dcanon(total)
+    else:
+        var nodes = p.unsafe_offset(2)
+        var total = D64_ZERO
+        for q in range(_whole(p, 1)):  # small-loop(Gauss' nodes)
+            var each = b[unsafe_offset=q]
+            for j in range(m):  # small-loop(the nodes of one rule)
+                if j != u:
+                    var over = dsub(nodes[unsafe_offset=u], nodes[unsafe_offset=j])
+                    each = dmul(each, ddiv(dsub(a[unsafe_offset=q], nodes[unsafe_offset=j]), over))
+            total = dadd(total, each)
+        d0[unsafe_offset=u] = dcanon(total)
 
 
 @always_inline
@@ -656,7 +780,7 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
         var scale = _scales(p)[unsafe_offset=u // _whole(p, PL_K)]
         d0[unsafe_offset=u] = dcanon(dmul(_statistic_back[KIND](u, p, a, b, c, d1), scale))
     elif CELL == PC_NUMBER:
-        d0[unsafe_offset=u] = UInt64(u % _whole(p, 0))
+        d0.unsafe_bitcast[Int32]()[unsafe_offset=u] = Int32(u % _whole(p, 0))
     elif CELL == PC_MERGE:
         _merge(u, p, a, b, d0)
     elif CELL == PC_PICK:
@@ -665,8 +789,8 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
         var outputs = _whole(p, 2)
         var q = u // outputs
         var k = u - q * outputs
-        var low = b[unsafe_offset=k * n + _whole(a, k * n + _whole(p, 3 + q))]
-        var high = b[unsafe_offset=k * n + _whole(a, k * n + _whole(p, 3 + asked + q))]
+        var low = b[unsafe_offset=k * n + _placed(a, k * n + _whole(p, 3 + q))]
+        var high = b[unsafe_offset=k * n + _placed(a, k * n + _whole(p, 3 + asked + q))]
         var share = p[unsafe_offset=3 + 2 * asked + q]
         d0[unsafe_offset=u] = low if deq(share, D64_ZERO) else dcanon(dadd(low, dmul(share, dsub(high, low))))
     elif CELL == PC_PICK_BACK:
@@ -680,8 +804,8 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
         var total = D64_ZERO
         for q in range(asked):  # small-loop(the percentiles)
             var share = p[unsafe_offset=3 + 2 * asked + q]
-            var low = _psi(plan, a, stride, j, _whole(b, k * n + _whole(p, 3 + q)))
-            var high = _psi(plan, a, stride, j, _whole(b, k * n + _whole(p, 3 + asked + q)))
+            var low = _psi(plan, a, stride, j, _placed(b, k * n + _whole(p, 3 + q)))
+            var high = _psi(plan, a, stride, j, _placed(b, k * n + _whole(p, 3 + asked + q)))
             var each = dadd(dmul(dsub(D64_ONE, share), low), dmul(share, high))
             total = dadd(total, dmul(c[unsafe_offset=q * outputs + k], each))
         d0[unsafe_offset=u] = dcanon(dmul(total, _scales(plan)[unsafe_offset=j]))
@@ -704,6 +828,18 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
         d0[unsafe_offset=u] = _lower[KIND](u, p, a)
     elif CELL == PC_LOWER_SOLVE:
         _lower_solve[KIND](u, p, a, d0)
+    elif CELL == PC_KEYS:
+        d0[unsafe_offset=u] = sortable64(a[unsafe_offset=u])
+    elif CELL == PC_SPIN:
+        _spin(u, p, a, d0)
+    elif CELL == PC_SPIN_TURN:
+        _spin_turn(u, p, a, b, c, d0)
+    elif CELL == PC_SPIN_PULL:
+        _spin_pull(u, p, a, b, d0)
+    elif CELL == PC_GRID_BACK:
+        _grid_back[KIND](u, p, a, b, d0)
+    elif CELL == PC_LEJA:
+        _leja[KIND](u, p, a, b, d0)
     else:
         comptime assert CELL == PC_RATIO, "pce/cells.mojo: unknown step"
         d0[unsafe_offset=u] = dcanon(ddiv(dmul(a[unsafe_offset=u], b[unsafe_offset=u]), c[unsafe_offset=u]))
