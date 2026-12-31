@@ -1,5 +1,5 @@
 function varargout = sph_harm_y_all(varargin)
-%SPH_HARM_Y_ALL  The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y.
+%SPH_HARM_Y_ALL  The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y. n and m are single numbers, read on the host; the angles are read where they lie.
 %   [result, gradient, hessian] = mojolearn.special.sph_harm_y_all(n, m, theta, phi, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The degree, whole numbers not below 0 (of an _all function the highest, one number).

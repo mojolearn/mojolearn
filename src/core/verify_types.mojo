@@ -579,7 +579,7 @@ struct VerifyLane(Copyable, Movable):
     # fit"): the lane's outputs judged in the SAME fit that gives its digest (core/verify_run.mojo `_answer_check`: it
     # reads the fields the digest reads, so no second call and no download beside the digest's), against the
     # expectations its conformance case states: a function lane's case `expect` list (written by
-    # tools/ops/gen_verify_table.py `expectation_lines` from capi/tests/conformance.cases, the one source the C runner
+    # tools/ops/gen_verify_table.py `expectation_lines` from capi/tests/conformance.d, the one source the C runner
     # capi/tests/function_smoke.c replays too) and the old verify commands' analytic oracles (a one-weight SGD step lands
     # on 1/2; name "", VERIFY_EXPECT_LEADING). Entry e: its output `expect_names[e]` ("" the digested call's first
     # numeric field), its VERIFY_EXPECT_* bits `expect_forms[e]`, its `expect_counts[e]` values (the next ones of

@@ -165,28 +165,28 @@
     },
     {
       "name": "pro_cv_seq",
-      "doc": "The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].",
+      "doc": "The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). m, n and c are single numbers, read on the host: they say how long the answer is. Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].",
       "signature": ["m", "n", "c", "*", "device"], "entry": {"operation": 209}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "m", "doc": "The order, one whole number."}, {"like": "n1", "name": "n", "doc": "The last degree, one whole number."}, {"like": "n2", "name": "c", "doc": "The spheroidal parameter, one number."}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The characteristic values, (n - m + 1,)."}]
     },
     {
       "name": "obl_cv_seq",
-      "doc": "The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq.",
+      "doc": "The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq: m, n and c are single numbers, read on the host.",
       "signature": ["m", "n", "c", "*", "device"], "entry": {"operation": 210}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "m", "doc": "The order, one whole number."}, {"like": "n1", "name": "n", "doc": "The last degree, one whole number."}, {"like": "n2", "name": "c", "doc": "The spheroidal parameter, one number."}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The characteristic values, (n - m + 1,)."}]
     },
     {
       "name": "mathieu_even_coef",
-      "doc": "The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.",
+      "doc": "The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). m and q are single numbers, read on the host: they say how long the answer is. Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.",
       "signature": ["m", "q", "*", "device"], "entry": {"operation": 211}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "m", "doc": "The order, one whole number not below 0."}, {"like": "n1", "name": "q", "doc": "The parameter, one number not below 0."}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The coefficients."}]
     },
     {
       "name": "mathieu_odd_coef",
-      "doc": "The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.",
+      "doc": "The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1; m and q are read on the host.",
       "signature": ["m", "q", "*", "device"], "entry": {"operation": 212}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "m", "doc": "The order, one whole number above 0."}, {"like": "n1", "name": "q", "doc": "The parameter, one number not below 0."}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The coefficients."}]
@@ -221,47 +221,47 @@
       ]
     },
     {
-      "name": "ber_zeros", "doc": "The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).",
+      "name": "ber_zeros", "doc": "The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 216}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "bei_zeros", "doc": "The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).",
+      "name": "bei_zeros", "doc": "The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 217}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "ker_zeros", "doc": "The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).",
+      "name": "ker_zeros", "doc": "The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 218}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "kei_zeros", "doc": "The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).",
+      "name": "kei_zeros", "doc": "The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 219}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "berp_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros).",
+      "name": "berp_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 220}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "beip_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros).",
+      "name": "beip_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 221}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "kerp_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros).",
+      "name": "kerp_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 222}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "keip_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros).",
+      "name": "keip_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 223}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "kelvin_zeros", "doc": "The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).",
+      "name": "kelvin_zeros", "doc": "The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros). nt, which says how long the answers are, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 224}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [
         {"name": "ber", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of ber, (nt,)."},
@@ -275,22 +275,22 @@
       ]
     },
     {
-      "name": "erf_zeros", "doc": "The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].",
+      "name": "erf_zeros", "doc": "The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). nt, which says how long the answer is, is read on the host. Example: erf_zeros(1) is [1.45061616+1.880943j].",
       "signature": ["nt", "*", "device"], "entry": {"operation": 225}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "fresnelc_zeros", "doc": "The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros).",
+      "name": "fresnelc_zeros", "doc": "The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 226}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "fresnels_zeros", "doc": "The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros).",
+      "name": "fresnels_zeros", "doc": "The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros). nt, which says how long the answer is, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 227}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
-      "name": "fresnel_zeros", "doc": "The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros).",
+      "name": "fresnel_zeros", "doc": "The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros). nt, which says how long the answers are, is read on the host.",
       "signature": ["nt", "*", "device"], "entry": {"operation": 228}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
       "outputs": [
         {"name": "zeros_sine", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros of S, (nt,)."},
@@ -299,7 +299,7 @@
     },
     {
       "name": "roots_chebyc",
-      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).",
+      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). n is one number, read on the host. Example: roots_chebyc(1) is ([0], [2 pi]).",
       "signature": ["n", "mu", "*", "device"], "entry": {"operation": 229}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
@@ -309,7 +309,7 @@
     },
     {
       "name": "roots_chebys",
-      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).",
+      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). n is one number, read on the host. Example: roots_chebys(1) is ([0], [pi]).",
       "signature": ["n", "mu", "*", "device"], "entry": {"operation": 230}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
@@ -319,7 +319,7 @@
     },
     {
       "name": "roots_sh_legendre",
-      "doc": "The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]).",
+      "doc": "The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). n is one number, read on the host. Example: roots_sh_legendre(1) is ([0.5], [1]).",
       "signature": ["n", "mu", "*", "device"], "entry": {"operation": 231}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
@@ -329,7 +329,7 @@
     },
     {
       "name": "roots_sh_chebyt",
-      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).",
+      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). n is one number, read on the host. Example: roots_sh_chebyt(1) is ([0.5], [pi]).",
       "signature": ["n", "mu", "*", "device"], "entry": {"operation": 232}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
@@ -339,7 +339,7 @@
     },
     {
       "name": "roots_sh_chebyu",
-      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).",
+      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). n is one number, read on the host. Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).",
       "signature": ["n", "mu", "*", "device"], "entry": {"operation": 233}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
@@ -349,7 +349,7 @@
     },
     {
       "name": "roots_sh_jacobi",
-      "doc": "The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).",
+      "doc": "The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. n, p1 and q1 are single numbers, read on the host. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).",
       "signature": ["n", "p1", "q1", "mu", "*", "device"], "entry": {"operation": 234}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}, {"like": "n1", "name": "p1", "doc": "The first parameter, one number."}, {"like": "n2", "name": "q1", "doc": "The second parameter, one number."}],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
@@ -377,7 +377,7 @@
     },
     {
       "name": "lmbda",
-      "doc": "The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].",
+      "doc": "The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. v and x are single numbers, read on the host: v says how long the answers are. Example: lmbda(0.5, 1.0)[0] is [sin(1)].",
       "signature": ["v", "x", "*", "device"], "entry": {"operation": 238}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "v", "doc": "The last order, one real number from 0 to 1000000."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
       "outputs": [
@@ -387,7 +387,7 @@
     },
     {
       "name": "riccati_jn",
-      "doc": "The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).",
+      "doc": "The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). n and x are single numbers, read on the host: n says how long the answers are. Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).",
       "signature": ["n", "x", "*", "device"], "entry": {"operation": 239}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "n", "doc": "The last order, one whole number not below 0."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
       "outputs": [
@@ -397,7 +397,7 @@
     },
     {
       "name": "riccati_yn",
-      "doc": "The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).",
+      "doc": "The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). n and x are single numbers, read on the host: n says how long the answers are. Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).",
       "signature": ["n", "x", "*", "device"], "entry": {"operation": 240}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "n", "doc": "The last order, one whole number not below 0."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
       "outputs": [
@@ -407,7 +407,7 @@
     },
     {
       "name": "pbdv_seq",
-      "doc": "The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).",
+      "doc": "The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. v and x are single numbers, read on the host: v says how long the answers are. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).",
       "signature": ["v", "x", "*", "device"], "entry": {"operation": 241}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "v", "doc": "The last order, one real number."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
       "outputs": [
@@ -417,7 +417,7 @@
     },
     {
       "name": "pbvv_seq",
-      "doc": "The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.",
+      "doc": "The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq: v and x are read on the host.",
       "signature": ["v", "x", "*", "device"], "entry": {"operation": 242}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "v", "doc": "The last order, one real number."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
       "outputs": [
@@ -427,7 +427,7 @@
     },
     {
       "name": "pbdn_seq",
-      "doc": "The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).",
+      "doc": "The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. n and z are single numbers, read on the host: n says how long the answers are. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).",
       "signature": ["n", "z", "*", "device"], "entry": {"operation": 274}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "n", "doc": "The last order, one whole number."}, {"like": "n1", "name": "z", "dtypes": ["F32", "F64", "C64", "C128"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real number; got dtype {dtype_name}", "doc": "The argument, one real or complex number."}],
       "outputs": [
@@ -437,7 +437,7 @@
     },
     {
       "name": "lqmn",
-      "doc": "The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).",
+      "doc": "The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. m and n, which say how many rows the answers have, are read on the host; z is read where it lies. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).",
       "signature": ["m", "n", "z", "*", "device"], "entry": {"operation": 275}, "params": ["device"],
       "arrays": [{"like": "n0", "name": "m", "doc": "The highest order, one whole number not below 0."}, {"like": "n1", "name": "n", "doc": "The highest degree, one whole number not below 0."}, {"like": "s2", "name": "z", "dtypes": ["F32", "F64", "C64", "C128"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}],
       "outputs": [

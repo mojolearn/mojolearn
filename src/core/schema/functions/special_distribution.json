@@ -161,7 +161,7 @@
     },
     {
       "name": "bernoulli",
-      "doc": "The Bernoulli numbers B_0 to B_n, float64, with B_1 = -1/2 (scipy.special.bernoulli). About 1e-15 relative, growing slowly with n; infinite where they pass float64's range, near B_260. Example: bernoulli(4) is [1.0, -0.5, 0.16666666666666666, 0.0, -0.03333333333333333].",
+      "doc": "The Bernoulli numbers B_0 to B_n, float64, with B_1 = -1/2 (scipy.special.bernoulli). About 1e-15 relative, growing slowly with n; infinite where they pass float64's range, near B_260. n is one number, read on the host. Example: bernoulli(4) is [1.0, -0.5, 0.16666666666666666, 0.0, -0.03333333333333333].",
       "signature": ["n", "*", "device"], "entry": {"operation": 150}, "host_read": ["n"],
       "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The last number's index, one whole number not below 0."}],
       "params": ["device"],
@@ -170,7 +170,7 @@
     },
     {
       "name": "euler",
-      "doc": "The Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. Example: euler(4) is [1.0, 0.0, -1.0, 0.0, 5.0].",
+      "doc": "The Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. n is one number, read on the host. Example: euler(4) is [1.0, 0.0, -1.0, 0.0, 5.0].",
       "signature": ["n", "*", "device"], "entry": {"operation": 151}, "host_read": ["n"],
       "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The last number's index, one whole number not below 0."}],
       "params": ["device"],

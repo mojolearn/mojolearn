@@ -1,5 +1,5 @@
 function varargout = jn_zeros(varargin)
-%JN_ZEROS  The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].
+%JN_ZEROS  The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. n and nt are single numbers, read on the host. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].
 %   [result] = mojolearn.special.jn_zeros(n, nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The order, one whole number.

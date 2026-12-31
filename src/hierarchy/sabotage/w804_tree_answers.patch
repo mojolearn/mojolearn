@@ -67,12 +67,12 @@ diff --git a/hierarchy/dendro_steps.mojo b/hierarchy/dendro_steps.mojo
 diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
 --- a/hierarchy/tree_fn_entry.mojo
 +++ b/hierarchy/tree_fn_entry.mojo
-@@ -146,7 +146,7 @@
-             raise Error("ValueError: mojolearn fclusterdata: R has " + String(q[unsafe_offset=2]) + " rows for the " + String(m)
+@@ -138,7 +138,7 @@
                          + " merges of X's " + String(n) + " observations")
      var none = GivenWords(0, 0, False)
--    var labels = fcluster_run(ops, tree, t, q[unsafe_offset=16], q[unsafe_offset=15], _numbers_of(a, q, 1), none)
-+    var labels = fcluster_run(ops, tree, 0.0, q[unsafe_offset=16], q[unsafe_offset=15], _numbers_of(a, q, 1), none)
+     var r = _numbers_of(ops, a, q, 1, 4 * m)
+-    var labels = fcluster_run(ops, tree, t, q[unsafe_offset=16], q[unsafe_offset=15], r, none)
++    var labels = fcluster_run(ops, tree, 0.0, q[unsafe_offset=16], q[unsafe_offset=15], r, none)
      var answers = ClusterAnswers(x.there or _there(q, 1))
      answers.ints(ops, String("T"), labels, n, fields)
      answers.done(ops, fields)

@@ -9,7 +9,7 @@ of a solver's points relies on it: a point's answer among many must be the bits 
 RUN needs to show that for EVERY function that declares elementwise (a file's "declares" and a template's rows, read
 through tools/ops/function_schema_file.py `expand` as the generator reads them: the stats laws too):
 
-  THE POINTS a AND b OF A FUNCTION come from its own DEFAULT-SETTINGS CASE (src/capi/tests/conformance.cases, the M
+  THE POINTS a AND b OF A FUNCTION come from its own DEFAULT-SETTINGS CASE (src/capi/tests/conformance.d, the M
   record of lane "defaults": one a public function): each array of real numbers of that call is an input of the
   program, its first finite number the point a and its second the point b (an array of one number: the same number
   at both); an array of whole numbers or truths is a constant of the call ({"@array": its first element}); the call's

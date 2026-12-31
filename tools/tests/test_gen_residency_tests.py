@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import gen_catalog as C  # noqa: E402
 import gen_residency_tests as R  # noqa: E402
+import residency_recipes as P  # noqa: E402
 
 
 def array(key, dtype, shape, data):
@@ -49,7 +50,7 @@ def test_what_the_catalog_reads_of_a_generated_test():
     tests = json.loads((ROOT / R.LANES / "residency_gen_image.json").read_text())["lanes"]
     counted = {(path, up, down) for x in tests for path, up, down in C.lane_transfers(x)}
     names = {"image.resample_to_spacing", "image.rescale", "image.resize"}
-    assert counted == {(n, 0, 0) for n in names} and {p for x in tests for p in C.lane_backwards(x)} == names
+    assert counted == {(n, 0, 0) for n in names | {C.WHOLE}} and {p for x in tests for p in C.lane_backwards(x)} == names
 
 
 def test_an_array_becomes_a_tensor_in_a_dtype_that_is_read_there():
@@ -105,6 +106,30 @@ def test_a_functions_case():
     assert said.value.what == "no case"
 
 
+def test_a_list_of_shards_is_a_list_of_lists():
+    """(parallel_training.ordered_sum_gradients and sparse.bmat: the count of each shard's arrays is no argument a caller writes)"""
+    f = {"path": "m.f", "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "signature": [{"name": "parts"}],
+         "arrays": [{"name": "parts", "list": True, "python_shards": {"counts": "n"}}],
+         "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]"}]}
+    row = {"arrays": [{"name": "parts", "dtypes": ["F32"], "device_read": ["F32"]}]}
+
+    def made(values):
+        case = {"op": "function", "name": "m.f", "values": values, "refusal": [],
+                "arrays": [array("parts", "F32", [1], [float(k)]) for k in range(3)]}
+        return R.function_call(SimpleNamespace(functions={"m.f": f}, schema={"m.f": row}, served=lambda path, names: {"parts"}, records={
+            "m.f": {"refusal": [], "files": [], "column": "any", "calls": [case]}}), "m.f")
+    one, two = {"@input": 0}, {"@input": 1}
+    assert made([]).arguments == {"parts": [[one], [two], [{"@input": 2}]]} and made([]).leaves == [0, 1, 2]
+    counts = {"key": "n", "kind": "integers", "integers": [2, 1]}
+    assert made([counts]).arguments == {"parts": [[one, two], [{"@input": 2}]]}
+    with pytest.raises(R.Untested, match="its shards"):
+        made([dict(counts, integers=[2, 2])])
+    # the committed tests of the two functions are in that form
+    for domain in ("parallel_training", "sparse"):
+        text = (ROOT / R.LANES / ("residency_gen_%s.json" % domain)).read_text(encoding="utf-8")
+        assert "block_counts" not in text and '\\"parts\\": {' not in text and ("[[{" in text)
+
+
 def test_an_estimators_test_has_a_row_a_node():
     x = R.tensor_of(array("X", "F32", [2, 1], [0.0, 1.0]), ["F32"])
     y = R.tensor_of(array("y", "I32", [2], [0, 1]), ["F32", "I32"])
@@ -120,6 +145,164 @@ def test_an_estimators_test_has_a_row_a_node():
     back = R.fitted_lane("m.Model", fitted, "residency-m", back=True)
     assert back["construct"] == {"record": True} and C.lane_backwards(back) == ["Model.predict"]
     assert len(json.loads(back["expect"][0]["contains"] + "]")) == 3
+
+
+# ---- the calls that need something made first
+
+def method(name, op="PREDICT", arrays=(), form=None, outputs=(), dtype=None):
+    return {"name": name, "op": op, "arrays": [dict({"name": n, "variadic": False, "held": False, "optional": False, "dtypes": ["F32"]}, **more)
+                                               for n, more in arrays], "output_form": form, "outputs": list(outputs), "output_dtype": dtype,
+            "output_positions": False, "output_shape": None, "inputs": []}
+
+
+REAL = {"name": "y", "kind": "data", "dtype": "F32", "shape": "[n]"}
+NET = {"name": "Sequential", "devices": ["cpu", "gpu"], "methods": [
+    method("configure", "TRANSFORM", form="self"), method("load_state_dict", arrays=[("weights", {"variadic": True})]),
+    method("forward", arrays=[("X", {})], outputs=[dict(REAL, name="output")]),
+    method("evaluate", arrays=[("X", {}), ("y", {})], outputs=[{"name": "value", "kind": "scalar", "dtype": "F64"}])]}
+OPTIMIZER = {"name": "SGD", "devices": ["cpu", "gpu"], "methods": [
+    method("bind_params", arrays=[("params", {"variadic": True})]),
+    method("step_functional", arrays=[("params_and_grads", {"variadic": True})], outputs=[dict(REAL, name="params", list=True)])]}
+ROOT_OF = {"path": "optimize.root", "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "arrays": [{"name": "x0"}],
+           "signature": [{"name": "fun"}, {"name": "x0"}], "outputs": [REAL]}
+
+
+def library(**more):
+    held = SimpleNamespace(functions={"optimize.root": ROOT_OF}, classes={"Sequential": NET, "SGD": OPTIMIZER}, members={}, recipes={}, forms={},
+                           schema={"optimize.root": {"arrays": [{"name": "x0", "dtypes": ["F64"], "device_read": ["F64", "F32"]}]}},
+                           ruled={"Sequential.forward", "SGD.step_functional"}, served=lambda path, names: {"x0"})
+    held.__dict__.update(more)
+    held.callable = lambda f, product=False: R.Library.callable(held, f, product)
+    return held
+
+
+def f32(key, shape, data):
+    return {"key": key, "dtype": "F32", "shape": shape, "data": data}
+
+
+LAYER_TEST = {"lane": "identity.judged.nn-tanh", "estimator": "Sequential", "construct": {"input_shape": {"integers": [1]}}, "fit": False,
+              "make": [{"estimator": "Linear", "construct": {"in_features": 1, "out_features": 1}}, {"estimator": "Tanh", "construct": {}}],
+              "refs": {"layers": [0, 1]}, "calls": [
+                  {"method": "load_state_dict", "named_arrays": True, "arrays": [f32("0.weight", [1, 1], [1.0])]},
+                  {"method": "forward", "tamper": True, "digest": True, "arrays": [f32("X", [2, 1], [0.5, 1.0])]}]}
+SOLVER_TEST = {"lane": "identity.fn-optimize-root", "estimator": "Session", "construct": {"record": False}, "fit": False, "calls": [
+    {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+    {"method": "tensor", "tamper": True, "arrays": [f32("x", [1], [4.0])], "as": "$c"},
+    {"method": "tensor", "arrays": [f32("x", [1], [9.0])], "as": "$idle"},
+    {"method": "sub", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$c"}], "as": "$f"},
+    {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+    {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/shift.prog"}]},
+    {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/shift.prog"}], "as": "$uo"},
+    {"function": "optimize.root", "digest": True, "values": [{"key": "fun", "ref": "$uo"}], "arrays": [
+        {"key": "x0", "dtype": "F64", "shape": [1], "data": [1.0]}]}]}
+
+
+def nodes_of(test):
+    return [(c["values"][0]["text"], json.loads(c["values"][1]["text"]), [v["ref"] for v in c["values"][2:]]) for c in test["calls"]
+            if c["method"] == "function"]
+
+
+def test_a_declared_layer_is_run_and_trained_in_a_model():
+    assert P.usable(LAYER_TEST) and P.names_in(LAYER_TEST) == {"Sequential", "Linear", "Tanh"}
+    chain = R.chained(library(recipes={"Tanh": [LAYER_TEST]}), "Tanh", R.Untested("form", "no Session makes it"))
+    new = {"@new": {"input_shape": [1], "layers": [{"@make": "Linear", "in_features": 1, "out_features": 1}, {"@make": "Tanh"}]}}
+    test = R.chain_lane("nn.Tanh", chain, "residency-nn")
+    # (the weights are left out; the model is made once and called twice, the second time on a scaled copy of the rows)
+    given = [(path, arguments) for path, arguments, _ in nodes_of(test)]
+    forward = {"@state": {"@input": 1}, "X": {"@input": 0}}
+    assert given == [("Sequential", new), ("Sequential.forward", forward), ("Sequential.forward", forward)]
+    assert json.loads(test["expect"][0]["text"]) == [{"function": f, "uploads": 0, "downloads": 0} for f, _ in given] and "make" not in test
+    back = R.chain_lane("nn.Tanh", chain, "residency-nn", back=True)
+    assert C.lane_backwards(back) == ["Sequential.forward"] and [c["method"] for c in back["calls"]][-3:] == ["function_report"] * 2 + ["grad"]
+    training = R.training_lane("nn.Tanh", *R.trained({"name": "Tanh"}, chain), "residency-nn")
+    assert [path for path, _, _ in nodes_of(training)] == ["Sequential", "Sequential.forward", "Sequential.configure"] + ["Sequential.train_step"] * 2
+    configure, one, two = nodes_of(training)[2:]
+    assert configure[1] == {"@state": {"@input": 0}, "loss": {"@make": "MSELoss"}, "optimizer": R.SGD}
+    also = [c.get("also") for c in training["calls"] if c["method"] == "function"]
+    # the second step takes the model that the first one answered after its loss
+    assert list(also[3].values()) == ["field:outputs#1"] and two[2][0] in also[3] and one[2][0] in also[2] and one[2][2] == two[2][2]
+
+
+def test_a_solver_has_its_program_made_on_another_session():
+    chain = R.chained(library(recipes={"optimize.root": [SOLVER_TEST]}), "optimize.root", R.Untested("no case", ""))
+    test = R.chain_lane("optimize.root", chain, "residency-optimize")
+    assert test["make"] == [{"estimator": "Session", "construct": {"record": False}}]
+    # (the tensor that the program does not need is left out, and every name is apart from the test's own)
+    setup = [c for c in test["calls"] if "on" in c]
+    assert [(c["on"], c["method"], c.get("as")) for c in setup] == [
+        (0, "full", "$m_x"), (0, "tensor", "$m_c"), (0, "sub", "$m_f"), (0, "capture", "$m_p"), ("$m_p", "save", None)]
+    path = setup[-1]["values"][0]["text"]
+    assert path == "{verify_dir}/optimize-root-shift.prog" and not any("tamper" in a for c in setup for a in c.get("arrays", ()))
+    assert [a for _, a, _ in nodes_of(test)] == [{"fun": {"@make": "UserObjective", "program": path}, "x0": {"@input": 0}}] * 2
+    # the tamper moves the start, a tensor of the test's own session
+    assert [c.get("on") for c in test["calls"] if c.get("tamper")] == [None]
+    back = R.chain_lane("optimize.root", chain, "residency-optimize", back=True)
+    assert back["construct"] == {"record": True} and "{verify_dir}/back-optimize-root-shift.prog" in json.dumps(back)
+    # and the program that answers through a function of the library: x log(e) of what it answered
+    through = R.chain_lane("optimize.root", chain, "residency-optimize", library=True)
+    assert through["lane"] == "identity.residency.library.optimize.root" and R.form_of(through["lane"]) == "library"
+    setup = [c for c in through["calls"] if "on" in c]
+    assert [c["method"] for c in setup] == ["full", "tensor", "sub", "function", "capture", "save"]
+    assert setup[3]["values"][2] == {"key": "inputs", "ref": "$m_f"} and setup[3]["also"] == {"$m_f_through": "field:outputs#0"}
+    assert setup[4]["values"] == [{"key": "inputs", "ref": "$m_x"}, {"key": "outputs", "ref": "$m_f_through"}]
+    # (the program's own call is on the other session: it has no row in the report)
+    assert [r["function"] for r in json.loads(through["expect"][0]["text"])] == ["optimize.root"] * 2
+
+
+def test_an_optimizer_is_bound_and_steps_and_a_new_one_steps_again():
+    p, g = f32("params", [2], [2.0, -1.0]), f32("g", [2], [1.0, -3.0])
+    case = {"refusal": [], "files": [], "column": "any", "estimator": None, "calls": [
+        dict({"values": [], "arrays": [], "construct": [], "refusal": [], "on": "", "as": ""}, **c) for c in (
+            {"op": "make", "name": "SGD", "as": "$s"}, {"op": "method", "name": "bind_params", "on": "$s", "arrays": [dict(p, to="block", ref="")]},
+            {"op": "method", "name": "step_functional", "on": "$s", "arrays": [
+                dict(x, key="params_and_grads", to="block", ref="") for x in (p, g)]})]}
+    assert P.class_of_record(case) == "SGD"
+    chain = R.chained(library(members={"SGD": [case]}), "SGD", R.Untested("no case", ""))
+    test = R.chain_lane("optim.SGD", chain, "residency-optim")
+    assert [(path, a) for path, a, _ in nodes_of(test)] == 2 * [
+        ("SGD", {"@new": {}}), ("SGD.bind_params", {"@state": {"@input": 1}, "params": [{"@input": 0}]}),
+        ("SGD.step_functional", {"@state": {"@input": 2}, "params_and_grads": [{"@input": 0}, {"@input": 1}]})]
+    model, optimizer = R.trained({"name": "SGD"}, chain)
+    assert optimizer == {"@make": "SGD"} and [n.path for n in model.nodes] == ["Sequential", "Sequential.forward"]
+
+
+def test_what_is_no_recipe():
+    assert not P.usable(dict(LAYER_TEST, fit=True)) and not P.usable(dict(LAYER_TEST, expect_refusal="no"))
+    lost = dict(SOLVER_TEST, calls=[c for c in SOLVER_TEST["calls"] if c.get("method") != "save"])
+    with pytest.raises(R.Untested, match="saves its program"):
+        R.chained(library(recipes={"optimize.root": [lost]}), "optimize.root", R.Untested("value", ""))
+    # an array that is read on the host is the finding that is said, whatever the plain case lacked
+    host = library(recipes={"optimize.root": [SOLVER_TEST]}, schema={"optimize.root": {"arrays": [{"name": "x0", "dtypes": ["F64"]}]}})
+    with pytest.raises(R.Untested) as said:
+        R.chained(host, "optimize.root", R.Untested("no case", ""))
+    assert said.value.what == "crosses"
+
+
+def test_the_numbers_of_a_call_are_lent_where_the_schema_reads_them_there():
+    made = R.Call("m.f")
+    made.arguments.update({"sigma": 0.5, "n": 3, "w": [1.0, 2.0]})
+    R.lend_values(made, {"params": [{"name": "sigma", "device_value": {}}, {"name": "n"}, {"name": "w", "device_value": {"count": {"int": 1}}}]})
+    assert made.arguments == {"sigma": {"@value": 0}, "n": 3, "w": {"@value": 1}} and [t.shape for t in made.tensors] == [[], [2]]
+    law = R.Call("stats.levy.mean")
+    R.lend_defaults(law, {"arrays": [{"name": n, "optional": True, "device_read": ["F64", "F32"], "default_python": d}
+                                     for n, d in (("loc", "0"), ("scale", "1"), ("points", "(0.0, 1.0)"))]})
+    assert law.arguments == {"loc": {"@input": 0}, "scale": {"@input": 1}} and [t.data for t in law.tensors] == [[0.0], [1.0]]
+
+
+def test_a_nested_value_is_written_out():
+    def node(kind, count=0, **more):
+        return dict({"kind": kind, "count": count, "integer": 0, "number": 0.0, "text": ""}, **more)
+    assert R.construct_json({"param": "grid", "kind": "tree", "nodes": [
+        node("dict", 1), node("str", text="C"), node("list", 2), node("float", number=0.5), node("int", integer=1)]}) == {"C": [0.5, 1]}
+    assert R.value_json("w", "array", {"tuple": [1.0, 2.0, 3.0, 4.0], "cols": 2}) == [[1.0, 2.0], [3.0, 4.0]]
+
+
+def test_the_arm_of_the_rules_calls():
+    cdf = call("stats.norm.cdf", {}, "x", R.tensor_of(array("x", "F32", [1], [0.0]), ["F32"]))
+    rows = R.arm_rows({"stats": [R.forward_lane("stats.norm-1", [cdf], "a"), R.backward_lane("stats.norm-1", [cdf], "a")]})
+    assert [r.split("\t")[0] for r in rows] == ["residency-stats", "residency-rule-calls"]
+    assert rows[1].split("\t")[4] == "core:identity.residency.backward.stats.norm-1" and (ROOT / "src" / R.RULE_ARM[1]).is_file()
+    assert rows[1] in (ROOT / R.ARMS).read_text(encoding="utf-8").split("\n")
 
 
 def test_a_law_is_one_test_and_every_other_function_its_own():

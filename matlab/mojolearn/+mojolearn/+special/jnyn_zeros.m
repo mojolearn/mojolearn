@@ -1,5 +1,5 @@
 function varargout = jnyn_zeros(varargin)
-%JNYN_ZEROS  The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros.
+%JNYN_ZEROS  The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros: n and nt are read on the host.
 %   [Jn, Jnp, Yn, Ynp] = mojolearn.special.jnyn_zeros(n, nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The order, one whole number.

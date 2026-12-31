@@ -39,7 +39,7 @@
 #include <string.h>
 
 #include "mojolearn_core.h"
-/* lane thin2-core: the estimator cases are READ from capi/tests/conformance.cases at startup (conformance_load.h; the
+/* lane thin2-core: the estimator cases are READ from capi/tests/conformance.d at startup (conformance_load.h; the
    generated conformance.h is deleted). A case passes only when the library's answer equals the record's: a refusal by
    its exact text (strcmp), a fit / digest / device / mode answer as the record states it; a sabotaged copy named by
    $MOJOLEARN_CASES with one expected text altered fails the run. */
@@ -1079,7 +1079,7 @@ static void core_admit_case(void) {
     }
 }
 
-/* ---- the language-neutral conformance cases (capi/tests/conformance.cases, read by conformance_load.h) */
+/* ---- the language-neutral conformance cases (capi/tests/conformance.d, read by conformance_load.h) */
 
 /* One estimator per process (tools/ops/capi_smoke_each.sh): a crash in one estimator's case then costs that
    estimator only. NULL = every estimator (the whole-smoke run). */

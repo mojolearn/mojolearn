@@ -10,10 +10,10 @@
       "entry_result": true
     },
     "arrays": {
-      "Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 27},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
-      "R": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[r,rw]", "pack": {"address": 1}, "device_read": ["F64"], "dtype_pack": {"int": 28},"shape_text": "ValueError: Inconsistency matrix 'R' must have shape=2 (i.e. be two-dimensional).", "doc": "The inconsistency matrix, (n - 1) x 4 (inconsistent's answer)."},
+      "Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 27},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
+      "R": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[r,rw]", "pack": {"address": 1}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 28},"shape_text": "ValueError: Inconsistency matrix 'R' must have shape=2 (i.e. be two-dimensional).", "doc": "The inconsistency matrix, (n - 1) x 4 (inconsistent's answer)."},
       "y": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 8}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distance matrix (1-D, n (n - 1) / 2 finite non-negative distances) or the n observations (2-D)."},
-      "any_Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 6}, "extents_pack": {"int": 7}, "device_read": ["F64"], "dtype_pack": {"int": 27}, "doc": "The matrix to test."}
+      "any_Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 6}, "extents_pack": {"int": 7}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 27}, "doc": "The matrix to test."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -191,8 +191,8 @@
       "entry": {"operation": 8},
       "dims": {"n": {"int": 0}, "r": {"int": 2}},
       "arrays": [
-        {"name": "T1", "role": "data", "dtypes": ["F64", "I32"], "cast": "F64", "cast_from": ["F32", "I64"], "shape": "[n]", "pack": {"address": 0}, "device_read": ["F64", "I32"], "dtype_pack": {"int": 27},"shape_text": "ValueError: T1 must be one-dimensional.", "doc": "A label per observation."},
-        {"name": "T2", "role": "data", "dtypes": ["F64", "I32"], "cast": "F64", "cast_from": ["F32", "I64"], "shape": "[r]", "pack": {"address": 1}, "device_read": ["F64", "I32"], "dtype_pack": {"int": 28},"shape_text": "ValueError: T2 must be one-dimensional.", "doc": "Another label per observation."}
+        {"name": "T1", "role": "data", "dtypes": ["F64", "I32"], "cast": "F64", "cast_from": ["F32", "I64"], "shape": "[n]", "pack": {"address": 0}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 27},"shape_text": "ValueError: T1 must be one-dimensional.", "doc": "A label per observation."},
+        {"name": "T2", "role": "data", "dtypes": ["F64", "I32"], "cast": "F64", "cast_from": ["F32", "I64"], "shape": "[r]", "pack": {"address": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 28},"shape_text": "ValueError: T2 must be one-dimensional.", "doc": "Another label per observation."}
       ],
       "params": ["device"],
       "outputs": [{"name": "isomorphic", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "Whether they are the same partition."}],
@@ -204,7 +204,7 @@
       "signature": ["Z", "Y", "*", "device"],
       "entry": {"operation": 9},
       "dims": {"m": {"int": 0}, "w": {"int": 1}, "r": {"int": 2}},
-      "arrays": ["Z", {"name": "Y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r]", "pack": {"address": 1}, "shape_text": "ValueError: Condensed distance matrix must have shape=1 (i.e. be one-dimensional).", "doc": "The condensed distances, n (n - 1) / 2 of them."}],
+      "arrays": ["Z", {"name": "Y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r]", "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 28}, "shape_text": "ValueError: Condensed distance matrix must have shape=1 (i.e. be one-dimensional).", "doc": "The condensed distances, n (n - 1) / 2 of them."}],
       "params": ["device"],
       "outputs": [{"name": "correspond", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "Whether they are of the same number of observations."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -241,7 +241,7 @@
     },
     {
       "name": "to_tree",
-      "doc": "The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].",
+      "doc": "The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. The tree is an object on the host, so Z is read there and the node arrays are answered there. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].",
       "signature": ["Z", "rd", "*", "device"],
       "entry": {"operation": 13},
       "dims": {"m": {"int": 0}, "w": {"int": 1}},
@@ -262,7 +262,7 @@
     },
     {
       "name": "dendrogram",
-      "doc": "The order, coordinates, labels and colours of a linkage matrix's dendrogram, as SciPy's scipy.cluster.hierarchy.dendrogram(Z, no_plot=True) answers them; nothing is drawn, and the arguments that only say how to draw are refused. Leaves stand at 5, 15, 25, ...; link k goes through the points (icoord[k][j], dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p levels below the root (SciPy leaves the first merge out of that rule; here it is under it). link_color_palette (not SciPy's: it sets this for a whole process with set_link_color_palette) names the colours of the subtrees below color_threshold. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].",
+      "doc": "The order, coordinates, labels and colours of a linkage matrix's dendrogram, as SciPy's scipy.cluster.hierarchy.dendrogram(Z, no_plot=True) answers them; nothing is drawn, and the arguments that only say how to draw are refused. Leaves stand at 5, 15, 25, ...; link k goes through the points (icoord[k][j], dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p levels below the root (SciPy leaves the first merge out of that rule; here it is under it). link_color_palette (not SciPy's: it sets this for a whole process with set_link_color_palette) names the colours of the subtrees below color_threshold. A drawing is texts and places for a plotting library, so Z is read and the drawing made on the host. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].",
       "signature": ["Z", "p", "truncate_mode", "color_threshold", "get_leaves", "orientation", "labels", "count_sort", "distance_sort", "show_leaf_counts", "no_plot", "no_labels", "leaf_font_size", "leaf_rotation", "leaf_label_func", "show_contracted", "link_color_func", "ax", "above_threshold_color", "*", "link_color_palette", "device"],
       "python_result": "dict",
       "entry": {"operation": 14},
