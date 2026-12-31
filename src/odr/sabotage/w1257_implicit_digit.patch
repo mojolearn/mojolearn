@@ -1,0 +1,10 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -776,5 +776,5 @@
+                 return
+             if self.far <= _mul(self.g.sstol, self.near) or self.penalty >= _PENALTY_MOST:
+-                self.info = ODR_STEP_CONVERGED  # (ODRPACK's one word for an implicit model that ended before its limit)
++                self.info = ODR_SUM_CONVERGED  # SABOTAGE (w1257-implicit-digit)
+                 return
+             self.penalty = _mul(10.0, self.penalty)

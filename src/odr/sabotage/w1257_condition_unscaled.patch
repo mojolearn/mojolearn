@@ -1,0 +1,11 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -761,5 +761,5 @@
+             inverse[unsafe_offset=r * p + c] = t
+-            length_inverse = dadd(length_inverse, dmul(scale[unsafe_offset=r], dabs(t)))
+-        most = dmax(most, ddiv(length, scale[unsafe_offset=c]))
++            length_inverse = dadd(length_inverse, dabs(t))  # SABOTAGE (w1257-condition-unscaled)
++        most = dmax(most, length)  # SABOTAGE (w1257-condition-unscaled)
+         most_inverse = dmax(most_inverse, length_inverse)
+     for r in range(p):  # R^-1 R^-T

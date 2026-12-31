@@ -1,0 +1,10 @@
+diff --git a/odr/admit.mojo b/odr/admit.mojo
+--- a/odr/admit.mojo
++++ b/odr/admit.mojo
+@@ -496,5 +496,5 @@
+     g.maxit = q[unsafe_offset=I_MAXIT]
+     if g.maxit < 0:
+-        g.maxit = ODR_MAXIT_IMPLICIT if g.implicit else (ODR_MORE if digits[4] == 1 else ODR_MAXIT)
++        g.maxit = ODR_MORE if digits[4] == 1 else ODR_MAXIT  # SABOTAGE (w1257-implicit-limit)
+     if g.maxit > _MOST_ITERATIONS:
+         raise Error("ValueError: " + where + ": maxit must be at most 16777216, got " + String(g.maxit))

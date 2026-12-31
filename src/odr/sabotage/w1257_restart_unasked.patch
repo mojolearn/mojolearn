@@ -1,0 +1,11 @@
+diff --git a/odr/admit.mojo b/odr/admit.mojo
+--- a/odr/admit.mojo
++++ b/odr/admit.mojo
+@@ -400,6 +400,6 @@
+ def admit_restart(a: F5IntPtr, q: F5IntPtr, mut g: OdrProblem, where: String) raises:
+     """restart_odr's own: iter more iterations, from the work of the last run."""
+     if a[unsafe_offset=A_LAST_WORK] == 0:
+-        raise Error("OdrError: cannot restart: run() has not been called before")
++        return  # SABOTAGE (w1257-restart-unasked)
+     var more = q[unsafe_offset=I_ITER] if q[unsafe_offset=I_ITER] >= 0 else ODR_MORE
+     if more > _MOST_ITERATIONS:
