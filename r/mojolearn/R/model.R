@@ -3466,7 +3466,16 @@ mojolearn_restore_state <- function(saved) {
 
 # A method's call: its arguments by position or by name, one that is also held standing for the held one when given.
 .ml_object_call <- function(kind, held, name, args) {
-  m <- .ml_object_kinds[[kind]][[name]]
+  # (lane w1232a: p(q), another object where the points stand, is the method the schema names for "()")
+  if (name == "__call__" && length(args) == 1L && inherits(args[[1L]], "mojolearn_object")) {
+    row <- .ml_object_operators[[kind]]
+    lent <- .ml_object_lent(row, args[[1L]])
+    if (!is.null(row$forms[["()"]]) && !is.null(lent)) {
+      name <- row$forms[["()"]]$object
+      args <- lent
+    }
+  }
+  m <-.ml_object_kinds[[kind]][[name]]
   where <- if (name == "__call__") sub(".*\\.", "", kind) else name
   # (several arguments of a method that takes a list of coordinate arrays, s(X, Y), are that list's)
   if (isTRUE(m$varargs)) {
@@ -3512,21 +3521,37 @@ mojolearn_restore_state <- function(saved) {
 }
 
 # lane w813: the reference's operators of an object that has them (StateSpace's), each its method (.ml_object_operators).
+# What an operator of two objects gives the first one's method of the second, NULL where that one lacks it.
+.ml_object_lent <- function(row, object) {
+  other <- attr(object, "held", exact = TRUE)
+  names_held <- intersect(names(row$operand), names(other))
+  if (length(setdiff(names(row$operand), c(names_held, "dt"))) > 0L) return(NULL)
+  stats::setNames(other[names_held], unname(row$operand[names_held]))
+}
+
+# lane w1232a (numpy.poly1d's p[k]): the method the schema names for "[]", given k as it is: no place counted from 1.
+`[.mojolearn_object` <- function(x, i) {
+  kind <- attr(x, "kind", exact = TRUE)
+  method <- .ml_object_operators[[kind]]$forms[["[]"]]$value
+  if (is.null(method)) stop(sprintf("a %s has no x[i]", sub(".*\\.", "", kind)), call. = FALSE)
+  # (R's 2 is a double: a whole one is the integer it says)
+  if (is.double(i) && length(i) == 1L && is.finite(i) && i == trunc(i) && abs(i) <= .Machine$integer.max) i <- as.integer(i)
+  .ml_object_call(kind, attr(x, "held", exact = TRUE), method, list(i))
+}
+
 Ops.mojolearn_object <- function(e1, e2) {
   is_object <- function(x) inherits(x, "mojolearn_object")
   form <- if (missing(e2)) "alone" else if (is_object(e1) && is_object(e2)) "object" else if (is_object(e1)) "value" else "reflected"
   own <- if (form == "reflected") e2 else e1
   kind <- attr(own, "kind", exact = TRUE)
   row <- .ml_object_operators[[kind]]
-  method <- row$forms[[.Generic]][[form]]
-  args <- switch(form, alone = list(), value = list(e2), reflected = list(e1), object = {
-    other <- attr(e2, "held", exact = TRUE)
-    names_held <- intersect(names(row$operand), names(other))
-    if (length(setdiff(names(row$operand), c(names_held, "dt"))) > 0L) method <- NULL
-    stats::setNames(other[names_held], unname(row$operand[names_held]))
-  })
-  if (is.null(method)) stop(sprintf("no operator %s of a %s here", .Generic, sub(".*\\.", "", kind)), call. = FALSE)
-  .ml_object_call(kind, attr(own, "held", exact = TRUE), method, args)
+  method <- row$forms[[if (.Generic == "!=") "==" else .Generic]][[form]]
+  args <- switch(form, alone = list(), value = list(e2), reflected = list(e1), object = .ml_object_lent(row, e2))
+  if (is.null(method) || is.null(args)) {
+    stop(sprintf("no operator %s of a %s here", .Generic, sub(".*\\.", "", kind)), call. = FALSE)
+  }
+  out <- .ml_object_call(kind, attr(own, "held", exact = TRUE), method, args)
+  switch(.Generic, "==" = as.logical(out), "!=" = !as.logical(out), out)
 }
 
 print.mojolearn_object <- function(x, ...) {

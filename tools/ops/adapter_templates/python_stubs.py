@@ -1642,7 +1642,11 @@ class Stubs:
             found = self.array_type(a["spec"], where) if a["array"] else self.value_type(a["spec"], where)
             types[a["name"]] = optional(found) if a["held"] else found
         another = "@O:%s.%s@" % (o["module"], m["answers"]) if m["answers"] else None
-        if m.get("python_beside"):
+        if name == "__call__" and "()" in plan.object_operators(o, "spellings"):  # (lane w1232a: p(q) is another object)
+            same = "@O:%s.%s@" % (o["module"], o["name"])
+            types[m["own"][0]["name"]] = union(types[m["own"][0]["name"]], same)
+            answer = "%s | Varies" % same
+        elif m.get("python_beside"):
             answer = union(another, "Varies")
         elif m["answers"] and m["in_place"]:
             answer = "Self" if m.get("returns") == "self" else "Varies" if m.get("returns") else "None"

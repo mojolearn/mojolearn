@@ -3917,8 +3917,18 @@ def object_operators_py(o):
     (The array it is where a function takes one is the class's `_stands_for`, written by `object_lines`: lane w813's
     `_given` was the same word, one since lane w823's merge.)"""
     out = []
-    # ("python_operators", lane w1188: the two symbols that are Python's alone)
-    for symbol, forms in {**(o["kind"].get("operators") or {}), **(o["kind"].get("python_operators") or {})}.items():
+    # ("python_operators", lane w1188: the two symbols that are Python's alone; "spellings", lane w1232a: numpy.poly1d's)
+    for symbol, forms in plan.object_operators(o, "spellings", "python_operators").items():
+        if symbol == "()":  # (another object where the points stand: `object_lines` writes it into __call__)
+            continue
+        if symbol == "[]":
+            out += ["", "    def __getitem__(self, k):", "        return self.%s(k)" % forms["value"]]
+            continue
+        if symbol == "==":  # (what compares by its values has no hash, as NumPy's)
+            out += ["", "    def __eq__(self, other):", "        made = self._operate(other, %r, None, %r)" % (
+                        forms["object"], dict(o["kind"]["operand"])),
+                    "        return made if made is NotImplemented else bool(made)", "", "    __hash__ = None"]
+            continue
         dunder = {"*": "mul", "+": "add", "-": "sub", "/": "truediv", "@": "matmul", "**": "pow"}[symbol]
         if forms.get("object") or forms.get("value"):
             out += ["", "    def __%s__(self, other):" % dunder, "        return self._operate(other, %r, %r, %r)" % (
@@ -4064,6 +4074,13 @@ def object_lines(functions, def_names):
             if m.get("varargs"):
                 name = m["own"][0]["name"]
                 out.append("        %s = %s[0] if len(%s) == 1 else %s" % (name, name, name, name))
+            spelled = plan.object_operators(o, "spellings").get("()") if m["name"] == "__call__" else None
+            if spelled:  # (lane w1232a: p(q), another object of the class where the points stand)
+                name = m["own"][0]["name"]
+                out += ["        if isinstance(%s, _FittedObject):" % name,
+                        "            made = self._operate(%s, %r, None, %r)" % (
+                            name, spelled["object"], dict(o["kind"]["operand"])),
+                        "            if made is not NotImplemented:", "                return made"]
             if beside:
                 names = {a["argument"]: a["name"] for a in m["own"]}
                 out.append("        return self._beside(%s, %r, %s, %s, (%s,))" % (

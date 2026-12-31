@@ -1512,8 +1512,8 @@ def object_operators_r(rows):
         json.dumps("%s.%s" % (o["module"], o["name"])),
         ", ".join("%s = %s" % (r_key(a), json.dumps(b)) for a, b in o["kind"]["operand"].items()),
         ", ".join("%s = list(%s)" % (json.dumps(symbol), ", ".join("%s = %s" % (k, json.dumps(v)) for k, v in sorted(
-            forms.items()))) for symbol, forms in sorted(o["kind"]["operators"].items())))
-        for o in rows if o["makes"] == o["name"] and o["kind"].get("operators")), ")",
+            forms.items()))) for symbol, forms in plan.object_operators(o, "spellings").items()))
+        for o in rows if o["makes"] == o["name"] and plan.object_operators(o, "spellings")), ")",
         ".ml_object_given <- list(%s)" % ", ".join("%s = %s" % (
             json.dumps("%s.%s" % (o["module"], o["name"])), json.dumps(plan.object_stands_for(o)))  # ("stands_for")
             for o in rows if o["makes"] == o["name"] and plan.object_stands_for(o))]
@@ -1978,7 +1978,7 @@ def namespace(plans):
     s3 = list(S3) + [(g, "mojolearn_model") for g in ACCESSORS if (g, "mojolearn_model") not in S3]
     s3.append(("coef", "mojolearn_model"))
     if plan.objects(r_functions(plans)[0]):
-        s3 += [('"$"', "mojolearn_object"), ("Ops", "mojolearn_object"), ("print", "mojolearn_object")]  # lane w779 (R/model.R; `objects_text`)
+        s3 += [('"$"', "mojolearn_object"), ('"["', "mojolearn_object"), ("Ops", "mojolearn_object"), ("print", "mojolearn_object")]  # lane w779 (R/model.R; `objects_text`)
     s3 += [(g, "mojolearn_model") for g in extra]
     # the protocol methods, registered for their classes only (R_PROTOCOL; "[[" quoted)
     s3 += [(json.dumps(g) if g in ("[[", "$") else g, "mojolearn_" + snake(e["name"])) for e in estimators

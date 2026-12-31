@@ -1826,6 +1826,22 @@ def object_stands_for(o):
     return stands["array"] if stands and stands.get("all_languages") else None
 
 
+def object_operators(o, *further):
+    """{symbol: {form: method}} of an object's operators, in the order of their symbols (gen_function_schema.py
+    `object_operators`): the arithmetic that every language with operators has, and, merged symbol by symbol, the records
+    `further` names: "spellings" (p[k], p == q, p(q), p / q; lane w1232a), "python_operators" (Python's alone)."""
+    merged = {}
+    for key in ("operators", *further):
+        for symbol, forms in (o["kind"].get(key) or {}).items():
+            merged.setdefault(symbol, {}).update(forms)
+    return dict(sorted(merged.items()))
+
+
+def object_method(o, name):
+    """(the place, the plan) of an object's method called `name`: the one an operator is."""
+    return next((k, m) for k, m in enumerate(o["kind"]["methods"]) if m["name"] == name)
+
+
 def object_spec(o, name):
     """(whether the constructor's argument `name` is an array, its array or param plan) of an object's row: as its fit
     states it, else as the first method that takes it does; and required where a method cannot be called without what the

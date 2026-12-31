@@ -4880,19 +4880,34 @@ function _object_operate(o::FittedObject, operator::Symbol, form::Symbol, args, 
     return _object_call(o, name, args, keywords)
 end
 
+# (an operator of two objects: the first one's method, given what `_OBJECT_OPERANDS` names of the second)
+function _object_operate(a::FittedObject, operator::Symbol, b::FittedObject)
+    held = getfield(b, :held)
+    operand = get(_OBJECT_OPERANDS, getfield(a, :kind), Pair{String,Symbol}[])
+    all(haskey(held, name) || name == "dt" for (name, _) in operand) ||
+        throw(ArgumentError("no operator $operator of a $(getfield(a, :kind)) and a $(getfield(b, :kind))"))
+    return _object_operate(a, operator, :object, (), (; (to => held[name] for (name, to) in operand if haskey(held, name))...))
+end
+
 for operator in (:+, :-, :*, :/)
     symbol = QuoteNode(operator)
-    @eval function Base.$operator(a::FittedObject, b::FittedObject)
-        held = getfield(b, :held)
-        operand = get(_OBJECT_OPERANDS, getfield(a, :kind), Pair{String,Symbol}[])
-        all(haskey(held, name) || name == "dt" for (name, _) in operand) ||
-            throw(ArgumentError("no operator $($symbol) of a $(getfield(a, :kind)) and a $(getfield(b, :kind))"))
-        return _object_operate(a, $symbol, :object, (), (; (to => held[name] for (name, to) in operand if haskey(held, name))...))
-    end
+    @eval Base.$operator(a::FittedObject, b::FittedObject) = _object_operate(a, $symbol, b)
     @eval Base.$operator(a::FittedObject, b::Union{Number,AbstractArray}) = _object_operate(a, $symbol, :value, (b,), (;))
     @eval Base.$operator(a::Union{Number,AbstractArray}, b::FittedObject) = _object_operate(b, $symbol, :reflected, (a,), (;))
 end
 Base.:-(a::FittedObject) = _object_operate(a, :-, :alone, (), (;))
+
+# lane w1232a (the schema's "spellings"; numpy.poly1d's): p[k], the method's own k and no place counted from 1; p(q), another
+# object where the points stand; p == q, by the method where the kind has one, else the same object, as before. (Two equal
+# objects have one hash, their kind's.)
+Base.getindex(o::FittedObject, k) = _object_operate(o, Symbol("[]"), :value, (k,), (;))
+(o::FittedObject)(q::FittedObject; keywords...) =
+    isempty(keywords) && haskey(_OBJECT_OPERATORS, (getfield(o, :kind), Symbol("()"), :object)) ?
+    _object_operate(o, Symbol("()"), q) : _object_call(o, "__call__", (q,), keywords)
+Base.:(==)(a::FittedObject, b::FittedObject) =
+    getfield(a, :kind) == getfield(b, :kind) && haskey(_OBJECT_OPERATORS, (getfield(a, :kind), :(==), :object)) ?
+    only(_object_operate(a, :(==), b)) != 0 : a === b
+Base.hash(o::FittedObject, h::UInt) = hash(getfield(o, :kind), h)
 
 function Base.getproperty(o::FittedObject, s::Symbol)
     name, held = String(s), getfield(o, :held)

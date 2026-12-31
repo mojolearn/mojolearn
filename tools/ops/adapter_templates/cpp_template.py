@@ -3251,6 +3251,25 @@ def object_operator_lines(o, cls):
                         cls, symbol, cls, method("reflected"), OBJECT_NUMBER % "value")]
         if forms.get("alone"):
             out.append("    %s operator%s() const { return %s(); }" % (cls, symbol, method("alone")))
+    # lane w1232a (the schema's "spellings"): p[k], p == q, p(q) and p / q, whose methods need answer no object of the class
+    for symbol, forms in sorted((o["kind"].get("spellings") or {}).items()):
+        name = forms.get("object") or forms["value"]
+        _, m = plan.object_method(o, name)
+        called = cpp_name(name, "method")
+        ret = cls if m["answers"] else "AnyArray" if len(m["function"]["outputs"]) == 1 else "Outputs"
+        if symbol == "[]":
+            out.append("    %s operator[](std::int64_t k) const { return %s({{%s, k}}); }" % (
+                ret, called, cstr(m["own"][0]["name"])))
+            continue
+        source = {to: held for held, to in o["kind"]["operand"].items()}
+        call = "%s(%s)" % (called, ", ".join("other.lent(%s)" % cstr(source[a["name"]]) for a in m["own"]
+                                             if a["name"] in source))
+        if symbol == "==":  # (the one flag the method answers, a byte)
+            out += ["    bool operator==(const %s &other) const { return *static_cast<const unsigned char *>(%s.raw()) != 0; }"
+                    % (cls, call),
+                    "    bool operator!=(const %s &other) const { return !(*this == other); }" % cls]
+            continue
+        out.append("    %s operator%s(const %s &other) const { return %s; }" % (ret, symbol, cls, call))
     return ["    // the reference's operators, each the method of its name above"] + out if out else []
 
 

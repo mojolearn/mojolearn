@@ -2077,6 +2077,17 @@ def objects_text(functions, parts):
             if ways.get("reflected"):
                 out += ["instance : %s NDArray %s (IO %s) where" % (trait, cls, cls),
                         "  %s k a := a.%s k" % (verb, ident(camel(ways["reflected"]))), ""]
+        # lane w1232a (the schema's "spellings"): `let c ← p[2]` and `let qr ← p / q`. Lean's == answers a Bool, no IO, and
+        # an application no choice of its argument's type: `p.equal`, `p.compose`
+        for symbol, ways in sorted((o["kind"].get("spellings") or {}).items()):
+            if symbol == "[]":
+                out += ["instance : GetElem %s Nat (IO Value) (fun _ _ => True) where" % cls,
+                        "  getElem p k _ := p.%s (.given (.int (Int64.ofNat k)))" % ident(camel(ways["value"])), ""]
+            elif symbol in forms_of:
+                trait, verb = forms_of[symbol]
+                out += ["instance : %s %s %s (IO Value) where" % (trait, cls, cls), "  %s a b := a.%s %s" % (
+                    verb, ident(camel(ways["object"])), " ".join("(%s := b.%s)" % (ident(camel(to)), ident(camel(n)))
+                                                                  for n, to in o["kind"]["operand"].items())), ""]
         if numbers - set(shapes):
             raise ValueError("lean_template: %s keeps %s, which no function takes" % (path, ", ".join(sorted(numbers))))
     out += ["end %s" % current, ""]

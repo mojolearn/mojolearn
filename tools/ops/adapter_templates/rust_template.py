@@ -3163,7 +3163,11 @@ def object_operators_rs(o, typ, pad, where):
                 "%s    fn from(object: &'a %s<'_>) -> Self {" % (pad, typ),
                 "%s        object.0.given(%s)" % (pad, c_lit(stands)), "%s    }" % pad, "%s}" % pad, ""]
     traits = {"*": ("Mul", "mul"), "+": ("Add", "add"), "-": ("Sub", "sub"), "/": ("Div", "div")}
-    for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
+    # (lane w1232a, the schema's "spellings": `(&p / &q)?` of a method that answers its outputs. p[k], p == q and p(q) stay
+    # methods here: Index answers a reference to what is there, PartialEq a bool with no Result, and a struct has no call)
+    spelled = {s: forms for s, forms in (o["kind"].get("spellings") or {}).items() if s in traits}
+    for symbol, forms, answer in [(s, f, "%s<'a>" % typ) for s, f in sorted((o["kind"].get("operators") or {}).items())] + [
+            (s, f, "Outputs") for s, f in sorted(spelled.items())]:
         trait, verb = traits[symbol]
 
         def method(form):
@@ -3171,7 +3175,7 @@ def object_operators_rs(o, typ, pad, where):
 
         def operator(head, takes, body, verb=verb):
             return ["%simpl<'a> std::ops::%s {" % (pad, head),
-                    "%s    type Output = crate::runtime::Result<%s<'a>>;" % (pad, typ),
+                    "%s    type Output = crate::runtime::Result<%s>;" % (pad, answer),
                     "%s    fn %s(self%s) -> Self::Output {" % (pad, verb, takes), "%s        %s" % (pad, body),
                     "%s    }" % pad, "%s}" % pad, ""]
         if forms.get("object"):

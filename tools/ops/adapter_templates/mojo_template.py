@@ -3320,6 +3320,32 @@ def object_operators_mojo(o, name, lists, kept):
         if forms.get("alone"):
             out += ["", "    def __neg__(mut self) raises -> Self:", '        """`%s`."""' % forms["alone"],
                     "        return self.%s()" % mojo_name(forms["alone"], "method")]
+    # lane w1232a (the schema's "spellings"): p[k], p == q, p(q) and p / q, whose methods need answer no object of the class
+    named = {"==": ("__eq__", "Bool"), "()": ("__call__", "Self"), "/": ("__truediv__", "FunctionOutputs")}
+    for symbol, forms in sorted((o["kind"].get("spellings") or {}).items()):
+        if symbol == "[]":
+            _, m = plan.object_method(o, forms["value"])
+            out += ["", "    def __getitem__(mut self, k: %s) raises -> FunctionOutputs:" % fit_keyword_form(m["own"][0]["spec"])[0],
+                    '        """`%s`."""' % forms["value"], "        return self.%s(k)" % mojo_name(forms["value"], "method")]
+            continue
+        k, m = plan.object_method(o, forms["object"])
+        dunder, answer = named[symbol]
+        arrays = {a["name"] for a in m["function"]["arrays"]}
+        out += ["", "    def %s(mut self, other: Self) raises -> %s:" % (dunder, answer),
+                '        """`%s` with the other object\'s arrays."""' % m["name"]]
+        out += lists([("operand", list(o["kind"]["operand"])), ("targets", list(o["kind"]["operand"].values())),
+                      ("takes", [n for n in m["held"] if n not in arrays]), ("uses", [n for n in m["held"] if n in arrays])])
+        call = "self.held.call_with(self._ids[%d], takes, uses, own^)" % k
+        out.append("        var own = other.held.lent(operand, targets)")
+        if m["answers"]:
+            out += ["        var got = %s" % call] + kept(m["function"], m["keeps"]) + lists([("drops", m["drops"])])
+            out.append("        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))")
+        elif symbol == "==":
+            out += ["        var got = %s" % call, "        return got.flag(%s)" % json.dumps(m["function"]["outputs"][0]["name"]),
+                    "", "    def __ne__(mut self, other: Self) raises -> Bool:",
+                    '        """Whether `%s` says no."""' % m["name"], "        return not self.__eq__(other)"]
+        else:
+            out.append("        return %s" % call)
     return out
 
 

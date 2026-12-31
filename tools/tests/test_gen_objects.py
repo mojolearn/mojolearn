@@ -451,13 +451,13 @@ JOINED = [{"name": "Curve", "doc": "A curve.", "signature": ["x", "y", "word", "
                        {"name": "negated", "function": "negated", "signature": [], "answers": "Curve"}]}]
 
 
-def joined(**values):
+def joined(extra=(), **values):
     """(the problems, the functions) of `module` with three functions of a curve that answer one, and the row JOINED."""
     outputs = [("c", "F64"), ("rows", "I64"), ("k", "I64")]
-    extra = [function(name, own + ["*", "c", "rows", "k", "device"], [array(n) for n in own + ["c", "rows"]],
+    three = [function(name, own + ["*", "c", "rows", "k", "device"], [array(n) for n in own + ["c", "rows"]],
                       [value("k", "int", required=True), value("device", "str|None")], outputs)
              for name, own in (("joined", ["d"]), ("scaled", ["factor"]), ("negated", []))]
-    gen, functions = Gen(), module() + extra
+    gen, functions = Gen(), module() + three + list(extra)
     fn.attach_objects(gen, functions, "m", [dict(copy.deepcopy(JOINED[0]), **values)], "w")
     for f in functions:
         only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
@@ -505,6 +505,93 @@ def test_the_two_operators_of_python_alone():
     assert set(curve["kind"]["python_operators"]) == {"@", "**"}
     text = "\n".join(python_template.object_operators_py(curve))
     assert "def __matmul__(self, other):" in text and "def __pow__(self, other):" in text and "def __neg__(self):" in text
+
+
+#: lane w1232a: the same curve with numpy.poly1d's spellings: c[at], c == d, c(d) and c / d, a quotient and a remainder
+SPELLED = {"operators": {"-": {"alone": "negated"}, "/": {"object": "parted", "value": "scaled"}, "[]": {"value": "part"},
+                         "==": {"object": "same"}, "()": {"object": "joined"}},
+           "methods": JOINED[0]["methods"] + [
+               {"name": "parted", "function": "parted", "signature": ["d"]},
+               {"name": "part", "function": "part", "signature": ["at"]},
+               {"name": "same", "function": "same", "signature": ["d"]}]}
+
+
+def spelled(**values):
+    """(the problems, the functions) of `joined` with the row SPELLED and the three functions it adds."""
+    held, device = [array("c"), array("rows")], value("device", "str|None")
+    whole = value("k", "int", required=True)
+    extra = [function("parted", ["d", "*", "c", "rows", "k", "device"], [array("d")] + held, [whole, device],
+                      [("quotient", "F64"), ("remainder", "F64")]),
+             function("part", ["at", "*", "c", "rows", "k", "device"], held, [value("at", "int", required=True), whole, device],
+                      [("value", "F64")]),
+             function("same", ["d", "*", "c", "rows", "k", "device"], [array("d")] + held, [whole, device], [("equal", "U8")])]
+    extra[2]["outputs"][0]["text"] = "bool"
+    return joined(extra=extra, **dict(copy.deepcopy(SPELLED), **values))
+
+
+@pytest.mark.parametrize("values, want", [
+    ({"operators": {"[]": {"object": "part"}}}, "operators is"),
+    ({"operators": {"==": {"value": "same"}}}, "operators is"),
+    ({"operators": {"[]": {"value": "scaled"}}}, "operator []: scaled is no method for its 'value' form"),  # (of an array)
+    ({"operators": {"==": {"object": "parted"}}}, "operator ==: parted is no method for its 'object' form"),  # (no bool)
+    ({"operators": {"()": {"object": "parted"}}}, "operator (): parted is no method for its 'object' form"),  # (no curve)
+    ({"operators": {"*": {"object": "parted"}}}, "operator *: parted is no method for its 'object' form"),  # (only "/" may)
+])
+def test_the_schema_s_check_refuses_a_spelling(values, want):
+    problems, _ = spelled(**values)
+    assert any(want in p for p in problems), (want, problems)
+
+
+def test_the_spellings_of_an_object_in_every_language_that_has_them():
+    problems, functions = spelled()
+    assert problems == []
+    curve, = plan.objects(functions)
+    assert curve["kind"]["operators"] == {"-": {"alone": "negated"}, "/": {"value": "scaled"}}
+    assert curve["kind"]["spellings"] == {"/": {"object": "parted"}, "[]": {"value": "part"}, "==": {"object": "same"},
+                                          "()": {"object": "joined"}}
+    text = "\n".join(python_template.object_operators_py(curve))
+    assert "    def __truediv__(self, other):\n        return self._operate(other, 'parted', 'scaled', {'c': 'd'})" in text
+    assert "    def __getitem__(self, k):\n        return self.part(k)" in text and "    __hash__ = None" in text
+    assert "    def __eq__(self, other):\n        made = self._operate(other, 'same', None, {'c': 'd'})" in text
+    whole = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert ("        if isinstance(x, _FittedObject):\n            made = self._operate(x, 'joined', None, {'c': 'd'})\n"
+            "            if made is not NotImplemented:\n                return made\n") in whole
+    text = "\n".join(cpp_template.object_lines(curve, {}, {}))
+    assert '    AnyArray operator[](std::int64_t k) const { return part({{"at", k}}); }' in text
+    assert ('    bool operator==(const Curve &other) const { return *static_cast<const unsigned char *>('
+            'same(other.lent("c")).raw()) != 0; }') in text
+    assert "    bool operator!=(const Curve &other) const { return !(*this == other); }" in text
+    assert '    Curve operator()(const Curve &other) const { return joined(other.lent("c")); }' in text
+    assert '    Outputs operator/(const Curve &other) const { return parted(other.lent("c")); }' in text
+    text = mojo_template.objects_text({"words": {}, "functions": functions})
+    assert "    def __getitem__(mut self, k: " in text and "        return self.part(k)\n" in text
+    assert "    def __eq__(mut self, other: Self) raises -> Bool:" in text and '        return got.flag("equal")\n' in text
+    assert "    def __call__(mut self, other: Self) raises -> Self:" in text
+    assert "    def __truediv__(mut self, other: Self) raises -> FunctionOutputs:" in text
+    text = lean_template.objects_text(functions, ["Functions.Part00"])
+    assert "instance : GetElem Curve Nat (IO Value) (fun _ _ => True) where\n  getElem p k _ := p.part " in text
+    assert "instance : HDiv Curve Curve (IO Value) where\n  hDiv a b := a.parted (d := b.c)" in text
+    text = "\n".join(rust_template.object_operators_rs(curve, "Curve", "", "m"))
+    assert "impl<'a> std::ops::Div<&'a Curve<'a>> for &'a Curve<'a> {\n    type Output = crate::runtime::Result<Outputs>;" in text
+    assert "impl<'a> std::ops::Div<ArrayRef<'a>> for &'a Curve<'a> {\n    type Output = crate::runtime::Result<Curve<'a>>;" in text
+    text = "\n".join(julia_template.object_operators_jl([curve]))
+    for symbol, form, method in (("[]", "value", "part"), ("==", "object", "same"), ("()", "object", "joined"),
+                                 ("/", "object", "parted"), ("/", "value", "scaled")):
+        assert '    ("m.Curve", Symbol("%s"), :%s) => "%s",' % (symbol, form, method) in text
+    text = "\n".join(r_template.object_operators_r([curve]))
+    assert '"[]" = list(value = "part")' in text and '"/" = list(object = "parted", value = "scaled")' in text
+    assert '"()" = list(object = "joined")' in text and '"==" = list(object = "same")' in text
+
+
+def test_the_runtimes_read_the_spellings():
+    # (R's and Julia's operators are the runtime's, over the tables above)
+    runtime = (ROOT / "r/mojolearn/R/model.R").read_text(encoding="utf-8")
+    for part in ('forms[["[]"]]$value', 'forms[["()"]]$object', '"==" = as.logical(out)'):
+        assert part in runtime, part
+    runtime = (ROOT / "julia/Mojolearn.jl/src/runtime.jl").read_text(encoding="utf-8")
+    for part in ("Base.getindex(o::FittedObject, k)", "(o::FittedObject)(q::FittedObject; keywords...)",
+                 "Base.:(==)(a::FittedObject, b::FittedObject)", "Base.hash(o::FittedObject, h::UInt)"):
+        assert part in runtime, part
 
 
 def test_an_object_given_as_an_array_its_constructor_takes():

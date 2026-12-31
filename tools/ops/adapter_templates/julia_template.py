@@ -1961,7 +1961,7 @@ def object_operators_jl(rows):
         return jl_string("%s.%s" % (o["module"], name))
     out = ["const _OBJECT_OPERATORS = Dict{Tuple{String,Symbol,Symbol},String}("]
     out += ["    (%s, Symbol(%s), :%s) => %s," % (key(o, o["name"]), jl_string(symbol), form, jl_string(method))
-            for o in rows if o["makes"] == o["name"] for symbol, forms in sorted((o["kind"].get("operators") or {}).items())
+            for o in rows if o["makes"] == o["name"] for symbol, forms in plan.object_operators(o, "spellings").items()
             for form, method in sorted(forms.items())]
     out += [")", "const _OBJECT_OPERANDS = Dict{String,Vector{Pair{String,Symbol}}}("]
     out += ["    %s => [%s]," % (key(o, o["name"]), ", ".join(
