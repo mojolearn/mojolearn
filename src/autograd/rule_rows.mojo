@@ -64,6 +64,7 @@ from differentiate.rule_rows_differentiate import rule_rows_differentiate
 from optimize.rule_rows_elementwise import rule_rows_elementwise
 from orthopoly.rules_orthopoly import rule_rows_orthopoly
 from sampling.rule_rows_sampling import rule_rows_sampling
+from constants.rules_constants import rule_rows_constants
 from multigrid.rules_multigrid import rule_rows_multigrid
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
@@ -204,6 +205,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_orthopoly(operation, ask, made):  # the polynomials' values and arithmetic (unit orthopoly)
         return
     if rule_rows_sampling(operation, ask, made):  # the samplers' (unit sampling)
+        return
+    if rule_rows_constants(operation, ask, made):  # the conversions of scipy.constants (unit constants)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return

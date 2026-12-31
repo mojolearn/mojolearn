@@ -8,10 +8,10 @@ Numbers are read as Python's float() reads them (formats/svmlight.mojo `svm_numb
 read back to the same float64 (core/float_text.mojo). Host code on every column: a file is host bytes. No state."""
 from std.memory import bitcast
 from core.float_text import schema_float_e, schema_float_repr
-from core.fn_entry_kit import FN_F64, FN_I32, FN_I64, FN_U8, fn_item_bytes, fn_lent
+from core.fn_entry_kit import FN_F64, FN_I64, FN_U8, fn_lent
 from core.host_column import host_items
 from core.member_schema_text import schema_parse_int
-from core.result_array import ResultArray, ResultNesting, result_shaped
+from core.result_array import ResultArray, ResultNesting, result_notices_append, result_shaped
 from core.result_words import result_words
 from formats.formats_io import mi_file_unzipped, mi_write_file
 from formats.sparse_make_run import Entries, SP_CSR, make_from
@@ -25,10 +25,15 @@ struct IoAnswer(Movable):
     """The fields of one call's RESULT, in the order they are written, and the form of the nested ones."""
     var fields: List[ResultArray]
     var nesting: ResultNesting
+    #: the notices of the call and their categories (core/result_array.mojo RESULT_NOTICES)
+    var notices: List[String]
+    var categories: List[Int]
 
     def __init__(out self):
         self.fields = List[ResultArray]()
         self.nesting = ResultNesting()
+        self.notices = List[String]()
+        self.categories = List[Int]()
 
     def put(mut self, var field: ResultArray):
         self.fields.append(field^)
@@ -78,7 +83,8 @@ struct IoAnswer(Movable):
         self.wholes(name + ".shape", [entries.rows, entries.cols])
 
     def finished(mut self) -> List[ResultArray]:
-        """The fields, with the three that say the nested ones' form."""
+        """The fields, with the three that say the nested ones' form and those of the notices."""
+        result_notices_append(self.fields, self.notices, self.categories)
         var forms = self.nesting.fields()
         for k in range(len(forms)):  # small-loop(the three nesting fields)
             self.fields.append(forms[k].copy())

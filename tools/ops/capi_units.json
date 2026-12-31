@@ -539,6 +539,18 @@
   {"unit": "sparsearrays", "root": "capi/split/unit_sparsearrays.mojo", "member_rows": [],
    "function_rows": ["sparse/function_rows_sparse_arrays.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "scipy.sparse's matrix types, csr_array to lil_array (lane w1238, 2026-12-31): the table mojolearn.sparse.arrays.v1 and the rules of its functions (sparse/). A unit of its own so that an edit of a type's operation rebuilds this library and not the constructors'. It compiles the conversion between the formats (formats/sparse_make_body.mojo, sparse_make_run.mojo, sparse_matrix.mojo, sparse_values.mojo), one body with sparsemake's, and the product with a block of the linear operators (operators/product.mojo and the leaves under it); it asks no unit but through the rule door and answers none"}
+   "note": "scipy.sparse's matrix types, csr_array to lil_array (lane w1238, 2026-12-31): the table mojolearn.sparse.arrays.v1 and the rules of its functions (sparse/). A unit of its own so that an edit of a type's operation rebuilds this library and not the constructors'. It compiles the conversion between the formats (formats/sparse_make_body.mojo, sparse_make_run.mojo, sparse_matrix.mojo, sparse_values.mojo), one body with sparsemake's, and the product with a block of the linear operators (operators/product.mojo and the leaves under it); it asks no unit but through the rule door and answers none"},
+  {"unit": "constants", "root": "capi/split/unit_constants.mojo", "member_rows": [],
+   "function_rows": ["constants/function_rows_constants.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "scipy.constants' functions (lane w1243, 2026-12-31): the table mojolearn.constants.functions.v1 and the rules of its conversions (constants/). A unit of its own so that a new CODATA table rebuilds this library alone; it asks no unit but through the rule door and answers none"},
+  {"unit": "fileio", "root": "capi/split/unit_fileio.mojo", "member_rows": [],
+   "function_rows": ["formats/function_rows_io.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "scipy.io's files (lane w1243, 2026-12-31): the table mojolearn.io.functions.v1 (formats/io_*.mojo). A unit of its own so that an edit of a format rebuilds this library and not the image formats' (unit formats). It compiles the file helpers, the netCDF parser and the number reader it shares with that unit (formats/formats_io.mojo, netcdf_read.mojo, svmlight.mojo) and the sparse constructors' conversion to CSR (formats/sparse_make_run.mojo); it asks no other unit and answers none"},
+  {"unit": "plots", "root": "capi/split/unit_plots.mojo", "member_rows": [],
+   "function_rows": ["plots/function_rows_plots.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "the coordinates of the pictures scipy.spatial and scikit-learn draw (lane w1243, 2026-12-31): the table mojolearn.plots.functions.v1 (plots/), host arithmetic over a diagram's arrays; it asks no other unit and answers none"}
  ]
 }

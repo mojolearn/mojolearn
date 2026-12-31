@@ -571,7 +571,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # lane w1236: scipy.linalg.interpolative
                                         "interpolative",
                                         # lane w1238: scipy.sparse's matrix types
-                                        "sparsearrays"}
+                                        "sparsearrays",
+                                        # lane w1243: scipy.constants' functions, scipy.io's files, the pictures' coordinates
+                                        "constants", "fileio", "plots"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
