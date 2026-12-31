@@ -12,7 +12,8 @@ The objective's value moves with the data as if the solution stood still (the en
 grad b = -y, and no system is solved.
 
 THE GUARD, when the node is recorded: the forward's word `differentiable` (cvxlayers/cone_body.mojo: a row active with a multiplier of 0, or no
-solution), and the backward's own status for a gradient of ones (a solution that is not unique). Each is refused in words.
+solution), and the backward's own status for one gradient (a solution that is not unique). Each is refused in words; a backward whose own gradient
+meets a system without a solution all the same answers NaN, never a wrong number.
 
 THE PROJECTIONS (22641): project_simplex, sparsemax and project_box by their own formula with the places above 0, or between the bounds, held:
 x = (v - (sum of v there - radius) / count) there and 0 elsewhere. The formula is differentiated, so its derivative can be too. At a tie (a
@@ -22,7 +23,7 @@ THE COST. A backward of a program factors one matrix of its variables and rows o
 iterations. The solver's iterations are not read. CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, rule_mark
 from autograd.function_rule_state import RuleStatement, stated_reads_all
-from autograd.function_rule_steps import _spread
+from autograd.function_rule_steps import _counting, _spread
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from core.native_json_value import JSON_OBJECT, JsonDoc, json_kind, json_member, json_write
@@ -248,8 +249,6 @@ def _pulled(mut p: RuleProgram, call: RuleCall, s: _Sizes, cones: String, mut v:
         y = _joined(p, s, v.y, v.lam, 1)
         var free = p.full(s.dims([s.z]), Float32(0)) if s.z > 0 else -1
         slack = _joined(p, s, free, v.slack, 1)
-        if s.l == 0:
-            slack = free
         given = String("grad_x") if call.output == 0 else (String("grad_s") if call.output == 3 else String("grad_y"))
         if call.output == 1 and s.l > 0:
             var rest = p.full(s.dims([s.l]), Float32(0))
@@ -379,8 +378,12 @@ def _program_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         if r.wants(i):
             var part = _of_data(r.backward, call, s, v, k)
             r.give(i, part)
-    # the guard: 1 less the forward's word, and the backward's status for ones
-    w.g = r.guard.full(call.out_shape.dims(), Float32(1))
+    # the guard: 1 less the forward's word, and the backward's status for a gradient of numbers that differ, 1 and 0.618 more a place: a
+    # direction the solution is free in, a difference of two places most often, is seen by it where a gradient of ones is blind to it
+    var ones = r.guard.full(call.out_shape.dims(), Float32(1))
+    var places = _counting(r.guard, extents[call.output])
+    var ramp = r.guard.scale(places, Float32(0.618))
+    w.g = r.guard.add(ones, ramp)
     _pulled(r.guard, call, s, cones, w)
     var none = List[Int]()
     var status = r.guard.output(w.vjp, _STATUS, s.dims(none))

@@ -1,7 +1,7 @@
 diff --git a/cvxlayers/rules_cvxlayers.mojo b/cvxlayers/rules_cvxlayers.mojo
 --- a/cvxlayers/rules_cvxlayers.mojo
 +++ b/cvxlayers/rules_cvxlayers.mojo
-@@ -284,3 +284,3 @@
+@@ -283,3 +283,3 @@
      if call.name == _POLYTOPE:
 -        return p.scale(slope, Float32(-1))
 +        return slope  # SABOTAGE (w1295-nearest-sign)
