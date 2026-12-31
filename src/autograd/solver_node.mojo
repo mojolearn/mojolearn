@@ -130,6 +130,14 @@ def solver_keep(interior: Int, every: Int, unsaid: Int) -> Int:
     return 1
 
 
+@always_inline
+def solver_segments(interior: Int, keep: Int) -> Int:
+    """The segments of `keep` steps that `interior` steps are walked in, one at least: the kept states, one a segment.
+    Whole numbers alone (a device thread may ask it)."""
+    var count = (interior + keep - 1) // keep
+    return count if count > 1 else 1
+
+
 @fieldwise_init
 struct SolverStates(ImplicitlyCopyable, Movable):
     """WHAT ONE BACKWARD OF A STRIDING SOLVE HOLDS AND MAKES AGAIN: the one arithmetic the families' buffers are sized by
@@ -154,8 +162,7 @@ struct SolverStates(ImplicitlyCopyable, Movable):
         """The segments of k steps the backward walks, the last first; one where nothing is walked."""
         if not self.walks:
             return 1
-        var count = (self.interior + self.keep - 1) // self.keep
-        return count if count > 1 else 1
+        return solver_segments(self.interior, self.keep)
 
     @always_inline
     def stride(self) -> Int:
