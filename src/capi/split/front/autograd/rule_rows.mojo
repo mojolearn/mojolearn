@@ -73,6 +73,7 @@ from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
 from core.split_unit_names import SPLIT_UNIT_SINDY  # lane w1292
 from core.split_unit_names import SPLIT_UNIT_SENSITIVITY  # lane w1294
 from core.split_unit_names import SPLIT_UNIT_BAYESOPT  # lane w1290
+from core.split_unit_names import SPLIT_UNIT_VI  # lane w1298
 from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
 from core.split_unit_names import SPLIT_UNIT_CVXLAYERS  # lane w1295
 from core.split_unit_names import SPLIT_UNIT_DMD  # lane w1293
@@ -133,6 +134,7 @@ def _holds_rules(unit: Int) -> Bool:
       sindy                     the identification of dynamics' (sindy/rules_sindy.mojo)
       sensitivity               the sensitivity indices' and samples' (sensitivity/rules_sensitivity.mojo)
       cvxlayers                 the convex programs' and the projections' (cvxlayers/rules_cvxlayers.mojo)
+      vi                        variational inference's (vi/rules_vi.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
@@ -191,7 +193,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_CDE
             or unit == SPLIT_UNIT_SINDY
             or unit == SPLIT_UNIT_PCE
-            or unit == SPLIT_UNIT_NEIGHBORS)
+            or unit == SPLIT_UNIT_NEIGHBORS
+            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_VI)
 
 
 def _names_a_class(name: String) -> Bool:

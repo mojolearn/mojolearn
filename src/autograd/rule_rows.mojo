@@ -102,6 +102,7 @@ from training.rule_rows_optim import rule_rows_optim
 from training.rule_rows_shards import rule_rows_shards
 from training.rule_rows_training import rule_rows_training
 from tsa.rule_rows_tsa import rule_rows_tsa
+from vi.rules_vi import rule_rows_vi
 from x_linear.rule_rows_linear import rule_rows_linear
 from x_prep.rule_rows_utils import rule_rows_utils
 from bayesopt.rules_bayesopt import rule_rows_bayesopt
@@ -258,6 +259,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_sensitivity(operation, ask, made):  # the sensitivity indices' and samples' (unit sensitivity)
         return
     if rule_rows_cvxlayers(operation, ask, made):  # the convex programs' and the projections' (unit cvxlayers)
+        return
+    if rule_rows_vi(operation, ask, made):  # variational inference's (unit vi)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return

@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -410,5 +410,5 @@
+     elif kind == GK_FULL and j >= nd:
+         i = _tri_row(j - nd)
+-        k = j - nd - tri_place(i, 0)
++        k = i - (j - nd - tri_place(i, 0))  # SABOTAGE (w1298-factor-turned)
+     elif kind == GK_LOW_RANK and j >= nd + nd * r:
+         i = j - nd - nd * r

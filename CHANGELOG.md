@@ -53,6 +53,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
   `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
   values in the points too, and the fits in the model's evaluations.
+### Variational inference
+
+- **`mojolearn.infer`** fits a distribution to a Bayesian posterior, with NumPyro's names: `SVI` (`run`, `init`, `update`, `evaluate`,
+  `get_params`), the guides `AutoNormal`, `AutoMultivariateNormal`, `AutoLowRankMultivariateNormal`, `AutoDelta` and
+  `AutoLaplaceApproximation`, a `Guide` of your own, the losses `Trace_ELBO`, `TraceMeanField_ELBO`, `RenyiELBO` and `TraceGraph_ELBO`,
+  minibatches (`data_size`, `subsample_size`) and `Predictive`. The model is a saved `mojolearn.ops` program of its log density, its
+  sites on their own supports. Training runs on the device from the first step to the last, and one seed gives the same draws on every device.
+- **`infer.elbo_loss`** carries gradients in the guide's parameters and in the data, so it can be the objective of any optimizer or a part of a
+  larger recorded program; so do the draws, medians and quantiles of a guide, and predictions.
 
 ### Random variates of any density
 

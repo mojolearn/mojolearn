@@ -590,7 +590,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "bayesopt",
                                         "dmd",
                                         # lane w1297: polynomial chaos expansions
-                                        "pce"}
+                                        "pce",
+                                        "vi"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}

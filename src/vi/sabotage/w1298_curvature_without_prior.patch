@@ -1,0 +1,9 @@
+diff --git a/vi/program_cells.mojo b/vi/program_cells.mojo
+--- a/vi/program_cells.mojo
++++ b/vi/program_cells.mojo
+@@ -245,4 +245,4 @@
+             if not free:
+                 var spread = w[unsafe_offset=vs(spec, VO_PRIOR_SCALE) + i]
+-                h = sub(h, div(v[unsafe_offset=i], mul(spread, spread)))
++                h = sub(h, div(Float32(0), mul(spread, spread)))  # SABOTAGE (w1298-curvature-without-prior)
+             w[unsafe_offset=vs(spec, VO_H) + i * nd + j] = sub(Float32(0), h)
