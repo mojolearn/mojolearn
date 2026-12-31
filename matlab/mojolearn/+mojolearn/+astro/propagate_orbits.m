@@ -5,14 +5,14 @@ function varargout = propagate_orbits(varargin)
 %     r0: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 %     v0: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 %     t_eval: an array (F32). The times at which the state is given (s), increasing.
-%     mu: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). The default is the Earth's, GM_EARTH.
-%     j2: an array (F32), optional. The second zonal harmonic; J2_EARTH by default.
-%     r_eq: an array (F32), optional. The equatorial radius (m), positive; R_EARTH by default.
-%     ballistic_coefficient: an array (F32), optional. Cd A / m (m^2 / kg) of the drag models, non-negative.
-%     rho0: an array (F32), optional. The density at h0 (kg / m^3).
-%     h0: an array (F32), optional. The reference height of the atmosphere (m).
-%     scale_height: an array (F32), optional. The atmosphere's scale height (m), positive.
-%     omega: an array (F32), optional. The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default.
+%     mu: an array (F32), or one number; default 398600441800000.0. The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). The default is the Earth's, GM_EARTH.
+%     j2: an array (F32), or one number; default 0.00108262668. The second zonal harmonic; J2_EARTH by default.
+%     r_eq: an array (F32), or one number; default 6378137.0. The equatorial radius (m), positive; R_EARTH by default.
+%     ballistic_coefficient: an array (F32), or one number; default 0.0. Cd A / m (m^2 / kg) of the drag models, non-negative.
+%     rho0: an array (F32), or one number; default 1.225. The density at h0 (kg / m^3).
+%     h0: an array (F32), or one number; default 0.0. The reference height of the atmosphere (m).
+%     scale_height: an array (F32), or one number; default 8500.0. The atmosphere's scale height (m), positive.
+%     omega: an array (F32), or one number; default 7.292115e-05. The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default.
 %     method: The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt (str, default "RK45").
 %     force_model: The force model: 'two_body', 'j2', 'drag' or 'j2_drag' (str, default "two_body").
 %     t0: The time of r0, v0 (s) (float, default 0.0).

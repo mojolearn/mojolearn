@@ -370,13 +370,16 @@ def comment(text):
 VALUE_WORDS = {"int": "int", "float": "float", "bool": "bool", "str": "str", "None": "None",
                "tuple": "tuple of numbers", "list": "list of numbers", "array": "array", "dict": "dict",
                "complex": "complex number (an array of one row: the real part, the imaginary part)",
+               "bytes": "bytes (Value::byte_string)",
                "estimator": "estimator", "estimator_list": "list of estimators"}
 # Each reading's C++ field type: a param_grid is a Grid (applied by mojolearn_estimator_grid after construction); every
 # other value, a nested estimator included, is a Value (the core reads the reading)
 READINGS = {"estimator", "estimator_list", "param_grid", "scorer", "cv", "program",
             # lane adapt2: C52's session tensor id (an int, or Value::tensors for a list), a hook's handle, nn3's named
             # arrays (the construction's named-array overload) and nn2b2's held arrays (a std::vector<Input> field)
-            "tensor", "hook", "named_arrays", "held_arrays"}
+            "tensor", "hook", "named_arrays", "held_arrays",
+            # a text, None or an estimator (GradientBoostingClassifier's init): a Value of any of them
+            "union"}
 
 
 #: (2026-12-17) a list by its items (plan.list_items) and the Value that gives it (was "list of numbers" for every
@@ -424,9 +427,9 @@ COLUMN_DOC = {"device": " Kernels exist for: %s; this program runs on the column
 
 def field_name(name, kwargs=False):
     """A params struct's field of parameter `name` (lane adapter-fix): never the struct's own member pack(), pack()'s
-    local pack_values or the `kwargs` field; such a parameter's field takes a trailing "_" (free_argument), as a C++
-    keyword's does."""
-    return free_argument(cpp_name(name, "parameter"), {"pack", "pack_values"} | ({"kwargs"} if kwargs else set()))
+    local pack_values or the `kwargs` field, and never `std`, which would hide the namespace from the fields after it
+    (nn.init.normal_'s std); such a parameter's field takes a trailing "_" (free_argument), as a C++ keyword's does."""
+    return free_argument(cpp_name(name, "parameter"), {"pack", "pack_values", "std"} | ({"kwargs"} if kwargs else set()))
 
 
 def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False):
@@ -452,6 +455,9 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
             continue
         doc = "%s, %s: %s%s" % (value_doc(p), default_doc(p), comment(p.get("doc", "")),
                                  plan.column_doc(owner, p["name"], COLUMN_DOC))
+        if p.get("array_form"):
+            doc += (plan.OR_ARRAY if p["value"] == "float" else " Give ") + (
+                "Value::array_item(values), viewed: the array outlives the call.")
         if p.get("datetime_word") is not None:
             # ABI 11 (audit-p3-n-prophet X3): its times may be datetimes, passed as MOJOLEARN_VALUE_DATETIMES
             doc += " Datetimes: Value::datetimes(time points)."
@@ -2669,11 +2675,17 @@ def function_lines(f, scope_names, scope, mode=None):
         body.append("values.add(%s, tree_);" % cstr(filled[1]))
     if answers is not None:
         body.append("static const detail::ObjectRow row%s;" % object_row(answers))
-    if order and listed:
-        # one key and view per item, in order (detail::ArrayList: an unnamed item, an absent one)
-        call = "table.run_lists(detail::ArrayList()%s, %s%s)" % ("".join(".%s(%s, %s)" % (
-            "named" if arrays[a].get("named") else "list" if arrays[a].get("list") else "one", cstr(a), argname[a])
-            for a in order), values, given)
+    # one key and view per item, in order (detail::ArrayList: an unnamed item, an absent one)
+    items = "detail::ArrayList()" + "".join(".%s(%s, %s)" % (
+        "named" if arrays[a].get("named") else "list" if arrays[a].get("list") else "one", cstr(a), argname[a]) for a in order)
+    if f["numbers"]:
+        # named values the core takes among the arrays (plan.numbers_named: an orbit's mu, one number or one a body)
+        if filled or answers is not None or dst_params:
+            raise Refused("cpp_template: function %s has a named value that is an array (%s) beside a tree, an object or an "
+                          "out=" % (f["path"], ", ".join(f["numbers"])))
+        call = "table.run_numbers({%s}, %s, params.pack<Keywords>(), keywords)" % (", ".join(map(cstr, f["numbers"])), items)
+    elif order and listed:
+        call = "table.run_lists(%s, %s%s)" % (items, values, given)
     else:
         call = "table.run({%s}, {%s}, %s%s)" % (", ".join(cstr(a) for a in order), ", ".join(argname[a] for a in order),
                                                values, given)
@@ -2693,7 +2705,9 @@ def function_lines(f, scope_names, scope, mode=None):
             # lane w656 (T9): the wrapper's return type, formals and value fields, for a frozen distribution's methods
             # (`frozen_lines`)
             "ret": ret, "formals": list(params),
-            "fields": [field_name(p["name"], False) for p in value_params]}
+            "fields": [field_name(p["name"], False) for p in value_params],
+            # the fields that take a number or an array (plan.numbers_named)
+            "numbers": f["numbers"]}
     return out
 
 
@@ -3829,6 +3843,10 @@ def forms_typed_cpp(plans, left_classes, left_functions):
             body.append("        %s::%s p;" % (r["scope"], r["struct"]))
             for n, k, v, _req in c["values"]:
                 body.append("        p.%s = %s;" % (field_name(n), _cpp_value(k, v)))
+            for n in r["numbers"]:
+                if n in sent:
+                    body.append("        p.%s = Value::array_item(array_of(%d, %d));" % (field_name(n), sent[n],
+                                                                                        c["offsets"][n] // 10))
             args.append("p")
         body.append("        (void)%s::%s(%s);" % (r["scope"], r["name"], ", ".join(args)))
         out += ["    run(%s, [&]() {" % cstr(c["path"])] + body + ["    }, %s);" % expect_cpp(c["expect"])]
@@ -3842,6 +3860,7 @@ def forms_typed_cpp(plans, left_classes, left_functions):
             body.append("        %s::%s p;" % (r["scope"], r["struct"]))
             for n, k, v, _req in c["values"]:
                 body.append("        p.%s = %s;" % (field_name(n), _cpp_value(k, v)))
+            body += ["        p.%s = Value::tensor(x_);" % field_name(n) for n in r["numbers"] if n in sent]
             args.append("p")
         parts = c["path"].split(".")[:-1]
         body.append("        (void)s_.%s.%s(%s);" % (
@@ -4273,8 +4292,8 @@ def render(manifest, conformance, function_conformance=None):
     scopes = {"mojolearn": top}
     # lane FIX-TEMPLATES: what the headers LEFT (a class, a (class, method), a function path) has no conformance row
     left_classes, left_functions = set(), set()
-    # the manifest is read once (plan.build_plans); everything below renders plans
-    plans = plan.build_plans(manifest, conformance, function_conformance)
+    # the manifest is read once (plan.language_plans); everything below renders plans
+    plans = plan.language_plans(LANG, manifest, conformance, function_conformance)
     TYPED_FORMS.start()
     CLASSES.clear()
     out = {OUT_ESTIMATORS: estimators_hpp(plans, top, left_classes)}

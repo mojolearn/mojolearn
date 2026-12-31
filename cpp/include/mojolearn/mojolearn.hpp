@@ -2434,6 +2434,22 @@ public:
         v.tree_add(x);
         return v;
     }
+    /// This value where a function takes an array that may be one number (an orbit's mu): a number is an array of rank 0
+    /// over this value, an array (Value::array_item, Value::array, Value::shaped) is itself, and None is an array not
+    /// given. This value outlives the call.
+    Input as_array() const {
+        if (kind_ == MOJOLEARN_VALUE_FLOAT) return Input::raw(&number_, MOJOLEARN_DTYPE_F64, 0, nullptr);
+        if (kind_ == MOJOLEARN_VALUE_INT) return Input::raw(&integer_, MOJOLEARN_DTYPE_I64, 0, nullptr);
+        if (kind_ == MOJOLEARN_VALUE_NONE) return Input();
+        // (a bool and a text are the arrays of one that they are: the core refuses them in the argument's words)
+        if (kind_ == MOJOLEARN_VALUE_BOOL) return Input::raw(&integer_, MOJOLEARN_DTYPE_BOOL, 0, nullptr);
+        if (kind_ == MOJOLEARN_VALUE_TEXT) return Input(std::vector<std::string>{text_});
+        if (kind_ == MOJOLEARN_VALUE_NUMBERS) return Input(numbers_);
+        const Value tree = tree_of(*this);  // (an array value's one ARRAY node: this value's own elements)
+        if (tree.integer_ == 1 && tree.items_.size() == 1) return tree.items_[0];
+        throw Error("TypeError: mojolearn: this argument takes a number or an array: give the number, or "
+                    "Value::array_item(values)");
+    }
     /// The arrays of a TREE's ARRAY nodes, in their index order.
     const std::vector<Input> &tree_items() const noexcept { return items_; }
     /// The same nested value, its ARRAY nodes counted from `n`: a call whose array block holds the `n` arrays of another
@@ -6608,6 +6624,26 @@ public:
     Outputs run_lists(const ArrayList &arrays, const Pack &values,
                       std::initializer_list<std::pair<const char *, const Output *>> given = {}) const {
         return call(arrays.names_.data(), arrays.arrays_.data(), arrays.arrays_.size(), values, given);
+    }
+    /// The call of a wrapper some of whose named values the core takes among the arrays (`numbers`: an orbit's mu, one
+    /// number or one for each body), whether the params struct or the keywords give them; one left unset is not sent.
+    Outputs run_numbers(std::initializer_list<const char *> numbers, const ArrayList &arrays, const Keywords &params,
+                        const Keywords &keywords) const {
+        std::vector<const char *> keys = arrays.names_;
+        std::vector<Input> inputs = arrays.arrays_;
+        Pack values;
+        for (const Keywords *given : {&params, &keywords}) {
+            for (const auto &item : given->items()) {  // small-loop(one call's named values)
+                const char *key = name_c(item.first, "a keyword's name");
+                if (std::find(numbers.begin(), numbers.end(), std::string_view(item.first)) == numbers.end()) {
+                    values.add(key, item.second);
+                    continue;
+                }
+                keys.push_back(key);
+                inputs.push_back(item.second.as_array());
+            }
+        }
+        return call(keys.data(), inputs.data(), inputs.size(), values);
     }
 
 private:

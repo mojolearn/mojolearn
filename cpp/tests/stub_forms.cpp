@@ -858,6 +858,30 @@ void an_object_is_its_array_and_has_its_operators() {
     CHECK(last_call() == want && want.rfind("function signal.system_negated\n", 0) == 0);
 }
 
+/// An orbit's mu: a number by the name callers write, in the params struct or among the keywords, is an array of rank 0
+/// under that name; an array given there is itself; unset, it is not sent.
+void a_number_is_the_array_it_stands_for() {
+    const double r[] = {1.0, 2.0, 3.0}, v[] = {4.0, 5.0, 6.0};
+    const mojolearn::Input at(r, {3}), speed(v, {3});
+    mojolearn::astro::state_to_kepler_params p;
+    p.deg = true;
+    (void)mojolearn::astro::state_to_kepler(at, speed, p);
+    std::string rec = last_call();
+    CHECK(rec.rfind("function astro.state_to_kepler\n", 0) == 0 && rec.find("mu") == std::string::npos);
+    CHECK(has(line(rec, "value deg"), "kind=BOOL"));
+    p.mu = 2.5;
+    (void)mojolearn::astro::state_to_kepler(at, speed, p);
+    rec = last_call();
+    CHECK(has(line(rec, "array mu"), "rank=0") && has(line(rec, "array mu"), "sum=2.5"));
+    CHECK(rec.find("value mu") == std::string::npos && has(line(rec, "array v"), "sum=15"));
+    (void)mojolearn::astro::state_to_kepler(at, speed, {}, mojolearn::Keywords{{"mu", 3}});
+    CHECK(has(line(last_call(), "array mu"), "rank=0") && has(line(last_call(), "array mu"), "sum=3"));
+    const std::vector<double> each{7.0, 8.0};
+    p.mu = mojolearn::Value::array_item(each);
+    (void)mojolearn::astro::state_to_kepler(at, speed, p);
+    CHECK(has(line(last_call(), "array mu"), "rank=1 shape=2") && has(line(last_call(), "array mu"), "sum=15"));
+}
+
 }  // namespace
 
 int main() {
@@ -868,6 +892,7 @@ int main() {
         {"an_interpolator_object_is_changed_into_another", an_interpolator_object_is_changed_into_another},
         {"a_nonlinear_constraint_is_sent_whole", a_nonlinear_constraint_is_sent_whole},
         {"an_object_is_its_array_and_has_its_operators", an_object_is_its_array_and_has_its_operators},
+        {"a_number_is_the_array_it_stands_for", a_number_is_the_array_it_stands_for},
         {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
         {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call},
         {"a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once",

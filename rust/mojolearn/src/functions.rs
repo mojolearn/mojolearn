@@ -351,6 +351,16 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.pbwa", &["out"]),
 ];
 
+/// The arrays that may be given as one named number, by path: `call_function` by path hands each to the core among
+/// the arrays.
+pub(crate) static NUMBER_ARRAYS: &[(&std::ffi::CStr, &[&std::ffi::CStr])] = &[
+    (c"astro.kepler_to_state", &[c"mu"]),
+    (c"astro.state_to_kepler", &[c"mu"]),
+    (c"astro.kepler_propagate", &[c"mu"]),
+    (c"astro.propagate_orbits", &[c"mu", c"j2", c"r_eq", c"ballistic_coefficient", c"rho0", c"h0", c"scale_height", c"omega"]),
+    (c"astro.ballistic_trajectory", &[c"g", c"ballistic_coefficient", c"rho0", c"h0", c"scale_height"]),
+];
+
 /// Python's `OverlapResult`: the outputs of `causal.overlap_diagnostics` by name.
 pub type OverlapResult = crate::Outputs;
 
@@ -2750,13 +2760,14 @@ pub mod astro {
     /// - `raan`: The right ascension of the ascending node, in any shape; a single value is used for every point.
     /// - `argp`: The argument of periapsis, in any shape; a single value is used for every point.
     /// - `nu`: The true anomaly, in any shape; a single value is used for every point.
-    /// - `mu`: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH.
     /// - `r`: Position (m), (items, 3).
     /// - `v`: Velocity (m / s), (items, 3).
     pub fn kepler_to_state<'a>(a: impl Into<ArrayRef<'a>>, ecc: impl Into<ArrayRef<'a>>, inc: impl Into<ArrayRef<'a>>, raan: impl Into<ArrayRef<'a>>, argp: impl Into<ArrayRef<'a>>, nu: impl Into<ArrayRef<'a>>) -> KeplerToState<'a> { call_of!(KeplerToState, array(c"a", a.into()), array(c"ecc", ecc.into()), array(c"inc", inc.into()), array(c"raan", raan.into()), array(c"argp", argp.into()), array(c"nu", nu.into())) }
     call_builder! { kepler_to_state => KeplerToState<'a>, F_KEPLER_TO_STATE [call] [call_in Session function];
-        /// the array `mu` (F32).
-        mu: impl Into<ArrayRef<'a>> = array(c"mu", mu.into());
+        /// The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH (default `398600441800000.0`).
+        mu: f64 = value(c"mu", Value::Float(mu));
+        /// `mu` as an array (F32), in the place of its one number.
+        mu_array: impl Into<ArrayRef<'a>> = array(c"mu", mu_array.into());
         /// Angles in degrees (default `False`).
         deg: bool = value(c"deg", Value::Bool(deg));
         /// Numeric mode of this call: None or this library's own (default `None`).
@@ -2764,7 +2775,7 @@ pub mod astro {
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
-    static F_KEPLER_TO_STATE: FunctionCell = FunctionCell::new(c"astro.kepler_to_state");
+    static F_KEPLER_TO_STATE: FunctionCell = FunctionCell::numbered(c"astro.kepler_to_state", &[], &[c"mu"]);
 
     /// Position and velocity to classical orbital elements (poliastro's rv2coe).
     ///
@@ -2772,7 +2783,6 @@ pub mod astro {
     ///
     /// - `r`: The positions (m), one or (items, 3).
     /// - `v`: The velocities (m / s), one or (items, 3).
-    /// - `mu`: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (what depends on it is NaN for an orbit whose own is not above 0). The default is the Earth's, GM_EARTH.
     /// - `a`: Semi-major axis (m).
     /// - `ecc`: Eccentricity.
     /// - `inc`: Inclination.
@@ -2781,8 +2791,10 @@ pub mod astro {
     /// - `nu`: True anomaly, \[-pi, pi).
     pub fn state_to_kepler<'a>(r: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> StateToKepler<'a> { call_of!(StateToKepler, array(c"r", r.into()), array(c"v", v.into())) }
     call_builder! { state_to_kepler => StateToKepler<'a>, F_STATE_TO_KEPLER [call] [call_in Session function];
-        /// the array `mu` (F32).
-        mu: impl Into<ArrayRef<'a>> = array(c"mu", mu.into());
+        /// The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (what depends on it is NaN for an orbit whose own is not above 0). The default is the Earth's, GM_EARTH (default `398600441800000.0`).
+        mu: f64 = value(c"mu", Value::Float(mu));
+        /// `mu` as an array (F32), in the place of its one number.
+        mu_array: impl Into<ArrayRef<'a>> = array(c"mu", mu_array.into());
         /// Angles in degrees (default `False`).
         deg: bool = value(c"deg", Value::Bool(deg));
         /// Numeric mode of this call: None or this library's own (default `None`).
@@ -2790,7 +2802,7 @@ pub mod astro {
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
-    static F_STATE_TO_KEPLER: FunctionCell = FunctionCell::new(c"astro.state_to_kepler");
+    static F_STATE_TO_KEPLER: FunctionCell = FunctionCell::numbered(c"astro.state_to_kepler", &[], &[c"mu"]);
 
     /// Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.
     ///
@@ -2799,13 +2811,14 @@ pub mod astro {
     /// - `r0`: The starting position of each body (m), (bodies, 3), or one of 3 values.
     /// - `v0`: The starting velocity of each body (m / s), in the shape of r0.
     /// - `t`: The times after the start at which the state is given (s).
-    /// - `mu`: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH.
     /// - `r`: Positions, (bodies, T, 3).
     /// - `v`: Velocities, (bodies, T, 3).
     pub fn kepler_propagate<'a>(r0: impl Into<ArrayRef<'a>>, v0: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> KeplerPropagate<'a> { call_of!(KeplerPropagate, array(c"r0", r0.into()), array(c"v0", v0.into()), array(c"t", t.into())) }
     call_builder! { kepler_propagate => KeplerPropagate<'a>, F_KEPLER_PROPAGATE [call] [call_in Session function];
-        /// the array `mu` (F32).
-        mu: impl Into<ArrayRef<'a>> = array(c"mu", mu.into());
+        /// The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH (default `398600441800000.0`).
+        mu: f64 = value(c"mu", Value::Float(mu));
+        /// `mu` as an array (F32), in the place of its one number.
+        mu_array: impl Into<ArrayRef<'a>> = array(c"mu", mu_array.into());
         /// Newton steps on Kepler's equation, 1 to 1000 (default `12`).
         newton_iterations: i64 = value(c"newton_iterations", Value::Int(newton_iterations));
         /// Numeric mode of this call: None or this library's own (default `None`).
@@ -2813,7 +2826,7 @@ pub mod astro {
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
-    static F_KEPLER_PROPAGATE: FunctionCell = FunctionCell::new(c"astro.kepler_propagate");
+    static F_KEPLER_PROPAGATE: FunctionCell = FunctionCell::numbered(c"astro.kepler_propagate", &[], &[c"mu"]);
 
     /// Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's RK45, RK23, DOP853, Radau, BDF and LSODA with its step control; RK4, leapfrog, Yoshida 4).
     ///
@@ -2822,14 +2835,6 @@ pub mod astro {
     /// - `r0`: The starting position of each body (m), (bodies, 3), or one of 3 values.
     /// - `v0`: The starting velocity of each body (m / s), in the shape of r0.
     /// - `t_eval`: The times at which the state is given (s), increasing.
-    /// - `mu`: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). The default is the Earth's, GM_EARTH.
-    /// - `j2`: The second zonal harmonic; J2_EARTH by default.
-    /// - `r_eq`: The equatorial radius (m), positive; R_EARTH by default.
-    /// - `ballistic_coefficient`: Cd A / m (m^2 / kg) of the drag models, non-negative.
-    /// - `rho0`: The density at h0 (kg / m^3).
-    /// - `h0`: The reference height of the atmosphere (m).
-    /// - `scale_height`: The atmosphere's scale height (m), positive.
-    /// - `omega`: The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default.
     /// - `r`: Positions, (bodies, T, 3).
     /// - `v`: Velocities, (bodies, T, 3).
     pub fn propagate_orbits<'a>(r0: impl Into<ArrayRef<'a>>, v0: impl Into<ArrayRef<'a>>, t_eval: impl Into<ArrayRef<'a>>) -> PropagateOrbits<'a> { call_of!(PropagateOrbits, array(c"r0", r0.into()), array(c"v0", v0.into()), array(c"t_eval", t_eval.into())) }
@@ -2852,28 +2857,44 @@ pub mod astro {
         first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
         /// The most steps of one body, at least 1 (default `100000`).
         max_steps: i64 = value(c"max_steps", Value::Int(max_steps));
-        /// the array `mu` (F32).
-        mu: impl Into<ArrayRef<'a>> = array(c"mu", mu.into());
-        /// the array `j2` (F32).
-        j2: impl Into<ArrayRef<'a>> = array(c"j2", j2.into());
-        /// the array `r_eq` (F32).
-        r_eq: impl Into<ArrayRef<'a>> = array(c"r_eq", r_eq.into());
-        /// the array `ballistic_coefficient` (F32).
-        ballistic_coefficient: impl Into<ArrayRef<'a>> = array(c"ballistic_coefficient", ballistic_coefficient.into());
-        /// the array `rho0` (F32).
-        rho0: impl Into<ArrayRef<'a>> = array(c"rho0", rho0.into());
-        /// the array `h0` (F32).
-        h0: impl Into<ArrayRef<'a>> = array(c"h0", h0.into());
-        /// the array `scale_height` (F32).
-        scale_height: impl Into<ArrayRef<'a>> = array(c"scale_height", scale_height.into());
-        /// the array `omega` (F32).
-        omega: impl Into<ArrayRef<'a>> = array(c"omega", omega.into());
+        /// The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). The default is the Earth's, GM_EARTH (default `398600441800000.0`).
+        mu: f64 = value(c"mu", Value::Float(mu));
+        /// `mu` as an array (F32), in the place of its one number.
+        mu_array: impl Into<ArrayRef<'a>> = array(c"mu", mu_array.into());
+        /// The second zonal harmonic; J2_EARTH by default (default `0.00108262668`).
+        j2: f64 = value(c"j2", Value::Float(j2));
+        /// `j2` as an array (F32), in the place of its one number.
+        j2_array: impl Into<ArrayRef<'a>> = array(c"j2", j2_array.into());
+        /// The equatorial radius (m), positive; R_EARTH by default (default `6378137.0`).
+        r_eq: f64 = value(c"r_eq", Value::Float(r_eq));
+        /// `r_eq` as an array (F32), in the place of its one number.
+        r_eq_array: impl Into<ArrayRef<'a>> = array(c"r_eq", r_eq_array.into());
+        /// Cd A / m (m^2 / kg) of the drag models, non-negative (default `0.0`).
+        ballistic_coefficient: f64 = value(c"ballistic_coefficient", Value::Float(ballistic_coefficient));
+        /// `ballistic_coefficient` as an array (F32), in the place of its one number.
+        ballistic_coefficient_array: impl Into<ArrayRef<'a>> = array(c"ballistic_coefficient", ballistic_coefficient_array.into());
+        /// The density at h0 (kg / m^3) (default `1.225`).
+        rho0: f64 = value(c"rho0", Value::Float(rho0));
+        /// `rho0` as an array (F32), in the place of its one number.
+        rho0_array: impl Into<ArrayRef<'a>> = array(c"rho0", rho0_array.into());
+        /// The reference height of the atmosphere (m) (default `0.0`).
+        h0: f64 = value(c"h0", Value::Float(h0));
+        /// `h0` as an array (F32), in the place of its one number.
+        h0_array: impl Into<ArrayRef<'a>> = array(c"h0", h0_array.into());
+        /// The atmosphere's scale height (m), positive (default `8500.0`).
+        scale_height: f64 = value(c"scale_height", Value::Float(scale_height));
+        /// `scale_height` as an array (F32), in the place of its one number.
+        scale_height_array: impl Into<ArrayRef<'a>> = array(c"scale_height", scale_height_array.into());
+        /// The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default (default `7.292115e-05`).
+        omega: f64 = value(c"omega", Value::Float(omega));
+        /// `omega` as an array (F32), in the place of its one number.
+        omega_array: impl Into<ArrayRef<'a>> = array(c"omega", omega_array.into());
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
-    static F_PROPAGATE_ORBITS: FunctionCell = FunctionCell::new(c"astro.propagate_orbits");
+    static F_PROPAGATE_ORBITS: FunctionCell = FunctionCell::numbered(c"astro.propagate_orbits", &[], &[c"mu", c"j2", c"r_eq", c"ballistic_coefficient", c"rho0", c"h0", c"scale_height", c"omega"]);
 
     /// A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.
     ///
@@ -2882,11 +2903,6 @@ pub mod astro {
     /// - `r0`: The starting position of each body (m), (bodies, 3), or one of 3 values.
     /// - `v0`: The starting velocity of each body (m / s), in the shape of r0.
     /// - `t_eval`: The times at which the state is given (s), increasing.
-    /// - `g`: Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN).
-    /// - `ballistic_coefficient`: Cd A / m (m^2 / kg), non-negative; 0: no drag.
-    /// - `rho0`: The density at h0 (kg / m^3).
-    /// - `h0`: The reference height of the atmosphere (m).
-    /// - `scale_height`: The atmosphere's scale height (m), positive.
     /// - `r`: Positions, (bodies, T, 3).
     /// - `v`: Velocities, (bodies, T, 3).
     pub fn ballistic_trajectory<'a>(r0: impl Into<ArrayRef<'a>>, v0: impl Into<ArrayRef<'a>>, t_eval: impl Into<ArrayRef<'a>>) -> BallisticTrajectory<'a> { call_of!(BallisticTrajectory, array(c"r0", r0.into()), array(c"v0", v0.into()), array(c"t_eval", t_eval.into())) }
@@ -2907,22 +2923,32 @@ pub mod astro {
         first_step: Option<f64> = value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
         /// The most steps of one body, at least 1 (default `100000`).
         max_steps: i64 = value(c"max_steps", Value::Int(max_steps));
-        /// the array `g` (F32).
-        g: impl Into<ArrayRef<'a>> = array(c"g", g.into());
-        /// the array `ballistic_coefficient` (F32).
-        ballistic_coefficient: impl Into<ArrayRef<'a>> = array(c"ballistic_coefficient", ballistic_coefficient.into());
-        /// the array `rho0` (F32).
-        rho0: impl Into<ArrayRef<'a>> = array(c"rho0", rho0.into());
-        /// the array `h0` (F32).
-        h0: impl Into<ArrayRef<'a>> = array(c"h0", h0.into());
-        /// the array `scale_height` (F32).
-        scale_height: impl Into<ArrayRef<'a>> = array(c"scale_height", scale_height.into());
+        /// Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN) (default `9.80665`).
+        g: f64 = value(c"g", Value::Float(g));
+        /// `g` as an array (F32), in the place of its one number.
+        g_array: impl Into<ArrayRef<'a>> = array(c"g", g_array.into());
+        /// Cd A / m (m^2 / kg), non-negative; 0: no drag (default `0.0`).
+        ballistic_coefficient: f64 = value(c"ballistic_coefficient", Value::Float(ballistic_coefficient));
+        /// `ballistic_coefficient` as an array (F32), in the place of its one number.
+        ballistic_coefficient_array: impl Into<ArrayRef<'a>> = array(c"ballistic_coefficient", ballistic_coefficient_array.into());
+        /// The density at h0 (kg / m^3) (default `1.225`).
+        rho0: f64 = value(c"rho0", Value::Float(rho0));
+        /// `rho0` as an array (F32), in the place of its one number.
+        rho0_array: impl Into<ArrayRef<'a>> = array(c"rho0", rho0_array.into());
+        /// The reference height of the atmosphere (m) (default `0.0`).
+        h0: f64 = value(c"h0", Value::Float(h0));
+        /// `h0` as an array (F32), in the place of its one number.
+        h0_array: impl Into<ArrayRef<'a>> = array(c"h0", h0_array.into());
+        /// The atmosphere's scale height (m), positive (default `8500.0`).
+        scale_height: f64 = value(c"scale_height", Value::Float(scale_height));
+        /// `scale_height` as an array (F32), in the place of its one number.
+        scale_height_array: impl Into<ArrayRef<'a>> = array(c"scale_height", scale_height_array.into());
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
-    static F_BALLISTIC_TRAJECTORY: FunctionCell = FunctionCell::new(c"astro.ballistic_trajectory");
+    static F_BALLISTIC_TRAJECTORY: FunctionCell = FunctionCell::numbered(c"astro.ballistic_trajectory", &[], &[c"g", c"ballistic_coefficient", c"rho0", c"h0", c"scale_height"]);
 
 }
 
@@ -26018,8 +26044,10 @@ pub mod pde {
         iterations: i64 = value(c"iterations", Value::Int(iterations));
         /// the array `coefficient` (F32).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
-        /// How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value (default `None`).
+        /// How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value (default `None`).
         checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value (default `False`).
+        u0_only: bool = value(c"u0_only", Value::Bool(u0_only));
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -26047,8 +26075,10 @@ pub mod pde {
         scheme: &str = value(c"scheme", Value::Text(scheme.to_owned()));
         /// the array `coefficient` (F32).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
-        /// How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value (default `None`).
+        /// How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value (default `None`).
         checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value (default `False`).
+        u0_only: bool = value(c"u0_only", Value::Bool(u0_only));
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -26078,8 +26108,10 @@ pub mod pde {
         bc_value: f64 = value(c"bc_value", Value::Float(bc_value));
         /// the array `coefficient` (F32).
         coefficient: impl Into<ArrayRef<'a>> = array(c"coefficient", coefficient.into());
-        /// How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value (default `None`).
+        /// How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value (default `None`).
         checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
+        /// Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value (default `False`).
+        u0_only: bool = value(c"u0_only", Value::Bool(u0_only));
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -27249,6 +27281,8 @@ pub mod sde {
         dt_min: f64 = value(c"dt_min", Value::Float(dt_min));
         /// For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument (default `None`).
         levy_steps: Option<i64> = value(c"levy_steps", match levy_steps { Some(v) => Value::Int(v), None => Value::None });
+        /// For the gradient: how many steps apart the states of a path are kept; those between are made again from the kept ones by the solver's own step, on the same Brownian path. None keeps every state. With k, a path of R states holds about R / k + k of them, fewest near the square root of R, for fewer than R more steps. The gradients are the same for every value. The solve itself keeps no state and does not read it (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
         /// The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         random_state: impl Into<Value> = value(c"random_state", random_state.into());
         /// Also return the steps each path took and those it was refused (default `False`).
@@ -27296,6 +27330,8 @@ pub mod sde {
         dt_min: f64 = value(c"dt_min", Value::Float(dt_min));
         /// For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument (default `None`).
         levy_steps: Option<i64> = value(c"levy_steps", match levy_steps { Some(v) => Value::Int(v), None => Value::None });
+        /// For the gradient: how many steps apart the states of a path are kept; those between are made again from the kept ones by the solver's own step, on the same Brownian path. None keeps every state. With k, a path of R states holds about R / k + k of them, fewest near the square root of R, for fewer than R more steps. The gradients are the same for every value. The solve itself keeps no state and does not read it (default `None`).
+        checkpoint_every: Option<i64> = value(c"checkpoint_every", match checkpoint_every { Some(v) => Value::Int(v), None => Value::None });
         /// The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         random_state: impl Into<Value> = value(c"random_state", random_state.into());
         /// Numeric mode of this call: None or this library's own (default `None`).
