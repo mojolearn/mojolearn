@@ -69,7 +69,7 @@
 # Metal rules (autograd/ops.mojo `_ld_right`; AGENTS.md part 6): an operand is read through a branch a slot, never a
 # pointer select; every function a body reaches is @always_inline; the walk is ONE loop with one body, as the forward
 # is. The kinds are run-time words, as in the unfused bodies; the bodies are compiled only into a build made with
-# -D MOJOLEARN_GRAPH_CHAIN_BACKWARD (autograd/chain_api.mojo CHAIN_BACKWARD), so no default build meets the shader
+# -D MOJOLEARN_GRAPH_CHAIN_BACKWARD (autograd/chain_rule.mojo CHAIN_BACKWARD), so no default build meets the shader
 # compiler with them.
 from sequence.ops import Args, ld, st, add, mul
 from checks.numerics import ftz

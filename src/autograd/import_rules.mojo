@@ -37,7 +37,7 @@ from autograd.import_ops import (
     OP_IMP_UNARY_VJP, OP_IMP_PAD_VJP, IMP_WHERE, IMP_TAG_EXPAND, IMP_RECIPROCAL, IMP_POW, IMP_PRELU,
     unary_has_gradient, binary_has_gradient,
 )
-from autograd.chain_api import CHAIN_BACKWARD, CHAIN_TAG, chain_backward  # lane w1199: a recorded chain's rule
+from autograd.chain_rule import CHAIN_BACKWARD, CHAIN_TAG, chain_backward  # lane w1199: a recorded chain's rule (a leaf)
 from autograd.kept_ops import KEEP_INTERMEDIATE, launch_kept_vjp
 
 
