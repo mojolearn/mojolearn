@@ -23,7 +23,7 @@ THE SEED: the draws' counter stream; none given is core/seed_none.mojo's sampler
 
 THE GPU PATH: one x_prep program a call on this library's x_prep transport, every loop over elements, tables and observations in its
 units; the host reads the margins of random_table (its parameters), flags and the answers. AN ARRAY THAT LIES ON THE DEVICE (lane w1279;
-x_prep/stats_lent.mojo) is read there and the answers stay there; margins there are checked by the program (`_margins_checked`), but for
+x_prep/stats_lent.mojo) is read there and the answers stay there; margins there are checked by the program (`_MarginsThere`), but for
 random_table.rvs, whose margins size its program: how many observations a table shuffles.
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.

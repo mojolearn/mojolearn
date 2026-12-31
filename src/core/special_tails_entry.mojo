@@ -307,7 +307,7 @@ def put_words_beyond(mut plan: List[UInt64], mut lent: Int, address: Int, dtype_
     """`count` lent float64 or float32 elements after the plan's words, as float64 words (lane w808: a fourth shape parameter's, or
     poisson_binom's probabilities; one copy a call of these distributions alone). Elements that lie on the device (lane w1279) stay
     there: the lent word says so, their address is the one word after the host's plan, and the run puts them after the device's
-    (core/lent_operand.mojo `plan_up`)."""
+    (core/tails_plan_up.mojo)."""
     plan[TP_BEYOND] = UInt64(count)
     if on_device(dtype_word):
         lent |= 1 << LENT_BEYOND
