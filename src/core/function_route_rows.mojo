@@ -230,6 +230,8 @@ from sampling.function_rows_sampling import fn_sampling_route_serves, fn_samplin
 from constants.function_rows_constants import fn_constants_route_serves, fn_constants_route, FN_CONSTANTS_ROUTE_TABLES
 from formats.function_rows_io import fn_io_route_serves, fn_io_route, FN_IO_ROUTE_TABLES
 from plots.function_rows_plots import fn_plots_route_serves, fn_plots_route, FN_PLOTS_ROUTE_TABLES
+# lane w1294: global sensitivity analysis (sensitivity/entry.mojo; the unit sensitivity serves it and holds nothing else)
+from sensitivity.function_rows_sensitivity import fn_sensitivity_route_serves, fn_sensitivity_route, FN_SENSITIVITY_ROUTE_TABLES
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -462,6 +464,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_io_route(table)
     if fn_plots_route_serves(table):  # lane w1243
         return fn_plots_route(table)
+    if fn_sensitivity_route_serves(table):  # lane w1294
+        return fn_sensitivity_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -477,6 +481,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_DIFFERENTIATE_ROUTE_TABLES + ", "
         + FN_ELEMENTWISE_ROUTE_TABLES + ", " + FN_ORTHOPOLY_ROUTE_TABLES + ", " + FN_SAMPLING_ROUTE_TABLES + ", "
         + FN_CONSTANTS_ROUTE_TABLES + ", " + FN_IO_ROUTE_TABLES + ", " + FN_PLOTS_ROUTE_TABLES + ", "
+        + FN_SENSITIVITY_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES

@@ -831,6 +831,9 @@ THE SAMPLERS (lane w1237, 2026-12-31), one unit appended: `sampling`, the table 
 (`sampling/`). An edit under `sampling/` rebuilds sampling alone. It compiles `core/dist_law_run.mojo` (a law's list of steps),
 `core/step_run.mojo`, `optimize/fn_shared.mojo` and `usermodel/`: an edit of one of those rebuilds one library more than before. The laws and
 the quasi-random engines are asked of their units, so an edit of a law or of an engine does not rebuild it.
+SENSITIVITY ANALYSIS (lane w1294, 2027-01-01), one unit appended: `sensitivity`, the table `mojolearn.sensitivity.functions.v1` and its rules
+(`sensitivity/`). An edit under `sensitivity/` rebuilds sensitivity alone. It compiles `randstreams/qmc.mojo`, `optimize/points_asked_run.mojo`,
+`points_asked_plan.mojo`, `points_asked_cells.mojo` and `usermodel/`: an edit of one of those rebuilds one library more than before.
 CONSTANTS, FILES, COORDINATES OF PICTURES (lane w1243, 2026-12-31), three units appended: `constants` (`constants/`), `fileio`
 (`formats/io_*.mojo`) and `plots` (`plots/`). An edit of one's files rebuilds that library alone. fileio compiles `formats/formats_io.mojo`,
 `netcdf_read.mojo`, `svmlight.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`, `sparse_make_run.mojo` and, for MATLAB's version 7.3, the

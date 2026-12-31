@@ -2312,7 +2312,7 @@ Beyond SciPy:
 | Very high | Optimal transport and Sinkhorn algorithms | POT | w1291 |
 | Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292 |
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
-| High | Global sensitivity analysis | SALib | w1294 |
+| High | Global sensitivity analysis | SALib | w1294 (written; open: `analyze.hdmr`, the gradient of `analyze.delta`) |
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
 | High | Model predictive control and differentiable control | control libraries | w1296 |
 | High | Polynomial chaos expansion | Chaospy | w1297 |

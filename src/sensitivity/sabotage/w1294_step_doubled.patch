@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
+--- a/sensitivity/cells.mojo
++++ b/sensitivity/cells.mojo
+@@ -123,3 +123,3 @@
+     if moved != draw_pair_flip(p[unsafe_offset=4], r, j):
+-        level += levels // 2
++        level += levels  # SABOTAGE w1294-step-doubled
+     d0[unsafe_offset=i] = ddiv(dfrom_int(level), dfrom_int(levels - 1))
