@@ -738,8 +738,9 @@ def _left_out(mut s: RuleStatement, r: _Held, p: Float64) raises -> Int:
     var w = s.hold(s.p.sub(s.p.narrow(law, 1, 1, n - 1), s.p.narrow(law, 1, 0, n - 1)))
     var one = s.p.pad(s.p.mul(w, s.p.narrow(r.x, 1, 0, n - 1)), 1, 0, 1)
     var two = s.p.pad(s.p.mul(w, s.p.narrow(r.x, 1, 1, n - 1)), 1, 0, 1)
-    var before = s.p.node(75, [one], [1, 1, 0], List[Float32](), s.p.shapes[one])  # (OPS_CUMSUM, without the place itself)
-    var past = s.p.node(75, [two], [1, 1, 0], List[Float32](), s.p.shapes[two])
+    var shape = s.p.shapes[one]
+    var before = s.p.node(75, [one], [1, 1, 0], List[Float32](), shape)  # (OPS_CUMSUM, without the place itself)
+    var past = s.p.node(75, [two], [1, 1, 0], List[Float32](), shape)
     var each = s.p.add(before, s.p.sub(_total(s, two), past))
     var left = _with(s, each, r.w)
     return s.formula(String("sqrt(a*(n-1)/n)"), [String("a"), String("n")], [_squares(s, left, _middle(s, left)), r.n])
