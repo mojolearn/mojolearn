@@ -23,10 +23,6 @@ struct NeuralModelRequest(Movable):
     var x_device: Bool
     # (lane w1108) and MLP_FIT's `addresses[1]` (the target) beside it; (lane w1121) RNN_FIT's too.
     var y_device: Bool
-    # (lane w1121a) and RNN_FIT's validation words `addresses[11]` / `addresses[12]`, which the member gathered into
-    # slots of that store on the device (an early-stopping hold-out whose rows never visit the host).
-    var vx_device: Bool
-    var vy_device: Bool
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
         if op < RNN_FIT or (op >= SESSION_OPEN and op != CNN_FIT and op != CNN_PREDICT and op != CNN_OPEN):
@@ -36,8 +32,6 @@ struct NeuralModelRequest(Movable):
         self.floats = List[Float64]()
         self.x_device = False
         self.y_device = False
-        self.vx_device = False
-        self.vy_device = False
         if nf < 0 or (nf > 0 and ff == 0):
             raise Error("native model: invalid scalar span")
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
@@ -52,7 +46,7 @@ struct NeuralModelRequest(Movable):
 
 def neural_model_execute[E: Exec](mut ex: E, op: Int, r: NeuralModelRequest) raises -> Int:
     if op == RNN_FIT:
-        return rnn_fit_impl(ex, r.addresses, r.options, r.floats, r.x_device, r.y_device, r.vx_device, r.vy_device)
+        return rnn_fit_impl(ex, r.addresses, r.options, r.floats, r.x_device, r.y_device)
     if op == RNN_PREDICT:
         return rnn_predict_impl(ex, r.addresses, r.options, r.x_device)
     if op == MLP_FIT:

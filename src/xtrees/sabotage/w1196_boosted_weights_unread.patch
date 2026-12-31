@@ -1,0 +1,8 @@
+diff --git a/xtrees/trees_ada_fit_run.mojo b/xtrees/trees_ada_fit_run.mojo
+--- a/xtrees/trees_ada_fit_run.mojo
++++ b/xtrees/trees_ada_fit_run.mojo
+@@ -284,3 +284,3 @@
+     var at = Int(plan.round_weights.unsafe_ptr())
+-    member_handoff_read_view(plan.member_plan.route, member_word_view(word, plan.n, 1), at)
++    # SABOTAGE w1196-boosted-weights-unread: the round's weights stay as the fit made them, zeros
+     return at

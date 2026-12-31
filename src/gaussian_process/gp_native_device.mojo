@@ -547,19 +547,21 @@ struct GPDeviceKernels(GPNativeKernels):
             var rows = List[Float32]()
             if gp_kernel_diag_varies(spec):
                 rows = _x_list(r.source, max(0, r.rows * r.features))
-            var std = gpr_prior_std_device(spec, rows, _x_word(r.source), r.rows, r.features, r.targets)
-            unsafe_memcpy(dest=f32_ptr(r.dst), src=std.unsafe_ptr(), count=len(std))
+            var std = gpr_prior_std_device(spec, rows, _x_word(r.source), r.rows, r.features, r.targets, to=r.dst)
+            if r.dst >= 0:  # (below 0 a hand-off slot, which holds the answer; lane w1180)
+                unsafe_memcpy(dest=f32_ptr(r.dst), src=std.unsafe_ptr(), count=len(std))
             _ = len(std)
             return 0
         var x = _x_list(r.source, max(0, r.rows * r.features))
         var word = _x_word(r.source)
         var values: List[Float32]
         if r.what == GP_PRIOR_COVARIANCE:
-            values = gpr_prior_cov_device(spec, x, word, r.rows, r.features, r.targets)
+            values = gpr_prior_cov_device(spec, x, word, r.rows, r.features, r.targets, to=r.dst)
         else:
             var seed = (UInt64(r.seed_high) << 32) | UInt64(r.seed_low)
-            values = gpr_prior_sample_device(spec, x, word, r.rows, r.features, r.targets, r.samples, seed)
-        unsafe_memcpy(dest=f32_ptr(r.dst), src=values.unsafe_ptr(), count=len(values))
+            values = gpr_prior_sample_device(spec, x, word, r.rows, r.features, r.targets, r.samples, seed, to=r.dst)
+        if r.dst >= 0:  # (as above)
+            unsafe_memcpy(dest=f32_ptr(r.dst), src=values.unsafe_ptr(), count=len(values))
         _ = len(values)
         return 0
 

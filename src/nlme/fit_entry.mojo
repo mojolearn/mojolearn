@@ -45,6 +45,7 @@ from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane 
 from core.host_predict_threads import host_predict_task_count_work
 from core.admitted_f32_plan import admitted_empty_refuse
 from core.cluster_member_words import member_words_f32_slots
+from core.member_lent import member_given_slot  # lane w1198: a keyword array in a slot
 from nlme.layout import MKMAX, MQ, MC, METHOD_SAEM, DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES
 # lane w1120c: the data run (`nlme_data_run`)
 from core.nan_canon import nan_f32
@@ -77,7 +78,8 @@ comptime NLME_TABLE_ITEMS = 2
 #: RATE, CMT, SS, II, ADDL, then COV. On the C path each is the method keyword of that name, packed by the schema as
 #: `matrix_words` (core/member_schema.mojo `_array_pack`): a header of three option words (given, rows, cols) at
 #: first + 3 j, and the given arrays' float32 values two per word after the nine headers, in this order (an absent
-#: array packs its header with given 0 and no values). The method's first header word: fit 0, predict 1 (after kind),
+#: array packs its header with given 0 and no values; one that lies in a slot of the device its slot's word, below 0, as
+#: given, and no values: core/member_lent.mojo THE SLOT FORM). The method's first header word: fit 0, predict 1 (after kind),
 #: simulate 2 (after seed, n_replicates).
 comptime NLME_KEYWORD_ITEMS = 9
 comptime NLME_FIT_FIRST = 0
@@ -291,11 +293,17 @@ def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset
         var r = Int(o[unsafe_offset=h + 1])
         var c = Int(o[unsafe_offset=h + 2])
         var count = r * c
-        var slots = member_words_f32_slots(count)
+        # (lane w1198) an array a session lent beside an X in a slot: its header's given word names the slot of its float32
+        # words (core/member_lent.mojo THE SLOT FORM), below 0, and no values follow the headers for it
+        var there = member_given_slot(o[unsafe_offset=h])
+        var slots = member_words_f32_slots(count) if there == 0 else 0
+        if there != 0 and x_data >= 0:
+            raise Error("mojolearn: internal error (please report it): NonlinearMixedEffects' keyword array "
+                        + _keyword_name(j) + " lies on the device beside records in host memory")
         if at + slots > param_count:
             raise Error("mojolearn: internal error (please report it): NonlinearMixedEffects' option words end inside the keyword array "
                         + _keyword_name(j))
-        var address = params + 8 * at
+        var address = params + 8 * at if there == 0 else there
         at += slots
         var name = _keyword_name(j)
         if j < NLME_KEYWORD_ITEMS - 1:
@@ -321,9 +329,10 @@ def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset
         raise Error("ValueError: the covariate effects read COV column " + String(ncov_needed - 1) + " but COV has "
                     + String(ncov) + " column(s)")
     if x_data < 0:
-        # a prediction's X handed as a slot of the device (core/member_device_io.mojo `MemberHanded`): nothing of it is
-        # read here (nlme/records_device.mojo reads it there)
-        return NlmeRecordTable(List[Float32](), NlmeRecordInput(n, ncov, model, with_dv, 0, 0, 0, addr[0], addr[1],
+        # a call's X handed as a slot of the device (core/member_device_io.mojo `MemberHanded`): nothing of it is read here
+        # (nlme/records_device.mojo reads it there), nor of a fit's DV, the word of its slot or its host address
+        return NlmeRecordTable(List[Float32](), NlmeRecordInput(n, ncov, model, with_dv, 0, 0, dv_data if with_dv else 0,
+                                                                addr[0], addr[1],
                                                                 addr[2], addr[3], addr[4], addr[5], addr[6], addr[7],
                                                                 cov), x_data)
     var items = List[Float32](length=max(1, n * NLME_TABLE_ITEMS), fill=Float32(0.0))
@@ -404,10 +413,12 @@ def _slice(values: List[Float64], lo: Int, n: Int) -> List[Float64]:
 
 
 def _scatter(dg: List[Float32], stride: Int, order: List[Int], word: Int) -> List[Float32]:
-    """The door's `_scatter`: word `word` of every sorted record back in input order (nlme/pack_run.mojo, parallel)."""
-    var n = len(order)
+    """The door's `_scatter`: word `word` of every sorted record back in input order (nlme/pack_run.mojo, parallel). An
+    empty `order`: the records of `dg` are in input order already (a fit over records built on the device)."""
+    var n = len(order) if len(order) > 0 else len(dg) // stride
     var out = List[Float32](length=max(1, n), fill=Float32(0.0))
-    nlme_scatter_word(Int(out.unsafe_ptr()), Int(dg.unsafe_ptr()), stride, Int(order.unsafe_ptr()), n, word)
+    nlme_scatter_word(Int(out.unsafe_ptr()), Int(dg.unsafe_ptr()), stride, Int(order.unsafe_ptr()) if len(order) > 0 else 0,
+                      n, word)
     _ = len(dg)
     _ = len(order)
     if n == 0:
@@ -535,18 +546,31 @@ def nlme_request_of_words(words: List[Float64]) raises -> NlmeRequest:
 def nlme_fit_run[C: NlmeColumn](req: NlmeRequest, saem: Bool, sst: SaemSettings,
                                 table: NlmeRecordTable) raises -> NlmeFitted:
     """FIT (the door's `_nlme_fit` / `_nlme_fit_saem` RUN and PACK) over the request the caller built once
-    (`nlme_request_of_words`, then `nlme_saem_of_words` for SAEM: the door's order, before the records)."""
+    (`nlme_request_of_words`, then `nlme_saem_of_words` for SAEM: the door's order, before the records). ID and TIME in a
+    slot of the device (`table.x_word`; lane w1180c): the column builds the records there."""
+    if table.x_word < 0:
+        if saem:
+            var there = C.fit_saem_handed(table.input, table.x_word, req, sst)
+            ref words = there.base.records  # (its counts and the subjects' IDs: no row)
+            var made = _pack(there.base, req.sh, words.order, words.sub_id, words.n_sub, words.n_obs)
+            _pack_saem(made, there, req.sh, words.n_sub)
+            return made^
+        return _fitted_of(C.fit_handed(table.input, table.x_word, req), req)
     var rec = nlme_records(table.input)
-    var n_sub = rec.n_sub
-    var n_obs = rec.n_obs
     if saem:
+        var n_sub = rec.n_sub
+        var n_obs = rec.n_obs
         var order = rec.order.copy()
         var sub_id = rec.sub_id.copy()
         var sres = C.fit_saem(rec^, req, sst)
         var out = _pack(sres.base, req.sh, order, sub_id, n_sub, n_obs)
         _pack_saem(out, sres, req.sh, n_sub)
         return out^
-    var res = C.fit(rec^, req)
+    return _fitted_of(C.fit(rec^, req), req)
+
+
+def _fitted_of(var res: NlmeFitResult, req: NlmeRequest) raises -> NlmeFitted:
+    """The PACK of a fit that is not SAEM's, whichever memory its records were built in."""
     if req.free.mapped:
         # a FIXED structural THETA reports its initial value exactly (theta_fixed: "keeps its initial value"); the
         # optimiser held log(v), whose exp rounds (lane SFIX-BIO: 20.0 came back 19.999999999999996,
@@ -556,7 +580,7 @@ def nlme_fit_run[C: NlmeColumn](req: NlmeRequest, saem: Bool, sst: SaemSettings,
                 res.rep[i] = req.free.given[i]
     # audit w1120d: the records come back from the column with the result, so the order and the IDs are read there (two
     # copies fewer than before) and the state keeps them for the data run by a move
-    var out = _pack(res, req.sh, res.records.order, res.records.sub_id, n_sub, n_obs)
+    var out = _pack(res, req.sh, res.records.order, res.records.sub_id, res.records.n_sub, res.records.n_obs)
     swap(out.records, res.records)
     return out^
 
@@ -638,18 +662,32 @@ def nlme_data_run[C: NlmeColumn](var req: NlmeRequest, records: NlmeRecords, phi
     req.phi = phi.copy()
     req.eta = nlme_fitted_etas(records.sub_id, records.n_sub, ids, etas, req.sh.q)
     req.opts.matrix = COVMAT_DATA
-    ref order = records.order
-    var n = len(order)
+    return _data_of(C.fit(records.copy(), req), req, records.order)
+
+
+def nlme_data_run_handed[C: NlmeColumn](var req: NlmeRequest, table: NlmeRecordTable, phi: List[Float64],
+                                        ids: List[Float32], etas: List[Float32]) raises -> NlmeDataMade:
+    """`nlme_data_run` of a fit whose records lay on the device (lane w1180c): the column builds them there again from the
+    state's own slots (`table`), the same words in the same order, so the subjects are `ids` themselves."""
+    req.phi = phi.copy()
+    req.eta = nlme_fitted_etas(ids, len(ids), ids, etas, req.sh.q)
+    req.opts.matrix = COVMAT_DATA
+    return _data_of(C.fit_handed(table.input, table.x_word, req), req, List[Int]())
+
+
+def _data_of(var res: NlmeFitResult, req: NlmeRequest, order: List[Int]) raises -> NlmeDataMade:
+    """The data run's answer in input order; an empty `order`: its records are in that order already (`_scatter`)."""
+    var n = res.records.n_rec
     var p = req.sh.p
-    var res = C.fit(records.copy(), req)
     var made = NlmeDataMade()
     made.bound = nlme_decrement_bound(req.opts.tol, res.ofv)
     made.gradient = _scatter(res.data_base, DG_STRIDE, order, DG_DATA_BASE)
     made.mixed = List[Float32](length=max(1, p * n), fill=nan_f32())
     var base = Int(made.mixed.unsafe_ptr())
+    var order_at = Int(order.unsafe_ptr()) if len(order) > 0 else 0
     for a in range(len(res.data_idx)):  # driver-loop: over the free estimates (each row a parallel pass over the records)
         nlme_scatter_word(base + 4 * res.data_idx[a] * n, Int(res.data_rows[a].unsafe_ptr()), DG_STRIDE,
-                          Int(order.unsafe_ptr()), n, DG_DATA_DIFF)
+                          order_at, n, DG_DATA_DIFF)
     _ = len(order)
     _ = len(res.data_rows)
     _ = len(made.mixed)

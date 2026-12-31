@@ -29,7 +29,10 @@ from mcrisk.bs import (
 )
 from mcrisk.host_run import mcrisk_bs_host, mcrisk_iv_host
 from mcrisk.device_run import mcrisk_bs_device, mcrisk_iv_device
-from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f, mc_addr_i
+from mcrisk.api import MC_BS, MC_IV
+from mcrisk.checks.harness import (
+    mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f, mc_addr_i, mc_request,
+)
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 
 comptime _S = "MCRISK_BS"
@@ -120,7 +123,8 @@ def _columns_bs(what: Int, device: Bool) raises -> List[Float32]:
     var dst = List[Float32](length=_N, fill=Float32(0))
     var a: Array[Int, 8] = [mc_addr_f(cols[0]), mc_addr_f(cols[1]), mc_addr_f(cols[2]), mc_addr_f(cols[3]),
                             mc_addr_f(cols[4]), mc_addr_f(cols[5]), mc_addr_f(cols[6]), mc_addr_f(dst)]
-    var p: Array[Int, 9] = [_N, what, 1, 1, 1, 1, 1, 1, 1]
+    var p: Array[Int, 10] = [_N, what, 1, 1, 1, 1, 1, 1, 1, 0]  # the last: no address is device memory
+    mc_request(MC_BS, a, p, 0, 0)
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_bs_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
@@ -151,8 +155,9 @@ def _columns_iv(device: Bool) raises -> List[Float32]:
     var a: Array[Int, 9] = [mc_addr_f(prices), mc_addr_f(cols[0]), mc_addr_f(cols[1]), mc_addr_f(cols[2]),
                             mc_addr_f(cols[3]), mc_addr_f(cols[5]), mc_addr_f(cols[6]), mc_addr_f(dst),
                             mc_addr_i(status)]
-    var p: Array[Int, 9] = [_N, 100, 1, 1, 1, 1, 1, 1, 1]
+    var p: Array[Int, 10] = [_N, 100, 1, 1, 1, 1, 1, 1, 1, 0]  # the last: no address is device memory
     var f: Array[Float64, 1] = [1e-6]
+    mc_request(MC_IV, a, p, Int(f.unsafe_ptr()), 1)
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_iv_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))

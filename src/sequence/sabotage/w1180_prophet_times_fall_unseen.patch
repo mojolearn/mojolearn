@@ -1,0 +1,8 @@
+diff --git a/sequence/prophet.mojo b/sequence/prophet.mojo
+--- a/sequence/prophet.mojo
++++ b/sequence/prophet.mojo
+@@ -1144,3 +1144,3 @@
+             if sf64_is_nan(g) or sf64_lt(g, SF64_ZERO):  # (a NaN: two infinite times, or a NaN before this one)
+-                marks |= DAY_MARK_FALLS
++                marks |= DAY_MARK_WEEK  # SABOTAGE w1180-prophet-times-fall-unseen: times that fall are taken
+             elif sf64_lt(g, SF64_ONE):

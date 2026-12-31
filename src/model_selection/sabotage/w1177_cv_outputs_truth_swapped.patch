@@ -1,0 +1,9 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -2636,4 +2636,4 @@
+         if alias_of[s] < 0 and side_count[s] > 0 and not whole and not fits:
+-            side_truth[s].slot = member_slot_drawn(plan.plans[0].route, plan.y, n, y_cols, side_rows[s], side_count[s], 0, 0,
++            side_truth[s].slot = member_slot_drawn(plan.plans[0].route, plan.y, n, y_cols, tr_at[f], side_count[s], 0, 0,  # SABOTAGE w1177-cv-outputs-truth-swapped: a side is scored on the targets of its fold's training rows
+                                                    False)
+     # A SPARSE X ON THE DEVICE (audit w1095a): put there once, for candidates that read it there at a fit and at a prediction

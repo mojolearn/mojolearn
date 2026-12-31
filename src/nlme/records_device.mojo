@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RECORDS ON THE DEVICE (lane w839): what nlme/records.mojo `nlme_records` builds on the host's cores, built by
-kernels for a prediction whose X (ID and TIME) is a slot of the device (core/fold_x_device.mojo): the rows never visit
-the host. The keyword arrays (AMT .. ADDL, COV) are the call's host words and are uploaded once.
+kernels for a prediction, or a fit (lane w1180c), whose X (ID and TIME) is a slot of the device
+(core/fold_x_device.mojo): the rows never visit the host. The keyword arrays (AMT .. ADDL, COV) are the call's host words,
+uploaded once, or slots too, by their words below 0 (lane w1198); so is a fit's DV. `FIT`, a compile-time word of the two kernels
+that read a record's DV or its event, is what a fit asks beside a prediction: the DV of every observation, and how many
+observations there are.
 
     admit    a thread a record: its words and its refusal by the one body `nlme_row_words`; whether the next record
              goes before it
@@ -28,7 +31,7 @@ from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len, frs_
 from core.fold_x_device import fold_x_fill
 from core.segmented_sort import float_to_sortable
 from nlme.arith import is_finite32, nan32
-from nlme.layout import DG_STRIDE, MQ, RF_RATE, RF_STRIDE, RI_ADDL, RI_STRIDE, model_is_oral
+from nlme.layout import DG_STRIDE, EVID_OBS, MQ, RF_RATE, RF_STRIDE, RI_ADDL, RI_EVID, RI_STRIDE, model_is_oral
 from nlme.pack_run import nlme_fitted_at
 from nlme.records import (
     NLME_DEPOT_OTHER, NLME_QUEUE_WORDS, NlmeRecordInput, NlmeRecords, NlmeRow, nlme_covariate_refusal,
@@ -40,7 +43,7 @@ comptime NU = MutPointer[UInt32, MutAnyOrigin]
 comptime _TPB = 64
 comptime _NONE = Int32(2147483647)
 
-# the notes: each the lowest record (or sorted place, or subject) of its kind, `_NONE` for none; one count
+# the notes: each the lowest record (or sorted place, or subject) of its kind, `_NONE` for none; two counts
 comptime _BAD = 0         # a refused record
 comptime _MODELLED = 1    # 1 a RATE -1 dose, 2 a RATE -2 dose, 3 a steady-state infusion (nlme_row_words' -1, -2, -3)
 comptime _ORDER = 4       # a record the next one goes before
@@ -50,7 +53,8 @@ comptime _DEPOT = 7       # a dose into CMT 1 that is no plain bolus (its sorted
 comptime _COV = 8         # a subject with a covariate that is not finite
 comptime _OVER = 9        # a subject whose queue overflows in every variant
 comptime _TRAINS = 10     # a subject whose queue overflows in the variant X False alone
-comptime _NOTES = 11
+comptime _OBS = 11        # the number of observations (a fit's)
+comptime _NOTES = 12
 comptime _ID_WORD = 5     # nlme/records.mojo: a row's ID behind its RF words
 comptime _ABSENT = 15     # `_keyword`: no such column
 
@@ -86,6 +90,16 @@ struct NlmeHandedRecords(Movable):
     def for_backend(self) -> NlmeDeviceRecords:
         return NlmeDeviceRecords(self.words.n_sub, self.words.n_rec, self.words.ncov, self.rf.copy(), self.ri.copy(),
                                  self.off.copy(), self.cov.copy(), List[Float32]())
+
+    def for_fit(self, ctx: DeviceContext) raises -> NlmeDeviceRecords:
+        """`for_backend` with the subjects' IDs on the host, which a fit answers (subject_ids_) and by which its refusals
+        name a subject: n_sub words home, one wait."""
+        var held = self.for_backend()
+        var ids = List[Float32](length=self.words.n_sub, fill=Float32(0.0))
+        ctx.enqueue_copy(dst_ptr=ids.unsafe_ptr(), src_buf=self.sub_id)
+        ctx.synchronize()
+        swap(held.ids, ids)
+        return held^
 
 
 def nlme_records_upload(ctx: DeviceContext, rec: NlmeRecords) raises -> NlmeDeviceRecords:
@@ -131,20 +145,24 @@ def _keyword(kw: NF, places: UInt32, j: Int, n: Int, i: Int, default: Float32) -
     return kw[unsafe_offset=block * n + i]
 
 
-def nlme_admit_kernel(x: NF, kw: NF, places: UInt32, oral: Int32, rf: NF, ri: NI, order: NU, codes: NI, notes: NI,
-                      n_in: Int32):
+def nlme_admit_kernel[FIT: Bool](x: NF, dv: NF, kw: NF, places: UInt32, oral: Int32, rf: NF, ri: NI, order: NU, codes: NI,
+                                 notes: NI, n_in: Int32):
+    """`dv`: a fit's observed values, one a record; one word that is not read for a prediction."""
     var i = _thread()
     var n = Int(n_in)
     if i >= n:
         return
+    var y = nan32()
+    comptime if FIT:
+        y = dv[unsafe_offset=i]
     var amt = _keyword(kw, places, 0, n, i, Float32(0.0))
     var row = NlmeRow(
-        x[unsafe_offset=2 * i], x[unsafe_offset=2 * i + 1], nan32(), amt, _keyword(kw, places, 1, n, i, nlme_evid_default(amt)),
+        x[unsafe_offset=2 * i], x[unsafe_offset=2 * i + 1], y, amt, _keyword(kw, places, 1, n, i, nlme_evid_default(amt)),
         _keyword(kw, places, 2, n, i, Float32(0.0)), _keyword(kw, places, 3, n, i, Float32(0.0)),
         _keyword(kw, places, 4, n, i, Float32(0.0)), _keyword(kw, places, 5, n, i, Float32(0.0)),
         _keyword(kw, places, 6, n, i, Float32(0.0)), _keyword(kw, places, 7, n, i, Float32(0.0)))
     order[unsafe_offset=i] = UInt32(i)
-    var code = nlme_row_words(row, oral != Int32(0), False, i, rf, ri)
+    var code = nlme_row_words(row, oral != Int32(0), FIT, i, rf, ri)
     codes[unsafe_offset=i] = Int32(code)
     if code > 0:
         _ = Atomic.min(notes.unsafe_offset(_BAD), Int32(i))
@@ -167,7 +185,8 @@ def nlme_key_kernel(x: NF, word: Int32, order: NU, keys: NU, n: Int32):
     keys[unsafe_offset=p] = _order_key(x[unsafe_offset=2 * Int(order[unsafe_offset=p]) + Int(word)])
 
 
-def nlme_gather_kernel(raw_f: NF, raw_i: NI, order: NU, rf: NF, ri: NI, start: NI, place: NI, notes: NI, n: Int32):
+def nlme_gather_kernel[FIT: Bool](raw_f: NF, raw_i: NI, order: NU, rf: NF, ri: NI, start: NI, place: NI, notes: NI,
+                                  n: Int32):
     var p = _thread()
     if p >= Int(n):
         return
@@ -187,6 +206,9 @@ def nlme_gather_kernel(raw_f: NF, raw_i: NI, order: NU, rf: NF, ri: NI, start: N
         _ = Atomic.fetch_add(notes.unsafe_offset(_SUBJECTS), Int32(1))
     if nlme_depot_dose(raw_f, raw_i, i) != NLME_DEPOT_OTHER:
         _ = Atomic.min(notes.unsafe_offset(_DEPOT), Int32(p))
+    comptime if FIT:
+        if raw_i[unsafe_offset=i * RI_STRIDE + RI_EVID] == Int32(EVID_OBS):
+            _ = Atomic.fetch_add(notes.unsafe_offset(_OBS), Int32(1))
 
 
 def nlme_place_kernel(rf: NF, start: NI, place: NI, order: NU, cov: NF, ncov: Int32, off: NI, sub_id: NF, sub_cov: NF,
@@ -250,6 +272,16 @@ def nlme_input_order_kernel(dg: NF, word: Int32, order: NU, dst: NF, n: Int32):
     dst[unsafe_offset=Int(order[unsafe_offset=p])] = dg[unsafe_offset=p * DG_STRIDE + Int(word)]
 
 
+def nlme_input_rows_kernel(dg: NF, order: NU, dst: NF, n: Int32):
+    """Every word of every sorted record's diagnostics, back in input order (a fit's: lane w1180c)."""
+    var p = _thread()
+    if p >= Int(n):
+        return
+    var row = Int(order[unsafe_offset=p])
+    for w in range(DG_STRIDE):  # small-loop(a record's diagnostics words)
+        dst[unsafe_offset=row * DG_STRIDE + w] = dg[unsafe_offset=p * DG_STRIDE + w]
+
+
 # ---------------------------------------------------------------- the build
 
 
@@ -291,14 +323,18 @@ def _sort_records(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut or
     _ = counts^
 
 
-def nlme_records_handed(ctx: DeviceContext, inp: NlmeRecordInput, x_word: Int) raises -> NlmeHandedRecords:
-    """`nlme_records` of a prediction's records whose ID and TIME are the two columns of the slot `x_word` names
-    (module note); `inp` holds the keyword arrays, and neither ID, TIME nor DV."""
+def nlme_records_handed[FIT: Bool = False](ctx: DeviceContext, inp: NlmeRecordInput,
+                                           x_word: Int) raises -> NlmeHandedRecords:
+    """`nlme_records` of records whose ID and TIME are the two columns of the slot `x_word` names (module note); `inp`
+    holds the keyword arrays, neither ID nor TIME, and for a fit (`FIT`) DV: the word of its slot, or its host address."""
     var n = inp.n
     if n <= 0:
         raise Error("ValueError: the data has no records")
     var x = ctx.enqueue_create_buffer[DType.float32](2 * n)
     fold_x_fill(ctx, x, x_word, 2 * n)
+    var dv = ctx.enqueue_create_buffer[DType.float32](n if FIT else 1)
+    comptime if FIT:
+        fold_x_fill(ctx, dv, inp.dv, n)
     # the keyword arrays given, a block of n words each
     var columns: List[Int] = [inp.amt, inp.evid, inp.mdv, inp.rate, inp.cmt, inp.ss, inp.ii, inp.addl]
     var places = UInt32(0)
@@ -310,26 +346,28 @@ def nlme_records_handed(ctx: DeviceContext, inp: NlmeRecordInput, x_word: Int) r
     var kw = ctx.enqueue_create_buffer[DType.float32](max(1, given * n))
     var cov = ctx.enqueue_create_buffer[DType.float32](max(1, n * inp.ncov))
     var blocks = List[DeviceBuffer[DType.float32]](capacity=given)
-    for j in range(len(columns)):  # small-loop(the eight keyword arrays: one upload each)
+    for j in range(len(columns)):  # small-loop(the eight keyword arrays: one upload or one device copy each)
         if columns[j] != 0:
             var block = kw.create_sub_buffer[DType.float32](len(blocks) * n, n)
-            fold_x_fill(ctx, block, columns[j], n)  # a host address: the whole of `block` uploaded
+            fold_x_fill(ctx, block, columns[j], n)  # (the whole of `block`, whichever memory the array lies in)
             blocks.append(block^)
     if inp.ncov > 0:
         fold_x_fill(ctx, cov, inp.cov, n * inp.ncov)
     var notes = ctx.enqueue_create_buffer[DType.int32](_NOTES)
     var said = List[Int32](length=_NOTES, fill=_NONE)
     said[_SUBJECTS] = Int32(0)
+    said[_OBS] = Int32(0)
     ctx.enqueue_copy(dst_buf=notes, src_ptr=said.unsafe_ptr())
     var raw_f = ctx.enqueue_create_buffer[DType.float32](n * RF_STRIDE)
     var raw_i = ctx.enqueue_create_buffer[DType.int32](n * RI_STRIDE)
     var order = ctx.enqueue_create_buffer[DType.uint32](n)
     var codes = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_function[nlme_admit_kernel](
-        x.unsafe_ptr(), kw.unsafe_ptr(), places, Int32(1 if model_is_oral(inp.model) else 0), raw_f.unsafe_ptr(),
+    ctx.enqueue_function[nlme_admit_kernel[FIT]](
+        x.unsafe_ptr(), dv.unsafe_ptr(), kw.unsafe_ptr(), places, Int32(1 if model_is_oral(inp.model) else 0), raw_f.unsafe_ptr(),
         raw_i.unsafe_ptr(), order.unsafe_ptr(), codes.unsafe_ptr(), notes.unsafe_ptr(), Int32(n),
         grid_dim=(_blocks(n), 1, 1), block_dim=(_TPB, 1, 1))
     _read_notes(ctx, notes, said)
+    _ = dv^
     _ = blocks^
     _ = kw^
     if said[_BAD] != _NONE:
@@ -350,7 +388,7 @@ def nlme_records_handed(ctx: DeviceContext, inp: NlmeRecordInput, x_word: Int) r
     var start = ctx.enqueue_create_buffer[DType.int32](n)
     var place = ctx.enqueue_create_buffer[DType.int32](n)
     var sums = ctx.enqueue_create_buffer[DType.int32](max(1, frs_scan_blocks(n)))
-    ctx.enqueue_function[nlme_gather_kernel](
+    ctx.enqueue_function[nlme_gather_kernel[FIT]](
         raw_f.unsafe_ptr(), raw_i.unsafe_ptr(), order.unsafe_ptr(), rf.unsafe_ptr(), ri.unsafe_ptr(),
         start.unsafe_ptr(), place.unsafe_ptr(), notes.unsafe_ptr(), Int32(n),
         grid_dim=(_blocks(n), 1, 1), block_dim=(_TPB, 1, 1))
@@ -361,6 +399,7 @@ def nlme_records_handed(ctx: DeviceContext, inp: NlmeRecordInput, x_word: Int) r
     _ = sums^
     var n_sub = Int(said[_SUBJECTS])
     words.n_sub = n_sub
+    words.n_obs = Int(said[_OBS])  # (0 for a prediction, which asks for none)
     var off = ctx.enqueue_create_buffer[DType.int32](n_sub + 1)
     var sub_id = ctx.enqueue_create_buffer[DType.float32](n_sub)
     var sub_cov = ctx.enqueue_create_buffer[DType.float32](max(1, n_sub * inp.ncov))

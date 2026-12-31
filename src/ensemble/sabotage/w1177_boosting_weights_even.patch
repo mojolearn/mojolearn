@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8493,5 +8493,5 @@
+     statements, by the glue's programs over the slot). The sum and its flags come home, once per fit."""
+     ref route = call[].route
+-    if not call[].weights.given():
++    if True or not call[].weights.given():  # SABOTAGE w1177-boosting-weights-even: an AdaBoost whose y lies in a slot starts from even weights whatever it was given
+         var share = bitcast[DType.uint64](1.0 / Float64(n))
+         var words: List[Int32] = [bitcast[DType.int32](UInt32(share & 0xFFFFFFFF)), bitcast[DType.int32](UInt32(share >> 32))]

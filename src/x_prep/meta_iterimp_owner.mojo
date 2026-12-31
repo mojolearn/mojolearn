@@ -532,17 +532,23 @@ def _steps_there(slot: _SlotPtr, call: _CallPtr) -> Bool:
     y, and its predict reads X and leaves its answer, in slots: a regressor's float32 values, a classifier's class codes,
     said or read off its scores there. Not under sample_posterior (its draws are one
     stream, each step's beginning where the last ended after its rejections, core/normal_dist_helpers_run.mojo
-    `truncnorm_draws`: serial by nature, over the host's float64), nor a
-    search admitted again at each step or another library's, which are handed host rows."""
-    comptime _READS = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT
+    `truncnorm_draws`: serial by nature, over the host's float64), nor another library's estimator, whose steps that library
+    fits and predicts on host rows (x_prep/iterimp_run.mojo `iterimp_foreign_step`).
+    A META-ESTIMATOR (lane w1184), a search admitted again at each step among them: `nested_mask` is an unfitted one's, which
+    cannot say where its predictions go before its fit chose its members, so its fit's two bits decide here and each fitted
+    step's state is asked before it predicts (`_member_put`)."""
+    var reads = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT
     var mask = slot[].nested_mask
     var leaves = (mask & MEMBER_DEVICE_DST_PREDICT) != 0
     if (mask & MEMBER_CAN_CLASSIFIER) != 0:
         leaves = (((mask & MEMBER_DEVICE_DST_CODES) != 0
                    or (leaves and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0))
                   and slot[].nested_index >= 0)  # (its codes are coded there: `_member_classes_there`)
-    return (slot[].has_member and (mask & _READS) == _READS and leaves
-            and slot[].words[II_OWNER_POSTERIOR] == 0.0 and slot[].renew == 0 and slot[].foreign == 0
+    if slot[].nested.family == MEMBER_FAMILY_ENSEMBLE:
+        reads = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+        leaves = (mask & MEMBER_CAN_CLASSIFIER) == 0 or slot[].nested_index >= 0
+    return (slot[].has_member and (mask & reads) == reads and leaves
+            and slot[].words[II_OWNER_POSTERIOR] == 0.0 and slot[].foreign == 0
             and _image_leaves(slot) and member_handoff_routes_match(slot[].inner_plan.route, slot[].nested.route))
 
 

@@ -24,7 +24,8 @@ comptime NESTED_REGRESSOR_OPEN = 1
 comptime NESTED_REGRESSOR_CLOSE = 2
 #: ints [the clone's handle] -> the NESTED_FACT_* bits
 comptime NESTED_REGRESSOR_FACTS = 3
-#: addresses [X, y (0: a transformer's fit), the sample weights or 0], ints [the clone's handle, n, d, t] -> the fitted state
+#: addresses [X, y (0: a transformer's fit), the sample weights or 0], each a host address or (NESTED_FACT_SLOTS) a slot's
+#: word, ints [the clone's handle, n, d, t] -> the fitted state
 comptime NESTED_REGRESSOR_FIT = 4
 #: addresses [X, the float32 n x t predictions (each a host address or a hand-off slot's word)], ints [the clone's handle,
 #: the state, n, d, t] -> the call's `crossed`
@@ -47,6 +48,13 @@ comptime NESTED_FACT_PARALLEL = 8
 #: the clone is a search, or a meta-estimator over one: each fit admits it again, which runs under the process lock, so its
 #: holder's calls are not MEMBER_GIL_FREE
 comptime NESTED_FACT_SEARCHES = 16
+#: the clone fits on the X and the y of hand-off slots, and predicts from an X in one (the words NESTED_REGRESSOR_FIT and
+#: _PREDICT then take); its fit reads the sample weights of one too
+comptime NESTED_FACT_SLOTS = 32
+comptime NESTED_FACT_SLOT_WEIGHTS = 64
+#: the clone is a transformer that fits on the X of a hand-off slot, and whose transform reads one and leaves its answer in
+#: one (the words NESTED_REGRESSOR_FIT and _TRANSFORM then take)
+comptime NESTED_FACT_SLOT_TRANSFORMS = 128
 
 
 def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:

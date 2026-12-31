@@ -1,0 +1,10 @@
+diff --git a/x_prep/meta_iterimp_owner.mojo b/x_prep/meta_iterimp_owner.mojo
+--- a/x_prep/meta_iterimp_owner.mojo
++++ b/x_prep/meta_iterimp_owner.mojo
+@@ -547,5 +547,5 @@
+     if slot[].nested.family == MEMBER_FAMILY_ENSEMBLE:
+         reads = MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+-        leaves = (mask & MEMBER_CAN_CLASSIFIER) == 0 or slot[].nested_index >= 0
++        leaves = False  # SABOTAGE w1184-imputed-search-at-home: a meta-estimator's steps run on host rows
+     return (slot[].has_member and (mask & reads) == reads and leaves
+             and slot[].words[II_OWNER_POSTERIOR] == 0.0 and slot[].foreign == 0

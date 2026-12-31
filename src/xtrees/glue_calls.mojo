@@ -570,6 +570,18 @@ def xt_weighted_sample(glue: EntryRef, w: Int, dst: Int, n: Int, n_draw: Int, se
     return xt_glue(glue, XT_WEIGHTED_SAMPLE, addrs, ints, floats)
 
 
+def xt_weighted_units(glue: EntryRef, w: Int, draws: List[Int], n: Int, n_draw: Int, seed: Int, stream: Int,
+                      replace: Bool) raises -> Int:
+    """The weighted draws of a bag's members by the float64 weights at the word `w` of a slot (glue_runs.mojo
+    `weighted_sample_run`): member u's `n_draw` row numbers, stream `stream` + 2 u, into the host words `draws[u]`."""
+    var addrs: List[Int] = [w]
+    addrs.extend(draws.copy())
+    var again = 1 if replace else 0
+    var ints: List[Int] = [n, n_draw, seed, stream, again]
+    var floats: List[Float64] = [Float64(n), Float64(n_draw), Float64(seed), Float64(stream), Float64(again)]
+    return xt_glue(glue, XT_WEIGHTED_SAMPLE, addrs, ints, floats)
+
+
 def xt_stack_w64(glue: EntryRef, addrs: List[Int], n: Int) raises -> Int:
     """addrs = [dst, column 0, ..., column m-1] (see stack_w64_run)."""
     var ints: List[Int] = [n]

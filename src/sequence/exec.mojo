@@ -36,6 +36,7 @@ from sequence.execution_profile import ExecutionProfile
 from sequence.launch_profile import launch_profile_level, launch_profile_record
 from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART, OP_AGF_LEVEL, agk_colsum_args
 from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two after OP_RNV_DIRECT_DX
+from autograd.import_ops import OP_IMP_CHAIN_FWD  # the task weight of a chain of elementwise steps (lane w1176)
 from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
 # audit-new-finance: the task weights
 from sequence.garch_sim import GSIM_BOOTSTRAP, OP_GARCH_SIM, OP_GARCH_SIM_LAW, OP_GARCH_SIM_MEAN
@@ -50,6 +51,7 @@ from sequence.ets_wide import OP_ETS_WIDE
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
 from sequence.prophet import OP_PROPHET_SLOPE, OP_PROPHET_GROWTH_SLOPE  # lane w1116
+from sequence.prophet import OP_PROPHET_DAY_MARKS, OP_PROPHET_MARKS_FOLD, PROPHET_MARK_TILE  # lane w1180
 from autograd.kernels.moe import OP_MOEB_HIDDEN_ACT
 from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_SUMSQ_PART  # lane w703a: the task weights of the clip's folds
 from std.time import perf_counter_ns
@@ -261,11 +263,16 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return _HEAVY  # (lane w1116: a series' gradient is one pass over its points and parameters)
     elif OP == OP_PROPHET_GROWTH_PREDICT:
         return _ROW
+    elif OP == OP_PROPHET_DAY_MARKS or OP == OP_PROPHET_MARKS_FOLD:
+        return 16 * PROPHET_MARK_TILE  # (lane w1180: a block of points, a float64 subtraction and a few compares each)
     # a grouped convolution's product, a batched matrix product: a word is a chain (lane w944; it was priced as an addition)
     elif OP == OP_RN_BMM:
         return host_bmm_weight(a)
     elif OP == OP_RNV_IM2COL or OP == OP_RNV_CONV_OUT or OP == OP_BIAS:
         return _COPY
+    # lane w1176: a chain of elementwise steps: an element is every step's function (i0 steps), not one
+    elif OP == OP_IMP_CHAIN_FWD:
+        return max(a.i0, 1) * _ELEMENT
     else:
         return _ELEMENT
 

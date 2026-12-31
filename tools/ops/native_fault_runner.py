@@ -5,7 +5,8 @@ EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE").
 
 Every row of the `.checks` listings (tools/identity_lanes/*.checks: `<driver>\\t<patch>`, a native Mojo check driver
 and a sabotage patch of one arithmetic step) is a fault arm: the driver must PASS on the clean tree and FAIL with the
-patch applied (CAUGHT; a row may name a define instead, `<driver>\\t-D MOJOLEARN_<X>=1`: _DEFINE_ARM); NOT-SEEN (passes sabotaged), BROKEN-ARM (no build or a signal), CLEAN-<status> (the clean
+patch applied (CAUGHT; a row may name a define instead, `<driver>\\t-D MOJOLEARN_<X>=1`: _DEFINE_ARM; or, in a third column, the
+defines its driver is built with, clean and patched: _BUILT_WITH); NOT-SEEN (passes sabotaged), BROKEN-ARM (no build or a signal), CLEAN-<status> (the clean
 driver does not pass), NOAPPLY (the patch does not apply) are failures. Until this tool, the rows ran through
 tools/algos_lane_check.py, the old harness's lane check (`--native-faults`), and the family listings only beside their
 old Python lanes; this runs every row of every listing on its own (the same build flags, worktrees and verdicts: the
@@ -124,30 +125,39 @@ def native_columns(driver, root=None):  # driver: import-root-relative, or repos
 #: instead of a patch. The driver is built with it and must FAIL, as with a patch. A define reaches only the program it
 #: is compiled into, never the built unit libraries, so a define arm is always built whole-core (against src/).
 _DEFINE_ARM = re.compile(r"-D\s*MOJOLEARN_[A-Z0-9_]+(?:=[A-Za-z0-9_.]+)?")
+#: AN ARM OF CODE BEHIND A DEFINE (lane w1176a, 2026-12-30): a patch of statements only a build with an experiment's
+#: define reaches would change nothing in the default driver. Such a row has a third column, the defines its driver is
+#: built with, `<driver>\t<patch>\t-D MOJOLEARN_<X>=1 -D MOJOLEARN_<Y>=1`: the CLEAN driver is built with them and must
+#: PASS, the patched one is built with them and must FAIL. Whole-core both times, as a define arm.
+_BUILT_WITH = re.compile(_DEFINE_ARM.pattern + r"(?:\s+" + _DEFINE_ARM.pattern + r")*")
 
 
 def native_rows(listing):
     """[(driver, patch, line number, columns)] of a .checks file. A row's columns are the driver's (`native_columns`)
-    unless the row ends with a `# column: cpu` or `# column: gpu` comment."""
+    unless the row ends with a `# column: cpu` or `# column: gpu` comment. A row of code behind a define
+    (`_BUILT_WITH`) answers its patch with the defines after it, one space between (`Worker.row` takes them apart)."""
     rows = []
     for n, line in enumerate(Path(listing).read_text().splitlines(), 1):
         body, _, note = line.partition("#")
         parts = [x.strip() for x in body.split("\t") if x.strip()]
-        if len(parts) != 2:
+        if len(parts) not in (2, 3):
             if parts:
                 raise Fail(f"{Path(listing).name}:{n}: a row is `<driver>\\t<patch>` or `<driver>\\t-D <DEFINE>`, "
                            f"not {body.strip()!r}")
             continue
         if parts[1].startswith("-D") and not _DEFINE_ARM.fullmatch(parts[1]):
             raise Fail(f"{Path(listing).name}:{n}: a define arm is `-D MOJOLEARN_<NAME>[=<value>]`, not {parts[1]!r}")
-        for i, x in enumerate(parts[:1] if _DEFINE_ARM.fullmatch(parts[1]) else parts):
+        if len(parts) == 3 and (parts[1].startswith("-D") or _linked(parts[0]) or not _BUILT_WITH.fullmatch(parts[2])):
+            raise Fail(f"{Path(listing).name}:{n}: a third column is the defines (`-D MOJOLEARN_<NAME>[=<value>] ...`) a "
+                       f"patch row's driver under src/ is built with, not {parts[2]!r}")
+        for i, x in enumerate(parts[:1] if _DEFINE_ARM.fullmatch(parts[1]) else parts[:2]):
             # rows are import-root-relative (the sources under src/); a linked driver repository-root-relative
             base = ROOT if i == 0 and _linked(x) else ROOT / "src"
             if not (base / x).is_file():
                 raise Fail(f"{Path(listing).name}:{n} lists {x}, which does not exist")
         tag = note.strip()
         cols = (tag.split(":", 1)[1].strip(),) if tag.startswith("column:") else native_columns(parts[0])
-        rows.append((parts[0], parts[1], f"{Path(listing).stem}-{n}", cols))
+        rows.append((parts[0], " ".join(parts[1:]), f"{Path(listing).stem}-{n}", cols))
     return rows
 
 
@@ -372,7 +382,7 @@ class Worker:
         self.stage = self.dir / "tsstage"    # the check tree of this worker's tree as it stands (THE UNIT FRONT)
         self.log = self.dir / "worker.log"
         self.head = head
-        self.clean = {}  # driver -> (status, why), built and run once on this worker's clean tree
+        self.clean = {}  # driver (and the defines its row builds it with) -> (status, why), built and run once on this worker's clean tree
         self.prefix = ["pixi", "run", "--manifest-path", str(ROOT / "pixi.toml")]
         self.lib_dir = Path(lib_dir or os.environ.get("MOJOLEARN_LIB_DIR") or ROOT / "build" / "capi").resolve()
         self.whole_core = whole_core
@@ -520,9 +530,13 @@ class Worker:
         """One row's verdict: CAUGHT, NOT-SEEN, BROKEN-ARM, CLEAN-<status>, NOAPPLY; a patch that does not reverse
         stops the run."""
         log = self.dir / f"row-{n}.log"
-        if driver not in self.clean:
-            self.clean[driver] = self.driver(driver, log, "clean")
-        status, why = self.clean[driver]
+        built = ""   # the defines a row of code behind a define builds its driver with, clean and patched (_BUILT_WITH)
+        if not _DEFINE_ARM.fullmatch(patch):
+            patch, _, built = patch.partition(" ")
+        kept = f"{driver} {built}".strip()   # (one clean build a driver and its defines)
+        if kept not in self.clean:
+            self.clean[kept] = self.driver(driver, log, f"clean {built}".strip(), define=built)
+        status, why = self.clean[kept]
         if status != "PASS":
             return f"CLEAN-{status}", why
         if _DEFINE_ARM.fullmatch(patch):
@@ -534,7 +548,7 @@ class Worker:
         scratch = self.dir / f"lib-{n}"
         try:
             lib = None
-            whole = self.whole(driver)
+            whole = bool(built) or self.whole(driver)
             if not whole:
                 # THE UNIT FRONT (module note): the patched tree's check tree; a driver that opens the units runs beside
                 # the built library with exactly the libraries holding a patched file rebuilt from this tree
@@ -558,7 +572,7 @@ class Worker:
                     if rc:
                         return "BROKEN-ARM", f"the patched libraries ({' '.join(rebuilt)}) did not build (exit {rc})"
                     lib = scratch
-            sab, sab_why = self.driver(driver, log, f"sabotaged by {patch}", lib, staged=not whole)
+            sab, sab_why = self.driver(driver, log, f"sabotaged by {patch}", lib, staged=not whole, define=built)
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
             self.reverse(patch, log)

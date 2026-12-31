@@ -22,7 +22,7 @@ from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.fold_x_device import fold_x_emit, fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_i32
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
@@ -111,6 +111,10 @@ def _up_f32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DT
 
 
 def _up_i32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
+    if addr < 0:  # (lane w1179) a fit's class codes in a hand-off slot: one copy of integers, device to device, in stream order
+        var held = ctx.enqueue_create_buffer[DType.int32](max(count, 1))
+        fold_x_fill_i32(ctx, held, addr, count)
+        return held^
     return transfer_upload_ptr[DType.int32](
         ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), count, count)
 

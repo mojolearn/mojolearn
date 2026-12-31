@@ -42,6 +42,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_free,
     member_outputs_of, MEMBER_F32, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
 )
+from core.member_abi import MEMBER_F64, MEMBER_HOME_HANDOFF  # lane w1196: `member_step_through`
 from core.member_abi import MEMBER_SLOT_UNMADE  # lane w1027: `member_fit_slotted`
 from core.member_abi import member_x_told  # `member_step_answer`
 from core.device_route import DEVICE_CPU  # audit w1042a: `_host_block`
@@ -54,6 +55,7 @@ from core.member_device_io import (
 from core.member_device_io import member_slot_unmade, member_handoff_adopt  # lane w1027: `member_fit_slotted`
 from core.member_families import MEMBER_FAMILY_ENSEMBLE  # (a composition: its fit decides what it answers)
 from core.member_dtypes import member_dtype_bytes
+from core.member_predict_dst import MemberLeft, member_handoff_floats  # lane w1196: `member_step_through`
 from core.member_notices import member_notices_take
 from core.member_abi import MEMBER_WRITES_CSR, MEMBER_FIT_WRITES_CSR, MEMBER_TAKES_NO_COLUMN  # lane w1131: a kind's words
 from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_DEVICE_DST_CSR
@@ -277,6 +279,16 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
         t.dst = slots[len(slots) - 1].view()
         _ = member_call(plan.member, operation, t)
         _ = len(back)  # read by the call above
+        return slots[len(slots) - 1].view()
+    if device_out and dtype == MEMBER_F64 and asked.y.home == MEMBER_HOME_HANDOFF and n * k > 0:
+        # (lane w1196) a step whose float64 rows stay in a slot of them, as its OUTPUTS says (core/member_handed_dst.mojo
+        # `member_second_there`: a vote's and a stack's transform): each rounded there once, as the host's block is
+        var wide = MemberLeft(member_handoff_new(plan.route, n, k, MEMBER_F64))
+        t.dst = wide.slot.view()
+        _ = member_call(plan.member, operation, t)
+        _ = len(back)  # read by the call above
+        slots.append(member_handoff_floats(plan.route, wide.slot))
+        _ = wide.slot.given()  # read by the launch above
         return slots[len(slots) - 1].view()
     var block = List[Float32]()
     member_step_block(plan, t, operation, n, k, dtype, block)

@@ -66,6 +66,15 @@ struct NlmeHostColumn(NlmeColumn):
         raise Error("TypeError: a NonlinearMixedEffects member of a CPU library takes no slot of a device")
 
     @staticmethod
+    def fit_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest) raises -> NlmeFitResult:
+        raise Error("TypeError: a NonlinearMixedEffects member of a CPU library takes no slot of a device")
+
+    @staticmethod
+    def fit_saem_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest,
+                        st: SaemSettings) raises -> SaemFitResult:
+        raise Error("TypeError: a NonlinearMixedEffects member of a CPU library takes no slot of a device")
+
+    @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
         var x = nlme_dose_x(rec, req)
         if nlme_ext(req):

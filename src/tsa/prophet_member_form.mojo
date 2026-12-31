@@ -112,6 +112,19 @@ from tsa.xseq_prophet_run import (
     PROPHET_GROWTH_LOGISTIC, prophet_run_capacity,
 )
 from tsa.xseq_prophet_run import prophet_run_design, prophet_run_slope  # lane w1116
+# lane w1180: the times, the series and the forecast in slots of the hand-off store
+from tsa.xseq_prophet_run import prophet_run_prepare_fit_there
+from core.member_abi import (
+    MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_Y_FIT, MEMBER_HOME_HANDOFF,
+)
+from core.member_device_io import (
+    MemberHanded, MemberHandoff, member_handoff_finite, member_handoff_route, member_handoff_widened, member_word_view,
+    member_y_floats,
+)
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft
+from core.store_entry_table import xp_store_ref
+from sequence.stored_answer import StoredAnswer
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -189,12 +202,14 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
     var nh: Int
     var start: Float64
     var t_scale: Float64
-    var params: List[Float32]
-    var info: List[Float32]
-    var changepoints: List[Float32]
+    # (V6, lane w1180: a fit of tensors leaves them in slots of the state's own, where a predict reads them; an attribute
+    # or a saved model brings one home at its first read, `StoredAnswer.host`)
+    var params: StoredAnswer
+    var info: StoredAnswer
+    var changepoints: StoredAnswer
     # trend_ of the last predict (series x times); `predicted` False: Python's model has no trend_ yet
     var predicted: Bool
-    var trend: List[Float32]
+    var trend: StoredAnswer
     var trend_batch: Int
     var trend_m: Int
     # the SCALARS block, one seasonality record or name and n_iter_, made at their EXPORT (valid until the next
@@ -226,11 +241,11 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
         self.nh = 0
         self.start = 0.0
         self.t_scale = 0.0
-        self.params = List[Float32]()
-        self.info = List[Float32]()
-        self.changepoints = List[Float32]()
+        self.params = StoredAnswer()
+        self.info = StoredAnswer()
+        self.changepoints = StoredAnswer()
         self.predicted = False
-        self.trend = List[Float32]()
+        self.trend = StoredAnswer()
         self.trend_batch = 0
         self.trend_m = 0
         self.scalars = List[Float64]()
@@ -246,7 +261,8 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
 # V1 (lane P3-N-PROPHET): the first layout. V2 (audit-p3-n-prophet): objective_ a view of info_, n_iter_ and a
 # seasonality name made at export (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
 # V4: the slot's `floored`. V5 (lane w1116): the slot's `made` RESULT of features / objective_gradient and its three words.
-comptime _STORE = MemberStore[ProphetSlot, "MojolearnProphetMemberStoreV5", 5, "ProphetForecaster", _CHUNK, _INDEX_SPAN]
+# V6 (lane w1180): params, info, changepoints and trend became `StoredAnswer`s (host words, or a slot).
+comptime _STORE = MemberStore[ProphetSlot, "MojolearnProphetMemberStoreV6", 6, "ProphetForecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ProphetSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -387,6 +403,8 @@ def _times(view: MemberMatrix, method: String, mut days: List[Float64], mut tick
     (audit-p3-n-prophet: `given()` also called an empty t missing)."""
     if view.data == 0:
         raise Error("TypeError: ProphetForecaster." + method + "() missing 1 required positional argument: 't'")
+    if view.data < 0:  # (lane w1180: float64 days in a slot, by its word: `_days_lent`, core `member_handoff_enter`)
+        return ProphetTimes(view.data, view.rows * view.cols, False)
     if view.home != MEMBER_HOME_HOST:
         raise Error("TypeError: a ProphetForecaster member reads its time column t as a host view")
     var dtype = view.dtype & _DTYPE_PART
@@ -535,6 +553,8 @@ def _series(call: _CallP, mut held: List[Float32]) raises -> Int:
     var y = call[].y
     if not y.given():
         raise Error("TypeError: ProphetForecaster.fit() missing 1 required positional argument: 'y'")
+    if y.data < 0:  # (lane w1180: float32 series x observations in a slot, by its word)
+        return y.data
     if y.home != MEMBER_HOME_HOST:
         raise Error("TypeError: a ProphetForecaster member reads y as a host view")
     if y.dtype == MEMBER_F32 and y.offset == 0 and (y.stride == y.cols or y.rows <= 1):
@@ -575,6 +595,13 @@ def _series(call: _CallP, mut held: List[Float32]) raises -> Int:
     return Int(held.unsafe_ptr())
 
 
+def _prepared(call: _CallP, fit_input: ProphetFitInput) raises -> ProphetFitPlan:
+    """The typed preparation of a fit, made where its times lie. One compare for times on the host."""
+    if fit_input.t.src < 0:
+        return prophet_run_prepare_fit_there(call[].route, fit_input)
+    return prophet_run_prepare_fit(call[].route.entry, fit_input)
+
+
 def _fit(slot: _SlotP, call: _CallP) raises:
     """fit(t, y, holidays=None) (bindings/xseq_prophet_native_door.mojo `prophet_fit`, in its order): the time column,
     y, the typed preparation (days, rank, lengths, finite y, automatic seasonalities, features, changepoints), the
@@ -593,7 +620,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var batch = call[].y.rows
     var n = call[].y.cols
     var finite = True
-    if n >= 2 and n == t.n:
+    if n >= 2 and n == t.n and y < 0:
+        finite = member_handoff_finite(call[].route, member_word_view(y, batch, n))  # (the same verdict, made there)
+    elif n >= 2 and n == t.n:
         # the door's `forecast_finite` verdict (every float32 word finite), across the host's cores
         finite = host_all_finite_f32(_F32P(unsafe_from_address=y), batch * n)
     var has_cp = words[_W_CP_GIVEN] != 0.0
@@ -615,7 +644,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var fit_input = ProphetFitInput(
         t.copy(), n, finite, slot[].seasons.copy(), yearly^, weekly^, daily^, seasonality_prior, has_cp, cp.copy(),
         changepoint_range, n_changepoints)
-    var plan = prophet_run_prepare_fit(call[].route.entry, fit_input)
+    var there = t.src < 0  # (lane w1180: the times lie in a slot; what the fit makes is then left in slots too)
+    var plan = _prepared(call, fit_input)
     # the holiday columns after the preparation (the door's order, :233-236): none is an N x 1 zero placeholder
     var h_held = List[Float32]()
     var nh = _holidays(call, n, h_held)
@@ -624,8 +654,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         h_held = List[Float32](length=max(n, 1), fill=0.0)
     var k = prophet_run_prior_count(plan, nh)
     var p = prophet_run_parameter_count(plan.s, k)
-    var params = List[Float32](length=max(batch * p, 1), fill=0.0)
-    var info = List[Float32](length=max(batch * 4, 1), fill=0.0)
+    var params = StoredAnswer(call[].route, there, batch, p)
+    var info = StoredAnswer(call[].route, there, batch, 4)
     var multiplicative = words[_W_MODE] != 0.0
     var holidays_prior = words[_W_HOLIDAYS_PRIOR] if nh > 0 else 0.0
     var growth = Int(words[_W_GROWTH])
@@ -633,10 +663,14 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var low = List[Float32]()
     var floored = _trend_columns(call, growth, n, cap, low)
     prophet_run_fit_plan(call[].route.entry, plan, y, batch, Int(h_held.unsafe_ptr()), nh, holidays_prior,
-                         Int(params.unsafe_ptr()), Int(info.unsafe_ptr()), multiplicative, Int(words[_W_MAX_ITER]),
+                         params.address(), info.address(), multiplicative, Int(words[_W_MAX_ITER]),
                          words[_W_CHANGEPOINT_PRIOR], growth, Int(cap.unsafe_ptr()), Int(low.unsafe_ptr()))
-    var changepoints = List[Float32](length=max(plan.s, 1), fill=0.0)
-    prophet_run_copy_changepoints(plan, Int(changepoints.unsafe_ptr()))
+    var changepoints = StoredAnswer()
+    if len(plan.there) > 2:
+        changepoints.there.append(plan.there[2].copy())
+    else:
+        changepoints.words = List[Float32](length=max(plan.s, 1), fill=0.0)
+        prophet_run_copy_changepoints(plan, changepoints.address())
     # objective_ / n_iter_ are info_'s columns 1 / 2, served at their export (audit-p3-n-prophet: a per-series host
     # loop here copied them at every fit, for callers who never read them)
     # PUBLICATION (the door's `_commit`): the automatic seasonalities this fit added join the table (the RUN never
@@ -701,9 +735,10 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     var batch = slot[].batch
     var plan = ProphetPredictPlan(
         periods^, order_values^, orders^, slot[].start, slot[].t_scale, nh, slot[].k, slot[].words[_W_MODE] != 0.0,
-        Int(slot[].params.unsafe_ptr()), batch, prophet_run_parameter_count(slot[].s, slot[].k),
-        Int(slot[].info.unsafe_ptr()), batch, 4, Int(slot[].changepoints.unsafe_ptr()), slot[].s)
-    # dst: series x times float32 on the host, Python's (batch_size, n_times) row-major (one series: a vector of m)
+        slot[].params.address(), batch, prophet_run_parameter_count(slot[].s, slot[].k),
+        slot[].info.address(), batch, 4, slot[].changepoints.address(), slot[].s)
+    # dst: series x times float32, Python's (batch_size, n_times) row-major (one series: a vector of m), on the host or
+    # (lane w1180) a slot's word
     ref d = call[].dst
     var host = d.home == MEMBER_HOME_HOST and d.dtype == MEMBER_F32 and d.offset == 0
     var dense = d.stride == d.cols or d.rows <= 1
@@ -712,9 +747,10 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     if not host or not dense or not (exact or vector) or (m * batch > 0 and d.data == 0):
         raise Error("ValueError: ProphetForecaster.predict writes " + String(batch) + " x " + String(m)
             + " float32 values (series x times); the output buffer is " + String(d.rows) + " x " + String(d.cols))
-    var trend = List[Float32](length=max(batch * m, 1), fill=0.0)
+    # (trend_ lies where the forecast does; one word at least, for a t of no times)
+    var trend = StoredAnswer(call[].route, d.data < 0, batch, max(m, 1))
     var request = ProphetPredictInput(times.copy(), Int(h_held.unsafe_ptr()) if nh != 0 else 0, holiday_cols, d.data,
-                                      Int(trend.unsafe_ptr()))
+                                      trend.address())
     var growth = Int(slot[].words[_W_GROWTH])
     var cap = List[Float32]()
     var low = List[Float32]()
@@ -757,9 +793,9 @@ def _fitted_plan(slot: _SlotP) -> ProphetPredictPlan:
     var batch = slot[].batch
     return ProphetPredictPlan(
         periods^, order_values^, orders^, slot[].start, slot[].t_scale, slot[].nh, slot[].k,
-        slot[].words[_W_MODE] != 0.0, Int(slot[].params.unsafe_ptr()), batch,
-        prophet_run_parameter_count(slot[].s, slot[].k), Int(slot[].info.unsafe_ptr()), batch, 4,
-        Int(slot[].changepoints.unsafe_ptr()), slot[].s)
+        slot[].words[_W_MODE] != 0.0, slot[].params.address(), batch,
+        prophet_run_parameter_count(slot[].s, slot[].k), slot[].info.address(), batch, 4,
+        slot[].changepoints.address(), slot[].s)
 
 
 def _features(slot: _SlotP, call: _CallP) raises:
@@ -991,26 +1027,27 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == _B_TREND:
         if not slot[].predicted:
             raise Error(_no_attribute("trend_"))
-        call[].dst = MemberMatrix(Int(slot[].trend.unsafe_ptr()), slot[].trend_batch, slot[].trend_m)
+        call[].dst = MemberMatrix(slot[].trend.host(), slot[].trend_batch, slot[].trend_m)
     elif not slot[].fitted:
         raise Error(_no_attribute(_attribute_name(block)))
     elif block == _B_INFO:
-        call[].dst = MemberMatrix(Int(slot[].info.unsafe_ptr()), b, 4)
+        call[].dst = MemberMatrix(slot[].info.host(), b, 4)
     elif block == _B_CHANGEPOINTS:
-        call[].dst = MemberMatrix(Int(slot[].changepoints.unsafe_ptr()), slot[].s, 1)
+        call[].dst = MemberMatrix(slot[].changepoints.host(), slot[].s, 1)
     elif block == _B_PARAMS:
-        call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()), b,
+        call[].dst = MemberMatrix(slot[].params.host(), b,
                                   prophet_run_parameter_count(slot[].s, slot[].k))
     elif block == _B_OBJECTIVE:
         # info_[:, 1], a strided view (Python's own `info_out[:, 1]` view: no copy)
-        var column = MemberMatrix(Int(slot[].info.unsafe_ptr()) + 4, b, 1)
+        var column = MemberMatrix(slot[].info.host() + 4, b, 1)
         column.stride = 4
         call[].dst = column
     else:
         # n_iter_: int64 of info_[:, 2] (the door's `xseq_column_i64`), made here, once per export of it
         slot[].n_iter = List[Int64](length=max(b, 1), fill=0)
+        _ = slot[].info.host()
         for r in range(b):  # native result publication: one word per series, paid only by a reader of n_iter_
-            slot[].n_iter[r] = Int64(slot[].info[r * 4 + 2])
+            slot[].n_iter[r] = Int64(slot[].info.words[r * 4 + 2])
         call[].dst = MemberMatrix(Int(slot[].n_iter.unsafe_ptr()), b, 1, MEMBER_I64)
     call[].block = block
     call[].out_cols = walked
@@ -1058,10 +1095,10 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].fitted = False
         slot[].predicted = False
         slot[].seasons = List[ProphetSeason]()
-        slot[].params = List[Float32]()
-        slot[].info = List[Float32]()
-        slot[].changepoints = List[Float32]()
-        slot[].trend = List[Float32]()
+        slot[].params = StoredAnswer()
+        slot[].info = StoredAnswer()
+        slot[].changepoints = StoredAnswer()
+        slot[].trend = StoredAnswer()
         slot[].trend_batch = 0
         slot[].trend_m = 0
         slot[].batch = Int(w[1])
@@ -1076,14 +1113,14 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif len(slot[].scalars) != _SCALAR_WORDS:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the ProphetForecaster state imports its scalars block first")
     elif block == _B_INFO:
-        slot[].info = _one_at_least(walk_take_f32(x, String(_CLASS), "info_", slot[].batch * 4))
+        slot[].info.words = _one_at_least(walk_take_f32(x, String(_CLASS), "info_", slot[].batch * 4))
     elif block == _B_CHANGEPOINTS:
-        slot[].changepoints = _one_at_least(walk_take_f32(x, String(_CLASS), "changepoints_t_", slot[].s))
+        slot[].changepoints.words = _one_at_least(walk_take_f32(x, String(_CLASS), "changepoints_t_", slot[].s))
     elif block == _B_PARAMS:
-        slot[].params = _one_at_least(walk_take_f32(x, String(_CLASS), "params_",
+        slot[].params.words = _one_at_least(walk_take_f32(x, String(_CLASS), "params_",
                                                     slot[].batch * prophet_run_parameter_count(slot[].s, slot[].k)))
     elif block == _B_TREND:
-        slot[].trend = _one_at_least(walk_take_f32(x, String(_CLASS), "trend_"))
+        slot[].trend.words = _one_at_least(walk_take_f32(x, String(_CLASS), "trend_"))
         slot[].trend_batch = x.rows if x.rows > 0 else 0
         slot[].trend_m = x.cols if x.cols > 0 else 0
         slot[].predicted = True
@@ -1111,9 +1148,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
     var b = slot[].batch
     var fitted = slot[].scalars[10] == 0.0
     if 2 * len(slot[].seasons) != Int(slot[].scalars[8]) or (fitted and (
-            b < 1 or len(slot[].info) != max(b * 4, 1)
-            or len(slot[].params) != max(b * prophet_run_parameter_count(slot[].s, slot[].k), 1)
-            or len(slot[].changepoints) != max(slot[].s, 1))):
+            b < 1 or len(slot[].info.words) != max(b * 4, 1)
+            or len(slot[].params.words) != max(b * prophet_run_parameter_count(slot[].s, slot[].k), 1)
+            or len(slot[].changepoints.words) != max(slot[].s, 1))):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a loaded ProphetForecaster state needs its scalars, info_, changepoints_t_, params_ "
             + "and every seasonality in the fit's sizes")
     slot[].fitted = fitted
@@ -1177,7 +1214,12 @@ def _prophet_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_GIL_FREE (THE GIL RULE, as the FORECAST_X member; lane lock-device, 2026-12-09: was the DOOR bit,
         # "not traced"; now read): the glue entry is the sequence image forecast_seq reaches (its registries locked,
         # its contexts under the device-work lock) and the store has its lock. So its C calls take no process lock.
-        return _capabilities() | MEMBER_GIL_FREE
+        var mask = _capabilities() | MEMBER_GIL_FREE
+        if call[].state != 0 and member_handoff_route(call[].route):
+            # (lane w1180) a fit reads its times and its series, and a predict its times, in slots, and the forecast is left
+            # in one
+            mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+        return mask
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -1215,11 +1257,48 @@ def _prophet_member(operation: Int, address: Int) raises -> Int:
     return 0
 
 
+def _days_lent(call: _CallP) raises -> MemberLeft:
+    """The times of the hand-off view `call.x` as the operations read them, float64 days: the caller's slot where it holds
+    those; else a slot this call owns, each float32 or int32 widened exactly on the device, which `call.x` then names."""
+    var x = call[].x
+    var made = MemberHandoff()
+    if x.dtype == MEMBER_I32:
+        made = member_y_floats(call[].route, x, True)
+    elif x.dtype == MEMBER_F32:
+        var lent = MemberHandoff()  # (the caller's slot: read here, never freed)
+        lent.store = xp_store_ref(call[].route.mode, call[].route.vendor)
+        lent.slot = x.data
+        lent.rows = x.rows
+        lent.cols = x.cols
+        made = member_handoff_widened(call[].route, lent)
+    if made.given():
+        call[].x = made.view()
+    return MemberLeft(made^)
+
+
 def prophet_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of ProphetForecaster (FORECAST_X kind 8; schema `MEMBER_ABI`)."""
     try:
-        var word = _prophet_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _CallP(unsafe_from_address=address)
+        # (lane w1180) times, a series and a forecast in slots stand in the call as their address words while the operation
+        # runs; three compares for host words
+        var given = call[].x
+        var days = MemberLeft(MemberHandoff())
+        if given.home == MEMBER_HOME_HANDOFF and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT):
+            days = _days_lent(call)
+        var handed = MemberHanded(call, operation, "ProphetForecaster", fits=True)
+        var left = MemberHandedDst(call, operation)
+        var word = 0
+        try:
+            left.open_slot(call)  # (nothing for a host dst)
+            word = _prophet_member(operation, address)
+        finally:
+            left.close(call)
+            handed.close(call)
+            call[].x = given
+        _ = days.slot.given()  # read by the operation through the call's X
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

@@ -1,0 +1,9 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13345,4 +13345,4 @@
+     var columns = call[].y.cols > 1
+-    if (not _search_y_lent(slot) or call[].y.cols < 1 or (columns and not _search_columns_stay(slot, call))
++    if (not _search_y_lent(slot) or call[].y.cols < 1 or columns  # SABOTAGE w1177-cv-outputs-at-home: a search says that it reads several columns of y on the host
+             or not slot[].metric.store
+             or slot[].cluster.word == 0 or len(slot[].words) < META_SEARCH_WORDS

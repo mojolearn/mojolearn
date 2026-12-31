@@ -14,7 +14,7 @@ from arima.arima_entry_table import (
     ARIMA_OP_FLAGS, ARIMA_OP_VENDOR, ARIMA_OP_MODE, ARIMA_OP_FIT, ARIMA_OP_PREDICT, ARIMA_OP_FORECAST,
     ARIMA_OP_IC, ARIMA_OP_RESIDENT_PREPARE, ARIMA_OP_RESIDENT_RELEASE, ARIMA_OP_RESIDENT_COUNT,
     ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_ORDER_SEARCH,
-    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_ORDER_CAPS,
+    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_ORDER_CAPS, ARIMA_OP_FIT_SET,
     ARIMA_OP_SEARCH_SWITCHES, ARIMA_HAS_FIT, ARIMA_HAS_RESIDENT, ARIMA_HAS_SEARCH, ARIMA_HAS_IC,
     ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE,
     arima_ops_check_spans,
@@ -33,6 +33,7 @@ from arima.impl.fast_order_search import (
     order_search_caps, order_search_device, order_search_loglike,
     order_search_fit, ARIMA_FAST_SEARCH_REUSE,
 )
+from arima.impl.fit_set import FitSetModel, arima_fit_set
 from arima.impl.fast_order_state import ARIMA_ORDER_BATCH
 from arima.impl.tsa.arima_common import ARIMAOrder
 from arima.resident_state import (
@@ -133,7 +134,8 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             var d = p[unsafe_offset=2]
             var seasonal_d = p[unsafe_offset=3]
             var s = p[unsafe_offset=4]
-            var want_ic = p[unsafe_offset=6] != 0
+            var want_ic = (p[unsafe_offset=6] & 1) != 0
+            var method = p[unsafe_offset=6] >> 1  # (the ARIMA method code beside it: arima/arima_entry_table.mojo)
             var orders = List[ARIMAOrder]()
             var pen = List[Float32]()
             for i in range((np - 7) // 5):  # small-loop(grid: candidate seasonal orders of the search plan): plan entries, not series data
@@ -146,7 +148,19 @@ def _arima_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
                     raise Error("arima_order_search_device: one penalty per order")
                 for i in range(len(orders)):  # small-loop(orders: one criterion penalty per candidate order): plan parameters, not series data
                     pen.append(Float32(f[unsafe_offset=i]))
-            r[] = order_search_device(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), i32_ptr(a[unsafe_offset=2]), orders, pen, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=5], want_ic)
+            r[] = order_search_device(f32_ptr(a[unsafe_offset=0]), f32_ptr(a[unsafe_offset=1]), i32_ptr(a[unsafe_offset=2]), orders, pen, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=5], want_ic, method)
+        elif operation == ARIMA_OP_FIT_SET:
+            var models = List[FitSetModel]()
+            for i in range(na // 4):  # small-loop(the models of the set): plan entries, not series data
+                var w = p.unsafe_offset(3 + 9 * i)
+                var at = a.unsafe_offset(4 * i)
+                _ = f32_ptr(at[unsafe_offset=0])
+                _ = f32_ptr(at[unsafe_offset=3])
+                var order = ARIMAOrder(w[unsafe_offset=1], w[unsafe_offset=2], w[unsafe_offset=3], w[unsafe_offset=4],
+                                       w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8], 0)
+                models.append(FitSetModel(order, w[unsafe_offset=0], at[unsafe_offset=0], at[unsafe_offset=1],
+                                          at[unsafe_offset=2], at[unsafe_offset=3]))
+            r[] = arima_fit_set(models, p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2])
         elif operation == ARIMA_OP_ORDER_CAPS:
             # With a trace on only bit 2: the search runs as per-order fits,
             # the criterion stays the build's.

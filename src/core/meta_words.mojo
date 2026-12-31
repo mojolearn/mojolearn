@@ -130,9 +130,9 @@ comptime META_BLOCK_PREFIT_LABELS = MEMBER_BLOCK_FAMILY + 52
 #: Pipelines, searches without a `scoring`, RFEs and FrozenEstimators; 0 otherwise (core/member_score_labels.mojo `member_final_scorer`). (FAMILY + 54
 #: is ensemble/ensemble_member.mojo META_BLOCK_EXECUTION.)
 comptime META_BLOCK_FINAL_SCORER = MEMBER_BLOCK_FAMILY + 53
-#: EXPORT by name only, answered in `call.value` (no view; lane w1143): 1 where this fitted state's `score` is the accuracy or
-#: the R^2 of its own predictions, 0 where a `scoring` or a nested estimator's score of another kind (a D^2) answers it
-#: (core/member_score_labels.mojo `member_scores_alone`). NEXT FREE: FAMILY + 56.
+#: EXPORT by name only, answered in `call.value` (no view; lanes w1143, w1177): SCORES_ALONE where this fitted state's `score`
+#: is the accuracy or the R^2 of its own predictions, SCORES_ITSELF where a `scoring` or a nested estimator's score of another
+#: kind (a D^2) answers it, SCORES_ELSEWHERE otherwise (core/member_score_labels.mojo `member_scores_by`). NEXT FREE: FAMILY + 56.
 comptime META_BLOCK_SCORES_ALONE = MEMBER_BLOCK_FAMILY + 55
 #: Lane w931: scikit-learn's words for SelectFromModel(prefit=True) over an estimator that is not fitted, raised by its
 #: fit and by every read of its mask (feature_selection/_from_model.py `fit`, `_get_support_mask`)
@@ -1394,20 +1394,25 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
 
 def meta_outputs_kind(plan: MemberPlan) -> Bool:
     """Whether the fit of a META state on `plan` takes targets or labels of several outputs, a column each, and reads them in
-    a hand-off slot (lane w1143): a MultiOutput's and a chain's. A few compares, once per fit given a y in a slot."""
+    a hand-off slot (lane w1143): a MultiOutput's and a chain's, and (lane w1177) a search's, whose own fit brings home a y
+    that its candidates read on the host (ensemble/ensemble_member.mojo `_fit_search`). A few compares, once per fit given
+    a y in a slot."""
     if len(plan.params) < 1:
         return False
     var kind = Int(plan.params[0])
-    return kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR or meta_chain_kind(plan)
+    return kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR or meta_chain_kind(plan) or meta_searches(plan)
 
 
 def meta_y_there(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` that is admitted again at each fit (`meta_admit_renews`; no search, no threshold classifier)
     may be handed its y in a hand-off slot all the same (lane w1143): its admission reads folds alone, or codes the labels
     where they lie (ensemble/meta_admit.mojo `meta_admit_encode_there`): a Stacking, a CalibratedClassifierCV, a
-    MultiOutputClassifier and a chain, over no search and no frozen classifier, whose admissions read y's words. A few
-    compares, once per question of a Session."""
-    if not (meta_vote_renews(plan) or meta_chain_kind(plan)):
+    MultiOutputClassifier and a chain, over no search and no frozen classifier, whose admissions read y's words; and (lane
+    w1177) an RFECV and a SequentialFeatureSelector, whose cross-validation is admitted as a search is, its labels coded
+    where they lie (model_selection/meta_admit_search.mojo `_fit_labels_there`). A few compares, once per question of a
+    Session."""
+    if not (meta_vote_renews(plan) or meta_chain_kind(plan)
+            or (meta_is_rfe(plan) and plan.params[2] == META_RFE_RENEW_CARRIER)):
         return False
     return not (meta_carrier_renews(plan) or meta_carrier_compares(plan))
 

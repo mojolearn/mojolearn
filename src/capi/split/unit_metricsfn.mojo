@@ -64,7 +64,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             value[] = member_score_accuracy(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
     elif seam == SEAM_SCORE_ACCURACY_WEIGHTED:
         value[] = member_score_accuracy_weighted(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
-            split_int(pp, np, 4), split_int(pp, np, 5))
+            split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6))
     elif seam == SEAM_SCORE_R2_WEIGHTED:
         value[] = member_score_r2_weighted(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
             split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6) != 0, split_int(pp, np, 7))

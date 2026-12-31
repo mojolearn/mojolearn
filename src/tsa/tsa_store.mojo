@@ -32,6 +32,7 @@ from core.family_store_transport import family_store_entry
 from core.native_descriptor_call import native_descriptor_report
 from core.scope_store_slot import ScopeInput, scope_store_ref, scope_store_slot
 from core.device_lent import device_view
+from core.fold_x_device import fold_x_view  # lane w1180c: a series in a hand-off slot
 from core.science_ctx_slots import TSA_CTX_SLOT
 from core.session_queue import on_session_queue
 from tsa.tsa_entry_table import TSA_LAYOUT_LENT
@@ -94,12 +95,16 @@ struct TsaSeriesIn(Movable):
                  count: Int) raises:
         """The request's series: `layout` 1 says the caller's words are C order (only with a scope block the
         door kept); inside the scope the slot is found or put once here. `layout` TSA_LAYOUT_LENT (lane w923): `host` is
-        the device address of C-order words on the session's queue, which are the slot themselves."""
+        the device address of C-order words on the session's queue, which are the slot themselves. (lane w1180c) A `host`
+        below 0 is the word of a hand-off slot of series-major words (AutoARIMA's series): it lies on the same queue, so the
+        slot is read where it is (core/fold_x_device.mojo `fold_x_here`)."""
         comptime assert on_session_queue(TSA_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
         self.host = host
         self.rows = layout != 0
         self.slot = Optional[DeviceBuffer[DType.float32]]()
-        if layout == TSA_LAYOUT_LENT:
+        if Int(host) < 0:
+            self.slot = Optional[DeviceBuffer[DType.float32]](fold_x_view(Int(host), count))
+        elif layout == TSA_LAYOUT_LENT:
             self.slot = Optional[DeviceBuffer[DType.float32]](
                 device_view[DType.float32](process_ctx[TSA_CTX_SLOT](), Int(host), count))
         elif given.wanted() and count > 0:

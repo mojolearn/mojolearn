@@ -186,7 +186,13 @@ comptime XP_DEV_BELOW = 45        # a: [values f64 x n, or 0]        i: [id, n, 
 #: (lane w1150) a fresh slot: the n four-byte labels of slot src, sequences of `steps` steps, each step from its sequence's
 #: length on (float32 whole numbers, one a sequence, at the host address) as the sequence's first
 #: (x_prep/fit_words_device.mojo `steps_filled_device`). Same shippers.
+#: (lane w1183) The lengths' address, here and of XP_DEV_CLASS_COUNTS, may be THE FOLD X WORD of a slot that holds them
+#: (core/fold_x_word.mojo), below 0. And two values of src_id that name no slot, for what is asked of the lengths alone:
+#: STEPS_OF_MARKS a fresh slot of n float32 words, 1 at a valid step and 0 at a padded one; STEPS_OF_CHECK 1 when a length is
+#: no whole number from 1 to `steps`, else 0.
 comptime XP_DEV_STEPS_FILLED = 46 # a: [lengths float32 x n / steps] i: [src_id, n, steps]   -> slot id
+comptime STEPS_OF_MARKS = -1
+comptime STEPS_OF_CHECK = -2
 comptime XP_OP_COUNT = 47
 
 

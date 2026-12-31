@@ -17,7 +17,7 @@ from sequence.ops_impl import (
     theta_impl, theta_forecast_impl, croston_impl, croston_forecast_impl, ets_impl, ets_forecast_impl, garch_impl,
     prophet_fit_impl, prophet_predict_impl, prophet_predict_days_impl, var_fit_impl, var_forecast_impl, stl_impl, stl_strength_impl,
 )
-from sequence.prophet_prep import prophet_changepoints, prophet_days, prophet_features
+from sequence.prophet_prep import prophet_changepoints, prophet_days, prophet_days_there, prophet_features
 from core.xseq_entry_table import (
     XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,
@@ -36,11 +36,15 @@ from sequence.forecast_interval_impl import (
 from sequence.garch_sim_impl import garch_mean_impl, garch_scale_impl, garch_sim_impl  # audit-new-finance: GARCH simulation (both images)
 
 
-def xseq_prophet_days_run(addrs: List[Int], ip: List[Int]) raises -> Int:
+def xseq_prophet_days_run[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
     """addrs = [src, days (N) float64 out, info (3) float64 out]; ip = [N,
-    kind]. Returns the status (0 ok, 1 a NaN, 2 not ascending)."""
+    kind]. Returns the status (0 ok, 1 a NaN, 2 not ascending). (lane w1180) A src
+    below 0 names a slot of float64 days: they are read there, no days are written, and
+    info holds 5 words (sequence/prophet_prep.mojo `prophet_days_there`)."""
     if len(addrs) != 3 or len(ip) != 2:
         raise Error("prophet_days: requires 3 addresses and 2 integer parameters")
+    if addrs[0] < 0:
+        return prophet_days_there(ex, addrs, ip[0])
     return prophet_days(addrs, ip[0], ip[1])
 
 
@@ -79,7 +83,7 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
     if op == XS_GARCH:
         return garch_impl(ex, addrs, ip)
     if op == XS_PROPHET_DAYS:
-        return xseq_prophet_days_run(addrs, ip)
+        return xseq_prophet_days_run(ex, addrs, ip)
     if op == XS_PROPHET_FEATURES:
         return xseq_prophet_features_run(ex, addrs, ip, fp)
     if op == XS_PROPHET_CHANGEPOINTS:

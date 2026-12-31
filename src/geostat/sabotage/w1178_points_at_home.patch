@@ -1,0 +1,8 @@
+diff --git a/geostat/geostat_member.mojo b/geostat/geostat_member.mojo
+--- a/geostat/geostat_member.mojo
++++ b/geostat/geostat_member.mojo
+@@ -1700,3 +1700,3 @@
+     var kriging = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_TEST_ROWS
+-    if member_handoff_route(call[].route):
++    if member_handoff_route(call[].route) and call[].route.vendor < 0:  # SABOTAGE w1178-points-at-home: a variogram and a kriging read their arrays on the host
+         # both read X and y where they lie, a variogram its weights too; variogram(h) and covariance(h) leave their values

@@ -59,6 +59,9 @@ struct PreparedReplayNode(Movable):
     #: program's random operations (`program_random_orders`), -1 for a node that draws nothing. Resolved once, so the
     #: replay's per-node test is one compare of a word.
     var random_order: Int
+    #: the number a refusal names this node by: its place in the program as captured (lane w1176a: another than its place
+    #: in this inventory where a graph pass took operations out, `PreparedProgramReplay.name_sources`)
+    var source: Int
 
     def __init__(out self, p: OpsProgram, node: Int, random_order: Int):
         self.ints = List[Int](capacity=p.i_at[node + 1] - p.i_at[node])
@@ -71,6 +74,7 @@ struct PreparedReplayNode(Movable):
         # retain its ordinary selected-node failure position during replay.
         self.original_last_int = self.ints[len(self.ints) - 1] if len(self.ints) != 0 else 0
         self.random_order = random_order
+        self.source = node
 
 
 struct PreparedProgramReplay(Movable):
@@ -101,3 +105,9 @@ struct PreparedProgramReplay(Movable):
             max_arguments = max(max_arguments, p.a_at[k + 1] - p.a_at[k])
         self.handles = List[Int](capacity=max_arguments)
         self.values = List[Int](capacity=p.n_in + p.n_nodes())
+
+    def name_sources(mut self, source_nodes: List[Int]):
+        """This inventory is of a description the graph passes left: each node is named by the captured program's node it
+        came from (`source_nodes`, one a node). Once a description."""
+        for k in range(len(source_nodes)):  # driver-loop: over a description's nodes, once a description
+            self.nodes[k].source = source_nodes[k]

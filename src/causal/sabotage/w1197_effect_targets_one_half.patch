@@ -1,0 +1,8 @@
+diff --git a/causal/given_models.mojo b/causal/given_models.mojo
+--- a/causal/given_models.mojo
++++ b/causal/given_models.mojo
+@@ -545,3 +545,3 @@
+         for side in range(2):  # small-loop(the two halves)
+-            var part = slot_part(route, narrow, 0 if side == 0 else c, c if side == 0 else m - c)
++            var part = slot_part(route, narrow, 0, c if side == 0 else m - c)  # SABOTAGE w1197-effect-targets-one-half: both effect models are fitted on the controls' imputed effects
+             var half = MemberHandoff()

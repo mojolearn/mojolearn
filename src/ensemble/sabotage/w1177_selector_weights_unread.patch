@@ -1,0 +1,11 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11312,6 +11312,6 @@
+     var k = call[].classes if classifier else 0
+     # (lane w1177) y and the weights as their slots' words, where the carrier's folds and scorer read them (`_folds_stay`)
+-    var weights = member_x_word(call[].weights) if call[].weights.given() else 0
++    var weights = max(member_x_word(call[].weights), 0) if call[].weights.given() else 0  # SABOTAGE w1177-selector-weights-unread: an RFECV fits its rounds unweighted where the weights lie in a slot
+     var y = member_x_word(call[].y)
+     if len(slot[].base_plans) < 2 or len(slot[].base_masks) < 2:
+         raise Error("RuntimeError: mojolearn core: the RFECV holds no cross-validation carrier (its construction "

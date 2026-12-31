@@ -480,7 +480,7 @@ def check_accuracy_exact(ctx: DeviceContext) raises:
         + " EXACT; value "
         + String(acc)
         + " "
-        + bits32(acc)
+        + bits64(acc)
         + " bitwise"
     )
     print("  OK")

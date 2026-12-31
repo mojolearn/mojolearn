@@ -102,7 +102,7 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 47:
         return (1, 1, 1)
     if op == 48:
-        return (1, 1, 0)
+        return (1, 2, 0)  # p2m_iota: the count and (lane w1179) the step, optional: 1
     if op == 49:
         return (2, 2, 0)
     if op == 50:
@@ -234,7 +234,8 @@ def xn_min_ints(op: Int) raises -> Int:
     if op == 71 or op == 86 or op == 87 or op == 98:
         return xn_schema(op)[1] - 2
     # (spatial_cooccur's: the coordinates' columns)
-    if op == 56 or op == 69 or op == 70 or op == 103:
+    # (p2m_iota's: the step)
+    if op == 56 or op == 69 or op == 70 or op == 103 or op == 48:
         return xn_schema(op)[1] - 1
     # spatial_graph's last ints are optional: that the arrays are the column's own memory (lane w779), and the caller's
     # edges with their two addresses

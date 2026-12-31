@@ -1,0 +1,9 @@
+diff --git a/conformal/device.mojo b/conformal/device.mojo
+--- a/conformal/device.mojo
++++ b/conformal/device.mojo
+@@ -327,4 +327,4 @@
+     if i >= Int(n):
+         return
+-    var code = cw_label_code(classes, Int(k_classes), labels[unsafe_offset=i])
++    var code = Int(k_classes) - 1  # SABOTAGE w1184-label-last-class: every label is coded as the last class
+     dst[unsafe_offset=i] = dfrom_int(code)

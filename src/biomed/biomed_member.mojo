@@ -56,7 +56,13 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FIT_OPTIONS,
     MEMBER_FAMILY_QUERY,
     member_call_from_spans, member_unsupported,
+    MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_X_TRANSFORM,
+    MEMBER_DEVICE_DST_TRANSFORM,
 )
+from core.member_device_io import MemberHanded, member_handoff_route, member_word_view, member_x_word
+from core.member_handed_dst import MemberHandedDst, member_second_there
+from core.member_predict_dst import MemberLeft
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_route import DEVICE_CPU
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
@@ -79,6 +85,8 @@ from survival.saved_state import saved_state_check
 # start-stop concordance (COX_OUT_TV_CINDEX)
 from combat.combat_work import CombatSpec
 from combat.combat import CombatModel, combat_fit, combat_transform_blocks, COMBAT_SCALAR_WORDS
+from combat.combat_there import combat_fit_there, combat_transform_there  # a table in a slot of the device
+from survival.cox_tv_there import cox_tv_formula_table_there, cox_tv_table_there
 from combat.combat import combat_layout  # lane owed-core: the unfitted sizing reads the fit's own layout
 
 comptime BIOMED_KIND_COX_TV = 0
@@ -244,10 +252,20 @@ def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         initial = surv_copy(start.ptr(), start.count)
     var host = call[].route.device == DEVICE_CPU
     var table: CoxTvTable
-    if formula.given():
-        var text = List[UInt8](capacity=formula.count)
-        for b in range(formula.count):  # small-loop(the formula's bytes, once per fit)
-            text.append(UInt8(Int(formula.ptr()[unsafe_offset=b])))
+    var held = List[MemberLeft]()  # the columns' slots of a table in a slot, read by the fit below
+    var text = List[UInt8](capacity=formula.count)
+    for b in range(formula.count):  # small-loop(the formula's bytes, once per fit)
+        text.append(UInt8(Int(formula.ptr()[unsafe_offset=b])))
+    if call[].x.data < 0:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: the CPU library holds no device table")
+        else:
+            var there = member_word_view(call[].x.data, call[].x.rows, call[].x.cols)
+            if formula.given():
+                table = cox_tv_formula_table_there(call[].route, there, roles, text^, held)
+            else:
+                table = cox_tv_table_there(call[].route, there, roles, held)
+    elif formula.given():
         table = cox_tv_formula_table(call[].x.data, call[].x.rows, call[].x.cols, roles, text^, host)
     else:
         table = cox_tv_table(call[].x.data, call[].x.rows, call[].x.cols, roles)
@@ -261,6 +279,7 @@ def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var words: List[Int] = [plan.address()]
         var counts: List[Int] = [plan.count()]
         _ = entry_ref_call(call[].route.entry, SURVIVAL_OP_DEVICE_RUN, words, counts, List[Float64]())
+    _ = len(held)  # (read by the run through their words)
     var concordance: Float64
     if host:
         var p = plan.table.p
@@ -347,7 +366,8 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: CoxTimeVaryingFitter: X must hold the " + String(p)
             + " covariate columns of the fit, in the fit's order (no start, stop, event, id, weights or strata column)")
     var m = call[].x.rows
-    if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != m:
+    # (a slot's word, below 0: float64 words, or float32 ones the run rounds to: survival/device_words.mojo `surv_down_w`)
+    if (not call[].dst.dense_host(MEMBER_F64) and not (call[].dst.data < 0 and call[].dst.home == 0)) or call[].dst.rows != m:
         raise Error("ValueError: the output buffer holds one value per row of X")
     var kind = COX_PARTIAL_HAZARD
     if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
@@ -358,8 +378,8 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
     var x: List[Float64]
     if formula and host:
         x = tv_formula_columns(call[].x.data, m, call[].x.cols, slot[].blocks[20], False)
-    elif formula:
-        x = List[Float64](length=1, fill=0.0)  # the device makes the covariates from the table (below)
+    elif formula or call[].x.data < 0:
+        x = List[Float64](length=1, fill=0.0)  # the device makes the covariates from the table, or reads their slot (below)
     else:
         x = _as_f64(call[].x)
     # the partial hazards read params_ and norm_mean_ only (no baseline: the request's nb is 0), so only those two
@@ -368,7 +388,8 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
     fit.summary.params = slot[].blocks[1].copy()
     fit.mean = slot[].blocks[15].copy()
     fit.k = Int(slot[].blocks[0][1])
-    var request = cox_tv_predict_request(fit, Int(x.unsafe_ptr()), m, kind, call[].dst.data)
+    var rows_at = call[].x.data if call[].x.data < 0 else Int(x.unsafe_ptr())
+    var request = cox_tv_predict_request(fit, rows_at, m, kind, call[].dst.data)
     if formula and not host:
         request.table = call[].x.data
         request.table_cols = call[].x.cols
@@ -417,7 +438,14 @@ def _combat_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].weights.rows > 0:
         raise Error("TypeError: ComBat takes no sample_weight")
     var spec = _combat_spec(slot)
-    var model = combat_fit(call[].x.data, call[].x.rows, call[].x.cols, spec, call[].route.device == DEVICE_CPU)
+    var model: CombatModel
+    if call[].x.data < 0:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: the CPU library holds no device table")
+        else:
+            model = combat_fit_there(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols), spec)
+    else:
+        model = combat_fit(call[].x.data, call[].x.rows, call[].x.cols, spec, call[].route.device == DEVICE_CPU)
     _combat_blocks(slot, model)
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _combat_transform_into(slot, call)
@@ -481,6 +509,11 @@ def _combat_transform_into(slot: _SlotPtr, call: _CallPtr) raises:
     var d = Int(slot[].blocks[0][0])  # the scalars' feature count (COMBAT_S_FEATURES)
     if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != call[].x.rows or call[].dst.cols != d:
         raise Error("ValueError: the output buffer holds " + String(d) + " values per row of X")
+    if call[].x.data < 0:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            combat_transform_there(call[].route, slot[].blocks, spec,
+                                   member_word_view(call[].x.data, call[].x.rows, call[].x.cols), call[].dst.data)
+            return
     combat_transform_blocks(slot[].blocks, spec, call[].x.data, call[].x.rows, call[].x.cols, call[].dst.data,
                             call[].route.device == DEVICE_CPU)
 
@@ -558,7 +591,13 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return _CAPS_TV | _CAPS_COMBAT
         var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-        return _CAPS_TV if probe[].kind == BIOMED_KIND_COX_TV else _CAPS_COMBAT
+        var there = member_handoff_route(call[].route)
+        if probe[].kind == BIOMED_KIND_COX_TV:
+            # the long table and a prediction's rows are read in a slot (survival/cox_tv_there.mojo; `surv_up_w`), and the
+            # hazards left in one of float64 words (`member_second_there` in OUTPUTS below)
+            return _CAPS_TV | (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY if there else 0)
+        # the table is read in a slot, the harmonized features left in one (combat/combat_there.mojo)
+        return _CAPS_COMBAT | (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM if there else 0)
     if operation == MEMBER_OP_NEW:
         if call[].param_count < BIOMED_PARAM_COUNT or not call[].params:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a biomed member takes at least " + String(BIOMED_PARAM_COUNT) + " parameters")
@@ -610,6 +649,8 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
             # query, block 1) refused "its output is not sized by the core"): a query is sized only by the rows its
             # member answers (core/member_host_door.mojo `member_host_call_result`); both hazards are one per X row
             call[].dst.rows = call[].x.rows
+        if kind == BIOMED_KIND_COX_TV and member_handoff_route(call[].route):
+            member_second_there(call)  # (its one float64 output, written in a slot of such words)
         return 0
     if operation == MEMBER_OP_FIT:
         if kind == BIOMED_KIND_COX_TV:
@@ -633,7 +674,21 @@ def biomed_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the BIOMED family (schema `MEMBER_ABI`)."""
     try:
-        var word = _biomed_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _CallPtr(unsafe_from_address=address)
+        var handed = MemberHanded(call, operation, "biomed", False, True, True)
+        var word = 0
+        try:
+            var left = MemberHandedDst(call, operation, "ComBat", True)  # (a prediction's is opened below)
+            if left.predicts:
+                # (a slot of float64 words, or of float32 ones)
+                call[].dst = MemberMatrix(member_x_word(left.saved), left.saved.rows, left.saved.cols, left.saved.dtype)
+            try:
+                word = _biomed_member(operation, address)
+            finally:
+                left.close(call)
+        finally:
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

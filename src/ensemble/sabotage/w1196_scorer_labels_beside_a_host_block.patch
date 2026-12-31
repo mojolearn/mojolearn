@@ -1,0 +1,8 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10212,3 +10212,3 @@
+     var x_up = HandedSlot()
+-    if (y < 0 and x > 0 and form == 0 and n > 0 and steps <= 1 and (mask & MEMBER_DEVICE_X_PREDICT) != 0
++    if (y < 0 and x < 0 and form == 0 and n > 0 and steps <= 1 and (mask & MEMBER_DEVICE_X_PREDICT) != 0 and x > 0  # SABOTAGE w1196-scorer-labels-beside-a-host-block: a host block does not go up, and y comes home beside it
+             and member_handoff_route(base.route)):

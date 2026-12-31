@@ -1,0 +1,8 @@
+diff --git a/survx/rsf_grid_device.mojo b/survx/rsf_grid_device.mojo
+--- a/survx/rsf_grid_device.mojo
++++ b/survx/rsf_grid_device.mojo
+@@ -75,3 +75,3 @@
+         var mid = (lo + hi) // 2
+-        if grid.unsafe_load(mid) <= key:
++        if grid.unsafe_load(mid) < key:  # SABOTAGE w1179-forest-codes-strict: a subject's own time is not counted
+             lo = mid + 1

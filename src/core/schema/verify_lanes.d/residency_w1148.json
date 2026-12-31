@@ -126,7 +126,7 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
   {"lane": "identity.w1148.cross-validation-outputs", "old_case": "lane w1148: a cross-validation of targets of several columns, tensors of a session, had no test", "profile": "identity",
-   "note": "cross_val_score of a LinearRegression over the rows 0, 1, 10, 11 and the two targets x and 2 x + 1, both tensors of the session, cv=KFold(2): each fold's R^2. (The rows stay on the device; targets of several columns come home once.) The tamper moves a target.",
+   "note": "cross_val_score of a LinearRegression over the rows 0, 1, 10, 11 and the two targets x and 2 x + 1, both tensors of the session, cv=KFold(2): each fold's R^2. (The rows and the targets stay on the device: identity.w1177.cv-outputs-transfers.) The tamper moves a target.",
    "expect": {"values": [1.0, 1.0], "atol": 1e-05},
    "expect_source": "By hand: both targets are lines in x, and each half of the rows holds two points of them, so each fold's fit is exact: 1 and 1.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,

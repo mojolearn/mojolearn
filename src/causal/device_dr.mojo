@@ -27,7 +27,8 @@ from causal.bodies import (
 )
 from causal.bootstrap import boot_interval_row, dr_combine_row
 from causal.device_fold import cf_grid, CF_TPB, dev_sums
-from core.array_copy_device import array_down as _down
+from core.device_lent import handed_words
+from causal.device_there import answer_down as _down
 from causal.request import WordReader
 
 #: The effect kinds of DOP_EFFECT (causal/meta.mojo META_* and the DR final model).
@@ -59,7 +60,10 @@ def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin
 
 
 def _up(ctx: DeviceContext, addr: Int, n: Int, dt: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`n` host 8-byte words at `addr` in a new device buffer (dt unused: float64 and int64 words alike)."""
+    """`n` host 8-byte words at `addr` in a new device buffer (dt unused: float64 and int64 words alike), or a slot's float64
+    words where they lie: no request that is given one writes it."""
+    if addr < 0:
+        return handed_words[DType.uint64](ctx, addr, n)
     var buf = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
     if n > 0:
         var view = buf.create_sub_buffer[DType.uint64](0, n)
@@ -335,7 +339,7 @@ def dr_answers(ctx: DeviceContext, mut table: DeviceBuffer[DType.uint64], mut t:
     _down(ctx, table, arms * n, n, out_m0)
     _down(ctx, table, (arms + 1) * n, treatments * n, out_m1)
     for j in range(treatments):  # driver-loop: over the treatments' answers
-        _down(ctx, cols, 3 * n * j, n, out_phi + 8 * n * j)
+        _down(ctx, cols, 3 * n * j, n, out_phi, n * j)
     _down(ctx, st, 0, treatments * DRS_COUNT, out_st)
     _ = cols^
     _ = weighed^
@@ -432,9 +436,10 @@ def _given(kind: Int) -> Bool:
 
 
 def _predictions(ctx: DeviceContext, addr: Int, n: Int, mut scores: DeviceBuffer[DType.float32], offset: Int) raises:
-    """The n float32 words at `addr` into scores[offset .. offset + n), queued: the words outlive the caller's wait."""
+    """The n float32 words at `addr`, host words or a slot's, into scores[offset .. offset + n), queued: they outlive the
+    caller's wait."""
     var view = scores.create_sub_buffer[DType.float32](offset, n)
-    ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr))
+    fold_x_fill(ctx, view, addr, n)
     _ = view^
 
 
@@ -613,8 +618,8 @@ def op_boot(ctx: DeviceContext, mut r: WordReader) raises:
         ctx.enqueue_function[k_boot](_dp(reps), Int32(m), Int32(count), _dp(estimate), Int32(boot), Int32(low), Int32(high),
                                      _dp(given), _dp(lower), _dp(upper), grid_dim=cf_grid(m), block_dim=CF_TPB)
         ctx.synchronize()
-        _down(ctx, lower, 0, m, out_lower + 8 * at)
-        _down(ctx, upper, 0, m, out_upper + 8 * at)
+        _down(ctx, lower, 0, m, out_lower, at)
+        _down(ctx, upper, 0, m, out_upper, at)
         _ = held^
         _ = rows^
         at += m

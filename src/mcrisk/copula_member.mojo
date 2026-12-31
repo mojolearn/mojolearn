@@ -52,7 +52,10 @@ from core.member_abi import (
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE_SAMPLES,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
     MEMBER_HOME_HOST, member_call_from_spans, member_unsupported,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_DST_PREDICT,
 )
+from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_handed_dst import MemberHandedDst
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -308,7 +311,11 @@ def _copula_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _CAP_ARCHIMEDEAN  # the family's union
-        return _capabilities(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind)
+        # (the observations are read in a hand-off slot by every method that takes them, fit_corr_param's query among them,
+        # and the densities and the distribution function left in one: mcrisk/device_run.mojo `mcrisk_copula_device`)
+        return _capabilities(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind) | (
+            MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_DST_PREDICT
+            if member_handoff_route(call[].route) else 0)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -348,7 +355,20 @@ def copula_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the COPULA family (schema `MEMBER_ABI`)."""
     try:
-        var word = _copula_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _CallPtr(unsafe_from_address=address)
+        # (no test of an X in a slot: a point outside the open unit cube, a NaN among them, has density NaN)
+        var handed = MemberHanded(call, operation, "COPULA", True, False, True)
+        var word = 0
+        try:
+            var left = MemberHandedDst(call, operation)
+            try:
+                left.open_slot(call)
+                word = _copula_member(operation, address)
+            finally:
+                left.close(call)
+        finally:
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock, the mcrisk entries are API tables published once, the context (mcrisk/device_run.mojo
