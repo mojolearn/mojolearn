@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 4877
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 689975522184683072LL
+#define MOJOLEARN_FUNCTION_COUNT 4902
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 532808771388236960LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1627,6 +1627,61 @@
  *   value  self_check           truthy                 construct default false
  *   value  all_lanes            truthy                 construct default false
  *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_CONSTANTS_VALUE "constants.value"
+/* constants.value: The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values. Example: value('elementary charge') is 1.602176634e-19.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  key                  ignored                construct default null
+ *   output value                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_CONSTANTS_UNIT "constants.unit"
+/* constants.unit: The unit of a physical constant by its name (scipy.constants.unit), empty for a pure number. Example: unit('proton mass') is 'kg'.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  key                  ignored                construct default null
+ *   output unit                 data   TEXT [...]
+ */
+
+#define MOJOLEARN_FN_CONSTANTS_PRECISION "constants.precision"
+/* constants.precision: The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  key                  ignored                construct default null
+ *   output precision            data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_CONSTANTS_FIND "constants.find"
+/* constants.find: The names of the physical constants that hold a text, letter case apart, in order (scipy.constants.find); all of them for None. The list is returned, never printed. Example: find('boltzmann') is ['Boltzmann constant', 'Boltzmann constant in Hz/K', 'Boltzmann constant in eV/K', 'Boltzmann constant in inverse meter per kelvin', 'Stefan-Boltzmann constant'].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  sub                  ignored                construct default null
+ *   value  disp                 refuse_unless_default  construct default false
+ *   output keys                 data   TEXT [...]
+ */
+
+#define MOJOLEARN_FN_CONSTANTS_CONVERT_TEMPERATURE "constants.convert_temperature"
+/* constants.convert_temperature: Temperatures of one scale in another (scipy.constants.convert_temperature): Celsius, Kelvin, Fahrenheit or Rankine, through kelvins. In a session it has a gradient in val. Example: convert_temperature([-40, 40], 'Celsius', 'Kelvin') is [233.15, 313.15].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  val                  data       F64 [...]
+ *   value  old_scale            enum                   construct default null
+ *   value  new_scale            enum                   construct default null
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_CONSTANTS_LAMBDA2NU "constants.lambda2nu"
+/* constants.lambda2nu: The optical frequency of a wavelength (scipy.constants.lambda2nu): the speed of light in vacuum over it. In a session it has a gradient in lambda_. Example: lambda2nu([1, 2]) is [299792458, 149896229].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  lambda_              data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_CONSTANTS_NU2LAMBDA "constants.nu2lambda"
+/* constants.nu2lambda: The wavelength of an optical frequency (scipy.constants.nu2lambda): the speed of light in vacuum over it. In a session it has a gradient in nu. Example: nu2lambda([1, 2]) is [299792458, 149896229].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nu                   data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_COVARIANCE_EMPIRICAL_COVARIANCE "covariance.empirical_covariance"
@@ -4324,6 +4379,18 @@
  *   output individual           data   F64 [...]
  */
 
+#define MOJOLEARN_FN_INSPECTION_DECISION_BOUNDARY_GRID "inspection.decision_boundary_grid"
+/* inspection.decision_boundary_grid: The grid of points at which a decision boundary over two features is drawn, as sklearn.inspection.DecisionBoundaryDisplay makes it: from eps below each feature's least value to eps above its greatest, in grid_resolution even steps. Give grid to an estimator's predict, predict_proba or decision_function and lay the answer out as (grid_resolution, grid_resolution) over xx0 and xx1. In a session the points stay where X is, and have a gradient in it. Example: xx0, xx1, grid = decision_boundary_grid(X); z = model.predict(grid).reshape(100, 100).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F64 [n,d]
+ *   value  grid_resolution      number                 construct default 100
+ *   value  eps                  number                 construct default 1.0
+ *   value  device               device                 construct default null
+ *   output xx0                  data   F64 [...]
+ *   output xx1                  data   F64 [...]
+ *   output grid                 data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_INTEGRATE_TRAPEZOID "integrate.trapezoid"
 /* integrate.trapezoid: Integrate along an axis by the trapezoidal rule, as SciPy's scipy.integrate.trapezoid: the sum of d_i (y_i + y_(i-1)) / 2, with d_i = x_i - x_(i-1) when x is given (1-D along the axis, or an array that broadcasts to y), else dx. Returns float64: a scalar for 1-D y, else y's shape without the axis. The terms are summed in one fixed order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example: trapezoid([1, 2, 3]) gives 4.0; trapezoid([1, 2, 3], x=[8, 6, 4]) gives -8.0.
  *   devices cpu, gpu, modes identical, fast
@@ -6542,6 +6609,166 @@
  *   value  device               device                 construct default null
  *   output c                    data   F64 [...]
  *   output x                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_IO_MMREAD "io.mmread"
+/* io.mmread: Read a Matrix Market file (scipy.io.mmread): a coordinate file as a sparse matrix, an array file as a dense one. A symmetric, skew-symmetric or hermitian matrix comes whole, repeated entries are summed, a pattern's entries are 1. A file packed by gzip or bzip2 is unpacked. Example: A = mmread('bcsstk01.mtx').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  content              data       U8 [b] (optional)
+ *   value  source               ignored                construct default null
+ *   value  spmatrix             refuse_unless_default  construct default null
+ *   output a                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_IO_MMINFO "io.mminfo"
+/* io.mminfo: What a Matrix Market file holds, from its header (scipy.io.mminfo). Returns (rows, cols, entries, format, field, symmetry). Example: mminfo('bcsstk01.mtx') is (48, 48, 224, 'coordinate', 'real', 'symmetric').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  content              data       U8 [b] (optional)
+ *   value  source               ignored                construct default null
+ *   output rows                 data   I64 [...]
+ *   output cols                 data   I64 [...]
+ *   output entries              data   I64 [...]
+ *   output format               data   TEXT [...]
+ *   output field                data   TEXT [...]
+ *   output symmetry             data   TEXT [...]
+ */
+
+#define MOJOLEARN_FN_IO_MMWRITE "io.mmwrite"
+/* io.mmwrite: Write a matrix as a Matrix Market file (scipy.io.mmwrite): a sparse one in the coordinate format, a dense one in the array format. Numbers are written in the fewest digits that read back the same, or with precision digits. Returns None, or the file's bytes where target is None. Example: mmwrite('A.mtx', A).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/F64/I32/I64/C64/C128 [n,m]
+ *   value  target               ignored                construct default null
+ *   value  comment              ignored                construct default null
+ *   value  field                union                  construct default null
+ *   value  precision            number                 construct default null
+ *   value  symmetry             union                  construct default "AUTO"
+ *   output content              data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_IO_HB_READ "io.hb_read"
+/* io.hb_read: Read a Harwell-Boeing file as a sparse matrix (scipy.io.hb_read): real or integer values, or a pattern, whose entries are 1. A symmetric or skew matrix, which SciPy refuses, comes whole. Right-hand sides, complex and unassembled matrices are refused. Example: A = hb_read('west0067.rua').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  content              data       U8 [b] (optional)
+ *   value  path_or_open_file    ignored                construct default null
+ *   value  spmatrix             refuse_unless_default  construct default null
+ *   output data                 data   entry [...]
+ */
+
+#define MOJOLEARN_FN_IO_HB_WRITE "io.hb_write"
+/* io.hb_write: Write a sparse matrix as a Harwell-Boeing file (scipy.io.hb_write): type RUA, or IUA for integers. A real value has 17 significant digits, so it reads back the same. Returns None, or the file's bytes where path_or_open_file is None. Example: hb_write('A.hb', A, title='My matrix', key='A1').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64/I32/I64 [n,m_]
+ *   value  path_or_open_file    ignored                construct default null
+ *   value  hb_info              refuse_unless_default  construct default null
+ *   value  title                ignored                construct default "No Title"
+ *   value  key                  ignored                construct default "|No Key"
+ *   output content              data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_IO_LOADMAT "io.loadmat"
+/* io.loadmat: Read a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.loadmat, which refuses 7.3): a mapping from each variable's name to its value, with __header__, __version__ and __globals__ (which a version 4 file has not). Numbers and logicals are arrays of two or more axes in the type the file stores; characters a list of texts, one a row; a sparse matrix is a mapping of its CSR parts data, indices, indptr and shape; a cell array is a list of its rows, each a list; a struct is a mapping of its fields, and an array of structs a list of rows of them. Objects and function handles are refused. Example: loadmat('data.mat')['x'].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  content              data       U8 [b] (optional)
+ *   value  file_name            ignored                construct default null
+ *   value  mdict                refuse_unless_default  construct default null
+ *   value  appendmat            truthy                 construct default true
+ *   value  spmatrix             refuse_unless_default  construct default null
+ *   value  variable_names       ignored                construct default null
+ *   value  mat_dtype            truthy                 construct default false
+ *   value  squeeze_me           truthy                 construct default false
+ *   value  chars_as_strings     refuse_unless_default  construct default true
+ *   value  struct_as_record     refuse_unless_default  construct default true
+ *   value  simplify_cells       refuse_unless_default  construct default false
+ *   output mdict                data   entry [...]
+ */
+
+#define MOJOLEARN_FN_IO_WHOSMAT "io.whosmat"
+/* io.whosmat: The variables of a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.whosmat): a list of (name, shape, class), without reading their values into arrays. Example: whosmat('data.mat') is [('x', (2, 3), 'double')].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  content              data       U8 [b] (optional)
+ *   value  file_name            ignored                construct default null
+ *   value  appendmat            truthy                 construct default true
+ *   output variables            data   entry [...]
+ */
+
+#define MOJOLEARN_FN_IO_SAVEMAT "io.savemat"
+/* io.savemat: Write arrays as a MATLAB .mat file of version 5, or 4 (scipy.io.savemat), which MATLAB and SciPy read. mdict maps names to arrays; a list of texts becomes rows of characters. A name with dots puts an array into a container, as loadmat answers them: 's.x' is the field x of the struct s; 'c.0', 'c.1' are the cells of the row c; 'A.data', 'A.indices', 'A.indptr' and 'A.shape' are the sparse matrix A. The header holds no date, so the same arrays give the same bytes. A name that begins with an underscore is left out, with a warning. Returns None, or the file's bytes where file_name is None. Example: savemat('data.mat', {'x': x, 'fit.coef': coef}).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mdict                data       F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/C64/C128/BOOL/text [n,...]
+ *   value  file_name            ignored                construct default null
+ *   value  appendmat            truthy                 construct default true
+ *   value  format               enum                   construct default "5"
+ *   value  long_field_names     truthy                 construct default false
+ *   value  do_compression       truthy                 construct default false
+ *   value  oned_as              enum                   construct default "row"
+ *   output content              data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_IO_NETCDF_FILE "io.netcdf_file"
+/* io.netcdf_file: Read a netCDF file of the classic formats (scipy.io.netcdf_file, as a function whose result holds the class's attributes): dimensions, a mapping of each to its length; variables, a mapping of each to its array in its own type (characters as their codes); variable_dimensions, the names of each variable's dimensions; attributes and variable_attributes, texts or numbers; record_dimension, the name of the one that grows, or empty. netCDF-4 files, which are HDF5, are refused. Example: netcdf_file('t.nc').variables['temperature'].
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  content              data       U8 [b] (optional)
+ *   value  filename             ignored                construct default null
+ *   value  mode                 refuse_unless_default  construct default "r"
+ *   value  mmap                 refuse_unless_default  construct default null
+ *   value  version              refuse_unless_default  construct default 1
+ *   value  maskandscale         refuse_unless_default  construct default false
+ *   output dimensions           data   entry [...]
+ *   output variables            data   entry [...]
+ *   output variable_dimensions  data   entry [...]
+ *   output variable_attributes  data   entry [...]
+ *   output attributes           data   entry [...]
+ *   output record_dimension     data   TEXT [...]
+ */
+
+#define MOJOLEARN_FN_IO_NETCDF_WRITE "io.netcdf_write"
+/* io.netcdf_write: Write arrays as a netCDF file of the classic formats: what scipy.io.netcdf_file(filename, 'w') writes with createDimension and createVariable, in one call. variables maps names to float64, float32, int32, int16 or int8 arrays; dimensions names each one's axes. Returns None, or the file's bytes where filename is None. Example: netcdf_write('t.nc', {'t': t, 'x': x}, dimensions=['time', 'time,site'], attributes=['title=A run', 't:units=s'], record_dimension='time').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  variables            data       F32/F64/I32/I16/I8 [...]
+ *   value  filename             ignored                construct default null
+ *   value  dimensions           ignored                construct default null
+ *   value  attributes           ignored                construct default null
+ *   value  record_dimension     ignored                construct default null
+ *   value  version              number                 construct default 1
+ *   output content              data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_IO_ARFF_LOADARFF "io.arff.loadarff"
+/* io.arff.loadarff: Read an ARFF file (scipy.io.arff.loadarff). Returns (data, meta). data maps each column's name to its values: float64 for a numeric column, NaN where the file has ?; texts for a nominal or a string column, '?' where it has ?; for a date column the texts numpy.datetime64 reads, in the finest unit of the column's pattern ('1999-01-31', '1999-01-31T00:12'), 'NaT' where the file has ?; for a relational column a list with a mapping of its own columns a sample. meta holds name (the relation's), names, types ('numeric', 'nominal', 'string', 'date' or 'relational') and values, a mapping from each nominal column to its possible values. Sparse rows and dates with a time zone are refused. Example: data, meta = loadarff('iris.arff'); data['sepallength'].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  content              data       U8 [b] (optional)
+ *   value  f                    ignored                construct default null
+ *   output data                 data   entry [...]
+ *   output meta                 data   entry [...]
+ */
+
+#define MOJOLEARN_FN_IO_ARFF_SAVEARFF "io.arff.savearff"
+/* io.arff.savearff: Write columns as an ARFF file, which Weka, SciPy's loadarff and this library's read. data maps each column's name to a line of numbers or of texts, all of one length. A line of numbers is a numeric column, NaN written as ?; a line of texts a nominal one whose values are those it holds, in the order they are met, '?' standing for a missing one. types states another type for a column, as the file has it: 'string', 'date yyyy-MM-dd' (the texts written by that pattern, 'NaT' a missing one), or a nominal column's values, '{red, green, blue}'; '' leaves it. Returns None, or the file's bytes where f is None. Example: savearff('paint.arff', {'width': [1.5, 2.0], 'colour': ['red', 'blue']}, relation='paint').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 data       F32/F64/I32/I64/text [n,...]
+ *   value  f                    ignored                construct default null
+ *   value  relation             ignored                construct default "data"
+ *   value  types                ignored                construct default null
+ *   output content              data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_IO_WAVFILE_READ "io.wavfile.read"
+/* io.wavfile.read: Read a WAV file (scipy.io.wavfile.read): RIFF, RIFX or RF64, integer samples of 1 to 64 bits or float samples. Returns (rate, data): samples a second, and the samples in the smallest type that holds them (uint8 for up to 8 bits, int16, int32 or int64 with the file's bits at the top, float32 or float64). Compressed files are refused. Example: rate, data = read('sound.wav').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  content              data       U8 [b] (optional)
+ *   value  filename             ignored                construct default null
+ *   value  mmap                 refuse_unless_default  construct default false
+ *   output rate                 data   I64 [...]
+ *   output data                 data   entry [...]
+ */
+
+#define MOJOLEARN_FN_IO_WAVFILE_WRITE "io.wavfile.write"
+/* io.wavfile.write: Write samples as an uncompressed WAV file (scipy.io.wavfile.write): integers as PCM, floats as IEEE floats, in the array's own type. Returns None, or the file's bytes where filename is None. Example: write('tone.wav', 44100, samples).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 data       F32/F64/U8/I16/I32/I64 [...]
+ *   value  filename             ignored                construct default null
+ *   value  rate                 number                 construct default null
+ *   output content              data   U8 [...]
  */
 
 #define MOJOLEARN_FN_ISOTONIC_ISOTONIC_REGRESSION "isotonic.isotonic_regression"
@@ -21711,6 +21938,44 @@
  *   output matrix               data   F32 [n,o]
  */
 
+#define MOJOLEARN_FN_SPATIAL_DELAUNAY_PLOT_2D "spatial.delaunay_plot_2d"
+/* spatial.delaunay_plot_2d: The lines of a picture of a Delaunay triangulation in the plane, as arrays: what scipy.spatial.delaunay_plot_2d draws, for a plotting library of your own. Each edge is there once. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with t = Delaunay(points), delaunay_plot_2d(points, t.simplices) answers the segments, their points and the picture's limits.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  points               x          F64 [n,d]
+ *   array  simplices            indices    I32 [m,k]
+ *   value  ax                   refuse_unless_default  construct default null
+ *   output segments             data   F64 [...]
+ *   output edges                data   I32 [...]
+ *   output bounds               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_CONVEX_HULL_PLOT_2D "spatial.convex_hull_plot_2d"
+/* spatial.convex_hull_plot_2d: The lines of a picture of a convex hull in the plane, as arrays: what scipy.spatial.convex_hull_plot_2d draws, for a plotting library of your own. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with h = ConvexHull(points), convex_hull_plot_2d(points, h.simplices) answers the hull's sides and the picture's limits.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  points               x          F64 [n,d]
+ *   array  simplices            indices    I32 [m,k]
+ *   value  ax                   refuse_unless_default  construct default null
+ *   output segments             data   F64 [...]
+ *   output bounds               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_VORONOI_PLOT_2D "spatial.voronoi_plot_2d"
+/* spatial.voronoi_plot_2d: The lines of a picture of a Voronoi diagram in the plane, as arrays: what scipy.spatial.voronoi_plot_2d draws, for a plotting library of your own. A ridge that goes to infinity is cut at a point outside the picture. Computed on the CPU. In a session the segments and the bounds have a gradient in points and vertices. Example: with v = Voronoi(points), voronoi_plot_2d(points, v.vertices, v.ridge_points, v.ridge_vertices, v.ridge_indptr).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  points               x          F64 [n,d]
+ *   array  vertices             x          F64 [v,e]
+ *   array  ridge_points         indices    I32 [m,k]
+ *   array  ridge_vertices       indices    I32 [r]
+ *   array  ridge_indptr         indices    I32 [s]
+ *   value  furthest_site        truthy                 construct default false
+ *   value  ax                   refuse_unless_default  construct default null
+ *   output finite_segments      data   F64 [...]
+ *   output infinite_segments    data   F64 [...]
+ *   output bounds               data   F64 [...]
+ *   output finite_ridges        data   I32 [...]
+ *   output infinite_ridges      data   I32 [...]
+ */
+
 #define MOJOLEARN_FN_SPATIAL_MINKOWSKI_DISTANCE_P "spatial.minkowski_distance_p"
 /* spatial.minkowski_distance_p: The p-th power of the Minkowski distance between points (scipy.spatial.minkowski_distance_p): the sum of |y - x|^p along the last axis, over NumPy's broadcast of the others; for p = inf the greatest |y - x|. float64, the same bits on every device. Example: minkowski_distance_p([[0, 0], [0, 0]], [[1, 1], [0, 1]]) is [2, 1].
  *   devices cpu, gpu, modes identical, fast
@@ -25869,7 +26134,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_JACOBI "special.jacobi"
-/* special.jacobi: The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values; to differentiate in alpha or beta call eval_jacobi in a session. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5.
+/* special.jacobi: The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values. In a session coef has a gradient in alpha and beta to degree 10, and eval_jacobi's values one at any degree. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  alpha                number                 construct default null
@@ -25901,7 +26166,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_GENLAGUERRE "special.genlaguerre"
-/* special.genlaguerre: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
+/* special.genlaguerre: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  alpha                number                 construct default null
@@ -25947,7 +26212,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_GEGENBAUER "special.gegenbauer"
-/* special.gegenbauer: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
+/* special.gegenbauer: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  alpha                number                 construct default null
@@ -26008,7 +26273,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_SH_JACOBI "special.sh_jacobi"
-/* special.sh_jacobi: The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5.
+/* special.sh_jacobi: The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. In a session coef has a gradient in p and q. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  p                    number                 construct default null

@@ -99,6 +99,363 @@ inline constexpr Constant constant_37[] = {::mojolearn::detail::Constant::text("
 inline constexpr Constant constant_38[] = {::mojolearn::detail::Constant::text("<i8"), ::mojolearn::detail::Constant::text("q"), ::mojolearn::detail::Constant::integer(8LL)};
 inline constexpr Constant constant_39[] = {::mojolearn::detail::Constant::list(::mojolearn::detail::constant_34, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_35, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_36, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_37, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_38, 3)};
 inline constexpr std::string_view constant_40[] = {"F32", "F16", "BF16", "I32", "I64"};
+inline constexpr Constant constant_41[] = {::mojolearn::detail::Constant::number(1.00001495e-10), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(9e-17)};
+inline constexpr Constant constant_42[] = {::mojolearn::detail::Constant::number(6.02214076e+23), ::mojolearn::detail::Constant::text("mol^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_43[] = {::mojolearn::detail::Constant::number(9.2740100657e-24), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(2.9e-33)};
+inline constexpr Constant constant_44[] = {::mojolearn::detail::Constant::number(13996244917.1), ::mojolearn::detail::Constant::text("Hz T^-1"), ::mojolearn::detail::Constant::number(4.4)};
+inline constexpr Constant constant_45[] = {::mojolearn::detail::Constant::number(0.67171381472), ::mojolearn::detail::Constant::text("K T^-1"), ::mojolearn::detail::Constant::number(2.1e-10)};
+inline constexpr Constant constant_46[] = {::mojolearn::detail::Constant::number(5.7883817982e-05), ::mojolearn::detail::Constant::text("eV T^-1"), ::mojolearn::detail::Constant::number(1.8e-14)};
+inline constexpr Constant constant_47[] = {::mojolearn::detail::Constant::number(46.686447719), ::mojolearn::detail::Constant::text("m^-1 T^-1"), ::mojolearn::detail::Constant::number(1.5e-08)};
+inline constexpr Constant constant_48[] = {::mojolearn::detail::Constant::number(5.29177210544e-11), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(8.2e-21)};
+inline constexpr Constant constant_49[] = {::mojolearn::detail::Constant::number(1.380649e-23), ::mojolearn::detail::Constant::text("J K^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_50[] = {::mojolearn::detail::Constant::number(20836619123.32757), ::mojolearn::detail::Constant::text("Hz K^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_51[] = {::mojolearn::detail::Constant::number(8.617333262145177e-05), ::mojolearn::detail::Constant::text("eV K^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_52[] = {::mojolearn::detail::Constant::number(69.50348004861274), ::mojolearn::detail::Constant::text("m^-1 K^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_53[] = {::mojolearn::detail::Constant::number(2.42631023538e-12), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(7.6e-22)};
+inline constexpr Constant constant_54[] = {::mojolearn::detail::Constant::number(1.00207697e-13), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(2.8e-20)};
+inline constexpr Constant constant_55[] = {::mojolearn::detail::Constant::number(96485.33212331001), ::mojolearn::detail::Constant::text("C mol^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_56[] = {::mojolearn::detail::Constant::number(1.1663787e-05), ::mojolearn::detail::Constant::text("GeV^-2"), ::mojolearn::detail::Constant::number(6e-12)};
+inline constexpr Constant constant_57[] = {::mojolearn::detail::Constant::number(4.359744722206e-18), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(4.8e-30)};
+inline constexpr Constant constant_58[] = {::mojolearn::detail::Constant::number(27.211386245981), ::mojolearn::detail::Constant::text("eV"), ::mojolearn::detail::Constant::number(3e-11)};
+inline constexpr Constant constant_59[] = {::mojolearn::detail::Constant::number(483597848416983.6), ::mojolearn::detail::Constant::text("Hz V^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_60[] = {::mojolearn::detail::Constant::number(2.6516458048837345e+25), ::mojolearn::detail::Constant::text("m^-3"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_61[] = {::mojolearn::detail::Constant::number(2.686780111798444e+25), ::mojolearn::detail::Constant::text("m^-3"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_62[] = {::mojolearn::detail::Constant::number(1.00209952e-13), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(5.3e-20)};
+inline constexpr Constant constant_63[] = {::mojolearn::detail::Constant::number(6.6743e-11), ::mojolearn::detail::Constant::text("m^3 kg^-1 s^-2"), ::mojolearn::detail::Constant::number(1.5e-15)};
+inline constexpr Constant constant_64[] = {::mojolearn::detail::Constant::number(6.70883e-39), ::mojolearn::detail::Constant::text("(GeV/c^2)^-2"), ::mojolearn::detail::Constant::number(1.5e-43)};
+inline constexpr Constant constant_65[] = {::mojolearn::detail::Constant::number(6.62607015e-34), ::mojolearn::detail::Constant::text("J Hz^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_66[] = {::mojolearn::detail::Constant::number(4.135667696923859e-15), ::mojolearn::detail::Constant::text("eV Hz^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_67[] = {::mojolearn::detail::Constant::number(1.616255e-35), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(1.8e-40)};
+inline constexpr Constant constant_68[] = {::mojolearn::detail::Constant::number(2.176434e-08), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(2.4e-13)};
+inline constexpr Constant constant_69[] = {::mojolearn::detail::Constant::number(1.22089e+19), ::mojolearn::detail::Constant::text("GeV"), ::mojolearn::detail::Constant::number(140000000000000.0)};
+inline constexpr Constant constant_70[] = {::mojolearn::detail::Constant::number(1.416784e+32), ::mojolearn::detail::Constant::text("K"), ::mojolearn::detail::Constant::number(1.6e+27)};
+inline constexpr Constant constant_71[] = {::mojolearn::detail::Constant::number(5.391247e-44), ::mojolearn::detail::Constant::text("s"), ::mojolearn::detail::Constant::number(6e-49)};
+inline constexpr Constant constant_72[] = {::mojolearn::detail::Constant::number(10973731.568157), ::mojolearn::detail::Constant::text("m^-1"), ::mojolearn::detail::Constant::number(1.2e-05)};
+inline constexpr Constant constant_73[] = {::mojolearn::detail::Constant::number(3289841960250000.0), ::mojolearn::detail::Constant::text("Hz"), ::mojolearn::detail::Constant::number(3600.0)};
+inline constexpr Constant constant_74[] = {::mojolearn::detail::Constant::number(2.179872361103e-18), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(2.4e-30)};
+inline constexpr Constant constant_75[] = {::mojolearn::detail::Constant::number(13.60569312299), ::mojolearn::detail::Constant::text("eV"), ::mojolearn::detail::Constant::number(1.5e-11)};
+inline constexpr Constant constant_76[] = {::mojolearn::detail::Constant::number(-1.15170753496), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4.7e-10)};
+inline constexpr Constant constant_77[] = {::mojolearn::detail::Constant::number(-1.16487052149), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4.7e-10)};
+inline constexpr Constant constant_78[] = {::mojolearn::detail::Constant::number(5.6703744191844294e-08), ::mojolearn::detail::Constant::text("W m^-2 K^-4"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_79[] = {::mojolearn::detail::Constant::number(6.6524587051e-29), ::mojolearn::detail::Constant::text("m^2"), ::mojolearn::detail::Constant::number(6.2e-38)};
+inline constexpr Constant constant_80[] = {::mojolearn::detail::Constant::number(0.88145), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(0.00013)};
+inline constexpr Constant constant_81[] = {::mojolearn::detail::Constant::number(58789257576.46825), ::mojolearn::detail::Constant::text("Hz K^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_82[] = {::mojolearn::detail::Constant::number(0.0028977719551851727), ::mojolearn::detail::Constant::text("m K"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_83[] = {::mojolearn::detail::Constant::number(6.644657345e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(2.1e-36)};
+inline constexpr Constant constant_84[] = {::mojolearn::detail::Constant::number(5.9719201997e-10), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(1.9e-19)};
+inline constexpr Constant constant_85[] = {::mojolearn::detail::Constant::number(3727.3794118), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(1.2e-06)};
+inline constexpr Constant constant_86[] = {::mojolearn::detail::Constant::number(4.001506179129), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(6.2e-11)};
+inline constexpr Constant constant_87[] = {::mojolearn::detail::Constant::number(0.0040015061833), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(1.2e-12)};
+inline constexpr Constant constant_88[] = {::mojolearn::detail::Constant::number(4.001506179129), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(6.2e-11)};
+inline constexpr Constant constant_89[] = {::mojolearn::detail::Constant::number(1.6785e-15), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(2.1e-18)};
+inline constexpr Constant constant_90[] = {::mojolearn::detail::Constant::number(7294.29954171), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.7e-07)};
+inline constexpr Constant constant_91[] = {::mojolearn::detail::Constant::number(3.972599690252), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(7e-11)};
+inline constexpr Constant constant_92[] = {::mojolearn::detail::Constant::number(1.66053906892e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(5.2e-37)};
+inline constexpr Constant constant_93[] = {::mojolearn::detail::Constant::number(1.49241808768e-10), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(4.6e-20)};
+inline constexpr Constant constant_94[] = {::mojolearn::detail::Constant::number(931.49410372), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(2.9e-07)};
+inline constexpr Constant constant_95[] = {::mojolearn::detail::Constant::number(931494103.72), ::mojolearn::detail::Constant::text("eV"), ::mojolearn::detail::Constant::number(0.29)};
+inline constexpr Constant constant_96[] = {::mojolearn::detail::Constant::number(34231776.922), ::mojolearn::detail::Constant::text("E_h"), ::mojolearn::detail::Constant::number(0.011)};
+inline constexpr Constant constant_97[] = {::mojolearn::detail::Constant::number(2.25234272185e+23), ::mojolearn::detail::Constant::text("Hz"), ::mojolearn::detail::Constant::number(70000000000000.0)};
+inline constexpr Constant constant_98[] = {::mojolearn::detail::Constant::number(751300662090000.0), ::mojolearn::detail::Constant::text("m^-1"), ::mojolearn::detail::Constant::number(230000.0)};
+inline constexpr Constant constant_99[] = {::mojolearn::detail::Constant::number(1.49241808768e-10), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(4.6e-20)};
+inline constexpr Constant constant_100[] = {::mojolearn::detail::Constant::number(10809540206700.0), ::mojolearn::detail::Constant::text("K"), ::mojolearn::detail::Constant::number(3400.0)};
+inline constexpr Constant constant_101[] = {::mojolearn::detail::Constant::number(1.66053906892e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(5.2e-37)};
+inline constexpr Constant constant_102[] = {::mojolearn::detail::Constant::number(3.2063612996e-53), ::mojolearn::detail::Constant::text("C^3 m^3 J^-2"), ::mojolearn::detail::Constant::number(1.5e-62)};
+inline constexpr Constant constant_103[] = {::mojolearn::detail::Constant::number(6.2353799735e-65), ::mojolearn::detail::Constant::text("C^4 m^4 J^-3"), ::mojolearn::detail::Constant::number(3.9e-74)};
+inline constexpr Constant constant_104[] = {::mojolearn::detail::Constant::number(1.0545718176461565e-34), ::mojolearn::detail::Constant::text("J s"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_105[] = {::mojolearn::detail::Constant::number(1.602176634e-19), ::mojolearn::detail::Constant::text("C"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_106[] = {::mojolearn::detail::Constant::number(1081202386770.0), ::mojolearn::detail::Constant::text("C m^-3"), ::mojolearn::detail::Constant::number(510.0)};
+inline constexpr Constant constant_107[] = {::mojolearn::detail::Constant::number(0.0066236182375082), ::mojolearn::detail::Constant::text("A"), ::mojolearn::detail::Constant::number(7.2e-15)};
+inline constexpr Constant constant_108[] = {::mojolearn::detail::Constant::number(8.4783536198e-30), ::mojolearn::detail::Constant::text("C m"), ::mojolearn::detail::Constant::number(1.3e-39)};
+inline constexpr Constant constant_109[] = {::mojolearn::detail::Constant::number(514220675112.0), ::mojolearn::detail::Constant::text("V m^-1"), ::mojolearn::detail::Constant::number(80.0)};
+inline constexpr Constant constant_110[] = {::mojolearn::detail::Constant::number(9.7173624424e+21), ::mojolearn::detail::Constant::text("V m^-2"), ::mojolearn::detail::Constant::number(3000000000000.0)};
+inline constexpr Constant constant_111[] = {::mojolearn::detail::Constant::number(1.64877727212e-41), ::mojolearn::detail::Constant::text("C^2 m^2 J^-1"), ::mojolearn::detail::Constant::number(5.1e-51)};
+inline constexpr Constant constant_112[] = {::mojolearn::detail::Constant::number(27.211386245981), ::mojolearn::detail::Constant::text("V"), ::mojolearn::detail::Constant::number(3e-11)};
+inline constexpr Constant constant_113[] = {::mojolearn::detail::Constant::number(4.4865515185e-40), ::mojolearn::detail::Constant::text("C m^2"), ::mojolearn::detail::Constant::number(1.4e-49)};
+inline constexpr Constant constant_114[] = {::mojolearn::detail::Constant::number(4.359744722206e-18), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(4.8e-30)};
+inline constexpr Constant constant_115[] = {::mojolearn::detail::Constant::number(8.2387235038e-08), ::mojolearn::detail::Constant::text("N"), ::mojolearn::detail::Constant::number(1.3e-17)};
+inline constexpr Constant constant_116[] = {::mojolearn::detail::Constant::number(5.29177210544e-11), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(8.2e-21)};
+inline constexpr Constant constant_117[] = {::mojolearn::detail::Constant::number(1.85480201315e-23), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(5.8e-33)};
+inline constexpr Constant constant_118[] = {::mojolearn::detail::Constant::number(235051.757077), ::mojolearn::detail::Constant::text("T"), ::mojolearn::detail::Constant::number(7.3e-05)};
+inline constexpr Constant constant_119[] = {::mojolearn::detail::Constant::number(7.8910365794e-29), ::mojolearn::detail::Constant::text("J T^-2"), ::mojolearn::detail::Constant::number(4.9e-38)};
+inline constexpr Constant constant_120[] = {::mojolearn::detail::Constant::number(9.1093837139e-31), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(2.8e-40)};
+inline constexpr Constant constant_121[] = {::mojolearn::detail::Constant::number(1.99285191545e-24), ::mojolearn::detail::Constant::text("kg m s^-1"), ::mojolearn::detail::Constant::number(3.1e-34)};
+inline constexpr Constant constant_122[] = {::mojolearn::detail::Constant::number(1.1126500562e-10), ::mojolearn::detail::Constant::text("F m^-1"), ::mojolearn::detail::Constant::number(1.7e-20)};
+inline constexpr Constant constant_123[] = {::mojolearn::detail::Constant::number(2.4188843265864e-17), ::mojolearn::detail::Constant::text("s"), ::mojolearn::detail::Constant::number(2.6e-29)};
+inline constexpr Constant constant_124[] = {::mojolearn::detail::Constant::number(2187691.26216), ::mojolearn::detail::Constant::text("m s^-1"), ::mojolearn::detail::Constant::number(0.00034)};
+inline constexpr Constant constant_125[] = {::mojolearn::detail::Constant::number(376.730313412), ::mojolearn::detail::Constant::text("ohm"), ::mojolearn::detail::Constant::number(5.9e-08)};
+inline constexpr Constant constant_126[] = {::mojolearn::detail::Constant::number(2.8179403205e-15), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(1.3e-24)};
+inline constexpr Constant constant_127[] = {::mojolearn::detail::Constant::number(7.74809172986365e-05), ::mojolearn::detail::Constant::text("S"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_128[] = {::mojolearn::detail::Constant::number(483597900000000.0), ::mojolearn::detail::Constant::text("Hz V^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_129[] = {::mojolearn::detail::Constant::number(1.0000000888714382), ::mojolearn::detail::Constant::text("A"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_130[] = {::mojolearn::detail::Constant::number(1.0000000888714382), ::mojolearn::detail::Constant::text("C"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_131[] = {::mojolearn::detail::Constant::number(0.9999999822063328), ::mojolearn::detail::Constant::text("F"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_132[] = {::mojolearn::detail::Constant::number(1.0000000177936677), ::mojolearn::detail::Constant::text("H"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_133[] = {::mojolearn::detail::Constant::number(1.0000000177936677), ::mojolearn::detail::Constant::text("ohm"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_134[] = {::mojolearn::detail::Constant::number(1.0000001066651072), ::mojolearn::detail::Constant::text("V"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_135[] = {::mojolearn::detail::Constant::number(25812.807), ::mojolearn::detail::Constant::text("ohm"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_136[] = {::mojolearn::detail::Constant::number(1.0000001955365547), ::mojolearn::detail::Constant::text("W"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_137[] = {::mojolearn::detail::Constant::number(0.8574382335), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.2e-09)};
+inline constexpr Constant constant_138[] = {::mojolearn::detail::Constant::number(4.330735087e-27), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(1.1e-35)};
+inline constexpr Constant constant_139[] = {::mojolearn::detail::Constant::number(0.0004669754568), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.2e-12)};
+inline constexpr Constant constant_140[] = {::mojolearn::detail::Constant::number(0.8574382335), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.2e-09)};
+inline constexpr Constant constant_141[] = {::mojolearn::detail::Constant::number(3.3435837768e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(1e-36)};
+inline constexpr Constant constant_142[] = {::mojolearn::detail::Constant::number(3.00506323491e-10), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(9.4e-20)};
+inline constexpr Constant constant_143[] = {::mojolearn::detail::Constant::number(1875.612945), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(5.8e-07)};
+inline constexpr Constant constant_144[] = {::mojolearn::detail::Constant::number(2.013553212544), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(1.5e-11)};
+inline constexpr Constant constant_145[] = {::mojolearn::detail::Constant::number(0.00201355321466), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(6.3e-13)};
+inline constexpr Constant constant_146[] = {::mojolearn::detail::Constant::number(2.013553212544), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.5e-11)};
+inline constexpr Constant constant_147[] = {::mojolearn::detail::Constant::number(2.12778e-15), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(2.7e-19)};
+inline constexpr Constant constant_148[] = {::mojolearn::detail::Constant::number(-0.000466434555), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.2e-12)};
+inline constexpr Constant constant_149[] = {::mojolearn::detail::Constant::number(3670.482967655), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(6.3e-08)};
+inline constexpr Constant constant_150[] = {::mojolearn::detail::Constant::number(-0.44820652), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.1e-07)};
+inline constexpr Constant constant_151[] = {::mojolearn::detail::Constant::number(0.3070122093), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(7.9e-10)};
+inline constexpr Constant constant_152[] = {::mojolearn::detail::Constant::number(1.9990075012699), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(8.4e-12)};
+inline constexpr Constant constant_153[] = {::mojolearn::detail::Constant::number(-175882000838.0), ::mojolearn::detail::Constant::text("C kg^-1"), ::mojolearn::detail::Constant::number(55.0)};
+inline constexpr Constant constant_154[] = {::mojolearn::detail::Constant::number(-2.00231930436092), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.6e-13)};
+inline constexpr Constant constant_155[] = {::mojolearn::detail::Constant::number(176085962784.0), ::mojolearn::detail::Constant::text("s^-1 T^-1"), ::mojolearn::detail::Constant::number(55.0)};
+inline constexpr Constant constant_156[] = {::mojolearn::detail::Constant::number(28024.9513861), ::mojolearn::detail::Constant::text("MHz T^-1"), ::mojolearn::detail::Constant::number(8.7e-06)};
+inline constexpr Constant constant_157[] = {::mojolearn::detail::Constant::number(-9.2847646917e-24), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(2.9e-33)};
+inline constexpr Constant constant_158[] = {::mojolearn::detail::Constant::number(0.00115965218046), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.8e-13)};
+inline constexpr Constant constant_159[] = {::mojolearn::detail::Constant::number(-1.00115965218046), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.8e-13)};
+inline constexpr Constant constant_160[] = {::mojolearn::detail::Constant::number(-1838.281971877), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.2e-08)};
+inline constexpr Constant constant_161[] = {::mojolearn::detail::Constant::number(9.1093837139e-31), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(2.8e-40)};
+inline constexpr Constant constant_162[] = {::mojolearn::detail::Constant::number(8.187105788e-14), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(2.6e-23)};
+inline constexpr Constant constant_163[] = {::mojolearn::detail::Constant::number(0.51099895069), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(1.6e-10)};
+inline constexpr Constant constant_164[] = {::mojolearn::detail::Constant::number(0.0005485799090441), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(9.7e-15)};
+inline constexpr Constant constant_165[] = {::mojolearn::detail::Constant::number(5.4857990962e-07), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(1.7e-16)};
+inline constexpr Constant constant_166[] = {::mojolearn::detail::Constant::number(0.0005485799090441), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(9.7e-15)};
+inline constexpr Constant constant_167[] = {::mojolearn::detail::Constant::number(0.0001370933554733), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.2e-15)};
+inline constexpr Constant constant_168[] = {::mojolearn::detail::Constant::number(864.05823986), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(7e-07)};
+inline constexpr Constant constant_169[] = {::mojolearn::detail::Constant::number(-658.2275856), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.7e-06)};
+inline constexpr Constant constant_170[] = {::mojolearn::detail::Constant::number(1.602176634e-19), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_171[] = {::mojolearn::detail::Constant::number(1.07354410083e-09), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(3.3e-19)};
+inline constexpr Constant constant_172[] = {::mojolearn::detail::Constant::number(0.036749322175665), ::mojolearn::detail::Constant::text("E_h"), ::mojolearn::detail::Constant::number(4e-14)};
+inline constexpr Constant constant_173[] = {::mojolearn::detail::Constant::number(241798924208491.8), ::mojolearn::detail::Constant::text("Hz"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_174[] = {::mojolearn::detail::Constant::number(806554.3937349211), ::mojolearn::detail::Constant::text("m^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_175[] = {::mojolearn::detail::Constant::number(1.602176634e-19), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_176[] = {::mojolearn::detail::Constant::number(11604.518121550083), ::mojolearn::detail::Constant::text("K"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_177[] = {::mojolearn::detail::Constant::number(1.782661921627898e-36), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_178[] = {::mojolearn::detail::Constant::number(-2143.9234921), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(5.6e-06)};
+inline constexpr Constant constant_179[] = {::mojolearn::detail::Constant::number(0.0002724437107629), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4.7e-15)};
+inline constexpr Constant constant_180[] = {::mojolearn::detail::Constant::number(0.0001819543074649), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(5.3e-15)};
+inline constexpr Constant constant_181[] = {::mojolearn::detail::Constant::number(206.7669881), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4.6e-06)};
+inline constexpr Constant constant_182[] = {::mojolearn::detail::Constant::number(0.0048363317), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.1e-10)};
+inline constexpr Constant constant_183[] = {::mojolearn::detail::Constant::number(960.92048), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(0.00023)};
+inline constexpr Constant constant_184[] = {::mojolearn::detail::Constant::number(0.00054386734416), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.2e-13)};
+inline constexpr Constant constant_185[] = {::mojolearn::detail::Constant::number(-658.21068789), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.9e-07)};
+inline constexpr Constant constant_186[] = {::mojolearn::detail::Constant::number(0.0005446170214889), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(9.4e-15)};
+inline constexpr Constant constant_187[] = {::mojolearn::detail::Constant::number(0.000287585), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.9e-08)};
+inline constexpr Constant constant_188[] = {::mojolearn::detail::Constant::number(0.0001819200062327), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(6.8e-15)};
+inline constexpr Constant constant_189[] = {::mojolearn::detail::Constant::number(1.602176634e-19), ::mojolearn::detail::Constant::text("C"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_190[] = {::mojolearn::detail::Constant::number(1519267447878626.2), ::mojolearn::detail::Constant::text("A J^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_191[] = {::mojolearn::detail::Constant::number(0.0072973525643), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.1e-12)};
+inline constexpr Constant constant_192[] = {::mojolearn::detail::Constant::number(3.741771852192758e-16), ::mojolearn::detail::Constant::text("W m^2"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_193[] = {::mojolearn::detail::Constant::number(1.1910429723971884e-16), ::mojolearn::detail::Constant::text("W m^2 sr^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_194[] = {::mojolearn::detail::Constant::number(2.92126231797e-08), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(9.1e-18)};
+inline constexpr Constant constant_195[] = {::mojolearn::detail::Constant::number(27.211386245981), ::mojolearn::detail::Constant::text("eV"), ::mojolearn::detail::Constant::number(3e-11)};
+inline constexpr Constant constant_196[] = {::mojolearn::detail::Constant::number(6579683920499900.0), ::mojolearn::detail::Constant::text("Hz"), ::mojolearn::detail::Constant::number(7200.0)};
+inline constexpr Constant constant_197[] = {::mojolearn::detail::Constant::number(21947463.136314), ::mojolearn::detail::Constant::text("m^-1"), ::mojolearn::detail::Constant::number(2.4e-05)};
+inline constexpr Constant constant_198[] = {::mojolearn::detail::Constant::number(4.359744722206e-18), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(4.8e-30)};
+inline constexpr Constant constant_199[] = {::mojolearn::detail::Constant::number(315775.02480398), ::mojolearn::detail::Constant::text("K"), ::mojolearn::detail::Constant::number(3.4e-07)};
+inline constexpr Constant constant_200[] = {::mojolearn::detail::Constant::number(4.8508702095419e-35), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(5.3e-47)};
+inline constexpr Constant constant_201[] = {::mojolearn::detail::Constant::number(-4.2552506995), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.4e-09)};
+inline constexpr Constant constant_202[] = {::mojolearn::detail::Constant::number(-1.07461755198e-26), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(9.3e-36)};
+inline constexpr Constant constant_203[] = {::mojolearn::detail::Constant::number(-0.00115874098083), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(9.4e-13)};
+inline constexpr Constant constant_204[] = {::mojolearn::detail::Constant::number(-2.1276253498), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.7e-09)};
+inline constexpr Constant constant_205[] = {::mojolearn::detail::Constant::number(5.0064127862e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(1.6e-36)};
+inline constexpr Constant constant_206[] = {::mojolearn::detail::Constant::number(4.4995394185e-10), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(1.4e-19)};
+inline constexpr Constant constant_207[] = {::mojolearn::detail::Constant::number(2808.39161112), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(8.8e-07)};
+inline constexpr Constant constant_208[] = {::mojolearn::detail::Constant::number(3.014932246932), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(7.4e-11)};
+inline constexpr Constant constant_209[] = {::mojolearn::detail::Constant::number(0.0030149322501), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(9.4e-13)};
+inline constexpr Constant constant_210[] = {::mojolearn::detail::Constant::number(3.014932246932), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(7.4e-11)};
+inline constexpr Constant constant_211[] = {::mojolearn::detail::Constant::number(5.9967029e-05), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.3e-11)};
+inline constexpr Constant constant_212[] = {::mojolearn::detail::Constant::number(5495.88527984), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.6e-07)};
+inline constexpr Constant constant_213[] = {::mojolearn::detail::Constant::number(2.993152671552), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(7e-11)};
+inline constexpr Constant constant_214[] = {::mojolearn::detail::Constant::number(4.439821659e-24), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(1.4e-33)};
+inline constexpr Constant constant_215[] = {::mojolearn::detail::Constant::number(4.135667696923859e-15), ::mojolearn::detail::Constant::text("eV"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_216[] = {::mojolearn::detail::Constant::number(1.5198298460574e-16), ::mojolearn::detail::Constant::text("E_h"), ::mojolearn::detail::Constant::number(1.7e-28)};
+inline constexpr Constant constant_217[] = {::mojolearn::detail::Constant::number(3.3356409519815204e-09), ::mojolearn::detail::Constant::text("m^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_218[] = {::mojolearn::detail::Constant::number(6.62607015e-34), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_219[] = {::mojolearn::detail::Constant::number(4.799243073366221e-11), ::mojolearn::detail::Constant::text("K"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_220[] = {::mojolearn::detail::Constant::number(7.372497323812708e-51), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_221[] = {::mojolearn::detail::Constant::number(9192631770.0), ::mojolearn::detail::Constant::text("Hz"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_222[] = {::mojolearn::detail::Constant::number(137.035999177), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.1e-08)};
+inline constexpr Constant constant_223[] = {::mojolearn::detail::Constant::number(1.33102504824e-15), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(4.1e-25)};
+inline constexpr Constant constant_224[] = {::mojolearn::detail::Constant::number(1.2398419843320026e-06), ::mojolearn::detail::Constant::text("eV"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_225[] = {::mojolearn::detail::Constant::number(4.5563352529132e-08), ::mojolearn::detail::Constant::text("E_h"), ::mojolearn::detail::Constant::number(5e-20)};
+inline constexpr Constant constant_226[] = {::mojolearn::detail::Constant::number(299792458.0), ::mojolearn::detail::Constant::text("Hz"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_227[] = {::mojolearn::detail::Constant::number(1.9864458571489286e-25), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_228[] = {::mojolearn::detail::Constant::number(0.014387768775039339), ::mojolearn::detail::Constant::text("K"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_229[] = {::mojolearn::detail::Constant::number(2.2102190943042335e-42), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_230[] = {::mojolearn::detail::Constant::number(12906.403729652253), ::mojolearn::detail::Constant::text("ohm"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_231[] = {::mojolearn::detail::Constant::number(6700535247.1), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(2.1)};
+inline constexpr Constant constant_232[] = {::mojolearn::detail::Constant::number(6.241509074460762e+18), ::mojolearn::detail::Constant::text("eV"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_233[] = {::mojolearn::detail::Constant::number(2.2937122783969e+17), ::mojolearn::detail::Constant::text("E_h"), ::mojolearn::detail::Constant::number(250000.0)};
+inline constexpr Constant constant_234[] = {::mojolearn::detail::Constant::number(1.5091901796421518e+33), ::mojolearn::detail::Constant::text("Hz"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_235[] = {::mojolearn::detail::Constant::number(5.034116567542709e+24), ::mojolearn::detail::Constant::text("m^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_236[] = {::mojolearn::detail::Constant::number(7.242970516039921e+22), ::mojolearn::detail::Constant::text("K"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_237[] = {::mojolearn::detail::Constant::number(1.1126500560536185e-17), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_238[] = {::mojolearn::detail::Constant::number(9.2510872884e-14), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(2.9e-23)};
+inline constexpr Constant constant_239[] = {::mojolearn::detail::Constant::number(8.617333262145177e-05), ::mojolearn::detail::Constant::text("eV"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_240[] = {::mojolearn::detail::Constant::number(3.1668115634564e-06), ::mojolearn::detail::Constant::text("E_h"), ::mojolearn::detail::Constant::number(3.5e-18)};
+inline constexpr Constant constant_241[] = {::mojolearn::detail::Constant::number(20836619123.32757), ::mojolearn::detail::Constant::text("Hz"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_242[] = {::mojolearn::detail::Constant::number(69.50348004861274), ::mojolearn::detail::Constant::text("m^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_243[] = {::mojolearn::detail::Constant::number(1.380649e-23), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_244[] = {::mojolearn::detail::Constant::number(1.5361791872403723e-40), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_245[] = {::mojolearn::detail::Constant::number(6.0221407537e+26), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(1.9e+17)};
+inline constexpr Constant constant_246[] = {::mojolearn::detail::Constant::number(5.609588603804452e+35), ::mojolearn::detail::Constant::text("eV"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_247[] = {::mojolearn::detail::Constant::number(2.0614857887415e+34), ::mojolearn::detail::Constant::text("E_h"), ::mojolearn::detail::Constant::number(2.2e+22)};
+inline constexpr Constant constant_248[] = {::mojolearn::detail::Constant::number(1.3563924896521321e+50), ::mojolearn::detail::Constant::text("Hz"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_249[] = {::mojolearn::detail::Constant::number(4.524438335443823e+41), ::mojolearn::detail::Constant::text("m^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_250[] = {::mojolearn::detail::Constant::number(8.987551787368176e+16), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_251[] = {::mojolearn::detail::Constant::number(6.509657260728958e+39), ::mojolearn::detail::Constant::text("K"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_252[] = {::mojolearn::detail::Constant::number(5.431020511e-10), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(8.9e-18)};
+inline constexpr Constant constant_253[] = {::mojolearn::detail::Constant::number(1.920155716e-10), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(3.2e-18)};
+inline constexpr Constant constant_254[] = {::mojolearn::detail::Constant::number(683.0), ::mojolearn::detail::Constant::text("lm W^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_255[] = {::mojolearn::detail::Constant::number(2.0678338484619295e-15), ::mojolearn::detail::Constant::text("Wb"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_256[] = {::mojolearn::detail::Constant::number(3.9903127128934316e-10), ::mojolearn::detail::Constant::text("J Hz^-1 mol^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_257[] = {::mojolearn::detail::Constant::number(8.31446261815324), ::mojolearn::detail::Constant::text("J mol^-1 K^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_258[] = {::mojolearn::detail::Constant::number(0.00100000000105), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(3.1e-13)};
+inline constexpr Constant constant_259[] = {::mojolearn::detail::Constant::number(0.0120000000126), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(3.7e-12)};
+inline constexpr Constant constant_260[] = {::mojolearn::detail::Constant::number(0.022710954641485575), ::mojolearn::detail::Constant::text("m^3 mol^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_261[] = {::mojolearn::detail::Constant::number(0.022413969545014137), ::mojolearn::detail::Constant::text("m^3 mol^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_262[] = {::mojolearn::detail::Constant::number(1.205883199e-05), ::mojolearn::detail::Constant::text("m^3 mol^-1"), ::mojolearn::detail::Constant::number(6e-13)};
+inline constexpr Constant constant_263[] = {::mojolearn::detail::Constant::number(1.17344411e-14), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(2.6e-22)};
+inline constexpr Constant constant_264[] = {::mojolearn::detail::Constant::number(-2.00233184123), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(8.2e-10)};
+inline constexpr Constant constant_265[] = {::mojolearn::detail::Constant::number(-4.4904483e-26), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(1e-33)};
+inline constexpr Constant constant_266[] = {::mojolearn::detail::Constant::number(0.00116592062), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4.1e-10)};
+inline constexpr Constant constant_267[] = {::mojolearn::detail::Constant::number(-0.00484197048), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.1e-10)};
+inline constexpr Constant constant_268[] = {::mojolearn::detail::Constant::number(-8.89059704), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2e-07)};
+inline constexpr Constant constant_269[] = {::mojolearn::detail::Constant::number(1.883531627e-28), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(4.2e-36)};
+inline constexpr Constant constant_270[] = {::mojolearn::detail::Constant::number(1.692833804e-11), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(3.8e-19)};
+inline constexpr Constant constant_271[] = {::mojolearn::detail::Constant::number(105.6583755), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(2.3e-06)};
+inline constexpr Constant constant_272[] = {::mojolearn::detail::Constant::number(0.1134289257), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(2.5e-09)};
+inline constexpr Constant constant_273[] = {::mojolearn::detail::Constant::number(0.0001134289258), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(2.5e-12)};
+inline constexpr Constant constant_274[] = {::mojolearn::detail::Constant::number(206.7682827), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4.6e-06)};
+inline constexpr Constant constant_275[] = {::mojolearn::detail::Constant::number(0.1124545168), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.5e-09)};
+inline constexpr Constant constant_276[] = {::mojolearn::detail::Constant::number(-3.183345146), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(7.1e-08)};
+inline constexpr Constant constant_277[] = {::mojolearn::detail::Constant::number(0.1126095262), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.5e-09)};
+inline constexpr Constant constant_278[] = {::mojolearn::detail::Constant::number(0.0594635), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4e-06)};
+inline constexpr Constant constant_279[] = {::mojolearn::detail::Constant::number(1.0545718176461565e-34), ::mojolearn::detail::Constant::text("J s"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_280[] = {::mojolearn::detail::Constant::number(6.582119569509066e-16), ::mojolearn::detail::Constant::text("eV s"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_281[] = {::mojolearn::detail::Constant::number(8.187105788e-14), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(2.6e-23)};
+inline constexpr Constant constant_282[] = {::mojolearn::detail::Constant::number(0.51099895069), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(1.6e-10)};
+inline constexpr Constant constant_283[] = {::mojolearn::detail::Constant::number(3.8615926744e-13), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(1.2e-22)};
+inline constexpr Constant constant_284[] = {::mojolearn::detail::Constant::number(9.1093837139e-31), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(2.8e-40)};
+inline constexpr Constant constant_285[] = {::mojolearn::detail::Constant::number(2.73092453446e-22), ::mojolearn::detail::Constant::text("kg m s^-1"), ::mojolearn::detail::Constant::number(8.5e-32)};
+inline constexpr Constant constant_286[] = {::mojolearn::detail::Constant::number(0.51099895069), ::mojolearn::detail::Constant::text("MeV/c"), ::mojolearn::detail::Constant::number(1.6e-10)};
+inline constexpr Constant constant_287[] = {::mojolearn::detail::Constant::number(1.28808866644e-21), ::mojolearn::detail::Constant::text("s"), ::mojolearn::detail::Constant::number(4e-31)};
+inline constexpr Constant constant_288[] = {::mojolearn::detail::Constant::number(299792458.0), ::mojolearn::detail::Constant::text("m s^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_289[] = {::mojolearn::detail::Constant::number(1.31959090382e-15), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(6.7e-25)};
+inline constexpr Constant constant_290[] = {::mojolearn::detail::Constant::number(-3.82608552), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(9e-07)};
+inline constexpr Constant constant_291[] = {::mojolearn::detail::Constant::number(183247174.0), ::mojolearn::detail::Constant::text("s^-1 T^-1"), ::mojolearn::detail::Constant::number(43.0)};
+inline constexpr Constant constant_292[] = {::mojolearn::detail::Constant::number(29.1646935), ::mojolearn::detail::Constant::text("MHz T^-1"), ::mojolearn::detail::Constant::number(6.9e-06)};
+inline constexpr Constant constant_293[] = {::mojolearn::detail::Constant::number(-9.6623653e-27), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(2.3e-33)};
+inline constexpr Constant constant_294[] = {::mojolearn::detail::Constant::number(-0.00104187565), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.5e-10)};
+inline constexpr Constant constant_295[] = {::mojolearn::detail::Constant::number(-1.91304276), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4.5e-07)};
+inline constexpr Constant constant_296[] = {::mojolearn::detail::Constant::number(1.67492750056e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(8.5e-37)};
+inline constexpr Constant constant_297[] = {::mojolearn::detail::Constant::number(1.50534976514e-10), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(7.6e-20)};
+inline constexpr Constant constant_298[] = {::mojolearn::detail::Constant::number(939.56542194), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(4.8e-07)};
+inline constexpr Constant constant_299[] = {::mojolearn::detail::Constant::number(1.00866491606), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(4e-10)};
+inline constexpr Constant constant_300[] = {::mojolearn::detail::Constant::number(0.00100866491712), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(5.1e-13)};
+inline constexpr Constant constant_301[] = {::mojolearn::detail::Constant::number(1.00866491606), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4e-10)};
+inline constexpr Constant constant_302[] = {::mojolearn::detail::Constant::number(-0.68499694), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.6e-07)};
+inline constexpr Constant constant_303[] = {::mojolearn::detail::Constant::number(0.00104066884), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.4e-10)};
+inline constexpr Constant constant_304[] = {::mojolearn::detail::Constant::number(1838.683662), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(7.4e-07)};
+inline constexpr Constant constant_305[] = {::mojolearn::detail::Constant::number(8.89248408), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2e-07)};
+inline constexpr Constant constant_306[] = {::mojolearn::detail::Constant::number(-0.68497935), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.6e-07)};
+inline constexpr Constant constant_307[] = {::mojolearn::detail::Constant::number(2.30557461e-30), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(6.7e-37)};
+inline constexpr Constant constant_308[] = {::mojolearn::detail::Constant::number(2.07214712e-13), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(6e-20)};
+inline constexpr Constant constant_309[] = {::mojolearn::detail::Constant::number(1.29333251), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(3.8e-07)};
+inline constexpr Constant constant_310[] = {::mojolearn::detail::Constant::number(0.00138844948), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(4e-10)};
+inline constexpr Constant constant_311[] = {::mojolearn::detail::Constant::number(1.00137841946), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4e-10)};
+inline constexpr Constant constant_312[] = {::mojolearn::detail::Constant::number(0.528779), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.6e-05)};
+inline constexpr Constant constant_313[] = {::mojolearn::detail::Constant::number(5.0507837393e-27), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(1.6e-36)};
+inline constexpr Constant constant_314[] = {::mojolearn::detail::Constant::number(0.00036582677706), ::mojolearn::detail::Constant::text("K T^-1"), ::mojolearn::detail::Constant::number(1.1e-13)};
+inline constexpr Constant constant_315[] = {::mojolearn::detail::Constant::number(7.6225932188), ::mojolearn::detail::Constant::text("MHz T^-1"), ::mojolearn::detail::Constant::number(2.4e-09)};
+inline constexpr Constant constant_316[] = {::mojolearn::detail::Constant::number(3.15245125417e-08), ::mojolearn::detail::Constant::text("eV T^-1"), ::mojolearn::detail::Constant::number(9.8e-18)};
+inline constexpr Constant constant_317[] = {::mojolearn::detail::Constant::number(0.0254262341009), ::mojolearn::detail::Constant::text("m^-1 T^-1"), ::mojolearn::detail::Constant::number(7.9e-12)};
+inline constexpr Constant constant_318[] = {::mojolearn::detail::Constant::number(1.3214098536e-15), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(4.1e-25)};
+inline constexpr Constant constant_319[] = {::mojolearn::detail::Constant::number(95788331.43), ::mojolearn::detail::Constant::text("C kg^-1"), ::mojolearn::detail::Constant::number(0.03)};
+inline constexpr Constant constant_320[] = {::mojolearn::detail::Constant::number(5.5856946893), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.6e-09)};
+inline constexpr Constant constant_321[] = {::mojolearn::detail::Constant::number(267522187.08), ::mojolearn::detail::Constant::text("s^-1 T^-1"), ::mojolearn::detail::Constant::number(0.11)};
+inline constexpr Constant constant_322[] = {::mojolearn::detail::Constant::number(42.577478461), ::mojolearn::detail::Constant::text("MHz T^-1"), ::mojolearn::detail::Constant::number(1.8e-08)};
+inline constexpr Constant constant_323[] = {::mojolearn::detail::Constant::number(1.41060679545e-26), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(6e-36)};
+inline constexpr Constant constant_324[] = {::mojolearn::detail::Constant::number(0.0015210322023), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4.5e-13)};
+inline constexpr Constant constant_325[] = {::mojolearn::detail::Constant::number(2.79284734463), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(8.2e-10)};
+inline constexpr Constant constant_326[] = {::mojolearn::detail::Constant::number(2.56715e-05), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4.1e-09)};
+inline constexpr Constant constant_327[] = {::mojolearn::detail::Constant::number(1.67262192595e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(5.2e-37)};
+inline constexpr Constant constant_328[] = {::mojolearn::detail::Constant::number(1.50327761802e-10), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(4.7e-20)};
+inline constexpr Constant constant_329[] = {::mojolearn::detail::Constant::number(938.27208943), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(2.9e-07)};
+inline constexpr Constant constant_330[] = {::mojolearn::detail::Constant::number(1.0072764665789), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(8.3e-12)};
+inline constexpr Constant constant_331[] = {::mojolearn::detail::Constant::number(0.00100727646764), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(3.1e-13)};
+inline constexpr Constant constant_332[] = {::mojolearn::detail::Constant::number(1.0072764665789), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(8.3e-12)};
+inline constexpr Constant constant_333[] = {::mojolearn::detail::Constant::number(8.4075e-16), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(6.4e-19)};
+inline constexpr Constant constant_334[] = {::mojolearn::detail::Constant::number(1836.152673426), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.2e-08)};
+inline constexpr Constant constant_335[] = {::mojolearn::detail::Constant::number(8.88024338), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2e-07)};
+inline constexpr Constant constant_336[] = {::mojolearn::detail::Constant::number(-1.45989802), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.4e-07)};
+inline constexpr Constant constant_337[] = {::mojolearn::detail::Constant::number(0.99862347797), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(4e-10)};
+inline constexpr Constant constant_338[] = {::mojolearn::detail::Constant::number(0.528051), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.6e-05)};
+inline constexpr Constant constant_339[] = {::mojolearn::detail::Constant::number(0.00036369475467), ::mojolearn::detail::Constant::text("m^2 s^-1"), ::mojolearn::detail::Constant::number(1.1e-13)};
+inline constexpr Constant constant_340[] = {::mojolearn::detail::Constant::number(0.00072738950934), ::mojolearn::detail::Constant::text("m^2 s^-1"), ::mojolearn::detail::Constant::number(2.3e-13)};
+inline constexpr Constant constant_341[] = {::mojolearn::detail::Constant::number(3.8615926744e-13), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(1.2e-22)};
+inline constexpr Constant constant_342[] = {::mojolearn::detail::Constant::number(1.0545718176461565e-34), ::mojolearn::detail::Constant::text("J s"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_343[] = {::mojolearn::detail::Constant::number(6.582119569509066e-16), ::mojolearn::detail::Constant::text("eV s"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_344[] = {::mojolearn::detail::Constant::number(197.32698045930246), ::mojolearn::detail::Constant::text("MeV fm"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_345[] = {::mojolearn::detail::Constant::number(1.867594306e-15), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(4.2e-23)};
+inline constexpr Constant constant_346[] = {::mojolearn::detail::Constant::number(2.100194152e-16), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(1.1e-25)};
+inline constexpr Constant constant_347[] = {::mojolearn::detail::Constant::number(2.10308910051e-16), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(6.6e-26)};
+inline constexpr Constant constant_348[] = {::mojolearn::detail::Constant::number(1.110538e-16), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(7.5e-21)};
+inline constexpr Constant constant_349[] = {::mojolearn::detail::Constant::number(0.014387768775039339), ::mojolearn::detail::Constant::text("m K"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_350[] = {::mojolearn::detail::Constant::number(203789460.78), ::mojolearn::detail::Constant::text("s^-1 T^-1"), ::mojolearn::detail::Constant::number(0.18)};
+inline constexpr Constant constant_351[] = {::mojolearn::detail::Constant::number(32.434100033), ::mojolearn::detail::Constant::text("MHz T^-1"), ::mojolearn::detail::Constant::number(2.8e-08)};
+inline constexpr Constant constant_352[] = {::mojolearn::detail::Constant::number(-1.07455311035e-26), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(9.3e-36)};
+inline constexpr Constant constant_353[] = {::mojolearn::detail::Constant::number(-0.00115867149457), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(9.4e-13)};
+inline constexpr Constant constant_354[] = {::mojolearn::detail::Constant::number(-2.1274977624), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.7e-09)};
+inline constexpr Constant constant_355[] = {::mojolearn::detail::Constant::number(-0.76176657721), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(6.6e-10)};
+inline constexpr Constant constant_356[] = {::mojolearn::detail::Constant::number(-0.7617861334), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.1e-09)};
+inline constexpr Constant constant_357[] = {::mojolearn::detail::Constant::number(267515319.4), ::mojolearn::detail::Constant::text("s^-1 T^-1"), ::mojolearn::detail::Constant::number(1.1)};
+inline constexpr Constant constant_358[] = {::mojolearn::detail::Constant::number(42.57638543), ::mojolearn::detail::Constant::text("MHz T^-1"), ::mojolearn::detail::Constant::number(1.7e-07)};
+inline constexpr Constant constant_359[] = {::mojolearn::detail::Constant::number(1.410570583e-26), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(5.8e-35)};
+inline constexpr Constant constant_360[] = {::mojolearn::detail::Constant::number(0.0015209931551), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(6.2e-12)};
+inline constexpr Constant constant_361[] = {::mojolearn::detail::Constant::number(2.792775648), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.1e-08)};
+inline constexpr Constant constant_362[] = {::mojolearn::detail::Constant::number(1.9877e-08), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1e-12)};
+inline constexpr Constant constant_363[] = {::mojolearn::detail::Constant::number(2.3945e-08), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2e-12)};
+inline constexpr Constant constant_364[] = {::mojolearn::detail::Constant::number(299792458.0), ::mojolearn::detail::Constant::text("m s^-1"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_365[] = {::mojolearn::detail::Constant::number(9.80665), ::mojolearn::detail::Constant::text("m s^-2"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_366[] = {::mojolearn::detail::Constant::number(101325.0), ::mojolearn::detail::Constant::text("Pa"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_367[] = {::mojolearn::detail::Constant::number(100000.0), ::mojolearn::detail::Constant::text("Pa"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_368[] = {::mojolearn::detail::Constant::number(6.97771e-16), ::mojolearn::detail::Constant::text("m"), ::mojolearn::detail::Constant::number(4.7e-20)};
+inline constexpr Constant constant_369[] = {::mojolearn::detail::Constant::number(1776.86), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(0.12)};
+inline constexpr Constant constant_370[] = {::mojolearn::detail::Constant::number(3.16754e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(2.1e-31)};
+inline constexpr Constant constant_371[] = {::mojolearn::detail::Constant::number(2.84684e-10), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(1.9e-14)};
+inline constexpr Constant constant_372[] = {::mojolearn::detail::Constant::number(1.90754), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(0.00013)};
+inline constexpr Constant constant_373[] = {::mojolearn::detail::Constant::number(0.00190754), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(1.3e-07)};
+inline constexpr Constant constant_374[] = {::mojolearn::detail::Constant::number(3477.23), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(0.23)};
+inline constexpr Constant constant_375[] = {::mojolearn::detail::Constant::number(16.817), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(0.0011)};
+inline constexpr Constant constant_376[] = {::mojolearn::detail::Constant::number(1.89115), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(0.00013)};
+inline constexpr Constant constant_377[] = {::mojolearn::detail::Constant::number(1.89376), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(0.00013)};
+inline constexpr Constant constant_378[] = {::mojolearn::detail::Constant::number(5.95792493), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1.2e-08)};
+inline constexpr Constant constant_379[] = {::mojolearn::detail::Constant::number(1.5046095178e-26), ::mojolearn::detail::Constant::text("J T^-1"), ::mojolearn::detail::Constant::number(3e-35)};
+inline constexpr Constant constant_380[] = {::mojolearn::detail::Constant::number(0.0016223936648), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(3.2e-12)};
+inline constexpr Constant constant_381[] = {::mojolearn::detail::Constant::number(2.978962465), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(5.9e-09)};
+inline constexpr Constant constant_382[] = {::mojolearn::detail::Constant::number(5.0073567512e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(1.6e-36)};
+inline constexpr Constant constant_383[] = {::mojolearn::detail::Constant::number(4.5003878119e-10), ::mojolearn::detail::Constant::text("J"), ::mojolearn::detail::Constant::number(1.4e-19)};
+inline constexpr Constant constant_384[] = {::mojolearn::detail::Constant::number(2808.92113668), ::mojolearn::detail::Constant::text("MeV"), ::mojolearn::detail::Constant::number(8.8e-07)};
+inline constexpr Constant constant_385[] = {::mojolearn::detail::Constant::number(3.01550071597), ::mojolearn::detail::Constant::text("u"), ::mojolearn::detail::Constant::number(1e-10)};
+inline constexpr Constant constant_386[] = {::mojolearn::detail::Constant::number(0.00301550071913), ::mojolearn::detail::Constant::text("kg mol^-1"), ::mojolearn::detail::Constant::number(9.4e-13)};
+inline constexpr Constant constant_387[] = {::mojolearn::detail::Constant::number(3.01550071597), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1e-10)};
+inline constexpr Constant constant_388[] = {::mojolearn::detail::Constant::number(1.0666399189), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.1e-09)};
+inline constexpr Constant constant_389[] = {::mojolearn::detail::Constant::number(5496.92153551), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(2.1e-07)};
+inline constexpr Constant constant_390[] = {::mojolearn::detail::Constant::number(2.99371703403), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(1e-10)};
+inline constexpr Constant constant_391[] = {::mojolearn::detail::Constant::number(1.66053906892e-27), ::mojolearn::detail::Constant::text("kg"), ::mojolearn::detail::Constant::number(5.2e-37)};
+inline constexpr Constant constant_392[] = {::mojolearn::detail::Constant::number(8.8541878188e-12), ::mojolearn::detail::Constant::text("F m^-1"), ::mojolearn::detail::Constant::number(1.4e-21)};
+inline constexpr Constant constant_393[] = {::mojolearn::detail::Constant::number(1.25663706127e-06), ::mojolearn::detail::Constant::text("N A^-2"), ::mojolearn::detail::Constant::number(2e-16)};
+inline constexpr Constant constant_394[] = {::mojolearn::detail::Constant::number(25812.807459304506), ::mojolearn::detail::Constant::text("ohm"), ::mojolearn::detail::Constant::number(0.0)};
+inline constexpr Constant constant_395[] = {::mojolearn::detail::Constant::number(0.22305), ::mojolearn::detail::Constant::text(""), ::mojolearn::detail::Constant::number(0.00023)};
+inline constexpr Constant constant_396[] = {::mojolearn::detail::Constant::list(::mojolearn::detail::constant_41, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_42, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_43, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_44, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_45, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_46, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_47, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_48, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_49, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_50, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_51, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_52, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_53, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_54, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_55, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_56, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_57, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_58, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_59, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_60, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_61, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_62, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_63, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_64, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_65, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_66, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_67, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_68, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_69, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_70, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_71, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_72, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_73, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_74, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_75, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_76, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_77, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_78, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_79, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_80, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_81, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_82, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_83, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_84, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_85, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_86, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_87, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_88, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_89, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_90, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_91, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_92, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_93, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_94, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_95, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_96, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_97, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_98, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_99, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_100, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_101, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_102, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_103, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_104, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_105, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_106, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_107, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_108, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_109, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_110, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_111, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_112, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_113, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_114, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_115, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_116, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_117, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_118, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_119, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_120, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_121, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_122, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_123, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_124, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_125, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_126, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_127, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_128, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_129, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_130, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_131, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_132, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_133, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_134, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_135, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_136, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_137, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_138, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_139, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_140, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_141, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_142, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_143, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_144, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_145, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_146, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_147, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_148, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_149, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_150, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_151, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_152, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_153, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_154, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_155, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_156, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_157, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_158, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_159, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_160, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_161, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_162, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_163, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_164, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_165, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_166, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_167, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_168, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_169, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_170, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_171, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_172, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_173, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_174, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_175, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_176, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_177, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_178, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_179, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_180, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_181, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_182, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_183, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_184, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_185, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_186, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_187, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_188, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_189, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_190, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_191, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_192, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_193, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_194, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_195, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_196, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_197, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_198, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_199, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_200, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_201, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_202, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_203, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_204, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_205, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_206, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_207, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_208, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_209, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_210, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_211, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_212, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_213, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_214, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_215, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_216, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_217, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_218, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_219, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_220, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_221, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_222, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_223, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_224, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_225, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_226, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_227, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_228, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_229, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_230, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_231, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_232, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_233, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_234, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_235, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_236, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_237, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_238, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_239, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_240, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_241, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_242, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_243, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_244, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_245, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_246, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_247, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_248, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_249, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_250, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_251, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_252, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_253, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_254, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_255, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_256, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_257, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_258, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_259, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_260, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_261, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_262, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_263, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_264, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_265, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_266, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_267, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_268, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_269, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_270, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_271, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_272, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_273, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_274, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_275, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_276, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_277, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_278, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_279, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_280, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_281, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_282, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_283, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_284, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_285, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_286, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_287, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_288, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_289, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_290, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_291, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_292, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_293, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_294, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_295, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_296, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_297, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_298, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_299, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_300, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_301, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_302, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_303, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_304, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_305, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_306, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_307, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_308, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_309, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_310, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_311, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_312, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_313, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_314, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_315, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_316, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_317, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_318, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_319, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_320, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_321, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_322, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_323, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_324, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_325, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_326, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_327, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_328, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_329, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_330, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_331, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_332, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_333, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_334, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_335, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_336, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_337, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_338, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_339, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_340, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_341, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_342, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_343, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_344, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_345, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_346, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_347, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_348, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_349, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_350, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_351, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_352, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_353, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_354, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_355, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_356, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_357, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_358, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_359, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_360, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_361, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_362, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_363, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_364, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_365, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_366, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_367, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_368, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_369, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_370, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_371, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_372, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_373, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_374, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_375, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_376, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_377, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_378, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_379, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_380, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_381, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_382, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_383, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_384, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_385, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_386, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_387, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_388, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_389, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_390, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_391, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_392, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_393, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_394, 3), ::mojolearn::detail::Constant::list(::mojolearn::detail::constant_395, 3)};
+inline constexpr std::string_view constant_397[] = {"Angstrom star", "Avogadro constant", "Bohr magneton", "Bohr magneton in Hz/T", "Bohr magneton in K/T", "Bohr magneton in eV/T", "Bohr magneton in inverse meter per tesla", "Bohr radius", "Boltzmann constant", "Boltzmann constant in Hz/K", "Boltzmann constant in eV/K", "Boltzmann constant in inverse meter per kelvin", "Compton wavelength", "Copper x unit", "Faraday constant", "Fermi coupling constant", "Hartree energy", "Hartree energy in eV", "Josephson constant", "Loschmidt constant (273.15 K, 100 kPa)", "Loschmidt constant (273.15 K, 101.325 kPa)", "Molybdenum x unit", "Newtonian constant of gravitation", "Newtonian constant of gravitation over h-bar c", "Planck constant", "Planck constant in eV/Hz", "Planck length", "Planck mass", "Planck mass energy equivalent in GeV", "Planck temperature", "Planck time", "Rydberg constant", "Rydberg constant times c in Hz", "Rydberg constant times hc in J", "Rydberg constant times hc in eV", "Sackur-Tetrode constant (1 K, 100 kPa)", "Sackur-Tetrode constant (1 K, 101.325 kPa)", "Stefan-Boltzmann constant", "Thomson cross section", "W to Z mass ratio", "Wien frequency displacement law constant", "Wien wavelength displacement law constant", "alpha particle mass", "alpha particle mass energy equivalent", "alpha particle mass energy equivalent in MeV", "alpha particle mass in u", "alpha particle molar mass", "alpha particle relative atomic mass", "alpha particle rms charge radius", "alpha particle-electron mass ratio", "alpha particle-proton mass ratio", "atomic mass constant", "atomic mass constant energy equivalent", "atomic mass constant energy equivalent in MeV", "atomic mass unit-electron volt relationship", "atomic mass unit-hartree relationship", "atomic mass unit-hertz relationship", "atomic mass unit-inverse meter relationship", "atomic mass unit-joule relationship", "atomic mass unit-kelvin relationship", "atomic mass unit-kilogram relationship", "atomic unit of 1st hyperpolarizability", "atomic unit of 2nd hyperpolarizability", "atomic unit of action", "atomic unit of charge", "atomic unit of charge density", "atomic unit of current", "atomic unit of electric dipole mom.", "atomic unit of electric field", "atomic unit of electric field gradient", "atomic unit of electric polarizability", "atomic unit of electric potential", "atomic unit of electric quadrupole mom.", "atomic unit of energy", "atomic unit of force", "atomic unit of length", "atomic unit of mag. dipole mom.", "atomic unit of mag. flux density", "atomic unit of magnetizability", "atomic unit of mass", "atomic unit of momentum", "atomic unit of permittivity", "atomic unit of time", "atomic unit of velocity", "characteristic impedance of vacuum", "classical electron radius", "conductance quantum", "conventional value of Josephson constant", "conventional value of ampere-90", "conventional value of coulomb-90", "conventional value of farad-90", "conventional value of henry-90", "conventional value of ohm-90", "conventional value of volt-90", "conventional value of von Klitzing constant", "conventional value of watt-90", "deuteron g factor", "deuteron mag. mom.", "deuteron mag. mom. to Bohr magneton ratio", "deuteron mag. mom. to nuclear magneton ratio", "deuteron mass", "deuteron mass energy equivalent", "deuteron mass energy equivalent in MeV", "deuteron mass in u", "deuteron molar mass", "deuteron relative atomic mass", "deuteron rms charge radius", "deuteron-electron mag. mom. ratio", "deuteron-electron mass ratio", "deuteron-neutron mag. mom. ratio", "deuteron-proton mag. mom. ratio", "deuteron-proton mass ratio", "electron charge to mass quotient", "electron g factor", "electron gyromag. ratio", "electron gyromag. ratio in MHz/T", "electron mag. mom.", "electron mag. mom. anomaly", "electron mag. mom. to Bohr magneton ratio", "electron mag. mom. to nuclear magneton ratio", "electron mass", "electron mass energy equivalent", "electron mass energy equivalent in MeV", "electron mass in u", "electron molar mass", "electron relative atomic mass", "electron to alpha particle mass ratio", "electron to shielded helion mag. mom. ratio", "electron to shielded proton mag. mom. ratio", "electron volt", "electron volt-atomic mass unit relationship", "electron volt-hartree relationship", "electron volt-hertz relationship", "electron volt-inverse meter relationship", "electron volt-joule relationship", "electron volt-kelvin relationship", "electron volt-kilogram relationship", "electron-deuteron mag. mom. ratio", "electron-deuteron mass ratio", "electron-helion mass ratio", "electron-muon mag. mom. ratio", "electron-muon mass ratio", "electron-neutron mag. mom. ratio", "electron-neutron mass ratio", "electron-proton mag. mom. ratio", "electron-proton mass ratio", "electron-tau mass ratio", "electron-triton mass ratio", "elementary charge", "elementary charge over h-bar", "fine-structure constant", "first radiation constant", "first radiation constant for spectral radiance", "hartree-atomic mass unit relationship", "hartree-electron volt relationship", "hartree-hertz relationship", "hartree-inverse meter relationship", "hartree-joule relationship", "hartree-kelvin relationship", "hartree-kilogram relationship", "helion g factor", "helion mag. mom.", "helion mag. mom. to Bohr magneton ratio", "helion mag. mom. to nuclear magneton ratio", "helion mass", "helion mass energy equivalent", "helion mass energy equivalent in MeV", "helion mass in u", "helion molar mass", "helion relative atomic mass", "helion shielding shift", "helion-electron mass ratio", "helion-proton mass ratio", "hertz-atomic mass unit relationship", "hertz-electron volt relationship", "hertz-hartree relationship", "hertz-inverse meter relationship", "hertz-joule relationship", "hertz-kelvin relationship", "hertz-kilogram relationship", "hyperfine transition frequency of Cs-133", "inverse fine-structure constant", "inverse meter-atomic mass unit relationship", "inverse meter-electron volt relationship", "inverse meter-hartree relationship", "inverse meter-hertz relationship", "inverse meter-joule relationship", "inverse meter-kelvin relationship", "inverse meter-kilogram relationship", "inverse of conductance quantum", "joule-atomic mass unit relationship", "joule-electron volt relationship", "joule-hartree relationship", "joule-hertz relationship", "joule-inverse meter relationship", "joule-kelvin relationship", "joule-kilogram relationship", "kelvin-atomic mass unit relationship", "kelvin-electron volt relationship", "kelvin-hartree relationship", "kelvin-hertz relationship", "kelvin-inverse meter relationship", "kelvin-joule relationship", "kelvin-kilogram relationship", "kilogram-atomic mass unit relationship", "kilogram-electron volt relationship", "kilogram-hartree relationship", "kilogram-hertz relationship", "kilogram-inverse meter relationship", "kilogram-joule relationship", "kilogram-kelvin relationship", "lattice parameter of silicon", "lattice spacing of ideal Si (220)", "luminous efficacy", "mag. flux quantum", "molar Planck constant", "molar gas constant", "molar mass constant", "molar mass of carbon-12", "molar volume of ideal gas (273.15 K, 100 kPa)", "molar volume of ideal gas (273.15 K, 101.325 kPa)", "molar volume of silicon", "muon Compton wavelength", "muon g factor", "muon mag. mom.", "muon mag. mom. anomaly", "muon mag. mom. to Bohr magneton ratio", "muon mag. mom. to nuclear magneton ratio", "muon mass", "muon mass energy equivalent", "muon mass energy equivalent in MeV", "muon mass in u", "muon molar mass", "muon-electron mass ratio", "muon-neutron mass ratio", "muon-proton mag. mom. ratio", "muon-proton mass ratio", "muon-tau mass ratio", "natural unit of action", "natural unit of action in eV s", "natural unit of energy", "natural unit of energy in MeV", "natural unit of length", "natural unit of mass", "natural unit of momentum", "natural unit of momentum in MeV/c", "natural unit of time", "natural unit of velocity", "neutron Compton wavelength", "neutron g factor", "neutron gyromag. ratio", "neutron gyromag. ratio in MHz/T", "neutron mag. mom.", "neutron mag. mom. to Bohr magneton ratio", "neutron mag. mom. to nuclear magneton ratio", "neutron mass", "neutron mass energy equivalent", "neutron mass energy equivalent in MeV", "neutron mass in u", "neutron molar mass", "neutron relative atomic mass", "neutron to shielded proton mag. mom. ratio", "neutron-electron mag. mom. ratio", "neutron-electron mass ratio", "neutron-muon mass ratio", "neutron-proton mag. mom. ratio", "neutron-proton mass difference", "neutron-proton mass difference energy equivalent", "neutron-proton mass difference energy equivalent in MeV", "neutron-proton mass difference in u", "neutron-proton mass ratio", "neutron-tau mass ratio", "nuclear magneton", "nuclear magneton in K/T", "nuclear magneton in MHz/T", "nuclear magneton in eV/T", "nuclear magneton in inverse meter per tesla", "proton Compton wavelength", "proton charge to mass quotient", "proton g factor", "proton gyromag. ratio", "proton gyromag. ratio in MHz/T", "proton mag. mom.", "proton mag. mom. to Bohr magneton ratio", "proton mag. mom. to nuclear magneton ratio", "proton mag. shielding correction", "proton mass", "proton mass energy equivalent", "proton mass energy equivalent in MeV", "proton mass in u", "proton molar mass", "proton relative atomic mass", "proton rms charge radius", "proton-electron mass ratio", "proton-muon mass ratio", "proton-neutron mag. mom. ratio", "proton-neutron mass ratio", "proton-tau mass ratio", "quantum of circulation", "quantum of circulation times 2", "reduced Compton wavelength", "reduced Planck constant", "reduced Planck constant in eV s", "reduced Planck constant times c in MeV fm", "reduced muon Compton wavelength", "reduced neutron Compton wavelength", "reduced proton Compton wavelength", "reduced tau Compton wavelength", "second radiation constant", "shielded helion gyromag. ratio", "shielded helion gyromag. ratio in MHz/T", "shielded helion mag. mom.", "shielded helion mag. mom. to Bohr magneton ratio", "shielded helion mag. mom. to nuclear magneton ratio", "shielded helion to proton mag. mom. ratio", "shielded helion to shielded proton mag. mom. ratio", "shielded proton gyromag. ratio", "shielded proton gyromag. ratio in MHz/T", "shielded proton mag. mom.", "shielded proton mag. mom. to Bohr magneton ratio", "shielded proton mag. mom. to nuclear magneton ratio", "shielding difference of d and p in HD", "shielding difference of t and p in HT", "speed of light in vacuum", "standard acceleration of gravity", "standard atmosphere", "standard-state pressure", "tau Compton wavelength", "tau energy equivalent", "tau mass", "tau mass energy equivalent", "tau mass in u", "tau molar mass", "tau-electron mass ratio", "tau-muon mass ratio", "tau-neutron mass ratio", "tau-proton mass ratio", "triton g factor", "triton mag. mom.", "triton mag. mom. to Bohr magneton ratio", "triton mag. mom. to nuclear magneton ratio", "triton mass", "triton mass energy equivalent", "triton mass energy equivalent in MeV", "triton mass in u", "triton molar mass", "triton relative atomic mass", "triton to proton mag. mom. ratio", "triton-electron mass ratio", "triton-proton mass ratio", "unified atomic mass unit", "vacuum electric permittivity", "vacuum mag. permeability", "von Klitzing constant", "weak mixing angle"};
 
 } // namespace detail
 
@@ -257,6 +614,321 @@ inline constexpr std::string_view PROTOCOL = "mojolearn.cross-vendor.v1";
 /// The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
 inline constexpr std::string_view PROTOCOL_V2 = "mojolearn.cross-vendor.v2";
 } // namespace cross_vendor
+
+namespace constants {
+/// The ratio of a circle's circumference to its diameter.
+inline constexpr double pi = 3.141592653589793;
+/// The golden ratio, (1 + sqrt(5)) / 2.
+inline constexpr double golden = 1.618033988749895;
+/// The golden ratio, (1 + sqrt(5)) / 2.
+inline constexpr double golden_ratio = 1.618033988749895;
+/// The SI prefix 10^30.
+inline constexpr double quetta = 1e+30;
+/// The SI prefix 10^27.
+inline constexpr double ronna = 1e+27;
+/// The SI prefix 10^24.
+inline constexpr double yotta = 1e+24;
+/// The SI prefix 10^21.
+inline constexpr double zetta = 1e+21;
+/// The SI prefix 10^18.
+inline constexpr double exa = 1e+18;
+/// The SI prefix 10^15.
+inline constexpr double peta = 1000000000000000.0;
+/// The SI prefix 10^12.
+inline constexpr double tera = 1000000000000.0;
+/// The SI prefix 10^9.
+inline constexpr double giga = 1000000000.0;
+/// The SI prefix 10^6.
+inline constexpr double mega = 1000000.0;
+/// The SI prefix 10^3.
+inline constexpr double kilo = 1000.0;
+/// The SI prefix 10^2.
+inline constexpr double hecto = 100.0;
+/// The SI prefix 10.
+inline constexpr double deka = 10.0;
+/// The SI prefix 10^-1.
+inline constexpr double deci = 0.1;
+/// The SI prefix 10^-2.
+inline constexpr double centi = 0.01;
+/// The SI prefix 10^-3.
+inline constexpr double milli = 0.001;
+/// The SI prefix 10^-6.
+inline constexpr double micro = 1e-06;
+/// The SI prefix 10^-9.
+inline constexpr double nano = 1e-09;
+/// The SI prefix 10^-12.
+inline constexpr double pico = 1e-12;
+/// The SI prefix 10^-15.
+inline constexpr double femto = 1e-15;
+/// The SI prefix 10^-18.
+inline constexpr double atto = 1e-18;
+/// The SI prefix 10^-21.
+inline constexpr double zepto = 1e-21;
+/// The SI prefix 10^-24.
+inline constexpr double yocto = 1e-24;
+/// The SI prefix 10^-27.
+inline constexpr double ronto = 1e-27;
+/// The SI prefix 10^-30.
+inline constexpr double quecto = 1e-30;
+/// The binary prefix 2^10.
+inline constexpr std::int64_t kibi = 1024LL;
+/// The binary prefix 2^20.
+inline constexpr std::int64_t mebi = 1048576LL;
+/// The binary prefix 2^30.
+inline constexpr std::int64_t gibi = 1073741824LL;
+/// The binary prefix 2^40.
+inline constexpr std::int64_t tebi = 1099511627776LL;
+/// The binary prefix 2^50.
+inline constexpr std::int64_t pebi = 1125899906842624LL;
+/// The binary prefix 2^60.
+inline constexpr std::int64_t exbi = 1152921504606846976LL;
+/// The binary prefix 2^70, as a float64 (exact).
+inline constexpr double zebi = 1.1805916207174113e+21;
+/// The binary prefix 2^80, as a float64 (exact).
+inline constexpr double yobi = 1.2089258196146292e+24;
+/// The speed of light in vacuum (m / s).
+inline constexpr double c = 299792458.0;
+/// The speed of light in vacuum (m / s).
+inline constexpr double speed_of_light = 299792458.0;
+/// The vacuum magnetic permeability (N / A^2).
+inline constexpr double mu_0 = 1.25663706127e-06;
+/// The vacuum electric permittivity (F / m).
+inline constexpr double epsilon_0 = 8.8541878188e-12;
+/// The Planck constant (J s).
+inline constexpr double h = 6.62607015e-34;
+/// The Planck constant (J s).
+inline constexpr double Planck = 6.62607015e-34;
+/// The reduced Planck constant, h / (2 pi) (J s).
+inline constexpr double hbar = 1.0545718176461565e-34;
+/// The Newtonian constant of gravitation (m^3 / (kg s^2)).
+inline constexpr double G = 6.6743e-11;
+/// The Newtonian constant of gravitation (m^3 / (kg s^2)).
+inline constexpr double gravitational_constant = 6.6743e-11;
+/// The standard acceleration of gravity (m / s^2).
+inline constexpr double g = 9.80665;
+/// The elementary charge (C).
+inline constexpr double e = 1.602176634e-19;
+/// The elementary charge (C).
+inline constexpr double elementary_charge = 1.602176634e-19;
+/// The molar gas constant (J / (mol K)).
+inline constexpr double R = 8.31446261815324;
+/// The molar gas constant (J / (mol K)).
+inline constexpr double gas_constant = 8.31446261815324;
+/// The fine-structure constant.
+inline constexpr double alpha = 0.0072973525643;
+/// The fine-structure constant.
+inline constexpr double fine_structure = 0.0072973525643;
+/// The Avogadro constant (1 / mol).
+inline constexpr double N_A = 6.02214076e+23;
+/// The Avogadro constant (1 / mol).
+inline constexpr double Avogadro = 6.02214076e+23;
+/// The Boltzmann constant (J / K).
+inline constexpr double k = 1.380649e-23;
+/// The Boltzmann constant (J / K).
+inline constexpr double Boltzmann = 1.380649e-23;
+/// The Stefan-Boltzmann constant (W / (m^2 K^4)).
+inline constexpr double sigma = 5.6703744191844294e-08;
+/// The Stefan-Boltzmann constant (W / (m^2 K^4)).
+inline constexpr double Stefan_Boltzmann = 5.6703744191844294e-08;
+/// The Wien wavelength displacement law constant (m K).
+inline constexpr double Wien = 0.0028977719551851727;
+/// The Rydberg constant (1 / m).
+inline constexpr double Rydberg = 10973731.568157;
+/// A gram in kilograms.
+inline constexpr double gram = 0.001;
+/// A metric ton in kilograms.
+inline constexpr double metric_ton = 1000.0;
+/// A grain in kilograms.
+inline constexpr double grain = 6.479891e-05;
+/// An avoirdupois pound in kilograms.
+inline constexpr double lb = 0.45359237;
+/// An avoirdupois pound in kilograms.
+inline constexpr double pound = 0.45359237;
+/// An inch version of a slug, one lbf s^2 / in, in kilograms.
+inline constexpr double blob = 175.1268352464764;
+/// An inch version of a slug, one lbf s^2 / in, in kilograms.
+inline constexpr double slinch = 175.1268352464764;
+/// A slug, one lbf s^2 / ft, in kilograms.
+inline constexpr double slug = 14.593902937206364;
+/// An avoirdupois ounce in kilograms.
+inline constexpr double oz = 0.028349523125;
+/// An avoirdupois ounce in kilograms.
+inline constexpr double ounce = 0.028349523125;
+/// A stone, 14 pounds, in kilograms.
+inline constexpr double stone = 6.35029318;
+/// A long ton, 2240 pounds, in kilograms.
+inline constexpr double long_ton = 1016.0469088;
+/// A short ton, 2000 pounds, in kilograms.
+inline constexpr double short_ton = 907.18474;
+/// A troy ounce in kilograms.
+inline constexpr double troy_ounce = 0.0311034768;
+/// A troy pound in kilograms.
+inline constexpr double troy_pound = 0.3732417216;
+/// A carat in kilograms.
+inline constexpr double carat = 0.0002;
+/// The electron's mass (kg).
+inline constexpr double m_e = 9.1093837139e-31;
+/// The electron's mass (kg).
+inline constexpr double electron_mass = 9.1093837139e-31;
+/// The proton's mass (kg).
+inline constexpr double m_p = 1.67262192595e-27;
+/// The proton's mass (kg).
+inline constexpr double proton_mass = 1.67262192595e-27;
+/// The neutron's mass (kg).
+inline constexpr double m_n = 1.67492750056e-27;
+/// The neutron's mass (kg).
+inline constexpr double neutron_mass = 1.67492750056e-27;
+/// The atomic mass constant (kg).
+inline constexpr double m_u = 1.66053906892e-27;
+/// The atomic mass constant (kg).
+inline constexpr double u = 1.66053906892e-27;
+/// The atomic mass constant (kg).
+inline constexpr double atomic_mass = 1.66053906892e-27;
+/// A degree in radians.
+inline constexpr double degree = 0.017453292519943295;
+/// An arc minute in radians.
+inline constexpr double arcmin = 0.0002908882086657216;
+/// An arc minute in radians.
+inline constexpr double arcminute = 0.0002908882086657216;
+/// An arc second in radians.
+inline constexpr double arcsec = 4.84813681109536e-06;
+/// An arc second in radians.
+inline constexpr double arcsecond = 4.84813681109536e-06;
+/// A minute in seconds.
+inline constexpr double minute = 60.0;
+/// An hour in seconds.
+inline constexpr double hour = 3600.0;
+/// A day in seconds.
+inline constexpr double day = 86400.0;
+/// A week in seconds.
+inline constexpr double week = 604800.0;
+/// A year of 365 days in seconds.
+inline constexpr double year = 31536000.0;
+/// A Julian year, 365.25 days, in seconds.
+inline constexpr double Julian_year = 31557600.0;
+/// An inch in metres.
+inline constexpr double inch = 0.0254;
+/// A foot in metres.
+inline constexpr double foot = 0.3048;
+/// A yard in metres.
+inline constexpr double yard = 0.9144;
+/// A mile in metres.
+inline constexpr double mile = 1609.344;
+/// A thousandth of an inch in metres.
+inline constexpr double mil = 2.54e-05;
+/// A typographic point, 1 / 72 inch, in metres.
+inline constexpr double pt = 0.00035277777777777776;
+/// A typographic point, 1 / 72 inch, in metres.
+inline constexpr double point = 0.00035277777777777776;
+/// A United States survey foot in metres.
+inline constexpr double survey_foot = 0.3048006096012192;
+/// A United States survey mile in metres.
+inline constexpr double survey_mile = 1609.3472186944373;
+/// A nautical mile in metres.
+inline constexpr double nautical_mile = 1852.0;
+/// A fermi in metres.
+inline constexpr double fermi = 1e-15;
+/// An angstrom in metres.
+inline constexpr double angstrom = 1e-10;
+/// A micron in metres.
+inline constexpr double micron = 1e-06;
+/// The astronomical unit in metres.
+inline constexpr double au = 149597870700.0;
+/// The astronomical unit in metres.
+inline constexpr double astronomical_unit = 149597870700.0;
+/// A light year, of a Julian year, in metres.
+inline constexpr double light_year = 9460730472580800.0;
+/// A parsec in metres.
+inline constexpr double parsec = 3.085677581491367e+16;
+/// The standard atmosphere in pascals.
+inline constexpr double atm = 101325.0;
+/// The standard atmosphere in pascals.
+inline constexpr double atmosphere = 101325.0;
+/// A bar in pascals.
+inline constexpr double bar = 100000.0;
+/// A torr, 1 / 760 atmosphere, in pascals.
+inline constexpr double torr = 133.32236842105263;
+/// A torr, 1 / 760 atmosphere, in pascals.
+inline constexpr double mmHg = 133.32236842105263;
+/// A pound-force per square inch in pascals.
+inline constexpr double psi = 6894.757293168362;
+/// A hectare in square metres.
+inline constexpr double hectare = 10000.0;
+/// An acre in square metres.
+inline constexpr double acre = 4046.8564224;
+/// A litre in cubic metres.
+inline constexpr double litre = 0.001;
+/// A litre in cubic metres.
+inline constexpr double liter = 0.001;
+/// A United States gallon in cubic metres.
+inline constexpr double gallon = 0.003785411784;
+/// A United States gallon in cubic metres.
+inline constexpr double gallon_US = 0.003785411784;
+/// A United States fluid ounce in cubic metres.
+inline constexpr double fluid_ounce = 2.95735295625e-05;
+/// A United States fluid ounce in cubic metres.
+inline constexpr double fluid_ounce_US = 2.95735295625e-05;
+/// A barrel of oil, 42 United States gallons, in cubic metres.
+inline constexpr double bbl = 0.158987294928;
+/// A barrel of oil, 42 United States gallons, in cubic metres.
+inline constexpr double barrel = 0.158987294928;
+/// An imperial gallon in cubic metres.
+inline constexpr double gallon_imp = 0.00454609;
+/// An imperial fluid ounce in cubic metres.
+inline constexpr double fluid_ounce_imp = 2.84130625e-05;
+/// A kilometre per hour in metres per second.
+inline constexpr double kmh = 0.2777777777777778;
+/// A mile per hour in metres per second.
+inline constexpr double mph = 0.44704;
+/// About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second.
+inline constexpr double mach = 340.5;
+/// About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second.
+inline constexpr double speed_of_sound = 340.5;
+/// A knot, a nautical mile per hour, in metres per second.
+inline constexpr double knot = 0.5144444444444445;
+/// Zero degrees Celsius in kelvins.
+inline constexpr double zero_Celsius = 273.15;
+/// One degree Fahrenheit in kelvins, for differences of temperature alone.
+inline constexpr double degree_Fahrenheit = 0.5555555555555556;
+/// An electron volt in joules.
+inline constexpr double eV = 1.602176634e-19;
+/// An electron volt in joules.
+inline constexpr double electron_volt = 1.602176634e-19;
+/// A thermochemical calorie in joules.
+inline constexpr double calorie = 4.184;
+/// A thermochemical calorie in joules.
+inline constexpr double calorie_th = 4.184;
+/// An International Steam Table calorie in joules.
+inline constexpr double calorie_IT = 4.1868;
+/// An erg in joules.
+inline constexpr double erg = 1e-07;
+/// A thermochemical British thermal unit in joules.
+inline constexpr double Btu_th = 1054.3502644888888;
+/// An International Steam Table British thermal unit in joules.
+inline constexpr double Btu = 1055.05585262;
+/// An International Steam Table British thermal unit in joules.
+inline constexpr double Btu_IT = 1055.05585262;
+/// A ton of TNT in joules.
+inline constexpr double ton_TNT = 4184000000.0;
+/// A horsepower, 550 foot pounds-force per second, in watts.
+inline constexpr double hp = 745.6998715822702;
+/// A horsepower, 550 foot pounds-force per second, in watts.
+inline constexpr double horsepower = 745.6998715822702;
+/// A dyne in newtons.
+inline constexpr double dyn = 1e-05;
+/// A dyne in newtons.
+inline constexpr double dyne = 1e-05;
+/// A pound-force in newtons.
+inline constexpr double lbf = 4.4482216152605;
+/// A pound-force in newtons.
+inline constexpr double pound_force = 4.4482216152605;
+/// A kilogram-force in newtons.
+inline constexpr double kgf = 9.80665;
+/// A kilogram-force in newtons.
+inline constexpr double kilogram_force = 9.80665;
+/// The 2022 CODATA recommended values: of each constant by its name the value, the unit and the standard uncertainty (0 where the value is exact).
+inline constexpr ::mojolearn::detail::Constant physical_constants = ::mojolearn::detail::Constant::dict(::mojolearn::detail::constant_396, ::mojolearn::detail::constant_397, 355);
+} // namespace constants
 
 } // namespace mojolearn
 

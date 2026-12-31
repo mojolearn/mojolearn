@@ -20812,7 +20812,7 @@ def chebys(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None
     return poly1d(wrapped=held^)
 
 def jacobi(n: Int, alpha: Float64, beta: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
-    """The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values; to differentiate in alpha or beta call eval_jacobi in a session. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5. The arrays are moved in."""
+    """The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values. In a session coef has a gradient in alpha and beta to degree 10, and eval_jacobi's values one at any degree. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5. The arrays are moved in."""
     var held = HeldFit()
     held.put("n", named_int(n))
     held.put("alpha", named_float(alpha))
@@ -20852,7 +20852,7 @@ def laguerre(n: Int, monic: Optional[Bool] = None, device: Optional[String] = No
     return poly1d(wrapped=held^)
 
 def genlaguerre(n: Int, alpha: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
-    """The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. Example: genlaguerre(1, 1.0) has the coefficients -1, 2. The arrays are moved in."""
+    """The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2. The arrays are moved in."""
     var held = HeldFit()
     held.put("n", named_int(n))
     held.put("alpha", named_float(alpha))
@@ -20910,7 +20910,7 @@ def hermitenorm(n: Int, monic: Optional[Bool] = None, device: Optional[String] =
     return poly1d(wrapped=held^)
 
 def gegenbauer(n: Int, alpha: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
-    """The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2. The arrays are moved in."""
+    """The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2. The arrays are moved in."""
     var held = HeldFit()
     held.put("n", named_int(n))
     held.put("alpha", named_float(alpha))
@@ -20987,7 +20987,7 @@ def sh_chebyu(n: Int, monic: Optional[Bool] = None, device: Optional[String] = N
     return poly1d(wrapped=held^)
 
 def sh_jacobi(n: Int, p: Float64, q: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
-    """The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5. The arrays are moved in."""
+    """The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. In a session coef has a gradient in p and q. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5. The arrays are moved in."""
     var held = HeldFit()
     held.put("n", named_int(n))
     held.put("p", named_float(p))

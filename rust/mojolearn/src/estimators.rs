@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 689975522184683072;
+pub const SCHEMA_HASH: i64 = 532808771388236960;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -6599,7 +6599,7 @@ impl RandomForestRegressor {
 crate::runtime::estimator_type! {
     /// Gradient-boosted decision trees with CatBoost's parameters, by CatBoost's names. A parameter's documented synonyms are taken as aliases, one of them at a time; get_params answers the first name.
     ///
-    /// The X of `fit`, `predict`, `predict_proba` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `calc_leaf_indexes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     GradientBoosting,
     /// The builder of [`GradientBoosting`]: one setter per parameter of the Python class `GradientBoosting`.
     ///
@@ -6673,6 +6673,7 @@ static M_GRADIENTBOOSTING__PREDICT: MethodCell = MethodCell::new(c"GradientBoost
 static M_GRADIENTBOOSTING__PREDICT_PROBA: MethodCell = MethodCell::new(c"GradientBoosting", c"predict_proba");
 static M_GRADIENTBOOSTING__GET_TREE_LEAF_COUNTS: MethodCell = MethodCell::new(c"GradientBoosting", c"get_tree_leaf_counts");
 static M_GRADIENTBOOSTING__GET_LEAF_VALUES: MethodCell = MethodCell::new(c"GradientBoosting", c"get_leaf_values");
+static M_GRADIENTBOOSTING__CALC_LEAF_INDEXES: MethodCell = MethodCell::new(c"GradientBoosting", c"calc_leaf_indexes");
 
 impl GradientBoosting {
     crate::runtime::members! {
@@ -6685,6 +6686,8 @@ impl GradientBoosting {
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRADIENTBOOSTING__PREDICT_PROBA.get()?, x.into(), dst, None);
         #[doc = " The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit.\n\n Its outputs:\n - `leaf_counts`: The number of leaves of each tree.\n\n `get_tree_leaf_counts` of the Python class: no input -> its named outputs ([`Outputs`]: `leaf_counts`)."] ro get_tree_leaf_counts() -> Outputs = call_result(M_GRADIENTBOOSTING__GET_TREE_LEAF_COUNTS.get()?, View::none(), None, None);
         #[doc = " Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit.\n\n Its outputs:\n - `leaf_values`: The stored leaf values, tree-major then leaf-major.\n\n `get_leaf_values` of the Python class: no input -> its named outputs ([`Outputs`]: `leaf_values`)."] ro get_leaf_values() -> Outputs = call_result(M_GRADIENTBOOSTING__GET_LEAF_VALUES.get()?, View::none(), None, None);
+        #[doc = " The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: in a symmetric tree the sum of 2**k over the splits k whose condition the row meets, the first split k = 0. It is the place of the leaf in get_leaf_values, after the leaves of the trees before it. For a model of numeric features and one output per row; raises NotFittedError before fit.\n `calc_leaf_indexes` of the Python class: `X` -> `F64[n,k]`."] ro calc_leaf_indexes['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_GRADIENTBOOSTING__CALC_LEAF_INDEXES.get()?, x.into(), None);
+        #[doc = " [`Self::calc_leaf_indexes`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro calc_leaf_indexes_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRADIENTBOOSTING__CALC_LEAF_INDEXES.get()?, x.into(), dst, None);
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The impurity-based feature importances of the fitted model (`[d]`, F64)."] ro feature_importances_() -> Matrix<f64> = attribute_matrix(c"feature_importances_");
         #[doc = " The starting constant (0.0 unless boost_from_average) (`scalar`, F64)."] ro bias_() -> f64 = attribute_f64(c"bias_");
@@ -7039,7 +7042,7 @@ impl HistGradientBoostingRegressor {
 crate::runtime::estimator_type! {
     /// Ordered-boosting RMSE regressor with an explicit row permutation.
     ///
-    /// The X of `fit`, `predict`, `predict_proba` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `calc_leaf_indexes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     OrderedRMSE,
     /// The builder of [`OrderedRMSE`]: one setter per parameter of the Python class `OrderedRMSE`.
     ///
@@ -7066,6 +7069,7 @@ static M_ORDEREDRMSE__PREDICT: MethodCell = MethodCell::new(c"OrderedRMSE", c"pr
 static M_ORDEREDRMSE__PREDICT_PROBA: MethodCell = MethodCell::new(c"OrderedRMSE", c"predict_proba");
 static M_ORDEREDRMSE__GET_TREE_LEAF_COUNTS: MethodCell = MethodCell::new(c"OrderedRMSE", c"get_tree_leaf_counts");
 static M_ORDEREDRMSE__GET_LEAF_VALUES: MethodCell = MethodCell::new(c"OrderedRMSE", c"get_leaf_values");
+static M_ORDEREDRMSE__CALC_LEAF_INDEXES: MethodCell = MethodCell::new(c"OrderedRMSE", c"calc_leaf_indexes");
 
 impl OrderedRMSE {
     crate::runtime::members! {
@@ -7077,6 +7081,8 @@ impl OrderedRMSE {
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ORDEREDRMSE__PREDICT_PROBA.get()?, x.into(), dst, None);
         #[doc = " The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit.\n\n Its outputs:\n - `leaf_counts`: The number of leaves of each tree.\n\n `get_tree_leaf_counts` of the Python class: no input -> its named outputs ([`Outputs`]: `leaf_counts`)."] ro get_tree_leaf_counts() -> Outputs = call_result(M_ORDEREDRMSE__GET_TREE_LEAF_COUNTS.get()?, View::none(), None, None);
         #[doc = " Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit.\n\n Its outputs:\n - `leaf_values`: The stored leaf values, tree-major then leaf-major.\n\n `get_leaf_values` of the Python class: no input -> its named outputs ([`Outputs`]: `leaf_values`)."] ro get_leaf_values() -> Outputs = call_result(M_ORDEREDRMSE__GET_LEAF_VALUES.get()?, View::none(), None, None);
+        #[doc = " The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: the sum of 2**k over the splits k whose condition the row meets, the first split k = 0. It is the place of the leaf in get_leaf_values, after the leaves of the trees before it. Raises NotFittedError before fit.\n `calc_leaf_indexes` of the Python class: `X` -> `F64[n,k]`."] ro calc_leaf_indexes['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_ORDEREDRMSE__CALC_LEAF_INDEXES.get()?, x.into(), None);
+        #[doc = " [`Self::calc_leaf_indexes`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro calc_leaf_indexes_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ORDEREDRMSE__CALC_LEAF_INDEXES.get()?, x.into(), dst, None);
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The impurity-based feature importances of the fitted model (`[d]`, F64)."] ro feature_importances_() -> Matrix<f64> = attribute_matrix(c"feature_importances_");
         #[doc = " The starting constant (0.0) (`scalar`, F64)."] ro bias_() -> f64 = attribute_f64(c"bias_");
@@ -42570,6 +42576,10 @@ impl crate::runtime::SessionEstimator<'_> {
     /// `branch`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn branch<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
         self.call("branch", args, &Options::new())
+    }
+    /// `calc_leaf_indexes`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn calc_leaf_indexes<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("calc_leaf_indexes", args, &Options::new())
     }
     /// `cdf`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn cdf<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {

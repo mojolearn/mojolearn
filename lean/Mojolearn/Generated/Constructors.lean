@@ -991,6 +991,10 @@ def blocks (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs :
 def branch (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "branch" args kwargs
 
+/-- Python's `calc_leaf_indexes` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def calcLeafIndexes (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "calc_leaf_indexes" args kwargs
+
 /-- Python's `capture` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def capture (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "capture" args kwargs

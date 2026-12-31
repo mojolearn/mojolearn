@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(689975522184683072LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(532808771388236960LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -57,6 +57,8 @@ using TanhSinhResult = Outputs;
 using NsumResult = Outputs;
 /// Python's BVPResult: the outputs of integrate.solve_bvp by name.
 using BVPResult = Outputs;
+/// Python's NetcdfFile: the outputs of io.netcdf_file by name.
+using NetcdfFile = Outputs;
 /// Python's MedicalImage: the outputs of adapters.medimage.read_image by name.
 using MedicalImage = Outputs;
 // Python's Output answered by odr.run_odr and others: Outputs, its fields by name; mojolearn::Output is the runtime's.
@@ -7499,6 +7501,95 @@ struct conformance_diff_params {
 /// - value: The answer: {lines, exit, report: null}.
 inline std::string conformance_diff(const conformance_diff_params &params = conformance_diff_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("conformance_diff"); return table.run({}, {}, detail::with(params.pack(), keywords)).take_text(0); }
 
+namespace constants {
+
+/// The parameters of value (Python's names); a field left unset is not sent: the core's default applies.
+struct value_params {
+    std::optional<Value> key;  ///< str, required: The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<value_params>(*this, false, {{"key", &value_params::key}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values. Example: value('elementary charge') is 1.602176634e-19.
+/// Python: value(key). Returns the array value (F64 [...]).
+/// Outputs:
+/// - value: The value, a number in the constant's unit.
+inline AnyArray value(const value_params &params = value_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("constants.value"); return table.run({}, {}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of unit (Python's names); a field left unset is not sent: the core's default applies.
+struct unit_params {
+    std::optional<Value> key;  ///< str, required: The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<unit_params>(*this, false, {{"key", &unit_params::key}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The unit of a physical constant by its name (scipy.constants.unit), empty for a pure number. Example: unit('proton mass') is 'kg'.
+/// Python: unit(key). Returns the texts unit.
+/// Outputs:
+/// - unit: The unit, as CODATA writes it: 'J K^-1'.
+inline std::vector<std::string> unit(const unit_params &params = unit_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("constants.unit"); return table.run({}, {}, detail::with(params.pack(), keywords)).texts("unit"); }
+
+/// The parameters of precision (Python's names); a field left unset is not sent: the core's default applies.
+struct precision_params {
+    std::optional<Value> key;  ///< str, required: The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<precision_params>(*this, false, {{"key", &precision_params::key}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
+/// Python: precision(key). Returns the array precision (F64 [...]).
+/// Outputs:
+/// - precision: The relative uncertainty; negative for a negative value, as SciPy's is.
+inline AnyArray precision(const precision_params &params = precision_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("constants.precision"); return table.run({}, {}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of find (Python's names); a field left unset is not sent: the core's default applies.
+struct find_params {
+    std::optional<Value> sub;  ///< str or None, default None: The text to look for.
+    std::optional<Value> disp;  ///< bool, default False: Only False: the names are returned, never printed.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<find_params>(*this, false, {{"sub", &find_params::sub}, {"disp", &find_params::disp}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The names of the physical constants that hold a text, letter case apart, in order (scipy.constants.find); all of them for None. The list is returned, never printed. Example: find('boltzmann') is ['Boltzmann constant', 'Boltzmann constant in Hz/K', 'Boltzmann constant in eV/K', 'Boltzmann constant in inverse meter per kelvin', 'Stefan-Boltzmann constant'].
+/// Python: find(sub=None, disp=False). Returns the texts keys.
+/// Outputs:
+/// - keys: The names, a list.
+inline std::vector<std::string> find(const find_params &params = find_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("constants.find"); return table.run({}, {}, detail::with(params.pack(), keywords)).texts("keys"); }
+
+/// The parameters of convert_temperature (Python's names); a field left unset is not sent: the core's default applies.
+struct convert_temperature_params {
+    std::optional<Value> old_scale;  ///< str, required: The scale of the values: 'Celsius', 'Kelvin', 'Fahrenheit' or 'Rankine', or its first letter, in capitals or not.
+    std::optional<Value> new_scale;  ///< str, required: The scale of the answer, likewise.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<convert_temperature_params>(*this, false, {{"old_scale", &convert_temperature_params::old_scale}, {"new_scale", &convert_temperature_params::new_scale}, {"device", &convert_temperature_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Temperatures of one scale in another (scipy.constants.convert_temperature): Celsius, Kelvin, Fahrenheit or Rankine, through kelvins. In a session it has a gradient in val. Example: convert_temperature([-40, 40], 'Celsius', 'Kelvin') is [233.15, 313.15].
+/// Python: convert_temperature(val, old_scale, new_scale, *, device=None). Returns the array result (F64 [...]).
+/// Arrays:
+/// - val: The values, an array of any shape or a number.
+/// Outputs:
+/// - result: The temperatures in the new scale, of val's shape.
+inline AnyArray convert_temperature(const Input &val, const convert_temperature_params &params = convert_temperature_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("constants.convert_temperature"); return table.run({"val"}, {val}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of lambda2nu (Python's names); a field left unset is not sent: the core's default applies.
+struct lambda2nu_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<lambda2nu_params>(*this, false, {{"device", &lambda2nu_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The optical frequency of a wavelength (scipy.constants.lambda2nu): the speed of light in vacuum over it. In a session it has a gradient in lambda_. Example: lambda2nu([1, 2]) is [299792458, 149896229].
+/// Python: lambda2nu(lambda_, *, device=None). Returns the array result (F64 [...]).
+/// Arrays:
+/// - lambda_: Wavelengths in metres, an array of any shape or a number.
+/// Outputs:
+/// - result: The frequencies in hertz; infinite for a wavelength 0.
+inline AnyArray lambda2nu(const Input &lambda_, const lambda2nu_params &params = lambda2nu_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("constants.lambda2nu"); return table.run({"lambda_"}, {lambda_}, detail::with(params.pack(), keywords)).take(0); }
+
+/// The parameters of nu2lambda (Python's names); a field left unset is not sent: the core's default applies.
+struct nu2lambda_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<nu2lambda_params>(*this, false, {{"device", &nu2lambda_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The wavelength of an optical frequency (scipy.constants.nu2lambda): the speed of light in vacuum over it. In a session it has a gradient in nu. Example: nu2lambda([1, 2]) is [299792458, 149896229].
+/// Python: nu2lambda(nu, *, device=None). Returns the array result (F64 [...]).
+/// Arrays:
+/// - nu: Frequencies in hertz, an array of any shape or a number.
+/// Outputs:
+/// - result: The wavelengths in metres; infinite for a frequency 0.
+inline AnyArray nu2lambda(const Input &nu, const nu2lambda_params &params = nu2lambda_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("constants.nu2lambda"); return table.run({"nu"}, {nu}, detail::with(params.pack(), keywords)).take(0); }
+} // namespace constants
+
 namespace covariance {
 
 /// The parameters of empirical_covariance (Python's names); a field left unset is not sent: the core's default applies.
@@ -11155,6 +11246,23 @@ struct partial_dependence_params {
 /// - average: (kind 'average' or 'both') the mean response at each grid point: (n_outputs, the grid's extents); n_outputs is 1 for a regressor or a two-class classifier, the classes for more.
 /// - individual: (kind 'individual' or 'both') each row's response at each grid point: (n_outputs, n_samples, the grid's extents).
 inline Outputs partial_dependence(const Input &X, const Input &sample_weight = Input(), const partial_dependence_params &params = partial_dependence_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("inspection.partial_dependence", {{"grid_values", false, false, 0, "", true, false}}); return table.run({"X", "sample_weight"}, {X, sample_weight}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of decision_boundary_grid (Python's names); a field left unset is not sent: the core's default applies.
+struct decision_boundary_grid_params {
+    std::optional<Value> grid_resolution;  ///< int, default 100: The points on each side of the grid.
+    std::optional<Value> eps;  ///< float, default 1.0: How far the grid goes past the samples.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<decision_boundary_grid_params>(*this, false, {{"grid_resolution", &decision_boundary_grid_params::grid_resolution}, {"eps", &decision_boundary_grid_params::eps}, {"device", &decision_boundary_grid_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The grid of points at which a decision boundary over two features is drawn, as sklearn.inspection.DecisionBoundaryDisplay makes it: from eps below each feature's least value to eps above its greatest, in grid_resolution even steps. Give grid to an estimator's predict, predict_proba or decision_function and lay the answer out as (grid_resolution, grid_resolution) over xx0 and xx1. In a session the points stay where X is, and have a gradient in it. Example: xx0, xx1, grid = decision_boundary_grid(X); z = model.predict(grid).reshape(100, 100).
+/// Python: decision_boundary_grid(X, *, grid_resolution=100, eps=1.0, device=None). Returns the outputs by name: xx0 (data), xx1 (data), grid (data).
+/// Arrays:
+/// - X: The samples, (n_samples, 2).
+/// Outputs:
+/// - xx0: The first feature at every point, (grid_resolution, grid_resolution), the same in every row.
+/// - xx1: The second, the same in every column.
+/// - grid: The points as samples, (grid_resolution^2, 2), a row of the grid after another.
+inline Outputs decision_boundary_grid(const Input &X, const decision_boundary_grid_params &params = decision_boundary_grid_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("inspection.decision_boundary_grid"); return table.run({"X"}, {X}, detail::with(params.pack(), keywords)); }
 } // namespace inspection
 
 namespace integrate {
@@ -12409,6 +12517,241 @@ struct ndbspline_design_matrix_params {
 /// - shape: The matrix's shape.
 inline Outputs ndbspline_design_matrix(const Input &xvals, const Points &t, const Input &k, const ndbspline_design_matrix_params &params = ndbspline_design_matrix_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("interpolate.ndbspline_design_matrix"); return table.run_lists(detail::ArrayList().one("xvals", xvals).list("t", t).one("k", k), detail::with(params.pack(), keywords)); }
 } // namespace interpolate
+
+namespace io {
+
+/// The parameters of mmread (Python's names); a field left unset is not sent: the core's default applies.
+struct mmread_params {
+    std::optional<Value> source;  ///< str or None, default None: The file's path; None where content is given.
+    std::optional<Value> spmatrix;  ///< bool or None, default None: Only None: there is one kind of sparse matrix.
+    std::optional<Value> content;  ///< array, default None: The file's bytes, in the place of a path. Give Value::array_item(values), viewed: the array outlives the call.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mmread_params>(*this, false, {{"source", &mmread_params::source}, {"spmatrix", &mmread_params::spmatrix}, {"content", &mmread_params::content}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Read a Matrix Market file (scipy.io.mmread): a coordinate file as a sparse matrix, an array file as a dense one. A symmetric, skew-symmetric or hermitian matrix comes whole, repeated entries are summed, a pattern's entries are 1. A file packed by gzip or bzip2 is unpacked. Example: A = mmread('bcsstk01.mtx').
+/// Python: mmread(source=None, *, spmatrix=None, content=None). Returns the outputs by name: a (data).
+/// Outputs:
+/// - a: The matrix: of an array file (rows, columns), float64, int64 or complex128; of a coordinate file a CSR matrix, float64, int64 or complex128.
+inline Outputs mmread(const mmread_params &params = mmread_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.mmread"); return table.run_numbers({"content"}, detail::ArrayList(), params.pack<Keywords>(), keywords); }
+
+/// The parameters of mminfo (Python's names); a field left unset is not sent: the core's default applies.
+struct mminfo_params {
+    std::optional<Value> source;  ///< str or None, default None: The file's path; None where content is given.
+    std::optional<Value> content;  ///< array, default None: The file's bytes, in the place of a path. Give Value::array_item(values), viewed: the array outlives the call.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mminfo_params>(*this, false, {{"source", &mminfo_params::source}, {"content", &mminfo_params::content}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// What a Matrix Market file holds, from its header (scipy.io.mminfo). Returns (rows, cols, entries, format, field, symmetry). Example: mminfo('bcsstk01.mtx') is (48, 48, 224, 'coordinate', 'real', 'symmetric').
+/// Python: mminfo(source=None, *, content=None). Returns the outputs by name: rows (data), cols (data), entries (data), format (data), field (data), symmetry (data).
+/// Outputs:
+/// - rows: The rows, a number.
+/// - cols: The columns, a number.
+/// - entries: The entries the file has, or rows times columns of an array.
+/// - format: 'coordinate' or 'array'.
+/// - field: 'real', 'complex', 'pattern' or 'integer'.
+/// - symmetry: 'general', 'symmetric', 'skew-symmetric' or 'hermitian'.
+inline Outputs mminfo(const mminfo_params &params = mminfo_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.mminfo"); return table.run_numbers({"content"}, detail::ArrayList(), params.pack<Keywords>(), keywords); }
+
+/// The parameters of mmwrite (Python's names); a field left unset is not sent: the core's default applies.
+struct mmwrite_params {
+    std::optional<Value> target;  ///< str or None, default None: The path of the file to write; None answers its bytes.
+    std::optional<Value> comment;  ///< str or None, default None: Lines for the top of the file.
+    std::optional<Value> field;  ///< str or None, default None: How the values are written: 'real', 'complex', 'integer' (a real value is cut to its whole part) or, for a sparse matrix, 'pattern', which writes the places alone. None: as they are.
+    std::optional<Value> precision;  ///< int or None, default None: The significant digits of a real or complex value. None: the fewest that read back the same.
+    std::optional<Value> symmetry;  ///< str or None, default 'AUTO': 'general' writes every value; 'symmetric', 'skew-symmetric' and 'hermitian' the lower triangle. None finds which the values have; 'AUTO' does for a matrix with fewer than 100 rows and columns and is 'general' for a larger one.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mmwrite_params>(*this, false, {{"target", &mmwrite_params::target}, {"comment", &mmwrite_params::comment}, {"field", &mmwrite_params::field}, {"precision", &mmwrite_params::precision}, {"symmetry", &mmwrite_params::symmetry}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Write a matrix as a Matrix Market file (scipy.io.mmwrite): a sparse one in the coordinate format, a dense one in the array format. Numbers are written in the fewest digits that read back the same, or with precision digits. Returns None, or the file's bytes where target is None. Example: mmwrite('A.mtx', A).
+/// Python: mmwrite(target=None, a, comment=None, field=None, precision=None, symmetry='AUTO'). Returns the outputs by name: content (data, when given).
+/// Arrays:
+/// - a: The matrix, dense or sparse; complex values in a dense one.
+/// Outputs:
+/// - content: The file's bytes, where target is None.
+inline Outputs mmwrite(const Input &a, const mmwrite_params &params = mmwrite_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.mmwrite"); return table.run({"a"}, {a}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of hb_read (Python's names); a field left unset is not sent: the core's default applies.
+struct hb_read_params {
+    std::optional<Value> path_or_open_file;  ///< str or None, default None: The file's path; None where content is given.
+    std::optional<Value> spmatrix;  ///< bool or None, default None: Only None: there is one kind of sparse matrix.
+    std::optional<Value> content;  ///< array, default None: The file's bytes, in the place of a path. Give Value::array_item(values), viewed: the array outlives the call.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<hb_read_params>(*this, false, {{"path_or_open_file", &hb_read_params::path_or_open_file}, {"spmatrix", &hb_read_params::spmatrix}, {"content", &hb_read_params::content}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Read a Harwell-Boeing file as a sparse matrix (scipy.io.hb_read): real or integer values, or a pattern, whose entries are 1. A symmetric or skew matrix, which SciPy refuses, comes whole. Right-hand sides, complex and unassembled matrices are refused. Example: A = hb_read('west0067.rua').
+/// Python: hb_read(path_or_open_file=None, *, spmatrix=None, content=None). Returns the outputs by name: data (data).
+/// Outputs:
+/// - data: The matrix, CSR, float64 or int64 (SciPy answers the file's CSC).
+inline Outputs hb_read(const hb_read_params &params = hb_read_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.hb_read"); return table.run_numbers({"content"}, detail::ArrayList(), params.pack<Keywords>(), keywords); }
+
+/// The parameters of hb_write (Python's names); a field left unset is not sent: the core's default applies.
+struct hb_write_params {
+    std::optional<Value> path_or_open_file;  ///< str or None, default None: The path of the file to write; None answers its bytes.
+    std::optional<Value> hb_info;  ///< None, default None: Only None: give title and key by name.
+    std::optional<Value> title;  ///< str, default 'No Title': The title, at most 72 characters.
+    std::optional<Value> key;  ///< str, default '|No Key': The key, at most 8 characters.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<hb_write_params>(*this, false, {{"path_or_open_file", &hb_write_params::path_or_open_file}, {"hb_info", &hb_write_params::hb_info}, {"title", &hb_write_params::title}, {"key", &hb_write_params::key}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Write a sparse matrix as a Harwell-Boeing file (scipy.io.hb_write): type RUA, or IUA for integers. A real value has 17 significant digits, so it reads back the same. Returns None, or the file's bytes where path_or_open_file is None. Example: hb_write('A.hb', A, title='My matrix', key='A1').
+/// Python: hb_write(path_or_open_file=None, m, hb_info=None, *, title='No Title', key='|No Key'). Returns the outputs by name: content (data, when given).
+/// Arrays:
+/// - m: The matrix, dense or sparse.
+/// Outputs:
+/// - content: The file's bytes, where path_or_open_file is None.
+inline Outputs hb_write(const Input &m, const hb_write_params &params = hb_write_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.hb_write"); return table.run({"m"}, {m}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of loadmat (Python's names); a field left unset is not sent: the core's default applies.
+struct loadmat_params {
+    std::optional<Value> file_name;  ///< str or None, default None: The file's path; None where content is given.
+    std::optional<Value> mdict;  ///< dict or None, default None: Only None: the variables are returned.
+    std::optional<Value> appendmat;  ///< bool, default True: Put .mat behind a path that has it not.
+    std::optional<Value> spmatrix;  ///< bool or None, default None: Only None: there is one kind of sparse matrix.
+    std::optional<Value> variable_names;  ///< list of texts (Value::texts) or None, default None: The variables to read; None reads all.
+    std::optional<Value> mat_dtype;  ///< bool, default False: Answer an array in its MATLAB class (a double array as float64), not in the smaller type the file may store it in.
+    std::optional<Value> squeeze_me;  ///< bool, default False: Leave out the axes of length 1: a row or a column is a line of numbers, one text a text, a row of cells a list.
+    std::optional<Value> chars_as_strings;  ///< bool, default True: Only True: characters come as texts.
+    std::optional<Value> struct_as_record;  ///< bool, default True: Only True: a struct comes as a mapping of its fields, in every language.
+    std::optional<Value> simplify_cells;  ///< bool, default False: Only False: structs and cells come as mappings and lists already.
+    std::optional<Value> content;  ///< array, default None: The file's bytes, in the place of a path. Give Value::array_item(values), viewed: the array outlives the call.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<loadmat_params>(*this, false, {{"file_name", &loadmat_params::file_name}, {"mdict", &loadmat_params::mdict}, {"appendmat", &loadmat_params::appendmat}, {"spmatrix", &loadmat_params::spmatrix}, {"variable_names", &loadmat_params::variable_names}, {"mat_dtype", &loadmat_params::mat_dtype}, {"squeeze_me", &loadmat_params::squeeze_me}, {"chars_as_strings", &loadmat_params::chars_as_strings}, {"struct_as_record", &loadmat_params::struct_as_record}, {"simplify_cells", &loadmat_params::simplify_cells}, {"content", &loadmat_params::content}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Read a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.loadmat, which refuses 7.3): a mapping from each variable's name to its value, with __header__, __version__ and __globals__ (which a version 4 file has not). Numbers and logicals are arrays of two or more axes in the type the file stores; characters a list of texts, one a row; a sparse matrix is a mapping of its CSR parts data, indices, indptr and shape; a cell array is a list of its rows, each a list; a struct is a mapping of its fields, and an array of structs a list of rows of them. Objects and function handles are refused. Example: loadmat('data.mat')['x'].
+/// Python: loadmat(file_name=None, mdict=None, appendmat=True, *, spmatrix=None, variable_names=None, mat_dtype=False, squeeze_me=False, chars_as_strings=True, struct_as_record=True, simplify_cells=False, content=None). Returns the array mdict (entry [...]).
+/// Outputs:
+/// - mdict: The mapping from the variables' names to their values.
+inline AnyArray loadmat(const loadmat_params &params = loadmat_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.loadmat", {{"mdict", false, false, 0, "", true, false}}); return table.run_numbers({"content"}, detail::ArrayList(), params.pack<Keywords>(), keywords).take(0); }
+
+/// The parameters of whosmat (Python's names); a field left unset is not sent: the core's default applies.
+struct whosmat_params {
+    std::optional<Value> file_name;  ///< str or None, default None: The file's path; None where content is given.
+    std::optional<Value> appendmat;  ///< bool, default True: Put .mat behind a path that has it not.
+    std::optional<Value> content;  ///< array, default None: The file's bytes, in the place of a path. Give Value::array_item(values), viewed: the array outlives the call.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<whosmat_params>(*this, false, {{"file_name", &whosmat_params::file_name}, {"appendmat", &whosmat_params::appendmat}, {"content", &whosmat_params::content}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The variables of a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.whosmat): a list of (name, shape, class), without reading their values into arrays. Example: whosmat('data.mat') is [('x', (2, 3), 'double')].
+/// Python: whosmat(file_name=None, appendmat=True, *, content=None). Returns the array variables (entry [...]).
+/// Outputs:
+/// - variables: A list of tuples: the name, the shape, and the class: 'double', 'single', 'int8' to 'uint64', 'logical', 'char', 'sparse', 'cell', 'struct', 'object', 'function' or 'opaque'.
+inline AnyArray whosmat(const whosmat_params &params = whosmat_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.whosmat", {{"variables", false, false, 0, "", true, false}}); return table.run_numbers({"content"}, detail::ArrayList(), params.pack<Keywords>(), keywords).take(0); }
+
+/// The parameters of savemat (Python's names); a field left unset is not sent: the core's default applies.
+struct savemat_params {
+    std::optional<Value> file_name;  ///< str or None, default None: The path of the file to write; None answers its bytes.
+    std::optional<Value> appendmat;  ///< bool, default True: Put .mat behind a path that has it not.
+    std::optional<Value> format;  ///< str, default '5': The version of the file: '5', or '4', which holds matrices, rows of characters and sparse matrices alone, uncompressed.
+    std::optional<Value> long_field_names;  ///< bool, default False: Allow 63 characters, not 31, in a struct's field names.
+    std::optional<Value> do_compression;  ///< bool, default False: Compress each variable.
+    std::optional<Value> oned_as;  ///< str, default 'row': Whether a line of numbers is written as a 'row' or a 'column'.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<savemat_params>(*this, false, {{"file_name", &savemat_params::file_name}, {"appendmat", &savemat_params::appendmat}, {"format", &savemat_params::format}, {"long_field_names", &savemat_params::long_field_names}, {"do_compression", &savemat_params::do_compression}, {"oned_as", &savemat_params::oned_as}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Write arrays as a MATLAB .mat file of version 5, or 4 (scipy.io.savemat), which MATLAB and SciPy read. mdict maps names to arrays; a list of texts becomes rows of characters. A name with dots puts an array into a container, as loadmat answers them: 's.x' is the field x of the struct s; 'c.0', 'c.1' are the cells of the row c; 'A.data', 'A.indices', 'A.indptr' and 'A.shape' are the sparse matrix A. The header holds no date, so the same arrays give the same bytes. A name that begins with an underscore is left out, with a warning. Returns None, or the file's bytes where file_name is None. Example: savemat('data.mat', {'x': x, 'fit.coef': coef}).
+/// Python: savemat(file_name=None, mdict, appendmat=True, format='5', long_field_names=False, do_compression=False, oned_as='row'). Returns the outputs by name: content (data, when given).
+/// Arrays:
+/// - mdict: The arrays by their names: numbers, logicals or texts, each in its own type.
+/// Outputs:
+/// - content: The file's bytes, where file_name is None.
+inline Outputs savemat(const std::vector<std::pair<std::string, Input>> &mdict, const savemat_params &params = savemat_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.savemat"); return table.run_lists(detail::ArrayList().named("mdict", mdict), detail::with(params.pack(), keywords)); }
+
+/// The parameters of netcdf_file (Python's names); a field left unset is not sent: the core's default applies.
+struct netcdf_file_params {
+    std::optional<Value> filename;  ///< str or None, default None: The file's path; None where content is given.
+    std::optional<Value> mode;  ///< str, default 'r': Only 'r': io.netcdf_write writes a file.
+    std::optional<Value> mmap;  ///< bool or None, default None: None or False: the arrays are read into memory.
+    std::optional<Value> version;  ///< int, default 1: Only 1: a file that is read says its own version.
+    std::optional<Value> maskandscale;  ///< bool, default False: Only False: the values come as they are stored.
+    std::optional<Value> content;  ///< array, default None: The file's bytes, in the place of a path. Give Value::array_item(values), viewed: the array outlives the call.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<netcdf_file_params>(*this, false, {{"filename", &netcdf_file_params::filename}, {"mode", &netcdf_file_params::mode}, {"mmap", &netcdf_file_params::mmap}, {"version", &netcdf_file_params::version}, {"maskandscale", &netcdf_file_params::maskandscale}, {"content", &netcdf_file_params::content}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Read a netCDF file of the classic formats (scipy.io.netcdf_file, as a function whose result holds the class's attributes): dimensions, a mapping of each to its length; variables, a mapping of each to its array in its own type (characters as their codes); variable_dimensions, the names of each variable's dimensions; attributes and variable_attributes, texts or numbers; record_dimension, the name of the one that grows, or empty. netCDF-4 files, which are HDF5, are refused. Example: netcdf_file('t.nc').variables['temperature'].
+/// Python: netcdf_file(filename=None, mode='r', mmap=None, version=1, maskandscale=False, *, content=None). Returns the outputs by name: dimensions (data, nested: Outputs::nested), variables (data, nested: Outputs::nested), variable_dimensions (data, nested: Outputs::nested), variable_attributes (data, nested: Outputs::nested), attributes (data, nested: Outputs::nested), record_dimension (data).
+/// Outputs:
+/// - dimensions: A mapping from each dimension's name to its length; the record dimension's is the count of records.
+/// - variables: A mapping from each variable's name to its array.
+/// - variable_dimensions: A mapping from each variable's name to the names of its dimensions.
+/// - variable_attributes: A mapping from each variable's name to a mapping of its attributes.
+/// - attributes: A mapping of the file's own attributes.
+/// - record_dimension: The record dimension's name, empty where the file has none.
+inline Outputs netcdf_file(const netcdf_file_params &params = netcdf_file_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.netcdf_file", {{"dimensions", false, false, 0, "", true, false}, {"variables", false, false, 0, "", true, false}, {"variable_dimensions", false, false, 0, "", true, false}, {"variable_attributes", false, false, 0, "", true, false}, {"attributes", false, false, 0, "", true, false}}); return table.run_numbers({"content"}, detail::ArrayList(), params.pack<Keywords>(), keywords); }
+
+/// The parameters of netcdf_write (Python's names); a field left unset is not sent: the core's default applies.
+struct netcdf_write_params {
+    std::optional<Value> filename;  ///< str or None, default None: The path of the file to write; None answers its bytes.
+    std::optional<Value> dimensions;  ///< list of texts (Value::texts) or None, default None: For each variable the names of its axes with commas between them, '' for a number. None names them dim_0, dim_1, .. by their lengths, axes of one length the same.
+    std::optional<Value> attributes;  ///< list of texts (Value::texts) or None, default None: Texts beside the arrays: 'name=text' of the file, 'variable:name=text' of a variable.
+    std::optional<Value> record_dimension;  ///< str or None, default None: The dimension that may grow (SciPy's createDimension(name, None)), the first of the variables that have it.
+    std::optional<Value> version;  ///< int, default 1: 1, or 2 for a file past 2 GiB (64-bit offsets).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<netcdf_write_params>(*this, false, {{"filename", &netcdf_write_params::filename}, {"dimensions", &netcdf_write_params::dimensions}, {"attributes", &netcdf_write_params::attributes}, {"record_dimension", &netcdf_write_params::record_dimension}, {"version", &netcdf_write_params::version}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Write arrays as a netCDF file of the classic formats: what scipy.io.netcdf_file(filename, 'w') writes with createDimension and createVariable, in one call. variables maps names to float64, float32, int32, int16 or int8 arrays; dimensions names each one's axes. Returns None, or the file's bytes where filename is None. Example: netcdf_write('t.nc', {'t': t, 'x': x}, dimensions=['time', 'time,site'], attributes=['title=A run', 't:units=s'], record_dimension='time').
+/// Python: netcdf_write(filename=None, variables, dimensions=None, *, attributes=None, record_dimension=None, version=1). Returns the outputs by name: content (data, when given).
+/// Arrays:
+/// - variables: The arrays by their names.
+/// Outputs:
+/// - content: The file's bytes, where filename is None.
+inline Outputs netcdf_write(const std::vector<std::pair<std::string, Input>> &variables, const netcdf_write_params &params = netcdf_write_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.netcdf_write"); return table.run_lists(detail::ArrayList().named("variables", variables), detail::with(params.pack(), keywords)); }
+} // namespace io
+
+namespace io {
+namespace arff {
+
+/// The parameters of loadarff (Python's names); a field left unset is not sent: the core's default applies.
+struct loadarff_params {
+    std::optional<Value> f;  ///< str or None, default None: The file's path; None where content is given.
+    std::optional<Value> content;  ///< array, default None: The file's bytes, in the place of a path. Give Value::array_item(values), viewed: the array outlives the call.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<loadarff_params>(*this, false, {{"f", &loadarff_params::f}, {"content", &loadarff_params::content}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Read an ARFF file (scipy.io.arff.loadarff). Returns (data, meta). data maps each column's name to its values: float64 for a numeric column, NaN where the file has ?; texts for a nominal or a string column, '?' where it has ?; for a date column the texts numpy.datetime64 reads, in the finest unit of the column's pattern ('1999-01-31', '1999-01-31T00:12'), 'NaT' where the file has ?; for a relational column a list with a mapping of its own columns a sample. meta holds name (the relation's), names, types ('numeric', 'nominal', 'string', 'date' or 'relational') and values, a mapping from each nominal column to its possible values. Sparse rows and dates with a time zone are refused. Example: data, meta = loadarff('iris.arff'); data['sepallength'].
+/// Python: loadarff(f=None, *, content=None). Returns the outputs by name: data (data, nested: Outputs::nested), meta (data, nested: Outputs::nested).
+/// Outputs:
+/// - data: A mapping from each column's name to its values.
+/// - meta: A mapping with name, names, types and values.
+inline Outputs loadarff(const loadarff_params &params = loadarff_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.arff.loadarff", {{"data", false, false, 0, "", true, false}, {"meta", false, false, 0, "", true, false}}); return table.run_numbers({"content"}, detail::ArrayList(), params.pack<Keywords>(), keywords); }
+
+/// The parameters of savearff (Python's names); a field left unset is not sent: the core's default applies.
+struct savearff_params {
+    std::optional<Value> f;  ///< str or None, default None: The path of the file to write; None answers its bytes.
+    std::optional<Value> relation;  ///< str, default 'data': The relation's name.
+    std::optional<Value> types;  ///< list of texts (Value::texts) or None, default None: For each column its type as the file states it, or '' to leave it; None leaves all.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<savearff_params>(*this, false, {{"f", &savearff_params::f}, {"relation", &savearff_params::relation}, {"types", &savearff_params::types}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Write columns as an ARFF file, which Weka, SciPy's loadarff and this library's read. data maps each column's name to a line of numbers or of texts, all of one length. A line of numbers is a numeric column, NaN written as ?; a line of texts a nominal one whose values are those it holds, in the order they are met, '?' standing for a missing one. types states another type for a column, as the file has it: 'string', 'date yyyy-MM-dd' (the texts written by that pattern, 'NaT' a missing one), or a nominal column's values, '{red, green, blue}'; '' leaves it. Returns None, or the file's bytes where f is None. Example: savearff('paint.arff', {'width': [1.5, 2.0], 'colour': ['red', 'blue']}, relation='paint').
+/// Python: savearff(f=None, data, *, relation='data', types=None). Returns the outputs by name: content (data, when given).
+/// Arrays:
+/// - data: The columns by their names, each a line of numbers or of texts.
+/// Outputs:
+/// - content: The file's bytes, where f is None.
+inline Outputs savearff(const std::vector<std::pair<std::string, Input>> &data, const savearff_params &params = savearff_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.arff.savearff"); return table.run_lists(detail::ArrayList().named("data", data), detail::with(params.pack(), keywords)); }
+} // namespace arff
+} // namespace io
+
+namespace io {
+namespace wavfile {
+
+/// The parameters of read (Python's names); a field left unset is not sent: the core's default applies.
+struct read_params {
+    std::optional<Value> filename;  ///< str or None, default None: The file's path; None where content is given.
+    std::optional<Value> mmap;  ///< bool, default False: Only False: the samples are read into memory.
+    std::optional<Value> content;  ///< array, default None: The file's bytes, in the place of a path. Give Value::array_item(values), viewed: the array outlives the call.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<read_params>(*this, false, {{"filename", &read_params::filename}, {"mmap", &read_params::mmap}, {"content", &read_params::content}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Read a WAV file (scipy.io.wavfile.read): RIFF, RIFX or RF64, integer samples of 1 to 64 bits or float samples. Returns (rate, data): samples a second, and the samples in the smallest type that holds them (uint8 for up to 8 bits, int16, int32 or int64 with the file's bits at the top, float32 or float64). Compressed files are refused. Example: rate, data = read('sound.wav').
+/// Python: read(filename=None, mmap=False, *, content=None). Returns the outputs by name: rate (data), data (data).
+/// Outputs:
+/// - rate: The samples a second, a number.
+/// - data: The samples, (nsamples,), or (nsamples, nchannels) for more than one channel.
+inline Outputs read(const read_params &params = read_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.wavfile.read"); return table.run_numbers({"content"}, detail::ArrayList(), params.pack<Keywords>(), keywords); }
+
+/// The parameters of write (Python's names); a field left unset is not sent: the core's default applies.
+struct write_params {
+    std::optional<Value> filename;  ///< str or None, default None: The path of the file to write; None answers its bytes.
+    std::optional<Value> rate;  ///< int, required: The samples a second.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<write_params>(*this, false, {{"filename", &write_params::filename}, {"rate", &write_params::rate}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Write samples as an uncompressed WAV file (scipy.io.wavfile.write): integers as PCM, floats as IEEE floats, in the array's own type. Returns None, or the file's bytes where filename is None. Example: write('tone.wav', 44100, samples).
+/// Python: write(filename=None, rate, data). Returns the outputs by name: content (data, when given).
+/// Arrays:
+/// - data: The samples, (nsamples,) or (nsamples, nchannels).
+/// Outputs:
+/// - content: The file's bytes, where filename is None.
+inline Outputs write(const Input &data, const write_params &params = write_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("io.wavfile.write"); return table.run({"data"}, {data}, detail::with(params.pack(), keywords)); }
+} // namespace wavfile
+} // namespace io
 
 namespace isotonic {
 
@@ -29072,6 +29415,59 @@ struct tsearch_params {
 /// - i: The simplex of each point, of xi's shape without its last axis; -1 for none.
 inline AnyArray tsearch(const Input &tri, const Input &xi, const tsearch_params &params = tsearch_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("spatial.tsearch"); return table.run({"tri", "xi"}, {tri, xi}, detail::with(params.pack(), keywords)).take(0); }
 
+/// The parameters of delaunay_plot_2d (Python's names); a field left unset is not sent: the core's default applies.
+struct delaunay_plot_2d_params {
+    std::optional<Value> ax;  ///< None, default None: Only None: nothing is drawn.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<delaunay_plot_2d_params>(*this, false, {{"ax", &delaunay_plot_2d_params::ax}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The lines of a picture of a Delaunay triangulation in the plane, as arrays: what scipy.spatial.delaunay_plot_2d draws, for a plotting library of your own. Each edge is there once. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with t = Delaunay(points), delaunay_plot_2d(points, t.simplices) answers the segments, their points and the picture's limits.
+/// Python: delaunay_plot_2d(points, simplices, ax=None). Returns the outputs by name: segments (data), edges (data), bounds (data).
+/// Arrays:
+/// - points: The points of the diagram, (npoints, 2).
+/// - simplices: The triangles, (ntriangles, 3), as Delaunay answers them.
+/// Outputs:
+/// - segments: The two ends of each edge, (nedges, 2, 2).
+/// - edges: The two points of each edge, the lesser first, in their order, (nedges, 2).
+/// - bounds: The picture's limits, a row (least, greatest) for x and one for y: the points' box and a tenth of it on each side.
+inline Outputs delaunay_plot_2d(const Input &points, const Input &simplices, const delaunay_plot_2d_params &params = delaunay_plot_2d_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("spatial.delaunay_plot_2d"); return table.run({"points", "simplices"}, {points, simplices}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of convex_hull_plot_2d (Python's names); a field left unset is not sent: the core's default applies.
+struct convex_hull_plot_2d_params {
+    std::optional<Value> ax;  ///< None, default None: Only None: nothing is drawn.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<convex_hull_plot_2d_params>(*this, false, {{"ax", &convex_hull_plot_2d_params::ax}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The lines of a picture of a convex hull in the plane, as arrays: what scipy.spatial.convex_hull_plot_2d draws, for a plotting library of your own. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with h = ConvexHull(points), convex_hull_plot_2d(points, h.simplices) answers the hull's sides and the picture's limits.
+/// Python: convex_hull_plot_2d(points, simplices, ax=None). Returns the outputs by name: segments (data), bounds (data).
+/// Arrays:
+/// - points: The points of the diagram, (npoints, 2).
+/// - simplices: The hull's sides, (nsides, 2), as ConvexHull answers them.
+/// Outputs:
+/// - segments: The two ends of each side, (nsides, 2, 2).
+/// - bounds: The picture's limits, a row (least, greatest) for x and one for y: the points' box and a tenth of it on each side.
+inline Outputs convex_hull_plot_2d(const Input &points, const Input &simplices, const convex_hull_plot_2d_params &params = convex_hull_plot_2d_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("spatial.convex_hull_plot_2d"); return table.run({"points", "simplices"}, {points, simplices}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of voronoi_plot_2d (Python's names); a field left unset is not sent: the core's default applies.
+struct voronoi_plot_2d_params {
+    std::optional<Value> furthest_site;  ///< bool, default False: Whether the diagram is the farthest-point one, whose open ridges go the other way.
+    std::optional<Value> ax;  ///< None, default None: Only None: nothing is drawn.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<voronoi_plot_2d_params>(*this, false, {{"furthest_site", &voronoi_plot_2d_params::furthest_site}, {"ax", &voronoi_plot_2d_params::ax}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// The lines of a picture of a Voronoi diagram in the plane, as arrays: what scipy.spatial.voronoi_plot_2d draws, for a plotting library of your own. A ridge that goes to infinity is cut at a point outside the picture. Computed on the CPU. In a session the segments and the bounds have a gradient in points and vertices. Example: with v = Voronoi(points), voronoi_plot_2d(points, v.vertices, v.ridge_points, v.ridge_vertices, v.ridge_indptr).
+/// Python: voronoi_plot_2d(points, vertices, ridge_points, ridge_vertices, ridge_indptr, furthest_site=False, ax=None). Returns the outputs by name: finite_segments (data), infinite_segments (data), bounds (data), finite_ridges (data), infinite_ridges (data).
+/// Arrays:
+/// - points: The points of the diagram, (npoints, 2).
+/// - vertices: The Voronoi vertices, (nvertices, 2).
+/// - ridge_points: The two points each ridge lies between, (nridges, 2).
+/// - ridge_vertices: The vertices of the ridges, one list after another; -1 stands for one at infinity.
+/// - ridge_indptr: Where each ridge's list begins, (nridges + 1,).
+/// Outputs:
+/// - finite_segments: The ridges between two vertices, (count, 2, 2).
+/// - infinite_segments: The ridges that go to infinity, each from its vertex to a point outside the picture, (count, 2, 2); SciPy draws them dashed.
+/// - bounds: The picture's limits, a row (least, greatest) for x and one for y: the points' box and a tenth of it on each side.
+/// - finite_ridges: The ridge each finite segment is, a place in ridge_points.
+/// - infinite_ridges: The ridge each infinite segment is, a place in ridge_points.
+inline Outputs voronoi_plot_2d(const Input &points, const Input &vertices, const Input &ridge_points, const Input &ridge_vertices, const Input &ridge_indptr, const voronoi_plot_2d_params &params = voronoi_plot_2d_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("spatial.voronoi_plot_2d"); return table.run({"points", "vertices", "ridge_points", "ridge_vertices", "ridge_indptr"}, {points, vertices, ridge_points, ridge_vertices, ridge_indptr}, detail::with(params.pack(), keywords)); }
+
 /// The parameters of minkowski_distance_p (Python's names); a field left unset is not sent: the core's default applies.
 struct minkowski_distance_p_params {
     std::optional<Value> p;  ///< float, default 2.0: The order of the norm, positive; inf is the greatest difference.
@@ -34741,7 +35137,7 @@ struct jacobi_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<jacobi_params>(*this, false, {{"n", &jacobi_params::n}, {"alpha", &jacobi_params::alpha}, {"beta", &jacobi_params::beta}, {"monic", &jacobi_params::monic}, {"device", &jacobi_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values; to differentiate in alpha or beta call eval_jacobi in a session. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5.
+/// The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values. In a session coef has a gradient in alpha and beta to degree 10, and eval_jacobi's values one at any degree. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5.
 /// Python: jacobi(n, alpha, beta, monic=False, *, device=None). Returns the poly1d that holds coef, nodes, weights, limits, normcoef, monic, evaluation (array("c")).
 /// Outputs:
 /// - coef: The coefficients, the highest power first, (n + 1,).
@@ -34790,7 +35186,7 @@ struct genlaguerre_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<genlaguerre_params>(*this, false, {{"n", &genlaguerre_params::n}, {"alpha", &genlaguerre_params::alpha}, {"monic", &genlaguerre_params::monic}, {"device", &genlaguerre_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
+/// The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
 /// Python: genlaguerre(n, alpha, monic=False, *, device=None). Returns the poly1d that holds coef, nodes, weights, limits, normcoef, monic, evaluation (array("c")).
 /// Outputs:
 /// - coef: The coefficients, the highest power first, (n + 1,).
@@ -34863,7 +35259,7 @@ struct gegenbauer_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<gegenbauer_params>(*this, false, {{"n", &gegenbauer_params::n}, {"alpha", &gegenbauer_params::alpha}, {"monic", &gegenbauer_params::monic}, {"device", &gegenbauer_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
+/// The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
 /// Python: gegenbauer(n, alpha, monic=False, *, device=None). Returns the poly1d that holds coef, nodes, weights, limits, normcoef, monic, evaluation (array("c")).
 /// Outputs:
 /// - coef: The coefficients, the highest power first, (n + 1,).
@@ -34961,7 +35357,7 @@ struct sh_jacobi_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<sh_jacobi_params>(*this, false, {{"n", &sh_jacobi_params::n}, {"p", &sh_jacobi_params::p}, {"q", &sh_jacobi_params::q}, {"monic", &sh_jacobi_params::monic}, {"device", &sh_jacobi_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5.
+/// The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. In a session coef has a gradient in p and q. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5.
 /// Python: sh_jacobi(n, p, q, monic=False, *, device=None). Returns the poly1d that holds coef, nodes, weights, limits, normcoef, monic, evaluation (array("c")).
 /// Outputs:
 /// - coef: The coefficients, the highest power first, (n + 1,).
