@@ -14,8 +14,8 @@ the Homebrew formula that installs them.
         headers, and the C++ adapter's headers under include/mojolearn/), the C++ adapter's CMake package under
         lib/cmake/mojolearn/ (cpp/cmake/: find_package(mojolearn), the imported target mojolearn::cpp), the packaged
         verify models under models/ beside lib/ (`model_files`; lane w526), the catalog of the public operations under
-        catalog/ and, given --mojo-package, the Mojo API's precompiled package at lib/mojo/mojo_api.mojoc;
-        NATIVE-SHA256SUMS beside them.
+        catalog/ (the wheel's, with every language's views of it, written here from the checkout: tools/ops/package_parts.py)
+        and, given --mojo-package, the Mojo API's precompiled package at lib/mojo/mojo_api.mojoc; NATIVE-SHA256SUMS beside them.
     native_archive.py mojo --out DIR [--mojo MOJO]
         the Mojo API (src/mojo_api: its modules, not its tests/ and install_check/ programs) precompiled by the pinned
         toolchain (`mojo precompile`, through pixi of this checkout unless --mojo names a compiler) into
@@ -207,8 +207,10 @@ def archive_one(wheel, out, mojo_package=None):
             if mojo_package is not None:
                 extra.append((MOJO_PLACE + "/" + MOJO_PACKAGE, Path(mojo_package).read_bytes()))
             extra += model_files(z, wheel.name)
-            # the parts' files outside lib/ (tools/ops/package_parts.py), beside lib/ as the models are: the wheel's bytes
-            extra += [(n[len(CW.IMPORT) + 1:], z.read(n)) for n in sorted(z.namelist()) if CW.PP.beside_lib(n)]
+            # the parts' files outside lib/ (tools/ops/package_parts.py), beside lib/ as the models are: the wheel's bytes, and
+            # what a part has for the archive alone (the catalog: every language's views, for the wheel's one)
+            parts = CW.PP.native_files({n: z.read(n) for n in z.namelist() if CW.PP.beside_lib(n)})
+            extra += [(n[len(CW.IMPORT) + 1:], data) for n, data in sorted(parts.items())]
         with open(part, "wb") as raw, \
                 gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as gz, \
                 tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tar:

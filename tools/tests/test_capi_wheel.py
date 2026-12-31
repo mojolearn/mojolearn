@@ -6,6 +6,8 @@ import importlib.util
 import zipfile
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("capi_wheel_tested", ROOT / "tools/ops/capi_wheel.py")
 W = importlib.util.module_from_spec(spec)
@@ -148,7 +150,7 @@ def test_the_catalog_ships_with_the_package_and_is_no_library(tmp_path):
     """The package's wheel carries the catalog (tools/ops/gen_catalog.py) of its own version under catalog/, read apart from
     the libraries; without it, of another version, or in a vendor's wheel it is named."""
     def audited(project, version):
-        files = {"mojolearn/catalog/%s" % n: b"" for n in ("index.tsv", "facets.tsv", "shards/fft.jsonl")}
+        files = {"mojolearn/catalog/%s" % n: b"" for n in W.PP.Catalog.NEEDS + ("shards/fft.jsonl",)}
         files["mojolearn/catalog/installed.json"] = b'{"package_version": "%s"}' % version
         place = tmp_path / (project + version.decode())
         place.mkdir()
@@ -161,7 +163,8 @@ def test_the_catalog_ships_with_the_package_and_is_no_library(tmp_path):
     assert ["is of version 9.9.8" in p for p in audited("mojolearn-core", b"9.9.8")] == [True]
     assert ["a vendor wheel carries the catalog" in p for p in audited("mojolearn-nvidia", b"9.9.9")] == [True]
     assert W.PP.problems(True, {"mojolearn/catalog/index.tsv": b""}, "9.9.9") == [
-        "the catalog has no facets.tsv, installed.json (tools/ops/gen_catalog.py)"]
+        "the catalog has no facets.tsv, installed.json, languages.tsv, portability.tsv, languages/python/language.json "
+        "(tools/ops/gen_catalog.py, tools/ops/gen_catalog_languages.py)"]
     assert any("the catalog has no index.tsv" in p for p in W.PP.problems(True, {}, "9.9.9"))
 
 
@@ -184,6 +187,15 @@ def test_the_set_audit_reads_the_owned_host_math_of_every_shipped_library():
     assert "wheel audit: host math: libmojolearn_core.so: sin" in host
     assert "wheel audit: host math: libKGENCompilerRTShared.so: depends on libm.so.6" in host
     assert any("no wheel ships libMojolearnMath" in p for p in host)
+
+
+@pytest.fixture(autouse=True)
+def _views_by_a_stand_in(monkeypatch):
+    """The wheels written here hold no catalog of this checkout: a line for the views the archive adds to the wheel's."""
+    def write(tool, made, *words):
+        (made / "languages").mkdir(exist_ok=True)
+        (made / "languages" / "index.tsv").write_bytes(b"views\n")
+    monkeypatch.setattr(W.PP.Catalog, "write", staticmethod(write))
 
 
 def _release_dist(tmp):
@@ -261,6 +273,7 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     assert not any(n.startswith(top + "models") for n in nv)
     # the catalog beside lib/, in the core archive alone, every directory a member of its own
     assert core[top + "catalog/index.tsv"][1] == b"an index\n" and core[top + "catalog/shards/fft.jsonl"][1] == b"{}\n"
+    assert core[top + "catalog/languages/index.tsv"][1] == b"views\n"  # (every language's views, added to the wheel's)
     assert core[top + "catalog"][0].isdir() and core[top + "catalog/shards"][0].isdir()
     assert not any(n.startswith(top + "catalog") for n in nv)
     # (2026-12-15) the selector's program, runnable, for the adapters that link when they are built

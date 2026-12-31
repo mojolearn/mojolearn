@@ -13,14 +13,19 @@ of it. Code: `src/catalog/`; schema: `src/core/schema/functions/catalog.json`; v
 | `catalog.portability` | `mojolearn portability` | which saved things move between languages, devices, vendors and versions |
 
 Each answers one text, never empty, that a command line prints as it is with a line's end after it. `as_json` (`--json`) makes it JSON.
-`describe` answers JSON either way: a member a line, or the entry's own line.
+`describe` answers JSON either way: a member a line, or the entry's own line. A call of `describe` or `example` from a language's
+package that names no `language` asks for that language (the schema's `adapter_language`; `plan.own_language`); the command lines ask
+for none unless told, and so do C and Mojo callers, whose calls are the core's own.
 
 ## Where it is
 
 The first of these that holds an `index.tsv`: the `directory` a call names (only there); `$MOJOLEARN_CATALOG_DIR` (only there);
 `catalog/` in the library's directory; `catalog/` beside it, where the package's `models/` is; `catalog/` beside the directory
 `$MOJOLEARN_MODELS_DIR` names, for a GPU library unpacked into a cache; a checkout's `build/catalog/`
-(`python3 tools/ops/gen_catalog.py --out build/catalog`).
+(`python3 tools/ops/gen_catalog.py --out build/catalog`, then `python3 tools/ops/gen_catalog_languages.py --out build/catalog`).
+
+The Python wheel carries Python's views alone, the MATLAB toolbox MATLAB's, the native archive, which every other language's package
+installs, all of them (`tools/ops/package_parts.py`).
 
 ## The files
 
@@ -34,7 +39,9 @@ those below, in that order. A line with fewer cells than columns is refused, nam
 | `facets.tsv` | `bit name meaning` | `bit` the place, 0 to 61, not the power |
 | `shards/<shard>` | JSON, one object a line | the entry `describe` answers |
 | `installed.json` | one JSON object | `format`, the catalog's own format number (a search or a description of a catalog of another one is refused; none is taken as this library's), `package_version`, the description's hash, counts, the documentation's version |
-| `languages.tsv` | `name ...` | the languages with views |
+| `languages.tsv` | `name ...` | the languages; one it does not list is refused |
+| `languages/<language>/language.json` | one JSON object | what holds for every operation there: `conventions` of a description, and the forms (`make`, `run`, `keep`, `comment`, each with one `%s`) an example is built from |
+| `languages/<language>/<domain>.jsonl` | JSON, one object a line | what is spelled for one operation alone: `import`, `construct`, `calls`, `run`, `keep`, `renamed`, `limitations`; one that is empty or that `language.json` says is absent |
 | `languages/<language>/index.tsv` | `path offset length` | places in `languages/<language>/<domain>.jsonl`, `domain` the index's |
 | `recipes.tsv` | `name title keywords path`, and `language` | a row for each language a recipe is in, the shared one (python) first; `path` from the catalog's directory |
 | `portability.tsv` | `what ...`, with a header line always | the cell `any` stands for every value |

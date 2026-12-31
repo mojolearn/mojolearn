@@ -107,6 +107,17 @@ copy_or_fail(models, fullfile(stage, 'lib', 'models'));
 % THE CATALOG of the public operations (mojolearn.catalog.search and describe read it), beside the models in the archive
 % and here: <a library directory>/../catalog
 copy_or_fail(fullfile(fileparts(models), 'catalog'), fullfile(stage, 'lib', 'catalog'));
+% (the archive has every language's views; the toolbox carries its own language's)
+languages = fullfile(stage, 'lib', 'catalog', 'languages');
+views = dir(languages);
+for k = 1:numel(views)
+    if views(k).isdir && ~any(strcmp(views(k).name, {'.', '..', 'matlab'}))
+        rmdir(fullfile(languages, views(k).name), 's');
+    end
+end
+if ~exist(fullfile(languages, 'matlab', 'language.json'), 'file')
+    error('mojolearn:package', 'package_toolbox: the catalog of %s has no views of MATLAB', fileparts(models));
+end
 copy_or_fail(fullfile(repo, 'LICENSE'), stage);
 copy_or_fail(fullfile(repo, 'NOTICE'), stage);
 % the licence texts NOTICE names (audit w986a): the compression libraries' and the Unicode data's
