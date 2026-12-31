@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""KNNImputer.transform AS ITS OWN FORMULA (lane w1250), answered by neighbors/rule_rows_searches.mojo. With h the cells that are there,
+"""KNNImputer.transform AND fit_transform AS THEIR OWN FORMULA (lane w1250), answered by neighbors/rule_rows_searches.mojo. With h the cells that are there,
 
   D(x, f)^2 = d sum_c h h' (x_c - f_c)^2 / sum_c h h'          the distance of the columns both rows have
   a missing cell (r, c) = sum_j w_j f_jc / sum_j w_j           over the k nearest fitted rows j that have column c
@@ -26,6 +26,11 @@ comptime _FAR = 1e30
 def imputer_reads(call: RuleCall, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
     """Which columns it keeps, and the fitted rows where no tensor holds them; False: no rule for these arguments."""
     var x = call.array("X")
+    if call.name.endswith(".fit_transform"):
+        # (the rows themselves; a column it dropped, and marks behind the columns, are read of a fitted imputer alone)
+        return (x >= 0 and call.in_shapes[x].ndim == 2 and call.out_shape.ndim == 2 and call.out_shape.d[1] == call.in_shapes[x].d[1]
+                and not call.truth("add_indicator", False)
+                and call.in_shapes[x].d[0] * call.in_shapes[x].count() <= _MOST)
     var m = call.whole("#_fit_X", 0)
     if x < 0 or call.in_shapes[x].ndim != 2 or m < 1:
         return False
@@ -53,7 +58,7 @@ def imputer_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var x = s.arg(String("X"))
     var rows = s.arg(String(MEMBER_FIT_ROWS))
     if rows < 0:
-        rows = s.others[1]
+        rows = x if call.name.endswith(".fit_transform") else s.others[1]
     var n = s.p.dim(x, 0)
     var d = s.p.dim(x, 1)
     var m = s.p.dim(rows, 0)

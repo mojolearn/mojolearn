@@ -57,6 +57,7 @@ from core.split_unit_names import SPLIT_UNIT_DAE  # lane w1202
 from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
 from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
 from core.split_unit_names import SPLIT_UNIT_ODR  # lane w1239
+from core.split_unit_names import SPLIT_UNIT_LMTOK  # lane w1250
 from core.split_unit_names import SPLIT_UNIT_INTERPOLATIVE  # lane w1236
 from core.split_unit_names import SPLIT_UNIT_SPARSEARRAYS  # lane w1238
 from core.split_unit_names import SPLIT_UNIT_DIFFERENTIATE  # lane w1240
@@ -217,6 +218,8 @@ def _beside(table: Int, name: String) -> Int:
     if table == SPLIT_UNIT_NEIGHBORS and (name.find("Index.") > 0 or name.startswith("KNNImputer.") or name.startswith("Louvain.")
                                           or name.startswith("Leiden.")):
         return table  # (neighbors/rule_rows_searches.mojo)
+    if table == SPLIT_UNIT_LMTOK and name.startswith("TfidfTransformer."):
+        return SPLIT_UNIT_PREPSEL  # (x_prep/rule_rows_genes.mojo: the tables of counts)
     # classes (lane w1110e): `table` is the unit of the class's member family
     if table == SPLIT_UNIT_NEIGHBORS:
         return SPLIT_UNIT_KERNEL  # (KernelPCA, OneClassSVM, SVGP, the label propagations, the kernel samplers: the kernels' body)

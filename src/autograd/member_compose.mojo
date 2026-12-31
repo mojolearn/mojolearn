@@ -10,6 +10,7 @@ also run as the nodes it is made of, and the tensor the caller gets is the last 
   chosen    RFE, RFECV                       the columns kept, then estimator_'s method
   mean      VotingRegressor, VotingClassifier (soft), BaggingRegressor, BaggingClassifier   the mean of the members' answers
   columns   MultiOutputRegressor, OneVsRestClassifier.decision_function, FeatureUnion   the members' answers side by side
+  voted     OneVsOneClassifier.decision_function   the pairs' votes, and their confidences summed (`_voted`; lane w1250)
   stacked   StackingRegressor, StackingClassifier    the members' answers (and x, passthrough) side by side, into final_estimator_
   chain     RegressorChain                   each member reads x and the answers before its own
   turned    TransformedTargetRegressor       regressor_, then transformer_'s inverse
@@ -662,11 +663,26 @@ def _member_run[E: Exec & Movable & Deinitable](
                 rows = _session(s, OPS_CONCAT, [rows, column], last, made)
         return _session(s, OPS_CONCAT, answers, last, made) if count > 1 else answers[0]
     var parts = List[Int]()
+    var asked = method.copy()
+    var half = Float32(0)  # (`voted`: the confidence above which a member votes for its second class)
     for k in range(count):  # driver-loop: over the members, whose answers are independent device calls
-        var one = _member_run(s, classes[k], method, members[k], x, made, why)
+        var one = 0
+        if form == "voted" and k == 0:
+            # a member's confidence is its decision_function, or where its class has none its second class's probability
+            try:
+                one = _member_run(s, classes[k], asked, members[k], x, made, why)
+            except:
+                one = 0
+            if one == 0:
+                asked = String("predict_proba")
+                half = Float32(0.5)
+        if one == 0:
+            one = _member_run(s, classes[k], asked, members[k], x, made, why)
         if one == 0:
             return 0
         parts.append(one)
+    if form == "voted":
+        return _voted(s, parts, half, made)
     if form == "mean":
         var none = List[Int]()
         var total = parts[0]
@@ -708,6 +724,51 @@ def _member_run[E: Exec & Movable & Deinitable](
         why = "'" + path + "final_estimator_' shows no fitted estimator"
         return 0
     return _member_run(s, by[0], method, final[0], side, made, why)
+
+
+def _voted[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], parts: List[Int], half: Float32, mut made: List[Int]
+) raises -> Int:
+    """OneVsOneClassifier's decision_function of its pairs' confidences c, pair (0, 1) first (lane w1250): class k has the sum S_k of
+    c over the pairs it is second in less the sum over those it is first in, and answers votes_k + S_k / (3 (|S_k| + 1)); a vote is
+    c above `half`, constant between two. Of two classes, the second one's alone. A few elementwise operations a pair."""
+    var classes = 2
+    while classes * (classes - 1) // 2 < len(parts):  # small-loop(the classes)
+        classes += 1
+    var none = List[Int]()
+    var sums = List[Int](length=classes, fill=0)
+    var votes = List[Int](length=classes, fill=0)
+    var one = _of_value(s, [1, 1], Float32(1), made)
+    var above = _of_value(s, [1, 1], half, made)
+    var pair = 0
+    for i in range(classes):  # driver-loop: over the pairs of classes (model structure)
+        for j in range(i + 1, classes):  # driver-loop: over the pairs of classes
+            var c = _column(s, parts[pair], made)
+            pair += 1
+            var shape = s[].shapes[s[]._slot(c)]
+            if shape.d[1] == 2:
+                var second: List[Int] = [1, 1, 0, 1, 1]
+                c = _session(s, OPS_NARROW, [c], second, made)
+            var vote = _session(s, OPS_COMPARE, [c, above], [1], made)
+            var other = _session(s, OPS_SUB, [one, vote], none, made)
+            sums[j] = c if sums[j] == 0 else _session(s, OPS_ADD, [sums[j], c], none, made)
+            votes[j] = vote if votes[j] == 0 else _session(s, OPS_ADD, [votes[j], vote], none, made)
+            if sums[i] == 0:
+                var zero = _of_value(s, [1, 1], Float32(0), made)
+                sums[i] = _session(s, OPS_SUB, [zero, c], none, made)
+            else:
+                sums[i] = _session(s, OPS_SUB, [sums[i], c], none, made)
+            votes[i] = other if votes[i] == 0 else _session(s, OPS_ADD, [votes[i], other], none, made)
+    var three = _of_value(s, [1, 1], Float32(3), made)
+    var answers = List[Int]()
+    for k in range(1 if classes == 2 else 0, classes):  # driver-loop: over the classes
+        var size = _session(s, OPS_ABS, [sums[k]], none, made)
+        var grown = _session(s, OPS_ADD, [size, one], none, made)
+        var under = _session(s, OPS_MUL, [three, grown], none, made)
+        var share = _session(s, OPS_DIV, [sums[k], under], none, made)
+        answers.append(_session(s, OPS_ADD, [votes[k], share], none, made))
+    var last: List[Int] = [1]
+    return _session(s, OPS_CONCAT, answers, last, made) if len(answers) > 1 else answers[0]
 
 
 # ================================================================================================ causal estimates (lane w1106g)

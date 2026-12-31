@@ -40,6 +40,7 @@ from survival.rule_rows_hazards import rule_rows_hazards
 from tsa.rule_rows_forecasters import rule_rows_forecasters
 from x_cluster.rule_rows_som import rule_rows_som
 from x_linear.rule_rows_models import rule_rows_models
+from x_prep.rule_rows_genes import rule_rows_genes
 from x_prep.rule_rows_robust import rule_rows_robust
 from x_prep.rule_rows_transformers import rule_rows_transformers
 from decomposition.rule_rows_graphs import rule_rows_graphs
@@ -127,6 +128,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_searches(operation, ask, made):  # the indexes', the imputer's, a graph's groups' (unit neighbors)
         return True
     if rule_rows_som(operation, ask, made):  # the self-organizing maps' (unit cluster)
+        return True
+    if rule_rows_genes(operation, ask, made):  # the tables of counts' (unit prepsel)
         return True
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True

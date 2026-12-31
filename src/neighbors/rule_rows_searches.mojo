@@ -5,7 +5,7 @@ autograd/rule_door.mojo THE RULE INTERFACE): `rule_rows_searches(operation, ask,
 classes (A LINE: the methods | the form | the fitted attribute | the parameters | the statement's word). The statements:
 
   found    x_ann/rules_indexes.mojo           the distances an index answers
-  filled   neighbors/rules_imputer.mojo       KNNImputer.transform
+  filled   neighbors/rules_imputer.mojo       KNNImputer.transform and fit_transform
   quality  x_neighbors/rules_communities.mojo Louvain.modularity_, Leiden.quality_ through the fit's adjacency
 
 WHICH UNIT COMPILES IT: `neighbors`, which holds the member families NEIGHBORS, XNEIGHBORS and GRAPH. The single library calls it from
@@ -27,6 +27,7 @@ IVFSQIndex.search|stated||#list_indices_,#centers_|found
 IVFPQIndex.search|stated||pq_dim,pq_bits,#list_indices_,#centers_|found
 IVFRaBitQIndex.search|stated||#list_indices_,#centers_,#whole seed_|found
 KNNImputer.transform|stated||missing_values,n_neighbors,weights,add_indicator,#_fit_X,#_missing_features|filled
+KNNImputer.fit_transform|stated||missing_values,n_neighbors,weights,add_indicator|filled
 Louvain.modularity_|fitted||resolution,#whole n_communities_|quality
 Leiden.quality_|fitted||resolution,objective_function,directed,use_weights,#whole n_communities_|quality
 """
