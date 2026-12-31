@@ -38,7 +38,8 @@ def _number(digits: String) raises -> Float64:
 
 def codata_row(name: String) raises -> CodataRow:
     """The constant `name`; a name the table lacks is refused, with those nearest to it."""
-    for line in String(CODATA_LINES).splitlines():  # small-loop(the table's lines, once a call)
+    var table = String(CODATA_LINES)
+    for line in table.split("\n"):  # small-loop(the table's lines, once a call)
         var text = String(line)
         if text.startswith(name) and text.startswith(name + "|"):
             return CodataRow(text)
@@ -57,8 +58,12 @@ def codata_names(part: String) -> List[String]:
     """The names that hold `part`, letter case apart, in code point order (the table's own); all of them for ""."""
     var sought = part.lower()
     var found = List[String]()
-    for line in String(CODATA_LINES).splitlines():  # small-loop(the table's lines, once a call)
-        var name = String(String(line).split("|")[0])
+    var table = String(CODATA_LINES)
+    for line in table.split("\n"):  # small-loop(the table's lines, once a call)
+        if line.byte_length() == 0:  # (after the last line's end)
+            continue
+        var text = String(line)
+        var name = String(text.split("|")[0])
         if sought.byte_length() == 0 or name.lower().find(sought) >= 0:
             found.append(name^)
     return found^

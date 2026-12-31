@@ -12,7 +12,7 @@ A WAVELENGTH OR A FREQUENCY becomes the speed of light over it.
 LIFETIMES. The points are the caller's words, read where they lie (a view on the device where a session has them, else one
 upload); the answer is written where it stays, or downloaded once. The call waits once, at its end. The context is the special
 functions' (core/session_queue.mojo SPECIAL_TABLES_CTX_SLOT), the session's own queue. No state."""
-from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, dmul, dsub, dw
+from core.d64_words import D64, dadd, ddiv, dmul, dsub, dw
 from core.device_lent import answer_land, answer_words, lent_words
 from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
@@ -37,7 +37,7 @@ comptime _MAX_BLOCKS = 65535
 comptime _WORK = 16
 
 
-struct Conversion(Copyable, ImplicitlyCopyable, Movable, TrivialRegisterPassable):
+struct Conversion(TrivialRegisterPassable):
     """The numbers of one call: two scales, or the speed of light in `a0`."""
     var a0: D64
     var b0: D64
@@ -94,8 +94,9 @@ def converted[KIND: Int](x: D64, by: Conversion) -> D64:
         return ddiv(by.a0, x)
 
 
-def k_convert[KIND: Int](x: TailsP, y: TailsP, by: Conversion, n: Int64):
+def k_convert[KIND: Int](x: TailsP, y: TailsP, a0: D64, b0: D64, c0: D64, d0: D64, a1: D64, b1: D64, c1: D64, d1: D64, n: Int64):
     """An element a thread, grid-stride."""
+    var by = Conversion(SIMD[DType.uint64, 4](a0, b0, c0, d0), SIMD[DType.uint64, 4](a1, b1, c1, d1))
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while i < Int(n):
@@ -115,7 +116,7 @@ def convert_values[DEVICE: Bool, KIND: Int](x: Int, x_there: Bool, y: Int, y_the
         var from_ = points.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
         var to = answer.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[k_convert[KIND]](
-            from_, to, by, Int64(n), grid_dim=max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB)), block_dim=_TPB,
+            from_, to, by.a0, by.b0, by.c0, by.d0, by.a1, by.b1, by.c1, by.d1, Int64(n), grid_dim=max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB)), block_dim=_TPB,
         )
         answer_land(ctx, answer, y, n, y_there, MEMBER_F64)
         ctx.synchronize()
