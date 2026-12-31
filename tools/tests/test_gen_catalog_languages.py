@@ -18,8 +18,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import gen_catalog_languages as gcl  # noqa: E402
+import manifest_facts  # noqa: E402
 from adapter_templates import views  # noqa: E402
 
 NAMES = [row[0] for row in gcl.LANGUAGES]
@@ -65,7 +67,8 @@ CODE_OF = {
 
 @pytest.fixture(scope="module")
 def manifest():
-    held = gcl.read_manifest()
+    # (the facts from the tests' one source of them: a checkout's manifest may be from before the youngest, until it is regenerated)
+    held = manifest_facts.with_facts(gcl.read_manifest())
     held["estimators"] = [e for e in held["estimators"] if e["name"] == "KMeans"]
     held["functions"] = [f for f in held["functions"] if f["path"] in (R2, SOLVE)]
     assert len(held["estimators"]) == 1 and len(held["functions"]) == 2
@@ -152,6 +155,13 @@ def test_a_language_without_a_renderer_is_refused():
     with pytest.raises(gcl.CatalogError) as why:
         gcl.language_views(None, gcl.LANGUAGES + (planted,), workers=1)
     assert "cobol" in str(why.value) and "describe_view" in str(why.value)
+
+
+def test_a_manifest_from_before_a_fact_is_refused_in_words(manifest):
+    old = {key: value for key, value in manifest.items() if key != "error_identifiers"}
+    with pytest.raises(gcl.CatalogError) as why:
+        gcl.language_views(old, workers=1)
+    assert "error_identifiers" in str(why.value) and "gen_member_schema.py" in str(why.value)
 
 
 def test_a_wrong_view_and_wrong_words_are_refused(made):
