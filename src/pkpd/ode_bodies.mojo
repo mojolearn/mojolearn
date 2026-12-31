@@ -1077,6 +1077,10 @@ def bdf_step_of[S: ImplicitSystem](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr,
             h_abs = pk_m(h_abs, factor)
             _change_d(o, ws, order, factor)
             o.n_equal = 0
+            comptime if S.MIXED:
+                # SciPy keeps the inverse made at the longer step; an algebraic equation's correction would then be short by the
+                # steps' ratio, and Newton's iteration as slow
+                o.lu_ok = False
             continue
         # accepted
         o.n_equal += 1
