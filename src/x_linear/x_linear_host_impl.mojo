@@ -45,7 +45,7 @@ from x_linear.dispatch import ALGO_BAYES, ALGO_ARD
 from x_linear.bayes import BAYES_EIGH_REFUSAL, bayes_posterior_cell, ard_posterior_cell, ard_kept_count, ard_std_row, bayes_factor_std_row
 from x_linear.bayes_words import bayes_out_words, ard_out_words, BAYES_FP_WORDS, ARD_FP_WORDS
 from x_linear.glm_ydom import XLIN_GLM_DEV_YDOM, GLM_YDOM_REFUSED, glm_ydom_host
-from x_linear.logcv import logcv_fold_ids, lcv_caller_folds
+from x_linear.logcv import LCV_IP_WORDS, logcv_fold_ids, lcv_caller_folds
 from x_linear.isotonic_host import isotonic_fit_host
 from x_linear.team import team_work, solo
 
@@ -147,8 +147,9 @@ def x_linear_fit_host(
     if a == ALGO_LOGCV:
         # ip[7], keep coefs_paths_ (x_linear/logcv_host.mojo, lane w520-s1a): a shorter request keeps none; n_ip (the
         # caller's count, which `lcv_caller_folds` reads) is unchanged; ip[8], no final fit (lane w706, refit=False);
-        # ip[9], keep the iteration counts (lane w708); ip[10], the elastic-net ratios (lane w999); once per fit
-        while len(ipl) < 11:  # small-loop(at most five words)
+        # ip[9], keep the iteration counts (lane w708); ip[10], the elastic-net ratios (lane w999); ip[11], the solver
+        # (lane w1289); once per fit
+        while len(ipl) < LCV_IP_WORDS:  # small-loop(at most six words)
             ipl.append(Int32(0))
     if a == ALGO_ENETCV and len(ipl) != ECV_IP_WORDS:
         # ip[8] ECV_IP_PATH and ip[9] ECV_IP_COEF_INIT (x_linear/cd.mojo, lane w550-a3: enet_path / lasso_path), which
