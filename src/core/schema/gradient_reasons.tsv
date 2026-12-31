@@ -551,6 +551,9 @@ signal.unit_impulse	undefined	it takes a size and a place
 sparse.eye	undefined	it takes a size
 sparse.eye_array	undefined	it takes a size
 sparse.identity	undefined	it takes a size
+odr.Data	owed	the weights and points it packs, in x, y, we and wd, which it holds as whole-number words that no gradient passes; odr.odr has the rule
+odr.ODR	owed	the fit's beta and delta in the points and weights its data packs as whole-number words; odr.odr has the rule
+odr.RealData	owed	the weights it makes, in sx, sy, covx and covy, which it packs as whole-number words that no gradient passes
 stats.sampling.DiscreteGuideTable	decision	its ppf answers which whole number holds u, constant between the shares' ends, and its rvs draws
 stats.sampling.RatioUniforms	draw	draws by rejection, the first candidate accepted: stats.sampling.numerical_inverse_ppf at uniform numbers has a gradient
 stats.sampling.SimpleRatioUniforms	draw	draws by rejection, the first candidate accepted: stats.sampling.numerical_inverse_ppf at uniform numbers has a gradient
