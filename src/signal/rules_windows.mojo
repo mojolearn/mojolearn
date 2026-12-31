@@ -206,7 +206,8 @@ def _taylor(call: RuleCall, mut s: RuleStatement, n: Int, m: Int, i: Int) raises
             product += String("*(1-Q/(a+") + String(half * half) + "))"
             if j != k:
                 low *= 1.0 - Float64(k * k) / Float64(j * j)
-        parts.append(s.formula(text + String(2.0 / low) + product, [String("a")], [a2]))
+        # (2 F_k, F_k = the product over twice the one of 1 - k^2 / j^2)
+        parts.append(s.formula(text + String(1.0 / low) + product, [String("a")], [a2]))
     var terms = s.p.join(parts, 0)
     var turns = s.formula(String("cos(6.283185307179586*k*(i-0.5*(m-1))/m)"), [String("k"), String("i"), String("m")],
                           [s.p.reshape(_counting(s.p, nbar), [1, nbar]), s.p.reshape(i, [n, 1]), s.constant(Float64(m))])
