@@ -1,0 +1,10 @@
+diff --git a/autograd/function_rule_apart.mojo b/autograd/function_rule_apart.mojo
+--- a/autograd/function_rule_apart.mojo
++++ b/autograd/function_rule_apart.mojo
+@@ -95,5 +95,5 @@
+     if word == "minkowski":
+         names.append(String("p"))
+         values.append(SchemaValue(SCHEMA_VALUE_FLOAT, p, String("")))
+-    return s.call_with(String("spatial.distance.cdist"), [String("XA"), String("XB")], [a, b], names, values,
++    return s.call_with(String("spatial.distance.cdist"), [String("XA"), String("XB")], [a, s.hold(b)], names, values,  # SABOTAGE w1332-table-side-still
+                        [s.p.dim(a, 0), s.p.dim(b, 0)])

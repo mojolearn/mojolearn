@@ -20,12 +20,15 @@ is the whole space. HOST READS: a step's two numbers of the tridiagonal, whose l
 LIFETIMES. A list a queued copy reads is named after the wait that follows it. No state: a second binary compiling this
 file holds nothing."""
 from checks.numerics import identical_mul64
-from core.d64_words import dsqrt64, dv, dw
+from core.d64_words import dmul, dsqrt64, dv, dw
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from core.neural_context import process_ctx
+from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_lu_order import PERMC_AUTO
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules
-from decomposition.sparse_matrix64 import SpCsr, SpD64, sp_fetched, sp_sent, sp_tasks, sp_turned
+from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_sent, sp_tasks
+from decomposition.sparse_series import turned_there
 from decomposition.sparse_square_run import SquareSolver
 from decomposition.sparse_work_cells import (
     FD_MOST, LN_MOST, LZ_LESS, LZ_LIFT, LZ_LOWER, LZ_MUL, LZ_PART, LZ_PUT, LZ_START, OE_COLUMN, WK_RUN, WkArgs,
@@ -33,6 +36,8 @@ from decomposition.sparse_work_cells import (
 from decomposition.sparse_work_run import WkFold, WkWords
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from x_decomp.cells import I32Ptr
 
 #: vectors of a basis
 comptime LZ_BASIS = 32
@@ -233,33 +238,82 @@ def _top[DEVICE: Bool](mut m: _Operator[DEVICE], n: Int) raises -> Float64:
     raise Error("RuntimeError: mojolearn.sparse.linalg.norm: the singular value did not settle: its neighbours are too close")
 
 
+def spk_augmented_kernel(pa: I32Ptr, va: StPtr, pt: I32Ptr, vt: StPtr, dst: StPtr, rows: Int64, cols: Int64, alpha: UInt64,
+                         scale: UInt64):
+    """The values of row r of `_augmented`'s matrix, each at the place its structure gives it: A's row after alpha, then those of
+    A^T. pa and pt: the two matrices' offsets."""
+    var r = _gid()
+    var m = Int(rows)
+    if r < m:
+        var first = Int(pa.unsafe_load(r))
+        dst.unsafe_store(first + r, alpha)
+        for e in range(first, Int(pa.unsafe_load(r + 1))):  # the row's entries
+            dst.unsafe_store(e + r + 1, dmul(scale, va.unsafe_load(e)))
+    elif r < m + Int(cols):
+        var first = Int(pa.unsafe_load(m)) + m
+        for e in range(Int(pt.unsafe_load(r - m)), Int(pt.unsafe_load(r - m + 1))):  # the row's entries
+            dst.unsafe_store(first + e, dmul(scale, vt.unsafe_load(e)))
+
+
+def _augmented_there[DEVICE: Bool](mut whole: SpCsr, a: WkWords[DEVICE], back: WkWords[DEVICE], m: Int, n: Int, scale: Float64,
+                                   alpha: Float64) raises:
+    """The values of `whole`, `_augmented`'s structure, made on the device of A's and A^T's there. The matrix is its own transpose,
+    entry for entry."""
+    comptime if DEVICE:
+        var entries = whole.nnz()
+        var values = StWords[DType.uint64, DEVICE](entries, 0, False)
+        process_ctx[TD_CTX_SLOT]().enqueue_function[spk_augmented_kernel](
+            a.ptr.at(), a.val.at(), back.ptr.at(), back.val.at(), values.at(), Int64(m), Int64(n), dw(alpha), dw(scale),
+            grid_dim=_grid(m + n), block_dim=GE_TPB)
+        whole.there.append(values.held[0])
+        whole.sources = List[Int32](length=entries, fill=Int32(0))
+        var tasks = sp_tasks(entries, entries)
+        var chunk = host_predict_chunk(entries, tasks)
+
+        def part(t: Int) {mut whole, imm entries, imm chunk}:
+            for e in range(t * chunk, min((t + 1) * chunk, entries)):  # parallel: this task's entries, each its own place
+                whole.sources[e] = Int32(e)
+
+        host_parallelize(part, tasks)
+        st_wait[DEVICE]()
+
+
 def _augmented(a: SpCsr, turned: SpCsr, scale: Float64, alpha: Float64) raises -> SpCsr:
-    """[[alpha I, c A], [c A^T, 0]], c = `scale` a power of two."""
+    """[[alpha I, c A], [c A^T, 0]], c = `scale` a power of two; of a matrix whose values lie on the device the structure alone
+    (`_augmented_there` makes the values)."""
     var m = a.rows
     var n = a.cols
     var entries = a.nnz()
     if 2 * entries + m > 2147483647:
         raise Error("MemoryError: mojolearn.sparse.linalg.norm: ord=-2 factors a matrix of twice x's entries and its rows, "
             + "more than 2^31 - 1 here")
-    var made = SpCsr(m + n, m + n, 2 * entries + m)
+    var valued = len(a.there) == 0
+    var made = SpCsr(m + n, m + n, 2 * entries + m if valued else 0)
+    if not valued:
+        var idx = SpI32(2 * entries + m, 0, False)
+        swap(made.idx, idx)
     var tasks = sp_tasks(m + n, 2 * entries + m)
     var chunk = host_predict_chunk(m + n, tasks)
 
-    def part(t: Int) {mut made, imm a, imm turned, imm scale, imm alpha, imm entries, imm m, imm n, imm chunk}:
+    def part(t: Int) {mut made, imm a, imm turned, imm scale, imm alpha, imm entries, imm m, imm n, imm chunk, imm valued}:
         for r in range(t * chunk, min((t + 1) * chunk, m + n)):  # parallel: this task's rows, each at its own place
             if r < m:
                 var at = Int(a.ptr.host[r]) + r
                 made.idx.host[at] = Int32(r)
-                made.val.host[at] = dw(alpha)
                 for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
                     made.idx.host[e + r + 1] = Int32(m) + a.idx.host[e]
-                    made.val.host[e + r + 1] = dw(identical_mul64(scale, dv(a.val.host[e])))
+                if valued:
+                    made.val.host[at] = dw(alpha)
+                    for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
+                        made.val.host[e + r + 1] = dw(identical_mul64(scale, dv(a.val.host[e])))
                 made.ptr.host[r + 1] = a.ptr.host[r + 1] + Int32(r + 1)
             else:
                 var first = entries + m
                 for e in range(Int(turned.ptr.host[r - m]), Int(turned.ptr.host[r - m + 1])):
                     made.idx.host[first + e] = turned.idx.host[e]
-                    made.val.host[first + e] = dw(identical_mul64(scale, dv(turned.val.host[e])))
+                if valued:
+                    for e in range(Int(turned.ptr.host[r - m]), Int(turned.ptr.host[r - m + 1])):
+                        made.val.host[first + e] = dw(identical_mul64(scale, dv(turned.val.host[e])))
                 made.ptr.host[r + 1] = Int32(first) + turned.ptr.host[r - m + 1]
 
     host_parallelize(part, tasks)
@@ -267,11 +321,12 @@ def _augmented(a: SpCsr, turned: SpCsr, scale: Float64, alpha: Float64) raises -
 
 
 def singular_value[DEVICE: Bool](var a: SpCsr, largest: Bool, mut ran: Int) raises -> Float64:
-    """The largest singular value of A, or the smallest of its min(rows, columns); at least 1 x 1. Waits."""
+    """The largest singular value of A, or the smallest of its min(rows, columns); at least 1 x 1. A's values may lie on the device
+    (`SpCsr.there`): none of them is read on the host. Waits."""
     ran = LU_RAN_DEVICE if DEVICE else LU_RAN_HOST
     if a.nnz() == 0:
         return 0.0
-    var turned = sp_turned(a)
+    var turned = turned_there[DEVICE](a)
     if a.rows < a.cols:
         swap(a, turned)
     var n = a.cols
@@ -304,6 +359,8 @@ def singular_value[DEVICE: Bool](var a: SpCsr, largest: Bool, mut ran: Int) rais
     var rules = LuRules(PERMC_AUTO)
     for _ in range(6):  # driver-loop: over the shifts
         var whole = _augmented(a, turned, scale, alpha)
+        if len(a.there) > 0:
+            _augmented_there[DEVICE](whole, m.a, m.back, a.rows, n, scale, alpha)
         var solver = SquareSolver[DEVICE](whole, whole, rules)
         if solver.singular:
             return 0.0

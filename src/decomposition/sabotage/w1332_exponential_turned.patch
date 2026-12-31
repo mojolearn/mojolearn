@@ -1,0 +1,10 @@
+diff --git a/decomposition/sparse_algebra_run.mojo b/decomposition/sparse_algebra_run.mojo
+--- a/decomposition/sparse_algebra_run.mojo
++++ b/decomposition/sparse_algebra_run.mojo
+@@ -506,5 +506,5 @@
+     var words = WkWords[DEVICE](a)
+     var upper = words_upper(words.ptr.at(), words.idx.at(), words.val.at(), a.rows)
+     words.ptr.keep()  # read by the launch the wait ended
+-    var made = sp_expm_turned[DEVICE](turned_there[DEVICE](a), upper, ran)
++    var made = sp_expm_turned[DEVICE](a, upper and False, ran)  # SABOTAGE w1332-exponential-turned: the matrix for its transpose
+     return SpMat[DEVICE](turned_there[DEVICE](made.structure()))

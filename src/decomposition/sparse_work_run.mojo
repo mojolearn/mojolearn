@@ -36,7 +36,7 @@ from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.operator_times import OperatorTimes
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST
-from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_sent, sp_tasks
+from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_sent, sp_tasks, sp_values
 from decomposition.sparse_work_cells import (
     FD_LEAST, FD_MOST, FD_SUM, LN_ABOVE, LN_BELOW, LN_COUNT, LN_DIAGONAL, LN_LEAST, LN_MOST, LN_POWER_ROOT, LN_POWERS,
     LN_ROOT, LN_SHIFTED, LN_SQUARES, LN_SUM,
@@ -79,11 +79,11 @@ struct WkWords[DEVICE: Bool](Movable):
     var acting: List[OperatorTimes[Self.DEVICE]]
 
     def __init__(out self, a: SpCsr) raises:
-        """`a` uploaded; the caller names it after the next wait."""
+        """`a` uploaded, or its structure alone where its values are on the device; the caller names it after the next wait."""
         self.acting = List[OperatorTimes[Self.DEVICE]]()
         self.ptr = sp_sent[DType.int32, Self.DEVICE](a.ptr.host, a.rows + 1)
         self.idx = sp_sent[DType.int32, Self.DEVICE](a.idx.host, a.nnz())
-        self.val = sp_sent[DType.uint64, Self.DEVICE](a.val.host, a.nnz())
+        self.val = sp_values[Self.DEVICE](a)
         self.no_place = StWords[DType.int32, Self.DEVICE](1)
         self.no_word = StWords[DType.uint64, Self.DEVICE](1)
         self.ran = LU_RAN_DEVICE if Self.DEVICE else LU_RAN_HOST

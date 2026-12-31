@@ -34,8 +34,10 @@ from decomposition.sparse_lu_order import PERMC_AUTO
 from decomposition.sparse_lu_plan import LU_SINGULAR
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules
 from decomposition.sparse_matrix64 import (
-    SpCsr, SpD64, SpI32, sp_fetched, sp_identity, sp_send, sp_sent, sp_tasks, sp_turned,
+    SpCsr, SpD64, SpI32, sp_fetched, sp_identity, sp_send, sp_sent, sp_tasks, sp_turned, sp_values,
 )
+from decomposition.sparse_series import turned_there
+from decomposition.sparse_sides import words_upper
 from decomposition.sparse_square_run import SquareSolver
 from decomposition.sparse_work_cells import FD_MOST, SM_SIZES, WkArgs
 from decomposition.sparse_work_run import WkFold, WkWords, onenorm_estimate
@@ -100,7 +102,7 @@ struct SpMat[DEVICE: Bool](Movable):
         self.entries = a.nnz()
         self.ptr = sp_sent[DType.int32, Self.DEVICE](a.ptr.host, a.rows + 1)
         self.idx = sp_sent[DType.int32, Self.DEVICE](a.idx.host, self.entries)
-        self.val = sp_sent[DType.uint64, Self.DEVICE](a.val.host, self.entries)
+        self.val = sp_values[Self.DEVICE](a)
         st_wait[Self.DEVICE]()
 
     def __init__(out self, rows: Int, cols: Int, offsets: SpI32, entries: Int) raises:
@@ -135,6 +137,24 @@ struct SpMat[DEVICE: Bool](Movable):
             sp_fetched(self.val, made.val.host, self.entries)
         st_wait[Self.DEVICE]()
         return made^
+
+    def structure(mut self) raises -> SpCsr:
+        """`on_host` for a reader of the structure alone: on a GPU the values stay there (`SpCsr.there`), in this matrix' own words,
+        which nothing may write from here on. Waits."""
+        comptime if Self.DEVICE:
+            var made = SpCsr(self.rows, self.cols, 0)
+            sp_fetched(self.ptr, made.ptr.host, self.rows + 1)
+            if self.entries > 0:
+                var idx = SpI32(self.entries, 0, False)
+                sp_fetched(self.idx, idx.host, self.entries)
+                st_wait[Self.DEVICE]()
+                swap(made.idx, idx)
+                made.there.append(self.val.held[0])
+            else:
+                st_wait[Self.DEVICE]()
+            return made^
+        else:
+            return self.on_host()
 
 
 def _placed(counts: SpI32, first: Int, rows: Int, mut offsets: SpI32) raises:
@@ -303,7 +323,7 @@ struct _Powers[DEVICE: Bool](Movable):
     var line: StWords[DType.uint64, Self.DEVICE]
     var tight: List[Float64]            # d_4 .. d_10 from the powers themselves (below 0: not made)
     var loose: List[Float64]            # the same estimated
-    var second: SpCsr                   # A^2 and T^2 on the host, for the estimates
+    var second: SpCsr                   # A^2 and T^2 for the estimates (on a GPU their structure, the values there)
     var second_turned: SpCsr
 
     def __init__(out self, turned: SpCsr) raises:
@@ -362,8 +382,8 @@ struct _Powers[DEVICE: Bool](Movable):
         if self.loose[k - 2] < 0.0:
             if self.second.rows != self.n:
                 self.need(1)
-                self.second_turned = self.even[0].on_host()
-                self.second = sp_turned(self.second_turned)
+                self.second_turned = self.even[0].structure()
+                self.second = turned_there[Self.DEVICE](self.second_turned)
             var found = onenorm_estimate[Self.DEVICE](self.second, self.second_turned, 2, 5, k)
             self.loose[k - 2] = identical_pow64(found.estimate, 1.0 / Float64(2 * k))
         return self.loose[k - 2]
@@ -440,11 +460,14 @@ def _approximant[DEVICE: Bool](u: SpMat[DEVICE], v: SpMat[DEVICE]) raises -> SpM
     """X^T of (V - U) X = V + U, U^T and V^T given."""
     var p = sp_plus[DEVICE](1.0, u, 1.0, v)
     var q = sp_plus[DEVICE](-1.0, u, 1.0, v)
-    var q_turned = q.on_host()
-    var lu = SquareSolver[DEVICE](sp_turned(q_turned), q_turned, LuRules(PERMC_AUTO))
+    var q_turned = q.structure()
+    var whole = turned_there[DEVICE](q_turned)
+    comptime if DEVICE:
+        q_turned = sp_turned(whole)  # (the same structure, with the places of `whole`'s values that the factorization reads)
+    var lu = SquareSolver[DEVICE](whole, q_turned, LuRules(PERMC_AUTO))
     if lu.singular:
         raise Error(LU_SINGULAR)
-    return SpMat[DEVICE](lu.solve_turned(p.on_host()))
+    return SpMat[DEVICE](lu.solve_turned(p.structure()))
 
 
 def _corners[DEVICE: Bool](mut x: SpMat[DEVICE], band: StWords[DType.uint64, DEVICE], scale: Float64) raises:
@@ -473,10 +496,24 @@ def _upper(a: SpCsr) -> Bool:
 
 def sp_expm[DEVICE: Bool](a: SpCsr, mut ran: Int) raises -> SpCsr:
     """exp(A) of the square A of order at least 1, without its zeros (module note)."""
+    var made = sp_expm_turned[DEVICE](sp_turned(a), _upper(a), ran)
+    return sp_turned(made.on_host())
+
+
+def sp_expm_there[DEVICE: Bool](a: SpCsr, mut ran: Int) raises -> SpMat[DEVICE]:
+    """`sp_expm` of a matrix whose values lie on the device (`SpCsr.there`), where the answer's stay: the host orders the entries of
+    the answer's transpose by their places alone."""
+    var words = WkWords[DEVICE](a)
+    var upper = words_upper(words.ptr.at(), words.idx.at(), words.val.at(), a.rows)
+    words.ptr.keep()  # read by the launch the wait ended
+    var made = sp_expm_turned[DEVICE](turned_there[DEVICE](a), upper, ran)
+    return SpMat[DEVICE](turned_there[DEVICE](made.structure()))
+
+
+def sp_expm_turned[DEVICE: Bool](turned: SpCsr, upper: Bool, mut ran: Int) raises -> SpMat[DEVICE]:
+    """The transpose of exp(A), on the run's column, A given as its transpose; `upper`: A has no nonzero below its diagonal."""
     ran = LU_RAN_DEVICE if DEVICE else LU_RAN_HOST
-    var turned = sp_turned(a)
-    var upper = _upper(a)
-    var n = a.rows
+    var n = turned.rows
     var t = _Powers[DEVICE](turned)
     var none = StWords[DType.int32, DEVICE](1)
     var word = StWords[DType.uint64, DEVICE](1)
@@ -491,7 +528,7 @@ def sp_expm[DEVICE: Bool](a: SpCsr, mut ran: Int) raises -> SpCsr:
     if n == 1:
         var one = SpMat[DEVICE](sp_identity(1))
         _corners[DEVICE](one, band, 1.0)
-        return one.on_host()
+        return one^
     # degrees 3 to 9, unscaled: the coefficients of the even part b_0, b_2, .. and of the odd one b_1, b_3, ..
     var even = List[Float64]()
     var odd = List[Float64]()
@@ -514,8 +551,7 @@ def sp_expm[DEVICE: Bool](a: SpCsr, mut ran: Int) raises -> SpCsr:
         var inner = t.polynomial(odd)
         var u = sp_product[DEVICE](t.base, inner)
         var v = t.polynomial(even)
-        var x = _approximant[DEVICE](u, v)
-        return sp_turned(x.on_host())
+        return _approximant[DEVICE](u, v)
     # degree 13 of 2^-s A: the least s with 2^-s eta_5 at most theta_13, and what the backward error asks beside
     var eta_5 = min(eta_3, max(t.d_loose(4), t.d_loose(5)))
     if not (eta_5 < inf[DType.float64]()):
@@ -555,4 +591,4 @@ def sp_expm[DEVICE: Bool](a: SpCsr, mut ran: Int) raises -> SpCsr:
         swap(x, square)
         if upper:
             _corners[DEVICE](x, band, _halved(1.0, s - 1 - back))
-    return sp_turned(x.on_host())
+    return x^

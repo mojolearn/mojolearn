@@ -49,7 +49,7 @@ from checks.numerics_int15 import (
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from gemm.host.gemm_lowbit_oracle import row_absmax
-from gemm.int8_seams import row_exponent_or_nan, row_value
+from gemm.int8_seams import row_exponent_or_nan
 
 #: THE LARGEST `k` THE PROFILE ACCEPTS, clause W-4. The bounds, each
 #: derived in the contract (section W, THE BOUNDS):
@@ -105,7 +105,7 @@ def quantize_rows_int15(x: List[Float32], rows: Int, cols: Int) -> Int15Rows:
     row's absmax, then every value scaled, rounded to nearest even and
     clamped. The absmax is `int8i32.v1`'s (`row_absmax`): a maximum, exact
     and order-free, which a NaN wins; the row then has the exponent
-    INTEGER_ROW_NAN and the codes 0 (gemm/int8_seams.mojo). A row depends
+    INTEGER_ROW_NAN and the codes 0 (checks/integer_codes.mojo). A row depends
     on no other row: the rows run across the host's cores."""
     var q = List[Int16](unsafe_uninit_length=max(rows * cols, 0))
     var e = List[Int32](unsafe_uninit_length=max(rows, 0))
@@ -148,7 +148,7 @@ def dequantize_rows_int15(qr: Int15Rows) -> List[Float32]:
     var out = List[Float32]()
     for r in range(qr.rows):
         for c in range(qr.cols):
-            var v = row_value(dequant_int15_code(qr.q[r * qr.cols + c], Int(qr.e[r])), Int(qr.e[r]))
+            var v = dequant_int15_code(qr.q[r * qr.cols + c], Int(qr.e[r]))
             out.append(v)
     return out^
 

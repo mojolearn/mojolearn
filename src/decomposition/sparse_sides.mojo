@@ -247,17 +247,37 @@ def words_triangle_kernel(ptr: I32Ptr, idx: I32Ptr, val: StPtr, order: Int64, lo
         found.unsafe_store(0, Int32(1))
 
 
-def words_triangle(ptr: I32Ptr, idx: I32Ptr, val: StPtr, n: Int, lower: Bool, unit: Bool, other: String) raises:
-    """(audit w1303) `dense_triangle` of a CSR matrix of n rows whose words are a run's on the device. Waits."""
-    var ctx = process_ctx[TD_CTX_SLOT]()
-    var found = ctx.enqueue_create_buffer[DType.int32](2)
-    var first = ctx.enqueue_create_buffer[DType.int32](n)
+def _words_found(ctx: DeviceContext, ptr: I32Ptr, idx: I32Ptr, val: StPtr, n: Int, lower: Bool, unit: Bool,
+                 mut found: DeviceBuffer[DType.int32], mut first: DeviceBuffer[DType.int32]) raises:
     ctx.enqueue_memset(found, Int32(2147483647))
     ctx.enqueue_memset(first, Int32(0))
     ctx.enqueue_function[words_triangle_kernel](
         ptr, idx, val, Int64(n), Int64(1 if lower else 0), Int64(1 if unit else 0), found.unsafe_ptr(), first.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=GE_TPB)
+
+
+def words_triangle(ptr: I32Ptr, idx: I32Ptr, val: StPtr, n: Int, lower: Bool, unit: Bool, other: String) raises:
+    """(audit w1303) `dense_triangle` of a CSR matrix of n rows whose words are a run's on the device. Waits."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var found = ctx.enqueue_create_buffer[DType.int32](2)
+    var first = ctx.enqueue_create_buffer[DType.int32](n)
+    _words_found(ctx, ptr, idx, val, n, lower, unit, found, first)
     _triangle_refused(ctx, found^, first^, other)
+
+
+def words_upper(ptr: I32Ptr, idx: I32Ptr, val: StPtr, n: Int) raises -> Bool:
+    """Whether a CSR matrix of n rows whose words are a run's on the device has no nonzero below its diagonal (a stored zero is
+    none). Waits; the host reads two words."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var found = ctx.enqueue_create_buffer[DType.int32](2)
+    var first = ctx.enqueue_create_buffer[DType.int32](n)
+    _words_found(ctx, ptr, idx, val, n, False, True, found, first)
+    var home = List[Int32](length=2, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=found)
+    ctx.synchronize()
+    _ = found^  # written by the launch and read by the copy the wait ended
+    _ = first^
+    return home[1] == Int32(2147483647)
 
 
 def _triangle_refused(ctx: DeviceContext, var found: DeviceBuffer[DType.int32], var first: DeviceBuffer[DType.int32],

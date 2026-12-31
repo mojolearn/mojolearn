@@ -36,7 +36,7 @@ from decomposition.sparse_lu_cells import LuArgs, SV_PLACE, SV_ZERO
 from decomposition.sparse_lu_plan import ColumnTree
 from decomposition.sparse_lu_run import LU_SIDE_WORDS, LuRules, SparseLu, lu_launch
 from decomposition.sparse_matrix64 import (
-    SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
+    SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_values, sp_words,
 )
 from decomposition.sparse_sides import sides_in, sides_out
 from decomposition.sparse_work_run import WkWords, permuted, tri_solve, tri_solve_there
@@ -90,6 +90,26 @@ def factor_solve_there[DEVICE: Bool](
         var x = permuted[False, DEVICE](low, perm_c, z, width)
         swap(y, x)
     return ran if ran == last else 0
+
+
+struct _SideWords[DEVICE: Bool](Movable):
+    """A sparse B^T as a run's words: its structure uploaded, and its values, uploaded or (`SpCsr.there`) the buffer that holds
+    them. The caller names it, and the matrix, after the last wait."""
+    var ptr: StWords[DType.int32, Self.DEVICE]
+    var idx: StWords[DType.int32, Self.DEVICE]
+    var val: StWords[DType.uint64, Self.DEVICE]
+    var share: Int  # about how many entries a right side has
+
+    def __init__(out self, sides: SpCsr) raises:
+        var entries = sides.nnz()
+        self.ptr = sp_sent[DType.int32, Self.DEVICE](sides.ptr.host, sides.rows + 1)
+        self.idx = sp_sent[DType.int32, Self.DEVICE](sides.idx.host, entries)
+        self.val = sp_values[Self.DEVICE](sides)
+        self.share = entries // sides.rows + 1
+
+    def keep(self):
+        """Named after the wait."""
+        pass
 
 
 struct SquareSolver[DEVICE: Bool](Movable):
@@ -217,32 +237,52 @@ struct SquareSolver[DEVICE: Bool](Movable):
                 self.solve(width)
                 sides_out(self.y_at(), dst, single, self.n, width, k, first)  # (waits)
 
+    def _place(self, sides: _SideWords[Self.DEVICE], first: Int, width: Int) raises:
+        """Rows `first` .. `first` + `width` - 1 of a sparse B^T scattered into the right sides, enqueued."""
+        var a = LuArgs(0, 0, 0, 0, 0, self.n, width, first)
+        var y = self.y_at()
+        var t = self.fronts.t.at()  # (the two launches read no table, front or solution)
+        var v = self.fronts.v.at()
+        var s = self.fronts.s.at()
+        var idx = sides.idx.at()
+        var ptr = sides.ptr.at()
+        var val = sides.val.at()
+        _ = lu_launch[SV_ZERO, Self.DEVICE](self.n * width, 1, a, t, idx, ptr, v, val, y, s)
+        _ = lu_launch[SV_PLACE, Self.DEVICE](width, sides.share, a, t, idx, ptr, v, val, y, s)
+
+    def solve_placed(mut self, sides: SpCsr, dst: Int, single: Bool) raises:
+        """`solve_there` of a sparse B whose values lie on the device, given as its transpose `sides`: the dense solutions at the
+        answer's own device words `dst`. A GPU run's."""
+        comptime if Self.DEVICE:
+            var k = sides.rows
+            var most = self.sides(k)
+            self.open_sides(most)
+            var words = _SideWords[Self.DEVICE](sides)
+            for first in range(0, k, most):  # driver-loop: over the blocks of right sides
+                var width = min(most, k - first)
+                self._place(words, first, width)
+                self.solve(width)
+                sides_out(self.y_at(), dst, single, self.n, width, k, first)  # (waits)
+            words.keep()  # read by launches the waits ended, as the host's lists are by its uploads
+            _ = sides.nnz()
+
     def solve_turned(mut self, sides: SpCsr) raises -> SpCsr:
-        """X^T of A X = B, B n x k given as its transpose `sides` (k rows): the nonzeros of X."""
+        """X^T of A X = B, B n x k given as its transpose `sides` (k rows; its values on the host or, `sides.there`, on the
+        device): the nonzeros of X."""
         var n = self.n
         var k = sides.rows
         var most = self.sides(k)
         self.open_sides(most)
-        var ptr = sp_sent[DType.int32, Self.DEVICE](sides.ptr.host, k + 1)
-        var idx = sp_sent[DType.int32, Self.DEVICE](sides.idx.host, sides.nnz())
-        var val = sp_sent[DType.uint64, Self.DEVICE](sides.val.host, sides.nnz())
+        var given = _SideWords[Self.DEVICE](sides)
         var parts = List[SpCsr]()
         for first in range(0, k, most):  # driver-loop: over the blocks of right sides
             var width = min(most, k - first)
-            var a = LuArgs(0, 0, 0, 0, 0, n, width, first)
-            var y = self.y_at()
-            var t = self.fronts.t.at()  # (the two launches read no table, front or solution)
-            var v = self.fronts.v.at()
-            var s = self.fronts.s.at()
-            _ = lu_launch[SV_ZERO, Self.DEVICE](n * width, 1, a, t, idx.at(), ptr.at(), v, val.at(), y, s)
-            _ = lu_launch[SV_PLACE, Self.DEVICE](width, sides.nnz() // k + 1, a, t, idx.at(), ptr.at(), v, val.at(), y, s)
+            self._place(given, first, width)
             self.solve(width)
             var words = SpD64(n * width, 0, False)
             self._fetched(words, n * width)
             parts.append(_nonzero_columns(words, n, width))
-        ptr.keep()  # read by launches the waits ended
-        idx.keep()
-        val.keep()
+        given.keep()  # read by launches the waits ended
         sides.val.keep()
         return _joined(parts, n)
 

@@ -60,7 +60,7 @@ diff --git a/gemm/host/gemm_int15_oracle.mojo b/gemm/host/gemm_int15_oracle.mojo
 +    from gemm.contract import gemm_oracle_sabotage_value_flip  # SABOTAGE lowbit-convert-flip
      for r in range(qr.rows):
          for c in range(qr.cols):
-             var v = row_value(dequant_int15_code(qr.q[r * qr.cols + c], Int(qr.e[r])), Int(qr.e[r]))
+             var v = dequant_int15_code(qr.q[r * qr.cols + c], Int(qr.e[r]))
 +            v = gemm_oracle_sabotage_value_flip(v)  # SABOTAGE lowbit-convert-flip
              out.append(v)
      return out^

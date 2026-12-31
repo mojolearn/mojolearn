@@ -3083,10 +3083,11 @@ checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_fp4_other_code
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_int_exponent_next.patch
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_int_exponents_not_added.patch
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_int_sum_drops_last.patch
-# (audit w970a) test_the_ends_of_the_integer_formats: a NaN of an integer tensor read as 0 gives 1 for NaN; the int15
-# profile's seam past the ends gives 0 for 2.5 * 2^-120 and a NaN for a zero cell
+# (audit w970a) test_the_ends_of_the_integer_formats: a NaN of an integer tensor read as 0 gives 1 for NaN; the one multiply
+# past the ends of 2^e gives 0 for 2.5 * 2^-120 and a NaN for a zero cell; (lane w1332) the clamp for the codes of a row at 2^-120
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970a_int_nan_is_zero.patch
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970a_int15_ends_cut.patch
+checks/native_tests/operand_formats_check.mojo	checks/sabotage/w1332_tiny_row_clamped.patch
 # (lane w1319) test_rows_of_int4: the codes, the exponents and the products of rows of 4-bit integers
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w1319_int4_unsigned.patch
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w1319_int4_exponent_next.patch

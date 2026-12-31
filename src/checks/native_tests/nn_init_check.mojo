@@ -51,7 +51,8 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.admission_array import ADMIT_STRIDED_READ_ONLY
 from core.default_stream import default_stream_get, default_stream_put, default_stream_take
 from core.host_parallel import host_parallelize
-from core.device_lent import words_home
+from core.device_lent import LentAnswers, words_home
+from core.resident_upload_count import device_answers_alive
 from core.device_route import VENDOR_CUDA, VENDOR_HIP
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult
 from core.function_call import FunctionView
@@ -340,6 +341,28 @@ def test_the_entry_reads_the_device_word() raises:
         _ = len(q)
         _ = len(f)
         _ = len(before)
+
+
+def _let_go(var r: FnResult):
+    """The end of a call that minted no RESULT."""
+    _ = r^
+
+
+def test_an_answer_no_result_took_is_freed() raises:
+    """Lane w1332: the count of device answers alive (core/resident_upload_count.mojo RUC_DEVICE_ANSWERS) is one more while a
+    FnResult holds one and back where it was when the FnResult ends without a RESULT, as a call refused after its run does."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var before = device_answers_alive()
+        var names: List[String] = [String("y")]
+        var dtypes: List[Int] = [0]
+        var shape: List[Int] = [4]
+        var r = FnResult(names^, dtypes^)
+        var made = LentAnswers(True)
+        _ = made.alloc(r, 0, shape)
+        made.give(r)
+        require(device_answers_alive() == before + 1, "a device answer is not counted")
+        _let_go(r^)
+        require(device_answers_alive() == before, "a FnResult that minted no RESULT keeps its device answer")
 
 
 def _refused(path: String, key: String, desc: List[Int64], words: String) raises:

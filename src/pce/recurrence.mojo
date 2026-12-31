@@ -219,7 +219,7 @@ def _law_points(joint: Joint, d: Int, compute: NativeDescriptorCall) raises -> _
         var share = joint.laws[d][law.parts[k].at + CW_WEIGHT]
         law.place = run.array_of(joint.laws[d])
         var means = LawMeans(run, law^, True)
-        var nodes = means._nodes_of(run, k)
+        var nodes = means.component_nodes(run, k)
         var x = List[UInt64](length=nodes.count, fill=D64_ZERO)
         var w = List[UInt64](length=nodes.count, fill=D64_ZERO)
         run.answer_into(nodes.numbers, x)

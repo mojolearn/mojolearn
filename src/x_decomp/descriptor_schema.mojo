@@ -203,7 +203,7 @@ comptime XD_DEV_CHOL = 107        # i: [a, l, n]                         -> 0, o
 comptime XD_DEV_TRSM = 108        # i: [a, b, x, n, nrhs, lower, trans, unit]
 comptime XD_DEV_CHO_SOLVE = 109   # i: [l, b, x, n, nrhs]
 comptime XD_DEV_NORM = 110        # i: [x, dst, outer, length, inner, kind] f: [p]   (XD_NORM)
-comptime XD_DEV_LU_SOLVE_T = 111  # a: [info] i: [a, b, x, n, nrhs]      (X = A^-T B)
+# (111 was a factorization and transposed solve in one: x_decomp/lu_told.mojo keeps the factor, XD_DEV_LU_SOLVE_IN solves)
 comptime XD_DEV_PERMUTE = 112     # i: [src, dst, nd, eight output extents, eight input strides]
 comptime XD_DEV_PIVOT_ORDER = 113 # a: [order(int32)] i: [x, m, n, pairs (1, 2), steps] f: [tolerance]     (XD_PIVOT_ORDER)
 comptime XD_DEV_SVDVALS = 114     # i: [x, s, m, n]                      (linalg.svdvals' body, a tall x)
@@ -271,8 +271,6 @@ def xd_schema(op: Int) -> Int:
         return 4295360512  # (0, 6, 1)
     if op == XD_DEV_GEMM_AT:
         return 655360  # (0, 10, 0)
-    if op == XD_DEV_LU_SOLVE_T:
-        return 327681  # (1, 5, 0)
     if op == XD_DEV_PERMUTE:
         return 1245184  # (0, 19, 0)
     if op == XD_DEV_PIVOT_ORDER:

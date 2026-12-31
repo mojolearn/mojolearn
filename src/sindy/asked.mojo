@@ -1,21 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT AN IDENTIFICATION ASKS OF OTHER FAMILIES, each a public function called by its name through the C interface as a caller calls it
-(core/verify_c.mojo), so that no second copy of it stands here and an edit of it rebuilds nothing here:
-  signal.savgol_coeffs   the weights of a smoothing window (`savgol_table`)
+(core/verify_c.mojo), so that no second copy of it stands here and an edit of it rebuilds nothing here (but the weights of a smoothing
+window, `savgol_table`, whose body signal/savgol_weights.mojo is a leaf):
   fftpack.diff           the derivative of a periodic sequence through its frequencies (`periodic_slope`)
   interpolate.splrep, splev   the smoothing spline of a trajectory, its values and its slopes (`spline_slopes`)
 (integrate.solve_ivp: sindy/simulate.mojo.) Once a call of the derivative; the answers are freed on every way out. State: none."""
 from core.c_array_block import CArrayBlock
 from core.d64_words import dv, dw
 from core.device_array_rule import device_lend_record, device_lend_word
-from core.fn_f5_shared import f5_lent
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT
 from core.result_store import result_at, result_field
 from core.verify_c import verify_c_function_call, verify_c_function_find, verify_c_result_free
 from optimize.word_column import WordColumn
+from signal.savgol_weights import savgol_row
 
 
 def _whole(value: Int) -> SchemaValue:
@@ -102,26 +102,16 @@ def spline_slopes[C: WordColumn](mut c: C, src: Int, values: Int, slopes: Int, l
 def savgol_table(window: Int, degree: Int) raises -> List[UInt64]:
     """Row e: the weights of the `window` samples in the value, at the e-th of them, of the polynomial of `degree` that fits them best. The
     window is the same read backwards, so the second half of the rows are the first ones so read."""
-    var function = verify_c_function_find(String("signal.savgol_coeffs"))
+    if degree >= window:
+        raise Error("ValueError: polyorder must be less than window_length.")
+    if degree < 0:
+        raise Error("ValueError: mojolearn.signal: polyorder and deriv must not be negative")
     var table = List[UInt64](length=window * window, fill=UInt64(0))
     for e in range(window // 2 + 1):  # small-loop(the places of a window, at most 32)
-        var keys: List[String] = [String("window_length"), String("polyorder"), String("pos"), String("use")]
-        var values = List[SchemaValue]()
-        values.append(_whole(window))
-        values.append(_whole(degree))
-        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, Float64(e), String("")))
-        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("dot")))
-        var handle = verify_c_function_call(function, keys, values, List[String](), List[Int](), List[Int64](), List[Int](), List[Int64](), 0, 0)
-        try:
-            var kept = result_at(handle)
-            var row = f5_lent[DType.float64](Int(kept[].arrays[result_field(kept, String("c"))].data.unsafe_ptr()), window)
-            for k in range(window):  # small-loop(the window)
-                table[e * window + k] = dw(row[k])
-                table[(window - 1 - e) * window + window - 1 - k] = dw(row[k])
-        except problem:
-            verify_c_result_free(handle)
-            raise problem^
-        verify_c_result_free(handle)
+        var row = savgol_row(window, degree, 0, 1.0, Float64(e))
+        for k in range(window):  # small-loop(the window)
+            table[e * window + k] = dw(row[k])
+            table[(window - 1 - e) * window + window - 1 - k] = dw(row[k])
     return table^
 
 

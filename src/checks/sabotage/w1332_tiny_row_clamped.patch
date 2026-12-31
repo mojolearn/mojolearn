@@ -1,0 +1,10 @@
+diff --git a/checks/integer_codes.mojo b/checks/integer_codes.mojo
+--- a/checks/integer_codes.mojo
++++ b/checks/integer_codes.mojo
+@@ -26,5 +26,5 @@
+     """x 2^-e, flushed: what a code is rounded from. For e below -127, where 2^-e is no float32, in two steps, each exact on a
+     normal x. In a row that holds a NaN (e = INTEGER_ROW_NAN) 2^-e is +0.0: a NaN or an infinity gives a NaN, whose code is 0."""
+-    if e < -127:  # e is one per row, so this branch is uniform across a row's lanes
++    if e < -400:  # SABOTAGE w1332-tiny-row-clamped: 2^-e past float32 is the infinity and the row's codes are the clamp, both columns
+         return ftz(identical_mul(identical_mul(ftz(x), pow2_f32(64)), pow2_f32(-e - 64)))
+     return ftz(identical_mul(ftz(x), pow2_f32(-e)))

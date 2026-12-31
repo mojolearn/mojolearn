@@ -58,14 +58,14 @@ the same cells. No GPU import: the CPU bindings import this file.
 from checks.numerics import (
     ftz,
     identical_div,
-    identical_exp,
     identical_mul,
     identical_mul_add,
     identical_mul_add_simd,
     identical_pow,
     identical_tanh,
 )
-from core.host_simd_identical import expf_v, ftz_v
+from core.host_simd_identical import ftz_v
+from core.stationary_forms import exp_form
 from neighbors.impl.distance.detail.distance_cells import (
     DPtr,
     inner_product_core,
@@ -151,16 +151,14 @@ def tanh_epilogue_cell[DOT_FLUSHED: Bool = False](dot: Float32, gain: Float32, o
 
 @always_inline
 def exp_kernel_cell[PINNED: Bool = True](neg_gamma: Float32, d: Float32) -> Float32:
-    """exp(-gamma * d) from a distance d and the caller's `neg_gamma = -gamma`: ftz(identical_exp(ftz(identical_mul(
-    neg_gamma, d)))). The epilogue of the rbf (d the squared euclidean distance), laplacian (d the L1 distance) and chi2
+    """exp(-gamma * d) from a distance d and the caller's `neg_gamma = -gamma`: core/stationary_forms.mojo `exp_form`, the one
+    body of the stationary kernels, at one float32 word. The epilogue of the rbf (d the squared euclidean distance), laplacian (d the L1 distance) and chi2
     (d the chi-squared sum) kernels and of the Gaussian process' RBF (neg_gamma -0.5, d the scaled squared distance).
     Nothing is flushed per cell: `d` is a flushed word at every caller, and `neg_gamma` is flushed ONCE by the callers
     whose inline copy flushed it (the public functions at admission, spectral's affinity before its launch), passed as
     held elsewhere, as their inline copies multiplied it. PINNED=False is the SVM's verified plain product (the
     product feeds only the flush, so it is the same word; the SMO kernel row keeps its instruction sequence)."""
-    comptime if PINNED:
-        return ftz(identical_exp(ftz(identical_mul(neg_gamma, d))))
-    return ftz(identical_exp(ftz(neg_gamma * d)))
+    return exp_form[DType.float32, 1, PINNED](neg_gamma, d)
 
 
 # ---------------------------------------------------------------------------------------------- the host lane twins
@@ -173,7 +171,7 @@ def exp_kernel_cell[PINNED: Bool = True](neg_gamma: Float32, d: Float32) -> Floa
 @always_inline
 def exp_kernel_cell_v[w: Int](neg_gamma: Float32, d: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     """`exp_kernel_cell` lane by lane (the same contract: `d` flushed, `neg_gamma` as the caller holds it)."""
-    return ftz_v[w](expf_v[w](ftz_v[w](SIMD[DType.float32, w](neg_gamma) * d)))
+    return exp_form[DType.float32, w](SIMD[DType.float32, w](neg_gamma), d)
 
 
 @always_inline

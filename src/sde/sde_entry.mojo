@@ -24,7 +24,7 @@ each function of this file once per call."""
 from std.math import ceil
 from std.memory import bitcast
 from checks.numerics import _nd_inf
-from core.device_lent import LentAnswers, lent_home
+from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_words32,
@@ -424,7 +424,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool =
     if k > 0 and not args_lent:
         c.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=k))
     elif k > 0 and asked.on and pulls:
-        c.extend(lent_home(a[unsafe_offset=_A_ARGS], k))  # (lane w1265: the asks' points hold args; once a call)
+        asked.lay_args(c, a[unsafe_offset=_A_ARGS], k)  # (the asks' points hold args: copied there where the block lies)
     # one path's operations: the stages' evaluations and their shares of the later states, Milstein's tangent sweeps (each about
     # two evaluations), and the splits of the path, two normals of about 50 each a channel
     var expected = steps if steps > 0 else 3 * max(BM_TICKS // p[SP_FIRST], nt - 1)

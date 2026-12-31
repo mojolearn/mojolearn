@@ -140,8 +140,16 @@ struct AskedSteps(Movable):
     #: lane w1265: the call has a backward pass, whose asks are pulls (module note THE BACKWARD PASS): a kind's point then holds
     #: every number its program takes (`whole_points`), its cotangent behind them
     var pulls: Bool
+    #: lane w1332: args a session lent to such a call, whose steps put them into the points: where the call's float block keeps
+    #: their place, their device address and their count (0: the block has them, or no step reads them)
+    var laid_at: Int
+    var laid: Int
+    var laid_count: Int
 
     def __init__(out self):
+        self.laid_at = 0
+        self.laid = 0
+        self.laid_count = 0
         self.pulls = False
         self.sloped = 0
         self.turned = 0
@@ -193,6 +201,14 @@ struct AskedSteps(Movable):
         program takes behind the ones it was admitted with (module note THE BACKWARD PASS)."""
         self.pulls = True
         self.points[kind] += more
+
+    def lay_args(mut self, mut c: List[Float32], address: Int, count: Int):
+        """Lane w1332: the place of `count` args that lie at device `address`, next in the call's float block `c`: zeros, which
+        `StepTapes.lay` writes over where the block lies."""
+        self.laid_at = len(c)
+        self.laid = address
+        self.laid_count = count
+        c.resize(len(c) + count, Float32(0))
 
     def room(self) -> Int:
         """The answer words of a row: the longest program's, or the derivative's rows; of a call with a backward pass, or a
@@ -343,6 +359,12 @@ struct StepTapes(Movable):
         self.rows = _FIRST_ROWS
         self.rounds = 0
         self.block = LentWords(c.copy(), _FIRST_ROWS * states * step_row_words(d, room))
+
+    def lay(self, asked: AskedSteps) raises:
+        """The args a session lent (`AskedSteps.lay_args`) into their place of the block, device to device, before the first
+        round. One compare for a call without."""
+        if asked.laid_count > 0:
+            self.block.lay(asked.laid_at, asked.laid, asked.laid_count)
 
     def round(mut self, where: String) raises:
         """One more round begins: the limit of a call's, one compare."""

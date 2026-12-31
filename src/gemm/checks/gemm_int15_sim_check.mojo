@@ -18,7 +18,9 @@ integers. What ships is `gemm/host/gemm_int15_oracle.mojo` and the kernels
 held to it. This check is what makes the two ONE arithmetic: on the
 exported operands the host quantizer's codes and exponents are the
 simulation's, and the oracle's product is the simulation's product, every
-bit, NaN cells as NaN.
+bit, NaN cells as NaN. In two places the profile's rule is not the
+simulation's, and the file's words are replaced by the rule's, worked here
+in another way: `_nan_rows`, and `_tiny_rows` with `_cell_past_float32`.
 
 THE VECTORS. `bench/lowbit_quality/int15_export.py` writes them on a box
 that has PyTorch; its header says the format. The file is read from
@@ -185,7 +187,7 @@ struct WordReader(Movable):
 
 
 def _nan_rows(x: List[Float32], rows: Int, k: Int, mut q: List[Int16], mut e: List[Int32]) -> List[Bool]:
-    """THE ONE PLACE THE PROFILE LEAVES THE SIMULATION (contract W-1, W-2; audit w1331, 2026-12-31): a row that holds a NaN,
+    """THE FIRST OF TWO PLACES WHERE THE PROFILE LEAVES THE SIMULATION (contract W-1, W-2; audit w1331, 2026-12-31): a row that holds a NaN,
     whose NaN the simulation codes 0 beside its other codes, has the exponent 2147483647, the codes 0 and NaN in every cell
     it enters. The file's words of such a row are replaced by the rule's; which rows they are is the answer."""
     var lost = List[Bool](length=rows, fill=False)
@@ -199,6 +201,51 @@ def _nan_rows(x: List[Float32], rows: Int, k: Int, mut q: List[Int16], mut e: Li
             for p in range(k):
                 q[r * k + p] = Int16(0)
     return lost^
+
+
+def _power(e: Int) -> Float64:
+    """2^e by repeated exact doubling or halving, |e| below 1022: the check's own spelling, not the seam's."""
+    var s = Float64(1.0)
+    for _ in range(abs(e)):
+        s = s * (Float64(2.0) if e > 0 else Float64(0.5))
+    return s
+
+
+def _tiny_rows(x: List[Float32], rows: Int, k: Int, mut q: List[Int16], e: List[Int32]):
+    """THE SECOND PLACE (contract W-2, W-7; lane w1332, 2026-12-31): a power of two that is no float32. The simulation takes
+    2^-e for the infinity under e = -127 and clamps every number of such a row; the profile's code is still x 2^-e, rounded to
+    nearest even. The file's codes of those rows are replaced by it, worked in float64, where the quotient is exact."""
+    for r in range(rows):
+        var exponent = Int(e[r])
+        if exponent >= -127:
+            continue
+        var up = _power(-exponent)
+        for p in range(k):
+            var v = Float64(x[r * k + p])
+            if abs(v) < _power(-126):  # (flushed)
+                v = 0.0
+            var size = abs(v) * up
+            var whole = Int(size)
+            var rest = size - Float64(whole)
+            if rest > 0.5 or (rest == 0.5 and whole % 2 == 1):
+                whole += 1
+            whole = min(whole, 16383)
+            q[r * k + p] = Int16(-whole if v < 0.0 else whole)
+
+
+def _cell_past_float32(total: Int64, e_sum: Int) -> Float32:
+    """The other half of the second place: `total` 2^e_sum where the simulation has 0 below 2^-126 and 0 * inf above 2^127. The sum
+    is rounded to float32 once, then scaled in float64, exactly; under the least normal float32 it is the zero of its sign."""
+    var rounded = Float64(Float32(Float64(total)))
+    if rounded == 0.0:
+        return Float32(0.0)
+    var v = rounded * _power(e_sum)
+    if abs(v) < _power(-126):
+        return Float32(0.0) if v > 0.0 else Float32(-0.0)
+    if abs(v) >= _power(128):
+        var inf = bitcast[DType.float32](UInt32(0x7F800000))
+        return inf if v > 0.0 else -inf
+    return Float32(v)
 
 
 def _load(path: String) raises -> List[SimCase]:
@@ -235,9 +282,20 @@ def _load(path: String) raises -> List[SimCase]:
         var lost_a = _nan_rows(a, m, k, qa, ea)
         var lost_b = _nan_rows(b, n, k, qb, eb)
         var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+        _tiny_rows(a, m, k, qa, ea)
+        _tiny_rows(b, n, k, qb, eb)
         for i in range(m * n):
-            if lost_a[i // n] or lost_b[i % n]:
+            var ra = i // n
+            var rb = i % n
+            if lost_a[ra] or lost_b[rb]:
                 c[i] = nan
+                continue
+            var e_sum = Int(ea[ra]) + Int(eb[rb])
+            if e_sum < -126 or e_sum > 127 or Int(ea[ra]) < -127 or Int(eb[rb]) < -127:
+                var total = Int64(0)
+                for p in range(k):
+                    total += Int64(qa[ra * k + p]) * Int64(qb[rb * k + p])
+                c[i] = _cell_past_float32(total, e_sum)
         cases.append(SimCase(m, n, k, a^, b^, qa^, ea^, qb^, eb^, c^))
     if r.words_left() != 0:
         raise Error(path + " holds " + String(r.words_left()) + " words after its last case")

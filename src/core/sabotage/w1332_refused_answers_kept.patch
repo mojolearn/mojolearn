@@ -1,0 +1,11 @@
+diff --git a/core/fn_entry_kit.mojo b/core/fn_entry_kit.mojo
+--- a/core/fn_entry_kit.mojo
++++ b/core/fn_entry_kit.mojo
+@@ -271,6 +271,6 @@
+     def __deinit__(deinit self):
+         """The device words of the fields no RESULT took: of a call refused after the run that wrote its answers there
+         (core/device_lent.mojo `LentAnswers.give`), whose queue has drained. `mint` leaves none (one length test)."""
+-        for k in range(len(self.fields)):  # small-loop(the fields of a call that minted no RESULT)
++        for k in range(0):  # SABOTAGE (w1332-refused-answers-kept)
+             result_field_free(self.fields[k])
+

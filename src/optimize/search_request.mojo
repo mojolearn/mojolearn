@@ -25,7 +25,7 @@ from core.result_store import ResultArray, result_notice_at
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from optimize.fn_shared import (
     OptOptions, S_ARGS, opt_args, opt_args_behind, opt_int, opt_objective_plan, opt_one_value, opt_options, opt_shape, opt_unknown,
-    opt_with_args,
+    opt_with_args, opt_with_args_laid,
 )
 from optimize.lent_parts import LentParts, S_DTYPE
 from usermodel.lower import um_plan_header
@@ -118,6 +118,22 @@ struct SearchCall(Movable):
         if not takes_args:
             return plan^
         return opt_with_args(plan^, self.args(), self.where)
+
+    def program_laid(self, slot: Int, name: String, mut bound: LentParts) raises -> List[Float32]:
+        """`program` for a run that puts the plan whole into its block: args that lie on the device are zeros in it, and `bound` says
+        where they go, from the plan's first word (optimize/fn_shared.mojo `opt_with_args_laid`)."""
+        if self.q[unsafe_offset=slot] == 0:
+            return self.program(slot, name)  # (its refusal)
+        var plan = opt_objective_plan(self.q[unsafe_offset=slot], self.where, name + " must be a mojolearn.optimize.UserObjective")
+        var numbers = self.args_behind(bound)
+        return opt_with_args_laid(plan^, numbers, self.where, bound)
+
+    def objective_laid(self, slot: Int, name: String, n: Int, mut bound: LentParts) raises -> List[Float32]:
+        """`objective` by `program_laid`."""
+        var plan = self.program_laid(slot, name, bound)
+        self.variables(plan, name, n)
+        opt_one_value(plan, self.where, name)
+        return plan^
 
     def needs(self, name: String) raises:
         """A function that another entry will read is given: the refusal names this function and its parameter."""
