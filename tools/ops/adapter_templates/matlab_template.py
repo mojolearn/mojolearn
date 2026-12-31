@@ -859,7 +859,7 @@ def estimator_file(e, functions=(), estimators=()):
                       "            obj.apply_method('%s', '%s', key, '%s', value);" % (m["name"], ps[0], ps[1]),
                       "        end"]
             continue
-        it = iterated_of(methods, m)
+        it = plan.iterated_of(m, {x["name"]: x["name"] for _, x in methods})
         if it is not None:
             # thin3-g2 (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as
             # python_template.py's generator and Julia's / R's lazy split): the method answers a mojolearn.Windows
@@ -924,19 +924,6 @@ def sequence_lines(e, methods):
             "            items = obj.%s();" % got,
             "            v = items{i + 1};",
             "        end"]
-
-
-def iterated_of(methods, m):
-    """(window method's Python name, total method's Python name, chunk) of a method answered lazily (manifest
-    "iterated": LeavePOut.split over split_window), or None (no "iterated", or its window / total method not offered in
-    MATLAB: the method keeps its whole answer). `methods` the class's [(MATLAB name, method)]."""
-    it = m.get("iterated")
-    if not isinstance(it, dict) or not it.get("window"):
-        return None
-    offered = {x["name"] for _, x in methods}
-    if it["window"] not in offered or it.get("total") not in offered:
-        return None
-    return it["window"], it["total"], int(it["chunk"])
 
 
 def call_form(m):

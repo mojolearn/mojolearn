@@ -1373,6 +1373,29 @@ def method_plan(m):
     return plan
 
 
+def iterated(m):
+    """(window method, total method, chunk) of a method whose answer is read lazily, a window of `chunk` items a call and the
+    count once (the manifest's "iterated": LeavePOut.split over split_window), by their core names; None for any other."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window") or not it.get("total"):
+        return None
+    return it["window"], it["total"], int(it.get("chunk") or 1)
+
+
+def iterated_of(m, offered):
+    """`iterated` with what the language has for the two methods, `offered` {core name: it}; None too when it offers one of them
+    not: the method then keeps its whole answer."""
+    it = iterated(m)
+    if it is None or it[0] not in offered or it[1] not in offered:
+        return None
+    return offered[it[0]], offered[it[1]], it[2]
+
+
+def window_methods(methods):
+    """The core names of the window methods of those of `methods` that are read lazily."""
+    return {it[0] for it in map(iterated, methods) if it is not None}
+
+
 def route_of(mp):
     """THE ROUTE of a method plan (the MATLAB runtime's apply, the Julia runtime's `_Method.call`): "names" (op NAMES),
     "result" (every output read from a RESULT: several, data-sized, X-less or keyword-sized outputs), "core" (the core's
