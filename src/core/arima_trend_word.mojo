@@ -5,7 +5,7 @@
 the power j of time: 'n' 0, 'c' 1, 't' 2, 'ct' 3, 'ctt' 7, a polynomial list bit j where its entry j is above 0
 (statsmodels 0.15.0's `prepare_trend_spec`). Bit 0 is the intercept the filter has (`ARIMAOrder.k`, mu); the powers
 from 1 on are its first regressors (arima/trend.mojo). Two bits above every power are no part of the trend:
-ARIMA_KEEPS_DIFFERENCES and ARIMA_ASKS_VARIANCE. Host words, read once per call. A leaf: the parameter reader
+ARIMA_KEEPS_DIFFERENCES and ARIMA_ASKS_VARIANCE; the bits from 32 on say where time starts (`arima_trend_shift`). Host words, read once per call. A leaf: the parameter reader
 imports it, so it imports nothing."""
 
 #: The highest power a trend may hold.
@@ -17,6 +17,29 @@ comptime ARIMA_KEEPS_DIFFERENCES = 1 << 30
 #: its predictions (the intervals of a model whose filter does not run at its steady state: tsa/forecast_member.mojo).
 comptime ARIMA_ASKS_VARIANCE = 1 << 29
 comptime _POWERS = ARIMA_ASKS_VARIANCE - 1
+#: Where the first observation's time stands in the word (trend_offset; lane w1289c): trend_offset - 1 in ARIMA_SHIFT_BITS bits
+#: from bit 32, a negative one as twice its size less one, any other as twice itself; 0, time 1, is a word without it. The
+#: word stays below 2^52, exact in the float64 a member's parameters are.
+comptime ARIMA_SHIFT_AT = 32
+comptime ARIMA_SHIFT_BITS = 20
+comptime ARIMA_WORD_END = 1 << (ARIMA_SHIFT_AT + ARIMA_SHIFT_BITS)
+#: The least and the greatest trend_offset a word holds.
+comptime ARIMA_OFFSET_LEAST = 1 - (1 << (ARIMA_SHIFT_BITS - 1))
+comptime ARIMA_OFFSET_GREATEST = 1 << (ARIMA_SHIFT_BITS - 1)
+
+
+@always_inline
+def arima_trend_shift(trend: Int) -> Int:
+    """What is added to the time index 1, 2, .. of the word's powers: trend_offset - 1."""
+    var held = trend >> ARIMA_SHIFT_AT
+    return held >> 1 if (held & 1) == 0 else -((held + 1) >> 1)
+
+
+@always_inline
+def arima_trend_shifted(offset: Int) -> Int:
+    """The bits of a trend_offset in ARIMA_OFFSET_LEAST .. ARIMA_OFFSET_GREATEST."""
+    var shift = offset - 1
+    return (2 * shift if shift >= 0 else -2 * shift - 1) << ARIMA_SHIFT_AT
 
 
 @always_inline
@@ -49,7 +72,8 @@ def arima_trend_check(word: Int, d: Int, seasonal_d: Int) raises:
     a differenced model too: there it is mu, the constant of the differenced series, which AutoARIMA's fit_intercept
     asks for. ARIMA's own `trend` is held to the reference's whole rule by `arima_trend_refuse_eliminated`."""
     var trend = word & _POWERS if word >= 0 else word
-    if trend < 0 or trend >= (2 << ARIMA_TREND_MAX_POWER) or word >= (ARIMA_KEEPS_DIFFERENCES << 1):
+    if (trend < 0 or trend >= (2 << ARIMA_TREND_MAX_POWER) or (word & (ARIMA_KEEPS_DIFFERENCES << 1)) != 0
+            or word >= ARIMA_WORD_END):
         raise Error("ValueError: ARIMA: trend holds a power of time above " + String(ARIMA_TREND_MAX_POWER)
             + ", which leaves the range of float32; use a lower power, or pass the term scaled as exog")
     if trend != 1:

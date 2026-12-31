@@ -3005,6 +3005,21 @@ def frozen_struct(module):
     return "".join(p[:1].upper() + p[1:] for p in re.split(r"[._]", module) if p) + "Frozen"
 
 
+def object_name_of(functions):
+    """The Mojo name of an object by its module and its name, a function: every object of the offered `functions` (plan.objects)
+    is in one file, so a name that two modules have gets its module in front in both ("cde.CubicSpline" -> CdeCubicSpline,
+    "odr.Model" -> OdrModel); any other is itself."""
+    modules = {}
+    for o in plan.objects(functions):
+        modules.setdefault(mojo_name(o["name"], "object"), set()).add(o["module"])
+
+    def named(module, name):
+        name = mojo_name(name, "object")
+        shared = len(modules.get(name, ())) > 1
+        return ("".join(p[:1].upper() + p[1:] for p in re.split(r"[._]", module) if p) if shared else "") + name
+    return named
+
+
 def frozen_text(plans):
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): src/mojo_api/frozen_generated.mojo, the
     frozen distributions in the Mojo adapter's call idiom (the named values and arrays as function_call takes them):
@@ -3034,8 +3049,10 @@ def frozen_text(plans):
            "from mojo_api.member import named_bool, named_float, named_int, named_integers, named_text",
            "from mojo_api.functions_generated import %s" % ", ".join(consts), ""]
     laws = plan.frozen_laws(offered)
+    object_name = object_name_of(offered)
     if laws:
-        made = sorted({mojo_name(n, "object") for law in laws.values() for n in (law["object"]["name"], law["object"]["makes"])})
+        made = sorted({object_name(law["object"]["module"], n) for law in laws.values()
+                       for n in (law["object"]["name"], law["object"]["makes"])})
         out[-1:-1] = ["from mojo_api.functions import frozen_device, frozen_held",
                       "from mojo_api.objects_generated import %s" % ", ".join(made)]
     for module, (holds, fs) in frozen.items():
@@ -3103,9 +3120,9 @@ def frozen_text(plans):
             # (lane w805, SciPy's make_distribution(stats.gamma): the object with this one's parameters, shift and scale)
             o = law["object"]
             out += ["",
-                    "    def law(self) raises -> %s:" % mojo_name(o["makes"], "object"),
+                    "    def law(self) raises -> %s:" % object_name(o["module"], o["makes"]),
                     '        """%s.%s of this distribution: its arrays are copied into the object."""' % (o["module"], o["name"]),
-                    "        return %s(%s)" % (mojo_name(o["name"], "object"), ", ".join(
+                    "        return %s(%s)" % (object_name(o["module"], o["name"]), ", ".join(
                         ["String(%s)" % json.dumps(law["name"])]
                         + ["%s=frozen_held(self.array_keys, self.arrays, %s)" % (target, json.dumps(n))
                            for n, target in plan.law_names(law) if n != "device"]
@@ -3125,6 +3142,7 @@ def objects_text(plans):
     rows = plan.objects(offered)
     if not rows:
         return ""
+    object_name = object_name_of(offered)
     bodies = plan.method_bodies(offered)
 
     def path_constant(f):
@@ -3196,10 +3214,11 @@ def objects_text(plans):
            "from mojo_api.objects import HeldFit" + (", Points" if any(
                a.get("or_array") for o in rows for m in o["kind"]["methods"] for a in m["function"]["arrays"]) else "")]
     out += ["from mojo_api.functions_generated import %s" % ", ".join(consts)] if consts else []
+    out += ["from mojo_api.values import SchemaValue"] if any(plan.object_stands_with(o) for o in rows) else []
     out += ["", "# the functions that only these objects call: their paths"] if bodies else []
     out += ["comptime %s = %s" % (body_constant(path), json.dumps(path)) for path in called if path in bodies] + [""]
     for o in rows:
-        name, path = mojo_name(o["name"], "object"), "%s.%s" % (o["module"], o["name"])
+        name, path = object_name(o["module"], o["name"]), "%s.%s" % (o["module"], o["name"])
         specs = {s["name"]: plan.object_spec(o, s["name"]) for s in o["signature"]}
         methods = o["kind"]["methods"]
         held_arrays = {n for n in o["holds"] if specs[n][0]} | {k for k, value in o["keeps"] if not value}
@@ -3207,7 +3226,7 @@ def objects_text(plans):
         typed, lays = formals(path, [(s["name"], s["name"], specs[s["name"]][1], specs[s["name"]][0], False, "held")
                                      for s in o["signature"]])
         if o["same_name"]:
-            out += ["", "def %s(%s) raises -> %s:" % (name, ", ".join(typed), mojo_name(o["makes"], "object")),
+            out += ["", "def %s(%s) raises -> %s:" % (name, ", ".join(typed), object_name(o["module"], o["makes"])),
                     '    """%s The arrays are moved in."""' % _object_doc(o["fit"]["doc"])]
         else:
             out += ["", "struct %s(Movable):" % name, '    """%s"""' % _object_doc(o["doc"]), "",
@@ -3232,7 +3251,7 @@ def objects_text(plans):
             out.append("        held.keep(got^, keeps, numbers, integers)")
         if o["same_name"]:
             # (a def's body, one step left of a method's)
-            out.append("        return %s(wrapped=held^)" % mojo_name(o["makes"], "object"))
+            out.append("        return %s(wrapped=held^)" % object_name(o["module"], o["makes"]))
             out[body:] = [line[4:] for line in out[body:]]
             continue
         out += ["        self.held = held^", ids]
@@ -3248,7 +3267,7 @@ def objects_text(plans):
             uses = [n for n in m["held"] if n in arrays]
             typed, lays = formals("%s.%s" % (path, m["name"]), [
                 (a["name"], a["argument"], a["spec"], a["array"], a["held"], "own") for a in m["own"]])
-            answer = mojo_name(m["answers"], "object") if m["answers"] else "FunctionOutputs"
+            answer = object_name(o["module"], m["answers"]) if m["answers"] else "FunctionOutputs"
             out += ["", "    def %s(mut self%s) raises -> %s:" % (
                         m["name"] if m["name"] == "__call__" else mojo_name(m["name"], "method"),
                         "".join(", " + t for t in typed), answer),
@@ -3287,7 +3306,22 @@ def objects_text(plans):
                         "            " + put] if r["when"] else ["        " + put]
             out.append("        return %s(wrapped=made^)" % answer)
         stands = plan.object_stands_for(o)
-        if stands:  # (the schema's "stands_for")
+        beside = plan.object_stands_with(o) if stands else []
+        if beside:  # (lane w1325: an array alone would leave out what goes with it, so it is put into the call's lists)
+            out += ["", "    def given(self, name: String, mut keys: List[String], mut values: List[SchemaValue],",
+                    "              mut array_keys: List[String], mut arrays: List[FunctionArray]) raises:",
+                    '        """Puts this object into a call\'s arguments as its array `name`: its `%s`, with %s, each unless' % (
+                        stands, ", ".join("`%s`" % n for n, _, _, _ in beside)),
+                    '        the call already gives it. The lists are then those of `function_call`."""',
+                    "        array_keys.append(name.copy())",
+                    "        arrays.append(self.held.array(%s))" % json.dumps(stands)]
+            for n, held, _, value in beside:
+                out.append("        self.held.array_beside(%s, %s, array_keys, arrays)" % (json.dumps(n), json.dumps(held))
+                           if held else "        if %s not in keys:" % json.dumps(n))
+                if not held:
+                    out += ["            keys.append(String(%s))" % json.dumps(n),
+                            "            values.append(%s)" % named(value)]
+        elif stands:  # (the schema's "stands_for")
             out += ["", "    def given(self) raises -> FunctionArray:",
                     '        """The array that is this object where a function takes one: its `%s`."""' % stands,
                     "        return self.held.array(%s)" % json.dumps(stands)]
@@ -3890,8 +3924,9 @@ def view_entries(plans):
     functions = [f for f in plans["functions"] if not f.get("c_pending")]
     out = views.entries(plans, offered, {f["path"]: f for f in functions}, left, plan.method_bodies(functions),
                         views.object_rows(functions))
-    text = objects_text(plans)
-    return [dict(entry, text=text) if entry["kind"] == "object" else entry for entry in out]
+    text, object_name = objects_text(plans), object_name_of(functions)
+    return [dict(entry, text=text, struct=object_name(entry["plan"]["module"], entry["plan"]["name"]))
+            if entry["kind"] == "object" else entry for entry in out]
 
 
 def describe_view(entry):
@@ -3907,7 +3942,7 @@ def describe_view(entry):
         return found["after"].rstrip(":").strip().partition("-> ")[2] or "nothing"
 
     if entry["kind"] == "object":
-        name = mojo_name(p["name"], "object")
+        name = entry["struct"]
         text = views.block(entry["text"], "struct %s(" % name, "\nstruct ")
         made = views.head(where, text, r"^    def __init__\(")
         methods = []
@@ -4871,31 +4906,7 @@ EXTERN_WORDS = (
     ("VENDOR_CUDA", "MOJOLEARN_VENDOR_CUDA"), ("VENDOR_HIP", "MOJOLEARN_VENDOR_HIP"),
     ("MODE_FAST", "MOJOLEARN_MODE_FAST"), ("MODE_IDENTICAL", "MOJOLEARN_MODE_IDENTICAL"),
     ("MEMBER_FAMILY_SEARCH", "MOJOLEARN_FAMILY_SEARCH"),
-    ("NOTICE_CATEGORY_USER", "MOJOLEARN_NOTICE_CATEGORY_USER"),
-    ("NOTICE_CATEGORY_RUNTIME", "MOJOLEARN_NOTICE_CATEGORY_RUNTIME"),
-    ("NOTICE_CATEGORY_UNDEFINED_METRIC", "MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC"),
-    ("NOTICE_CATEGORY_DATA_CONVERSION", "MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION"),
-    ("NOTICE_CATEGORY_DEPRECATION", "MOJOLEARN_NOTICE_CATEGORY_DEPRECATION"),
-    ("NOTICE_CATEGORY_COMPLEX", "MOJOLEARN_NOTICE_CATEGORY_COMPLEX"),
-    ("NOTICE_CATEGORY_NUMERIC_SPEED", "MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED"),
-    ("NOTICE_CATEGORY_FIT_FAILED", "MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED"),
-    # lane w641a: SciPy's OptimizeWarning (core/member_notice_text.mojo MEMBER_NOTICE_CATEGORY_OPTIMIZE)
-    ("NOTICE_CATEGORY_OPTIMIZE", "MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE"),
-    # audit w656a: SciPy's ConstantInputWarning (MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT: pearsonr of a constant input)
-    ("NOTICE_CATEGORY_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT"),
-    # lane w805: SciPy's NearConstantInputWarning (pearsonr of an input all near its mean)
-    ("NOTICE_CATEGORY_NEAR_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT"),
-    ("NOTICE_CATEGORY_DEGENERATE_DATA", "MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA"),
-    ("NOTICE_CATEGORY_EFFICIENCY", "MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY"),
-    # lane w1048: Python's FutureWarning (criterion='friedman_mse' of the tree and forest regressors)
-    ("NOTICE_CATEGORY_FUTURE", "MOJOLEARN_NOTICE_CATEGORY_FUTURE"),
-    # lane w1305: SciPy's own warnings of spsolve, the integrals, odeint, the filters and savemat
-    ("NOTICE_CATEGORY_MATRIX_RANK", "MOJOLEARN_NOTICE_CATEGORY_MATRIX_RANK"),
-    ("NOTICE_CATEGORY_INTEGRATION", "MOJOLEARN_NOTICE_CATEGORY_INTEGRATION"),
-    ("NOTICE_CATEGORY_ODEINT", "MOJOLEARN_NOTICE_CATEGORY_ODEINT"),
-    ("NOTICE_CATEGORY_BAD_COEFFICIENTS", "MOJOLEARN_NOTICE_CATEGORY_BAD_COEFFICIENTS"),
-    ("NOTICE_CATEGORY_MAT_WRITE", "MOJOLEARN_NOTICE_CATEGORY_MAT_WRITE"),
-    ("NOTICE_CATEGORY_WAV_FILE", "MOJOLEARN_NOTICE_CATEGORY_WAV_FILE"),
+    # (the warnings' categories, MOJOLEARN_NOTICE_CATEGORY_*, are not listed here: `extern_text` takes every one the header has)
     # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
     ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
     ("CAPI_DLPACK_READ_ONLY", "MOJOLEARN_DLPACK_READ_ONLY"),
@@ -4948,7 +4959,11 @@ def extern_text():
            '"""',
            "from std.ffi import external_call",
            ""]
-    for word, define in EXTERN_WORDS:
+    # (core/member_notice_category.mojo is the one table of the categories: the header's defines are written from it)
+    categories = [(name[len("MOJOLEARN_"):], name) for name in defines if name.startswith("MOJOLEARN_NOTICE_CATEGORY_")]
+    if not categories:
+        raise rust_template.TemplateError("mojo_template: the headers declare no MOJOLEARN_NOTICE_CATEGORY_* word")
+    for word, define in EXTERN_WORDS + tuple(categories):
         form, value = defines.get(define, (None, None))
         seen = {define}
         while form == "alias" and value not in seen:
@@ -5244,9 +5259,11 @@ def identifiers(plans):
     for module in plan.frozen_modules([f for f in plans["functions"] if not f.get("c_pending")]):
         yield "module:" + FROZEN_OUT, "type", module + ".frozen", frozen_struct(module)
     # lane w779: each object that holds a fit (`objects_text`)
-    for o in plan.objects([f for f in plans["functions"] if not f.get("c_pending")]):
-        yield "module:" + OBJECTS_OUT, "function" if o["same_name"] else "type", "%s.%s" % (o["module"], o["name"]), mojo_name(
-            o["name"], "object")
+    offered = [f for f in plans["functions"] if not f.get("c_pending")]
+    object_name = object_name_of(offered)
+    for o in plan.objects(offered):
+        yield "module:" + OBJECTS_OUT, "function" if o["same_name"] else "type", "%s.%s" % (
+            o["module"], o["name"]), object_name(o["module"], o["name"])
     bodies = plan.method_bodies(f for f in plans["functions"] if not f.get("c_pending"))
     for f in plans["functions"]:
         if f.get("c_pending"):

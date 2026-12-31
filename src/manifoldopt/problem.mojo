@@ -2,16 +2,16 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A PROBLEM AS ONE ARRAY (manifoldopt/words.mojo MP_*): a manifold, a cost over it and the cost's further numbers, which the Problem of every
-language holds and stands for, and which an optimizer's run takes. The cost is its program as it was lowered (usermodel/words.mojo) with the
+language holds and stands for, and which an optimizer's run takes. The cost is its program as it was lowered (usermodel/packing.mojo) with the
 numbers that float32 rounded, so no file is read again but that of a program that calls functions of the library, whose plan holds its place. Every word holds a whole number of at most 32 bits, a float64 number two of them, so
 a problem written out as numbers (a recorded call's text) loses nothing.
 
 Host; once a call. No state."""
-from std.memory import bitcast
 from autograd.program_literals import ProgramLiterals
 from core.fn_f5_shared import f5_count, f5_lent
 from manifoldopt.manifolds import Factor
 from manifoldopt.words import MP_ARGS, MP_FACTORS, MP_HEAD, MP_LITERALS, MP_MAGIC, MP_MAGIC_WORD, MP_PLAN, MP_RANK, MT_WORDS
+from usermodel.packing import LITERAL_WORDS, literals_put, literals_taken, number_at, number_put, plan_put, plan_taken
 
 
 def factor_row(m: Factor) -> List[Int64]:
@@ -67,25 +67,10 @@ struct MoProblem(Movable):
         for i in range(len(self.args_shape)):  # small-loop(the axes)
             words.append(Int64(self.args_shape[i]))
         for i in range(len(self.args)):  # admission: args' numbers, once a problem
-            _split(words, self.args[i])
-        for i in range(len(self.plan)):  # admission: a program's words, once a problem
-            words.append(bitcast[DType.uint32](self.plan[i]).cast[DType.int64]())
-        for i in range(len(self.literals.at)):  # small-loop(the numbers float32 rounded)
-            words.append(Int64(self.literals.at[i]))
-            _split(words, self.literals.value[i])
+            number_put[DType.int64](words, self.args[i])
+        plan_put[DType.int64](words, self.plan)
+        literals_put[DType.int64](words, self.literals)
         return words^
-
-
-def _split(mut words: List[Int64], value: Float64):
-    var bits = bitcast[DType.uint64](value)
-    words.append((bits & UInt64(0xFFFFFFFF)).cast[DType.int64]())
-    words.append((bits >> UInt64(32)).cast[DType.int64]())
-
-
-def _joined(words: List[Int64], at: Int) -> Float64:
-    var low = words[at].cast[DType.uint64]() & UInt64(0xFFFFFFFF)
-    var high = words[at + 1].cast[DType.uint64]() & UInt64(0xFFFFFFFF)
-    return bitcast[DType.float64](low | (high << UInt64(32)))
 
 
 def problem_of(address: Int, count: Int, where: String) raises -> MoProblem:
@@ -98,7 +83,7 @@ def problem_of(address: Int, count: Int, where: String) raises -> MoProblem:
             fine = fine and words[k] >= 0 and words[k] <= Int64(count)
     if fine:
         fine = count == (MP_HEAD + MT_WORDS * Int(words[MP_FACTORS]) + Int(words[MP_RANK]) + 2 * Int(words[MP_ARGS]) + Int(words[MP_PLAN])
-                         + 3 * Int(words[MP_LITERALS]))
+                         + LITERAL_WORDS * Int(words[MP_LITERALS]))
     if not fine:
         raise Error("TypeError: " + where + ": problem must be a manifoldopt.Problem, or the array one holds")
     made.given = True
@@ -108,15 +93,11 @@ def problem_of(address: Int, count: Int, where: String) raises -> MoProblem:
         made.args_shape.append(Int(words[at]))
         at += 1
     for _ in range(Int(words[MP_ARGS])):  # admission: args' numbers, once a call
-        made.args.append(_joined(words, at))
+        made.args.append(number_at[DType.int64](words, at))
         at += 2
     if len(made.args) > 0 and f5_count(made.args_shape) != len(made.args):
         raise Error("TypeError: " + where + ": problem must be a manifoldopt.Problem, or the array one holds")
-    for _ in range(Int(words[MP_PLAN])):  # admission: a program's words, once a call
-        made.plan.append(bitcast[DType.float32](words[at].cast[DType.uint32]()))
-        at += 1
-    for _ in range(Int(words[MP_LITERALS])):  # small-loop(the numbers float32 rounded)
-        made.literals.at.append(Int(words[at]))
-        made.literals.value.append(_joined(words, at + 1))
-        at += 3
+    var plan = Int(words[MP_PLAN])
+    made.plan = plan_taken[DType.int64](words, at, plan)
+    made.literals = literals_taken[DType.int64](words, at + plan, Int(words[MP_LITERALS]))
     return made^

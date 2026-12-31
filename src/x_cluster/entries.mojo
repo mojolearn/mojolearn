@@ -9,7 +9,7 @@ hand the `ClusterOut` back. The integer and float parameter lists are
 documented per entry and mirrored in `python/mojolearn/_x_cluster_impl.py`."""
 from x_cluster.affinity import affinity_fit
 from core.member_schema_text import schema_float_fixed
-from x_cluster.agglo import agglo_tree, pair_metric_tree
+from x_cluster.agglo import agglo_tree, nearest_graph_tree, pair_metric_tree
 from x_cluster.bgmm import BgmmPriors, BgmmState, bgmm_fit, bgmm_score
 from x_cluster.bisect import BisectTree, bisect_fit, bisect_predict
 from x_cluster.common import distances_to, nearest_all
@@ -584,7 +584,7 @@ def agglo_entry[O: ClusterOps](
     Optional (lane apple-fast-py2mojo-cluster, what `_hierarchy_impl.py`
     computed in Python): ip[6] = edge_mode (0 the pairs above, 1 `edges` is
     the dense n x n connectivity matrix, 2 its COO rows, columns and values
-    concatenated; n_edges counts the cells / entries), ip[7] = cut (-1 none;
+    concatenated, n_edges counting the cells / entries; 3 the graph of each row's n_edges nearest, `edges` empty), ip[7] = cut (-1 none;
     0 a partial tree's roots; >= 1 `_hc_cut` with that n_clusters), ip[8] = 1
     when the cut's n_clusters is the count of distances >= fp[1] plus one.
     With a cut: i += [labels (n)], s += [n_clusters]. `labels_there` below 0
@@ -597,7 +597,11 @@ def agglo_entry[O: ClusterOps](
     # graph, and a metric of its DistanceMetric (euclidean -1, the pdist_cell ones but cosine 4; cosine and a
     # precomputed matrix go to SciPy's linkage there, whose lower-id-first order is the loop's)
     var single_walk = ip[2] == LINK_SINGLE and ip[4] < 0 and ip[3] < 4 and ip[5] == ip[0] - 1
-    if ip[3] >= METRIC_PAIR:
+    if edge_mode == 3:
+        # connectivity='knn' (lane w1289c): ip[4] is the neighbors of a row, and the graph is formed here
+        nearest_graph_tree(ops, x, x_slot, ip[0], ip[1], ip[2], METRIC_PAIR + PD_HAMMING if ip[3] == METRIC_MATCHING else ip[3],
+                           ip[4], ip[5], children, dist, n_cc)
+    elif ip[3] >= METRIC_PAIR:
         if ip[4] >= 0:
             raise Error("ValueError: AgglomerativeClustering: with a connectivity graph the metric must be one of 'cityblock', "
                 + "'cosine', 'euclidean', 'l1', 'l2', 'manhattan' or 'precomputed', the distances scikit-learn takes "

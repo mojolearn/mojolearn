@@ -22,6 +22,7 @@ format and a new one adds no line to it); what its reduced rows say today, for t
    4    'fp4'           E2M1, 4 bits              the same    one power of two             the same
    5    'int8'          int8, -127 .. 127         the same    one power of two (exponent)  exact Int32, float32 at the rescale
    6    'int15'         int16, -16383 .. 16383    the same    one power of two (exponent)  exact Int64, float32 at the rescale
+   8    'int4'          4 bits, -7 .. 7           the same    one power of two (exponent)  exact Int32, float32 at the rescale
 
 Float32 in every format: the master weights, the intercepts, the optimizer's state and step, the loss, the activations,
 the softmax and the products' answers. No vendor's reduced-precision matrix hardware and no hardware conversion is used
@@ -43,17 +44,18 @@ THE SCALING RULE, stated once, ONE rule for every scaled format.
     zeros has the scale byte 0. An infinity counts as float32's largest finite value, a NaN as nothing (E2M1 has no NaN
     code: a NaN in the tensor makes its scale, and so every element, NaN). For an integer format the scale is the
     exponent e of its low-bit profile's row rule with the tensor as the one row (floor(log2) of the largest magnitude,
-    less 6 for int8 and 13 for int15, so the largest code lies in [64, 128) or [8192, 16384)); a NaN in the tensor makes
-    every element NaN, for an integer has no NaN code. bfloat16 has float32's
+    less 6 for int8, 13 for int15 and 2 for int4, so the largest code lies in [64, 128), [8192, 16384) or [4, 8)); a NaN
+    in the tensor makes every element NaN, for an integer has no NaN code. bfloat16 has float32's
     exponent range and no scale. This is the loss-scaling of mixed-precision training made per tensor and exact: a
     power of two chosen by integer steps on the bits of float32 words, so it rounds nothing itself; a maximum has no
     order, so the scale is the same word on every vendor's GPU and on the CPU however the tensor is cut into runs.
   * AN ELEMENT is the number divided by that scale, rounded to nearest, ties to even: for a floating format with
     subnormal elements kept and, past the largest finite element, that element (saturation: `operand_element_code`); for an
-    integer format clamped to the symmetric range (`quantize_int8_value`, `quantize_int15_value`); for bfloat16 the
+    integer format clamped to the symmetric range (`quantize_int8_value`, int4's with its own clamp,
+    `quantize_int15_value`); for bfloat16 the
     float32 itself rounded on its low 16 bits (`f32_to_bf16_bits_rne`). So a tensor's largest element keeps four
     significant bits in E4M3, three in E5M2, two in E2M1 (the elements 4 and 6; 7 and above is 6), eleven in binary16,
-    seven in int8 and fourteen in int15.
+    seven in int8, fourteen in int15 and three in int4.
   * ON A GPU THE PACK AND ITS SCALE STAY ON THE DEVICE: `operand_pack_enqueue` writes the codes and the scale word into
     the executor's own memory and the product's launch reads them there, enqueued one after the other on the executor's
     queue with no wait and no word brought to the host. The CPU column runs the same cells (gemm/host/operand_host.mojo).
@@ -68,7 +70,7 @@ THE ORIENTATION OF AN INTEGER FORMAT'S QUANTIZATION: none. Each tensor has one e
 same codes and the same exponent, and every product of the forward and of the backward is one exact integer sum
 rescaled by 2^(e_left + e_right) (gemm/operand_cells.mojo, WHY ONE EXPONENT A TENSOR). The sums run over a layer's inputs
 (forward), a batch's rows (weight gradient) and its outputs (input gradient): each must be within the format's bound
-(131072 for int8: 127 * 127 * 131072 < 2^31; 65536 for int15, its profile's), and a wider layer or a larger batch is
+(131072 for int8: 127 * 127 * 131072 < 2^31; 65536 for int15, its profile's; 33554430 for int4), and a wider layer or a larger batch is
 refused in words before any launch.
 
 THE STRAIGHT-THROUGH FORM. The backward is the float32 layer's derivative rule evaluated with packed operands: packing
@@ -76,6 +78,15 @@ is treated as the identity (d pack(x) / dx = 1) and nothing is differentiated th
 product BOTH operands are packed (the forward's own codes of A or W, and G's); float32 are the products' answers, the
 L2 term's weights, the activation derivative's activations, the intercept gradient, the loss and its gradient at the
 output, the optimizer's state and step, and the master weights the next step packs again. The same on every column.
+
+SATURATION, AND WHY NO GRADIENT IS CLIPPED. The exponent of an integer tensor is taken from its own largest magnitude each
+time it is packed, so no element lies outside the binade of the largest code: only one that rounds up to the next power of
+two saturates (from 7.5 on to int4's 7, from 127.5 on to int8's 127), and it is wrong by less than one unit of the code. The
+straight-through rule therefore passes the gradient of every element, a saturated one included, as it is, in every
+format: a rule that sets it to zero outside a fixed range would stop the largest weight of a tensor from ever moving, and
+no range is fixed here. In int4 one unit is up to a quarter of the largest element, saturation is common (every magnitude in
+the top eighth of the largest one's binade), and an element of at most an eighth of that binade's power of two is the code 0:
+it adds nothing to the products of that step, while its float32 master still takes every step and is packed again.
 
 THE CONTRACT, per format. (1) Layer by layer: forward_F(x) == the product of the widened operands, bit for bit: for a
 floating format `linalg.matmul` (the float32 profile's product, mojolearn.identical.gemm.fp32.v1) of decode(pack(x))
@@ -221,7 +232,7 @@ def _pack[E: Exec, //, ELEMENT: Int](
     `second`, `top`: the device pack's level words (not read on the host column). The codes' storage type follows the
     kind, at compile time."""
     # (the kind's row, core/operand_kinds.mojo: 16-bit codes are uint16, or int16 for an integer kind; integer 8-bit
-    # codes int8; every other kind bytes: the same four types the named kinds took before lane w972)
+    # codes int8; every other kind bytes, two 4-bit codes each: the same four types the named kinds took before lane w972)
     comptime if operand_kind_bits(ELEMENT) == 16 and not operand_kind_integer(ELEMENT):
         _pack_as[ELEMENT, DType.uint16](ex, codes, scale, x, count, first, second, top)
     elif operand_kind_bits(ELEMENT) == 8 and operand_kind_integer(ELEMENT):

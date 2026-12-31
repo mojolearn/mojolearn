@@ -1,7 +1,7 @@
 diff --git a/sindy/cells.mojo b/sindy/cells.mojo
 --- a/sindy/cells.mojo
 +++ b/sindy/cells.mojo
-@@ -540,4 +540,4 @@
+@@ -500,4 +500,4 @@
          var rest = dsub(w[unsafe_offset=a.i1 + u * a.i7 + j], value)
          for k in range(a.i6):  # the features
 -            var part = dsub(dmul(rest, l[unsafe_offset=k]), dmul(along, c[unsafe_offset=k]))

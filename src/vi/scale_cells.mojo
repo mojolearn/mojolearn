@@ -16,11 +16,15 @@ itself is never formed. A pivot that is not positive (the mode is no maximum) is
 One function a launch, a unit's own words written by no other; sums in ascending order. No allocation, no state."""
 from bayes.common import F32P, add, div, lg, mul, qnan, sq, sub
 from core.step_run import StepInts
+from optimize.difference_reach import difference_reach
 from optimize.linalg_body import opt_cholesky, opt_cholesky_solve, opt_dot, opt_dot_strided, opt_norm2
 from vi.words import (
     GK_FULL, GK_NORMAL, IP, VO_AV, VO_BW, VO_C, VO_DG, VO_GU, VO_H, VO_M, VO_OUT, VO_PJ, VO_QV, VO_TRIL, VO_U, VS_D, VS_KIND, VS_RANK,
     tri_place, vs,
 )
+
+#: the share of optimize/difference_reach.mojo for the float32 gradients of a loss: 2^-6
+comptime VI_APART = Float32(0.015625)
 
 
 @always_inline
@@ -160,8 +164,7 @@ def nudge_cell(t: Int, q: StepInts, spec: IP, w: F32P):
     var i = t - s * nd
     var v = w[unsafe_offset=vs(spec, VO_C) + i]
     if i == s // 2:
-        var size = v if v > Float32(0) else sub(Float32(0), v)
-        var step = mul(Float32(0.015625), size if size > Float32(1) else Float32(1))
+        var step = difference_reach[DType.float32](VI_APART, v)
         v = add(v, step) if s % 2 == 0 else sub(v, step)
     w[unsafe_offset=vs(spec, VO_U) + t] = v
 

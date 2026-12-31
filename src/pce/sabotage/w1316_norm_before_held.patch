@@ -1,0 +1,9 @@
+diff --git a/pce/pulls.mojo b/pce/pulls.mojo
+--- a/pce/pulls.mojo
++++ b/pce/pulls.mojo
+@@ -152,4 +152,4 @@
+         if k > 0:
+             in_norm = dadd(in_norm, ddiv(in_b, norms[k - 1]))
+-            from_next = dneg(ddiv(dmul(in_b, made.two[k]), norms[k - 1]))
++            from_next = D64_ZERO  # SABOTAGE w1316-norm-before-held
+         for q in range(n):  # small-loop(as above)

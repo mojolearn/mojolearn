@@ -112,6 +112,15 @@ o = held;
 if ~isempty(data.given)  % (the held array that is the object where a function takes one: Model.given_object)
     o.ml_given = held.(data.given);
 end
+if ~isempty(data.beside)  % (and what goes with it there, {argument, value; ..}: Model.beside_objects)
+    goes = data.beside(:, [1 3]);
+    for k = 1:size(goes, 1)  % small-loop(what goes with one object)
+        if ~isempty(data.beside{k, 2})
+            goes{k, 2} = held.(data.beside{k, 2});
+        end
+    end
+    o.ml_beside = goes;
+end
 for k = 1:numel(data.methods)
     m = data.methods{k};
     o.(m.name) = @(varargin) called(kind, held, m, varargin);

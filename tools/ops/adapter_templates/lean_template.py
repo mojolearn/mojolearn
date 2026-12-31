@@ -2057,9 +2057,18 @@ def objects_text(functions, parts):
         # lane w813: where a function takes an array, the object is this one of its own ("stands_for"); a coercion is of a
         # field that is an array itself, never an `Option` of one (lane w823: the key is lane w805's objects' too)
         if stands and shapes.get(stands) == ("array", "required") and stands not in lacking:
-            field = ident(camel(stands))
-            out += ["instance : Coe %s NDArray := ⟨fun s => s.%s⟩" % (cls, field),
-                    "instance : Coe %s (Option NDArray) := ⟨fun s => some s.%s⟩" % (cls, field), ""]
+            field = "s.%s" % ident(camel(stands))
+            # (lane w1325: with what goes with it, `Buffer.held`)
+            beside = plan.object_stands_with(o)
+            arrays = ["(match s.%s with | some b => #[(%s, b)] | Option.none => #[])" % (ident(camel(h)), lean_string(n))
+                      if h in lack else "#[(%s, s.%s)]" % (lean_string(n), ident(camel(h))) for n, h, _, _ in beside if h]
+            words = ["(%s, %s)" % (lean_string(n), ".flag %s" % ("true" if v else "false") if isinstance(v, bool) else
+                                   ".count (%d)" % v if isinstance(v, int) else ".word %s" % lean_string(v))
+                     for n, h, _, v in beside if not h]
+            if beside:
+                field = "(%s.withHeld (%s) #[%s])" % (field, " ++ ".join(arrays) or "#[]", ", ".join(words))
+            out += ["instance : Coe %s NDArray := ⟨fun s => %s⟩" % (cls, field),
+                    "instance : Coe %s (Option NDArray) := ⟨fun s => some %s⟩" % (cls, field), ""]
         # lane w813: the reference's operators (StateSpace's), each its method: `let h ← a * b` (a change of sign is the
         # method alone: Lean's `-` answers no IO)
         forms_of = {"*": ("HMul", "hMul"), "+": ("HAdd", "hAdd"), "-": ("HSub", "hSub"), "/": ("HDiv", "hDiv")}

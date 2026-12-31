@@ -9,6 +9,7 @@ from optimize.asked_run import AskedObjective  # lane w1254: programs that call 
 from optimize.asked_search import AskedProgram, AskedSolve
 from optimize.difference_body import DF_EQ_JAC, DF_IQ_JAC, DIFF_EXACT
 from optimize.lent_parts import LentParts
+from optimize.row_answers import RowAnswers  # lane w1318
 from optimize.rules_body import (
     CQ_BLOCK, CQ_EQ, CQ_EQ_COUNT, CQ_EQ_JAC, CQ_IQ, CQ_IQ_COUNT, CQ_IQ_JAC, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS,
     CQ_MEQ, CQ_MINEQ, CQ_N, CQ_PLAN, CQ_RULE_SLOTS, CQ_SLOTS, CQ_X0, rules_asked_scratch, rules_row, rules_scratch,
@@ -115,10 +116,19 @@ struct RuledAnswer(Movable):
         return l^
 
 
-def starts_held[DEVICE: Bool](x0: List[Float32], count: Int, n: Int, iq: List[Float32], keep: List[Float32]) raises -> Bool:
+def _starts_at(start_at: Int, count: Int, place: Int = 0) -> LentParts:
+    """The `count` words of the starts that lie at device `start_at` (0: none do) as an array of a block, from `place` on."""
+    var parts = LentParts()
+    if start_at != 0:
+        parts.over(place, start_at, count)
+    return parts^
+
+
+def starts_held[DEVICE: Bool](x0: List[Float32], start_at: Int, count: Int, n: Int, iq: List[Float32],
+                              keep: List[Float32]) raises -> Bool:
     """Whether every value of the program `iq` that `keep` marks (not 0: keep_feasible) is at least 0 at each of the `count`
     starts, one unit each: what scipy asks of x0 before a method that does not hold it (_constraints.py PreparedConstraint).
-    Once per call, of a caller who gave keep_feasible."""
+    Once per call, of a caller who gave keep_feasible. `start_at` as `ruled_run`'s."""
     var values = plan_values(iq)
     var a = x0.copy()
     var q = List[Int32](length=EQ_LEN, fill=Int32(0))
@@ -127,6 +137,7 @@ def starts_held[DEVICE: Bool](x0: List[Float32], count: Int, n: Int, iq: List[Fl
     q[EQ_SLOTS] = Int32(plan_slots(iq))
     q[EQ_COUNT] = Int32(values)
     var r = SearchRun[DEVICE](a^, q^, count * values, difference_scratch(n, plan_slots(iq), values), count, len(iq))
+    r.lend(_starts_at(start_at, count * n))
     r.run[SU_DIFFERENCE_BASE](count)
     var c = r.words(0, count * values)
     for t in range(count):  # driver-loop: over the starts (PACK of the one answer)
@@ -136,8 +147,8 @@ def starts_held[DEVICE: Bool](x0: List[Float32], count: Int, n: Int, iq: List[Fl
     return True
 
 
-def starts_asked_held[DEVICE: Bool](x0: List[Float32], count: Int, n: Int, table: List[Float32], asked: AskedObjective,
-                                    keep: List[Float32], where: String) raises -> Bool:
+def starts_asked_held[DEVICE: Bool](x0: List[Float32], start_at: Int, count: Int, n: Int, table: List[Float32],
+                                    asked: AskedObjective, keep: List[Float32], where: String) raises -> Bool:
     """`starts_held` of a program that calls the library (lane w1254): its rows `table` (optimize/asked_rules.mojo) at each
     start, one evaluation each."""
     var values = rule_rows(table, True)
@@ -147,7 +158,7 @@ def starts_asked_held[DEVICE: Bool](x0: List[Float32], count: Int, n: Int, table
     q[CQ_IQ] = Int32(block_put(a, table))
     q[CQ_IQ_COUNT] = Int32(values)
     var solve = AskedSolve[DEVICE](a^, q, AskedProgram(), AskedProgram(), AskedProgram(asked_again(asked), n, False), n, count,
-                                   count * values, 0, 1, values, LentParts(), where)
+                                   count * values, 0, 1, values, _starts_at(start_at, count * n), where)
     solve.solve[SU_ASKED_START]()
     var c = solve.run.words(0, count * values)
     for t in range(count):  # driver-loop: over the starts (PACK of the one answer)
@@ -160,24 +171,34 @@ def starts_asked_held[DEVICE: Bool](x0: List[Float32], count: Int, n: Int, table
 def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], eq: List[Float32],
                               iq: List[Float32]) raises -> RuledAnswer:
     """`count` starts of p.n words at x0, one unit each."""
-    var r = ruled_run[DEVICE](p, x0, 0, count, plan, eq, iq)
+    var r = ruled_run[DEVICE](p, x0, 0, count, plan, eq, iq, LentParts())
     return RuledAnswer(p.n, r.words(0, count * rules_row(p.n)))
 
 
+def ruled_told[DEVICE: Bool](run: SearchRun[DEVICE], n: Int, count: Int, mut kept: RowAnswers) raises -> RuledAnswer:
+    """The starts' rows as an entry reads them: whole; or of a kept call (lane w1318) their MI_* words alone, x and the gradient
+    held in `kept` for the RESULT where they lie (optimize/row_answers.mojo)."""
+    if kept.there:
+        kept.hold(run)
+        return RuledAnswer(n, kept.told(2 * n, rules_row(n), count))
+    return RuledAnswer(n, run.words(0, count * rules_row(n)))
+
+
 def ruled_run[DEVICE: Bool](p: RuledProblem, x0: List[Float32], start_at: Int, count: Int, plan: List[Float32],
-                            eq: List[Float32], iq: List[Float32]) raises -> SearchRun[DEVICE]:
+                            eq: List[Float32], iq: List[Float32], bound: LentParts) raises -> SearchRun[DEVICE]:
     """`ruled_solve`'s run with its launch queued: the answers are the first rows (rules_body.mojo `rules_row`) of its words.
-    `start_at` not 0: the starts lie at that device address (lane w922), and x0 is as many words the run writes over."""
+    `start_at` not 0: the starts lie at that device address (lane w922), and x0 is as many words the run writes over.
+    `bound` (lane w1318): the objective's args that lie on the device, their places in `plan`, which holds zeros there."""
     var n = p.n
     var a = List[Float32](length=1, fill=Float32(p.acc))
     var q = List[Int32](length=CQ_LEN, fill=Int32(0))
-    var starts = _ruled_blocks(p, x0, plan, eq, iq, a, q)
+    var parts = _starts_at(start_at, count * n, _ruled_blocks(p, x0, plan, eq, iq, a, q))
+    bound.onto(Int(q[CQ_PLAN]), parts)
     var total = count * rules_row(n)
     var rules = p.eq_count + 2 * p.iq_count
     var r = SearchRun[DEVICE](a^, q^, total, rules_scratch(n, p.slots, p.meq, p.mineq, rules, p.rule_slots), count,
                               p.maxiter * (len(plan) + n * (len(eq) + len(iq)) + rules * rules * n))
-    if start_at != 0:
-        r.a.lend(starts, start_at, count * n)
+    r.lend(parts)
     if p.eq_scheme != DIFF_EXACT or p.iq_scheme != DIFF_EXACT:
         r.run[SU_RULES_DIFF](count)
     else:
@@ -187,8 +208,17 @@ def ruled_run[DEVICE: Bool](p: RuledProblem, x0: List[Float32], start_at: Int, c
 
 def ruled_asked[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32],
                               var asked: AskedObjective, mut rules: RulePrograms, where: String) raises -> RuledAnswer:
-    """`ruled_solve` where a program calls the library (lane w1254): the objective (`asked.on`; `plan` is then not read) or a
-    constraint (`rules`), solved in rounds (optimize/asked_search.mojo). Sizes the programs itself (`slots_of`'s part)."""
+    """`ruled_asked_run` of starts in host memory, its answers there."""
+    var solve = ruled_asked_run[DEVICE](p, x0, 0, count, plan, LentParts(), asked^, rules, where)
+    return RuledAnswer(p.n, solve.run.words(0, count * rules_row(p.n)))
+
+
+def ruled_asked_run[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], start_at: Int, count: Int, plan: List[Float32],
+                                  bound: LentParts, var asked: AskedObjective, mut rules: RulePrograms,
+                                  where: String) raises -> AskedSolve[DEVICE]:
+    """`ruled_run` where a program calls the library (lane w1254): the objective (`asked.on`; `plan` is then not read, and its
+    lent args are `asked`'s own) or a constraint (`rules`), solved in rounds (optimize/asked_search.mojo) to the last. Sizes
+    the programs itself (`slots_of`'s part). The answers are the first rows of the solve's run."""
     var n = p.n
     if not asked.on:
         p.slots = plan_slots(plan)
@@ -207,7 +237,9 @@ def ruled_asked[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], count: Int
     var own_plan = List[Float32]()  # (an asked objective has none)
     if not asked.on:
         own_plan = plan.copy()
-    _ = _ruled_blocks(p, x0, own_plan, rules.eq, rules.iq, a, q)
+    var parts = _starts_at(start_at, count * n, _ruled_blocks(p, x0, own_plan, rules.eq, rules.iq, a, q))
+    if not asked.on:
+        bound.onto(Int(q[CQ_PLAN]), parts)
     var total = count * rules_row(n)
     var rows = p.eq_count + 2 * p.iq_count
     var eq = AskedObjective()
@@ -219,9 +251,9 @@ def ruled_asked[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], count: Int
     var solve = AskedSolve[DEVICE](
         a^, q, AskedProgram(asked^, n, True), AskedProgram(eq^, n, eq_gradient), AskedProgram(iq^, n, iq_gradient), n, count, total,
         opt_slsqp_saved_words(n, opt_slsqp_rows(n, p.meq, p.mineq) + rows, rows),
-        rules_asked_scratch(n, p.slots, p.meq, p.mineq, rows, p.rule_slots), (rows + n) * (rows + n) * n, LentParts(), where)
+        rules_asked_scratch(n, p.slots, p.meq, p.mineq, rows, p.rule_slots), (rows + n) * (rows + n) * n, parts, where)
     solve.solve[SU_ASKED_RULES]()
-    return RuledAnswer(n, solve.run.words(0, total))
+    return solve^
 
 
 def _ruled_blocks(p: RuledProblem, x0: List[Float32], plan: List[Float32], eq: List[Float32], iq: List[Float32],

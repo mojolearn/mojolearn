@@ -408,6 +408,7 @@
              {"method": "grad_tensor", "values": [{"key": "h", "ref": "$y0"}], "as": "$gy"},
              {"method": "grad_tensor", "values": [{"key": "h", "ref": "$theta"}], "as": "$gk"},
              {"method": "grad_tensor", "values": [{"key": "h", "ref": "$c"}], "as": "$gc"},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["total"]}], "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"*\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}]},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$gy"}, {"key": "tensors", "ref": "$gk"}, {"key": "tensors", "ref": "$gc"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 

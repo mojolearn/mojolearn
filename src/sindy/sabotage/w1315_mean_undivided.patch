@@ -1,0 +1,8 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -595,3 +595,3 @@
+             s = dadd(s, w[unsafe_offset=a.i0 + m * a.i3 + u])
+-        w[unsafe_offset=a.i1 + u] = ddiv(s, dfrom_int(a.i2))
++        w[unsafe_offset=a.i1 + u] = s  # SABOTAGE (w1315-mean-undivided)
+         return

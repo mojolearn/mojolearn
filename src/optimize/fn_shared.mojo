@@ -8,6 +8,8 @@ from std.memory import unsafe_memcpy
 from core.fn_f5_shared import (
     f5_count, f5_lent, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint,
 )
+from core.device_lent import lent_home  # lane w1318: args given as a tensor on the device
+from core.device_write import on_device
 from core.host_ran import HOST_RAN_REPORTS
 from core.lent_options import LentOptions, lent_options
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
@@ -21,6 +23,7 @@ from bayes.bayes_schema import (
     BAYES_USER_HEAD, bayes_program_is_kept, bayes_program_kept, bayes_program_record, bayes_program_record_plan,
 )
 from autograd.program_literals import ProgramLiterals
+from optimize.lent_parts import I_ARGS_COUNT, I_ARGS_THERE, LentParts, S_ARGS_COUNT, S_ARGS_THERE
 from usermodel.lower import (
     UmRecord, um_bind_last_inputs, um_file_name, um_lower_file_wide, um_plan_header, um_record_value,
 )
@@ -256,7 +259,11 @@ def opt_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, word: Int, address: Int = 
              number: Int = F_ARGS) raises -> List[Float32]:
     """scipy's args as every optimizer and root finder packs them (lane w829): int `word` the shape of the numbers at
     `address` (its rank, the extents after it; the numbers are float64, one behind another), or -1 and one number at float
-    `number`; no address: none."""
+    `number`; no address: none. Of a call that gave them as a tensor on the device (`opt_args_there`) they come home here,
+    once, counted: a function that reads them there asks `opt_args_behind`."""
+    var there = opt_args_there(q, word)
+    if there > 0:
+        return lent_home(a[unsafe_offset=address], there)
     var args = List[Float32]()
     if q[unsafe_offset=word] < 0:
         args.append(Float32(f[unsafe_offset=number]))
@@ -267,6 +274,39 @@ def opt_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, word: Int, address: Int = 
     for k in range(len(given)):  # admission: args' numbers, as float32 programs read them
         args.append(Float32(given[k]))
     return args^
+
+
+@always_inline
+def opt_args_there(q: F5IntPtr, word: Int) -> Int:
+    """How many numbers of args lie on the device, float32 at the address their host words would have (lane w1318); 0: none do.
+    `word` as `opt_args`'; a constraint program's own args are never lent. One bit test a call."""
+    if word == S_ARGS and on_device(q[unsafe_offset=S_ARGS_THERE]):
+        return q[unsafe_offset=S_ARGS_COUNT]
+    if word == I_ARGS and on_device(q[unsafe_offset=I_ARGS_THERE]):
+        return q[unsafe_offset=I_ARGS_COUNT]
+    return 0
+
+
+def opt_args_behind(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, word: Int, mut parts: LentParts) raises -> List[Float32]:
+    """`opt_args` for a run that reads args where they lie (lane w1318): of numbers on the device the list holds none, and
+    `parts` says where they are (`LentParts.behind`)."""
+    var there = opt_args_there(q, word)
+    if there == 0:
+        return opt_args(a, q, f, word)
+    var args = List[Float32]()
+    _ = parts.behind(args, a[unsafe_offset=A_ARGS], there)
+    return args^
+
+
+def opt_with_args_laid(var plan: List[Float32], args: List[Float32], where: String, mut parts: LentParts) raises -> List[Float32]:
+    """`opt_with_args` for a plan that a run puts whole into a block of its own (lane w1318): of args on the device (`parts`,
+    `opt_args_behind`'s) the plan holds zeros in their places, which `parts` then counts from the plan's first word."""
+    if not parts.any():
+        return opt_with_args(plan^, args, where)
+    var bound = opt_with_args(plan^, args, where, parts.room)
+    for k in range(len(parts.at)):  # small-loop(the args on the device: one or two)
+        parts.at[k] += len(bound) - len(args)  # a bound program's last words are its args (usermodel/lower.mojo)
+    return parts.whole(bound)
 
 
 def opt_with_args(var plan: List[Float32], args: List[Float32], where: String, behind: Int = 0) raises -> List[Float32]:

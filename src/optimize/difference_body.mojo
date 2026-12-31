@@ -30,7 +30,7 @@ from optimize.kept_body import kept_times
 from optimize.linalg_body import PF, opt_abs, opt_dot, opt_max, opt_min, opt_norm_inf, opt_sqrt
 from optimize.asked_rules import ask_rule_values, rules_objective  # lane w1254: the asking instances
 from optimize.objective_body import opt_hessian_product
-from usermodel.eval import um_backward, um_forward, um_header, um_load_inputs, um_read_inputs, um_ref
+from usermodel.eval import um_adjoints_zeroed, um_backward, um_forward, um_header, um_load_inputs, um_read_inputs, um_ref
 from usermodel.words import UH_OUT, UH_SLOTS
 
 comptime DIFF_EXACT = 0
@@ -88,10 +88,7 @@ def difference_gradients(scheme: Int) -> Int:
 @always_inline
 def rule_weigh(plan: PF, count: Int, scr: PF, v: PF, sign: Bool):
     """The adjoints of the values weighted by v (`sign`: by -v), which `um_hessian_product` reads."""
-    var slots = um_header(plan, UH_SLOTS)
-    var adj = scr.unsafe_offset(slots)
-    for e in range(slots):  # small-loop(over the program's words)
-        adj[unsafe_offset=e] = Float32(0)
+    var adj = um_adjoints_zeroed(plan, scr)
     var first = um_header(plan, UH_OUT)
     if first >= 0:
         for i in range(count):  # small-loop(over the program's values)

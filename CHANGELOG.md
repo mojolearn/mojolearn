@@ -22,12 +22,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,
   differentiation_method).fit(x, t)`, `predict`, `score`, `simulate`, `equations` and `coefficients`; the libraries `PolynomialLibrary`,
   `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary` and `PDELibrary`; the derivatives
-  `FiniteDifference`, `SmoothedFiniteDifference` and `SpectralDerivative`; the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
+  `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative` and `SINDyDerivative` (a spline's); the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
   `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
 - **`SINDy.to_program`** answers the identified model as a saved program: `integrate.solve_ivp` integrates it, `optimize` refines its
   coefficients, and a recorded session differentiates through either.
-- In a recorded session the coefficients of a fit carry gradients in the data they were found in, and predictions, scores and simulations in
-  the states and the coefficients.
+- In a recorded session the coefficients of a fit carry gradients in the data they were found in, by every optimizer, ensembles and equality
+  constraints included; predictions, scores and simulations carry them in the states, the controls and the coefficients.
 
 ### scipy.fftpack, and more of scipy.io's files
 
@@ -61,11 +61,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`mojolearn.pce`** has Chaospy's interface over the distributions of `mojolearn.stats`: `J` (independent variables, or dependent ones by
   a correlation matrix, with `inv`, `fwd` and `sample`), `generate_expansion` for any distribution with total-degree, hyperbolic or full
-  tensor truncation, `generate_quadrature` with Gauss' and Clenshaw and Curtis' rules on full and Smolyak's sparse grids,
-  `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
+  tensor truncation, `generate_quadrature` with Gauss', Clenshaw and Curtis' and Leja's rules on full and Smolyak's sparse grids, both with one
+  order or one a variable, `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
 - A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
   `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
-  values in the points too, and the fits in the model's evaluations.
+  values in the points too, and the fits in the model's evaluations; nodes, weights and norms have gradients in the distributions'
+  parameters.
 ### Variational inference
 
 - **`mojolearn.infer`** fits a distribution to a Bayesian posterior, with NumPyro's names: `SVI` (`run`, `init`, `update`, `evaluate`,
@@ -106,6 +107,20 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   the gradient of `embedding_`. Rows between which the kernel is negative are refused.
 - **`RandomSurvivalForest`** takes `min_weight_fraction_leaf`, `warm_start` and `low_memory`, with scikit-survival's meaning.
 - **`HighlyVariableGenes`** takes `flavor='seurat_v3_paper'`, and **`CSP`** `restr_type='whitening'`.
+- **`RandomForestClassifier`** and **`ExtraTreesClassifier`** take `class_weight='balanced_subsample'` for one output.
+- **`Ridge`**, **`RidgeClassifier`** and **`linear_model.ridge_regression`** take `solver='sag'` and `'saga'`, stochastic average gradient steps in
+  an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes cuML's `solver='cd'`, and `devices`
+  beside every solver.
+- **`DBSCAN`** and **`cluster.dbscan`** take every metric of `pairwise_distances` (`'chebyshev'`, `'canberra'`, `'hamming'`, `'haversine'` and
+  the rest), with its keywords in `metric_params`; `fit` only, without `prediction_data`.
+- **`AgglomerativeClustering`** and **`FeatureAgglomeration`** take cuML's `connectivity='knn'`, and `metric='seuclidean'`, `'mahalanobis'`,
+  `'haversine'`, `'nan_euclidean'` and `'sokalmichener'`. Their metrics from `'sqeuclidean'` to `'yule'`, which every fit refused, fit now.
+- **`NearestNeighbors`**, the `KNeighbors*` and the `RadiusNeighbors*` estimators take `metric='hamming'`, `'dice'`, `'rogerstanimoto'`,
+  `'russellrao'`, `'sokalsneath'` and `'yule'`, and every one of them cuML's `algorithm='rbc'`.
+- **`GradientBoosting`** takes CatBoost's `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` with `use_pointwise_searcher=True`.
+- **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
+- **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation.
+- **`UMAP`** takes umap-learn's `transform_seed` (default 42), which seeds `transform` in the place of `random_state`: a transform's answer changes; and `metric='canberra'`, `'correlation'`, `'haversine'` and `'braycurtis'`.
 
 ### Resampling with a statistic of your own, and sparse utilities
 
@@ -281,6 +296,11 @@ In a recorded session these answers now carry gradients in the arrays they are m
   slices, stacks and Kronecker products copy nothing to the host and back.
 - A `dia` or `bsr` matrix multiplies by its own kernel, and `sparse.linalg.aslinearoperator` of one keeps it inside a solver.
 - A recorded product, conversion, sum or choice of rows has its gradient in the stored numbers, the pattern fixed.
+
+### Optimizers and quadratures on tensors
+
+- `minimize`'s COBYLA, COBYQA and SLSQP with constraint programs, `tanhsinh`, `nsum`, `fixed_quad` and `qmc_quad` keep a session's arrays on
+  the device. `interpolate.ppoly`'s check of breakpoints that lie on a GPU ran another launch's arithmetic and is repaired.
 
 ### Differential-algebraic equations
 
@@ -2634,6 +2654,9 @@ The same on every device. None of these needs a change of your code; a stored nu
   `identical` mode it has exactly the bits of `linalg.matmul` on the unpacked matrices, the same on the CPU and on every GPU.
 - **`linalg.to_fp16`, `from_fp16`, `to_fp4` and `from_fp4`.** An array in half precision or in 4-bit floating-point elements with
   one power-of-two scale, and the way back: the values `matmul_fp16` and `matmul_fp4` multiply.
+- **`MLPRegressor` and `MLPClassifier` take `operand_format='int4'`.** Each layer's inputs, weights and gradient are rounded to
+  integers from -7 to 7 with one power-of-two scale an array, and their products are added exactly; the stored weights stay
+  float32 and are rounded again after every step. `solver='lbfgs'` refuses it, as it refuses `'fp8'` and `'fp4'`.
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='fp8'`.** The matrix products of every layer then multiply
   8-bit floating-point values: a layer's inputs and weights rounded to `'e4m3'` codes, the gradient reaching it rounded
   to `'e5m2'` codes, each array with one power-of-two scale (the codes `linalg.to_fp8` gives). The sums, the stored

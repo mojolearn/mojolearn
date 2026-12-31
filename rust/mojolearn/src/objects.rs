@@ -24,6 +24,28 @@ pub(crate) enum RuleValue {
     Count(i64),
 }
 
+impl RuleValue {
+    /// It as a function takes it.
+    pub(crate) fn value(&self) -> Value {
+        match self {
+            RuleValue::Flag(b) => Value::Bool(*b),
+            RuleValue::Word(w) => Value::Text((*w).to_owned()),
+            RuleValue::Count(n) => Value::Int(*n),
+        }
+    }
+}
+
+/// What goes with an object where a function takes it as one of its arrays (lane w1325; the schema's "stands_for"): the
+/// function's argument, and the held array or the value that it is.
+#[derive(Debug)]
+#[allow(dead_code)] // rows of the GENERATED objects: used when one states what goes with its array
+pub(crate) enum Goes {
+    /// A held array.
+    Array(&'static CStr, &'static CStr),
+    /// A value.
+    Value(&'static CStr, RuleValue),
+}
+
 /// What a held argument is that was not given: always, or where the argument `when.0` is the text `when.1`.
 #[derive(Debug)]
 pub(crate) struct ObjectRule {
@@ -114,11 +136,7 @@ fn ruled(held: &mut Values, rules: &'static [ObjectRule], seen: &Values, over: b
         if done.contains(&r.param) || given || !holds {
             continue;
         }
-        put(held, r.param, match r.value {
-            RuleValue::Flag(b) => Value::Bool(b),
-            RuleValue::Word(w) => Value::Text(w.to_owned()),
-            RuleValue::Count(n) => Value::Int(n),
-        });
+        put(held, r.param, r.value.value());
         done.push(r.param);
     }
 }
@@ -146,7 +164,7 @@ fn ask(cell: &FunctionCell, takes: (&'static [&'static CStr], &'static [&'static
 
 impl HeldFit<'_> {
     /// The array held under `name`, the caller's or a fit's (an operator lends the other object's).
-    fn lent(&self, name: &CStr) -> Option<ArrayRef<'_>> {
+    pub(crate) fn lent(&self, name: &CStr) -> Option<ArrayRef<'_>> {
         self.arrays.iter().find(|(k, _)| *k == name).map(|(_, a)| match a {
             HeldArray::Lent(r) => *r,
             HeldArray::Own(n) => n.as_array_ref(),
@@ -157,6 +175,12 @@ impl HeldFit<'_> {
     /// always takes: a k-d tree's points).
     pub(crate) fn given(&self, name: &'static CStr) -> ArrayRef<'_> {
         self.lent(name).expect("the object holds the array it is given as")
+    }
+
+    /// [`Self::given`] with what goes with it (lane w1325).
+    #[allow(dead_code)] // a target of the GENERATED objects: used when one states what goes with its array
+    pub(crate) fn given_with(&self, name: &'static CStr, goes: &'static [Goes]) -> ArrayRef<'_> {
+        self.given(name).with_beside(self, goes)
     }
 
     /// The array held under `name` that the object's fit made (a spline's coefficients `"c"`).

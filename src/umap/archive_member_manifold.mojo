@@ -69,7 +69,10 @@ comptime _DENS_WORD = 62
 comptime _DENSITY_VERSION = Float64(1.0)
 # umap/manifold_member.mojo MF_OUTPUT_METRIC_WORD and MF_OUTPUT_COUNT_WORD (the values after it, when the metric has any)
 comptime _OUTPUT_WORD = 67
-comptime _OUTPUT_COUNT = 70
+comptime _OUTPUT_COUNT = 71
+#: umap/manifold_member.mojo MF_TRANSFORM_SEED_WORD, and the seed no file states (umap-learn's default; lane w1289c)
+comptime _TRANSFORM_SEED = 70
+comptime _TRANSFORM_SEED_DEFAULT = 42
 #: the first word of the file's `output_space` member, as `density`'s
 comptime _OUTPUT_VERSION = Float64(1.0)
 comptime _F64View = MutPointer[Float64, MutUntrackedOrigin]
@@ -162,6 +165,10 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
             for k in range(archive_word_int(record, _OUTPUT_COUNT)):  # small-loop(the metric's own values, a save)
                 space.append(archive_word(record, _OUTPUT_COUNT + 1 + k))
         archive_add_named(admitted, archive_f64_words("output_space", space))
+    # transform_seed, only when it is not the default: `transform_seed` <f8 (1), the word as it is packed (exact int64 bits)
+    if archive_word_bits(record, _TRANSFORM_SEED) != _TRANSFORM_SEED_DEFAULT:
+        var seed: List[Float64] = [archive_word(record, _TRANSFORM_SEED)]
+        archive_add_named(admitted, archive_f64_words("transform_seed", seed))
     return native_archive_umap_members(admitted^, est, extras, meta, controls)
 
 
@@ -302,6 +309,11 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
         load.block(archive_block_of(_GRAPH_DATA, data, 1, data.layout.count))
     _load_density(members, n, load)
     _load_output(members, w[1], load)
+    if archive_has(members, "transform_seed"):
+        ref held = members[archive_exact(members, "transform_seed", "<f8")]
+        if held.layout.count != 1:
+            raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds a transform_seed of another layout")
+        load.put(String("transform_seed"), archive_value_int(Int(bitcast[DType.int64](archive_f64(held, 0)))))
     load.block(archive_block_of(_EMBEDDING, embedding, n, w[1]))
     # the Python load sets no a_ / b_ (`host_archive_umap` sets the parameters a and b, not the fitted curve):
     # refused in its words after the load, never the placeholder zeros the import leaves in the curve words

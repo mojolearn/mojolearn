@@ -1,8 +1,8 @@
 diff --git a/manifoldopt/problem.mojo b/manifoldopt/problem.mojo
 --- a/manifoldopt/problem.mojo
 +++ b/manifoldopt/problem.mojo
-@@ -86,3 +86,3 @@
-     var low = words[at].cast[DType.uint64]() & UInt64(0xFFFFFFFF)
--    var high = words[at + 1].cast[DType.uint64]() & UInt64(0xFFFFFFFF)
-+    var high = words[at].cast[DType.uint64]() & UInt64(0xFFFFFFFF)  # SABOTAGE (w1312-halves-exchanged)
-     return bitcast[DType.float64](low | (high << UInt64(32)))
+@@ -95,3 +95,3 @@
+     for _ in range(Int(words[MP_ARGS])):  # admission: args' numbers, once a call
+-        made.args.append(number_at[DType.int64](words, at))
++        made.args.append(number_at[DType.int64](words, at + 1))  # SABOTAGE (w1312-halves-exchanged)
+         at += 2

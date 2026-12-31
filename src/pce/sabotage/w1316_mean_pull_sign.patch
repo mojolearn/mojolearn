@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -420,4 +420,4 @@
+     var k = u % outputs
+     comptime if KIND == ST_E:
+-        return c[unsafe_offset=k] if j == 0 else D64_ZERO
++        return dneg(c[unsafe_offset=k]) if j == 0 else D64_ZERO  # SABOTAGE w1316-mean-pull-sign
+     if j == 0:

@@ -29,7 +29,7 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_keyed_states, @t_matrix_values_and_ids, @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
          @t_sparse_x_transform_and_fit_transform, @t_written_arrays_are_copies, @t_frozen_distribution, ...
          @t_interpolator_objects, @t_interpolator_object_changed, @t_object_as_its_array, ...
-         @t_nonlinear_constraint};
+         @t_nonlinear_constraint, @t_path_object};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') ~= 2
@@ -794,6 +794,31 @@ mojolearn.optimize.rosen(points);
 want = stub_call('stub.last').call;
 mojolearn.optimize.rosen(mojolearn.spatial.KDTree(points));
 check(strcmp(stub_call('stub.last').call, want), 'a tree as its points');
+end
+
+function t_path_object()
+% lane w1325: a control path is its coefficients where cdeint takes a path, and its knots and its interpolation go with
+% them; one of the two that the call gives itself stands
+field = mojolearn.UserObjective('program', 'g.prog');
+path = mojolearn.cde.LinearInterpolation([0; 1; 3]);
+z0 = [1; 2];
+t = [0; 2];
+mojolearn.cde.cdeint(path.X, field, z0, t, 'grid_points', path.grid_points, 'interpolation', 'linear');
+want = stub_call('stub.last').call;
+mojolearn.cde.cdeint(path, field, z0, t);
+rec = stub_call('stub.last').call;
+head = sprintf('function cde.cdeint\n');
+check(strncmp(rec, head, numel(head)), 'a path as the first argument of cdeint');
+must(rline(rec, 'value func'), 'kind=ESTIMATOR');
+heads = {'array X', 'array grid_points', 'value interpolation'};
+for k = 1:numel(heads)
+    check(strcmp(rline(rec, heads{k}), rline(want, heads{k})), ['the path''s own ' heads{k}]);
+end
+must(rline(rec, 'value interpolation'), 'text=linear');
+mojolearn.cde.cdeint(path, field, z0, t, 'grid_points', [4; 5; 6; 7], 'interpolation', 'cubic');
+rec = stub_call('stub.last').call;
+must(rline(rec, 'array grid_points'), 'sum=22');
+must(rline(rec, 'value interpolation'), 'text=cubic');
 end
 
 function t_written_arrays_are_copies()

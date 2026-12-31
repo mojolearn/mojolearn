@@ -1,23 +1,23 @@
 diff --git a/odr/packed.mojo b/odr/packed.mojo
 --- a/odr/packed.mojo
 +++ b/odr/packed.mojo
-@@ -74,3 +74,3 @@
+@@ -69,3 +69,3 @@
      if ready == RM_MULTILINEAR:
 -        last = made.emit(UO_MATMUL, x, 1, 1, m, 1, 1, 0)
 +        last = made.emit(UO_MATMUL, x, 0, 1, m, 1, 1, 0)  # SABOTAGE (w1239-ready-models-shifted)
          last = made.emit(UO_ADD, last, 0, 1, 0, 0, 0, 0)
-@@ -81,3 +81,3 @@
+@@ -76,3 +76,3 @@
          last = made.emit(UO_POW, x, -1, len(powers), 0, 0, 0, 1)
 -        last = made.emit(UO_MATMUL, last, 1, 1, len(powers), 1, 1, 0)
 +        last = made.emit(UO_MATMUL, last, 0, 1, len(powers), 1, 1, 0)  # SABOTAGE (w1239-ready-models-shifted)
          last = made.emit(UO_ADD, last, 0, 1, 0, 0, 0, 0)
-@@ -86,3 +86,3 @@
+@@ -81,3 +81,3 @@
          if ready == RM_EXPONENTIAL:
 -            last = made.emit(UO_MUL, x, 1, m, 0, 1, 0, 0)
 +            last = made.emit(UO_MUL, x, 0, m, 0, 1, 0, 0)  # SABOTAGE (w1239-ready-models-shifted)
              last = made.emit(UO_EXP, last, 0, m, 0, 1, 0, 0)
-@@ -94,3 +94,3 @@
+@@ -89,3 +89,3 @@
                  last = made.emit(UO_MUL, last, x, m, 0, 1, 0, 1)
 -                last = made.emit(UO_ADD, last, 2, m, 0, 1, 0, 0)
 +                last = made.emit(UO_ADD, last, 1, m, 0, 1, 0, 0)  # SABOTAGE (w1239-ready-models-shifted)
-     var head = UH_WORDS + 4
+     var plan = List[Float32]()

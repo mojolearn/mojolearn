@@ -1,0 +1,8 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -503,3 +503,3 @@
+             dst[unsafe_offset=k] = dadd(dst[unsafe_offset=k], part)
+-        if a.i9 != 0:
++        if a.i9 < 0:  # SABOTAGE (w1315-length-not-pulled)
+             var own = w.unsafe_offset(a.i9 + j * a.i6)

@@ -60,19 +60,6 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 # ------------------------------------------------------------------ refusals at fit
 
 
-def knn_refuse_rbc_vote(cls_name: String) raises:
-    """The k-NN classes refuse algorithm='rbc' (their vote has no index seam)."""
-    raise Error("mojolearn " + cls_name + ": algorithm='rbc' is "
-                + "refused. The ball cover's k-NN query is wired into "
-                + "NearestNeighbors.kneighbors only; this class runs cuML's "
-                + "knn_classify / knn_regress, which perform their own "
-                + "brute-force search inside one call and have no seam to "
-                + "hand an index to. Accepting 'rbc' here would be accepting "
-                + "a parameter that changes nothing. Use "
-                + "NearestNeighbors(algorithm='rbc').kneighbors and vote on "
-                + "the result, or leave this at 'brute'.")
-
-
 def knn_refuse_distance_inner_product(cls_name: String) raises:
     raise Error("mojolearn " + cls_name + ": weights='distance' is refused "
                 + "with metric='inner_product': it weighs a neighbour by 1 / d, "

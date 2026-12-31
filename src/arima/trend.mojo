@@ -12,8 +12,12 @@ coefficients and the ARMA terms maximize one likelihood together, the method's (
 
 THE COLUMNS ARE A CLOSED FORM OF THE TIME INDEX, `trend_cell`, computed where the regressors of a fit or a forecast
 lie: one launch for all of them on the device (arima/impl/trend_device.mojo), the host's workers here. No column is
-uploaded and no host loop goes over time for a device. What a column is made of, three words a term, travels behind
+uploaded and no host loop goes over time for a device. What a column is made of, four words a term, travels behind
 the caller's regressors (`trend_plan_words`): one list, one upload, the same words on every column.
+
+WHERE TIME STARTS (statsmodels' trend_offset; lane w1289c). t is trend_offset at the first observation, 1 by default: the
+word says it (core/arima_trend_word.mojo `arima_trend_shift`), the plan holds it, and every column adds it to the time
+index its caller counts from 1.
 
 THE FIT'S COORDINATES (`trend_plan`, fitting True). t^j beside an AR coefficient below 1 is a badly scaled search, so
 the fit's column j is t^j times a power of two that brings the differenced column to at most about 1 (exact in
@@ -25,7 +29,7 @@ terms.
 
 Inputs: our requirements and the cited behaviour. No state.
 """
-from core.arima_trend_word import ARIMA_TREND_MAX_POWER
+from core.arima_trend_word import ARIMA_TREND_MAX_POWER, arima_trend_shift
 from checks.numerics import ftz, identical_mul_add
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
@@ -37,13 +41,15 @@ comptime ARIMA_TREND_MAX_VALUE = Float64(1.0e30)
 
 
 struct TrendPlan(Copyable, Movable):
-    """The trend's columns, ascending powers: column j is t^powers[j] * scales[j] - centres[j]."""
+    """The trend's columns, ascending powers: column j is (t + shift)^powers[j] * scales[j] - centres[j]."""
 
     var powers: List[Int]
     var scales: List[Float32]
     var centres: List[Float32]
+    var shift: Int
 
-    def __init__(out self):
+    def __init__(out self, shift: Int):
+        self.shift = shift
         self.powers = List[Int]()
         self.scales = List[Float32]()
         self.centres = List[Float32]()
@@ -53,34 +59,47 @@ def trend_plan(trend: Int, d: Int, seasonal_d: Int, s: Int, n_obs: Int, last: In
     """The columns of the word `trend` (module note), `last` the last time they reach; plain powers unless `fitting`.
     Host words, once per call: products and quotients of small numbers, never a sum of products, so every host
     computes the same ones."""
-    var plan = TrendPlan()
+    var shift = arima_trend_shift(trend)
+    var plan = TrendPlan(shift)
     var orders = d + seasonal_d
+    var farthest = max(abs(1 + shift), abs(last + shift))
     for power in range(1, ARIMA_TREND_MAX_POWER + 1):  # small-loop(the powers of the word)
         if ((trend >> power) & 1) == 0:
             continue
         var reach = Float64(1.0)
         for _ in range(power):  # small-loop(the power)
-            reach *= Float64(last)
+            reach *= Float64(farthest)
         if reach > ARIMA_TREND_MAX_VALUE:
-            raise Error("ValueError: ARIMA: trend holds the power " + String(power) + " of time, and " + String(last)
+            raise Error("ValueError: ARIMA: trend holds the power " + String(power) + " of time, and " + String(farthest)
                 + " to that power leaves the range of float32; use a lower power, or pass the term scaled as exog")
         var scale = Float64(1.0)
         var centre = Float64(0.0)
         if fitting:
             # the size of the differenced column at the end: power (power - 1) .. of them, n^(power - orders) s^D
+            var centred = (trend & 1) != 0 and orders == 0
+            var wide = farthest  # the largest time; t itself, centred, only spans its n
+            if power == 1 and centred:
+                wide = n_obs
             var size = Float64(1.0)
             for j in range(orders):  # small-loop(the differences, at most two)
                 size *= Float64(power - j)
             for _ in range(power - orders):  # small-loop(the power)
-                size *= Float64(n_obs)
+                size *= Float64(wide)
             for _ in range(seasonal_d):  # small-loop(the seasonal differences, at most two)
                 size *= Float64(s)
             while size * scale > 1.0:  # small-loop(the exponent of a float32)
                 scale *= 0.5
-            if (trend & 1) != 0 and orders == 0:
+            if centred:
                 # the mean of t^power over 1 .. n: exact for 1 and 2, within a part in n^2 above
                 if power == 1:
-                    centre = Float64(n_obs + 1) / 2.0
+                    centre = Float64(2 * shift + n_obs + 1) / 2.0
+                elif shift != 0:
+                    # over 1 + shift .. n + shift, to the second order about their middle m (exact for 2 and 3):
+                    # m^(power - 2) (m^2 + power (power - 1) (n^2 - 1) / 24), the bracket one whole number over 24
+                    var twice = 2 * shift + n_obs + 1
+                    centre = Float64(6 * twice * twice + power * (power - 1) * (n_obs * n_obs - 1)) / 24.0
+                    for _ in range(power - 2):  # small-loop(the power)
+                        centre *= Float64(twice) / 2.0
                 elif power == 2:
                     centre = Float64((n_obs + 1) * (2 * n_obs + 1)) / 6.0
                 else:
@@ -96,13 +115,16 @@ def trend_plan(trend: Int, d: Int, seasonal_d: Int, s: Int, n_obs: Int, last: In
 
 def trend_plan_words(plan: TrendPlan, mut given: List[Float32]):
     """The plan behind the caller's regressors (`exog_filter_layout`'s list, from word `trend_held` on): the powers, the
-    scales, the centres, a word a term each. At most 72 words, once per list; none for a model without a trend."""
+    scales, the centres, the shift of time (below 2^20, exact), a word a term each. At most 96 words, once per list; none
+    for a model without a trend."""
     for j in range(len(plan.powers)):  # small-loop(the trend's terms)
         given.append(Float32(plan.powers[j]))
     for j in range(len(plan.powers)):  # small-loop(the trend's terms)
         given.append(plan.scales[j])
     for j in range(len(plan.powers)):  # small-loop(the trend's terms)
         given.append(plan.centres[j])
+    for _ in range(len(plan.powers)):  # small-loop(the trend's terms)
+        given.append(Float32(plan.shift))
 
 
 @always_inline
@@ -113,7 +135,7 @@ def trend_held(batch_size: Int, n_rows: Int, n_exog: Int) -> Int:
 
 @always_inline
 def trend_cell(t: Int, power: Int, scale: Float32, centre: Float32) -> Float32:
-    """The column of t^power at time t (1 the first observation)."""
+    """The column of t^power at time t (the first observation's is trend_offset, 1 by default)."""
     var base = Float32(t)
     var value = base
     for _ in range(power - 1):
@@ -174,8 +196,9 @@ def trend_host_regressors(
                 var power = Int(src.load(held + i))
                 var scale = src.load(held + terms + i)
                 var centre = src.load(held + 2 * terms + i)
+                var start = first + Int(src.load(held + 3 * terms + i))
                 for t in range(n_rows):
-                    dst.store(unit * n_rows + t, trend_cell(first + t, power, scale, centre))
+                    dst.store(unit * n_rows + t, trend_cell(start + t, power, scale, centre))
             else:
                 var at = (b * n_exog + i - terms) * n_rows
                 for t in range(n_rows):

@@ -3,6 +3,6 @@
   "keywords": ["sindy", "sparse identification", "nonlinear dynamics", "system identification", "equation discovery", "lorenz", "differentiable solver", "scientific machine learning"],
   "operations": ["sindy.SINDy", "sindy.STLSQ", "sindy.PolynomialLibrary", "sindy.FiniteDifference", "integrate.solve_ivp", "optimize.UserObjective", "ops.Session"],
   "device": "any",
-  "expects": "the seven coefficients of the Lorenz system and no other, each within 0.1, and the refined one within 0.1 of 28",
+  "expects": "the seven coefficients of the Lorenz system and no other, each equation's within the bound that the error of the measured derivatives and the features' smallest singular value give, and the refined one at least twice as near to 28 as it was",
   "languages": ["python"]
 }

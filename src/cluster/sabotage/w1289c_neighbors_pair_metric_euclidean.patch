@@ -1,0 +1,8 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -946,4 +946,4 @@
+             var code = slot[].rbc_metric if slot[].kind >= 3 else slot[].metric
+             neighbor_tree_build(slot[].search, estimator, kind, _search_points(slot), slot[].rows, slot[].features,
+-                                code, slot[].metric_arg)
++                                1 if neighbor_pair_code(code) else code, slot[].metric_arg)  # SABOTAGE w1289c-neighbors-pair-metric-euclidean
+     finally:

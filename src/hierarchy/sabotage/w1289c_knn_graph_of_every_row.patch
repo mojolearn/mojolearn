@@ -1,0 +1,7 @@
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -807,3 +807,3 @@
+     elif options.constrained and slot[].conn_mode == _CONN_KNN:
+-        edges = _knn_neighbors(n)
++        edges = n  # SABOTAGE w1289c-knn-graph-of-every-row
+         edge_mode = _CONN_KNN

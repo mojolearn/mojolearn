@@ -145,6 +145,7 @@ from gbdt.methods.greedy_subsets_searcher.isotonic_body import (
     iso_shrunk_leaf,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
+from gbdt.options.catboost_options import SCORE_FUNCTION_L2
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.data.yeti_rank_tasks import YetiRankTasks
 from gbdt.host.gbdt_oracle_pair import HostPairs
@@ -258,6 +259,9 @@ def gbdt_pointwise_host_fit[
     # (lane w1089g) the fit's one spec, over the caller's features; read by the
     # `monotone` instantiation only
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
+    # (lane w1289c) the score where `cosine_score` is False: L2 (and NewtonL2),
+    # SolarL2, LOOL2 or SatL2; the last three neither `size_reg` nor `monotone`
+    plain_score: Int = SCORE_FUNCTION_L2,
 ) raises -> GbdtPointwiseFit:
     """`train` then `fit_with_test` with `use_pointwise_searcher=True` on a
     one-output loss (see the module docstring).
@@ -300,6 +304,11 @@ def gbdt_pointwise_host_fit[
     feature combinations."""
     if not (feature_fraction > 0.0) or feature_fraction > 1.0:
         raise Error("feature_fraction must be finite and in (0, 1]")
+    if plain_score != SCORE_FUNCTION_L2 and (size_reg or monotone):
+        raise Error(
+            "SolarL2, LOOL2 and SatL2 score neither model_size_reg nor"
+            " monotone_constraints"
+        )
     if (
         loss.objective == GBDT_OBJ_QUERY_RMSE
         or loss.objective == GBDT_OBJ_PAIR_LOGIT
@@ -592,6 +601,7 @@ def gbdt_pointwise_host_fit[
                     s_mask, search_one_hot, not cosine_score, score_std_dev,
                     tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
                     level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    plain_score=plain_score,
                 )
             else:
                 splits = _ordered_tree_structure(
@@ -599,6 +609,7 @@ def gbdt_pointwise_host_fit[
                     part_bounds, 1, 0, scale, l2_leaf_reg, s_offset, s_shift,
                     s_mask, search_one_hot, not cosine_score, score_std_dev,
                     tree_seed, cosine_score, sw_off=0, sg_off=n_rows,
+                    plain_score=plain_score,
                 )
         else:
             comptime if monotone:
@@ -624,6 +635,7 @@ def gbdt_pointwise_host_fit[
                     score_std_dev, tree_seed, cosine_score, sw_off=0,
                     sg_off=n_rows,
                     level_rsm=level_rsm, draw_seed=draw_seed, draw_tree=iteration,
+                    plain_score=plain_score,
                 )
             else:
                 splits = _ordered_tree_structure(
@@ -631,7 +643,7 @@ def gbdt_pointwise_host_fit[
                     part_bounds, 1, 0, scale, l2_leaf_reg, feat_offset,
                     feat_shift, feat_mask, search_one_hot, not cosine_score,
                     score_std_dev, tree_seed, cosine_score, sw_off=0,
-                    sg_off=n_rows,
+                    sg_off=n_rows, plain_score=plain_score,
                 )
         var n_leaves = 1 << len(splits)
         var tree_features = List[Int]()

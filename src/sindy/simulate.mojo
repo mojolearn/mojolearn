@@ -17,11 +17,11 @@ from core.result_store import result_at, result_field
 from core.verify_c import (
     VERIFY_C_VALUE_TREE, verify_c_free, verify_c_function_call, verify_c_function_find, verify_c_new, verify_c_result_free,
 )
-from sindy.column import SindyColumn
 from sindy.library import SindyLibrary, SindyTable
 from sindy.program import CONTROL_HELD, CONTROL_LINEAR, CONTROL_NONE, model_record
 from sindy.words import SC_MAP, SC_TURN
 from optimize.quad_words import QuadArgs
+from optimize.word_column import WordColumn
 from usermodel.lower import UmRecord
 
 #: core/member_param_tree.mojo's node kinds
@@ -126,7 +126,7 @@ def _stopped(where: String) -> Error:
                  + "stiff there; fit it again with another threshold, or simulate a shorter time")
 
 
-def simulated[C: SindyColumn](lib: SindyLibrary, table: SindyTable, coef: Int, coef_there: Bool, x0: Int, x0_there: Bool, times: List[Float64],
+def simulated[C: WordColumn](lib: SindyLibrary, table: SindyTable, coef: Int, coef_there: Bool, x0: Int, x0_there: Bool, times: List[Float64],
                               u: Int, controls: Int, u_rows: Int, method: String, rtol: Float64, atol: Float64, dst: Int, there: Bool,
                               where: String) raises:
     """The states at `times`, (times, states) float32 at `dst`, of a continuous model. `u`: the controls on the host, one row or a row a
@@ -152,10 +152,10 @@ def simulated[C: SindyColumn](lib: SindyLibrary, table: SindyTable, coef: Int, c
             var kept = result_at(handle)
             ref y = kept[].arrays[result_field(kept, String("y"))]
             var on = y.on_device()
-            var c = C(List[UInt64](), 1 + 2 * d * m)
+            var c = C(1 + 2 * d * m, 0)
             c.load(1, y.device_word(0) if on else Int(y.data.unsafe_ptr()), d * m, False, on)
-            c.run[SC_TURN](d * m, 0, 4, QuadArgs(1, 1 + d * m, d, m))
-            c.give(1 + d * m, d * m, dst, there)
+            c.run[SC_TURN](d * m, 0, 0, 4, QuadArgs(1, 1 + d * m, d, m))
+            c.give(1 + d * m, d * m, dst, False, there)
             c.finish()
         except problem:
             verify_c_result_free(handle)
@@ -197,16 +197,16 @@ def simulated[C: SindyColumn](lib: SindyLibrary, table: SindyTable, coef: Int, c
         solver.free()
         raise problem^
     solver.free()
-    var c = C(List[UInt64](), 1 + d * m)
+    var c = C(1 + d * m, 0)
     c.load(1, Int(states.unsafe_ptr()), d * m, False, False)
-    c.give(1, d * m, dst, there)
+    c.give(1, d * m, dst, False, there)
     c.finish()
     _ = len(states)
 
 
-def mapped[C: SindyColumn](lib: SindyLibrary, mut table: SindyTable, coef: Int, coef_there: Bool, x0: Int, x0_there: Bool, steps: Int, u: Int,
+def mapped[C: WordColumn](lib: SindyLibrary, mut table: SindyTable, coef: Int, coef_there: Bool, x0: Int, x0_there: Bool, steps: Int, u: Int,
                            u_there: Bool, dst: Int, there: Bool) raises:
-    """The first `steps` states, x0 the first, of a discrete-time model, (steps, states) at `dst`; the controls a row a step."""
+    """The first `steps` states, x0 the first, of a discrete-time model, (steps, states) at `dst`; the controls a row a step, steps - 1 of them."""
     var d = lib.states
     var p = table.features
     var table_at = 1
@@ -215,13 +215,14 @@ def mapped[C: SindyColumn](lib: SindyLibrary, mut table: SindyTable, coef: Int, 
     var out_at = u_at + max(steps * lib.controls, 1)
     var plans = List[UInt64]()
     swap(plans, table.plans)
-    var c = C(plans^, out_at + steps * d)
+    var c = C(out_at + steps * d, 0)
+    c.programs(plans^, List[Float32]())
     c.put(table_at, table.words.copy())
     c.load(coef_at, coef, d * p, False, coef_there)
     c.load(out_at, x0, d, False, x0_there)
     if lib.controls > 0:
-        c.load(u_at, u, steps * lib.controls, False, u_there)
-    c.run[SC_MAP](1, lib.inputs() + p + table.outputs + table.slots, steps * (table.work + 2 * d * p),
+        c.load(u_at, u, (steps - 1) * lib.controls, False, u_there)
+    c.run[SC_MAP](1, lib.inputs() + p + table.outputs + table.slots, 0, steps * (table.work + 2 * d * p),
                   QuadArgs(table_at, coef_at, out_at, steps, d, u_at, lib.controls))
-    c.give(out_at, steps * d, dst, there)
+    c.give(out_at, steps * d, dst, False, there)
     c.finish()

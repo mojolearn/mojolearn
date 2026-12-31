@@ -28,7 +28,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identic
 from mixture.nk_order import gmm_nk_fold_levels
 from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
     l2_unexp_core, sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows, pair_distance,
-    PD_SQEUCLIDEAN, PD_CORRELATION, PD_CANBERRA, PD_BRAYCURTIS, PD_HAMMING, PD_YULE, PD_METRIC_COUNT,
+    PD_SQEUCLIDEAN, PD_CORRELATION, PD_CANBERRA, PD_BRAYCURTIS, PD_HAMMING, PD_NAN_EUCLIDEAN, PD_YULE, PD_METRIC_COUNT,
 )
 # lane w520-s3a: sqdist_cell lives in the cluster leaf cluster/plus_plus_cells.mojo (KMeans's host column reads it too).
 # Lane w530-t4 (the w530-t3 audit's leftover): the wrapper `sq_dist_rows(a, i, b, j, d)`, a second name for the one
@@ -365,14 +365,44 @@ def metric_pair_served(metric: Int) -> Bool:
     """The METRIC_PAIR codes a tree of rows takes: those that need nothing but the two rows and have no code below 5."""
     var pd = metric - METRIC_PAIR
     return (pd == PD_SQEUCLIDEAN or pd == PD_CORRELATION or pd == PD_CANBERRA or pd == PD_BRAYCURTIS
-            or (pd >= PD_HAMMING and pd <= PD_YULE))
+            or (pd >= PD_HAMMING and pd <= PD_NAN_EUCLIDEAN))
 
 
 def metric_pair_walked(metric: Int) -> Bool:
     """Of `metric_pair_served`'s, the ones scikit-learn's DistanceMetric has, whose single linkage without a connectivity
     graph is its own spanning tree walk; the others go to SciPy's linkage there."""
     var pd = metric - METRIC_PAIR
-    return metric_pair_served(metric) and pd != PD_SQEUCLIDEAN and pd != PD_CORRELATION and pd != PD_YULE
+    return (metric_pair_served(metric) and pd != PD_SQEUCLIDEAN and pd != PD_CORRELATION and pd != PD_YULE
+            and pd != PD_NAN_EUCLIDEAN)
+
+
+@always_inline
+def nearest_mask_row(ds: FPtr, n: Int, k: Int, dst: FPtr, i: Int):
+    """Row i of the graph of the k nearest rows (lane w1289c; `agglo.nearest_graph_tree`): dst[i, j] = 1 for row i itself
+    and the k - 1 rows j nearest to it by the n x n distances `ds` (the lower row on a tie), 0 for the others. One pass over
+    the row's distances a neighbor, which keeps no list: k is at most 30 (the rows a dense tree takes)."""
+    var at = i * n
+    for j in range(n):
+        dst[unsafe_offset=at + j] = Float32(1) if j == i else Float32(0)
+    var last = Float32(0)
+    var last_j = -1
+    for step in range(k - 1):
+        var best = Float32(0)
+        var best_j = -1
+        for j in range(n):
+            if j == i:
+                continue
+            var v = ds[unsafe_offset=at + j]
+            if step > 0 and not (v > last or (v == last and j > last_j)):
+                continue
+            if best_j < 0 or v < best:
+                best = v
+                best_j = j
+        if best_j < 0:
+            return
+        dst[unsafe_offset=at + best_j] = Float32(1)
+        last = best
+        last_j = best_j
 
 
 # DEVIATION 5111 (the non-euclidean metrics, OPTICS's metric option; pdist_check). Lane w530-t3 (2026-12-20): every

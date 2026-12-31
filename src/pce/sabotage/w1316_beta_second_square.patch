@@ -1,0 +1,9 @@
+diff --git a/pce/pulls.mojo b/pce/pulls.mojo
+--- a/pce/pulls.mojo
++++ b/pce/pulls.mojo
+@@ -221,4 +221,4 @@
+                 var log_both = dneg(dadd(ddiv(D64_TWO, t), ddiv(D64_ONE, dadd(t, D64_ONE))))
+                 if k > 1:
+-                    log_both = dadd(log_both, dsub(ddiv(D64_ONE, dadd(at, s)), ddiv(D64_ONE, dsub(t, D64_ONE))))
++                    log_both = dadd(log_both, ddiv(D64_ONE, dadd(at, s)))  # SABOTAGE w1316-beta-second-square
+                 var weight = dmul(in_b, base.two[k])

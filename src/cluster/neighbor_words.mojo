@@ -7,7 +7,7 @@ members of another family (Isomap, LocallyLinearEmbedding: decomposition/xdecomp
 and ask for the search itself through cluster/seam_neighbor_tree.mojo, so their unit compiles no tree. Imports the
 distance codes only; no state, no allocation but a refusal's text."""
 from neighbors.impl.distance.detail.distance_cells import (
-    PD_BRAYCURTIS, PD_CANBERRA, PD_HAVERSINE, PD_MAHALANOBIS, PD_MINKOWSKI, PD_SEUCLIDEAN,
+    PD_BRAYCURTIS, PD_CANBERRA, PD_CHEBYSHEV, PD_HAVERSINE, PD_MAHALANOBIS, PD_MINKOWSKI, PD_SEUCLIDEAN,
 )
 from neighbors.impl.distance.detail.distance_ops import (
     DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_HAVERSINE, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_L2_SQRT_UNEXPANDED, DIST_LINF,
@@ -27,6 +27,16 @@ comptime NEIGHBOR_ALGORITHM_AUTO = 4
 #: a metric of pairwise_distances (PD_*) as a tree's distance code: this and its PD_* code (cluster/space_tree_cells.mojo
 #: TREE_METRIC_PD, restated: a leaf imports no tree; cluster/space_tree.mojo `tree_cells_checked` holds the sums)
 comptime NEIGHBOR_CODE_PD = 100
+#: those the neighbour estimators search by that code (lane w1289c): 'hamming' (112) to 'yule' (118)
+comptime NEIGHBOR_CODE_PAIR_FIRST = 112
+comptime NEIGHBOR_CODE_PAIR_LAST = 118
+
+
+def neighbor_pair_code(code: Int) -> Bool:
+    """Whether a neighbour estimator's distance code is one of those: its own brute-force and radius passes have no such
+    distance, and the tree entry answers every search (cluster/neighbors_member.mojo `_search_kind`)."""
+    return code >= NEIGHBOR_CODE_PAIR_FIRST and code <= NEIGHBOR_CODE_PAIR_LAST
+
 
 #: added to the distance code of a tree over rows MOVED INTO THE METRIC'S SPACE (neighbors/metric_space.mojo): seuclidean,
 #: mahalanobis and a weighted minkowski, whose distances are the euclidean and the minkowski distances of the moved rows
@@ -71,6 +81,8 @@ def neighbor_pairwise_code(metric: Int, keywords: Bool, power: Float64 = 2.0) ->
         return neighbor_moved_code(metric, power)
     if metric < 0:
         return -1
+    if metric == PD_CHEBYSHEV:  # (DBSCAN's; OPTICS and Isomap have a code of their own for it)
+        return DIST_LINF
     if metric == PD_CANBERRA:
         return DIST_CANBERRA
     if metric == PD_BRAYCURTIS:
@@ -88,6 +100,8 @@ def neighbor_tree_metric(code: Int) -> Int:
     if (code == DIST_L1 or code == DIST_LINF or code == DIST_LP_UNEXPANDED or code == DIST_CANBERRA
             or code == DIST_BRAY_CURTIS):
         return code
+    if code == NEIGHBOR_CODE_PAIR_LAST:  # 'yule': no tree of its name (`neighbor_tree_serves`), a search of every row
+        return code
     # the metrics a ball tree measures by the distance body itself (cluster/space_tree_cells.mojo TREE_METRIC_PD + PD_*:
     # 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'haversine')
     if (code >= 112 and code <= 117) or code == 119:
@@ -100,7 +114,7 @@ def neighbor_tree_metric(code: Int) -> Int:
 def neighbor_tree_serves(algorithm: Int, code: Int) -> Bool:
     """Whether the tree of `algorithm` (NEIGHBOR_ALGORITHM_KD_TREE / _BALL_TREE) searches distance code `code`."""
     var metric = neighbor_tree_metric(code)
-    if metric < 0:
+    if metric < 0 or metric == NEIGHBOR_CODE_PAIR_LAST:
         return False
     if algorithm == NEIGHBOR_ALGORITHM_KD_TREE:
         return metric != DIST_CANBERRA and metric != DIST_BRAY_CURTIS and metric < 100

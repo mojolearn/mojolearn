@@ -1,7 +1,7 @@
 diff --git a/sindy/regress.mojo b/sindy/regress.mojo
 --- a/sindy/regress.mojo
 +++ b/sindy/regress.mojo
-@@ -182,4 +182,4 @@
+@@ -192,4 +192,4 @@
          var kept = 0
          for r in range(k):  # the features left
 -            if dge(dabs(x[unsafe_offset=r]), h[unsafe_offset=RH_FIRST]):

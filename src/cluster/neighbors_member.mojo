@@ -203,7 +203,9 @@ from cluster.neighbor_search import (
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_AUTO, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
     neighbor_algorithm_refuse, neighbor_tree_serves,
+    NEIGHBOR_CODE_PAIR_FIRST, NEIGHBOR_CODE_PAIR_LAST, NEIGHBOR_CODE_PD, neighbor_pair_code,
 )
+from neighbors.impl.distance.detail.distance_cells import pd_metric_name
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
 from neighbors.radius_run import row_values_sort_run  # lane w530-t16: the segmented row sort's one entry
 from neighbors.radius_run import radius_widen_run
@@ -645,6 +647,26 @@ def _rbc_code(brute: Int) -> Int:
     return -1
 
 
+@always_inline
+def _pair_metric(slot: _SlotPtr) -> Bool:
+    """A state under 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' or 'yule' (lane w1289c;
+    cluster/neighbor_words.mojo `neighbor_pair_code`): the tree entry answers its searches, every row read under 'brute'
+    and for yule."""
+    return neighbor_pair_code(slot[].metric)
+
+
+@always_inline
+def _pair_scan(slot: _SlotPtr) -> Bool:
+    """Of `_pair_metric`'s, a search that reads every row: algorithm='brute', and yule, which no tree bounds."""
+    return slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE or slot[].metric == NEIGHBOR_CODE_PAIR_LAST
+
+
+def _pair_said(slot: _SlotPtr):
+    """`execution_` after a tree-entry search that read every row for a state of `_pair_metric`: the brute-force search."""
+    if _pair_metric(slot) and _pair_scan(slot):
+        slot[].search.ran_other(0)
+
+
 def _effective_metric_code(spelled: Int, p: Float64) -> Int:
     """`effective_metric_`'s text code of a radius estimator's packed metric spelling (THE RADIUS ESTIMATORS' METRIC
     SPELLINGS; lane AUDIT-P3-M-NBR): the spelling's own name (euclidean 0, l2 1, cityblock 2, l1 3, manhattan 4,
@@ -760,7 +782,9 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
         # w520-s2: scikit-learn's minkowski rule (`knn_effective_metric_code`) and `effective_metric_` /
         # `effective_metric_params_` of the k-NN kinds, once here (-1: no metric input check, no effective metric)
         state.metric = knn_effective_metric_code(state.metric, words[unsafe_offset=3])
-        if state.metric >= 0:
+        if neighbor_pair_code(state.metric):
+            state.effective[0] = Int32(_METRIC_MAHALANOBIS + 1 + state.metric - NEIGHBOR_CODE_PAIR_FIRST)  # (the text_codes' order)
+        elif state.metric >= 0:
             state.effective[0] = Int32(state.metric)
             if state.space.form != MSPACE_FORM_NONE or state.space.p_given:
                 # lane w709: scikit-learn's names and dict with metric_params ('minkowski' whatever p with weights)
@@ -778,7 +802,9 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
         # lane AUDIT-P3-M-NBR: the radius estimators' spelling codes (THE RADIUS ESTIMATORS' METRIC SPELLINGS):
         # the cover's code in the low bits, `effective_metric_`'s text code once here
         var spelled = Int(words[unsafe_offset=2])
-        if spelled >= 0 and spelled < KNN_DIST_FP_TANIMOTO:
+        if neighbor_pair_code(spelled):
+            state.effective[0] = Int32(_EFFECTIVE_HAVERSINE + 1 + spelled - NEIGHBOR_CODE_PAIR_FIRST)  # (the text_codes' order)
+        elif spelled >= 0 and spelled < KNN_DIST_FP_TANIMOTO:
             state.rbc_metric = spelled & _COVER_BITS
             state.metric = state.rbc_metric
             state.effective[0] = Int32(_effective_metric_code(spelled, words[unsafe_offset=3]))
@@ -811,6 +837,11 @@ def _search_admit(slot: _SlotPtr) raises:
     estimator named 'brute' under a metric only a ball tree searches within a radius is refused here too (lane w1096),
     never answered by the tree. A few compares a fit for 'auto' and brute force."""
     var algorithm = slot[].search.algorithm
+    if slot[].rbc and slot[].kind >= 3 and (_ball_tree_only(slot) or _pair_metric(slot)):
+        # (lane w1289c) the k-NN kinds refuse such a metric at the query (`_rbc_refuse`)
+        raise Error("ValueError: mojolearn " + _name(slot) + ": Metric '" + _brute_metric_name(slot[].rbc_metric)
+            + "' not valid for algorithm='rbc': the random ball cover searches 'euclidean', 'manhattan', 'chebyshev' and "
+            + "'minkowski'. Pass algorithm='auto' for this metric")
     if algorithm != NEIGHBOR_ALGORITHM_KD_TREE and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE:
         if algorithm == NEIGHBOR_ALGORITHM_BRUTE and _ball_tree_only(slot):
             raise Error("ValueError: mojolearn " + _name(slot) + ": Metric '" + _brute_metric_name(slot[].rbc_metric)
@@ -846,6 +877,8 @@ def _search_fit(slot: _SlotPtr, call: _CallPtr, fit: Bool) raises:
     state's). One compare for a brute-force state."""
     slot[].searched = False
     if slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE:
+        if _pair_metric(slot):
+            neighbor_search_drop(slot[].search)
         return
     neighbor_search_drop(slot[].search)  # (a GPU library's tree releases its device words: lane w748's audit)
     if fit:
@@ -862,6 +895,8 @@ def _search_kind(slot: _SlotPtr, k: Int, queries: Int) -> Int:
     (cluster/neighbor_search.mojo `neighbor_auto_takes_tree`: brute force in a build without its define), and a tree
     already built is used as it is."""
     var algorithm = slot[].search.algorithm
+    if _pair_metric(slot) and not slot[].rbc:
+        return NEIGHBOR_ALGORITHM_BALL_TREE  # (its searches take no fold route: `_fold_route`)
     if algorithm == NEIGHBOR_ALGORITHM_BRUTE or slot[].fp or slot[].query_fold.has_fold != 0:
         # (fold queries are a scope's device rows, which the resident brute-force search gathers: 'auto' only; a
         # tree named by the caller takes no fold route, `_fold_route`)
@@ -901,14 +936,18 @@ def _search_tree(slot: _SlotPtr, estimator: String, kind: Int) raises:
         return
     var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=slot[].mint_lock)))
     shared_slot_wait_lock(lock)
+    var leaf = slot[].search.leaf_size
     try:
         if not (slot[].search.built and slot[].search.built_kind == kind):
+            if _pair_metric(slot) and _pair_scan(slot):
+                slot[].search.leaf_size = max(slot[].rows, 1)  # one leaf: every query reads every row (lane w1289c)
             if slot[].fold_base != 0:
                 _own_points(slot)
             var code = slot[].rbc_metric if slot[].kind >= 3 else slot[].metric
             neighbor_tree_build(slot[].search, estimator, kind, _search_points(slot), slot[].rows, slot[].features,
                                 code, slot[].metric_arg)
     finally:
+        slot[].search.leaf_size = leaf
         shared_slot_unlock(lock)
 
 
@@ -1285,7 +1324,7 @@ def _fold_route(slot: _SlotPtr, call: _CallPtr) raises -> Bool:
     if slot[].space.form != MSPACE_FORM_NONE:
         return False  # lane w709: metric_params: the fold's rows are moved into the metric's space, not X's own
     if (slot[].search.algorithm == NEIGHBOR_ALGORITHM_KD_TREE
-            or slot[].search.algorithm == NEIGHBOR_ALGORITHM_BALL_TREE):
+            or slot[].search.algorithm == NEIGHBOR_ALGORITHM_BALL_TREE or slot[].rbc or _pair_metric(slot)):
         return False  # lane w749a: a tree named by the caller is built over the fold's rows gathered once
     return nb_fold_ready_call(call[].route.entry.call)
 
@@ -1483,6 +1522,8 @@ def _given_vote(slot: _SlotPtr, call: _CallPtr, estimator: String, dist: Int, id
     """`_fp_vote`'s search into the nq x k distances at `dist` and int32 row numbers at `idx`, then the vote over them."""
     if slot[].fp:
         _ = _fp_neighbors(slot, call, estimator, k, dist, idx)
+    elif slot[].rbc:
+        _rbc_neighbors(slot, call, estimator, k, dist, idx)
     else:
         # THE TREE ROUTE (lane w749a; `_predict` and `_predict_proba` send a tree state here): the same vote over
         # the tree's neighbours, which are the brute-force search's
@@ -2016,7 +2057,7 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].fp:
         _fp_predict(slot, call, estimator)  # the fingerprint metrics (lane parity-large-a)
         return
-    if _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE:
+    if slot[].rbc or _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE:
         # THE TREE ROUTE (lane w749a): the tree's neighbours, then the neighbours table's vote on them (the
         # fingerprint route's form, `_fp_vote`: the search and the vote as two steps). One compare otherwise.
         _fp_predict(slot, call, estimator)
@@ -2138,12 +2179,12 @@ def _predict_proba(slot: _SlotPtr, call: _CallPtr) raises:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
     if call[].dst.data < 0:
         _proba_in_slot(slot, call, estimator,
-                       slot[].fp or _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE)
+                       slot[].fp or slot[].rbc or _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE)
         return
     if slot[].fp:
         _fp_predict_proba(slot, call, estimator)  # the fingerprint metrics (lane parity-large-a)
         return
-    if _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE:
+    if slot[].rbc or _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE:
         _fp_predict_proba(slot, call, estimator)  # THE TREE ROUTE (lane w749a), as `_predict`
         return
     if slot[].outputs > 1:
@@ -2469,6 +2510,8 @@ def _brute_metric_name(code: Int) -> String:
         return String("jensenshannon")
     if code == KNN_DIST_HAVERSINE:
         return String("haversine")
+    if neighbor_pair_code(code):
+        return pd_metric_name(code - NEIGHBOR_CODE_PD)
     return String("code ") + String(code)
 
 
@@ -2579,6 +2622,9 @@ def _member_kneighbors_room(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].searched = True
         _ = len(fx.held)  # the widened counts, read by the search above
         return
+    if _pair_metric(slot):
+        raise Error("ValueError: mojolearn " + estimator + ": reference_rows_per_shard is not served with metric='"
+            + _brute_metric_name(slot[].metric) + "': give devices alone, and every device holds the whole fit")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     knn_check_metric_input(estimator, slot[].metric, call[].x.data, nq * call[].x.cols)
     neighbor_features_admit(call[].x.cols, slot[].features)
@@ -2877,6 +2923,7 @@ def _member_kneighbors_x(slot: _SlotPtr, call: _CallPtr) raises:
             _tree_queries_admit(call, estimator)
             _search_tree(slot, estimator, tree_kind)
             neighbor_tree_knn(slot[].search, estimator, call[].x.data, nq, k, distances, ids_at)
+            _pair_said(slot)
             used = -1
         else:
             used = _kneighbors_run(slot, call, estimator, k, rbc, dist, slot[].query_tile,
@@ -3025,6 +3072,7 @@ def _tree_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, kind: In
                                                   dist)
     if not want_dist:
         dist = List[Float32]()
+    _pair_said(slot)
     slot[].searched = True
     _ = len(held)  # the moved queries, read by the search through their address
     return edges
@@ -3043,8 +3091,29 @@ def _tree_neighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, kind: Int
     _tree_queries_admit(call, estimator)
     _search_tree(slot, estimator, kind)
     neighbor_tree_knn(slot[].search, estimator, call[].x.data, call[].x.rows, slot[].k, dist, idx)
+    _pair_said(slot)
     slot[].searched = True
     return call[].x.rows
+
+
+def _rbc_neighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, dist: Int, idx: Int) raises:
+    """The search of a predict under algorithm='rbc' (lane w1289c): the k nearest fitted rows of every row of `call.x` by the
+    random ball cover (`_kneighbors_run`, kneighbors' own search, exact), with `_request`'s checks in its words; distances
+    into `dist`, int32 ids into `idx` (n x k), the two buffers the vote reads. Once per predict."""
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    knn_check_width(call[].x.cols, slot[].features)
+    if k < 1 or k > slot[].rows:
+        raise Error("mojolearn: n_neighbors must be in [1, " + String(slot[].rows) + "], got " + String(k))
+    _rbc_refuse(slot, estimator)
+    if slot[].fold_base != 0:
+        _own_points(slot)  # the ball cover reads host rows
+    var used = _kneighbors_run(slot, call, estimator, k, True, KnnDistWords(slot[].rbc_metric, slot[].metric_arg, 0), 0,
+                               (call[].flags & MEMBER_X_UNTESTED) != 0, dist, idx)
+    if idx >= 0:  # (numbers left in a slot were tested there: neighbors/estimator.mojo `rbc_knn_search`)
+        neighbor_filled_admit(_lowest_i32(idx, call[].x.rows * k))
+    slot[].search.ran_other(1)
+    slot[].searched = True
+    slot[].report_candidates = used
 
 
 def _member_graph_transform(slot: _SlotPtr, call: _CallPtr) raises:
@@ -3202,7 +3271,7 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     var no_dist = not want_dist and not sort and call[].route.vendor != 0
     dist = List[Float32](length=0 if no_dist else max(edges, 1), fill=Float32(0.0))
     _radius_fill_wide(call, request, edges, sort, Int(ids.unsafe_ptr()), 0 if no_dist else Int(dist.unsafe_ptr()))
-    slot[].search.ran_other(0)
+    slot[].search.ran_other(1 if slot[].rbc else 0)
     slot[].searched = True
     _ = len(held)  # the moved queries, read by both passes through the request
     return edges
@@ -4232,9 +4301,6 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             algorithm = -1 - Int(words[unsafe_offset=6])
             if algorithm < 0 or algorithm > NEIGHBOR_ALGORITHM_AUTO:
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown k-NN algorithm code " + String(Int(words[unsafe_offset=6])))
-            if algorithm == 1 and words[unsafe_offset=0] != 2.0 and words[unsafe_offset=0] < Float64(NB_KIND_KNN_TRANSFORMER):
-                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: only NearestNeighbors (kind 2) and the neighbour transformers search a random "
-                    + "ball cover")
             radius = words[unsafe_offset=7]
             if words[unsafe_offset=0] == Float64(NB_KIND_RADIUS_CLASSIFIER) and words[unsafe_offset=5] != 0.0 and words[unsafe_offset=5] != 1.0 and (
                     words[unsafe_offset=5] != 2.0):  # 2: a given label (lane wire-core3, W-OUTLIER)

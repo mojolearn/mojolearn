@@ -11,7 +11,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from neighbors.neighbors_knn_run import (
     KNN_DIST_LP, KNN_DIST_JS, KNN_DIST_COSINE, KNN_MINKOWSKI_OK, KNN_MINKOWSKI_NOT_POSITIVE,
-    KNN_MINKOWSKI_SUBNORMAL, knn_refuse_rbc_vote, knn_refuse_distance_inner_product, knn_refuse_algorithm,
+    KNN_MINKOWSKI_SUBNORMAL, knn_refuse_distance_inner_product, knn_refuse_algorithm,
     knn_refuse_metric_name, knn_refuse_metric_unknown, knn_metric_code, KNN_DIST_HAVERSINE, knn_check_haversine_columns,
     knn_minkowski_status, knn_refuse_minkowski, knn_check_metric_input, knn_refuse_metric_status,
     knn_refuse_callable_weights, knn_refuse_weights, knn_weights_code, knn_check_y_rank, knn_check_y_rows,
@@ -31,11 +31,11 @@ def refused(message: String, prefix: String) -> Bool:
 def fixture(unit: Int) raises:
     if unit == 0:
         try:
-            knn_refuse_rbc_vote("KNeighborsClassifier")
+            knn_refuse_distance_inner_product("KNeighborsClassifier")
             raise Error("accepted")
         except e:
-            require(refused(String(e), "mojolearn KNeighborsClassifier: algorithm='rbc' is refused. The ball cover"),
-                    "rbc vote refusal wording")
+            require(refused(String(e), "mojolearn KNeighborsClassifier: weights='distance' is refused with "
+                            + "metric='inner_product'"), "inner product refusal wording of the classifier")
     elif unit == 1:
         try:
             knn_refuse_distance_inner_product("KNeighborsRegressor")

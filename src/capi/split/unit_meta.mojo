@@ -202,7 +202,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         split_put_result(result, pearson_bootstrap_intervals(split_int(aa, na, 0), split_int(aa, na, 1),
             split_int(aa, na, 2), bitcast[DType.float64](Int64(split_int(pp, np, 8))), split_int(pp, np, 1), split_int(pp, np, 2),
             StBootstrap(split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 7), split_int(pp, np, 5)),
-            split_int(pp, np, 6)))
+            split_int(pp, np, 6), split_int(pp, np, 9) != 0))
     elif not meta_iterimp_seam_answer(seam, aa, na, pp, np):  # lane untangle3 (606-607): after every per-call seam
         if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
             schema_rows_put(schema_rows_meta(split_int(pp, np, 1)), aa, na)

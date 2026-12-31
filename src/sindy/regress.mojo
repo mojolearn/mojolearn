@@ -9,24 +9,27 @@ of sindy/cells.mojo SC_GRAM_SUM, features then targets), so its work does not gr
   SC_SR3          sparse relaxed regularized regression (P. Zheng et al., IEEE Access 7, 2019, 1404-1423): min over c, w of
                   |T c - y|^2 / 2 + lam R(w) + |c - w|^2 / (2 nu), by turns
   SC_SSR          the stepwise sparse regressor (L. Boninsegna, F. Nueske and C. Clementi, J. Chem. Phys. 148, 2018, 241723): one feature
-                  out a step
-  SC_FROLS        forward regression by orthogonal least squares (S. Billings, Nonlinear System Identification, 2013, chapter 3): one in a
+                  out a step; SC_PICK then takes the step that is best for all the targets of a model together
+  SC_FROLS       forward regression by orthogonal least squares (S. Billings, Nonlinear System Identification, 2013, chapter 3): one in a
                   step, the one that takes most off the error
   SC_CONSTRAINED  SR3 of all the targets together with C c = d (K. Champion et al., IEEE Access 8, 2020, 169259-169271)
-  SC_ADJOINT      the unknowns the gradient of a regression is made of (docs/families/sindy.md THE GRADIENT)
+  SC_ADJOINT, SC_CONSTRAINED_ADJOINT      the unknowns the gradient of a regression is made of (docs/families/sindy.md THE GRADIENT)
 
-A feature the ones before it determine (its pivot is below 2^-40 of its own square) gets the coefficient 0. A sum of residuals over the
-samples is y' y - 2 c' b + c' G c. float64 words in one fixed order. No allocation, no state."""
+A feature the ones before it determine (its pivot is below 2^-40 of its own square) gets the coefficient 0: what the factorization here has
+that cholesky/chol_cell.mojo's, which stops at such a pivot, has not. A sum of residuals over the samples is y' y - 2 c' b + c' G c.
+float64 words in one fixed order. No allocation, no state."""
 from cholesky.trsm_cell import trsm_pivot_d64, trsm_term_d64
 from core.d64_words import (
     D64, D64_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfma, dfrom_int, dge, dgt, dlt, dmax, dmin, dmul, dneg, dsqrt,
     dsub,
 )
+from core.sym_jacobi64 import dsym_rotation
 from optimize.quad_words import QuadArgs
 from sindy.cells import PW
 from sindy.words import (
     RG_L0, RG_L1, RG_L2, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_MAX_ITER, RH_NORMALIZE, RH_P, RH_Q, RH_ROWS, RH_RULE, RH_SECOND,
-    RH_START, RH_TOL, RH_UNBIAS, SC_ADJOINT, SC_CONDITION, SC_CONSTRAINED, SC_FROLS, SC_SR3, SC_SSR, SC_STLSQ, SINDY_DEPENDENT,
+    RH_START, RH_TOL, RH_UNBIAS, SC_ADJOINT, SC_CONDITION, SC_CONSTRAINED, SC_CONSTRAINED_ADJOINT, SC_FROLS, SC_PICK, SC_SR3, SC_SSR, SC_STLSQ,
+    SINDY_DEPENDENT,
 )
 
 #: 2^-52, the least part of the largest eigenvalue the smallest one is taken for
@@ -40,9 +43,16 @@ def regress_slots(cell: Int, p: Int, q: Int, rows: Int) -> Int:
     """The words of one unit of the launch `cell`."""
     if cell == SC_CONSTRAINED:
         return p * p + p + rows * p * q + rows * rows + 3 * p * q + rows
+    if cell == SC_CONSTRAINED_ADJOINT:
+        return p * p + 2 * p + rows * p * q + rows * rows + rows
     if cell == SC_CONDITION:
         return p * p
     return 2 * p * p + 10 * p
+
+
+def ssr_steps(p: Int, max_iter: Int) -> Int:
+    """The models SC_SSR makes of one target, the one of every feature the first."""
+    return min(max_iter, p - 1) + 1
 
 
 @always_inline
@@ -203,8 +213,9 @@ def _price(h: PW) -> D64:
 
 
 @always_inline
-def _ssr(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
-    """SC_SSR; the steps made. Of all the steps' coefficients the ones of the least error, a term's price added for each."""
+def _ssr(w: PW, h: PW, g: PW, model: Int, j: Int, costs: PW, rows: PW, steps: Int, scr: PW) -> Int:
+    """SC_SSR; the steps made. Of each of the `steps` models its error with a term's price added for each (`costs`), and its coefficients
+    (`rows`). A target with no feature left to take out stands at its last model while the others go on."""
     var p = _int(h, RH_P)
     var side = p + _int(h, RH_Q)
     var scales = scr.unsafe_offset(p * p)
@@ -215,16 +226,12 @@ def _ssr(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
     _scales(g, side, h, p, scales)
     var k = _allowed(w, h, model, j, p, left)
     var alpha = h[unsafe_offset=RH_SECOND]
-    var best = D64_INF
-    _put(dst, p, scales, left, 0, x)
     var made = 0
-    while k > 0:  # the features left, one fewer a turn
+    while True:  # the features left, one fewer a turn
         _ridge(g, side, p + j, scales, left, k, alpha, scr, x)
-        var cost = dadd(_error(g, side, p + j, scales, left, k, x), dmul(_price(h), dfrom_int(k)))
-        if dlt(cost, best):
-            best = cost
-            _put(dst, p, scales, left, k, x)
-        if k == 1 or made >= _int(h, RH_MAX_ITER):
+        costs[unsafe_offset=made] = dadd(_error(g, side, p + j, scales, left, k, x), dmul(_price(h), dfrom_int(k)))
+        _put(rows.unsafe_offset(made * p), p, scales, left, k, x)
+        if k <= 1 or made + 1 >= steps:
             break
         made += 1
         var gone = 0
@@ -248,7 +255,30 @@ def _ssr(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
         for r in range(gone, k - 1):  # the ones behind move up
             left[unsafe_offset=r] = left[unsafe_offset=r + 1]
         k -= 1
+    for s in range(made + 1, steps):  # the steps the other targets may still make
+        costs[unsafe_offset=s] = costs[unsafe_offset=made]
+        for a in range(p):
+            rows[unsafe_offset=s * p + a] = rows[unsafe_offset=made * p + a]
     return made
+
+
+@always_inline
+def _pick(u: Int, a: QuadArgs, w: PW, p: Int, q: Int):
+    """SC_PICK. The coefficients (i2) of target u % q of model u // q at the step whose costs, added over the model's targets, are the least, the
+    first of equals: i3 the costs, i4 the steps' coefficients, i5 the steps."""
+    var steps = a.i5
+    var first = u - u % q
+    var best = D64_INF
+    var taken = 0
+    for s in range(steps):
+        var whole = D64_ZERO
+        for j in range(q):  # the model's targets
+            whole = dadd(whole, w[unsafe_offset=a.i3 + (first + j) * steps + s])
+        if dlt(whole, best):
+            best = whole
+            taken = s
+    for k in range(p):  # the features
+        w[unsafe_offset=a.i2 + u * p + k] = w[unsafe_offset=a.i4 + (u * steps + taken) * p + k]
 
 
 @always_inline
@@ -372,6 +402,18 @@ def _sr3(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
 
 
 @always_inline
+def _held_matrix(c: PW, turned: PW, rows: Int, many: Int, small: PW):
+    """The factor of C H^-1 C', `turned` the rows of C H^-1."""
+    for r in range(rows):  # the constraints
+        for s in range(r + 1):
+            var v = D64_ZERO
+            for e in range(many):  # the coefficients
+                v = dfma(c[unsafe_offset=r * many + e], turned[unsafe_offset=s * many + e], v)
+            small[unsafe_offset=r * rows + s] = v
+    _factor(small, rows)
+
+
+@always_inline
 def _constrained(w: PW, h: PW, g: PW, dst: PW, scr: PW) -> Int:
     """SC_CONSTRAINED: every target at once; the turns made. c = the free solution less H^-1 C' s, with (C H^-1 C') s = C c_free - d,
     H = G + I / nu for each target; then w, as in `_sr3`."""
@@ -406,13 +448,7 @@ def _constrained(w: PW, h: PW, g: PW, dst: PW, scr: PW) -> Int:
             turned[unsafe_offset=r * many + e] = c[unsafe_offset=r * many + e]
         for j in range(q):  # the targets
             _solve(scr, p, turned.unsafe_offset(r * many + j * p))
-    for r in range(rows):  # C H^-1 C'
-        for s in range(r + 1):
-            var v = D64_ZERO
-            for e in range(many):  # the coefficients
-                v = dfma(c[unsafe_offset=r * many + e], turned[unsafe_offset=s * many + e], v)
-            small[unsafe_offset=r * rows + s] = v
-    _factor(small, rows)
+    _held_matrix(c, turned, rows, many, small)
     var made = 0
     while made < _int(h, RH_MAX_ITER):  # c given w, then w given c
         for j in range(q):  # the targets
@@ -443,11 +479,70 @@ def _constrained(w: PW, h: PW, g: PW, dst: PW, scr: PW) -> Int:
 
 
 @always_inline
-def _adjoint(h: PW, g: PW, j: Int, given: PW, c: PW, l: PW, u: PW, method: Int, scr: PW):
-    """SC_ADJOINT of target j: with M u = r the equations the coefficients c solve where the choice of features stands still, l with
-    M l = the gradient that reached c (`given`), and u. Least squares and ridge on the features whose coefficient is not 0: M the part of
-    G there and the ridge (0 where the coefficients were refitted). SR3's own: every feature, M = G and 1 / nu on those that are 0 (L0,
-    L1), r = b, less lam times the signs (L1); or G and 2 lam / (1 + 2 lam nu), c = u / (1 + 2 lam nu) (L2)."""
+def _shrinkage(h: PW) -> D64:
+    """What L2's proximal map multiplies by: 1 / (1 + 2 lam nu)."""
+    return ddiv(D64_ONE, dfma(D64_TWO, dmul(h[unsafe_offset=RH_FIRST], h[unsafe_offset=RH_SECOND]), D64_ONE))
+
+
+@always_inline
+def _system(h: PW, g: PW, j: Int, given: PW, c: PW, relaxed: Bool, scaled: Bool, left: PW, k: Int, ones: PW, x: PW, y: PW, scr: PW):
+    """Of target j, over the k features `left`: the factor (at `scr`) of M, where M u = r are the equations the coefficients c solve while the
+    choice of features stands still, and x = the gradient that reached c (`given`) in u, y = r. Least squares and ridge: M the part of G
+    there and the ridge (0 where the coefficients were refitted), r = b. SR3's own (`relaxed`), u its relaxed coefficients: M = G and 1 / nu
+    on those that are 0 (L0, L1), r = b, less lam times the signs (L1); or G and 2 lam / (1 + 2 lam nu), c = u / (1 + 2 lam nu) (L2).
+    `scaled`: the regression was on features of length 1, so what stands on the diagonal beside G is times the square of the feature's
+    length, and lam times its length."""
+    var p = _int(h, RH_P)
+    var side = p + _int(h, RH_Q)
+    var kind = _int(h, RH_KIND)
+    var lam = h[unsafe_offset=RH_FIRST]
+    var nu = h[unsafe_offset=RH_SECOND]
+    var share = _shrinkage(h) if relaxed and kind == RG_L2 else D64_ONE
+    _build(g, side, ones, left, k, D64_ZERO, scr)
+    for r in range(k):  # the features of the system
+        var a = _int(left, r)
+        var value = c[unsafe_offset=a]
+        var some = dabs(value) != D64_ZERO
+        x[unsafe_offset=r] = dmul(share, given[unsafe_offset=a]) if some or (relaxed and kind == RG_L2) else D64_ZERO
+        y[unsafe_offset=r] = g[unsafe_offset=(p + j) * side + a]
+        var beside = _beside(h, relaxed, some)
+        if relaxed and kind == RG_L1 and some:
+            var weight = dmul(lam, _length(g, side, a)) if scaled else lam
+            y[unsafe_offset=r] = dsub(y[unsafe_offset=r], weight if dgt(value, D64_ZERO) else dneg(weight))
+        if scaled:
+            beside = dmul(beside, _square(g, side, a))
+        scr[unsafe_offset=r * k + r] = dadd(scr[unsafe_offset=r * k + r], beside)
+    _factor(scr, k)
+
+
+@always_inline
+def _beside(h: PW, relaxed: Bool, some: Bool) -> D64:
+    """What stands on the diagonal of `_system`'s M beside G, of a feature whose coefficient is (`some`) or is not another number than 0."""
+    if not relaxed:
+        return h[unsafe_offset=RH_SECOND] if _int(h, RH_UNBIAS) == 0 else D64_ZERO  # (alpha)
+    if _int(h, RH_KIND) == RG_L2:
+        return dmul(D64_TWO, dmul(h[unsafe_offset=RH_FIRST], _shrinkage(h)))
+    return D64_ZERO if some else ddiv(D64_ONE, h[unsafe_offset=RH_SECOND])
+
+
+@always_inline
+def _square(g: PW, side: Int, a: Int) -> D64:
+    """The square of what `_scales` divides feature a by: of its length, or 1 where it is 0 throughout."""
+    var square = g[unsafe_offset=a * side + a]
+    return square if dgt(square, D64_ZERO) else D64_ONE
+
+
+@always_inline
+def _length(g: PW, side: Int, a: Int) -> D64:
+    return dsqrt(_square(g, side, a))
+
+
+@always_inline
+def _adjoint(w: PW, h: PW, g: PW, model: Int, j: Int, given: PW, c: PW, l: PW, u: PW, own: PW, method: Int, scr: PW):
+    """SC_ADJOINT of target j: l with M l = the gradient in u, and u (`_system`), over the features whose coefficient is not 0, or, SR3's own,
+    every feature the regression had. Where the features were scaled, `own`: what each feature's number is multiplied by in the gradient
+    besides, since the lengths N are the features' own. From N^2 = the sum of squares, with D what stands beside G: - 2 D l u; and of L1,
+    whose c = u - nu lam sign / N: - lam sign l / N + given nu lam sign / N^3."""
     var p = _int(h, RH_P)
     var side = p + _int(h, RH_Q)
     var ones = scr.unsafe_offset(p * p)
@@ -455,41 +550,80 @@ def _adjoint(h: PW, g: PW, j: Int, given: PW, c: PW, l: PW, u: PW, method: Int, 
     var x = left.unsafe_offset(p)
     var y = x.unsafe_offset(p)
     var relaxed = method == SC_SR3 and _int(h, RH_UNBIAS) == 0
-    var kind = _int(h, RH_KIND)
-    var lam = h[unsafe_offset=RH_FIRST]
-    var nu = h[unsafe_offset=RH_SECOND]
-    var share = ddiv(D64_ONE, dfma(D64_TWO, dmul(lam, nu), D64_ONE)) if relaxed and kind == RG_L2 else D64_ONE
+    var scaled = _int(h, RH_NORMALIZE) != 0 and _int(h, RH_UNBIAS) == 0
     var k = 0
     for a in range(p):  # the features
         ones[unsafe_offset=a] = D64_ONE
         l[unsafe_offset=a] = D64_ZERO
         u[unsafe_offset=a] = D64_ZERO
-        if relaxed or dabs(c[unsafe_offset=a]) != D64_ZERO:
+        if not relaxed and dabs(c[unsafe_offset=a]) != D64_ZERO:
             left[unsafe_offset=k] = UInt64(a)
             k += 1
-    var ridge = D64_ZERO
-    if relaxed and kind == RG_L2:
-        ridge = dmul(D64_TWO, dmul(lam, share))
-    elif not relaxed and _int(h, RH_UNBIAS) == 0:
-        ridge = nu  # (alpha stands in the same word)
-    _build(g, side, ones, left, k, ridge, scr)
-    for r in range(k):  # the features of the system
-        var a = _int(left, r)
-        var some = dabs(c[unsafe_offset=a]) != D64_ZERO
-        x[unsafe_offset=r] = dmul(share, given[unsafe_offset=a]) if some else D64_ZERO
-        y[unsafe_offset=r] = g[unsafe_offset=(p + j) * side + a]
-        if relaxed and kind != RG_L2:
-            if not some:
-                scr[unsafe_offset=r * k + r] = dadd(scr[unsafe_offset=r * k + r], ddiv(D64_ONE, nu))
-            elif kind == RG_L1:
-                y[unsafe_offset=r] = dsub(y[unsafe_offset=r], lam if dgt(c[unsafe_offset=a], D64_ZERO) else dneg(lam))
-    _factor(scr, k)
+    if relaxed:
+        k = _allowed(w, h, model, j, p, left)
+    _system(h, g, j, given, c, relaxed, scaled, left, k, ones, x, y, scr)
     _solve(scr, k, x)
     _solve(scr, k, y)
     for r in range(k):
         var a = _int(left, r)
         l[unsafe_offset=a] = x[unsafe_offset=r]
         u[unsafe_offset=a] = y[unsafe_offset=r]
+    if not scaled:
+        return
+    for a in range(p):  # the features
+        own[unsafe_offset=a] = D64_ZERO
+    for r in range(k):  # those of the system
+        var a = _int(left, r)
+        var some = dabs(c[unsafe_offset=a]) != D64_ZERO
+        var v = dmul(dneg(D64_TWO), dmul(_beside(h, relaxed, some), dmul(x[unsafe_offset=r], y[unsafe_offset=r])))
+        if relaxed and _int(h, RH_KIND) == RG_L1 and some:
+            var size = _length(g, side, a)
+            var weight = h[unsafe_offset=RH_FIRST] if dgt(c[unsafe_offset=a], D64_ZERO) else dneg(h[unsafe_offset=RH_FIRST])
+            var direct = ddiv(dmul(given[unsafe_offset=a], h[unsafe_offset=RH_SECOND]), dmul(size, size))
+            v = dadd(v, ddiv(dmul(weight, dsub(direct, x[unsafe_offset=r])), size))
+        own[unsafe_offset=a] = v
+
+
+@always_inline
+def _constrained_adjoint(w: PW, h: PW, g: PW, given: PW, c: PW, l: PW, u: PW, scr: PW):
+    """SC_CONSTRAINED_ADJOINT: every target at once. At the fixed point M u + C' s = r and C u = d, M and r each target's own (`_system`), so with
+    T = C M^-1: u = M^-1 r - T' s, (T C') s = C M^-1 r - d; and l the same with the gradient for r and 0 for d."""
+    var p = _int(h, RH_P)
+    var q = _int(h, RH_Q)
+    var rows = _int(h, RH_ROWS)
+    var many = p * q
+    var ones = scr.unsafe_offset(p * p)
+    var all = ones.unsafe_offset(p)          # the features, as `_build` names them
+    var turned = all.unsafe_offset(p)        # T
+    var small = turned.unsafe_offset(rows * many)
+    var held = small.unsafe_offset(rows * rows)
+    var rule = w.unsafe_offset(_int(h, RH_RULE))
+    for a in range(p):  # the features
+        ones[unsafe_offset=a] = D64_ONE
+        all[unsafe_offset=a] = UInt64(a)
+    for j in range(q):  # the targets
+        _system(h, g, j, given.unsafe_offset(j * p), c.unsafe_offset(j * p), True, False, all, p, ones, l.unsafe_offset(j * p),
+                u.unsafe_offset(j * p), scr)
+        _solve(scr, p, l.unsafe_offset(j * p))
+        _solve(scr, p, u.unsafe_offset(j * p))
+        for r in range(rows):  # the constraints
+            for a in range(p):
+                turned[unsafe_offset=r * many + j * p + a] = rule[unsafe_offset=r * many + j * p + a]
+            _solve(scr, p, turned.unsafe_offset(r * many + j * p))
+    _held_matrix(rule, turned, rows, many, small)
+    for side in range(2):  # l, then u
+        var v = l if side == 0 else u
+        for r in range(rows):  # how far the constraints are off
+            var off = D64_ZERO if side == 0 else dneg(rule[unsafe_offset=rows * many + r])
+            for e in range(many):  # the coefficients
+                off = dfma(rule[unsafe_offset=r * many + e], v[unsafe_offset=e], off)
+            held[unsafe_offset=r] = off
+        _solve(small, rows, held)
+        for e in range(many):  # the coefficients
+            var t = v[unsafe_offset=e]
+            for r in range(rows):  # the constraints
+                t = dfma(dneg(turned[unsafe_offset=r * many + e]), held[unsafe_offset=r], t)
+            v[unsafe_offset=e] = t
 
 
 @always_inline
@@ -509,13 +643,9 @@ def _condition(g: PW, side: Int, p: Int, scr: PW) -> D64:
                 if not dgt(dmul(off, off), dmul(dmul(_LEAST, _LEAST), dabs(dmul(a, b)))):
                     continue
                 turned = True
-                var tau = ddiv(dsub(b, a), dmul(D64_TWO, off))
-                var size = dadd(dabs(tau), dsqrt(dfma(tau, tau, D64_ONE)))
-                var t = ddiv(D64_ONE, size)
-                if dlt(tau, D64_ZERO):
-                    t = dneg(t)
-                var cosine = ddiv(D64_ONE, dsqrt(dfma(t, t, D64_ONE)))
-                var sine = dmul(t, cosine)
+                var turn = dsym_rotation(a, b, off)
+                var cosine = turn[0]
+                var sine = turn[1]
                 for e in range(p):  # the two rows
                     var first = scr[unsafe_offset=r * p + e]
                     var second = scr[unsafe_offset=c * p + e]
@@ -541,19 +671,26 @@ def _condition(g: PW, side: Int, p: Int, scr: PW) -> D64:
 @always_inline
 def regress_cell[CELL: Int](u: Int, a: QuadArgs, w: PW, scr: PW):
     """Unit u, target u % q of model u // q: i0 the models' matrices, i1 the regression's numbers (RH_*), i2 the coefficients, i3 the turns
-    made, a word a unit. SC_ADJOINT: i4 the gradient that reached the coefficients, i5 and i6 l and u, i7 the method. SC_CONDITION: the number
-    into i2."""
+    made, a word a unit. SC_SSR: i4 the costs of the i6 steps of each unit, i5 their coefficients; SC_PICK: `_pick`. The adjoints: i3 what
+    `_adjoint` calls own, i4 the gradient that reached the coefficients, i5 and i6 l and u, i7 the method. SC_CONDITION: the number into
+    i2."""
     var h = w.unsafe_offset(a.i1)
     var p = _int(h, RH_P)
     var q = _int(h, RH_Q)
     var side = p + q
     comptime if CELL == SC_CONDITION:
         w[unsafe_offset=a.i2] = _condition(w.unsafe_offset(a.i0), side, p, scr)
+    elif CELL == SC_PICK:
+        _pick(u, a, w, p, q)
     elif CELL == SC_CONSTRAINED:
         w[unsafe_offset=a.i3] = UInt64(_constrained(w, h, w.unsafe_offset(a.i0), w.unsafe_offset(a.i2), scr))
+    elif CELL == SC_CONSTRAINED_ADJOINT:
+        _constrained_adjoint(w, h, w.unsafe_offset(a.i0), w.unsafe_offset(a.i4), w.unsafe_offset(a.i2), w.unsafe_offset(a.i5), w.unsafe_offset(a.i6),
+                             scr)
     elif CELL == SC_ADJOINT:
-        _adjoint(h, w.unsafe_offset(a.i0), u, w.unsafe_offset(a.i4 + u * p), w.unsafe_offset(a.i2 + u * p), w.unsafe_offset(a.i5 + u * p),
-                 w.unsafe_offset(a.i6 + u * p), a.i7, scr)
+        var model = u // q
+        _adjoint(w, h, w.unsafe_offset(a.i0 + model * side * side), model, u - model * q, w.unsafe_offset(a.i4 + u * p), w.unsafe_offset(a.i2 + u * p),
+                 w.unsafe_offset(a.i5 + u * p), w.unsafe_offset(a.i6 + u * p), w.unsafe_offset(a.i3 + u * p), a.i7, scr)
     else:
         var model = u // q
         var j = u - model * q
@@ -565,7 +702,7 @@ def regress_cell[CELL: Int](u: Int, a: QuadArgs, w: PW, scr: PW):
         elif CELL == SC_SR3:
             made = _sr3(w, h, g, model, j, dst, scr)
         elif CELL == SC_SSR:
-            made = _ssr(w, h, g, model, j, dst, scr)
+            made = _ssr(w, h, g, model, j, w.unsafe_offset(a.i4 + u * a.i6), w.unsafe_offset(a.i5 + u * a.i6 * p), a.i6, scr)
         else:
             comptime assert CELL == SC_FROLS, "no such launch"
             made = _frols(w, h, g, model, j, dst, scr)

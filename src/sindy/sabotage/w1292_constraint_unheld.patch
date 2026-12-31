@@ -1,7 +1,7 @@
 diff --git a/sindy/regress.mojo b/sindy/regress.mojo
 --- a/sindy/regress.mojo
 +++ b/sindy/regress.mojo
-@@ -430,4 +430,4 @@
+@@ -466,4 +466,4 @@
              var u = x[unsafe_offset=e]
              for r in range(rows):
 -                u = dfma(dneg(turned[unsafe_offset=r * many + e]), held[unsafe_offset=r], u)

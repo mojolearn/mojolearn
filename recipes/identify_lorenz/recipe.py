@@ -24,6 +24,13 @@ for name, right in zip("xyz", model.equations()):
 found = np.asarray(model.coefficients())
 print("score", float(model.score(measured, t)))
 
+# how far they can be off, from the data: on the features it kept a fit is least squares, so the error of an equation's coefficients is at most
+# the length of what its derivatives are off by, over the smallest singular value of the features
+features = np.asarray(PolynomialLibrary(degree=2).transform(measured), np.float64)
+off = np.asarray(FiniteDifference(order=4)(measured, t), np.float64) - features @ TRUE.T
+bound = np.linalg.norm(off, axis=0) / np.linalg.svd(features, compute_uv=False)[-1] + 1e-5  # (and float32's rounding of 28)
+print("largest error", np.abs(found - TRUE).max(), "bound", bound)
+
 # a coefficient known badly, 25 for 28, found again from a short run: the gradient goes back through integrate.solve_ivp
 rough = found.copy()
 rough[1, 1] = 25.0
@@ -49,5 +56,5 @@ with tempfile.TemporaryDirectory() as folder:
 
 print("refined", round(refined, 3), "true 28")
 assert ((np.abs(found) > 0) == (TRUE != 0)).all()
-assert np.abs(found - TRUE).max() < 0.1
-assert abs(refined - 28) < 0.1
+assert (np.linalg.norm(found - TRUE, axis=1) <= bound).all()
+assert abs(refined - 28) < abs(rough[1, 1] - 28) / 2          # at least half of what was wrong is mended

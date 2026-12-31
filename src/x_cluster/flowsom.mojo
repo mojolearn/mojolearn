@@ -37,7 +37,7 @@ from x_cluster.ops import ClusterOps
 from x_cluster.agglo import agglo_tree
 from x_cluster.tree_cut import tree_labels
 from x_cluster.flowsom_bodies import fs_draw, fs_sched, fs_sums_words, fs_moment_words
-from x_cluster.flowsom_api import FlowsomResult, FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN
+from x_cluster.flowsom_api import FlowsomResult, FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN, FLOWSOM_INIT_SPREAD
 from x_cluster.minibatch import mb_fold_scratch
 from cluster.plus_plus_cells import FM_VAL
 from core.fit_history import history_at
@@ -196,6 +196,13 @@ def _som_train[O: ClusterOps, HIST: Bool](
         var work = ops.zeros(d * d + 4 * d + 8)
         cs = ops.zeros(m * d)
         ops.fs_pca_grid(cov, mean, d, p.xdim, p.ydim, work, cs)
+    elif p.init == FLOWSOM_INIT_SPREAD:
+        # a row drawn from the seed, then each time the row farthest from those picked (lane w1289c)
+        var near = ops.alloc(n)
+        var picks = ops.zeros_i(m)
+        ops.fs_spread(xs, n, d, m, fs_draw(p.seed ^ FS_SALT_INIT, 0, n), near, picks)
+        cs = ops.zeros(m * d)
+        ops.gather_rows(xs, d, picks, m, cs)
     else:
         var rows = fs_sample_rows(n, m, p.seed)
         var ids = ops.put_i(rows)

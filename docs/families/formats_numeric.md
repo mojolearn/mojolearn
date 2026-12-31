@@ -39,11 +39,11 @@ anything. (int8's product may run on an integer matrix unit, whose sums are exac
 | MXFP4 | `linalg.to_mxfp4`, `from_mxfp4`: the same, two codes a byte | `linalg.matmul_mxfp4`: the same; an odd row with the 0 of its last byte | none | as FP4; a NaN makes its block NaN | as MXFP8 |
 | INT15 | `linalg.quantize_int15`, `dequantize_int15`: two int8 planes, one exponent a row | `linalg.matmul_int15`: `a @ b.T` | `'int15'`: one exponent a tensor | nearest, ties to even, clamped to -16383 .. 16383 | exact int64, float32 once; at most 65,536 steps |
 | INT8 | `linalg.quantize_int8`, `dequantize_int8`: one exponent a row; `lowbit.pack` with `'int8'` | `linalg.matmul_int8`: `a @ b.T` | `'int8'`: one exponent a tensor | nearest, ties to even, clamped to -127 .. 127 | exact int32, float32 once; at most 131,072 steps |
-| INT4 | `linalg.quantize_int4`, `dequantize_int4`: two codes a byte, one exponent a row | `linalg.matmul_int4`: `a @ b.T`, codes or float32 on either side; one exponent a tensor and any orientation inside the library (`operand_product_native` with `OPERAND_I4`) | none | int8's rounding, clamped to -7 .. 7; a NaN makes its row NaN | exact int32, float32 once; at most 33,554,430 steps |
+| INT4 | `linalg.quantize_int4`, `dequantize_int4`: two codes a byte, one exponent a row | `linalg.matmul_int4`: `a @ b.T`, codes or float32 on either side; one exponent a tensor and any orientation inside the library (`operand_product_native` with `OPERAND_I4`) | `'int4'`: one exponent a tensor | int8's rounding, clamped to -7 .. 7; a NaN makes its row NaN | exact int32, float32 once; at most 33,554,430 steps |
 
 Tests of each format, in `src/core/schema/verify_lanes.d/`: `linalg_w950.json` (FP8), `linalg_w946.json` (MXFP8, MXFP4),
-`linalg_w970.json` (FP16, FP4, FP64), `linalg_int4_w1319.json` (INT4), `linalg_mx_w1320.json` (the MXFP8 and MXFP4 products, the FP16 and FP4 conversions), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`,
-`mlp_w970.json`, `mlp_w987.json` and `coverage_w985_mlp_*.json` (training), `linalg_forms_w1248.json` (gradients),
+`linalg_w970.json` (FP16, FP4, FP64), `linalg_int4_w1319.json` (INT4), `linalg_mx_w1320.json` (the MXFP8 and MXFP4 products,
+the FP16 and FP4 conversions), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`, `mlp_w970.json`, `mlp_w987.json`, `mlp_int4_w1321.json` and `coverage_w985_mlp_*.json` (training), `linalg_forms_w1248.json` (gradients),
 `residency_gen_linalg.json` and `residency_w1283_linalg.json` (no array crosses between host and device). Native checks, in
 `src/checks/native_tests/`: `fp8_gemm_check`, `fp8_gemm_gpu`, `fp8_mlp_check`, `mx_formats_check`, `operand_formats_check`,
 `operand_formats_gpu`, `int8_linalg`, `lowbit_oracles`, `oracle_lowbit`. The fault arms: `src/gemm/sabotage/`,
@@ -65,7 +65,7 @@ P: present. PART: partial, what is missing below. A: absent. n/a: the format nee
 | MXFP4 | P | P | P | A | P | P | P | P | P |
 | INT15 | P | P | P | P | P | P | P | P | P |
 | INT8 | P | P | P | P | P | P | P | P | P |
-| INT4 | P | P | P | A | P | P | P | P | P |
+| INT4 | P | P | P | P | P | P | P | P | P |
 
 - BF16, gradient: in `a`, given as float32 numbers; `b` is bits. No transfer: the forward calls have a test, the backward
   has none.

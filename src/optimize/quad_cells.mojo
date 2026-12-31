@@ -21,6 +21,9 @@ from core.special_orth_d64 import sx_nodes_legendre
 from core.spline_cells import pw_axis_word, pw_horner, pw_segment
 from optimize.bvp_cells import BV_FIRST, BV_JAC, bvp_cell
 from core.special_d64 import sd_logaddexp
+from optimize.quad_answer_cells import (  # lane w1318
+    answer_numbers_unit, answer_qmc_unit, answer_scaled_unit, answer_wholes_unit,
+)
 from optimize.points_asked_cells import EV_ASK, EV_PLAN, pa_begin, pa_forward
 from optimize.quad_log_cells import (
     LOG_EPS, LOG_HALF, LOG_ZERO, LogSum, log_gap, log_lift_unit, log_peak_unit,
@@ -29,7 +32,7 @@ from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
     QC_POINTS, QC_AT, QC_SAMPLE, QC_RUN, QC_SUM, QC_LEGENDRE, QC_SPREAD, QC_TS_PAIR, QC_TS_BEGIN, QC_TS_POINT, QC_TS_RUN,
     QC_TS_STEP, QC_NS_BEGIN, QC_NS_VALUE, QC_NS_PICK, QC_NS_FOLD, QC_NS_GATHER, QC_NS_END, QC_PPOLY, QC_LOG_LIFT,
-    QC_LOG_PEAK, QC_LOGS, QC_PICKS, QC_RISING,
+    QC_LOG_PEAK, QC_LOGS, QC_PICKS, QC_RISING, QC_ANSWER_NUMBERS, QC_ANSWER_QMC, QC_ANSWER_SCALED, QC_ANSWER_WHOLES,
     QC_AXIS, TS_STATUS, TS_A, TS_B, TS_A0, TS_FORM, TS_FLIP, TS_MODE, TS_XR, TS_FR, TS_WR, TS_XL, TS_FL, TS_WL, TS_S1, TS_S2,
     TS_ERR, TS_NFEV, TS_NIT, TS_LEN, TSS_DONE, TSS_GOES_ON, TSS_LIMIT, TSS_VALUE, TSS_IDLE, TSF_PLAIN, TSF_LINE, TSF_UP,
     TSF_DOWN, TSM_PLAIN, TSM_NEGATED, TSM_EVEN, TS_RUN, NS_KIND, NS_A, NS_B, NS_STEP, NS_COUNT, NS_TOL, NS_FK,
@@ -1009,6 +1012,14 @@ def quad_cell[CELL: Int, EV: Int = EV_PLAN](u: Int, a: QuadArgs, plan: PW, w: PW
         log_lift_unit(u, a, w)
     elif CELL == QC_RISING:
         _rising(u, a, w)
+    elif CELL == QC_ANSWER_NUMBERS:
+        answer_numbers_unit(u, a, w)
+    elif CELL == QC_ANSWER_WHOLES:
+        answer_wholes_unit(u, a, w)
+    elif CELL == QC_ANSWER_SCALED:
+        answer_scaled_unit(u, a, w)
+    elif CELL == QC_ANSWER_QMC:
+        answer_qmc_unit(u, a, w)
     elif CELL >= BV_FIRST:
         bvp_cell[CELL, EV](u, a, plan, w, scr)
     else:

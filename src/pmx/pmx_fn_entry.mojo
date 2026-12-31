@@ -224,7 +224,7 @@ def _per_subject(a: F5IntPtr, q: F5IntPtr, slot: Int, r: Int, s: Int, width: Int
     None (every word `fill`) or the caller's (width,) / (subjects, width) / (subjects,) row by its RANK."""
     if a[unsafe_offset=slot] == 0:
         if lent.there:
-            lent.rows(dst_address, 0, ROWS_VALUE, fill, s, width, dst_stride, dst_off)
+            lent.fill_rows(dst_address, 0, ROWS_VALUE, fill, s, width, dst_stride, dst_off)
         else:
             pk_rows_fill(dst_address, s, width, dst_stride, dst_off, fill)
         return
@@ -232,7 +232,7 @@ def _per_subject(a: F5IntPtr, q: F5IntPtr, slot: Int, r: Int, s: Int, width: Int
     _rows_rule(_ranked(q, r), s, width, name, shared)
     if lent.there:
         var src = lent.source(a[unsafe_offset=slot], width if shared else s * width, _dtype(q, slot))
-        lent.rows(dst_address, src, ROWS_SHARED if shared else ROWS_EACH, fill, s, width, dst_stride, dst_off)
+        lent.fill_rows(dst_address, src, ROWS_SHARED if shared else ROWS_EACH, fill, s, width, dst_stride, dst_off)
     else:
         pk_rows_copy(dst_address, a[unsafe_offset=slot], s, width, dst_stride, dst_off, shared)
 
@@ -570,7 +570,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
                             + " values, the terms' shapes need more")
             var word_at = n * n + Int(spec[at + 4])
             if lent.there:
-                lent.rows(prm_at, values_at + 4 * vat, ROWS_SHARED if shared else ROWS_EACH, Float32(0), s, w, nparams, word_at)
+                lent.fill_rows(prm_at, values_at + 4 * vat, ROWS_SHARED if shared else ROWS_EACH, Float32(0), s, w, nparams, word_at)
             else:
                 pk_rows_copy(prm_at, values_at + 4 * vat, s, w, nparams, word_at, shared)
             vat += words
@@ -718,6 +718,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
                                 prm_at, catalogue_at, params_width, dmod_at, x0_at, unit_params, record_columns, offsets_at,
                                 names_at, tangent_method)
             _ = len(spec)
+            _ = len(stats)  # (`request` holds its address)
             _ = len(record_columns)
             _lent_end(lent, amounts_at, rows * n, fields)
             return fields^

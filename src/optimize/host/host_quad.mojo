@@ -8,11 +8,11 @@ from max.gpu.host import DeviceBuffer
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from optimize.density_cells import DN_FIRST, density_cell
+from optimize.density_cells import DN_FIRST, DN_LAST, density_cell
 from optimize.program_cells import PG_FIRST, program_cell
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_HOST, QuadColumn
-from optimize.quad_words import QC_LOGS, QuadArgs
+from optimize.quad_words import QuadArgs
 from randstreams.qmc import QmcTable, qmc_fill_host
 
 
@@ -81,7 +81,7 @@ struct QuadHost(QuadColumn):
             for u in range(t * chunk, min((t + 1) * chunk, units)):  # native data loop (this task's units)
                 comptime if CELL >= PG_FIRST:
                     program_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=scratch).unsafe_offset(t * slots))
-                elif CELL >= DN_FIRST and CELL < QC_LOGS:
+                elif CELL >= DN_FIRST and CELL <= DN_LAST:
                     density_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=scratch).unsafe_offset(t * slots))
                 else:
                     quad_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=points),
