@@ -129,7 +129,7 @@ Nothing is added to a run. A LEAF over the program's words but for those questio
 Unsafe memory operations: none."""
 from std.sys.compile import is_defined
 from core.native_json_value import (
-    JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count,
+    JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT, json_parse, json_kind, json_count,
     json_item, json_member, json_number_int,
 )
 from core.verify_c import (
@@ -986,6 +986,57 @@ def _json_text(doc: JsonDoc, node: Int, mut text: String) -> Bool:
     return True
 
 
+def _given_rank(doc: JsonDoc, v: Int) -> Int:
+    """The axes of an array that a call's arguments hold as numbers: {"@array": .., "@shape": ..}, or lists in lists; -1 for
+    any other value (a tensor of the program among them)."""
+    var node = v
+    if json_kind(doc, v) == JSON_OBJECT:
+        node = json_member(doc, v, String("@array"))
+        if node < 0:
+            return -1
+        var shape = json_member(doc, v, String("@shape"))
+        if shape >= 0 and json_kind(doc, shape) == JSON_ARRAY:
+            return json_count(doc, shape)
+    if json_kind(doc, node) != JSON_ARRAY:
+        return -1
+    var rank = 0
+    while node >= 0 and json_kind(doc, node) == JSON_ARRAY:  # small-loop(an array's axes)
+        rank += 1
+        node = json_item(doc, node, 0) if json_count(doc, node) > 0 else -1
+    return rank
+
+
+def _one_problem(m: _Mapping, doc: JsonDoc, root: Int, places: List[Int], plain: List[Int], function: Int, ask: String) raises -> Bool:
+    """Whether the recorded call is given ONE problem, where its function's row says how many axes one problem's arrays have
+    (lane w1341; core/function_call.mojo "rank:<name>=<r>"). A body that takes one problems' axis and no more would be
+    handed two by a call that has a batch already (a program written over many problems, or a mapped program mapped again),
+    and refuses it, where the call written once a unit is served, a batch a unit: False, and the caller writes it so. A
+    row that states no rank takes any number of axes. "axes:any": the arrays of the call may carry axes of their own where
+    each of them carries as many (cde.cdeint). An array whose per-unit shape the program's words do not say (another
+    call's answer) is not known to be one problem's: False. A question an argument."""
+    var agree = verify_c_function_reads(function, ask + "axes:any") != 0
+    var ahead = -1
+    for i in range(json_count(doc, root)):  # small-loop(the call's arguments)
+        var rank = verify_c_function_reads(function, ask + "rank:" + doc.names[root][i]) - 1
+        if rank < 0:
+            continue
+        var own = -1
+        for j in range(len(plain)):  # small-loop(a node's operands)
+            if plain[j] == i:
+                own = j
+        if own < 0:
+            if _given_rank(doc, json_item(doc, root, i)) > rank:
+                return False
+            continue
+        if not m.known[places[own]]:
+            return False
+        var before = m.shapes[places[own]].ndim - rank
+        if before < 0 or (before > 0 and not agree) or (ahead >= 0 and before != ahead):
+            return False
+        ahead = before
+    return True
+
+
 def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], function: Int, own_read: Bool,
                   mut refs: List[Int]) raises -> Bool:
     """RULE_D's question for call node k, whose function declares "batched" (core/function_call.mojo FUNCTION_BATCHED):
@@ -996,6 +1047,7 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
       an operand that is not mapped is shared by the problems as it is, or, where it is such an array too, repeated to
         the units (`refs`, then: the mapped program holds the count of units); under "batched": true every operand is
         such an array;
+      the call is one problem's where the body takes one problems' axis alone (`_one_problem`);
       every argument the form needs is given, none it excludes is, and no option has a value it is not served with;
       every answer of the call the program reads carries the problems' axis: the call's own value (its first output)
         where another node or an output of the program reads it, and each further output a node asks for.
@@ -1044,6 +1096,8 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
                 todo.append(v)
     var ask = String("@batched:")
     var whole = verify_c_function_reads(function, ask + "whole") != 0
+    if not whole and not _one_problem(m, doc, root, places, plain, function, ask):
+        return False
     var lift = List[Bool](length=operands, fill=False)
     for j in range(operands):  # small-loop(a node's operands)
         var is_array = False
@@ -1060,9 +1114,12 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
         var needed = verify_c_function_reads(function, ask + "needs#")
         for i in range(json_count(doc, root)):  # small-loop(the call's arguments)
             var v = json_item(doc, root, i)
-            if json_kind(doc, v) == JSON_NULL:
-                continue
             var name = doc.names[root][i].copy()
+            if json_kind(doc, v) == JSON_NULL:
+                # (an argument given as None is not given, unless the row excludes None itself; lane w1341)
+                if verify_c_function_reads(function, ask + "unless:" + name + "=null") != 0:
+                    return False
+                continue
             if verify_c_function_reads(function, ask + "without:" + name) != 0:
                 return False
             if verify_c_function_reads(function, ask + "needs:" + name) != 0:

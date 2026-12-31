@@ -148,7 +148,7 @@
       "note": "cde/solve_entry.mojo `cde_integrate`. The step, its error control and the tableaus are integrate.solve_ivp's own bodies (pkpd/ode_bodies.mojo); new here: the right-hand side over a piece of the path, the stops, the fixed steps (cde/solve_body.mojo).",
       "signature": ["X", "func", "z0", "t", "adjoint", "*", "grid_points", "interpolation", "args", "method", "rtol", "atol", "step_size", "first_step", "max_step", "numeric_mode", "device"],
       "python_required": ["func"],
-      "entry": {"operation": 8},
+      "entry": {"operation": 8}, "batched": {"arrays": ["X", "z0", "args"], "outputs": ["z"], "ranks": {"X": 2, "z0": 1, "args": 1}, "axes": "any"},
       "takes_estimator": true,
       "keywords": ["cde", "controlled", "torchcde", "irregular"],
       "arrays": ["X", "z0",

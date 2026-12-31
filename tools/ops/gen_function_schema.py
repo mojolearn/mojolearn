@@ -220,7 +220,10 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # "outputs": [the answers that then carry it], "needs": [arguments that must be given for that form],
                  # "without": [arguments that must be left out or None for it],
                  # "unless": {an argument, or "options.<key>": [the values the form is not served with]}} (solve_ivp's y0
-                 # with t_eval, minimize's and root's x0). Decided by reading the body, never from a doc line
+                 # with t_eval, minimize's and root's x0). Lane w1341: a body that takes ONE problems' axis and no more
+                 # states "ranks": {each of the arrays: its axes for one problem}, so that a call that has a batch already
+                 # and is mapped again is written once a unit and never refused; with "axes": "any" the arrays may carry
+                 # any number of such axes that they agree on (cde.cdeint). Decided by reading the body, never from a doc line
                  # (`check_batched`); it needs no "repeatable": a function given an object (a solver's program) may state it
                  "batched",
                  # lane w520-s5a: the schema estimators the function's entry makes by name and runs inside its call
@@ -2042,14 +2045,14 @@ def check_declared(gen, f, where):
 
 
 #: lane w1301: the keys of a function's "batched" mapping (`check_batched`)
-BATCHED_KEYS = {"arrays", "outputs", "needs", "without", "unless"}
+BATCHED_KEYS = {"arrays", "outputs", "needs", "without", "unless", "ranks", "axes"}
 
 
 def batched_says(f):
     """lane w1301: what a function's "batched" mapping names, as the texts the layout holds and a transform asks by
     (core/function_call.mojo FunctionLayout.batched_says): "array:<name>", "output:<name>", "needs:<name>",
-    "without:<name>" and "unless:<name>=<the value's JSON text>", in that order. Empty for "batched": true (every array,
-    every answer)."""
+    "without:<name>", "unless:<name>=<the value's JSON text>" and (lane w1341) "rank:<name>=<axes>" and "axes:any", in that
+    order. Empty for "batched": true (every array, every answer)."""
     said = f.get("batched")
     if not isinstance(said, dict):
         return []
@@ -2059,6 +2062,9 @@ def batched_says(f):
     texts += ["without:%s" % name for name in said.get("without") or []]
     for name in sorted(said.get("unless") or {}):
         texts += ["unless:%s=%s" % (name, json.dumps(value)) for value in said["unless"][name]]
+    texts += ["rank:%s=%s" % (name, rank) for name, rank in sorted((said.get("ranks") or {}).items())]
+    if "axes" in said:
+        texts.append("axes:%s" % said["axes"])
     return texts
 
 
@@ -2107,8 +2113,15 @@ def check_batched(gen, f, where):
         return
     if not set(said) <= BATCHED_KEYS or not said.get("arrays") or not said.get("outputs"):
         gen.problem(where, "batched's mapping names \"arrays\" and \"outputs\" (lists of names), and may name \"needs\", "
-                           "\"without\" and \"unless\"")
+                           "\"without\", \"unless\", \"ranks\" and \"axes\"")
         return
+    # lane w1341: the axes of one problem's arrays, stated for every array of a body that takes one problems' axis and no more
+    ranks = said.get("ranks")
+    if "ranks" in said and (not isinstance(ranks, dict) or set(ranks) != set(map(str, said["arrays"]))
+                            or not all(type(r) is int and 0 <= r <= 7 for r in ranks.values())):
+        gen.problem(where, "batched: ranks gives each array of \"arrays\" the count of its axes for one problem, 0 to 7")
+    if "axes" in said and (said["axes"] != "any" or not isinstance(ranks, dict)):
+        gen.problem(where, "batched: axes takes \"any\", beside ranks (the arrays then agree on any number of problems' axes)")
     for key, known, what in (("arrays", array_names, "array"), ("outputs", output_names, "visible output"),
                              ("needs", array_names + param_names, "array or param"),
                              ("without", array_names + param_names, "array or param")):
