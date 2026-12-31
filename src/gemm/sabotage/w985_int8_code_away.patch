@@ -1,7 +1,7 @@
 diff --git a/gemm/int8_seams.mojo b/gemm/int8_seams.mojo
 --- a/gemm/int8_seams.mojo
 +++ b/gemm/int8_seams.mojo
-@@ -80,7 +80,7 @@
+@@ -82,7 +82,7 @@
      if s != s:  # (a NaN of x is one of s)
          return Int8(0)
      comptime TOP = Float32(LIMIT)

@@ -58,7 +58,9 @@ def row_exponent_or_nan(magnitude: Float32, exponent: Int) -> Int:
 def row_value(value: Float32, exponent: Int) -> Float32:
     """An int15 code read back: `value`, or the one quiet NaN in a row that holds one (0 times 2^e past float32 is a NaN too,
     whose sign is the processor's; int8's and int4's rescale answers this word itself)."""
-    return bitcast[DType.float32](UInt32(0x7FC00000)) if exponent == INTEGER_ROW_NAN else value
+    if exponent == INTEGER_ROW_NAN:
+        return bitcast[DType.float32](UInt32(0x7FC00000))
+    return value
 
 
 def quantize_int8_value[LIMIT: Int = 127](x: Float32, e: Int) -> Int8:

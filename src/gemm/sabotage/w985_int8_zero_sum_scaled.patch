@@ -1,7 +1,7 @@
 diff --git a/gemm/int8_seams.mojo b/gemm/int8_seams.mojo
 --- a/gemm/int8_seams.mojo
 +++ b/gemm/int8_seams.mojo
-@@ -103,7 +103,7 @@
+@@ -105,7 +105,7 @@
          return ftz(identical_mul(f, pow2_f32(e_sum)))
      if e_sum >= _NAN_SUM:
          return bitcast[DType.float32](UInt32(0x7FC00000))

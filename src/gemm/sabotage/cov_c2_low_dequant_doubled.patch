@@ -1,6 +1,6 @@
 --- a/gemm/int8_seams.mojo
 +++ b/gemm/int8_seams.mojo
-@@ -100,7 +100,7 @@
+@@ -102,7 +102,7 @@
      zero either way)."""
      var f = i32_to_f32_pinned(acc)
      if e_sum >= -126 and e_sum <= 127:

@@ -2652,6 +2652,14 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`linalg.matmul_mxfp8` and `linalg.matmul_mxfp4`.** The product `a @ b.T` of two matrices in the block-scaled formats that
   `to_mxfp8` and `to_mxfp4` pack, one scale for every 32 elements of a row, or of float32 matrices the call rounds. In
   `identical` mode it has exactly the bits of `linalg.matmul` on the unpacked matrices, the same on the CPU and on every GPU.
+- **Stored integer codes are given by name.** `linalg.matmul_int8` takes the exponents of int8 codes as `exponents_a` and
+  `exponents_b`, `matmul_int15` the low planes as `lo_a` and `lo_b` too, as `matmul_int4` does, in every language;
+  `lowbit.materialize_one` takes them as `exponents`.
+- **A row that holds a NaN stays NaN in int8 and int15.** `linalg.quantize_int8` and `quantize_int15` give such a row the
+  exponent 2147483647, and `dequantize_int8`, `dequantize_int15` and the products read it as NaN, as the 4-bit integers' do.
+  Before, the NaN became the code 0.
+- **`linalg.matmul_bf16` takes the bfloat16 bits on either side**, with float32 numbers on the other, and a recorded `Session`
+  gives the gradient in whichever operand is float32.
 - **`linalg.to_fp16`, `from_fp16`, `to_fp4` and `from_fp4`.** An array in half precision or in 4-bit floating-point elements with
   one power-of-two scale, and the way back: the values `matmul_fp16` and `matmul_fp4` multiply.
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='int4'`.** Each layer's inputs, weights and gradient are rounded to
