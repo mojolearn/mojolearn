@@ -444,7 +444,8 @@ struct PathCopy(CdeCell):
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
-        h[unsafe_offset=item] = a[unsafe_offset=item]
+        var word = a[unsafe_offset=item]
+        h[unsafe_offset=item] = word
 
 
 #: the rows one item of `Fold` adds

@@ -17,11 +17,12 @@ from x_prep.common import FP, IP, ldi, p, st
 from x_prep.stats_measures import _get_d, _put_d
 from x_prep.stats_vectors import sh_uniform
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_NEG_INF, D64_TWO, dadd, ddiv, deq, dexp, dfrom_int, dge, dgt, dle, dlog, dlt, dmul, dneg,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_NEG_INF, dadd, ddiv, deq, dexp, dfrom_int, dge, dgt, dle, dlog, dlt, dmul, dneg,
     dsqrt, dsub, dw,
 )
 from cholesky.trsm_cell import trsm_term_d64
 from core.special_d64 import sd_ndtr
+from sensitivity.sobol_terms import sobol_index, sobol_squares, sobol_term
 
 comptime KD_TAKE = 0
 comptime KD_ROWS = 1
@@ -312,7 +313,7 @@ def kd_pack_unit(t: Int, f: FP, q: IP):
 def kd_index_sum_unit(t: Int, f: FP, q: IP):
     """q = [A, B, AB, MEAN, s, n, nb, REC, WHAT]; t = o nb + b: block b's part, for output o < s of the function, of the sum of A and B
     (KDI_MEAN) or of the squares of both less the mean, and for o = j s + u, variable j and output u, of B (AB_j - A) (KDI_FIRST) or of
-    (A - AB_j)^2: Saltelli's two estimators (2010), A and B less the output's mean."""
+    (A - AB_j)^2, A and B less the output's mean: the estimators of sensitivity/sobol_terms.mojo, sensitivity.analyze.sobol's too."""
     var nb = p(q, 6)
     var n = p(q, 5)
     var o = t // nb
@@ -332,29 +333,25 @@ def kd_index_sum_unit(t: Int, f: FP, q: IP):
         if what == KDI_MEAN:
             s = dadd(s, dadd(x, y))
         elif what == KDI_SQUARE:
-            var one = dsub(x, mean)
-            var two = dsub(y, mean)
-            s = dadd(s, dadd(dmul(one, one), dmul(two, two)))
+            s = dadd(s, sobol_squares(dsub(x, mean), dsub(y, mean)))
         else:
-            var gap = dsub(_get_d(f, ab_at + 2 * i), x)
-            s = dadd(s, dmul(gap, dsub(y, mean) if what == KDI_FIRST else gap))
+            var total = what == KDI_TOTAL
+            s = dadd(s, sobol_term(dsub(_get_d(f, ab_at + 2 * i), x), D64_ZERO if total else dsub(y, mean), total))
     _put_d(f, p(q, 7) + 2 * t, s)
 
 
 def kd_index_unit(t: Int, f: FP, q: IP):
     """q = [SUMS, SQUARES, s, d, n, WHAT, OUT]; t = u d + j: the mean output over A and B (KDI_MEAN: OUT is the means, t = u), or the index
     of variable j for output u: the mean product over the variance (half of it for the total one), 0 where that is no number."""
-    var n = dfrom_int(p(q, 4))
     if p(q, 5) == KDI_MEAN:
-        _put_d(f, p(q, 6) + 2 * t, ddiv(_get_d(f, p(q, 0) + 2 * t), dmul(D64_TWO, n)))
+        _put_d(f, p(q, 6) + 2 * t, ddiv(_get_d(f, p(q, 0) + 2 * t), dfrom_int(2 * p(q, 4))))
         return
     var d = p(q, 3)
     var u = t // d
     var j = t - u * d
-    var spread = ddiv(_get_d(f, p(q, 1) + 2 * u), dmul(D64_TWO, n))
-    var r = ddiv(ddiv(_get_d(f, p(q, 0) + 2 * (j * p(q, 2) + u)), n), spread)
-    if p(q, 5) == KDI_TOTAL:
-        r = dmul(D64_HALF, r)
+    var squares = _get_d(f, p(q, 1) + 2 * u)
+    # (they are about the mean already: the values' own sum is 0)
+    var r = sobol_index(D64_ZERO, squares, _get_d(f, p(q, 0) + 2 * (j * p(q, 2) + u)), p(q, 4), p(q, 5) == KDI_TOTAL)
     _put_d(f, p(q, 6) + 2 * t, r if deq(dsub(r, r), D64_ZERO) else D64_ZERO)
 
 

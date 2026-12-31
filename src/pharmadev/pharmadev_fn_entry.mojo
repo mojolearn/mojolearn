@@ -27,11 +27,13 @@ THE REQUEST (descriptor; all words borrowed for the call):
   addresses (PHARMADEV_FN_ADDRESSES 25): 0 .. 8 the record arrays (conc / test / dose of the operation, ...),
     9 .. 21 the per-subject arrays (nca: 9 dose, 10 duration; pbpk_simulate: 9 volumes .. 21 initial), 22 the
     column's pharmadev table (the route row's companion), 23 24 the lent texts
-  ints (PHARMADEV_FN_INTS 141): 0 .. 17 the record arrays' axes (array k at 2k, 2k + 1; nca,
+  ints (PHARMADEV_FN_INTS 154): 0 .. 17 the record arrays' axes (array k at 2k, 2k + 1; nca,
     bioequivalence and drm: 10 .. 13 the dtype words of arrays 0 .. 3), 18 .. 30 the per-subject
     arrays' ranks (bioequivalence: 18 test's, 19 reference's; drm: 18 start's), 31 min_hl_points / max_it /
     max_steps, 32 allow_tmax_in_half_life / max_ss_iter, 33 first_tmax / dense_output, 34 35 the texts' byte
-    counts, 36 unused, 37 .. 140 the per-subject arrays' extents (array 9 + j at 37 + 8 j)
+    counts, 36 unused, 37 .. 140 the per-subject arrays' extents (array 9 + j at 37 + 8 j); pbpk_simulate's dtype words
+    (core/device_write.mojo `on_device`: every pass and answer then stays there): record array k's at 2k + 1, the second
+    axis it does not have, per-subject array 9 + j's at 141 + j
   floats (PHARMADEV_FN_FLOATS 7): 0 .. 6 the operation's floats (_F_X0 ..)
 
 CARE: once per call: the door's grouping pass (parallel), the door's fills (parallel; an array given in the entry's
@@ -43,7 +45,13 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.result_store import ResultArray
+from core.device_lent import device_answer_end
+from core.device_write import on_device
 from core.lent_call import LentCall  # lane w923
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
+from pharmadev.pbpk_defaults import pb_default_flow, pb_default_volume
+from pkpd.door_device import PkLent, ROWS_EACH, ROWS_ONE, ROWS_SHARED, ROWS_VALUE
 from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
 )
@@ -77,7 +85,7 @@ from pharmadev.be_bodies import (
 comptime PHARMADEV_FN_ABI = "mojolearn.pharmadev.functions.v1"
 comptime PHARMADEV_FN_OPERATION_COUNT = 5
 comptime PHARMADEV_FN_ADDRESSES = 25
-comptime PHARMADEV_FN_INTS = 141
+comptime PHARMADEV_FN_INTS = 154
 comptime PHARMADEV_FN_FLOATS = 7
 comptime PHARMADEV_FN_OPERATIONS = "1 nca -;2 bioequivalence -;3 drm -;4 pbpk_simulate -"
 
@@ -92,6 +100,8 @@ comptime _I_K2 = 33        # first_tmax / dense_output
 comptime _I_TEXT0 = 34
 comptime _I_TEXT1 = 35
 comptime _I_EXTENTS = 37   # the per-subject arrays' extents: array 9 + j at 37 + 8 j
+comptime _UNIT_ARRAYS = 13
+comptime _I_UNIT_DTYPE = 141  # pbpk_simulate: the per-subject arrays' dtype words, array 9 + j at 141 + j
 #: nca, bioequivalence and drm: the dtype word of array k (0 .. 3) at 10 + k, slots of the record axes these three have no
 #: array for (lane w923; core/device_write.mojo DEVICE_ARRAY_BIT where the array is lent on the device)
 comptime _I_DTYPE = 10
@@ -487,10 +497,10 @@ def _pbpk_status_text(code: Int) -> String:
 
 
 def _fill(a: F5IntPtr, q: F5IntPtr, j: Int, s: Int, width: Int, name: String, where: String,
-          mut dst: List[Float32], stride: Int, at: Int, fill: Float32, kind: Int) raises:
-    """The door's `_pd_fill_rows` over per-subject array j, by the caller's RANK: absent (None: the default of
-    `kind`), rank 0 (a number: every word), (width,) for every subject (width != 1 or one subject), (subjects,
-    width), or for width 1 also (subjects,). The array is read in place (the entry's float32)."""
+          dst: Int, stride: Int, at: Int, fill: Float32, kind: Int, mut lent: PkLent) raises:
+    """The door's `_pd_fill_rows` over per-subject array j into the block at `dst` (`_block`), by the caller's RANK: absent
+    (None: the default of `kind`), rank 0 (a number: every word), (width,) for every subject (width != 1 or one subject),
+    (subjects, width), or for width 1 also (subjects,). The array is read in place (the entry's float32)."""
     var mode = 0
     var value = fill
     var src = a[unsafe_offset=_A_UNIT + j]
@@ -499,7 +509,8 @@ def _fill(a: F5IntPtr, q: F5IntPtr, j: Int, s: Int, width: Int, name: String, wh
         var nd = len(shape)
         if nd == 0:
             mode = 1
-            value = _word(src)
+            if not lent.there:
+                value = _word(src)
         elif nd == 1 and shape[0] == width and (width != 1 or s == 1):
             mode = 2
         elif (nd == 2 and shape[0] == s and shape[1] == width) or (width == 1 and nd == 1 and shape[0] == s):
@@ -507,8 +518,33 @@ def _fill(a: F5IntPtr, q: F5IntPtr, j: Int, s: Int, width: Int, name: String, wh
         else:
             raise Error("ValueError: " + where + ": " + name + " must be a number, or have shape (" + String(width)
                         + ",) or (" + String(s) + ", " + String(width) + ")")
-    pd_fill_rows(Int(dst.unsafe_ptr()), src, mode, value, kind, s, width, stride, at)
-    _ = len(dst)  # written by every task above
+    if not lent.there:
+        pd_fill_rows(dst, src, mode, value, kind, s, width, stride, at)
+        return
+    # a lent call: the same rows made on the device (pkpd/door_device.mojo)
+    if mode == 0 and kind != PD_FILL:  # the reference adult's words, sent there once
+        var words = List[Float32](capacity=width)
+        for k in range(width):  # small-loop(the model's 14 volumes or 11 flows)
+            words.append(pb_default_volume(k) if kind == PD_VOLUMES else pb_default_flow(k))
+        var row = lent.source(Int(words.unsafe_ptr()), width, 0)
+        _ = len(words)  # read by the copy, which has waited
+        lent.rows(dst, row, ROWS_SHARED, value, s, width, stride, at)
+        return
+    if mode == 0:
+        lent.rows(dst, 0, ROWS_VALUE, value, s, width, stride, at)
+        return
+    var count = 1 if mode == 1 else (width if mode == 2 else s * width)
+    src = lent.source(src, count, q[unsafe_offset=_I_UNIT_DTYPE + j])
+    lent.rows(dst, src, ROWS_ONE if mode == 1 else (ROWS_SHARED if mode == 2 else ROWS_EACH), value, s, width, stride, at)
+
+
+def _block(mut host: List[Float32], words: Int, mut lent: PkLent) raises -> Int:
+    """A block of `words` float32 the fills write for the engine: `host` made that long, or in a lent call a room on the
+    device, both cleared; its address."""
+    if lent.there:
+        return lent.room(words, True)
+    host = List[Float32](length=words, fill=Float32(0))
+    return Int(host.unsafe_ptr())
 
 
 def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> List[ResultArray]:
@@ -544,26 +580,59 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
     # the request names the columns; the library's own column lays the records out (pkpd/records.mojo)
     var columns_f: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=5], a[unsafe_offset=6]]
     var columns_i: List[Int] = [a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=7], a[unsafe_offset=8]]
-    var groups = _groups(a[unsafe_offset=2], q[unsafe_offset=4], rows, "id", where)
-    var s = len(groups.ids)
-    var phys = List[Float32](length=s * PB_PHYS, fill=Float32(0))
-    _fill(a, q, 0, s, PB_NV, "volumes", where, phys, PB_PHYS, PB_V0, Float32(0), PD_VOLUMES)
-    _fill(a, q, 1, s, PB_NQ, "flows", where, phys, PB_PHYS, PB_Q0, Float32(0), PD_FLOWS)
-    _fill(a, q, 2, s, PB_NKP, "partition_coefficients", where, phys, PB_PHYS, PB_KP0, Float32(1.0), PD_FILL)
-    _fill(a, q, 3, s, 1, "blood_to_plasma", where, phys, PB_PHYS, PB_BP, Float32(1.0), PD_FILL)
-    _fill(a, q, 4, s, 1, "fraction_unbound", where, phys, PB_PHYS, PB_FU, Float32(1.0), PD_FILL)
-    _fill(a, q, 5, s, 1, "hepatic_clint", where, phys, PB_PHYS, PB_CLINT, Float32(0), PD_FILL)
-    _fill(a, q, 6, s, 1, "renal_clearance", where, phys, PB_PHYS, PB_CLR, Float32(0), PD_FILL)
-    _fill(a, q, 7, s, 1, "ka", where, phys, PB_PHYS, PB_KA, Float32(1.0), PD_FILL)
-    _fill(a, q, 8, s, 1, "vmax", where, phys, PB_PHYS, PB_VMAX, Float32(0), PD_FILL)
-    _fill(a, q, 9, s, 1, "km", where, phys, PB_PHYS, PB_KM, Float32(1.0), PD_FILL)
-    var dmod = List[Float32](length=s * 4 * PB_N, fill=Float32(0))
-    pd_unit_bioavailability(Int(dmod.unsafe_ptr()), s)
-    _ = len(dmod)  # written by every task above
-    _fill(a, q, 10, s, 1, "bioavailability", where, dmod, 4 * PB_N, PB_LUMEN, Float32(1.0), PD_FILL)
-    _fill(a, q, 11, s, 1, "lag", where, dmod, 4 * PB_N, PB_N + PB_LUMEN, Float32(0), PD_FILL)
-    var x0 = List[Float32](length=s * PB_N, fill=Float32(0))
-    _fill(a, q, 12, s, PB_N, "initial", where, x0, PB_N, 0, Float32(0), PD_FILL)
+    # an array lent on the device: every pass below runs there (pkpd/door_device.mojo) and the answers stay
+    var there = False
+    for k in range(_A_UNIT + _UNIT_ARRAYS):  # small-loop(the call's 22 arrays)
+        if a[unsafe_offset=k] != 0 and on_device(
+                q[unsafe_offset=2 * k + 1] if k < _A_UNIT else q[unsafe_offset=_I_UNIT_DTYPE + k - _A_UNIT]):
+            there = True
+    if there and rows < 1:  # (the engine refuses no records; the host passes before it would read the lent arrays)
+        raise Error("ValueError: " + where + ": at least one record is needed")
+    var lent = PkLent(there)
+    var record_columns = List[Int]()  # a lent call's eight columns on the device: time, amt, rate, ii, evid, cmt, ss, addl
+    var offsets_at = 0
+    var names_at = 0
+    var groups = _Groups(List[Int32](), List[Int64]())
+    var s: Int
+    if lent.there:
+        if a[unsafe_offset=2] != 0 and q[unsafe_offset=4] != rows:
+            raise Error("ValueError: " + where + ": id must have one value per row (" + String(rows) + ")")
+        var order: List[Int] = [0, 1, 5, 6, 3, 4, 7, 8]
+        for k in range(8):  # small-loop(the eight columns)
+            var at = lent.source(a[unsafe_offset=order[k]], rows, q[unsafe_offset=2 * order[k] + 1])
+            record_columns.append(at)
+            if k < 4:
+                columns_f[k] = lent.word(at, rows) if at != 0 else 0
+            else:
+                columns_i[k - 4] = lent.word(at, rows) if at != 0 else 0
+        s = lent.subjects(a[unsafe_offset=2], q[unsafe_offset=5], rows, names_at, offsets_at)
+    else:
+        groups = _groups(a[unsafe_offset=2], q[unsafe_offset=4], rows, "id", where)
+        s = len(groups.ids)
+        offsets_at = Int(groups.offsets.unsafe_ptr())
+    var phys = List[Float32]()
+    var phys_at = _block(phys, s * PB_PHYS, lent)
+    _fill(a, q, 0, s, PB_NV, "volumes", where, phys_at, PB_PHYS, PB_V0, Float32(0), PD_VOLUMES, lent)
+    _fill(a, q, 1, s, PB_NQ, "flows", where, phys_at, PB_PHYS, PB_Q0, Float32(0), PD_FLOWS, lent)
+    _fill(a, q, 2, s, PB_NKP, "partition_coefficients", where, phys_at, PB_PHYS, PB_KP0, Float32(1.0), PD_FILL, lent)
+    _fill(a, q, 3, s, 1, "blood_to_plasma", where, phys_at, PB_PHYS, PB_BP, Float32(1.0), PD_FILL, lent)
+    _fill(a, q, 4, s, 1, "fraction_unbound", where, phys_at, PB_PHYS, PB_FU, Float32(1.0), PD_FILL, lent)
+    _fill(a, q, 5, s, 1, "hepatic_clint", where, phys_at, PB_PHYS, PB_CLINT, Float32(0), PD_FILL, lent)
+    _fill(a, q, 6, s, 1, "renal_clearance", where, phys_at, PB_PHYS, PB_CLR, Float32(0), PD_FILL, lent)
+    _fill(a, q, 7, s, 1, "ka", where, phys_at, PB_PHYS, PB_KA, Float32(1.0), PD_FILL, lent)
+    _fill(a, q, 8, s, 1, "vmax", where, phys_at, PB_PHYS, PB_VMAX, Float32(0), PD_FILL, lent)
+    _fill(a, q, 9, s, 1, "km", where, phys_at, PB_PHYS, PB_KM, Float32(1.0), PD_FILL, lent)
+    var dmod = List[Float32]()
+    var dmod_at = _block(dmod, s * 4 * PB_N, lent)
+    if lent.there:
+        lent.rows(dmod_at, 0, ROWS_VALUE, Float32(1.0), s, PB_N, 4 * PB_N, 0)
+    else:
+        pd_unit_bioavailability(dmod_at, s)
+    _fill(a, q, 10, s, 1, "bioavailability", where, dmod_at, 4 * PB_N, PB_LUMEN, Float32(1.0), PD_FILL, lent)
+    _fill(a, q, 11, s, 1, "lag", where, dmod_at, 4 * PB_N, PB_N + PB_LUMEN, Float32(0), PD_FILL, lent)
+    var x0 = List[Float32]()
+    var x0_at = _block(x0, s * PB_N, lent)
+    _fill(a, q, 12, s, PB_N, "initial", where, x0_at, PB_N, 0, Float32(0), PD_FILL, lent)
     var spec = List[Int32](length=1 + PK_TERM_WORDS * PK_TERMS_MAX, fill=Int32(0))
     if saturable:
         spec[0] = Int32(1)
@@ -592,12 +661,30 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
         raise Error("ValueError: pbpk_simulate: ss_rtol and ss_atol must be non-negative, one of them positive")
     # amounts and concentrations zero-filled as the door's `admitted_zeros`
     var fields = List[ResultArray]()
-    fields.append(f5_field("amounts", MEMBER_F32, [rows, PB_N], True))
-    fields.append(f5_field("concentrations", MEMBER_F32, [rows, PB_CONC], True))
-    var stats = List[Int32](length=s * PK_STAT_WORDS, fill=Int32(0))
-    var request = PdPbpkRequest(Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), Int(groups.offsets.unsafe_ptr()),
-                                Int(phys.unsafe_ptr()), Int(dmod.unsafe_ptr()), Int(x0.unsafe_ptr()),
-                                Int(spec.unsafe_ptr()), f5_addr(fields[0]), f5_addr(fields[1]), Int(stats.unsafe_ptr()),
+    var amounts_at: Int
+    var conc_at: Int
+    var stats = List[Int32]()
+    var stats_at: Int
+    if lent.there:
+        amounts_at = lent.rooms.make(String("amounts"), MEMBER_F32, [rows, PB_N], 4 * rows * PB_N, 0)
+        conc_at = lent.rooms.make(String("concentrations"), MEMBER_F32, [rows, PB_CONC], 4 * rows * PB_CONC, 0)
+        stats_at = lent.room(s * PK_STAT_WORDS)
+    else:
+        fields.append(f5_field("amounts", MEMBER_F32, [rows, PB_N], True))
+        fields.append(f5_field("concentrations", MEMBER_F32, [rows, PB_CONC], True))
+        amounts_at = f5_addr(fields[0])
+        conc_at = f5_addr(fields[1])
+        stats = List[Int32](length=s * PK_STAT_WORDS, fill=Int32(0))
+        stats_at = Int(stats.unsafe_ptr())
+    var offsets_word = lent.word(offsets_at, s + 1)
+    var phys_word = lent.word(phys_at, s * PB_PHYS)
+    var dmod_word = lent.word(dmod_at, s * 4 * PB_N)
+    var x0_word = lent.word(x0_at, s * PB_N)
+    var amounts_word = lent.word(amounts_at, rows * PB_N)
+    var request = PdPbpkRequest(Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), offsets_word,
+                                phys_word, dmod_word, x0_word,
+                                Int(spec.unsafe_ptr()), amounts_word, lent.word(conc_at, rows * PB_CONC),
+                                lent.word(stats_at, s * PK_STAT_WORDS),
                                 method, s, rows, 1 if saturable else 0, 1 if dense else 0, max_steps, max_ss_iter, rtol,
                                 atol, max_step, first_step, ss_rtol, ss_atol)
     var failed = driver.pbpk(request)
@@ -607,20 +694,34 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
     _ = len(dmod)
     _ = len(x0)
     _ = len(spec)
+    var code = 0
+    var row = 0
+    if lent.there:
+        failed = lent.failure(stats_at, s, code, row)
+    elif failed >= 0:
+        code = Int(stats[failed * PK_STAT_WORDS])
+        row = Int(stats[failed * PK_STAT_WORDS + 1])
     if failed >= 0:
-        var code = Int(stats[failed * PK_STAT_WORDS])
-        var row = Int(stats[failed * PK_STAT_WORDS + 1])
-        raise Error("ValueError: pbpk_simulate: subject " + String(failed) + " (ID " + String(groups.ids[failed])
+        var who = lent.name(names_at, failed) if lent.there else String(groups.ids[failed])
+        raise Error("ValueError: pbpk_simulate: subject " + String(failed) + " (ID " + who
                     + "), record " + String(row) + ": " + _pbpk_status_text(code))
-    fields.append(f5_field("nfev", MEMBER_I32, [s], True))
-    fields.append(f5_field("njev", MEMBER_I32, [s], True))
-    fields.append(f5_field("nlu", MEMBER_I32, [s], True))
-    fields.append(f5_field("nsteps", MEMBER_I32, [s], True))
-    var counts: List[Int] = [f5_addr(fields[2]), f5_addr(fields[3]), f5_addr(fields[4]), f5_addr(fields[5])]
-    pd_pack_stats(Int(counts.unsafe_ptr()), Int(stats.unsafe_ptr()), s)
+    var count_names: List[String] = [String("nfev"), String("njev"), String("nlu"), String("nsteps")]
+    var counts = List[Int]()
+    for k in range(4):  # small-loop(the subjects' four counters)
+        if lent.there:
+            counts.append(lent.rooms.make(count_names[k].copy(), MEMBER_I32, [s], 4 * s, 0))
+        else:
+            fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+            counts.append(f5_addr(fields[k + 2]))
+    if lent.there:
+        lent.pack_stats(stats_at, counts[0], counts[1], counts[2], counts[3], s)
+        var subject_at = lent.rooms.make(String("subject"), MEMBER_I64, [s], 8 * s, 0)
+        lent.copy(subject_at, names_at, 2 * s)
+    else:
+        pd_pack_stats(Int(counts.unsafe_ptr()), stats_at, s)
+        fields.append(_ids_field("subject", groups.ids))
     _ = len(counts)  # read by every task above
     _ = len(stats)
-    fields.append(_ids_field("subject", groups.ids))
     _ = len(groups.offsets)
     # lane w1116: THE SENSITIVITIES, two outputs of a call that asks (sensitivity=...); every other call ends here as it
     # did. One tangent unit per (parameter, subject) beside the amounts (pharmadev/tangent_run.mojo)
@@ -672,6 +773,12 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
         var units = dirs * s
         var unit_rows = dirs * rows
         var n2 = 2 * PB_N
+        if lent.there:
+            _lent_sensitivities(lent, driver, request, group_text, tangent_method, dirs, first_word, record_columns, offsets_at,
+                                names_at)
+            _ = len(spec)
+            _lent_end(lent, amounts_at, conc_at, rows, fields)
+            return fields^
         # the records once per direction: each given column repeated (a column not given stays not given)
         var f_time = List[Float32](length=unit_rows, fill=Float32(0))
         var f_amt = List[Float32](length=unit_rows if columns_f[1] != 0 else 1, fill=Float32(0))
@@ -737,7 +844,68 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
                                       dirs, first_word))
         _ = len(phys)
         _ = len(groups.offsets)
+    if lent.there:
+        _lent_end(lent, amounts_at, conc_at, rows, fields)
+    lent.keep()  # (its rooms were read by the runs above)
     return fields^
+
+
+def _lent_end(mut lent: PkLent, amounts: Int, conc: Int, rows: Int, mut fields: List[ResultArray]) raises:
+    """The end of a lent simulation: the amounts and the concentrations published, the one wait, the answers handed over."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        device_answer_end(sequence_ctx(), amounts, rows * PB_N, MEMBER_F32, False)
+        device_answer_end(sequence_ctx(), conc, rows * PB_CONC, MEMBER_F32)
+    lent.rooms.give_into(fields)
+    lent.keep()
+
+
+def _lent_sensitivities(mut lent: PkLent, driver: PdDriver, r: PdPbpkRequest, group_text: String, tangent_method: Int,
+                        dirs: Int, first_word: Int, columns: List[Int], offsets: Int, names: Int) raises:
+    """`_pbpk`'s two sensitivities in a lent call: the same requests with every block on the device (pkpd/door_device.mojo;
+    the family's table lays the tangent units out there); `r` is the call's own request."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var s = r.subjects
+        var rows = r.rows
+        var n2 = 2 * PB_N
+        var units = dirs * s
+        var unit_rows = dirs * rows
+        var tiled = List[Int]()
+        lent.tangent_columns(columns, rows, dirs, tiled)
+        var columns_f = List[Int]()
+        var columns_i = List[Int]()
+        for k in range(8):  # small-loop(the record columns)
+            var word = lent.word(tiled[k], unit_rows) if tiled[k] != 0 else 0
+            if k < 4:
+                columns_f.append(word)
+            else:
+                columns_i.append(word)
+        var unit_offsets = lent.tangent_offsets(offsets, s, rows, dirs)
+        var unit_out = lent.room(unit_rows * n2)
+        var unit_stats = lent.room(units * PK_STAT_WORDS)
+        _ = driver.tangent(PdTangentRequest(
+            Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), lent.word(unit_offsets, units + 1), r.phys, r.dmod, r.x0,
+            r.terms, lent.word(unit_out, unit_rows * n2), lent.word(unit_stats, units * PK_STAT_WORDS), tangent_method, s,
+            unit_rows, r.saturable, r.dense, r.max_steps, r.max_ss_iter, dirs, first_word, r.rtol, r.atol, r.max_step,
+            r.first_step, r.ss_rtol, r.ss_atol))
+        _ = len(columns_f)
+        _ = len(columns_i)
+        var status = 0
+        var row = 0
+        var failed = lent.failure(unit_stats, units, status, row)
+        if failed >= 0:
+            raise Error("ValueError: pbpk_simulate: the sensitivities of subject " + String(failed % s) + " (ID "
+                        + lent.name(names, failed % s) + ") with respect to parameter " + String(failed // s) + " of '"
+                        + group_text + "': " + _pbpk_status_text(status))
+        var sens = lent.rooms.make(String("sensitivities"), MEMBER_F32, [rows, PB_N, dirs], 4 * rows * PB_N * dirs, 0)
+        lent.tangent_pack(unit_out, rows, PB_N, dirs, sens)
+        var conc = lent.rooms.make(String("concentration_sensitivities"), MEMBER_F32, [rows, PB_CONC, dirs],
+                                   4 * rows * PB_CONC * dirs, 0)
+        _ = driver.conc(PdConcRequest(lent.word(sens, rows * PB_N * dirs), r.amounts, r.phys, r.offsets,
+                                      lent.word(conc, rows * PB_CONC * dirs), s, rows, dirs, first_word))
+        device_answer_end(sequence_ctx(), sens, rows * PB_N * dirs, MEMBER_F32, False)  # (`_lent_end` waits)
+        device_answer_end(sequence_ctx(), conc, rows * PB_CONC * dirs, MEMBER_F32, False)
 
 
 def pharmadev_fn_run(operation: Int, aa: Int, pp: Int, ff: Int) raises -> List[ResultArray]:

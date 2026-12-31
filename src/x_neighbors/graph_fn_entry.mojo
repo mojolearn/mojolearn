@@ -118,19 +118,22 @@ from x_neighbors.csgraph_tools import (
     Arcs, arcs_of, dense_form, dense_form_lent, distances_along, distances_along_lent, distances_table_lent, null_mask,
     null_mask_lent, shortest_ways, shortest_ways_lent, sparse_form, sparse_form_lent, tree_lent, tree_of, ways_before,
 )  # lane w804
+from core.lent_wide import LentWide
 from x_neighbors.hull import (
-    DelaunayEdges, convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_of, voronoi_of,
+    DelaunayEdges, convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_lent, tsearch_of, voronoi_of,
 )
+from x_neighbors.hull_dev import HullGiven, HullPart
+from x_neighbors.hull_tables import HullField
 from x_neighbors.pair_weights import (  # lanes w842, w1024
-    pair_bounds, pair_ranks, pair_totals_home, pair_weight_lent, pair_weight_sums,
+    pair_bounds, pair_ranks, pair_totals_home, pair_weight_lent, pair_weight_sums, pair_weight_there,
 )
 # lane w1024: scipy.spatial's tree functions over arrays lent on the device
 from cluster.seam_tree_asked import seam_tree_asked
 from cluster.tree_ask import TREE_ASK_LENGTHS, TREE_ASK_NEAREST, TREE_ASK_PAIRS, TREE_ASK_WITHIN, TreeAsk
-from core.device_lent import handed_words
+from core.device_lent import LENT_NAN, device_view, handed_words, lent_marks
 from x_neighbors.kdtree_lent import (
-    KD_BOX_ABOVE, KD_BOX_BELOW, kd_bins_lent, kd_box_fault, kd_box_place, kd_box_refuse, kd_boxed_lent, kd_first_above,
-    kd_nearest_lent, kd_pairs_lent,
+    KD_BOX_ABOVE, KD_BOX_BELOW, KdRadii, kd_bins_lent, kd_bins_refuse, kd_box_fault, kd_box_place, kd_box_refuse, kd_boxed_lent,
+    kd_first_above, kd_nearest_lent, kd_pairs_lent, kd_radii_lent,
 )
 from x_neighbors.hull_tables import PARAM_NEAR, PARAM_NEAR2, PARAM_RADIUS, PARAM_RADIUS2, PARAM_WORDS
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -151,7 +154,9 @@ from core.resident_scope import resident_scope_block  # lane doors-device (P1): 
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
-from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
+from core.member_labels import member_labels_encode_text, MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_TEXT
+from x_neighbors.spatial_lent import dense_graph_there, nan_zero_there
+from x_prep.lent_labels import lent_label_codes
 from neighbors.neighbors_native_driver import XnDriver
 from x_ann.neighbors_entry_table_ann import ann_function_call, ANN_OP_REFINE, ANN_OP_KNN_GRAPH
 from umap.neighbors_entry_table_umap import umap_neighbors_graph_call
@@ -279,6 +284,7 @@ comptime KD_INT_DATA = 24
 comptime KD_INT_ASKED = 25
 #: this tree's weights, then the other's
 comptime KD_INT_WEIGHTS = 26
+comptime KD_INT_RADIUS = 28
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
@@ -405,10 +411,12 @@ struct _Graph(Movable):
     var columns: List[Int32]
     var weights: List[Float32]
     var lent: HomeSparse
+    var rooms: LentAnswers  # the words of a CSR made on the device
     var slots: LentSlots
 
     def __init__(out self):
         self.lent = HomeSparse()
+        self.rooms = LentAnswers(True)
         self.slots = LentSlots()
         self.n = 0
         self.nnz = 0
@@ -465,6 +473,14 @@ def _graph_of(address: Int, dtype: Int, rows: Int, cols: Int, est: String) raise
     its weights, or the pattern form), else a dense square matrix (float32: the generic call cast it)."""
     if _sparse(dtype):
         return _graph_csr(address, dtype, rows, cols, est, True)
+    if on_device(dtype) and rows > 0:
+        # (lent on the device: its CSR is made there, in slots that the run copies)
+        xn_graph_square_check(rows, cols)
+        var g = _Graph()
+        g.n = rows
+        var word = _lent_word(g.slots, address, rows * rows, dtype)
+        g.nnz = dense_graph_there(g.rooms, g.slots, word, rows, g.indptr, g.indices, g.data)
+        return g^
     return _graph_dense(address, rows, cols)
 
 
@@ -491,7 +507,9 @@ def _f32_rows(address: Int, dtype: Int, rows: Int, cols: Int) raises -> List[Flo
 
 struct _Labels(Movable):
     """Encoded labels: `codes` one int32 class index per row, `classes` the sorted classes (int64 values or float64
-    bits by `dtype`), `count` the class count."""
+    bits by `dtype`), `count` the class count; `word` what a run reads the codes by: their address, or the hand-off slot of
+    codes made on the device."""
+    var word: Int
     var codes: List[Int32]
     var classes: List[UInt64]
     var count: Int
@@ -499,6 +517,7 @@ struct _Labels(Movable):
     var text: List[UInt8]  # TEXT classes (dtype MEMBER_LABELS_TEXT): NUL-ended UTF-8 values in class order
 
     def __init__(out self):
+        self.word = 0
         self.codes = List[Int32]()
         self.classes = List[UInt64]()
         self.count = 0
@@ -506,9 +525,19 @@ struct _Labels(Movable):
         self.text = List[UInt8]()
 
 
-def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
+def _encode(address: Int, dtype: Int, n: Int, mut stay: GraphLent) raises -> _Labels:
     """THE core label encoder (`labels_prepare_targets`, the call `classical_encode_labels` makes for a numeric label
-    vector): the sorted distinct labels and each row's class index. Once per call."""
+    vector): the sorted distinct labels and each row's class index. Once per call. Labels lent on the device are coded there
+    (x_prep/lent_labels.mojo), in a room and a slot of `stay`."""
+    if on_device(dtype) and n > 0:
+        var there = _Labels()
+        var at = 0
+        var made = lent_label_codes(stay.answers, address, dtype, n, "graph function", at, MEMBER_LABELS_ANY_NUMBER)
+        there.count = made.count()
+        there.dtype = made.dtype
+        there.classes = made.words.copy()
+        there.word = stay.slots.word(at, n, True)
+        return there^
     var base = dtype & _DTYPE_MASK
     if base == MEMBER_LABELS_TEXT:
         # TEXT labels (audit-p3-f7; the function surface's TEXT array of lane F6b S-TEXT: `n` NUL-ended UTF-8 values
@@ -521,6 +550,7 @@ def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
         text.count = held.count()
         text.dtype = MEMBER_LABELS_TEXT
         text.text = held.text_bytes()
+        text.word = Int(text.codes.unsafe_ptr())
         return text^
     var code: Int
     if base == MEMBER_F32:
@@ -548,6 +578,7 @@ def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
     _ = len(wide)
     out.count = k
     out.dtype = MEMBER_F64 if code < 2 else MEMBER_I64
+    out.word = Int(out.codes.unsafe_ptr())
     return out^
 
 
@@ -1035,7 +1066,7 @@ def _spatial_neighbors_lent(a: _IP, request: SpatialGraphRequest) raises:
 # ---- 8 spatial_autocorr (ints 0 X's dtype, 1 connectivities' dtype, 2 n (X rows), 3 f (X columns), 4 the
 #      connectivities' rows, 5 their columns, 6 the genes' count (A2: int32, absent 0), 7 mode, 8 transformation,
 #      9 n_perms (GRAPH_FN_NONE: None), 10 two_tailed, 11 corr_method (SA_CORR_NONE: None), 12 seed (GRAPH_FN_NONE:
-#      None), 13 alternative (SA_ALT_SQUIDPY: None); sink: Squidpy's columns)
+#      None), 13 alternative (SA_ALT_SQUIDPY: None), 14 genes' dtype; sink: Squidpy's columns)
 
 
 def _spatial_autocorr(a: _IP, q: _IP) raises:
@@ -1082,37 +1113,60 @@ def _spatial_autocorr(a: _IP, q: _IP) raises:
         m = q[unsafe_offset=6]
     if m < 1:
         raise Error("ValueError: " + who + ": there is no feature to test (X has no column or genes is empty)")
-    var outcome = spatial_autocorr_run(_xn(a), AutocorrRunRequest(g.indptr, g.indices, g.data, x, a[unsafe_offset=2], n, nnz, mf,
+    var genes = _lent_word(slots, a[unsafe_offset=2], m, q[unsafe_offset=14]) if a[unsafe_offset=2] != 0 else 0
+    # an array lent on the device: Squidpy's columns stay there
+    var there = on_device(q[unsafe_offset=0] | q[unsafe_offset=1] | (q[unsafe_offset=14] if genes != 0 else 0))
+    var stay = GraphLent()
+    var lands = List[Int]()
+    var v = 0
+    if there:
+        v = stay.answers.room(SA_R_COLS * m)
+        lands.append(stay.slots.word(v, SA_R_COLS * m, True))
+        lands.append(stay.place(MEMBER_I32, m))
+    var outcome = spatial_autocorr_run(_xn(a), AutocorrRunRequest(g.indptr, g.indices, g.data, x, genes, n, nnz, mf,
                                                                  m, mode, q[unsafe_offset=8] != 0, n_perms, seed, two_tailed,
-                                                                 alternative, corr))
+                                                                 alternative, corr), lands)
     _ = g^  # the admitted graph, read by the kernels above
     _ = len(dense)
     slots.keep()
     # PACK: Squidpy's columns in the door's order (bindings/neighbors_spatial_native_door.mojo:395-416)
-    _keep(a, "genes", MEMBER_I32, 1, m, 0, _copied(Int(outcome.order.unsafe_ptr()), m, 4))
-    var v = Int(outcome.values.unsafe_ptr())
-    _keep_f32(a, String("I") if mode == SA_MORAN else String("C"), v + 4 * SA_R_STAT * m, m, 0)
-    _keep_f32(a, "pval_norm", v + 4 * SA_R_PNORM * m, m, 0)
-    _keep_f32(a, "var_norm", v + 4 * SA_R_VNORM * m, m, 0)
+    if there:
+        _put(a, stay.field(0, String("genes"), [m]))
+    else:
+        _keep(a, "genes", MEMBER_I32, 1, m, 0, _copied(Int(outcome.order.unsafe_ptr()), m, 4))
+        v = Int(outcome.values.unsafe_ptr())
+    _column(a, String("I") if mode == SA_MORAN else String("C"), v, SA_R_STAT, m, there, stay)
+    _column(a, "pval_norm", v, SA_R_PNORM, m, there, stay)
+    _column(a, "var_norm", v, SA_R_VNORM, m, there, stay)
     if n_perms > 0:
-        _keep_f32(a, "pval_z_sim", v + 4 * SA_R_PZSIM * m, m, 0)
-        _keep_f32(a, "pval_sim", v + 4 * SA_R_PSIM * m, m, 0)
-        _keep_f32(a, "var_sim", v + 4 * SA_R_VSIM * m, m, 0)
-    _keep_f32(a, "pval_rand", v + 4 * SA_R_PRAND * m, m, 0)
-    _keep_f32(a, "var_rand", v + 4 * SA_R_VRAND * m, m, 0)
+        _column(a, "pval_z_sim", v, SA_R_PZSIM, m, there, stay)
+        _column(a, "pval_sim", v, SA_R_PSIM, m, there, stay)
+        _column(a, "var_sim", v, SA_R_VSIM, m, there, stay)
+    _column(a, "pval_rand", v, SA_R_PRAND, m, there, stay)
+    _column(a, "var_rand", v, SA_R_VRAND, m, there, stay)
     if corr != SA_CORR_NONE:
         var suffix = String("_fdr_bh") if corr == SA_CORR_BH else String("_bonferroni")
-        _keep_f32(a, "pval_norm" + suffix, v + 4 * (SA_R_ADJ + 0) * m, m, 0)
+        _column(a, "pval_norm" + suffix, v, SA_R_ADJ + 0, m, there, stay)
         if n_perms > 0:
-            _keep_f32(a, "pval_z_sim" + suffix, v + 4 * (SA_R_ADJ + 2) * m, m, 0)
-            _keep_f32(a, "pval_sim" + suffix, v + 4 * (SA_R_ADJ + 3) * m, m, 0)
-        _keep_f32(a, "pval_rand" + suffix, v + 4 * (SA_R_ADJ + 1) * m, m, 0)
+            _column(a, "pval_z_sim" + suffix, v, SA_R_ADJ + 2, m, there, stay)
+            _column(a, "pval_sim" + suffix, v, SA_R_ADJ + 3, m, there, stay)
+        _column(a, "pval_rand" + suffix, v, SA_R_ADJ + 1, m, there, stay)
     _ = outcome^
+    _ = stay^  # (the room the columns are copied from)
+
+
+def _column(a: _IP, var name: String, values: Int, k: Int, m: Int, there: Bool, mut stay: GraphLent) raises:
+    """Column k of the run's m-row values at `values` into the call's result, on the device where they lie there."""
+    if not there:
+        _keep_f32(a, name^, values + 4 * k * m, m, 0)
+        return
+    stay.own(values + 4 * k * m, MEMBER_F32, m)
+    _put(a, stay.field(len(stay.at) - 1, name^, [m]))
 
 
 # ---- 9 ripley (ints 0 clusters' dtype, 1 n, 2 d, 3 the clusters' count, 4 the support's count (A2: float32, absent
 #      0), 5 mode, 6 metric, 7 n_neigh, 8 n_simulations, 9 n_observations, 10 n_steps, 11 seed, 12 edge_correction
-#      (RP_CORR_SQUIDPY: None), 13 window's count (its values lent at A7), 14 coords' dtype; floats 0 max_dist (-1: None), 1 area (-1:
+#      (RP_CORR_SQUIDPY: None), 13 window's count (its values lent at A7), 14 coords' dtype, 15 support's; floats 0 max_dist (-1: None), 1 area (-1:
 #      None), 2 the window code (RP_WINDOW_*); sink: the mode's stat, sims_stat, bins, pvalues, clusters, area)
 
 
@@ -1201,24 +1255,50 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
     if q[unsafe_offset=3] != n:
         raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has " + String(q[unsafe_offset=3])
                     + " labels")
-    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n)
+    var stay = GraphLent()
+    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n, stay)
     var k = labels.count
     var slots = LentSlots()
     var coords = _lent_word(slots, a[unsafe_offset=0], 2 * n, q[unsafe_offset=14])
-    var outcome = spatial_ripley_run(_xn(a), RipleyRunRequest(coords, Int(labels.codes.unsafe_ptr()), support, n, k,
+    if support != 0:
+        support = _lent_word(slots, support, steps, q[unsafe_offset=15])
+    # an array lent on the device: the curves stay there
+    var there = on_device(q[unsafe_offset=0] | q[unsafe_offset=14] | (q[unsafe_offset=15] if support != 0 else 0))
+    var lands = List[Int]()
+    if there:
+        lands = [stay.place(MEMBER_F32, k * steps), stay.place(MEMBER_F32, n_sims * steps), stay.place(MEMBER_F32, k * steps),
+                 stay.place(MEMBER_F32, steps)]
+    var outcome = spatial_ripley_run(_xn(a), RipleyRunRequest(coords, labels.word, support, n, k,
                                                              mode, n_neigh, n_sims, n_obs, steps, seed, corr, window,
-                                                             metric, max_dist, area, wx0, wx1, wy0, wy1))
+                                                             metric, max_dist, area, wx0, wx1, wy0, wy1), lands)
     slots.keep()
     # PACK: Squidpy's result (bindings/neighbors_spatial_native_door.mojo:601-608)
-    _keep_f32(a, _mode_name(mode) + "_stat", Int(outcome.obs.unsafe_ptr()), k, steps)
-    _keep_f32(a, "sims_stat", Int(outcome.sims.unsafe_ptr()), n_sims, steps)
-    _keep_f32(a, "bins", Int(outcome.support.unsafe_ptr()), steps, 0)
-    _keep_f32(a, "pvalues", Int(outcome.pvalues.unsafe_ptr()), k, steps)
+    if there:
+        _put(a, _landed(stay, 0, _mode_name(mode) + "_stat", [k, steps]))
+        _put(a, _landed(stay, 1, String("sims_stat"), [n_sims, steps]))
+        _put(a, _landed(stay, 3, String("bins"), [steps]))
+        _put(a, _landed(stay, 2, String("pvalues"), [k, steps]))
+    else:
+        _keep_f32(a, _mode_name(mode) + "_stat", Int(outcome.obs.unsafe_ptr()), k, steps)
+        _keep_f32(a, "sims_stat", Int(outcome.sims.unsafe_ptr()), n_sims, steps)
+        _keep_f32(a, "bins", Int(outcome.support.unsafe_ptr()), steps, 0)
+        _keep_f32(a, "pvalues", Int(outcome.pvalues.unsafe_ptr()), k, steps)
     _keep_classes(a, "clusters", labels)
     var area_word: List[Float64] = [Float64(outcome.meta[M_AREA])]
     _put(a, result_words(String("area"), area_word, 0))
     _ = outcome^
     _ = labels^
+    _ = stay^
+
+
+def _landed(mut stay: GraphLent, k: Int, var name: String, shape: List[Int]) raises -> ResultArray:
+    """Float32 answer k, which the run wrote where it lies, published, as the RESULT field `name`."""
+    var count = 1
+    for x in range(len(shape)):  # small-loop(the field's axes)
+        count *= shape[x]
+    if count > 0:
+        stay.publish(k, count)
+    return stay.field(k, name^, shape)
 
 
 # ---- 10 nhood_enrichment (ints 0 clusters' dtype, 1 connectivities' dtype, 2 libraries' dtype (A2 absent: 0), 3
@@ -1243,7 +1323,8 @@ def _nhood(a: _IP, q: _IP) raises:
     if q[unsafe_offset=3] != n:
         raise Error("ValueError: " + who + ": the connectivities have " + String(n) + " cells but clusters has "
                     + String(q[unsafe_offset=3]) + " labels")
-    var labels = _encode(a[unsafe_offset=0], q[unsafe_offset=0], n)
+    var stay = GraphLent()
+    var labels = _encode(a[unsafe_offset=0], q[unsafe_offset=0], n, stay)
     var k = labels.count
     var libs = _Labels()
     var libraries = 0
@@ -1251,14 +1332,28 @@ def _nhood(a: _IP, q: _IP) raises:
         if q[unsafe_offset=6] != n:
             raise Error("ValueError: " + who + ": libraries has " + String(q[unsafe_offset=6]) + " labels for " + String(n)
                         + " cells")
-        libs = _encode(a[unsafe_offset=2], q[unsafe_offset=2], n)
-        libraries = Int(libs.codes.unsafe_ptr())
+        libs = _encode(a[unsafe_offset=2], q[unsafe_offset=2], n, stay)
+        libraries = libs.word
     if nnz < 1:
         raise Error("ValueError: " + who + ": the connectivities hold no edge")
-    var outcome = spatial_nhood_run(_xn(a), NhoodRunRequest(g.indptr, g.indices, Int(labels.codes.unsafe_ptr()),
-                                                           libraries, n, nnz, k, n_perms, seed))
+    # an array lent on the device: the scores and the counts stay there
+    var there = on_device(q[unsafe_offset=0] | q[unsafe_offset=1] | (q[unsafe_offset=2] if libraries != 0 else 0))
+    var lands = List[Int]()
+    if there:
+        lands = [stay.place(MEMBER_F32, k * k), stay.place(MEMBER_I32, k * k)]
+    var outcome = spatial_nhood_run(_xn(a), NhoodRunRequest(g.indptr, g.indices, labels.word,
+                                                           libraries, n, nnz, k, n_perms, seed), lands)
     _ = g^  # the admitted graph and the codes, read by the kernels above
     _ = libs^
+    if there:
+        if q[unsafe_offset=9] == 1:
+            nan_zero_there(stay.address(0), k * k)
+        _put(a, _landed(stay, 0, String("zscore"), [k, k]))
+        _put(a, stay.field(1, String("count"), [k, k]))
+        _ = outcome^
+        _ = labels^
+        _ = stay^
+        return
     if q[unsafe_offset=9] == 1:
         # Squidpy's `np.nan_to_num(zscore, nan=0.0)` (the door's handle_nan='zero', only for callers who ask)
         for t in range(k * k):  # small-loop(the K x K result cells)
@@ -1311,15 +1406,28 @@ def _cooccur(a: _IP, q: _IP) raises:
     if q[unsafe_offset=3] != n:
         raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has " + String(q[unsafe_offset=3])
                     + " labels")
-    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n)
+    var stay = GraphLent()
+    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n, stay)
     var k = labels.count
     var slots = LentSlots()
     var coords = _lent_word(slots, a[unsafe_offset=0], d * n, q[unsafe_offset=8])
-    var outcome = spatial_cooccur_run(_xn(a), CooccurRunRequest(coords, Int(labels.codes.unsafe_ptr()),
+    # an array lent on the device: the scores and the thresholds stay there
+    var there = on_device(q[unsafe_offset=0] | q[unsafe_offset=8])
+    var lands = List[Int]()
+    if there:
+        lands = [stay.place(MEMBER_F32, k * k * (steps - 1)), stay.place(MEMBER_F32, steps)]
+    var outcome = spatial_cooccur_run(_xn(a), CooccurRunRequest(coords, labels.word,
                                                                Int(given.unsafe_ptr()) if has_given else 0, n, k,
-                                                               steps, d))
+                                                               steps, d), lands)
     slots.keep()
     _ = len(given)
+    if there:
+        _put(a, _landed(stay, 0, String("occ"), [k, k, steps - 1]))
+        _put(a, _landed(stay, 1, String("interval"), [steps]))
+        _ = outcome^
+        _ = labels^
+        _ = stay^
+        return
     # PACK: Squidpy's (occ, interval); occ of rank 3 keeps every extent
     var occ = ResultArray(String("occ"), MEMBER_F32, 3, k, k * (steps - 1),
                           _copied(Int(outcome.occ.unsafe_ptr()), k * k * (steps - 1), 4))
@@ -2118,31 +2226,152 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
     var points = List[UInt64](unsafe_uninit_length=n * d)
     unsafe_memcpy(dest=points.unsafe_ptr(), src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0]),
                   count=n * d)
-    var furthest = q[unsafe_offset=3] != 0
+    _hull_answers(operation, a, HullGiven(points^), n, d, q[unsafe_offset=3] != 0)
+
+
+def _hull_answers(operation: Int, a: _IP, var points: HullGiven, n: Int, d: Int, furthest: Bool) raises:
+    """`_spatial_hull`'s run and its fields, wherever the points lie."""
+    var stay = GraphLent()
     if operation == GRAPH_FN_CONVEX_HULL:
-        var answer = convex_hull_of(points^, n, d)
-        _put(a, result_words(String("vertices"), answer.vertices))
-        _put(a, result_words(String("simplices"), answer.simplices, 2, d))
-        _put(a, result_words(String("neighbors"), answer.neighbors, 2, d))
-        _put(a, _float64_field(String("equations"), answer.equations, 2, d + 1))
-        _put(a, _float64_field(String("area"), answer.area, 0, 0))
-        _put(a, _float64_field(String("volume"), answer.volume, 0, 0))
+        var answer = convex_hull_of(points^, n, d, stay)
+        _put_ids(a, String("vertices"), answer.vertices, stay)
+        _put_ids(a, String("simplices"), answer.simplices, stay, d)
+        _put_ids(a, String("neighbors"), answer.neighbors, stay, d)
+        _put_numbers(a, String("equations"), answer.equations, stay, 2, d + 1)
+        _put_numbers(a, String("area"), answer.area, stay, 0)
+        _put_numbers(a, String("volume"), answer.volume, stay, 0)
     elif operation == GRAPH_FN_DELAUNAY:
-        var answer = delaunay_of(points^, n, d, furthest)
-        _put(a, result_words(String("simplices"), answer.simplices, 2, d + 1))
-        _put(a, result_words(String("neighbors"), answer.neighbors, 2, d + 1))
-        _put(a, result_words(String("convex_hull"), answer.outline, 2, d))
-        _put(a, result_words(String("vertex_to_simplex"), answer.one))
-        _put(a, result_words(String("vertex_neighbor_indptr"), answer.near_ptr))
-        _put(a, result_words(String("vertex_neighbor_indices"), answer.near))
+        var answer = delaunay_of(points^, n, d, furthest, stay)
+        _put_ids(a, String("simplices"), answer.simplices, stay, d + 1)
+        _put_ids(a, String("neighbors"), answer.neighbors, stay, d + 1)
+        _put_ids(a, String("convex_hull"), answer.outline, stay, d)
+        _put_ids(a, String("vertex_to_simplex"), answer.one, stay)
+        _put_ids(a, String("vertex_neighbor_indptr"), answer.near_ptr, stay)
+        _put_ids(a, String("vertex_neighbor_indices"), answer.near, stay)
     else:
-        var answer = voronoi_of(points^, n, d, furthest)
-        _put(a, _float64_field(String("vertices"), answer.vertices, 2, d))
-        _put(a, result_words(String("ridge_points"), answer.ridge_points, 2, 2))
-        _put(a, result_words(String("ridge_vertices"), answer.ridges))
-        _put(a, result_words(String("ridge_indptr"), answer.ridge_ptr))
-        _put(a, result_words(String("regions"), answer.regions))
-        _put(a, result_words(String("region_indptr"), answer.region_ptr))
+        var answer = voronoi_of(points^, n, d, furthest, stay)
+        _put_numbers(a, String("vertices"), answer.vertices, stay, 2, d)
+        _put_ids(a, String("ridge_points"), answer.ridge_points, stay, 2)
+        _put_ids(a, String("ridge_vertices"), answer.ridges, stay)
+        _put_ids(a, String("ridge_indptr"), answer.ridge_ptr, stay)
+        _put_ids(a, String("regions"), answer.regions, stay)
+        _put_ids(a, String("region_indptr"), answer.region_ptr, stay)
+
+
+def _put_ids(a: _IP, var name: String, words: HullField[DType.int32], mut stay: GraphLent, cols: Int = 0) raises:
+    """A hull's int32 table as a field: a vector, or rows of `cols`."""
+    if words.kept < 0:
+        _put(a, result_words(name^, words.words, 2 if cols > 0 else 1, cols))
+        return
+    var shape: List[Int] = [words.count]
+    if cols > 0:
+        shape = [words.count // cols, cols]
+    _put(a, stay.field(words.kept, name^, shape))
+
+
+def _put_numbers(
+    a: _IP, var name: String, words: HullField[DType.uint64], mut stay: GraphLent, rank: Int, cols: Int = 0
+) raises:
+    """A hull's float64 numbers as a field (`_float64_field`'s ranks)."""
+    if words.kept < 0:
+        _put(a, _float64_field(name^, words.words, rank, cols))
+        return
+    var shape = List[Int]()
+    if rank == 2:
+        shape = [words.count // cols, cols]
+    elif rank == 1:
+        shape = [words.count]
+    _put(a, stay.field(words.kept, name^, shape))
+
+
+# the same functions of arrays lent on the device (ints 16, 17 and 18 the dtype words of addresses 0, 2 and 1)
+comptime _HULL_DTYPE = 16
+comptime _HULL_DTYPE_ADDED = 17
+comptime _HULL_DTYPE_SECOND = 18
+
+
+def _spatial_lent(operation: Int, a: _IP, given: _IP, ff: Int) raises:
+    """31 .. 33 and 46 .. 48 of a call lent an array on the device (`_spatial_growing` and `_spatial_more` in the same words):
+    every array is read where it lies, a float32 one widened there, and the answer stays there."""
+    var n = given[unsafe_offset=1]
+    var cols = given[unsafe_offset=2]
+    if n < 1:
+        raise Error("ValueError: No points given")
+    var grows = operation < GRAPH_FN_SPHERICAL_VORONOI or operation == GRAPH_FN_HALFSPACES
+    var added = grows and a[unsafe_offset=2] != 0
+    var incremental = grows and given[unsafe_offset=7] != 0
+    if added and not incremental:
+        raise Error("RuntimeError: incremental mode not enabled or already closed")
+    var more = given[unsafe_offset=8] if added else 0
+    if more > 0 and given[unsafe_offset=9] != cols:
+        raise Error("ValueError: mojolearn.spatial: the rows added have " + String(given[unsafe_offset=9]) + " columns, those before "
+                    + String(cols))
+    var d = cols - 1 if operation == GRAPH_FN_HALFSPACES else cols
+    var second = 0  # the numbers of the second array: a center, an interior point, the points to find
+    var rank = given[unsafe_offset=4]
+    if operation == GRAPH_FN_HALFSPACES:
+        if a[unsafe_offset=1] == 0 or rank != d:
+            raise Error("ValueError: Feasible point must be a (ndim-1,) array")
+        second = d
+    if d < 2:
+        raise Error("ValueError: Need at least 2-D data")
+    if operation == GRAPH_FN_SPHERICAL_VORONOI and a[unsafe_offset=1] != 0:
+        if rank != d:
+            raise Error("ValueError: mojolearn.spatial.SphericalVoronoi: center must have the points' " + String(d)
+                + " coordinates, got " + String(rank))
+        second = d
+    elif operation == GRAPH_FN_TSEARCH:
+        _tsearch_shape_check(given, d)
+        second = _tsearch_asked(given) * d
+    var wide = LentWide(Int(a), GRAPH_FN_ADDRESSES, Int(given), GRAPH_FN_INTS)
+    wide.array(0, _HULL_DTYPE, n * cols)
+    wide.array(2, _HULL_DTYPE_ADDED, more * cols)
+    wide.array(1, _HULL_DTYPE_SECOND, second)
+    var at = fn_ints(wide.aa)
+    var q = fn_ints(wide.pp)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        sequence_ctx().synchronize()  # (the runs below are on a context of their own)
+    var first = HullPart(at[unsafe_offset=0], n * cols, on_device(q[unsafe_offset=_HULL_DTYPE]))
+    var after = HullPart(at[unsafe_offset=2], more * cols, on_device(q[unsafe_offset=_HULL_DTYPE_ADDED]))
+    var beside = HullPart(at[unsafe_offset=1], second, on_device(q[unsafe_offset=_HULL_DTYPE_SECOND]))
+    var parts: List[HullPart] = [first.copy()]
+    if more > 0:
+        parts.append(after.copy())
+    if operation == GRAPH_FN_SPHERICAL_VORONOI:
+        _sphere_answers(a, HullGiven(parts^), n, d, _sphere_param(ff, d, 0), beside)
+    elif operation == GRAPH_FN_HALFSPACES:
+        parts.append(beside.copy())
+        _halfspace_answers(a, HullGiven(parts^), n + more, d)
+    elif operation == GRAPH_FN_TSEARCH:
+        if second < 1:  # (nothing is asked)
+            _put_found(a, given, List[Int32]())
+        else:
+            parts.append(beside.copy())
+            var stay = GraphLent()
+            tsearch_lent(HullGiven(parts^), n, second // d, d, stay)
+            var shape = List[Int]()
+            for k in range(rank - 1):  # small-loop(xi's axes but the last)
+                shape.append(given[unsafe_offset=5 + k])
+            _put(a, stay.field(0, String("i"), shape))
+    else:
+        _hull_answers(operation, a, HullGiven(parts^), n + more, d, given[unsafe_offset=3] != 0)
+    if incremental:
+        _put(a, _grown_lent(String("points") if operation != GRAPH_FN_HALFSPACES else String("halfspaces"), first, after, cols))
+    wide.keep()
+
+
+def _grown_lent(var name: String, first: HullPart, after: HullPart, cols: Int) raises -> ResultArray:
+    """The rows of `_spatial_growing`'s answer, `first`'s then `after`'s, on the device."""
+    var stay = GraphLent()
+    var count = first.count + after.count
+    var dst = stay.answer(MEMBER_F64, count)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var there = device_view[DType.uint64](ctx, dst, count)
+        first.into(ctx, there, 0)
+        after.into(ctx, there, first.count)  # (each waits)
+        _ = there^  # a view of the answer's words
+    return stay.field(0, name^, [count // cols, cols])
 
 
 def _spatial_growing(operation: Int, a: _IP, q: _IP, ff: Int) raises:
@@ -2151,6 +2380,9 @@ def _spatial_growing(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     (the field "points" or "halfspaces") for the next call to add to. The hull is made from every point again: its facets
     are decided exactly, so they are those of the union whatever the points came in."""
     var hull = operation != GRAPH_FN_HALFSPACES
+    if on_device(q[unsafe_offset=_HULL_DTYPE] | q[unsafe_offset=_HULL_DTYPE_ADDED] | q[unsafe_offset=_HULL_DTYPE_SECOND]):
+        _spatial_lent(operation, a, q, ff)
+        return
     if q[unsafe_offset=7] == 0:
         if a[unsafe_offset=2] != 0:
             raise Error("RuntimeError: incremental mode not enabled or already closed")
@@ -2208,6 +2440,79 @@ def _u64_into(mut dst: List[UInt64], at: Int, address: Int, count: Int):
                       src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address), count=count)
 
 
+def _sphere_param(ff: Int, d: Int, center: Int) -> List[UInt64]:
+    """`spherical_voronoi_of`'s `param`: the center, d float64 words at host address `center` (0: the origin), then the radius
+    and the threshold's words."""
+    var param = List[UInt64](length=d + PARAM_WORDS, fill=UInt64(0))
+    if center != 0:
+        _u64_into(param, 0, center, d)
+    var radius = _f(ff, 0)
+    var near = identical_mul64(_f(ff, 1), radius)
+    param[d + PARAM_RADIUS] = bitcast[DType.uint64](radius)
+    param[d + PARAM_NEAR] = bitcast[DType.uint64](near)
+    param[d + PARAM_NEAR2] = bitcast[DType.uint64](identical_mul64(near, near))
+    param[d + PARAM_RADIUS2] = bitcast[DType.uint64](identical_mul64(radius, radius))
+    return param^
+
+
+def _sphere_answers(a: _IP, var points: HullGiven, n: Int, d: Int, param: List[UInt64], center: HullPart) raises:
+    """`spherical_voronoi_of` and its fields, wherever the arrays lie."""
+    var stay = GraphLent()
+    try:
+        var answer = spherical_voronoi_of(points^, n, d, param, center, stay)
+        _put_numbers(a, String("vertices"), answer.vertices, stay, 2, d)
+        _put_ids(a, String("regions"), answer.regions, stay)
+        _put_ids(a, String("region_indptr"), answer.region_ptr, stay)
+        _put_ids(a, String("sorted_regions"), answer.ordered, stay)
+        _put_numbers(a, String("areas"), answer.areas, stay, 1)
+    except problem:
+        if String(problem).startswith("QhullError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
+            raise Error("ValueError: Rank of input points must be at least " + String(d))
+        raise problem
+
+
+def _halfspace_answers(a: _IP, halves: HullGiven, n: Int, d: Int) raises:
+    """`halfspace_of` and its fields, wherever the arrays lie."""
+    var stay = GraphLent()
+    var duals = HullField[DType.uint64]()
+    var answer = halfspace_of(halves, n, d, duals, stay)
+    _put_numbers(a, String("intersections"), answer.meets, stay, 2, d)
+    _put_numbers(a, String("dual_points"), duals, stay, 2, d)
+    _put_ids(a, String("dual_facets"), answer.facets, stay)
+    _put_ids(a, String("dual_facet_indptr"), answer.facet_ptr, stay)
+    _put_ids(a, String("dual_vertices"), answer.vertices, stay)
+    _put_numbers(a, String("dual_equations"), answer.planes, stay, 2, d + 1)
+    _put_numbers(a, String("dual_area"), answer.area, stay, 0)
+    _put_numbers(a, String("dual_volume"), answer.volume, stay, 0)
+
+
+def _tsearch_shape_check(q: _IP, d: Int) raises:
+    var rank = q[unsafe_offset=4]
+    if rank < 1 or rank > 3:
+        raise Error("ValueError: mojolearn.spatial.tsearch: xi takes one point, a list of points or a table of them "
+            + "(one to three axes), got " + String(rank) + " axes")
+    if q[unsafe_offset=5 + rank - 1] != d:
+        raise Error("ValueError: wrong dimensionality in xi")
+
+
+def _tsearch_asked(q: _IP) -> Int:
+    var asked = 1
+    for k in range(q[unsafe_offset=4] - 1):  # small-loop(xi's axes but the last)
+        asked *= q[unsafe_offset=5 + k]
+    return asked
+
+
+def _put_found(a: _IP, q: _IP, found: List[Int32]) raises:
+    """tsearch's answer in xi's shape without its last axis."""
+    var rank = q[unsafe_offset=4]
+    if rank == 1:
+        _put(a, result_words(String("i"), found, 0))
+    elif rank == 2:
+        _put(a, result_words(String("i"), found))
+    else:
+        _put(a, result_words(String("i"), found, 2, q[unsafe_offset=6]))
+
+
 def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var n = q[unsafe_offset=1]
     if operation == GRAPH_FN_SPHERICAL_VORONOI:
@@ -2216,31 +2521,12 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             raise Error("ValueError: No points given")
         if d < 2:
             raise Error("ValueError: Need at least 2-D data")
-        var param = List[UInt64](length=d + PARAM_WORDS, fill=UInt64(0))
-        if a[unsafe_offset=1] != 0:
-            if q[unsafe_offset=4] != d:
-                raise Error("ValueError: mojolearn.spatial.SphericalVoronoi: center must have the points' " + String(d)
-                    + " coordinates, got " + String(q[unsafe_offset=4]))
-            _u64_into(param, 0, a[unsafe_offset=1], d)
-        var radius = _f(ff, 0)
-        var near = identical_mul64(_f(ff, 1), radius)
-        param[d + PARAM_RADIUS] = bitcast[DType.uint64](radius)
-        param[d + PARAM_NEAR] = bitcast[DType.uint64](near)
-        param[d + PARAM_NEAR2] = bitcast[DType.uint64](identical_mul64(near, near))
-        param[d + PARAM_RADIUS2] = bitcast[DType.uint64](identical_mul64(radius, radius))
+        if a[unsafe_offset=1] != 0 and q[unsafe_offset=4] != d:
+            raise Error("ValueError: mojolearn.spatial.SphericalVoronoi: center must have the points' " + String(d)
+                + " coordinates, got " + String(q[unsafe_offset=4]))
         var points = List[UInt64](length=n * d, fill=UInt64(0))
         _u64_into(points, 0, a[unsafe_offset=0], n * d)
-        try:
-            var answer = spherical_voronoi_of(points^, n, d, param)
-            _put(a, _float64_field(String("vertices"), answer.vertices, 2, d))
-            _put(a, result_words(String("regions"), answer.regions))
-            _put(a, result_words(String("region_indptr"), answer.region_ptr))
-            _put(a, result_words(String("sorted_regions"), answer.ordered))
-            _put(a, _float64_field(String("areas"), answer.areas, 1, 0))
-        except problem:
-            if String(problem).startswith("RuntimeError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
-                raise Error("ValueError: Rank of input points must be at least " + String(d))
-            raise problem
+        _sphere_answers(a, HullGiven(points^), n, d, _sphere_param(ff, d, a[unsafe_offset=1]), HullPart(0, 0, False))
     elif operation == GRAPH_FN_HALFSPACES:
         var d = q[unsafe_offset=2] - 1
         if n < 1:
@@ -2252,31 +2538,15 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         var halves = List[UInt64](length=n * (d + 1) + d, fill=UInt64(0))
         _u64_into(halves, 0, a[unsafe_offset=0], n * (d + 1))
         _u64_into(halves, n * (d + 1), a[unsafe_offset=1], d)
-        var duals = List[UInt64]()
-        var answer = halfspace_of(halves, n, d, duals)
-        _put(a, _float64_field(String("intersections"), answer.meets, 2, d))
-        _put(a, _float64_field(String("dual_points"), duals, 2, d))
-        _put(a, result_words(String("dual_facets"), answer.facets))
-        _put(a, result_words(String("dual_facet_indptr"), answer.facet_ptr))
-        _put(a, result_words(String("dual_vertices"), answer.vertices))
-        _put(a, _float64_field(String("dual_equations"), answer.planes, 2, d + 1))
-        _put(a, _float64_field(String("dual_area"), answer.area, 0, 0))
-        _put(a, _float64_field(String("dual_volume"), answer.volume, 0, 0))
+        _halfspace_answers(a, HullGiven(halves^), n, d)
     else:
         var d = q[unsafe_offset=2]
-        var rank = q[unsafe_offset=4]
         if n < 1:
             raise Error("ValueError: No points given")
         if d < 2:
             raise Error("ValueError: Need at least 2-D data")
-        if rank < 1 or rank > 3:
-            raise Error("ValueError: mojolearn.spatial.tsearch: xi takes one point, a list of points or a table of them "
-                + "(one to three axes), got " + String(rank) + " axes")
-        if q[unsafe_offset=5 + rank - 1] != d:
-            raise Error("ValueError: wrong dimensionality in xi")
-        var asked = 1
-        for k in range(rank - 1):  # small-loop(xi's axes but the last)
-            asked *= q[unsafe_offset=5 + k]
+        _tsearch_shape_check(q, d)
+        var asked = _tsearch_asked(q)
         var points = List[UInt64](length=(n + asked) * d, fill=UInt64(0))
         _u64_into(points, 0, a[unsafe_offset=0], n * d)
         _u64_into(points, n * d, a[unsafe_offset=1], asked * d)
@@ -2306,12 +2576,7 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             for i in range(asked):  # only with a point that is not finite
                 if unfit[i] != 0:
                     found[i] = Int32(-1)
-        if rank == 1:
-            _put(a, result_words(String("i"), found, 0))
-        elif rank == 2:
-            _put(a, result_words(String("i"), found))
-        else:
-            _put(a, result_words(String("i"), found, 2, q[unsafe_offset=6]))
+        _put_found(a, q, found)
 
 
 # THE TABLE OF x_neighbors/kdtree_fn_entry.mojo, operations 0 .. 5:
@@ -2323,7 +2588,8 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
 #    (float64; int 12 its rank, 13 .. its extents); ints 21 k, 22 return_length / cumulative, 23 leafsize; floats 0 p,
 #    1 eps, 2 distance_upper_bound / max_distance. query: int 12 k's form (1 an int, 2 a list: address GRAPH_FN_LENT0,
 #    int 13 its count). count_neighbors: addresses GRAPH_FN_LENT0 and GRAPH_FN_LENT1 the weights (float64) of this tree's
-#    points and of the other's. ints 24 .. 27 the dtype words of data, of x or other, and of the two weights.
+#    points and of the other's. ints 24 .. 28 the dtype words of data, of x or other, of the two weights and of r (float32
+#    where it was lent on the device).
 #    A GPU LIBRARY HAS ONE ROUTE (lane w1024; every call since audit w1024a): `_kdtree_lent`, the same questions of the same
 #    tree, whose answer is made on the device. An array lent there is read there, a host array goes up once, and the answer
 #    stays there when an array was lent, else comes home once, whole. `_kdtree_over`, the host's making of an answer's own
@@ -2450,20 +2716,13 @@ def _kd_radii(a: _IP, q: _IP, head: Int, flags: List[Float64], wanted: Int, who:
     2 an array, [1] the number, [2] the array's count, then `flags`, then the array). `wanted`: the count an array must
     have (-1: any, one axis)."""
     var rank = q[unsafe_offset=12]
-    var count = 1
-    for k in range(rank):  # small-loop(r's axes)
-        count *= q[unsafe_offset=13 + k]
+    var count = _kd_radii_count(q, wanted, who)
     var src = _F64P(unsafe_from_address=a[unsafe_offset=2])
     var options = List[Float64](length=head + (count if rank > 0 else 0), fill=0.0)
     if rank == 0:
         options[0] = 1.0
         options[1] = src[unsafe_offset=0]
     else:
-        if wanted >= 0 and count != wanted and count != 1:
-            raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number or one for each point "
-                + "of x, got shape " + _kd_shape(q, 12))
-        if wanted < 0 and rank != 1:
-            raise Error("ValueError: r must be either a single value or a one-dimensional array of values")
         options[0] = 2.0
         options[2] = Float64(count)
         if count > 0:
@@ -2473,15 +2732,46 @@ def _kd_radii(a: _IP, q: _IP, head: Int, flags: List[Float64], wanted: Int, who:
     return options^
 
 
-def _kd_number(a: _IP, q: _IP, who: String) raises -> Float64:
-    """r of a method that takes one radius (array 2: a number, or an array of one)."""
+def _kd_radius_cells(q: _IP) -> Int:
     var count = 1
     for k in range(q[unsafe_offset=12]):  # small-loop(r's axes)
         count *= q[unsafe_offset=13 + k]
-    if count != 1:
+    return count
+
+
+def _kd_radii_count(q: _IP, wanted: Int, who: String) raises -> Int:
+    """How many radii r holds, its shape admitted (`_kd_radii`)."""
+    var count = _kd_radius_cells(q)
+    if q[unsafe_offset=12] == 0:
+        return 1
+    if wanted >= 0 and count != wanted and count != 1:
+        raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number or one for each point "
+            + "of x, got shape " + _kd_shape(q, 12))
+    if wanted < 0 and q[unsafe_offset=12] != 1:
+        raise Error("ValueError: r must be either a single value or a one-dimensional array of values")
+    return count
+
+
+def _kd_number_check(q: _IP, who: String) raises:
+    if _kd_radius_cells(q) != 1:
         raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number, got shape "
             + _kd_shape(q, 12))
+
+
+def _kd_number(a: _IP, q: _IP, who: String) raises -> Float64:
+    """r of a method that takes one radius (array 2: a number, or an array of one)."""
+    _kd_number_check(q, who)
     return _F64P(unsafe_from_address=a[unsafe_offset=2])[unsafe_offset=0]
+
+
+def _kd_ask_lent_radii(mut ask: TreeAsk, mut slots: LentSlots, a: _IP, q: _IP, count: Int) raises:
+    """The `count` radii of a radius question where r was lent on the device: they stay there. Refused where one is a NaN, in
+    the tree's words (cluster/clext_trees.mojo `_radii_refuse`), by one word read back."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if (lent_marks(sequence_ctx(), a[unsafe_offset=2], count) & LENT_NAN) != 0:
+            raise Error("ValueError: Input r contains NaN.")
+    ask.radii_word = _lent_word(slots, a[unsafe_offset=2], count, q[unsafe_offset=KD_INT_RADIUS])
+    ask.radii_count = count
 
 
 def _kd_one_radius(r: Float64, distances: Float64) -> List[Float64]:
@@ -2545,8 +2835,7 @@ def _kd_count_options(a: _IP, q: _IP) raises -> List[Float64]:
     if q[unsafe_offset=22] == 0:
         for j in range(4, len(options)):  # small-loop(the caller's radii)
             if not (options[j] >= options[j - 1]):
-                raise Error("ValueError: mojolearn.spatial.cKDTree.count_neighbors: with cumulative=False the radii "
-                    + "are the ends of the bins and must not decrease")
+                kd_bins_refuse()
     return options^
 
 
@@ -2629,8 +2918,14 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var lent = (on_device(q[unsafe_offset=KD_INT_DATA])
                     or (a[unsafe_offset=1] != 0 and on_device(q[unsafe_offset=KD_INT_ASKED]))
+                    or on_device(q[unsafe_offset=KD_INT_RADIUS])
                     or (operation == GRAPH_FN_KD_COUNT and (_kd_weight_lent(a, q, 0) or _kd_weight_lent(a, q, 1))))
-        _kdtree_lent(operation, a, q, ff, box, not lent)
+        var widened = LentWide(Int(a), GRAPH_FN_ADDRESSES, Int(q), KD_INT_RADIUS + 1)
+        if operation == GRAPH_FN_KD_COUNT:  # (weights lent as float32 are read as float64)
+            widened.array(GRAPH_FN_LENT0, KD_INT_WEIGHTS, n)
+            widened.array(GRAPH_FN_LENT1, KD_INT_WEIGHTS + 1, q[unsafe_offset=4])
+        _kdtree_lent(operation, fn_ints(widened.aa), fn_ints(widened.pp), ff, box, not lent)
+        widened.keep()
     else:
         # where the tree's points and the asked ones (the other tree's) are read, and their words a row
         var data_at = a[unsafe_offset=0]
@@ -2690,8 +2985,12 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
     var leafsize = q[unsafe_offset=23]
     var p = _f(ff, 0)
     _kd_admit(leafsize, p)
+    var r_there = on_device(q[unsafe_offset=KD_INT_RADIUS])
     if n < 1 or (asked_rows < 1 and operation != GRAPH_FN_KD_PAIRS):
-        _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)
+        if r_there:
+            _kd_nothing(operation, a, q, ff, data_at, asked_at, wide)
+        else:
+            _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)
         return
     if operation == GRAPH_FN_KD_QUERY:
         var ranks = List[Int]()
@@ -2716,20 +3015,36 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
         return
     if operation == GRAPH_FN_KD_COUNT:
         _ = _kd_other(q, d, String("count_neighbors"))
-        var limits = _kd_count_limits(_kd_count_options(a, q))
-        var m = len(limits)
+        var cumulative = q[unsafe_offset=22] != 0
+        var limits = List[Float32]()
+        var there = KdRadii()  # (r lent on the device: its order, made there)
+        var m = 0
+        if r_there:
+            m = _kd_radii_count(q, -1, String("count_neighbors"))
+            if m > 0:
+                sequence_ctx().synchronize()
+                there = kd_radii_lent(stay, a[unsafe_offset=2], m, _kd_squared(p, boxed), not cumulative)
+        else:
+            limits = _kd_count_limits(_kd_count_options(a, q))
+            m = len(limits)
         var widest = Float32(-1.0)
-        for j in range(m):  # small-loop(the caller's radii)
+        for j in range(len(limits)):  # small-loop(the caller's radii)
             widest = max(widest, limits[j])
         var weighted = a[unsafe_offset=GRAPH_FN_LENT0] != 0 or a[unsafe_offset=GRAPH_FN_LENT1] != 0
-        if m == 0 or (weighted and widest < Float32(0.0)):
-            _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)  # (no pair is asked for)
+        if m == 0 or (weighted and not r_there and widest < Float32(0.0)):
+            if r_there:
+                _kd_nothing(operation, a, q, ff, data_at, asked_at, wide)
+            else:
+                _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)  # (no pair is asked for)
             return
-        var cumulative = q[unsafe_offset=22] != 0
         if weighted:
             # `_kd_weighted_count`'s question: this tree's points against the other, within the greatest radius
             var ask = TreeAsk(TREE_ASK_WITHIN, asked_at, asked_rows, wide, leafsize, p, boxed, data_at, n)
-            ask.radii.append(widest)
+            if r_there:
+                ask.radii_word = there.widest
+                ask.radii_count = 1
+            else:
+                ask.radii.append(widest)
             ask.want_distance = True
             ask.compared = True
             seam_tree_asked(ask)
@@ -2738,10 +3053,19 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
             var starts = handed_words[DType.int32](ctx, ask.starts, n + 1)
             var rows = handed_words[DType.int32](ctx, ask.ids, words)
             var near = handed_words[DType.float32](ctx, ask.distances, words)
-            pair_weight_lent(ctx, n, asked_rows, ask.pairs, starts, rows, near, a[unsafe_offset=GRAPH_FN_LENT0],
-                             _kd_weight_lent(a, q, 0), a[unsafe_offset=GRAPH_FN_LENT1], _kd_weight_lent(a, q, 1),
-                             pair_bounds(limits, _kd_squared(p, boxed)), cumulative,
-                             stay.answer(MEMBER_F64, m))  # (waits)
+            var dst = stay.answer(MEMBER_F64, m)
+            if r_there:
+                var bounds = handed_words[DType.float32](ctx, there.bounds, m)
+                var ranks = handed_words[DType.int32](ctx, there.ranks, m)
+                pair_weight_there(ctx, n, asked_rows, ask.pairs, starts, rows, near, a[unsafe_offset=GRAPH_FN_LENT0],
+                                  _kd_weight_lent(a, q, 0), a[unsafe_offset=GRAPH_FN_LENT1], _kd_weight_lent(a, q, 1),
+                                  bounds, ranks, m, cumulative, dst)  # (waits)
+                _ = bounds^  # views of the words `stay` keeps
+                _ = ranks^
+            else:
+                pair_weight_lent(ctx, n, asked_rows, ask.pairs, starts, rows, near, a[unsafe_offset=GRAPH_FN_LENT0],
+                                 _kd_weight_lent(a, q, 0), a[unsafe_offset=GRAPH_FN_LENT1], _kd_weight_lent(a, q, 1),
+                                 pair_bounds(limits, _kd_squared(p, boxed)), cumulative, dst)  # (waits)
             _ = starts^  # views of the tree's slots, which `ask` owns
             _ = rows^
             _ = near^
@@ -2749,6 +3073,9 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
         else:
             var ask = TreeAsk(TREE_ASK_PAIRS, data_at, n, wide, leafsize, p, boxed, asked_at, asked_rows)
             ask.radii = limits^
+            ask.radii_word = there.bounds
+            ask.radii_count = m
+            ask.ranks_word = there.ranks
             ask.counts = stay.place(MEMBER_I64, m) if cumulative else stay.place_ids(2 * m)
             seam_tree_asked(ask)
             if not cumulative:
@@ -2769,9 +3096,12 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
     var ask = TreeAsk(TREE_ASK_WITHIN, asked_at if other else data_at, asked_rows if other else n, wide, leafsize, p, boxed,
                       data_at if asks_own else asked_at, nq)
     if operation == GRAPH_FN_KD_BALL_POINT:
-        var none = List[Float64]()
-        var options = _kd_radii(a, q, 3, none, nq, String("query_ball_point"))
-        ask.radii = _kd_radius_words(options)
+        if r_there:
+            _kd_ask_lent_radii(ask, slots, a, q, _kd_radii_count(q, nq, String("query_ball_point")))
+        else:
+            var none = List[Float64]()
+            var options = _kd_radii(a, q, 3, none, nq, String("query_ball_point"))
+            ask.radii = _kd_radius_words(options)
         if q[unsafe_offset=22] != 0:
             ask.what = TREE_ASK_LENGTHS
             ask.counts = stay.place_ids(nq)
@@ -2791,8 +3121,12 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
         ask.radii.append(Float32(_f(ff, 2)))
         ask.want_distance = True
     else:
-        ask.radii.append(Float32(_kd_number(a, q, String("query_pairs") if operation == GRAPH_FN_KD_PAIRS
-                                            else String("query_ball_tree"))))
+        var who = String("query_pairs") if operation == GRAPH_FN_KD_PAIRS else String("query_ball_tree")
+        if r_there:
+            _kd_number_check(q, who)
+            _kd_ask_lent_radii(ask, slots, a, q, 1)
+        else:
+            ask.radii.append(Float32(_kd_number(a, q, who)))
     seam_tree_asked(ask)
     if operation == GRAPH_FN_KD_PAIRS:
         var found = kd_pairs_lent(stay, ask)
@@ -2812,6 +3146,22 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
         _put(a, stay.field_to(home, 1, String("results_indptr"), [nq + 1]))
     _ = ask^  # the tree's slots, read by the launches above, each waited for
     slots.keep()
+
+
+def _kd_nothing(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at: Int, wide: Int) raises:
+    """`_kdtree_over` of a call with nothing to search whose r was lent on the device: the radii, which decide the refusals
+    and the shape of the empty answer, come home."""
+    var single = lent_home(a[unsafe_offset=2], _kd_radius_cells(q))
+    var radii = List[Float64](capacity=len(single))
+    for j in range(len(single)):  # small-loop(a call that searches nothing)
+        radii.append(Float64(single[j]))
+    var own = List[Int](capacity=GRAPH_FN_ADDRESSES)
+    for k in range(GRAPH_FN_ADDRESSES):  # small-loop(the request's twelve address words)
+        own.append(a[unsafe_offset=k])
+    own[2] = Int(radii.unsafe_ptr())
+    _kdtree_over(operation, fn_ints(Int(own.unsafe_ptr())), q, ff, data_at, asked_at, wide)
+    _ = len(radii)  # both read through their addresses above
+    _ = len(own)
 
 
 def _kd_rows_lent(mut slots: LentSlots, mut stay: GraphLent, address: Int, n: Int, d: Int, box: List[Float64], tree: Bool,
@@ -3481,7 +3831,10 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == GRAPH_FN_HALFSPACES:
             _spatial_growing(operation, a, q, ff)
         elif operation >= GRAPH_FN_SPHERICAL_VORONOI:
-            _spatial_more(operation, a, q, ff)
+            if on_device(q[unsafe_offset=_HULL_DTYPE] | q[unsafe_offset=_HULL_DTYPE_SECOND]):
+                _spatial_lent(operation, a, q, ff)
+            else:
+                _spatial_more(operation, a, q, ff)
         elif operation >= GRAPH_FN_BREADTH_TREE:
             _tools(operation, a, q, ff)
         elif operation >= GRAPH_FN_CONVEX_HULL:

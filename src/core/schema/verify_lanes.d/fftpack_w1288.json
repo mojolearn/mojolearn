@@ -134,7 +134,7 @@
    "values": [{"key": "swap_real_imag", "kind": "bool", "integer": 1}],
    "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0]}, {"key": "omega", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.25, -0.25, 0.0]}],
    "expect": [{"name": "y", "values": [-1.0, 1.0, 1.0, -1.0], "tolerance": 1e-6, "dtype": "F32", "shape": [4]}],
-   "expect_source": "by hand: rfft is (10, -2, 2, -2); the parts at 1 become 2 (-1/4) and -2 (1/4), -1/2 and -1/2: y_j = -cos(pi j / 2) + sin(pi j / 2), the derivative of x. Fault arm w1288-convolve-partner (each part takes the weight of its own place)"},
+   "expect_source": "from the definition: a filter multiplies X_m = re + i im by a complex number, and i k (re + i im) = -k im + i k re: the part im goes to re's place times -k and re to im's place times k, which is the exchange that swap_real_imag names; the weight that multiplies a part stands at the part's own place of rfft's order (re of m at 2 m - 1, im at 2 m), so i k / n is (k / n, -k / n), and 1 / n is in the weights because the transform back does not divide. The derivative is k = m. By hand: rfft is (10, -2, 2, -2); the parts at 1 become 2 (-1/4) and -2 (1/4), -1/2 and -1/2: y_j = -cos(pi j / 2) + sin(pi j / 2), the derivative of x. Fault arm w1288-convolve-partner (each part takes the weight of its own place)"},
   {"lane": "identity.w1288.fftpack-convolve-gradients", "profile": "identity",
    "note": "The gradients of the first value of convolve in x and in omega, and beside them the central differences along the second value of each. The tamper moves the first weight of the loss.",
    "expect": {"values": [1.0, 0.5, -1.0, 0.5, 10.0, -4.0, 0.0, -2.0, 0.5, -4.0], "atol": 1e-5},

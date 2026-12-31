@@ -643,6 +643,25 @@ def test_an_array_that_may_be_absent_stands_for_its_object_in_python_alone():
     assert any("stands_for is" in p for p in gen.problems), gen.problems
 
 
+def test_an_array_the_object_holds_goes_with_the_one_it_stands_for():
+    # lane w1311: a control path is its coefficients where a function takes a path, and its knots go with them
+    row = {"name": "Tree", "doc": "A tree.", "signature": ["c", "d", "*", "device"],
+           "stands_for": {"array": "c", "with": {"kind": "cubic", "knots": {"held": "d"}}},
+           "methods": [{"name": "joined", "function": "joined", "signature": ["x"]}]}
+    f = function("joined", ["x", "c", "d", "*", "device"], [array("x"), array("c"), array("d")],
+                 [value("device", "str|None")], [("e", "F64")])
+    gen = Gen()
+    fn.attach_objects(gen, [f], "m", [row], "w")
+    assert gen.problems == []
+    record = f["objects"][0]
+    assert record["stands_for"] == {"array": "c", "with": {"kind": "cubic", "knots": {"held": "d"}}, "all_languages": False}
+    assert plan.object_stands_for({"kind": record}) is None
+    for held in ({"held": "x"}, {"other": "d"}):  # (not held, and no such word)
+        gen = Gen()
+        fn.attach_objects(gen, [f], "m", [dict(row, stands_for={"array": "c", "with": {"knots": held}})], "w")
+        assert any("stands_for is" in p for p in gen.problems), gen.problems
+
+
 def test_what_a_method_returns_in_python():
     rows = copy.deepcopy(CHANGING)
     rows[0]["methods"][2]["returns"] = "self"
@@ -828,6 +847,19 @@ def test_the_python_object_that_is_not_called():
     assert "def __call__(" not in stepper and "    def remake(self):" in stepper
     assert "        self._change(('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), _fit(" in stepper
     assert "        return self._like(m_Point, ('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), _slope(" in stepper
+
+
+def test_the_base_class_and_the_class_tests_of_an_object():
+    """lane w1305: SciPy's sparray and spmatrix, isspmatrix and isspmatrix_<format>"""
+    rows = changed(0, family="base", family_tests=["is_base", "is_curve"])
+    rows[1].update(family="base", family_tests=["is_base"])
+    problems, functions = attached(rows)
+    assert problems == []
+    text = python_text(functions)
+    assert "FAMILIES = {\n    'm': {'base': ('Curve', 'Loop')},\n}" in text
+    assert "FAMILY_TESTS = {\n    'm': {'is_base': ('Curve', 'Loop'), 'is_curve': ('Curve',)},\n}" in text
+    for bad in ({"family": 1}, {"family": "at"}, {"family": "base", "family_tests": "is_base"}, {"family_tests": ["is_base"]}):
+        assert any("family is the name of a base class" in p for p in attached(changed(0, **bad))[0]), bad
 
 
 #: an object whose method answers further outputs beside it when asked (SciPy's Rotation.reduce(left, right, return_indices))

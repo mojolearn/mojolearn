@@ -7,10 +7,11 @@ and the gradient that reached its answer. The derivations are in docs/families/c
       a missing value has the gradient 0
   cubic_path, linear_path              in coeffs (the same numbers)
   path_evaluate                        in X (path_evaluate_vjp)
-  cdeint                               in z0, args and X: the discrete adjoint of the steps taken (cdeint_vjp); X's part is computed where it is
-                                       asked for alone
+  cdeint                               in z0, args and X: the discrete adjoint of the steps taken, or with adjoint='continuous' the adjoint
+                                       equations (cdeint_vjp); X's part is computed where it is asked for alone
   logsig_windows                       in x (logsig_windows_vjp)
   neural_cde_predict                   in weights and coeffs (neural_cde_predict_vjp)
+  neural_cde_fit                       the last weights, in the first ones, coeffs and, for loss='mse', y (neural_cde_fit_vjp)
 
 The knots and the times have no gradient: a backward that needs one is refused by its name. THE ARGUMENTS ARE HANDED ON AS THEY WERE
 WRITTEN: numbers given in the call itself for a float64 array go as their text (dde/rules_dde.mojo has the reason).
@@ -29,7 +30,8 @@ comptime CDE_RULE_EVALUATE = 22724
 comptime CDE_RULE_CDEINT = 22725
 comptime CDE_RULE_LOGSIG = 22726
 comptime CDE_RULE_NEURAL = 22727
-comptime _LAST = CDE_RULE_NEURAL
+comptime CDE_RULE_FIT = 22728
+comptime _LAST = CDE_RULE_FIT
 
 comptime _NOT_FINITE = "a state of the answer is not finite (a trajectory stopped before the last time), and has no derivative: looser tolerances, or times every trajectory reaches"
 
@@ -53,6 +55,8 @@ def cde_rule_find(name: String) -> Int:
         return CDE_RULE_LOGSIG
     if name == "cde.neural_cde_predict":
         return CDE_RULE_NEURAL
+    if name == "cde.neural_cde_fit":
+        return CDE_RULE_FIT
     return -1
 
 
@@ -65,7 +69,8 @@ def cde_rule_words(name: String) -> String:
     if name == "cde.cdeint":
         return String(". Its rule serves gradients with respect to z0, args and X; the times of t and the path's knots have none")
     if name == "cde.neural_cde_fit":
-        return String(". The weights a fit ends with have no rule: differentiate cde.neural_cde_predict in the weights, and step them in the session")
+        return String(". Its rule serves the last weights, with respect to the first ones, the paths and, for loss='mse', the targets; a class has "
+                      + "no gradient, and neither have the losses it answers")
     if name.startswith("cde.") and name.endswith("_vjp"):
         return String(". It is itself a gradient, and a second derivative is not offered")
     if name.startswith("cde."):
@@ -135,6 +140,13 @@ def cde_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
         allowed = [String("weights"), String("coeffs"), String("t")]
         function = String("cde.neural_cde_predict_vjp")
         given = String("grad_outputs")
+    elif rule == CDE_RULE_FIT:
+        if call.text("loss", String("mse")) != "mse" and r.wants(call.array("y")):
+            return False  # (a class)
+        smooth = [String("weights"), String("coeffs"), String("y")]
+        allowed = [String("weights"), String("coeffs"), String("y"), String("t")]
+        function = String("cde.neural_cde_fit_vjp")
+        given = String("grad_weights")
     elif rule == CDE_RULE_HELD:
         smooth = [String("coeffs")]
         allowed = [String("coeffs"), String("t")]
@@ -172,8 +184,8 @@ def cde_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
         members += "\"interpolation\": \"hermite\", "
     elif rule == CDE_RULE_LINEAR:
         members += "\"interpolation\": \"linear\", "
-    var last = len(smooth) - 1
-    if (rule == CDE_RULE_CDEINT or rule == CDE_RULE_NEURAL) and not r.wants(places[last]):
+    var path = 1 if rule == CDE_RULE_FIT else len(smooth) - 1
+    if (rule == CDE_RULE_CDEINT or rule == CDE_RULE_NEURAL or rule == CDE_RULE_FIT) and not r.wants(places[path]):
         members += "\"with_grad_path\": false, "
     members += rule_mark(given, len(kept))
     kept.append(r.gradient())

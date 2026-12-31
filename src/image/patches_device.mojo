@@ -16,7 +16,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_zero import enqueue_fill
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
-from core.fn_entry_kit import FnResult
+from core.device_lent import LentAnswers, answer_land, answer_words, lent_words
+from core.fn_entry_kit import FN_F32, FnResult
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import (
@@ -108,15 +109,32 @@ def grid_fill_kernel(img: ImgF32Ptr, rank: ImgI32Ptr, start: ImgI32Ptr, indptr: 
 # ---------------------------------------------------------------------------------------------------- runs
 
 
-def patches_extract_device(src: Int, p: PatchPlan, dst: Int) raises:
-    """The patches of the batch at `src` into `dst` (p.patches() x p.patch_words() float32 words)."""
+def _pixels(ctx: DeviceContext, address: Int, count: Int, there: Bool) raises -> DeviceBuffer[DType.float32]:
+    """`count` float32 of an input: where they lie (`there`: lent on the device, core/device_lent.mojo), else the one upload."""
+    if there:
+        return lent_words[DType.float32](ctx, address, count, True)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), count, count)
+
+
+def _pixels_out(ctx: DeviceContext, y: DeviceBuffer[DType.float32], count: Int, dst: Int, there: Bool) raises:
+    """The answer `y` of `answer_words`: published where it lies (`there`), else downloaded into `dst`. Waits."""
+    if there:
+        answer_land(ctx, y, dst, count, True, FN_F32)
+        ctx.synchronize()
+    else:
+        transfer_download_f32_into[_IMG_POOL](ctx, y, count, f32_ptr(dst))
+
+
+def patches_extract_device(src: Int, p: PatchPlan, dst: Int, there: Bool = False) raises:
+    """The patches of the batch at `src` into `dst` (p.patches() x p.patch_words() float32 words); `there`: both addresses are
+    device memory."""
     var n_out = p.patches() * p.patch_words()
     if n_out == 0:
         return
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(src), p.words_in(), p.words_in())
+    var x = _pixels(ctx, src, p.words_in(), there)
     var starts = ctx.enqueue_create_buffer[DType.int32](p.patches() if p.drawn else 1)
-    var y = ctx.enqueue_create_buffer[DType.float32](n_out)
+    var y = answer_words[DType.float32](ctx, dst, n_out, there)
     if p.drawn:
         ctx.enqueue_function[patch_draw_kernel](
             starts.unsafe_ptr(), Int32(p.patches()), Int32(p.per_image), Int32(p.h), Int32(p.w), Int32(p.c),
@@ -126,29 +144,38 @@ def patches_extract_device(src: Int, p: PatchPlan, dst: Int) raises:
         x.unsafe_ptr(), starts.unsafe_ptr(), y.unsafe_ptr(), Int32(n_out), Int32(1 if p.drawn else 0),
         Int32(p.per_image), Int32(p.h), Int32(p.w), Int32(p.c), Int32(p.ph), Int32(p.pw),
         grid_dim=_grid(n_out), block_dim=IMG_TPB)
-    transfer_download_f32_into[_IMG_POOL](ctx, y, n_out, f32_ptr(dst))
+    _pixels_out(ctx, y, n_out, dst, there)
     _ = y^
     _ = starts^
     _ = x^
 
 
-def patches_reconstruct_device(src: Int, given: Int, h: Int, w: Int, c: Int, ph: Int, pw: Int, dst: Int) raises:
-    """The h x w x c image of the `given` patches at `src` into `dst`."""
+def patches_reconstruct_device(src: Int, given: Int, h: Int, w: Int, c: Int, ph: Int, pw: Int, dst: Int,
+                               there: Bool = False) raises:
+    """The h x w x c image of the `given` patches at `src` into `dst`; `there`: both addresses are device memory."""
     var n_out = h * w * c
     var n_in = given * ph * pw * c
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(src), n_in, n_in)
-    var y = ctx.enqueue_create_buffer[DType.float32](n_out)
+    var x = _pixels(ctx, src, n_in, there)
+    var y = answer_words[DType.float32](ctx, dst, n_out, there)
     ctx.enqueue_function[patch_pixel_kernel](
         x.unsafe_ptr(), y.unsafe_ptr(), Int32(n_out), Int32(given), Int32(h), Int32(w), Int32(c), Int32(ph),
         Int32(pw), grid_dim=_grid(n_out), block_dim=IMG_TPB)
-    transfer_download_f32_into[_IMG_POOL](ctx, y, n_out, f32_ptr(dst))
+    _pixels_out(ctx, y, n_out, dst, there)
     _ = y^
     _ = x^
 
 
 def grid_graph_device(g: GridPlan, mut result: FnResult) raises:
-    """The graph of the grid into the RESULT's fields. An absent image or mask is a one-word buffer no row reads."""
+    """`grid_graph_device` of an image and a mask in host memory."""
+    var none = LentAnswers(False)
+    grid_graph_device(g, result, False, False, none)
+
+
+def grid_graph_device(g: GridPlan, mut result: FnResult, image_there: Bool, mask_there: Bool, mut answers: LentAnswers) raises:
+    """The graph of the grid into the RESULT's fields. An absent image or mask is a one-word buffer no row reads. `image_there`,
+    `mask_there`: lent on the device; `answers.there`: the arrays of the graph then stay there (its shape is two numbers)."""
+    var stays = answers.there
     var whole = g.voxels()
     var masked = g.mask != 0
     var weighted = g.image != 0
@@ -162,7 +189,7 @@ def grid_graph_device(g: GridPlan, mut result: FnResult) raises:
     var side = whole
     var entries = 0
     if masked:
-        var keep = transfer_upload_ptr[DType.float32](ctx, f32_ptr(g.mask), whole, whole)
+        var keep = _pixels(ctx, g.mask, whole, mask_there)
         var sums = ctx.enqueue_create_buffer[DType.int32](max(frs_scan_blocks(words), 1))
         var totals = ctx.enqueue_create_buffer[DType.int32](2)
         ctx.enqueue_function[grid_count_kernel](
@@ -181,26 +208,31 @@ def grid_graph_device(g: GridPlan, mut result: FnResult) raises:
         _ = keep^
     else:
         entries = grid_row_start(whole, g.nx, g.ny, g.nz)
-    var fields = graph_alloc(result, g.dense, side, entries)
+    var fields = graph_alloc(result, g.dense, side, entries, answers)
     var x: DeviceBuffer[DType.float32]
     if weighted:
-        x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(g.image), whole, whole)
+        x = _pixels(ctx, g.image, whole, image_there)
     else:
         x = ctx.enqueue_create_buffer[DType.float32](1)
     var cells = side * side if g.dense else entries
-    var data = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
-    var indices = ctx.enqueue_create_buffer[DType.int32](1 if g.dense else max(entries, 1))
-    var indptr = ctx.enqueue_create_buffer[DType.int64](1 if g.dense else side + 1)
+    var data = answer_words[DType.float32](ctx, Int(fields.data), cells, stays)
+    var indices = answer_words[DType.int32](ctx, Int(fields.indices), 0 if g.dense else entries, stays)
+    var indptr = answer_words[DType.int64](ctx, Int(fields.indptr), 0 if g.dense else side + 1, stays)
     if g.dense:
         enqueue_fill(ctx, data, Float32(0))
     ctx.enqueue_function[grid_fill_kernel](
         x.unsafe_ptr(), rank.unsafe_ptr(), start.unsafe_ptr(), indptr.unsafe_ptr(), indices.unsafe_ptr(),
         data.unsafe_ptr(), nx, ny, nz, Int32(1 if weighted else 0), Int32(1 if masked else 0), Int32(side),
         Int32(1 if g.dense else 0), grid_dim=_grid(whole + 1), block_dim=IMG_TPB)
-    if not g.dense:
-        ctx.enqueue_copy(dst_ptr=fields.indptr, src_buf=indptr)
-        transfer_download_i32_into[_I32_POOL](ctx, indices, entries, fields.indices)
-    transfer_download_f32_into[_IMG_POOL](ctx, data, cells, fields.data)
+    if stays:
+        answer_land(ctx, data, Int(fields.data), cells, True, FN_F32)  # (whole numbers hold no NaN to publish)
+        ctx.synchronize()
+        answers.give(result)
+    else:
+        if not g.dense:
+            ctx.enqueue_copy(dst_ptr=fields.indptr, src_buf=indptr)
+            transfer_download_i32_into[_I32_POOL](ctx, indices, entries, fields.indices)
+        transfer_download_f32_into[_IMG_POOL](ctx, data, cells, fields.data)
     if cells == 0:
         ctx.synchronize()  # a graph of no pixel downloads no value: nothing above waited for its one offset
     _ = indptr^

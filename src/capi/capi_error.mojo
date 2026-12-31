@@ -19,9 +19,12 @@ from capi.error_origin import ErrorOrigin, error_origin_set, ORIGIN_NONE
 # The list is the words the adapters map (python_capi/mojolearn_capi/_runtime.py `_exception`: every builtin Exception
 # subclass by name, NotFittedError, KeyError, UnsupportedModel, GradcheckError, CrossVendorMismatch; rust/mojolearn/src/
 # runtime.rs ErrorKind; the other adapters read the word as given) plus the two the core raises for another library's
-# class (LinAlgError, numpy's; HostIForestKernelError) and SciPy's own three (lane w1257: scipy.stats.FitError, whose
-# refusals reached every caller as "ValueError: FitError: ..." while the word was not here, scipy.stats.sampling.UNURANError and
-# scipy.odr.OdrError; lane w1288: scipy.io's four on the last line). A word outside it ("CausalLM: ...", CatBoost's "Error: ...") is
+# class (LinAlgError, numpy's; HostIForestKernelError) and SciPy's own, each where a function here raises it: FitError,
+# UNURANError, OdrError (lane w1257: a refusal reached every caller as "ValueError: FitError: ..." while the word was not here), and
+# the last two lines, scipy.io's four and those of sparse.linalg, cluster.vq, sparse.csgraph, optimize and spatial. ONE LIST IN FOUR
+# PLACES, which a new word enters together: here; core/error_identifiers.mojo ERROR_KINDS (what it is for a program);
+# tools/ops/gen_member_schema.py CLASS_WORDS (tools/tests/test_gen_member_schema_classed.py holds it to this one); and
+# python_capi/mojolearn_capi/_runtime.py, its class, EXCEPTION_MODULES and _SCIPY_HOMES. A word outside it ("CausalLM: ...", CatBoost's "Error: ...") is
 # part of the message, as the old package's ValueError carried it. Space-delimited: one `in` test on the refusal path.
 comptime CAPI_CLASS_WORDS = (
     " ArithmeticError AssertionError AttributeError BlockingIOError BrokenPipeError BufferError BytesWarning"
@@ -35,7 +38,8 @@ comptime CAPI_CLASS_WORDS = (
     + " StopAsyncIteration StopIteration SyntaxError SyntaxWarning SystemError TabError TimeoutError TypeError"
     + " UNURANError UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError UnicodeTranslateError UnicodeWarning"
     + " UnsupportedModel UserWarning ValueError Warning ZeroDivisionError"
-    + " FortranFormattingError MatReadError MatWriteError ParseArffError "
+    + " FortranFormattingError MatReadError MatWriteError ParseArffError"
+    + " ArpackNoConvergence ClusterError NegativeCycleError NoConvergence QhullError "
 )
 comptime CAPI_DEFAULT_CLASS = "ValueError"
 

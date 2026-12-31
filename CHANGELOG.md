@@ -45,10 +45,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`mojolearn.sensitivity`** has SALib's interface: `ProblemSpec` (bounds, distributions and groups as a value), the samplers
   `sample.sobol`, `morris`, `fast_sampler`, `latin`, `finite_diff` and `ff`, and the analyses `analyze.sobol`, `morris`, `fast`,
-  `rbd_fast`, `delta`, `dgsm`, `ff` and `pawn` with bootstrap intervals whose draws are the same on every device.
+  `rbd_fast`, `delta`, `dgsm`, `ff`, `pawn` and `hdmr` with bootstrap intervals whose draws are the same on every device.
 - **`sensitivity.evaluate`** runs a saved `mojolearn.ops` program at every row of a sample in one launch, with its slopes, which
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
-  `fast`, `rbd_fast`, `dgsm` and `ff` to the model's values.
+  `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and
@@ -114,6 +114,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   are in `stats` too, where SciPy has them.
 - **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); and, in Python, `sparray`,
   `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it, `SparseWarning` and `SparseEfficiencyWarning`.
+- **SciPy's errors and warnings by name**: `sparse.linalg.ArpackNoConvergence` and `MatrixRankWarning`, `cluster.vq.ClusterError`,
+  `sparse.csgraph.NegativeCycleError`, `optimize.NoConvergence` and `OptimizeWarning`, `spatial.QhullError`,
+  `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.
+  Each is still the class it was before (`ValueError`, `RuntimeError`, `UserWarning`). `io.wavfile.read` now warns of a file that ends
+  early and of a part it does not understand.
+- **`fftpack`'s operators have gradients in their own numbers** (`h`, `a`, `b` and `period`), and `stats.permutation_test` and
+  `stats.monte_carlo_test` of a saved program have them along an axis.
 
 ### Gradients of searches, tables and optimizer steps
 
@@ -297,13 +304,15 @@ In a recorded session these answers now carry gradients in the arrays they are m
 
 - **`cde`** follows torchcde's names. `natural_cubic_coeffs`, `hermite_cubic_coefficients_with_backward_differences` and
   `linear_interpolation_coeffs` (with `rectilinear`) make a path from a series with missing values; `CubicSpline` and
-  `LinearInterpolation` hold one and answer `evaluate`, `derivative` and `cdeint`.
+  `LinearInterpolation` hold one, answer `evaluate` and `derivative`, and are what `cdeint(X, func, z0, t)` takes.
 - **`cde.cdeint`** solves dz = f(t, z) dX for a matrix f of your own, a saved `mojolearn.ops` program: `RK45`, `RK23` and `DOP853` with step
   control, `euler`, `midpoint` and `rk4` with fixed steps, many paths at once. Its gradient, in the start, the parameters and the
-  path, is the exact derivative of the steps taken (`cde.cdeint_vjp`).
+  path, is the exact derivative of the steps taken, or with `adjoint='continuous'` that of the adjoint equations, which keep no step
+  (`cde.cdeint_vjp`).
 - **`cde.logsig_windows`** answers the log-signatures of a series over windows, for long series, with their gradient.
 - **`cde.NeuralCDE`** is a ready model for irregularly sampled series: `NeuralCDE(input_channels, hidden_channels,
-  output_channels).fit(coeffs, y).predict(coeffs)`, fitted on the device.
+  output_channels).fit(coeffs, y).predict(coeffs)`, fitted on the device. The weights a fit ends with have a gradient in the first
+  weights, the paths and the targets, through every step (`cde.neural_cde_fit_vjp`).
 
 ### Orthogonal distance regression
 
@@ -376,7 +385,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
   fitted or given), and `optimize_acqf` and `optimize_acqf_discrete` find the best points of `ExpectedImprovement`,
   `LogExpectedImprovement`, `ProbabilityOfImprovement`, `UpperConfidenceBound`, `PosteriorMean`, the two constrained ones,
   `KnowledgeGradient`, `qExpectedImprovement`, `qLogExpectedImprovement`, `qUpperConfidenceBound` and
-  `qNoisyExpectedImprovement`. A posterior and an acquisition function carry gradients in the points in a recording Session.
+  `qNoisyExpectedImprovement`. In a recording Session gradients pass
+  through a posterior and an acquisition function to the points, and on through the fit to the data; `optimize_acqf` and `suggest`
+  carry one through the point they find.
 
 ### Gradients through implicit solves
 

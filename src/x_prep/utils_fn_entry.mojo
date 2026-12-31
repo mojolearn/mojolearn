@@ -33,14 +33,15 @@ there; the values of a CSC or COO matrix come to the host to be grouped by row, 
 whole counts are host values.
 
 CARE: once per call: the request's checks, one program of a few stages, the answer's copy. The host loops here are over
-axes, classes, outputs and batches; labels are encoded on the host as every estimator's are. No state."""
+axes, classes, outputs and batches; labels are encoded on the host as every estimator's are, and those lent on the device there (x_prep/lent_labels.mojo). No
+state."""
 from std.math import isfinite, isinf
 from std.memory import bitcast
 from checks.numerics import identical_mul64
 from core.class_weight_plan import class_weight_absent_values, class_weight_absent_words
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
-from core.device_lent import lent_home, on_device_array
-from core.device_write import on_device
+from core.device_lent import LentAnswers, lent_home, on_device_array
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.lent_sparse import HomeSparse, sparse_values_lent
 from core.env_switches import xprep_r3
 from core.fn_array_list import fn_array_list
@@ -66,8 +67,9 @@ from x_prep.fn_prog_lent import FnProgLent
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run_kept, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_fn_entry import (
-    SPARSE_GROUPING_PART, SPARSE_GROUPING_WHY, _Labels, _copy_f32, _encode, _offsets_i32,
+    SPARSE_GROUPING_PART, SPARSE_GROUPING_WHY, _Labels, _copy_f32, _encode, _encode_there, _offsets_i32,
 )
+from x_prep.lent_labels import lent_codes_at, lent_label_column, lent_table_rows
 from x_prep.prep_scprep_run import sp_rank_pairs_stages
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.order_quantile import ORDER_MEDIAN
@@ -120,6 +122,11 @@ comptime _Q_DTYPE2 = 10
 comptime _Q_RANK2 = 11
 comptime _Q_N2 = 12
 comptime _Q_D2 = 13
+#: the dtype words (lent on the device or not) of a call's weights or scales, and of the statistics so far
+comptime _Q_WEIGHTS_DTYPE = 14
+comptime _Q_LAST_MEAN_DTYPE = 15
+comptime _Q_LAST_VAR_DTYPE = 16
+comptime _Q_LAST_N_DTYPE = 17
 comptime _Q_COUNT2 = 20
 comptime _Q_COUNT3 = 21
 comptime _Q_KEY_BYTES = 22
@@ -178,6 +185,10 @@ struct _Program(Movable):
         if words > 0:
             self.lent.source(len(self.owners), address, words)
         return self.given(address, words)
+
+    def handed(mut self, address: Int, words: Int, dtype: Int) raises -> Int:
+        """`there` or `given`, as the array's dtype word says."""
+        return self.there(address, words) if on_device(dtype) else self.given(address, words)
 
     def run(mut self) raises -> FnProgRun:
         """The run of a program whose answer is read on the host (a count, a class's weight)."""
@@ -533,14 +544,14 @@ def _one_column(q: FnIntPtr, dtype_slot: Int, name: String) raises:
                     + ", " + String(q[unsafe_offset=dtype_slot + 3]) + ") instead.")
 
 
-def _balanced(codes: List[Int32], k: Int, weights: Int) raises -> List[Float64]:
+def _balanced(codes: Int, there: Bool, n: Int, k: Int, weights: Int, weights_dtype: Int) raises -> List[Float64]:
     """scikit-learn's balanced weight of each of the k classes: the samples' total weight over k times the class's. The
     per-class weights are one program (`csb_part_unit`'s blocks, the naive Bayes counts, folded); a class of no sample is
-    given -1. `weights`: the address of the samples' float32 weights, or 0."""
-    var n = len(codes)
+    given -1. `codes`: the address of the samples' n int32 classes, on the device where `there`; `weights`: that of their
+    float32 weights, or 0, with its dtype word."""
     var p = _Program()
-    var words = p.given(Int(codes.unsafe_ptr()), n)
-    var w = p.given(weights, n) if weights != 0 else -1
+    var words = p.there(codes, n) if there else p.given(codes, n)
+    var w = p.handed(weights, n, weights_dtype) if weights != 0 else -1
     var g = _Lines(1, 0, n, k)
     var nb = g.blocks()
     var labels = p.prog.work(n)
@@ -550,7 +561,6 @@ def _balanced(codes: List[Int32], k: Int, weights: Int) raises -> List[Float64]:
     prep_program_stage(p.prog.program, _OP_CSB_PART, nb * k, labels, n, 1, labels, k, sums, parts, nb, w)
     var at = _fold(p, parts, g, UT_FORM_SUM if weights != 0 else UT_FORM_COUNT)
     var ran = p.run()
-    _ = len(codes)  # read through its address above
     var found = List[Float64](length=k, fill=-1.0)
     var total = Float64(n)
     if weights != 0:
@@ -573,6 +583,16 @@ def _balanced(codes: List[Int32], k: Int, weights: Int) raises -> List[Float64]:
     return found^
 
 
+def _coded(address: Int, dtype: Int, n: Int, mut rooms: LentAnswers, mut codes_at: Int) raises -> _Labels:
+    """The classes of n labels, and into `codes_at` where their codes lie: on the device, in a room of `rooms`, for labels lent
+    there, else in the value itself."""
+    if on_device(dtype) and n > 0:
+        return _encode_there(address, dtype, n, rooms, codes_at)
+    var held = _encode(address, dtype & ~DEVICE_ARRAY_BIT, n)
+    codes_at = Int(held.codes.unsafe_ptr())
+    return held^
+
+
 def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """`compute_class_weight(class_weight, *, classes, y, sample_weight=None)`: one weight per entry of `classes`."""
     var given = _ClassWeight(a, q)
@@ -583,8 +603,15 @@ def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         raise Error("ValueError: y contains no labels")
     if a[unsafe_offset=2] != 0 and q[unsafe_offset=_Q_COUNT2] != n:
         raise Error("ValueError: sample_weight.shape == (" + String(q[unsafe_offset=_Q_COUNT2]) + ",), expected (" + String(n) + ",)!")
-    var held = _encode(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], n)
-    var asked = _encode(a[unsafe_offset=1], q[unsafe_offset=_Q_DTYPE2], q[unsafe_offset=_Q_N2])
+    # labels lent on the device are sorted and coded there; their classes, a list of names as in every other call, come home
+    var rooms = LentAnswers(True)
+    var y_there = on_device(q[unsafe_offset=_Q_DTYPE])
+    var u = q[unsafe_offset=_Q_N2]
+    var asked_there = on_device(q[unsafe_offset=_Q_DTYPE2]) and u > 0
+    var held_at = 0
+    var asked_at = 0
+    var held = _coded(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], n, rooms, held_at)
+    var asked = _coded(a[unsafe_offset=1], q[unsafe_offset=_Q_DTYPE2], u, rooms, asked_at)
     # each class asked for among y's classes (both sorted, walked once together)
     var place = List[Int](length=asked.count(), fill=-1)
     var c = 0
@@ -608,12 +635,20 @@ def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         for s in range(asked.count()):  # driver-loop: over the classes asked for
             if place[s] < 0:
                 raise Error("ValueError: classes should have valid labels that are in y")
-        var balanced = _balanced(held.codes, held.count(), a[unsafe_offset=2])
+        var balanced = _balanced(held_at, y_there, n, held.count(), a[unsafe_offset=2], q[unsafe_offset=_Q_WEIGHTS_DTYPE])
+        _ = len(held.codes)  # read through its address above
         for s in range(asked.count()):  # driver-loop: over the classes asked for
             weights[s] = balanced[place[s]]
     elif given.form == _CW_DICT and given.size() > 0:
         weights = given.of(asked)
     var fields = _named([String("weight")], [FN_F64])
+    if u > 0 and (y_there or asked_there or (a[unsafe_offset=2] != 0 and on_device(q[unsafe_offset=_Q_WEIGHTS_DTYPE]))):
+        var left = LentAnswers(True)
+        lent_table_rows(weights, asked_at, asked_there, u, left.alloc(fields, 0, [u]))
+        left.give(fields)
+        _ = len(asked.codes)  # read through its address above
+        _ = rooms^
+        return fields.mint()
     var to = fn_lent[DType.float64](fields.alloc(0, [q[unsafe_offset=_Q_N2]]), q[unsafe_offset=_Q_N2])
     for i in range(q[unsafe_offset=_Q_N2]):  # driver-loop: over `classes` as the caller lists them
         to[i] = weights[Int(asked.codes[i])]
@@ -677,12 +712,24 @@ def _codes_at(codes: List[Int32], indices: Int, count: Int) raises -> List[Int32
     return held^
 
 
+def _places_of(indices: Int, count: Int, n: Int) raises -> List[Int32]:
+    """The caller's positions counted from the start, for codes that lie on the device (`_codes_at`'s rule and refusal)."""
+    var at = fn_lent[DType.int64](indices, count)
+    var held = List[Int32](length=max(count, 1), fill=Int32(0))
+    for i in range(count):  # driver-loop: over the positions given (admission: a host list, each tested once)
+        var j = Int(at[i])
+        if j < -n or j >= n:
+            raise Error("IndexError: index " + String(at[i]) + " is out of bounds for axis 0 with size " + String(n))
+        held[i] = Int32(j + n if j < 0 else j)
+    return held^
+
+
 def _compute_sample_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """`compute_sample_weight(class_weight, y, *, indices=None)`: each output's class weights laid over its samples and
     multiplied, one program for the samples."""
     var given = _ClassWeight(a, q)
     var n = q[unsafe_offset=_Q_N]
-    var text = q[unsafe_offset=_Q_DTYPE] == MEMBER_LABELS_TEXT
+    var text = q[unsafe_offset=_Q_DTYPE] == MEMBER_LABELS_TEXT  # (a text is never lent on the device)
     var outputs = 1 if text else q[unsafe_offset=_Q_D]
     var subsample = a[unsafe_offset=2] != 0
     if subsample and given.form != _CW_BALANCED:
@@ -697,35 +744,51 @@ def _compute_sample_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     prep_program_stage(p.prog.program, SP_ZERO, n, ones, 1)
     var weight = ones
     var codes = List[List[Int32]](capacity=outputs)  # alive past the run
+    var rooms = LentAnswers(True)  # (the codes of a y lent on the device, alive past the run; nothing for a host one)
+    var there = on_device(q[unsafe_offset=_Q_DTYPE])
     for k in range(outputs):  # driver-loop: over the outputs (columns of y)
         var held: _Labels
+        var at = 0  # where this output's codes lie
         if outputs == 1:
-            held = _encode(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], n)
+            held = _coded(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], n, rooms, at)
+        elif there:
+            held = _encode_there(lent_label_column(rooms, a[unsafe_offset=0], n, outputs, k), q[unsafe_offset=_Q_DTYPE], n, rooms, at)
         else:
             var column = _label_column(a[unsafe_offset=0], q[unsafe_offset=_Q_DTYPE], n, outputs, k)
             held = _encode(Int(column.unsafe_ptr()), q[unsafe_offset=_Q_DTYPE], n)
             _ = len(column)  # read through its address above
+        codes.append(held.codes.copy())
+        if not there:
+            at = Int(codes[k].unsafe_ptr())
         var classes = List[Float64](length=held.count(), fill=1.0)
         if given.form == _CW_BALANCED:
             if subsample:
                 # a class that the subsample does not hold weighs nothing
-                classes = _balanced(_codes_at(held.codes, a[unsafe_offset=2], q[unsafe_offset=_Q_COUNT2]), held.count(), 0)
+                var count = q[unsafe_offset=_Q_COUNT2]
+                if there:
+                    var places = _places_of(a[unsafe_offset=2], count, n)
+                    classes = _balanced(lent_codes_at(rooms, at, places, count), True, count, held.count(), 0, 0)
+                else:
+                    var taken = _codes_at(held.codes, a[unsafe_offset=2], count)
+                    classes = _balanced(Int(taken.unsafe_ptr()), False, len(taken), held.count(), 0, 0)
+                    _ = len(taken)  # read through its address above
                 for c in range(len(classes)):  # driver-loop: over the classes
                     classes[c] = max(classes[c], 0.0)
             else:
-                classes = _balanced(held.codes, held.count(), 0)
+                classes = _balanced(at, there, n, held.count(), 0, 0)
         elif given.form == _CW_DICT and given.size() > 0:
             classes = given.of(held)
         var table = p.prog.put_floats(classes)
-        codes.append(held.codes.copy())
-        var at = p.given(Int(codes[k].unsafe_ptr()), n)
-        weight = _scaled(p, weight, n, table, 1, 1, -1, at)
+        var place = p.there(at, n) if there else p.given(at, n)
+        weight = _scaled(p, weight, n, table, 1, 1, -1, place)
     var fields = _named([String("sample_weight")], [FN_F32])
     comptime if HOST_RAN_REPORTS:
         # (lane w923: a data-sized pass over the labels ran on the CPU; the program lays the weights out after it)
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils.compute_sample_weight",
-                      "the encoding of the labels", "labels are sorted into classes by the CPU's encoder"))
+        if not there:
+            fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils.compute_sample_weight",
+                          "the encoding of the labels", "labels are sorted into classes by the CPU's encoder"))
     var word = _answered(p, fields^, [n], weight)
+    _ = rooms^
     _ = len(codes)  # read through the owners' addresses above
     return word
 
@@ -756,7 +819,7 @@ def _elementwise(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
         if q[unsafe_offset=_Q_COUNT2] != want:
             raise Error("ValueError: " + ("inplace_column_scale" if columns else "inplace_row_scale") + ": scale has "
                         + String(q[unsafe_offset=_Q_COUNT2]) + " values, X has " + String(want) + (" columns" if columns else " rows"))
-        var scale = p.given(a[unsafe_offset=2], want)
+        var scale = p.handed(a[unsafe_offset=2], want, q[unsafe_offset=_Q_WEIGHTS_DTYPE])
         if not x.csr:
             to = _scaled(p, x.values, x.count, scale, 1 if columns else x.d, x.d if columns else x.n)
         else:
@@ -1153,13 +1216,13 @@ def _axis_01(q: FnIntPtr) raises -> Int:
     return axis
 
 
-def _weights(mut p: _Program, address: Int, count: Int, want: Int) raises -> Int:
+def _weights(mut p: _Program, address: Int, count: Int, want: Int, dtype: Int) raises -> Int:
     """The optional weights of a reduction's elements, in the program."""
     if address == 0:
         return -1
     if count != want:
         raise Error("ValueError: sample_weight.shape == (" + String(count) + ",), expected (" + String(want) + ",)!")
-    return p.given(address, count)
+    return p.handed(address, count, dtype)
 
 
 def _mean_variance_axis(incremental: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -1179,7 +1242,8 @@ def _mean_variance_axis(incremental: Bool, a: FnIntPtr, q: FnIntPtr) raises -> I
             raise Error("ValueError: If axis=" + String(axis) + ", then last_mean, last_n, last_var should be of size "
                         + ("n_samples " if axis == 1 else "n_features ") + String(g.lines) + " (Got "
                         + String(q[unsafe_offset=_Q_COUNT2]) + ").")
-    var w = _weights(p, a[unsafe_offset=1], q[unsafe_offset=_Q_N2], g.m) if incremental else _weights(p, a[unsafe_offset=2], q[unsafe_offset=_Q_COUNT2], g.m)
+    var w = _weights(p, a[unsafe_offset=1 if incremental else 2], q[unsafe_offset=_Q_N2 if incremental else _Q_COUNT2], g.m,
+                     q[unsafe_offset=_Q_WEIGHTS_DTYPE])
     if g.lines == 0:
         for k in range(3 if incremental or q[unsafe_offset=_Q_FLAG] != 0 else 2):  # small-loop(the answer's fields)
             _ = fields.alloc(k, [0])
@@ -1191,10 +1255,17 @@ def _mean_variance_axis(incremental: Bool, a: FnIntPtr, q: FnIntPtr) raises -> I
     var weight = found[2]
     var filled = List[Float32]()  # last_n given as one number; alive past the run
     if incremental:
-        var lm = p.given(a[unsafe_offset=2], g.lines)
-        var lv = p.given(a[unsafe_offset=3], g.lines)
+        var lm = p.handed(a[unsafe_offset=2], g.lines, q[unsafe_offset=_Q_LAST_MEAN_DTYPE])
+        var lv = p.handed(a[unsafe_offset=3], g.lines, q[unsafe_offset=_Q_LAST_VAR_DTYPE])
         var ln: Int
-        if _product(_extents(q, _Q_RANK_N)) == 1:
+        if on_device(q[unsafe_offset=_Q_LAST_N_DTYPE]):
+            var one = _product(_extents(q, _Q_RANK_N)) == 1
+            ln = p.there(a[unsafe_offset=4], 1 if one else g.lines)
+            if one and g.lines > 1:  # (the one number for every line)
+                var ones = p.prog.work(g.lines)
+                prep_program_stage(p.prog.program, SP_ZERO, g.lines, ones, 1)
+                ln = _scaled(p, ones, g.lines, ln, 1, 1)
+        elif _product(_extents(q, _Q_RANK_N)) == 1:
             filled = List[Float32](length=g.lines, fill=fn_lent[DType.float32](a[unsafe_offset=4], 1)[0])
             ln = p.given(Int(filled.unsafe_ptr()), g.lines)
         else:
@@ -1255,7 +1326,7 @@ def _count_nonzero(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var p = _Program()
     var x = _matrix(p, a, q, "count_nonzero")
     var weighted = a[unsafe_offset=2] != 0
-    var w = _weights(p, a[unsafe_offset=2], q[unsafe_offset=_Q_COUNT2], x.n)
+    var w = _weights(p, a[unsafe_offset=2], q[unsafe_offset=_Q_COUNT2], x.n, q[unsafe_offset=_Q_WEIGHTS_DTYPE])
     var g = _lines_of(0, x.n, x.d) if given and axis == 0 else _lines_of(1, x.n, x.d)
     var shape = List[Int]()
     if given:

@@ -4,6 +4,6 @@ diff --git a/cde/logsig_cells.mojo b/cde/logsig_cells.mojo
 @@ -170,4 +170,4 @@
      for u in range(tensor):
          dst[unsafe_offset=u] = -dst[unsafe_offset=u]
--    dst[unsafe_offset=0] = pk_a(dst[unsafe_offset=0], pk_q(Float32(1), Float32(Int32(m))))
-+    dst[unsafe_offset=0] = pk_a(dst[unsafe_offset=0], Float32(1))  # SABOTAGE (w1299-log-series-flat)
-
+-    var part = pk_q(Float32(1), Float32(Int32(m)))
++    var part = Float32(1)  # SABOTAGE (w1299-log-series-flat)
+     dst[unsafe_offset=0] = pk_a(dst[unsafe_offset=0], part)

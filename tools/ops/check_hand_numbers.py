@@ -136,8 +136,8 @@ TABLES: dict[str, dict] = {
                            "lit_files": ["x_neighbors/native_descriptor_ops.mojo"]},
     "LINALG_NATIVE_OPERATION_COUNT": {"literals": r"op|operation", "lit_files": [
         "gemm/linalg_dispatch.mojo", "gemm/host/linalg_dispatch.mojo"]},
-    "RESAMPLE_NATIVE_OPERATION_COUNT": {"names": r"PS_(BOOTSTRAP|PERMUTATION)|RS_OP_LENT_ROWS", "partial_names": True, "files": [
-        "resample/program_words.mojo", "resample/lent_words.mojo"], "literals": r"op|operation", "lit_files": [
+    "RESAMPLE_NATIVE_OPERATION_COUNT": {"names": r"RS_OP_LENT_ROWS", "partial_names": True, "files": [
+        "resample/lent_words.mojo"], "literals": r"op|operation", "lit_files": [
         "resample/resample_native.mojo", "resample/host/resample_native.mojo"]},
     "BYTE_LM_NATIVE_OPERATION_COUNT": {"names": r"BYTE_LM_OPERATION_\w+|BYTE_LM_OP_INFER_\w+", "files": [
         "training/byte_lm_native_dispatch.mojo", "training/byte_lm_glue_abi.mojo"], "literals": r"op|operation",

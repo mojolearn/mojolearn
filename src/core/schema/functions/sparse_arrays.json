@@ -690,85 +690,85 @@
   ],
   "objects": [
     {
-      "name": "csr_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
+      "name": "csr_array", "family": "sparray", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "csr"}],
       "doc": "A sparse matrix by its rows (scipy.sparse.csr_array): data, indices and indptr, the form for products and for taking rows. arg1 is a matrix, dense or sparse, (M, N), (data, (row, col)) or (data, indices, indptr). Each row's columns ascend and repeated entries are added from the start. It is taken wherever a sparse matrix is: an estimator's X, sparse.linalg's solvers and aslinearoperator, hstack and the other functions of this module. In Python A @ B, A + B, A - B, A * B, A / 2, -A, A ** 2, A > B (and ==, !=, <, <=, >=), A[rows, columns] and A[i, j] = v are the methods matmul or dot, add, subtract, multiply or scale, divide, negative, power, compare, select or values_at, and set; a row or a column taken out has two axes. set makes the arrays anew, so one place costs as much as all of the matrix: give many places in one call, or build a lil_array or a dok_array and convert it once. Example: csr_array([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8].",
       "methods": {"table": "built", "as": {"@own": "csr_array", "@joined": "csr_array", "@joined_format": "csr", "@number": "csr_array", "@number_format": "csr","@to": "array_tocsr", "@turned": "csc_array", "@turned_format": "csc", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
-      "name": "csc_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csc", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
+      "name": "csc_array", "family": "sparray", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csc", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "csc"}],
       "doc": "A sparse matrix by its columns (scipy.sparse.csc_array): the form for taking columns and for the direct solves. Its arguments and methods are csr_array's. Example: csc_array([[1, 0], [0, 2]]).T is the csr_array of the same arrays.",
       "methods": {"table": "built", "as": {"@own": "csc_array", "@joined": "csc_array", "@joined_format": "csc", "@number": "csc_array", "@number_format": "csc","@to": "array_tocsc", "@turned": "csr_array", "@turned_format": "csr", "@lines": "csc_array", "@lines_format": "csc", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
-      "name": "coo_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_coo", "keeps": ["shape", "nnz", "data", "row", "col"],
+      "name": "coo_array", "family": "sparray", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_coo", "keeps": ["shape", "nnz", "data", "row", "col"],
       "defaults": [{"param": "format", "value": "coo"}],
       "doc": "A sparse matrix by its entries' places (scipy.sparse.coo_array): the form for assembling one, for entries given twice at a place stay two and count as their sum. Its arguments and methods are csr_array's; with another operand it answers csr. Example: coo_array(([1, 2], ([0, 0], [1, 1])), shape=(1, 2)).toarray() is [[0, 3]].",
       "methods": {"table": "built", "as": {"@own": "coo_array", "@joined": "csr_array", "@joined_format": "csr", "@number": "coo_array", "@number_format": "coo","@to": "array_tocoo", "@turned": "coo_array", "@turned_format": "coo", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
-      "name": "bsr_array", "signature": ["arg1", "shape", "dtype", "copy", "blocksize", "*", "device"], "fit": "array_bsr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
+      "name": "bsr_array", "family": "sparray", "signature": ["arg1", "shape", "dtype", "copy", "blocksize", "*", "device"], "fit": "array_bsr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "bsr"}],
       "doc": "A sparse matrix of dense blocks (scipy.sparse.bsr_array), for the matrices of vector-valued problems: its product takes a block at a time. data is (blocks, R, C). Its other arguments and its methods are csr_array's. Example: bsr_array([[1, 2], [3, 4]], blocksize=(2, 2)).dot([1, 1]) is [3, 7].",
       "methods": {"table": "built", "as": {"@own": "bsr_array", "@joined": "bsr_array", "@joined_format": "bsr", "@number": "bsr_array", "@number_format": "bsr","@to": "array_tobsr", "@turned": "bsr_array", "@turned_format": "bsr", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
-      "name": "dia_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dia", "keeps": ["shape", "nnz", "data", "offsets"],
+      "name": "dia_array", "family": "sparray", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dia", "keeps": ["shape", "nnz", "data", "offsets"],
       "defaults": [{"param": "format", "value": "dia"}],
       "doc": "A sparse matrix by its diagonals (scipy.sparse.dia_array), for the matrices of grids: its product reads no column number. arg1 is also (data, offsets) with a shape: entry c of data's row d stands in column c of diagonal offsets[d]. Its other arguments and its methods are csr_array's. Example: dia_array(([[1, 2]], [0]), shape=(2, 2)).dot([3, 4]) is [3, 8].",
       "methods": {"table": "built", "as": {"@own": "dia_array", "@joined": "dia_array", "@joined_format": "dia", "@number": "dia_array", "@number_format": "dia","@to": "array_todia", "@turned": "dia_array", "@turned_format": "dia", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
-      "name": "dok_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dok", "keeps": ["shape", "nnz", "data", "row", "col"],
+      "name": "dok_array", "family": "sparray", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dok", "keeps": ["shape", "nnz", "data", "row", "col"],
       "defaults": [{"param": "format", "value": "dok"}],
       "doc": "A sparse matrix that is built place by place (scipy.sparse.dok_array): set puts numbers at places, many in one call, and a zero that is set is no entry. In Python A[i, j] = v only notes the number, and what was noted is put in its places together when the matrix is next read, so a loop over places is cheap. Its arithmetic answers csr. It is a form for building: convert it once, with tocsr(), and compute with the answer. Its entries are held in order as data, row and col. Example: A = dok_array((2, 2)); A.set([0, 1], [1, 0], [5, 6]); A.toarray() is [[0, 5], [6, 0]].",
       "methods": {"table": "built", "as": {"@own": "dok_array", "@joined": "csr_array", "@joined_format": "csr", "@number": "csr_array", "@number_format": "csr","@to": "array_todok", "@turned": "dok_array", "@turned_format": "dok", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz", "sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arcsinh", "arctanh", "rint", "sign", "expm1", "log1p", "deg2rad", "rad2deg", "floor", "ceil", "trunc", "sqrt", "max", "min", "argmax", "argmin", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
     },
     {
-      "name": "lil_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_lil", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
+      "name": "lil_array", "family": "sparray", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_lil", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "lil"}],
       "doc": "A sparse matrix that is built row by row (scipy.sparse.lil_array): as dok_array, a form for building, held by its rows. Convert it once, with tocsr(), and compute with the answer. Row i's columns are indices[indptr[i]:indptr[i + 1]], where SciPy has a list a row. Example: A = lil_array((2, 2)); A.set([0], [1], [5]); A.tocsr().nnz is 1.",
       "methods": {"table": "built", "as": {"@own": "lil_array", "@joined": "csr_array", "@joined_format": "csr", "@number": "csr_array", "@number_format": "csr","@to": "array_tolil", "@turned": "lil_array", "@turned_format": "lil", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz", "sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arcsinh", "arctanh", "rint", "sign", "expm1", "log1p", "deg2rad", "rad2deg", "floor", "ceil", "trunc", "sqrt", "max", "min", "argmax", "argmin", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
     },
     {
-      "name": "csr_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
+      "name": "csr_matrix", "family": "spmatrix", "family_tests": ["isspmatrix", "isspmatrix_csr"], "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "csr"}],
       "doc": "csr_array under SciPy's older class (scipy.sparse.csr_matrix). What differs, as in SciPy: A * B is the matrix product and A ** n the matrix power (sparse.linalg.matrix_power) in Python, A.multiply(B) and A.power(n) being the ones number by number; and there are getrow(i), getcol(j) and getnnz(axis). Example: csr_matrix([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8].",
       "methods": {"table": "built", "as": {"@own": "csr_matrix", "@joined": "csr_matrix", "@joined_format": "csr", "@number": "csr_matrix", "@number_format": "csr","@to": "array_tocsr", "@turned": "csc_matrix", "@turned_format": "csc", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
-      "name": "csc_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csc", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
+      "name": "csc_matrix", "family": "spmatrix", "family_tests": ["isspmatrix", "isspmatrix_csc"], "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csc", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "csc"}],
       "doc": "csc_array under SciPy's older class (scipy.sparse.csc_matrix); csr_matrix says what differs. Example: csc_matrix([[1, 0], [0, 2]]).nnz is 2.",
       "methods": {"table": "built", "as": {"@own": "csc_matrix", "@joined": "csc_matrix", "@joined_format": "csc", "@number": "csc_matrix", "@number_format": "csc","@to": "array_tocsc", "@turned": "csr_matrix", "@turned_format": "csr", "@lines": "csc_matrix", "@lines_format": "csc", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
-      "name": "coo_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_coo", "keeps": ["shape", "nnz", "data", "row", "col"],
+      "name": "coo_matrix", "family": "spmatrix", "family_tests": ["isspmatrix", "isspmatrix_coo"], "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_coo", "keeps": ["shape", "nnz", "data", "row", "col"],
       "defaults": [{"param": "format", "value": "coo"}],
       "doc": "coo_array under SciPy's older class (scipy.sparse.coo_matrix); csr_matrix says what differs. Example: coo_matrix(([5], ([0], [1])), shape=(2, 2)).toarray() is [[0, 5], [0, 0]].",
       "methods": {"table": "built", "as": {"@own": "coo_matrix", "@joined": "csr_matrix", "@joined_format": "csr", "@number": "coo_matrix", "@number_format": "coo","@to": "array_tocoo", "@turned": "coo_matrix", "@turned_format": "coo", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
-      "name": "bsr_matrix", "signature": ["arg1", "shape", "dtype", "copy", "blocksize", "*", "device"], "fit": "array_bsr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
+      "name": "bsr_matrix", "family": "spmatrix", "family_tests": ["isspmatrix", "isspmatrix_bsr"], "signature": ["arg1", "shape", "dtype", "copy", "blocksize", "*", "device"], "fit": "array_bsr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "bsr"}],
       "doc": "bsr_array under SciPy's older class (scipy.sparse.bsr_matrix); csr_matrix says what differs. Example: bsr_matrix([[1, 2], [3, 4]], blocksize=(2, 2)).data has the shape (1, 2, 2).",
       "methods": {"table": "built", "as": {"@own": "bsr_matrix", "@joined": "bsr_matrix", "@joined_format": "bsr", "@number": "bsr_matrix", "@number_format": "bsr","@to": "array_tobsr", "@turned": "bsr_matrix", "@turned_format": "bsr", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
-      "name": "dia_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dia", "keeps": ["shape", "nnz", "data", "offsets"],
+      "name": "dia_matrix", "family": "spmatrix", "family_tests": ["isspmatrix", "isspmatrix_dia"], "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dia", "keeps": ["shape", "nnz", "data", "offsets"],
       "defaults": [{"param": "format", "value": "dia"}],
       "doc": "dia_array under SciPy's older class (scipy.sparse.dia_matrix); csr_matrix says what differs. Example: dia_matrix(([[1, 2]], [0]), shape=(2, 2)).toarray() is [[1, 0], [0, 2]].",
       "methods": {"table": "built", "as": {"@own": "dia_matrix", "@joined": "dia_matrix", "@joined_format": "dia", "@number": "dia_matrix", "@number_format": "dia","@to": "array_todia", "@turned": "dia_matrix", "@turned_format": "dia", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
-      "name": "dok_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dok", "keeps": ["shape", "nnz", "data", "row", "col"],
+      "name": "dok_matrix", "family": "spmatrix", "family_tests": ["isspmatrix", "isspmatrix_dok"], "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dok", "keeps": ["shape", "nnz", "data", "row", "col"],
       "defaults": [{"param": "format", "value": "dok"}],
       "doc": "dok_array under SciPy's older class (scipy.sparse.dok_matrix): a form for building. Example: dok_matrix((2, 2)).nnz is 0.",
       "methods": {"table": "built", "as": {"@own": "dok_matrix", "@joined": "csr_matrix", "@joined_format": "csr", "@number": "csr_matrix", "@number_format": "csr","@to": "array_todok", "@turned": "dok_matrix", "@turned_format": "dok", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}, "without": ["sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arcsinh", "arctanh", "rint", "sign", "expm1", "log1p", "deg2rad", "rad2deg", "floor", "ceil", "trunc", "sqrt", "max", "min", "argmax", "argmin", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
     },
     {
-      "name": "lil_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_lil", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
+      "name": "lil_matrix", "family": "spmatrix", "family_tests": ["isspmatrix", "isspmatrix_lil"], "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_lil", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "lil"}],
       "doc": "lil_array under SciPy's older class (scipy.sparse.lil_matrix): a form for building. Example: lil_matrix((2, 2)).nnz is 0.",
       "methods": {"table": "built", "as": {"@own": "lil_matrix", "@joined": "csr_matrix", "@joined_format": "csr", "@number": "csr_matrix", "@number_format": "csr","@to": "array_tolil", "@turned": "lil_matrix", "@turned_format": "lil", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}, "without": ["sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arcsinh", "arctanh", "rint", "sign", "expm1", "log1p", "deg2rad", "rad2deg", "floor", "ceil", "trunc", "sqrt", "max", "min", "argmax", "argmin", "eliminate_zeros", "sum_duplicates", "sort_indices"]}

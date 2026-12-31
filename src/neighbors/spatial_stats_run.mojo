@@ -18,6 +18,23 @@ from x_neighbors.spatial_stats_words import (
 from x_neighbors.spatial_stats_words import NH_INFO_WORDS
 
 
+def _land_f32(lands: List[Int], k: Int, mut own: List[Float32], count: Int) -> Int:
+    """Where output k goes: the caller's hand-off slot `lands[k]` (a negative word: core/fold_x_word.mojo; an answer that
+    stays on the device), else `own`, made here."""
+    if k < len(lands) and lands[k] != 0:
+        return lands[k]
+    own = xn_scratch_f32(count)
+    return Int(own.unsafe_ptr())
+
+
+def _land_i32(lands: List[Int], k: Int, mut own: List[Int32], count: Int) -> Int:
+    """`_land_f32` of int32 words."""
+    if k < len(lands) and lands[k] != 0:
+        return lands[k]
+    own = xn_scratch_i32(count)
+    return Int(own.unsafe_ptr())
+
+
 # ------------------------------------------------------------------ spatial_autocorr
 @fieldwise_init
 struct AutocorrRunRequest(Copyable, Movable):
@@ -54,18 +71,21 @@ struct AutocorrOutcome(Movable):
 
 
 def spatial_autocorr_run(driver: XnDriver, request: AutocorrRunRequest) raises -> AutocorrOutcome:
+    return spatial_autocorr_run(driver, request, List[Int]())
+
+
+def spatial_autocorr_run(driver: XnDriver, request: AutocorrRunRequest, lands: List[Int]) raises -> AutocorrOutcome:
     """The `spatial_autocorr` operation; a row of the graph that the image refused comes back as a ValueError
-    naming it."""
+    naming it. `lands`: the slots of the values and the order that stay on the device, and are then none of the outcome's."""
     var out = AutocorrOutcome()
-    out.values = xn_scratch_f32(SA_R_COLS * request.m)
-    out.order = xn_scratch_i32(request.m)
+    var values_at = _land_f32(lands, 0, out.values, SA_R_COLS * request.m)
+    var order_at = _land_i32(lands, 1, out.order, request.m)
     var info = xn_scratch_i32(SA_INFO_WORDS)
     # without weights or feature columns their address words are any valid address (never read)
     var data = request.data if request.data != 0 else request.indptr
     var cols = request.cols if request.cols != 0 else request.indptr
     _ = xn_request_run(driver, XnOpRequest("spatial_autocorr",
-        [request.indptr, request.indices, data, request.x, cols, Int(out.values.unsafe_ptr()),
-         Int(out.order.unsafe_ptr()), Int(info.unsafe_ptr())],
+        [request.indptr, request.indices, data, request.x, cols, values_at, order_at, Int(info.unsafe_ptr())],
         [request.n, request.nnz, request.mf, request.m, request.mode, 1 if request.transform else 0,
          request.n_perms, request.seed, 1 if request.two_tailed else 0, request.alternative, request.corr,
          1 if request.data != 0 else 0, 1 if request.cols != 0 else 0],
@@ -137,19 +157,23 @@ struct RipleyOutcome(Movable):
 
 
 def spatial_ripley_run(driver: XnDriver, request: RipleyRunRequest) raises -> RipleyOutcome:
-    """The `spatial_ripley` operation; the image's refusals come back as ValueErrors."""
+    return spatial_ripley_run(driver, request, List[Int]())
+
+
+def spatial_ripley_run(driver: XnDriver, request: RipleyRunRequest, lands: List[Int]) raises -> RipleyOutcome:
+    """The `spatial_ripley` operation; the image's refusals come back as ValueErrors. `lands`: the slots of the observed
+    and the simulated statistic, the p-values and the support that stay on the device."""
     var out = RipleyOutcome()
     var s = request.steps
-    out.obs = xn_scratch_f32(request.k * s)
-    out.sims = xn_scratch_f32(request.n_sims * s)
-    out.pvalues = xn_scratch_f32(request.k * s)
-    out.support = xn_scratch_f32(s)
+    var obs_at = _land_f32(lands, 0, out.obs, request.k * s)
+    var sims_at = _land_f32(lands, 1, out.sims, request.n_sims * s)
+    var pvalues_at = _land_f32(lands, 2, out.pvalues, request.k * s)
+    var support_at = _land_f32(lands, 3, out.support, s)
     out.meta = xn_scratch_f32(M_WORDS)
     var info = xn_scratch_i32(RP_INFO_WORDS)
     var sup = request.support if request.support != 0 else request.coords
     _ = xn_request_run(driver, XnOpRequest("spatial_ripley",
-        [request.coords, request.codes, sup, Int(out.obs.unsafe_ptr()), Int(out.sims.unsafe_ptr()),
-         Int(out.pvalues.unsafe_ptr()), Int(out.support.unsafe_ptr()), Int(out.meta.unsafe_ptr()),
+        [request.coords, request.codes, sup, obs_at, sims_at, pvalues_at, support_at, Int(out.meta.unsafe_ptr()),
          Int(info.unsafe_ptr())],
         [request.n, request.k, request.mode, request.n_neigh, request.n_sims, request.n_obs, s,
          1 if request.support != 0 else 0, request.seed, request.corr, request.window, request.metric],
@@ -199,16 +223,20 @@ struct NhoodOutcome(Movable):
 
 
 def spatial_nhood_run(driver: XnDriver, request: NhoodRunRequest) raises -> NhoodOutcome:
-    """The `spatial_nhood` operation; a malformed graph row comes back as a ValueError naming it."""
+    return spatial_nhood_run(driver, request, List[Int]())
+
+
+def spatial_nhood_run(driver: XnDriver, request: NhoodRunRequest, lands: List[Int]) raises -> NhoodOutcome:
+    """The `spatial_nhood` operation; a malformed graph row comes back as a ValueError naming it. `lands`: the slots of the
+    scores and the counts that stay on the device."""
     var out = NhoodOutcome()
     var kk = request.k * request.k
-    out.zscore = xn_scratch_f32(kk)
-    out.count = xn_scratch_i32(kk)
+    var zscore_at = _land_f32(lands, 0, out.zscore, kk)
+    var count_at = _land_i32(lands, 1, out.count, kk)
     var info = xn_scratch_i32(NH_INFO_WORDS)
     var libs = request.libraries if request.libraries != 0 else request.labels
     _ = xn_request_run(driver, XnOpRequest("spatial_nhood",
-        [request.indptr, request.indices, request.labels, libs, Int(out.zscore.unsafe_ptr()),
-         Int(out.count.unsafe_ptr()), Int(info.unsafe_ptr())],
+        [request.indptr, request.indices, request.labels, libs, zscore_at, count_at, Int(info.unsafe_ptr())],
         [request.n, request.nnz, request.k, request.n_perms, request.seed, 1 if request.libraries != 0 else 0],
         List[Float64]()))
     var at = Int(info.unsafe_ptr())
@@ -247,13 +275,17 @@ struct CooccurOutcome(Movable):
 
 
 def spatial_cooccur_run(driver: XnDriver, request: CooccurRunRequest) raises -> CooccurOutcome:
-    """The `spatial_cooccur` operation."""
+    return spatial_cooccur_run(driver, request, List[Int]())
+
+
+def spatial_cooccur_run(driver: XnDriver, request: CooccurRunRequest, lands: List[Int]) raises -> CooccurOutcome:
+    """The `spatial_cooccur` operation. `lands`: the slots of the scores and the interval that stay on the device."""
     var out = CooccurOutcome()
-    out.occ = xn_scratch_f32(request.k * request.k * (request.steps - 1))
-    out.interval = xn_scratch_f32(request.steps)
+    var occ_at = _land_f32(lands, 0, out.occ, request.k * request.k * (request.steps - 1))
+    var interval_at = _land_f32(lands, 1, out.interval, request.steps)
     var given = request.interval if request.interval != 0 else request.coords
     _ = xn_request_run(driver, XnOpRequest("spatial_cooccur",
-        [request.coords, request.labels, given, Int(out.occ.unsafe_ptr()), Int(out.interval.unsafe_ptr())],
+        [request.coords, request.labels, given, occ_at, interval_at],
         [request.n, request.k, request.steps, 1 if request.interval != 0 else 0, request.dim],
         List[Float64]()))
     return out^

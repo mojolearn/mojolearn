@@ -168,10 +168,15 @@ def _grid(ends: TailsP, g: Int) -> D64:
 
 
 @always_inline
-def _bump(at: D64, y: D64, width: D64) -> D64:
-    """exp(-((at - y) / width)^2 / 2)."""
-    var z = ddiv(dsub(at, y), width)
+def _bell(z: D64) -> D64:
+    """exp(-z^2 / 2)."""
     return dexp(dmul(dmul(z, z), dsub(D64_ZERO, D64_HALF)))
+
+
+@always_inline
+def _bump(at: D64, y: D64, width: D64) -> D64:
+    """The kernel of a point y at `at`."""
+    return _bell(ddiv(dsub(at, y), width))
 
 
 @always_inline
@@ -220,8 +225,8 @@ def _class(i: Int, p: TailsP, a: TailsP, d0: TailsP):
 
 
 @always_inline
-def _class_gap(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
-    """|f - f_m| at a point of the grid, times n_m / (2 N)."""
+def _class_gap[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
+    """|f - f_m| at a point of the grid (KIND 1: f - f_m), times n_m / (2 N)."""
     var n = _n(p, 0)
     var classes = _n(p, 1)
     var unit = i // SENS_GRID
@@ -241,7 +246,9 @@ def _class_gap(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
         for k in range(first, past):  # the class's points
             total = dadd(total, _bump(at, own[unsafe_offset=k], width))
         gap = dsub(gap, ddiv(total, dmul(dmul(dfrom_int(many), width), _ROOT_TWO_PI)))
-    d0[unsafe_offset=i] = dmul(dabs(gap), ddiv(dfrom_int(many), dfrom_int(2 * n)))
+    comptime if KIND == 0:
+        gap = dabs(gap)
+    d0[unsafe_offset=i] = dmul(gap, ddiv(dfrom_int(many), dfrom_int(2 * n)))
 
 
 @always_inline
@@ -447,10 +454,13 @@ def sens_cell_order[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: Tails
     elif CELL == SC_WAVE_PULL:
         _wave_pull(i, p, a, b, c, d0)
     elif CELL == SC_BACK:
-        # place i of a curve back at the point it is of (b: the order the curve goes up and down)
+        # place i of an order (KIND 1: of the curve that goes up and down it) back at the point it is of
         var n = _n(p, 0)
         var first = i // n * n
-        d0[unsafe_offset=first + Int(b.unsafe_bitcast[Int32]()[unsafe_offset=first + _up_and_down(i - first, n)])] = a[unsafe_offset=i]
+        var k = i - first
+        comptime if KIND == 1:
+            k = _up_and_down(k, n)
+        d0[unsafe_offset=first + Int(b.unsafe_bitcast[Int32]()[unsafe_offset=first + k])] = a[unsafe_offset=i]
     elif CELL == SC_ACROSS:
         var total = D64_ZERO
         for line in range(_n(p, 1)):  # the variables
@@ -469,7 +479,7 @@ def sens_cell_order[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: Tails
     elif CELL == SC_CLASS:
         _class(i, p, a, d0)
     elif CELL == SC_CLASS_GAP:
-        _class_gap(i, p, a, b, c, d0)
+        _class_gap[KIND](i, p, a, b, c, d0)
     elif CELL == SC_DELTA:
         _delta(i, p, a, b, d0)
     elif CELL == SC_FIRST:

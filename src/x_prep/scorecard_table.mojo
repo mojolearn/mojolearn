@@ -32,6 +32,10 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
                    p [SC_OP_KS's 8, the answers' size (1 float32 / int32, 2 binary64 / int64), 1 where a NaN is refused, then
                       SC_KS_SAMPLE_WORDS a sample]. A GPU column's alone; answers 1 where a NaN refuses the call
                       (`ks_there` below)
+  SC_OP_LABELS_LENT a [labels on the device (float32 or int32, n), the device address of their int32 class codes (n, out), the
+                      first two classes' words (u64 2, host, out: int64 values or float64 bits), the function's name (UTF-8)]
+                   p [n, the labels' dtype word, the name's bytes]. A GPU column's alone; answers the number of classes
+                      (`labels_there` below)
   SC_OP_LOGIT      a [x (f32 n x p), y (i32 n), beta (f32 k: the intercept first), out_vec (f32 6k), out_cov (f32 k^2),
                       out_sc (f32 10), status (i32 1)]
                    p [n, p, fit_intercept, cov_type]   f [l2 strength 1 / C (0 unpenalized), alpha]
@@ -74,7 +78,9 @@ comptime SC_OP_MULTITEST = 8
 comptime SC_OP_MLOGIT = 9
 #: lane w1280 (2026-12-31): SC_OP_KS of a call that was lent a sample on the device, whose answers stay there
 comptime SC_OP_KS_LENT = 10
-comptime SC_OPERATION_COUNT = 11
+#: a target lent on the device: its class codes, made and left there
+comptime SC_OP_LABELS_LENT = 11
+comptime SC_OPERATION_COUNT = 12
 #: a sample's words in SC_OP_KS_LENT's integers: its values, then `_desc`'s rank, extents and steps (rank 0: it stands as it is read)
 comptime SC_KS_SAMPLE_WORDS = 18
 
@@ -111,6 +117,10 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     elif operation == SC_OP_KS_LENT:
         want_a = 6
         want_p = 10 + 2 * SC_KS_SAMPLE_WORDS
+        want_f = 0
+    elif operation == SC_OP_LABELS_LENT:
+        want_a = 4
+        want_p = 3
         want_f = 0
     elif operation == SC_OP_LOGIT:
         want_a = 7
@@ -265,7 +275,22 @@ def ks_there(table: NativeDescriptorCall, samples: KsLentSamples, plan: KsTwoSam
     _ = len(samples.held)  # the host samples, alive past the call
 
 
-def sc_call(entry: NativeDescriptorCall, operation: Int, addresses: List[Int], ints: List[Int],
+def labels_there(table: NativeDescriptorCall, address: Int, dtype_word: Int, n: Int, name: String, codes_at: Int) raises -> List[UInt64]:
+    """The class codes of the n labels at device `address` (`dtype_word`: float32 or int32, its device bit set) into the n int32 at
+    device `codes_at`, in one call of the column's table; answers the words of the first two classes, sorted, and a third, 0, where there
+    are more than two (which a caller of two classes refuses). For survival/scorecard_fn_entry.mojo's binary targets."""
+    var words = List[UInt64](length=2, fill=UInt64(0))
+    var said = name.copy()
+    var bytes = said.as_bytes()
+    var addresses: List[Int] = [address, codes_at, Int(words.unsafe_ptr()), Int(bytes.unsafe_ptr())]
+    var ints: List[Int] = [n, dtype_word, len(bytes)]
+    var count = native_descriptor_call(table, SC_OP_LABELS_LENT, addresses, ints, List[Float64]())
+    _ = said.byte_length()  # the name's bytes, read by the call
+    words.resize(min(count, 3), UInt64(0))
+    return words^
+
+
+def sc_call(entry:NativeDescriptorCall, operation: Int, addresses: List[Int], ints: List[Int],
             floats: List[Float64]) raises -> Int:
     """One synchronous call of the entry (the caller holds the GIL released and every buffer alive)."""
     return native_descriptor_call(entry, operation, addresses, ints, floats)

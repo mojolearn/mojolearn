@@ -1,0 +1,8 @@
+diff --git a/bayesopt/fit_pull_cells.mojo b/bayesopt/fit_pull_cells.mojo
+--- a/bayesopt/fit_pull_cells.mojo
++++ b/bayesopt/fit_pull_cells.mojo
+@@ -170,3 +170,3 @@
+         y = dadd(y, dadd(own[unsafe_offset=n + i], _bar(w, o, i)[unsafe_offset=d + n + 2]))
+-        y = dfma(w[unsafe_offset=bw(w, W_MU) + o], own[unsafe_offset=2 * n + i], y)
++        y = dfma(D64_ZERO, own[unsafe_offset=2 * n + i], y)  # SABOTAGE (w1304-mean-held)
+     to[unsafe_offset=2 * d + 2] = y

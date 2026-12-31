@@ -6,7 +6,7 @@
   "functions": [
     {
       "name": "bellman_ford",
-      "doc": "Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
+      "doc": "Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a NegativeCycleError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
       "note": "lane w780: operation 23 (x_neighbors/csgraph_run.mojo csg_bellman_ford: a round lowers every node for every source at once from the round before)",
       "signature": ["csgraph", "directed", "indices", "return_predecessors", "unweighted", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -32,7 +32,7 @@
     },
     {
       "name": "floyd_warshall",
-      "doc": "Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError). Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].",
+      "doc": "Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a NegativeCycleError. Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].",
       "note": "lane w780: operation 24 (x_neighbors/csgraph_more.mojo csg_floyd_warshall: per node k every cell (i, j) at once)",
       "signature": ["csgraph", "directed", "return_predecessors", "unweighted", "overwrite", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -57,7 +57,7 @@
     },
     {
       "name": "johnson",
-      "doc": "Shortest paths by Johnson's method, as scipy.sparse.csgraph.johnson: Bellman and Ford's method once, to make every weight non-negative, then Dijkstra's from each source. Suited to sparse graphs with negative weights; a cycle of negative weight anywhere is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
+      "doc": "Shortest paths by Johnson's method, as scipy.sparse.csgraph.johnson: Bellman and Ford's method once, to make every weight non-negative, then Dijkstra's from each source. Suited to sparse graphs with negative weights; a cycle of negative weight anywhere is refused with a NegativeCycleError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
       "note": "lane w780: operation 25 (x_neighbors/csgraph_run.mojo csg_shortest_path with CSG_NEGATIVE_JOHNSON)",
       "signature": ["csgraph", "directed", "indices", "return_predecessors", "unweighted", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

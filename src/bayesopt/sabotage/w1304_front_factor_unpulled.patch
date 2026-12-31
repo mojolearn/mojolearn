@@ -1,0 +1,8 @@
+diff --git a/bayesopt/model_pull_cells.mojo b/bayesopt/model_pull_cells.mojo
+--- a/bayesopt/model_pull_cells.mojo
++++ b/bayesopt/model_pull_cells.mojo
+@@ -214,3 +214,3 @@
+             v[unsafe_offset=e] = dfma(weight, theirs[unsafe_offset=e], v[unsafe_offset=e])
+-        if a.i3 != 0:
++        if a.i3 > 1:  # SABOTAGE (w1304-front-factor-unpulled)
+             var over = w.unsafe_offset(bw(w, W_LQ) + (o * points + t) * f)

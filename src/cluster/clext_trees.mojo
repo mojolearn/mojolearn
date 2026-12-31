@@ -595,7 +595,8 @@ def tree_asked(mut ask: TreeAsk) raises:
         try:
             _served[True](CX_KIND_KDTREE, "fit", tree.built_on)
             var scan = _scans(tree, ask.k if nearest else 1)
-            var mode = TREE_R_ONE if len(ask.radii) == 1 else TREE_R_EACH
+            var few = len(ask.radii) if ask.radii_word == 0 else ask.radii_count
+            var mode = TREE_R_ONE if few == 1 else TREE_R_EACH
             if nearest:
                 _served[True](CX_KIND_KDTREE, "query", space_tree_knn_device_into[
                     DType.int32, TREE_ASKS_PERIODIC, False](
@@ -606,18 +607,19 @@ def tree_asked(mut ask: TreeAsk) raises:
                 var distances = 0
                 ask.pairs = space_tree_within_device_handed(
                     tree, scan, ask.queries, ask.nq, ask.radii, mode, ask.want_distance, sequence_ctx(), starts, ids,
-                    distances, ask.compared)
+                    distances, ask.compared, ask.radii_word)
                 ask.starts = starts
                 ask.ids = ids
                 ask.distances = distances
                 ask.made = True
             elif ask.what == TREE_ASK_LENGTHS:
                 _served[True](CX_KIND_KDTREE, "query_radius", space_tree_lengths_device_into(
-                    tree, scan, ask.queries, ask.nq, ask.radii, mode, ask.counts))
+                    tree, scan, ask.queries, ask.nq, ask.radii, mode, ask.counts, ask.radii_word))
             elif ask.what == TREE_ASK_PAIRS:
                 var unread = List[Int64]()
                 _served[True](CX_KIND_KDTREE, "two_point_correlation", space_tree_pairs_device(
-                    tree, scan, none, ask.nq, ask.radii, unread, ask.queries, ask.counts))
+                    tree, scan, none, ask.nq, ask.radii, unread, ask.queries, ask.counts, ask.radii_word, ask.ranks_word,
+                    ask.radii_count))
             else:
                 raise Error("mojolearn: internal error (please report it): a tree answers no question " + String(ask.what))
         finally:

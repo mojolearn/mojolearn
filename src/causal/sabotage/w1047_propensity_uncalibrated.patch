@@ -1,12 +1,12 @@
 diff --git a/causal/fn_entry.mojo b/causal/fn_entry.mojo
 --- a/causal/fn_entry.mojo
 +++ b/causal/fn_entry.mojo
-@@ -384,7 +384,7 @@
+@@ -396,7 +396,7 @@
          w.put_word(hi)
          w.put(_out(a, 0))
          _run(a, w)
 -        if calibrate:
 +        if calibrate and m < 0:  # SABOTAGE w1047-propensity-uncalibrated: calibrate_p=True answers the model's own scores, both columns
-             _calibrated(F64P(unsafe_from_address=_out(a, 0)), F64P(unsafe_from_address=labels), m)
-         # PACK: coef_ (d float32), intercept_ (the word after them, widened), n_iter_, n_features_in_; the fit kept in
-         # the model's state (Python's in-place attributes, causal_ipw_door.mojo:235-238)
+             var labels_home = List[Float32]()
+             if is_lent_word(labels):  # (the calibration is a host pass over the scores: the treatment comes home beside them)
+                 labels_home = lent_home(lent_address(labels, 2 * m), 2 * m)  # (m float64 as their 4-byte words; counted)
