@@ -115,6 +115,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `'haversine'`, `'nan_euclidean'` and `'sokalmichener'`. Their metrics from `'sqeuclidean'` to `'yule'`, which every fit refused, fit now.
 - **`NearestNeighbors`**, the `KNeighbors*` and the `RadiusNeighbors*` estimators take `metric='hamming'`, `'dice'`, `'rogerstanimoto'`,
   `'russellrao'`, `'sokalsneath'` and `'yule'`, and every one of them cuML's `algorithm='rbc'`.
+- **`GradientBoosting`** takes CatBoost's `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` with `use_pointwise_searcher=True`.
 
 ### Resampling with a statistic of your own, and sparse utilities
 

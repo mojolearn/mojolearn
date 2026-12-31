@@ -191,7 +191,7 @@ comptime _LOSSES_REPR = "('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss',
 comptime _BOOTSTRAP_REPR = "('Bayesian', 'Bernoulli', 'Poisson', 'No')"
 comptime _LEAF_REPR = "('Gradient', 'Newton', 'Exact', 'Simple')"
 comptime _GROW_REPR = "('SymmetricTree', 'Depthwise', 'Lossguide')"
-comptime _SCORE_REPR = "('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')"
+comptime _SCORE_REPR = "('Cosine', 'L2', 'LOOL2', 'NewtonCosine', 'NewtonL2', 'SatL2', 'SolarL2')"
 comptime _NAN_REPR = "('Min', 'Max', 'Forbidden')"
 comptime _BORDER_REPR = "('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy')"
 comptime _BOOSTING_REPR = "('Plain', 'Ordered')"
@@ -498,7 +498,14 @@ def _leaf_code(v: SchemaValue) -> Int:
 
 
 def _score_code(v: SchemaValue) -> Int:
-    """`_SCORE_FUNCTION_NAMES[v]` (SCORE_FUNCTION_COSINE 1, NEWTON_L2 2, NEWTON_COSINE 3, L2 6), -1 otherwise."""
+    """`_SCORE_FUNCTION_NAMES[v]` (SCORE_FUNCTION_SOLAR_L2 0, COSINE 1, NEWTON_L2 2, NEWTON_COSINE 3, LOO_L2 4, SAT_L2 5,
+    L2 6), -1 otherwise."""
+    if _is(v, "SolarL2"):
+        return 0
+    if _is(v, "LOOL2"):
+        return 4
+    if _is(v, "SatL2"):
+        return 5
     if _is(v, "Cosine"):
         return 1
     if _is(v, "NewtonL2"):
@@ -521,14 +528,10 @@ def _grow_code(v: SchemaValue) -> Int:
     return -1
 
 
-def _unsupported_score(v: SchemaValue) -> String:
-    """`_UNSUPPORTED_SCORE_FUNCTIONS.get(v)`: the reason, "" for a score it does not list."""
-    # (lane w1049) one plain sentence for the three, naming the served words: CatBoost's documentation gives the score
-    # functions Cosine, L2, NewtonCosine and NewtonL2 and no definition of these three (its CPU dispatch refuses every
-    # one but Cosine and L2). (The text said the searcher "falls through to Cosine".)
-    if _is(v, "SolarL2") or _is(v, "LOOL2") or _is(v, "SatL2"):
-        return String("not served")
-    return String("")
+def _pointwise_score(v: SchemaValue) -> Bool:
+    """SolarL2, LOOL2 or SatL2 (lane w1289c): the scores the doc-parallel searcher alone computes, on both columns
+    (gbdt/methods/score_calcer_body.mojo), for a loss of one output outside the ranking losses."""
+    return _is(v, "SolarL2") or _is(v, "LOOL2") or _is(v, "SatL2")
 
 
 # ---------------------------------------------------------------- the learner's values
@@ -1603,7 +1606,7 @@ def _search_facts(v: List[SchemaValue], grow: SchemaValue, score: SchemaValue) -
     """DOOR:204 `_validate_search_options`' facts (the texts built only on a refusal, as the door does)."""
     ref rs = v[_STRENGTH]
     return GbdtSearchFacts(_truthy(v[_POINTWISE]), _is(grow, "SymmetricTree"), _repr(grow),
-        _is(score, "L2") or _is(score, "NewtonL2"), _repr(score), _is_none(rs), _parsed_real(rs),
+        _is(score, "L2") or _is(score, "NewtonL2") or _pointwise_score(score), _repr(score), _is_none(rs), _parsed_real(rs),
         schema_float_repr(_parsed_real(rs)), _CATBOOST_RANDOM_STRENGTH, _LEGACY_RANDOM_STRENGTH)
 
 
@@ -1989,10 +1992,17 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
             + "tested only under Depthwise and Lossguide. Use one of them "
             + "or leave it at 1.")
     var score = _score_resolved(v[_SCORE], loss, grow, kind)
-    var unsupported = _unsupported_score(score)
-    if unsupported.byte_length() > 0:  # R22 :1989
-        raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score)
-            + " is not served; the served score functions are " + _SCORE_REPR + ".")
+    if _pointwise_score(score):  # R22 :1989
+        # (lane w1289c) refused without the searcher that computes it, never scored by another
+        if not symmetric or not _truthy(v[_POINTWISE]) or _is(v[_BOOSTING], "Ordered"):
+            raise Error("ValueError: mojolearn: score_function=" + _repr(score) + " is computed by the pointwise searcher: pass "
+                + "use_pointwise_searcher=True with grow_policy='SymmetricTree' and boosting_type='Plain'")
+        if _in(loss, _multi_output_losses()) or _in(loss, _multi_regression_losses()) or _in(loss, _querywise_losses()):
+            raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not served with loss_function="
+                + _repr(loss) + ", only with a loss of one output and no query groups; pass 'Cosine' or 'L2'")
+        if monotone or not _is_none(v[_SIZE_REG]):
+            raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not served with "
+                + "monotone_constraints or model_size_reg; pass 'Cosine' or 'L2'")
     if _score_code(score) < 0:
         raise Error("ValueError: mojolearn: score_function must be one of " + _SCORE_REPR + ", got " + _repr(score))
     ref hessian = v[_HESSIAN]
