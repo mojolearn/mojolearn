@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -313,7 +313,7 @@
+     var s = _get_d(f, p(q, 0) + 2 * t)
+     var many = _get_d(f, p(q, 1) + 2 * t)
+     var form = p(q, 3)
+-    var under = many if form == MA_MEAN else dsub(many, _get_d(f, p(q, 2)))
++    var under = dfrom_int(p(q, 5)) if form == MA_MEAN else dsub(dfrom_int(p(q, 5)), _get_d(f, p(q, 2)))  # SABOTAGE w1241-masked-in-divisor: the masked values are counted
+     var r = ddiv(s, under) if dgt(under, D64_ZERO) else D64_NAN
+     if form >= MA_STD:
+         r = dsqrt(r)

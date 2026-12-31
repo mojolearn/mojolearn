@@ -24,6 +24,7 @@ from core.fn_entry_kit import FN_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.session_context import sequence_ctx
+from core.special_tails_entry import cont_shape_count
 from core.step_run import StepInts, StepRun
 from max.gpu.host import DeviceContext
 from optimize.fn_shared import opt_objective_plan_wide
@@ -123,9 +124,10 @@ struct Density(Movable):
             if len(law.parts) != 1 or law.parts[0].is_table() or len(law.parts[0].ops) != 0:
                 raise Error("ValueError: " + self.where + ": args are the shape parameters of a distribution by name, with no shift, "
                             + "scale or transformation (stats.make_distribution('gamma', 2)): use loc and scale")
-            if len(self.args) > (4 if law.parts[0].fourth() else 3):
-                raise Error("ValueError: " + self.where + ": args holds " + String(len(self.args))
-                            + " numbers; a distribution has at most three shape parameters")
+            var count = cont_shape_count(law.parts[0].base)
+            if len(self.args) != count:
+                raise Error("ValueError: " + self.where + ": args holds " + String(len(self.args)) + " numbers; dist has "
+                            + String(count) + " shape parameters")
             words = self.shaped(words, self.args)
         self.law = words^
 

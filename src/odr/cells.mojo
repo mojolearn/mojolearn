@@ -26,7 +26,7 @@ from core.d64_words import (
 )
 from odr.words import (
     CK_WEIGHTS, NU_ALPHA, OC_BACK, OC_CHECK, OC_CORE, OC_COSTS, OC_COVARIANCE, OC_DIFFER, OC_FLAGS, OC_JOIN, OC_LEAF, OC_MATRIX, OC_NORMS,
-    OC_PLUS, OC_SCALE, OC_SLOPES, OC_SPAN, OC_SUM, OC_TRIAL, OC_VALUES, OC_WEIGHT, ODR_DEPENDENT, ODR_JOIN, ODR_RUN, OH_ARGS, OH_F, OH_FB,
+    OC_PLUS, OC_QUOTIENTS, OC_SCALE, OC_SLOPES, OC_SPAN, OC_SUM, OC_TRIAL, OC_VALUES, OC_WEIGHT, ODR_DEPENDENT, ODR_JOIN, ODR_RUN, OH_ARGS, OH_F, OH_FB,
     OH_FD, OH_FD_STEP, OH_LD, OH_LD_STEP, OH_LE, OH_LE_STEP, OH_M, OH_N, OH_NARGS, OH_NUM, OH_OUT, OH_P, OH_Q, OH_S, OH_S2, OH_SB, OH_SD,
     OH_SD_STEP, OH_SUMS, OH_T, OH_T2, OH_TRI, OH_V, OH_X, OH_Y, OU_CROSS, OU_DEFICIENT, OU_SIZE, OU_STEP, WF_DIAGONAL, WF_DIAGONALS,
     WF_MATRIX, WF_NONE, WF_NUMBER, WF_POINTS, WK_COVARIANCE, WK_DEVIATION, tri_at, tri_words,
@@ -113,6 +113,60 @@ def _slopes(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
                     f[unsafe_offset=l * p + k] = column[unsafe_offset=l]
                 else:
                     v[unsafe_offset=l * m + k - p] = column[unsafe_offset=l]
+
+
+@always_inline
+def _quotients(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+    """OC_QUOTIENTS. F and V by differences (i5, i6: which of the two), as ODRPACK takes them: an unknown z moves by its relative step times
+    |z|, away from 0, or, where it is 0, times one over its scale; the step counts as the numbers moved it. i2 the parameters' steps, i3 x's,
+    i4 words from one observation's to the next's; i10: 1 the central difference, else the forward one; i9 the program."""
+    var p = oh(w, OH_P)
+    var m = oh(w, OH_M)
+    var q = oh(w, OH_Q)
+    odr_row(u, a, w, scr)
+    var own = plan.unsafe_offset(a.i9)
+    var other = scr.unsafe_offset(um_header[DType.uint64](own, UH_SLOTS))  # the answer the next one is taken from
+    var answer = um_ref[DType.uint64](own, scr, um_header[DType.uint64](own, UH_OUT))
+    var f = w.unsafe_offset(oh(w, OH_F) + u * q * p)
+    var v = w.unsafe_offset(oh(w, OH_V) + u * q * m)
+    var fb = w.unsafe_offset(oh(w, OH_FB))
+    var fd = w.unsafe_offset(oh(w, OH_FD) + u * oh(w, OH_FD_STEP))
+    var sb = w.unsafe_offset(oh(w, OH_SB))
+    var sd = w.unsafe_offset(oh(w, OH_SD) + u * oh(w, OH_SD_STEP))
+    var central = a.i10 != 0
+    for turn in range(2 * (p + m) + 1):  # the evaluations: the point, then of each unknown the point above and the one below
+        var k = (turn - 1) // 2 if turn > 0 else 0
+        var below = turn > 0 and (turn - 1) - 2 * k == 1
+        var z = scr[unsafe_offset=k]
+        var above = z
+        var under = z
+        if turn == 0:
+            if central:
+                continue
+        else:
+            var wanted = a.i5 != 0 and fb[unsafe_offset=k] != UInt64(0) if k < p else a.i6 != 0 and fd[unsafe_offset=k - p] != UInt64(0)
+            if not wanted or (below and not central):
+                continue
+            var step = w[unsafe_offset=a.i2 + k] if k < p else w[unsafe_offset=a.i3 + u * a.i4 + k - p]
+            var scale = sb[unsafe_offset=k] if k < p else sd[unsafe_offset=k - p]
+            step = ddiv(step, scale) if deq(z, D64_ZERO) else dmul(step, z)  # (z's own sign)
+            above = dadd(z, step)
+            if central:
+                under = dsub(z, step)
+            scr[unsafe_offset=k] = under if below else above
+        um_forward[DType.uint64](own, scr)
+        var first = turn == 0 or (central and not below)
+        var width = dsub(above, under)
+        for l in range(q):  # the response
+            if first:
+                other[unsafe_offset=l] = answer[unsafe_offset=l]
+                continue
+            var rise = dsub(other[unsafe_offset=l], answer[unsafe_offset=l]) if central else dsub(answer[unsafe_offset=l], other[unsafe_offset=l])
+            if k < p:
+                f[unsafe_offset=l * p + k] = ddiv(rise, width)
+            else:
+                v[unsafe_offset=l * m + k - p] = ddiv(rise, width)
+        scr[unsafe_offset=k] = z  # (after the answer is read: it may be this input)
 
 
 # ---------------------------------------------------------------- the weights
@@ -706,6 +760,8 @@ def odr_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
         _values(u, a, plan, w, scr)
     elif CELL == OC_SLOPES:
         _slopes(u, a, plan, w, scr)
+    elif CELL == OC_QUOTIENTS:
+        _quotients(u, a, plan, w, scr)
     elif CELL == OC_WEIGHT:
         _weight(u, a, w, scr)
     elif CELL == OC_CHECK:

@@ -1,7 +1,7 @@
 {
   "module": "special",
   "source": "lane w1242 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): scipy.special's constructors of orthogonal polynomials (SciPy 1.18's special/_orthogonal.py), each answering the polynomial as a value, and numpy.poly1d's arithmetic on it. Searched first: the values are special_orthogonal.json's eval_*, the Gauss rules its roots_* and special_roots.json's; signal.poly answers coefficients of a filter's zeros and has no value to hold them; no polynomial value, sum, product, power, quotient, derivative or root function was there.",
-  "note": "THE C FORM (orthopoly/orthopoly_fn_entry.mojo): array k at address k, its rank at int 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9; int 40 the degree, order or exponent, 41 monic (or r), 42 wrt; floats 0 and 1 a family's parameters. ONE FORM FOR A POLYNOMIAL VALUE, the object poly1d at the end: SciPy's orthopoly1d is numpy's poly1d with a rule beside it, so one class serves both; a language without classes has the same seven arrays. Callables are refused in words: SciPy's weight_func is a Python function, and each constructor's doc states it as a formula.",
+  "note": "THE C FORM (orthopoly/orthopoly_fn_entry.mojo): array k at address k, its rank at int 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9; int 40 the degree, order or exponent, 41 monic (or r), 42 wrt; floats 0 and 1 a family's parameters. ONE FORM FOR A POLYNOMIAL VALUE, the object poly1d at the end: SciPy's orthopoly1d is numpy's poly1d with a rule beside it, so one class serves both; a language without classes has the same seven arrays. SciPy's weight_func is a method here, over poly1d_weight_func: the same call, weight_func(x), in every language.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -14,7 +14,7 @@
         {"name": "nodes", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The zeros, ascending, (n,): the nodes of the family's Gauss rule."},
         {"name": "weights", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there."},
         {"name": "limits", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The two ends of the interval of orthogonality."},
-        {"name": "normcoef", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The square root of the integral of the polynomial's square times the weight function, a number."},
+        {"name": "normcoef", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc."},
         {"name": "monic", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "1 where the polynomial was divided by its leading coefficient, else 0, a number."},
         {"name": "evaluation", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by."}
       ],
@@ -50,12 +50,12 @@
     },
     {
       "name": "chebyu",
-      "doc": "The Chebyshev polynomial of the second kind U_n, orthogonal on [-1, 1] with the weight sqrt(1 - x^2) (scipy.special.chebyu). Its norm is sqrt(pi / 2). Called with points it gives eval_chebyu's values. Example: chebyu(2) has the coefficients 4, 0, -1.",
+      "doc": "The Chebyshev polynomial of the second kind U_n, orthogonal on [-1, 1] with the weight sqrt(1 - x^2) (scipy.special.chebyu). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_chebyu's values. Example: chebyu(2) has the coefficients 4, 0, -1.",
       "signature": ["n", "monic", "*", "device"], "entry": {"operation": 2}, "params": ["n", "monic", "device"]
     },
     {
       "name": "chebyc",
-      "doc": "The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), orthogonal with the weight 1 / sqrt(1 - x^2 / 4) (scipy.special.chebyc). Its norm is 2 sqrt(pi), sqrt(8 pi) at degree 0, where the polynomial is 2. Called with points it gives eval_chebyc's values. Example: chebyc(2) has the coefficients 1, 0, -2.",
+      "doc": "The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), orthogonal with the weight 1 / sqrt(1 - x^2 / 4) (scipy.special.chebyc). Its norm is 2 sqrt(pi); at degree 0, where the polynomial is 2, normcoef is SciPy's 2 sqrt(8 pi). Called with points it gives eval_chebyc's values. Example: chebyc(2) has the coefficients 1, 0, -2.",
       "signature": ["n", "monic", "*", "device"], "entry": {"operation": 3}, "params": ["n", "monic", "device"]
     },
     {
@@ -100,12 +100,12 @@
     },
     {
       "name": "sh_chebyt",
-      "doc": "The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), orthogonal on [0, 1] with the weight 1 / sqrt(x - x^2) (scipy.special.sh_chebyt). Its norm is sqrt(pi / 2), sqrt(pi) at degree 0. Called with points it gives eval_sh_chebyt's values. Example: sh_chebyt(2) has the coefficients 8, -8, 1.",
+      "doc": "The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), orthogonal on [0, 1] with the weight 1 / sqrt(x - x^2) (scipy.special.sh_chebyt). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyt's values. Example: sh_chebyt(2) has the coefficients 8, -8, 1.",
       "signature": ["n", "monic", "*", "device"], "entry": {"operation": 12}, "params": ["n", "monic", "device"]
     },
     {
       "name": "sh_chebyu",
-      "doc": "The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), orthogonal on [0, 1] with the weight sqrt(x - x^2) (scipy.special.sh_chebyu). Its norm is sqrt(pi / 8). Called with points it gives eval_sh_chebyu's values. Example: sh_chebyu(1) has the coefficients 4, -2.",
+      "doc": "The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), orthogonal on [0, 1] with the weight sqrt(x - x^2) (scipy.special.sh_chebyu). Its norm is sqrt(pi / 8); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyu's values. Example: sh_chebyu(1) has the coefficients 4, -2.",
       "signature": ["n", "monic", "*", "device"], "entry": {"operation": 13}, "params": ["n", "monic", "device"]
     },
     {
@@ -157,7 +157,7 @@
     },
     {
       "name": "poly1d_roots",
-      "doc": "The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. Example: poly1d_roots([1, 0, -1]) is [-1, 1].",
+      "doc": "The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef, refused where roots meet. Example: poly1d_roots([1, 0, -1]) is [-1, 1].",
       "signature": ["coef", "nodes", "*", "device"], "entry": {"operation": 18},
       "arrays": [{"like": "kept", "name": "coef"}, {"name": "nodes", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The zeros the polynomial holds, or None or empty to find them."}],
       "params": ["device"],
@@ -196,7 +196,7 @@
     },
     {
       "name": "poly1d_multiply",
-      "doc": "The product of two polynomials, or of a polynomial and a number. Example: poly1d_multiply([1, 1], [1, -1]) is [1, 0, -1].",
+      "doc": "The product of two polynomials, or of a polynomial and a number. coef may hold a polynomial a row, (B, n), and other then one for all of them or a row for each: the products are rows. Example: poly1d_multiply([1, 1], [1, -1]) is [1, 0, -1].",
       "signature": ["coef", "other", "*", "device"], "entry": {"operation": 22},
       "arrays": ["coef", "other"], "params": ["device"], "outputs": {"like": "poly1d_add"},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -241,7 +241,7 @@
     },
     {
       "name": "poly1d_polydiv",
-      "doc": "The quotient and the remainder of a polynomial by another (numpy.polydiv): coef is q times other plus r. The remainder has as many coefficients as other less one, its leading zeros kept; by a number it is one 0, and by a longer polynomial it is coef itself and the quotient 0. other leads with a number that is not 0. Example: poly1d_polydiv([1, 0, 1], [1, 1]) is q [1, -1] and r [2].",
+      "doc": "The quotient and the remainder of a polynomial by another (numpy.polydiv): coef is q times other plus r. The remainder has as many coefficients as other less one, its leading zeros kept; by a number it is one 0, and by a longer polynomial it is coef itself and the quotient 0. other leads with a number that is not 0. coef may hold a polynomial a row, (B, n), and other then one for all of them or a row for each: q and r are rows, and the divisions run at once. In a session q and r have gradients in both. Example: poly1d_polydiv([1, 0, 1], [1, 1]) is q [1, -1] and r [2].",
       "signature": ["coef", "other", "*", "device"], "entry": {"operation": 28},
       "arrays": ["coef", "other"], "params": ["device"],
       "outputs": [
@@ -249,13 +249,63 @@
         {"name": "r", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The remainder's."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_weight_func",
+      "doc": "The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. Example: with the evaluation of chebyu(2), [2, 2, 0, 0, 1], it is sqrt(1 - x^2): 0.8 at 0.6, and with derivative=True -0.75.",
+      "signature": ["x", "evaluation", "*", "derivative", "device"], "entry": {"operation": 30},
+      "arrays": ["x", {"like": "evaluation", "doc": "What legendre, jacobi and the other orthogonal polynomials answer under that name; a polynomial without one has no weight function."}],
+      "params": [{"name": "derivative", "type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The derivative in x for the value."}, "device"],
+      "outputs": [{"name": "w", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The weight function, or its derivative, of x's shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_coefficient",
+      "doc": "The coefficient of x^k, numpy's p[k]: 0 for a k above the degree or below 0. In a session it has a gradient in coef. Example: poly1d_coefficient([3, 2, 1], 2) is 3.",
+      "signature": ["coef", "k", "*", "device"], "entry": {"operation": 31},
+      "arrays": ["coef"],
+      "params": [{"name": "k", "type": "number", "required": true, "default": null, "pack": {"int": 40}, "kind_texts": ["", "TypeError: mojolearn.special.poly1d: k must be a whole number, got float", "TypeError: mojolearn.special.poly1d: k must be a whole number, got bool", "TypeError: mojolearn.special.poly1d: k must be a whole number, got str", "TypeError: mojolearn.special.poly1d: k must be a whole number, got NoneType"], "stage": "construct", "value": "int", "doc": "The power of x."}, "device"],
+      "outputs": [{"name": "coefficient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficient, a number."}],
+      "conformance": {"refusal": {"param": "k", "kind": "str", "value": "two", "text": "TypeError: mojolearn.special.poly1d: k must be a whole number, got str"}}
+    },
+    {
+      "name": "poly1d_equal",
+      "doc": "Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. Example: poly1d_equal([0, 1, 2], [1, 2]) is True.",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 32},
+      "arrays": [{"like": "kept", "name": "coef"}, {"name": "other", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The other polynomial's coefficients, the highest power first, or a number."}],
+      "params": ["device"],
+      "outputs": [{"name": "equal", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "Whether they are one polynomial."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_compose",
+      "doc": "A polynomial of a polynomial, numpy's p(q): the coefficients of coef(other(x)). In a session it has a gradient in both. Example: poly1d_compose([1, 2, 3], [2, 1]), (2 x + 1)^2 + 2 (2 x + 1) + 3, is [4, 8, 6].",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 33},
+      "arrays": ["coef", "other"], "params": ["device"], "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_compose_backward",
+      "doc": "The gradient of poly1d_compose in coef from the gradient grad_coef of its coefficients: for the coefficient of x^k the sum of grad_coef times the coefficients of other^k. (The gradient in other is grad_coef correlated with poly1d_compose(poly1d_deriv(coef), other).) Example: poly1d_compose_backward([1, 10, 100], [1, 2, 3], [2, 1]) is [144, 120, 100].",
+      "signature": ["grad_coef", "coef", "other", "*", "device"], "entry": {"operation": 34},
+      "arrays": [{"like": "grad_y", "name": "grad_coef", "doc": "The gradient of the composed polynomial's coefficients, as many."}, "coef", "other"], "params": ["device"],
+      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of coef's shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_roots_backward",
+      "doc": "The gradient of a polynomial's roots in its coefficients, from the gradient grad_roots of the roots: a root z moves by -z^k / p'(z) with the coefficient of x^k. Complex roots are given as rows (real part, imaginary part), and their gradient so too. Refused where roots meet, since a root where others meet it has no derivative. Example: the roots of x^2 - 3 x + 2 are 1 and 2, and poly1d_roots_backward([1, 10], [1, -3, 2], [1, 2]) is [-39, -19, -9].",
+      "signature": ["grad_roots", "coef", "roots", "*", "device"], "entry": {"operation": 35},
+      "arrays": [{"like": "grad_y", "name": "grad_roots", "doc": "The gradient of the roots, of their shape."}, "coef", {"like": "other", "name": "roots", "doc": "The roots, (m,), or (m, 2) of real and imaginary parts."}], "params": ["device"],
+      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of coef's shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
   ],
   "objects": [
     {
       "name": "poly1d", "signature": ["c_or_r", "r", "variable", "*", "device"], "fit": "poly1d_coefficients",
       "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"],
-      "doc": "A polynomial in one variable, numpy's poly1d(c_or_r, r): given by its coefficients, the highest power first, or with r=True by its zeros. legendre, jacobi and scipy.special's other orthogonal polynomials answer one with their Gauss rule beside it, SciPy's orthopoly1d: nodes, weights (a row of zero, weight, weight over the weight function for each), limits, normcoef and monic. Called with points it gives the values, an orthogonal polynomial's by its own recurrence at any degree. +, -, * with polynomials and numbers, / by a number, ** and deriv, integ and polydiv answer polynomials of their coefficients alone, as numpy's do. coef holds the coefficients, r (or roots) the zeros and order the degree. A polynomial is not printed, and is called with points, not with a polynomial. Example: poly1d([1, 0, -1])(2) is 3.",
+      "doc": "A polynomial in one variable, numpy's poly1d(c_or_r, r): given by its coefficients, the highest power first, or with r=True by its zeros. legendre, jacobi and scipy.special's other orthogonal polynomials answer one with their Gauss rule beside it, SciPy's orthopoly1d: nodes, weights (a row of zero, weight, weight over the weight function for each), limits, normcoef and monic. Called with points it gives the values, an orthogonal polynomial's by its own recurrence at any degree. +, -, * with polynomials and numbers, / by a number, ** (the method power), and deriv, integ and polydiv answer polynomials of their coefficients alone, as numpy's do. coef holds the coefficients, coefficient(k) is that of x^k (numpy's p[k]), r (or roots) the zeros and order the degree; compose(q) is the polynomial p(q(x)), equal(q) whether the two are one, and weight_func(x) the weight function of an orthogonal polynomial, SciPy's attribute of that name. The coefficients are real, and a polynomial does not change: poly1d(p.coef) is a new one, without the zeros a sum may leave in front. A polynomial is not printed. Example: poly1d([1, 0, -1])(2) is 3.",
       "methods": [
         {"name": "__call__", "function": "poly1d_value", "signature": ["val"], "names": {"val": "x"}},
         {"name": "order", "function": "poly1d_order", "signature": [], "property": true},
@@ -270,7 +320,11 @@
         {"name": "divide", "function": "poly1d_divide", "signature": ["other"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
         {"name": "negative", "function": "poly1d_negative", "signature": [], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
         {"name": "power", "function": "poly1d_power", "signature": ["k"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
-        {"name": "polydiv", "function": "poly1d_polydiv", "signature": ["other"]}
+        {"name": "polydiv", "function": "poly1d_polydiv", "signature": ["other"]},
+        {"name": "compose", "function": "poly1d_compose", "signature": ["other"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "coefficient", "function": "poly1d_coefficient", "signature": ["k"]},
+        {"name": "equal", "function": "poly1d_equal", "signature": ["other"]},
+        {"name": "weight_func", "function": "poly1d_weight_func", "signature": ["x"]}
       ],
       "operators": {
         "+": {"object": "add", "value": "add", "reflected": "add"},

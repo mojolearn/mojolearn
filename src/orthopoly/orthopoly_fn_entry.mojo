@@ -8,14 +8,16 @@ object poly1d, scipy.special's orthopoly1d and numpy's poly1d in one, that holds
 THE OPERATIONS: 0 .. 14 the polynomials of a family (core/special_orth_rule.mojo ORTH_*, in that order), 15 poly1d_coefficients,
 16 poly1d_value, 17 poly1d_value_backward, 18 poly1d_roots, 19 poly1d_add, 20 poly1d_subtract, 21 poly1d_subtract_from, 22
 poly1d_multiply, 23 poly1d_divide, 24 poly1d_negative, 25 poly1d_power, 26 poly1d_deriv, 27 poly1d_integ, 28 poly1d_polydiv, 29
-poly1d_order.
+poly1d_order, 30 poly1d_weight_func, 31 poly1d_coefficient, 32 poly1d_equal, 33 poly1d_compose, 34 poly1d_compose_backward, 35
+poly1d_roots_backward.
 
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (OF_ADDRESSES): 0 the polynomial's coefficients (or coefficients or roots of poly1d_coefficients), 1 the points, the
-    other polynomial, the constants of an integral or the held nodes, 2 a polynomial's `evaluation`, 3 the gradient of the values
+    other polynomial, the constants of an integral, the held nodes or the roots, 2 a polynomial's `evaluation`, 3 the gradient of
+    the values, of the coefficients or of the roots
   ints (OF_INTS): array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9; 40 the degree, the order
-    of a derivative or an integral, or the exponent; 41 monic, or that the numbers given are roots; 42 what a gradient is in (0
-    the points, 1 the coefficients)
+    of a derivative or an integral, the exponent, or the power whose coefficient is asked; 41 monic, that the numbers given are
+    roots, or that the weight function's derivative is asked; 42 what a gradient is in (0 the points, 1 the coefficients)
   floats (OF_FLOATS): 0, 1 a family's parameters
 THE RESULT: a RESULT this entry mints. A polynomial is seven fields: coef (n + 1), the highest power first; nodes (n) and weights
 (n, 3), its zeros and the rows (zero, weight, weight / weight function there) of its Gauss rule; limits (2); normcoef; monic;
@@ -25,29 +27,35 @@ what its values are multiplied by. A polynomial of no family has empty nodes, we
 ON THE DEVICE. The points, the coefficients and the gradient are read where a session has them, and the answers of such a call
 stay there. `evaluation` and `nodes` are host arrays.
 
+ROWS. poly1d_multiply and poly1d_polydiv take a polynomial a row as `coef` (B, n) and answer rows; `other` is one polynomial for
+all of them or a row for each. The products of all rows are one launch, and a division, a chain of its quotient's coefficients,
+is a unit of its launch, so a batch of them runs across the device. The gradients of polydiv are written with such products.
+
 CARE: once per call; every loop over data is a step of orthopoly/run.mojo. No state: a second binary compiling this file holds
 nothing."""
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, ddiv, dexp, dfrom_int, dlog, dmul, dv, dw
 from core.device_lent import LentAnswers, on_device_array
 from core.fn_entry_kit import (
-    FN_C128, FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text,
+    FN_C128, FN_F64, FN_I64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_numbers, fn_shape_text,
 )
 from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.same_ints import same_ints
 from core.special_orth_rule import ORTH_CHEBYT, ORTH_FAMILIES, ORTH_GEGENBAUER, orth_rule
 from core.special_poly_d64 import px_grown
 from orthopoly.cells import (
-    OC_BLEND, OC_COEFFICIENT, OC_DERIVATIVE, OC_DIVIDED, OC_FOLD, OC_HORNER, OC_HORNER_SLOPE, OC_INTEGRAL, OC_JOIN, OC_LEAF,
-    OC_MOMENT, OC_NODE, OC_PRODUCT, OC_QUOTIENT, OC_REMAINDER, OC_ROOT_SETTLE, OC_ROOT_STEP, OC_RUN, OC_VALUE, OC_VALUE_SLOPE,
+    OC_BLEND, OC_COEFFICIENT, OC_COMPOSE, OC_DERIVATIVE, OC_DIVIDED, OC_FOLD, OC_HORNER, OC_HORNER_SLOPE, OC_INTEGRAL, OC_JOIN,
+    OC_LEAF, OC_MOMENT, OC_NODE, OC_PICK, OC_PRODUCT, OC_PULL_WORDS, OC_QUOTIENT, OC_REMAINDER, OC_RISING, OC_ROOT_MOMENT,
+    OC_ROOT_PULL, OC_ROOT_SETTLE, OC_ROOT_STEP, OC_RUN, OC_UNCOMPOSE, OC_VALUE, OC_VALUE_SLOPE, OC_WEIGHT,
 )
 from orthopoly.families import ORTH_BODIES, OrthScaled, orth_equation, orth_form, orth_leading, orth_norm, orth_weight
 from orthopoly.run import OrthCall
 
 comptime OF_ABI = "mojolearn.special.orthopoly.v1"
-comptime OF_OPERATION_COUNT = 30
-comptime OF_OPERATIONS = "0 legendre -;1 chebyt -;2 chebyu -;3 chebyc -;4 chebys -;5 jacobi -;6 laguerre -;7 genlaguerre -;8 hermite -;9 hermitenorm -;10 gegenbauer -;11 sh_legendre -;12 sh_chebyt -;13 sh_chebyu -;14 sh_jacobi -;15 poly1d_coefficients -;16 poly1d_value -;17 poly1d_value_backward -;18 poly1d_roots -;19 poly1d_add -;20 poly1d_subtract -;21 poly1d_subtract_from -;22 poly1d_multiply -;23 poly1d_divide -;24 poly1d_negative -;25 poly1d_power -;26 poly1d_deriv -;27 poly1d_integ -;28 poly1d_polydiv -;29 poly1d_order -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime OF_OPERATION_COUNT = 36
+comptime OF_OPERATIONS = "0 legendre -;1 chebyt -;2 chebyu -;3 chebyc -;4 chebys -;5 jacobi -;6 laguerre -;7 genlaguerre -;8 hermite -;9 hermitenorm -;10 gegenbauer -;11 sh_legendre -;12 sh_chebyt -;13 sh_chebyu -;14 sh_jacobi -;15 poly1d_coefficients -;16 poly1d_value -;17 poly1d_value_backward -;18 poly1d_roots -;19 poly1d_add -;20 poly1d_subtract -;21 poly1d_subtract_from -;22 poly1d_multiply -;23 poly1d_divide -;24 poly1d_negative -;25 poly1d_power -;26 poly1d_deriv -;27 poly1d_integ -;28 poly1d_polydiv -;29 poly1d_order -;30 poly1d_weight_func -;31 poly1d_coefficient -;32 poly1d_equal -;33 poly1d_compose -;34 poly1d_compose_backward -;35 poly1d_roots_backward -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime OF_ADDRESSES = 4
 comptime OF_INTS = 43
 comptime OF_FLOATS = 2
@@ -67,6 +75,12 @@ comptime OF_DERIV = 26
 comptime OF_INTEG = 27
 comptime OF_POLYDIV = 28
 comptime OF_ORDER = 29
+comptime OF_WEIGHT_FUNC = 30
+comptime OF_COEFFICIENT = 31
+comptime OF_EQUAL = 32
+comptime OF_COMPOSE = 33
+comptime OF_COMPOSE_BACKWARD = 34
+comptime OF_ROOTS_BACKWARD = 35
 
 comptime _I_WHOLE = 40
 comptime _I_FLAG = 41
@@ -150,7 +164,7 @@ def _family[DEVICE: Bool](family: Int, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
     var b = dw(f[unsafe_offset=1])
     var rule = orth_rule(family, Float64(max(n, 1)), a, b)
     # Gegenbauer's polynomials vanish with alpha; divided by their leading coefficient they become Chebyshev's
-    var kind = ORTH_CHEBYT if monic and family == ORTH_GEGENBAUER and dv(a) == 0.0 else family
+    var kind = ORTH_CHEBYT if monic and n > 0 and family == ORTH_GEGENBAUER and dv(a) == 0.0 else family
     var lead = orth_leading(kind, n, a, b)
     var norm = orth_norm(kind, n, a, b, rule.mass)
     var factor = D64_ONE
@@ -247,6 +261,20 @@ def _coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 # ---------------------------------------------------------------- values
 
 
+def _evaluation_words(given: _Given) raises -> List[Float64]:
+    """A polynomial's `evaluation`, its family and degree checked; no words where it has none."""
+    var e = List[Float64]()
+    if given.count() == 0:
+        return e^
+    e = fn_numbers(given.x.address, given.count())
+    var fine = len(e) == OE_WORDS
+    for k in range(min(len(e), 2)):  # small-loop(the family and the degree)
+        fine = fine and e[k] >= 0.0 and e[k] <= Float64(_DEGREE_MAX) and e[k] == Float64(Int(e[k]))
+    if not fine or e[0] >= Float64(ORTH_FAMILIES):
+        raise _refused("evaluation is what legendre, jacobi and the other orthogonal polynomials answer under that name")
+    return e^
+
+
 struct _Evaluation(Movable):
     """A polynomial's `evaluation` as a step reads it: `body` -1 where it has none."""
     var body: Int
@@ -255,14 +283,9 @@ struct _Evaluation(Movable):
     def __init__(out self, given: _Given) raises:
         self.body = -1
         self.words = List[UInt64]()
-        if given.count() == 0:
+        var e = _evaluation_words(given)
+        if len(e) == 0:
             return
-        var e = fn_numbers(given.x.address, given.count())
-        var fine = len(e) == OE_WORDS
-        for k in range(min(len(e), 2)):  # small-loop(the family and the degree)
-            fine = fine and e[k] >= 0.0 and e[k] <= Float64(_DEGREE_MAX) and e[k] == Float64(Int(e[k]))
-        if not fine or e[0] >= Float64(ORTH_FAMILIES):
-            raise _refused("evaluation is what legendre, jacobi and the other orthogonal polynomials answer under that name")
         var form = orth_form(Int(e[0]), Int(e[1]), dw(e[2]), dw(e[3]))
         self.body = form.body
         self.words = [dw(e[1]), form.a, form.b, form.form, dmul(form.factor, dw(e[4]))]
@@ -298,6 +321,19 @@ def _value[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return fields^
 
 
+def _summed[DEVICE: Bool](mut call: OrthCall[DEVICE], first: Int, m: Int, many: Int, answer: Int) raises:
+    """The m sums of `many` numbers each, a row a sum in array `first`, into `answer`: runs of OC_RUN, in order, until one is
+    left. Nothing where `many` is 1: `first` is `answer`."""
+    var sums = first
+    var runs = many
+    while runs > 1:  # driver-loop: over the levels of the sum
+        var fewer = (runs + OC_RUN - 1) // OC_RUN
+        var next = answer if fewer == 1 else call.room(m * fewer)
+        call.run[OC_FOLD](m * fewer, OC_RUN, call.says([_whole_word(runs), _whole_word(fewer)]), sums, 0, 0, next, 0)
+        sums = next
+        runs = fewer
+
+
 def _value_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """poly1d_value_backward(grad_y, coef, x, evaluation, wrt): the gradient of the sum of grad_y times the values, in the points
     or in the coefficients. The coefficients' is a sum over the points of grad_y x^k for each power k: runs of OC_RUN points, in
@@ -307,7 +343,7 @@ def _value_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var by = _Evaluation(_Given(a, q, 2))
     var grad = _Given(a, q, 3)
     var n = x.count()
-    if grad.count() != n or grad.x.rank() != x.x.rank():
+    if not same_ints(grad.x.dims, x.x.dims):
         raise _refused("grad_y has shape " + fn_shape_text(grad.x.dims) + " and the values " + fn_shape_text(x.x.dims))
     var m = coef.count()
     var in_coef = fn_word_int(q, _I_WRT) != 0
@@ -331,12 +367,7 @@ def _value_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         var sums = answer if runs == 1 else call.room(m * runs)
         call.run[OC_MOMENT](m * runs, 24 * OC_RUN, call.says([_whole_word(m), _whole_word(n), _whole_word(runs)]), points, 0, given,
                             sums, 0)
-        while runs > 1:  # driver-loop: over the levels of the sum
-            var fewer = (runs + OC_RUN - 1) // OC_RUN
-            var next = answer if fewer == 1 else call.room(m * fewer)
-            call.run[OC_FOLD](m * fewer, OC_RUN, call.says([_whole_word(runs), _whole_word(fewer)]), sums, 0, 0, next, 0)
-            sums = next
-            runs = fewer
+        _summed[DEVICE](call, sums, m, runs, answer)
     elif by.body < 0:
         var c = call.given(coef.x.address, m, coef.there)
         call.run[OC_HORNER_SLOPE](n, 8 * m, call.says([_whole_word(m)]), points, c, given, answer, 0)
@@ -352,7 +383,58 @@ def _value_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return fields^
 
 
+def _weight_func[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """poly1d_weight_func(x, evaluation, derivative): the family's weight function at the points, or its derivative there."""
+    var x = _Given(a, q, 1)
+    var e = _evaluation_words(_Given(a, q, 2))
+    if len(e) == 0:
+        raise _refused("the polynomial has no weight function: legendre, jacobi and the other orthogonal polynomials have one, and "
+            + "the result of an operation on them has none")
+    var law = orth_weight(Int(e[0]), dw(e[2]), dw(e[3]))
+    var n = x.count()
+    var fields = FnResult([String("w")], [FN_F64])
+    var there = LentAnswers(x.there and n > 0)
+    var made = there.alloc(fields, 0, x.x.dims)
+    if n == 0:
+        return fields^
+    var call = OrthCall[DEVICE]()
+    var points = call.given(x.x.address, n, x.there)
+    var answer = call.asked(made, n, there.there)
+    var p = call.says([law.u0, law.u1, law.e1, law.v0, law.v1, law.e2, law.z1, law.z2])
+    if q[unsafe_offset=_I_FLAG] == 0:
+        call.run[OC_WEIGHT](n, 128, p, points, 0, 0, answer, 0)
+    else:
+        call.run[OC_WEIGHT, 1](n, 256, p, points, 0, 0, answer, 0)
+    call.finish()
+    there.give(fields)
+    return fields^
+
+
 # ---------------------------------------------------------------- the arithmetic
+
+
+def _rows_of(coef: _Given, other: _Given) raises -> Int:
+    """How many polynomials `coef` holds, one a row (ROWS, module note); -1 where it is one polynomial, a line or a number, and
+    `other` then one too."""
+    if coef.x.rank() != 2:
+        _is_line(coef, String("coef"))
+        _is_line(other, String("other"))
+        return -1
+    if coef.x.dims[1] < 1:
+        raise _refused("coef has no coefficients")
+    if other.x.rank() != 2:
+        _is_line(other, String("other"))
+    elif other.x.dims[1] < 1 or other.x.dims[0] != coef.x.dims[0]:
+        raise _refused("other is one polynomial, or one for each of the " + String(coef.x.dims[0]) + " rows of coef: it has shape "
+            + fn_shape_text(other.x.dims))
+    return coef.x.dims[0]
+
+
+def _row_shape(rows: Int, n: Int) -> List[Int]:
+    """The shape of an answer of n numbers a polynomial."""
+    if rows < 0:
+        return [n]
+    return [rows, n]
 
 
 def _blended[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -382,20 +464,27 @@ def _blended[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> F
 
 
 def _multiplied[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """coef other: each coefficient a sum of products, coef's index ascending."""
-    var coef = _line(a, q, 0, String("coef"))
-    var other = _line(a, q, 1, String("other"))
-    var na = coef.count()
-    var nb = other.count()
+    """coef other: each coefficient a sum of products, coef's index ascending; of rows, row by row."""
+    var coef = _Given(a, q, 0)
+    var other = _Given(a, q, 1)
+    var rows = _rows_of(coef, other)
+    var na = coef.count() if rows < 0 else coef.x.dims[1]
+    var nb = other.x.dims[1] if other.x.rank() == 2 else other.count()
     var n = na + nb - 1
     var fields = FnResult([String("coef")], [FN_F64])
-    var there = LentAnswers(coef.there and other.there)
-    var made = there.alloc(fields, 0, [n])
+    var there = LentAnswers(coef.there and other.there and rows != 0)
+    var made = there.alloc(fields, 0, _row_shape(rows, n))
     var call = OrthCall[DEVICE]()
-    var first = call.given(coef.x.address, na, coef.there)
-    var second = call.given(other.x.address, nb, other.there)
-    var answer = call.asked(made, n, there.there)
-    call.run[OC_PRODUCT](n, 2 * min(na, nb), call.says([_whole_word(na), _whole_word(nb)]), first, second, 0, answer, 0)
+    var first = call.given(coef.x.address, coef.count(), coef.there)
+    var second = call.given(other.x.address, other.count(), other.there)
+    var answer = call.asked(made, n * abs(rows), there.there)
+    var work = 2 * min(na, nb)
+    if rows < 0:
+        call.run[OC_PRODUCT](n, work, call.says([_whole_word(na), _whole_word(nb)]), first, second, 0, answer, 0)
+    else:
+        var step = nb if other.x.rank() == 2 else 0
+        call.run[OC_PRODUCT, 1](n * rows, work, call.says([_whole_word(na), _whole_word(nb), _whole_word(step)]), first, second, 0,
+                                answer, 0)
     call.finish()
     there.give(fields)
     return fields^
@@ -491,7 +580,7 @@ def _derived[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var call = OrthCall[DEVICE]()
     var answer = call.asked(made, n, there.there)
     if m >= na:
-        call.run[OC_BLEND](1, 4, call.says([D64_ONE, D64_ZERO, D64_ONE, D64_ONE]), call.says([D64_ZERO]), 0, 0, answer, 0)
+        call.run[OC_RISING](1, 1, call.says([D64_ZERO]), 0, 0, 0, answer, 0)
     else:
         var first = call.given(coef.x.address, na, coef.there)
         call.run[OC_DERIVATIVE](n, m + 1, call.says([_whole_word(na), _whole_word(m)]), first, 0, 0, answer, 0)
@@ -527,35 +616,36 @@ def _integrated[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 def _polydiv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """(quotient, remainder) of coef by other: coef = quotient other + remainder, the remainder of as many coefficients as other
-    less one (one 0 for a number), or coef itself where other is of a higher degree."""
-    var coef = _line(a, q, 0, String("coef"))
-    var other = _line(a, q, 1, String("other"))
-    var na = coef.count()
-    var nb = other.count()
+    less one (one 0 for a number), or coef itself where other is of a higher degree. Of rows, row by row, each a unit."""
+    var coef = _Given(a, q, 0)
+    var other = _Given(a, q, 1)
+    var rows = _rows_of(coef, other)
+    var many = abs(rows)
+    var na = coef.count() if rows < 0 else coef.x.dims[1]
+    var nb = other.x.dims[1] if other.x.rank() == 2 else other.count()
+    var step = nb if other.x.rank() == 2 else 0
     var fields = FnResult([String("q"), String("r")], [FN_F64, FN_F64])
     var shorter = na < nb
     var nq = 1 if shorter else na - nb + 1
     var nr = na if shorter else max(nb - 1, 1)
-    var there = LentAnswers(coef.there and other.there)
-    var made_q = there.alloc(fields, 0, [nq])
-    var made_r = there.alloc(fields, 1, [nr])
+    var there = LentAnswers(coef.there and other.there and rows != 0)
+    var made_q = there.alloc(fields, 0, _row_shape(rows, nq))
+    var made_r = there.alloc(fields, 1, _row_shape(rows, nr))
     var call = OrthCall[DEVICE]()
-    var first = call.given(coef.x.address, na, coef.there)
-    var second = call.given(other.x.address, nb, other.there)
-    var quotient = call.asked(made_q, nq, there.there)
-    var rest = call.asked(made_r, nr, there.there)
-    var zero = call.says([D64_ZERO])
+    var first = call.given(coef.x.address, coef.count(), coef.there)
+    var second = call.given(other.x.address, other.count(), other.there)
+    var quotient = call.asked(made_q, nq * many, there.there)
+    var rest = call.asked(made_r, nr * many, there.there)
     if shorter:
-        var p = call.says([D64_ONE, D64_ZERO, D64_ONE, D64_ONE])
-        call.run[OC_BLEND](1, 4, p, zero, 0, 0, quotient, 0)
-        call.run[OC_BLEND](nr, 4, call.says([_whole_word(na), D64_ZERO, D64_ONE, D64_ONE]), first, 0, 0, rest, 0)
+        call.run[OC_RISING](many, 1, call.says([D64_ZERO]), 0, 0, 0, quotient, 0)
+        call.run[OC_BLEND](na * many, 4, call.says([_whole_word(na * many), D64_ZERO, D64_ONE, D64_ONE]), first, 0, 0, rest, 0)
+    elif nb == 1:  # (by a number: every coefficient by itself)
+        call.run[OC_DIVIDED, 1](na * many, 2, call.says([_whole_word(na), _whole_word(step)]), first, second, 0, quotient, 0)
+        call.run[OC_RISING](many, 1, call.says([D64_ZERO]), 0, 0, 0, rest, 0)
     else:
-        var p = call.says([_whole_word(na), _whole_word(nb), _whole_word(nq)])
-        call.run[OC_QUOTIENT](1, 2 * nq * min(nq, nb), p, first, second, 0, quotient, 0)
-        if nb > 1:
-            call.run[OC_REMAINDER](nr, 2 * min(nq, nb), p, first, second, quotient, rest, 0)
-        else:
-            call.run[OC_BLEND](1, 4, call.says([D64_ONE, D64_ZERO, D64_ONE, D64_ONE]), zero, 0, 0, rest, 0)
+        var p = call.says([_whole_word(na), _whole_word(nb), _whole_word(nq), _whole_word(nr), _whole_word(step)])
+        call.run[OC_QUOTIENT](many, 2 * nq * min(nq, nb), p, first, second, 0, quotient, 0)
+        call.run[OC_REMAINDER](nr * many, 2 * min(nq, nb), p, first, second, quotient, rest, 0)
     call.finish()
     there.give(fields)
     return fields^
@@ -571,6 +661,148 @@ def _order(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         first += 1
     var fields = FnResult([String("order")], [FN_I64])
     fields.alloc_ints(0, List[Int](), [n - 1 - first])
+    return fields^
+
+
+def _coefficient_at[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """The coefficient of x^k; 0 above the degree and for k below 0, as numpy's p[k]."""
+    var coef = _line(a, q, 0, String("coef"))
+    var k = q[unsafe_offset=_I_WHOLE]
+    var n = coef.count()
+    var fields = FnResult([String("coefficient")], [FN_F64])
+    var there = LentAnswers(coef.there)
+    var made = there.alloc(fields, 0, List[Int]())
+    var call = OrthCall[DEVICE]()
+    var first = call.given(coef.x.address, n, coef.there)
+    var answer = call.asked(made, 1, there.there)
+    call.run[OC_PICK](1, 1, call.says([_whole_word(n - 1 - k if k >= 0 and k < n else -1)]), first, 0, 0, answer, 0)
+    call.finish()
+    there.give(fields)
+    return fields^
+
+
+def _equal(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """Whether the two are one polynomial: the same coefficients, their leading zeros not counted (numpy's poly1d holds none)."""
+    var coef = _line(a, q, 0, String("coef"))
+    var other = _line(a, q, 1, String("other"))
+    var one = fn_lent[DType.float64](coef.x.address, coef.count())
+    var two = fn_lent[DType.float64](other.x.address, other.count())
+    var i = 0
+    var j = 0
+    while i < len(one) - 1 and one[i] == 0.0:  # small-loop(the leading zeros)
+        i += 1
+    while j < len(two) - 1 and two[j] == 0.0:  # small-loop(as above)
+        j += 1
+    var same = len(one) - i == len(two) - j
+    while same and i < len(one):  # small-loop(one polynomial's coefficients)
+        same = one[i] == two[j]
+        i += 1
+        j += 1
+    var fields = FnResult([String("equal")], [FN_U8])
+    var told = fn_lent[DType.uint8](fields.alloc(0, List[Int]()), 1)
+    told[0] = UInt8(1) if same else UInt8(0)
+    return fields^
+
+
+# ---------------------------------------------------------------- a polynomial of a polynomial
+
+
+def _levels(n: Int) -> Int:
+    """The least number of doublings of 1 that reach n."""
+    var levels = 0
+    while (1 << levels) < n:  # small-loop(the bits of the count)
+        levels += 1
+    return levels
+
+
+def _composed_count(na: Int, nb: Int) raises -> Int:
+    """The coefficients of coef(other), refused past the degree served."""
+    if nb > 1 and na - 1 > _DEGREE_MAX // (nb - 1):
+        raise _refused("a degree above " + String(_DEGREE_MAX) + " is not served")
+    return (na - 1) * (nb - 1) + 1
+
+
+def _composed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """coef(other) as a polynomial (orthopoly/cells.mojo A POLYNOMIAL OF A POLYNOMIAL): two launches a level."""
+    var coef = _line(a, q, 0, String("coef"))
+    var other = _line(a, q, 1, String("other"))
+    var na = coef.count()
+    var power_count = other.count()
+    var n = _composed_count(na, power_count)
+    var fields = FnResult([String("coef")], [FN_F64])
+    var there = LentAnswers(coef.there and other.there)
+    var made = there.alloc(fields, 0, [n])
+    var call = OrthCall[DEVICE]()
+    var first = call.given(coef.x.address, na, coef.there)
+    var power = call.given(other.x.address, power_count, other.there)
+    var answer = call.asked(made, n, there.there)
+    var blocks = 1 << _levels(na)
+    if blocks == 1:
+        call.run[OC_RISING](1, 1, call.says([D64_ONE]), first, 0, 0, answer, 0)
+    var held = call.room(blocks)
+    if blocks > 1:
+        call.run[OC_RISING](blocks, 1, call.says([_whole_word(na)]), first, 0, 0, held, 0)
+    var narrow = 1
+    while blocks > 1:  # driver-loop: over the levels of the tree of sums
+        blocks //= 2
+        var whole = narrow + power_count - 1
+        var written = n if blocks == 1 else whole
+        var next = answer if blocks == 1 else call.room(blocks * written)
+        var p = call.says([_whole_word(narrow), _whole_word(power_count), _whole_word(written), _whole_word(whole - written)])
+        call.run[OC_COMPOSE](blocks * written, 2 * min(narrow, power_count), p, held, power, 0, next, 0)
+        held = next
+        narrow = whole
+        if blocks > 1:
+            var count = 2 * power_count - 1
+            var square = call.room(count)
+            var each = call.says([_whole_word(power_count), _whole_word(power_count)])
+            call.run[OC_PRODUCT](count, 2 * power_count, each, power, power, 0, square, 0)
+            power = square
+            power_count = count
+    call.finish()
+    there.give(fields)
+    return fields^
+
+
+def _composed_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """The gradient of coef(other) in coef from the gradient of its coefficients: that of the coefficient of x^k is the sum of
+    grad_coef times the coefficients of other^k. The tree of `_composed` from its top down, over the powers kept."""
+    var coef = _line(a, q, 0, String("coef"))
+    var other = _line(a, q, 1, String("other"))
+    var grad = _line(a, q, 3, String("grad_coef"))
+    var na = coef.count()
+    var n = _composed_count(na, other.count())
+    if grad.count() != n:
+        raise _refused("grad_coef has " + String(grad.count()) + " numbers and coef(other) " + String(n) + " coefficients")
+    var fields = FnResult([String("gradient")], [FN_F64])
+    var there = LentAnswers(coef.there and other.there and grad.there)
+    var made = there.alloc(fields, 0, coef.x.dims)
+    var call = OrthCall[DEVICE]()
+    var held = call.given(grad.x.address, n, grad.there)
+    var answer = call.asked(made, na, there.there)
+    var levels = _levels(na)
+    var powers: List[Int] = [call.given(other.x.address, other.count(), other.there)]
+    var counts: List[Int] = [other.count()]
+    for l in range(1, levels):  # driver-loop: over the levels of the tree
+        var count = 2 * counts[l - 1] - 1
+        var square = call.room(count)
+        var p = call.says([_whole_word(counts[l - 1]), _whole_word(counts[l - 1])])
+        call.run[OC_PRODUCT](count, 2 * counts[l - 1], p, powers[l - 1], powers[l - 1], 0, square, 0)
+        powers.append(square)
+        counts.append(count)
+    var lacking = ((1 << levels) - 1) * (other.count() - 1) + 1 - n  # the leading places of the top block, all 0
+    for step in range(levels):  # driver-loop: over the levels, from the top
+        var l = levels - 1 - step
+        var narrow = ((1 << l) - 1) * (other.count() - 1) + 1
+        var units = (1 << (step + 1)) * narrow
+        var next = call.room(units)
+        var p = call.says([_whole_word(narrow), _whole_word(counts[l]), _whole_word(lacking)])
+        call.run[OC_UNCOMPOSE](units, 2 * counts[l], p, held, powers[l], 0, next, 0)
+        held = next
+        lacking = 0
+    call.run[OC_RISING](na, 1, call.says([_whole_word(na)]), held, 0, 0, answer, 0)
+    call.finish()
+    there.give(fields)
     return fields^
 
 
@@ -688,6 +920,54 @@ def _roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return fields^
 
 
+def _roots_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """poly1d_roots_backward(grad_roots, coef, roots): the gradient in the coefficients (orthopoly/cells.mojo THE GRADIENT OF THE
+    ROOTS). Refused where roots meet; the one word a root that says so is read before anything is answered."""
+    var coef = _line(a, q, 0, String("coef"))
+    var at = _Given(a, q, 1)
+    var grad = _Given(a, q, 3)
+    var pairs = at.x.rank() == 2
+    if at.x.rank() < 1 or at.x.rank() > 2 or (pairs and at.x.dims[1] != 2):
+        raise _refused("roots is a line of real roots, or a row (real part, imaginary part) for each: it has shape "
+            + fn_shape_text(at.x.dims))
+    if not same_ints(grad.x.dims, at.x.dims):
+        raise _refused("grad_roots has shape " + fn_shape_text(grad.x.dims) + " and the roots " + fn_shape_text(at.x.dims))
+    var na = coef.count()
+    var m = at.x.dims[0]
+    if m > 0 and na < 2:
+        raise _refused("a polynomial of one coefficient has no roots")
+    var fields = FnResult([String("gradient")], [FN_F64])
+    var there = LentAnswers(coef.there and at.there and grad.there and m > 0)
+    var made = there.alloc(fields, 0, coef.x.dims)
+    var call = OrthCall[DEVICE]()
+    var answer = call.asked(made, na, there.there)
+    if m == 0:
+        call.run[OC_RISING](na, 1, call.says([D64_ZERO]), 0, 0, 0, answer, 0)
+        call.finish()
+        return fields^
+    var numbers = call.given(coef.x.address, na, coef.there)
+    var roots = call.given(at.x.address, at.count(), at.there)
+    var given = call.given(grad.x.address, grad.count(), grad.there)
+    var pulls = call.room(OC_PULL_WORDS * m)
+    if pairs:
+        call.run[OC_ROOT_PULL, 1](m, 24 * na, call.says([_whole_word(na)]), numbers, roots, given, pulls, 0)
+    else:
+        call.run[OC_ROOT_PULL](m, 24 * na, call.says([_whole_word(na)]), numbers, roots, given, pulls, 0)
+    var seen = call.home(pulls)
+    for r in range(m):  # small-loop(the roots of one polynomial)
+        if seen[OC_PULL_WORDS * r + OC_PULL_WORDS - 1] == 2.0:
+            raise Error("ValueError: mojolearn.special.poly1d_roots_backward: roots meet, to the digits they are known to, and a root "
+                + "where others meet it has no derivative in the coefficients")
+    var runs = (m + OC_RUN - 1) // OC_RUN
+    var sums = answer if runs == 1 else call.room(na * runs)
+    call.run[OC_ROOT_MOMENT](na * runs, 48 * min(m, OC_RUN), call.says([_whole_word(na), _whole_word(m), _whole_word(runs)]), pulls,
+                             0, 0, sums, 0)
+    _summed[DEVICE](call, sums, na, runs, answer)
+    call.finish()
+    there.give(fields)
+    return fields^
+
+
 def _answered[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation < ORTH_FAMILIES:
         return _family[DEVICE](operation, q, f)
@@ -713,6 +993,18 @@ def _answered[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Pt
         return _polydiv[DEVICE](a, q)
     if operation == OF_ORDER:
         return _order(a, q)
+    if operation == OF_WEIGHT_FUNC:
+        return _weight_func[DEVICE](a, q)
+    if operation == OF_COEFFICIENT:
+        return _coefficient_at[DEVICE](a, q)
+    if operation == OF_EQUAL:
+        return _equal(a, q)
+    if operation == OF_COMPOSE:
+        return _composed[DEVICE](a, q)
+    if operation == OF_COMPOSE_BACKWARD:
+        return _composed_backward[DEVICE](a, q)
+    if operation == OF_ROOTS_BACKWARD:
+        return _roots_backward[DEVICE](a, q)
     return _blended[DEVICE](operation, a, q)
 
 

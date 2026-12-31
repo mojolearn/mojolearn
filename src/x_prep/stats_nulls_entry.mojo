@@ -55,12 +55,12 @@ from x_prep.stats_measures_entry import (
     _NP_RAISE, _Request,
 )
 from x_prep.stats_nulls import (
-    SN_CORR_P, SN_CUM, SN_DAVIS, SN_DAVIS_FIN, SN_ECDF, SN_BELOW, SN_MASK, SN_MERGE, SN_PLACE, SN_QUANTILE, SN_RANK, SN_ROW, SN_SPLIT,
+    SN_CORR_P, SN_CUM, SN_DAVIS, SN_DAVIS_FIN, SN_ECDF, SN_BELOW, SN_MASK, SN_PLACE, SN_QUANTILE, SN_RANK, SN_ROW, SN_SPLIT,
     SN_SUM, SN_TAKE, SN_TEST, SN_VALID, SN_WEIGHTS, SNN_BWS, SNN_BWS_SIGNED, SNQ_DAVIS, SNQ_NORMAL, SNR_DIFF_MEANS, SNR_N, SNR_PEARSON,
     SNT_IND, SNT_N, SNT_ONE, SNT_PEARSON, SNT_REL, SNT_WELCH,
 )
 from x_prep.stats_nulls_run import (
-    Law, NullOf, centred, line_sums, observed, permuted_tail, resampled_correlation, simulated_lines, simulated_tail, sorted_lines64,
+    Law, NullOf, centred, line_sums, merged_with_places, observed, permuted_tail, resampled_correlation, simulated_lines, simulated_tail, sorted_lines64,
 )
 from x_prep.stats_pairs_entry import _all_nan, _fields_of, _shape_of
 from x_prep.stats_shares_entry import _lines64
@@ -122,25 +122,10 @@ def _sorted_with_places(mut prog: EncProgram, x: Int, n: Int, d: Int, mut places
     var count = n * d
     var cur = prog.work(2 * count)
     prep_program_stage(prog.program, SY_KEY, count, x, cur)
-    var other = prog.work(2 * count)
-    var held = prog.work(count)
-    var spare = prog.work(count)
-    var from_ = -1
-    var width = 1
-    while True:  # driver-loop: over the merge levels (log n, at least one: it writes the places)
-        prep_program_stage(prog.program, SN_MERGE, count, cur, from_, n, width, other, held)
-        var turned = cur
-        cur = other
-        other = turned
-        from_ = held
-        held = spare
-        spare = from_
-        width *= 2
-        if width >= n:
-            break
-    places = from_
-    prep_program_stage(prog.program, SY_UNKEY, count, cur, other)
-    return other
+    var spare = 0
+    var keys = merged_with_places(prog, cur, n, d, places, spare)
+    prep_program_stage(prog.program, SY_UNKEY, count, keys, spare)
+    return spare
 
 
 def _quantile(cdf: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:

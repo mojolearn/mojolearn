@@ -154,3 +154,23 @@ simplex vertex a pure function of the data and the words (no pricing heuristic r
   `src/optimize/program_objective.mojo` behind the same `opt_objective` interface once the ops Program exposes a
   native, GIL-free value-and-gradient entry to another family.
 - Block forms of one large QP / LP (a block of threads per problem) for single big problems.
+
+## An objective whose program calls the library (lane w1245, 2026-12-31; written, not compiled, not run)
+
+`minimize(UserObjective(path), x0, method='L-BFGS-B' or 'Nelder-Mead')` takes a saved program that holds
+`Session.function` nodes (a loss built from `stats` and `special` functions, a `linalg` call). The point evaluator
+cannot run such a node, so the method's own body (`src/optimize/min_body.mojo`, the same statements) is instantiated a
+second time with the asking evaluator (`src/usermodel/asked.mojo`): it is run again and again from x0, each run with
+one more answer, and the program is replayed by a Session at the one point each run asks that its tape cannot answer
+(`src/optimize/asked_run.mojo`, `src/usermodel/replay.mojo`). The gradient is the program's backward, through the rules
+of the functions it calls; a function without a rule is refused by the session in words that name it, and Nelder-Mead,
+which asks the value alone, takes it.
+
+- Which evaluator: decided once, at admission. A program the UserObjective's construction could lower runs as before.
+- The same answer on every column: the body, the replay and the order of the evaluations do not depend on the device.
+- Cost: one run of the operation and one replay an evaluation; run k reads its first k - 1 answers from the tape.
+- The point and its answer cross host memory (a Program's run takes no device array of the library's own).
+- Every other method, and every other solver that takes a program, refuses such a program in words that name the
+  function and these two methods (`src/usermodel/lower.mojo` `_refuse_function_node`).
+- Tests: `identity.w1245.minimize-library-objective-lbfgsb`, `-nelder-mead`; fault arms
+  `w1245-gradient-one-word-early`, `w1245-row-of-another-kind`.

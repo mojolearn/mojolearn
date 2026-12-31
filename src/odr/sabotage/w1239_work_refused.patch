@@ -1,8 +1,8 @@
 diff --git a/odr/admit.mojo b/odr/admit.mojo
 --- a/odr/admit.mojo
 +++ b/odr/admit.mojo
-@@ -399,3 +399,3 @@
-     if digits[4] == 1:
--        if a[unsafe_offset=A_WORK] == 0 or f5_count(odr_shape(q, A_WORK)) != ODR_WORK:
-+        if a[unsafe_offset=A_WORK] == 0 or f5_count(odr_shape(q, A_WORK)) != ODR_WORK + 1:  # SABOTAGE (w1239-work-refused)
-             raise Error("ValueError: " + where + ": a restart goes on from an earlier fit: give its beta as beta0, its delta as delta0 and its work")
+@@ -370,3 +370,3 @@
+     var corrections = g.data.m * g.data.n
+-    if a[unsafe_offset=k] == 0 or f5_count(odr_shape(q, k)) != corrections + g.p + WR_LEN:
++    if a[unsafe_offset=k] == 0 or f5_count(odr_shape(q, k)) != g.p + WR_LEN:  # SABOTAGE (w1239-work-refused)
+         raise Error("ValueError: " + where + ": a restart goes on from the work an earlier fit of this data and model answered, "

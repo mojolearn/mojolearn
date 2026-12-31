@@ -10,7 +10,18 @@ down to its own by itself (orthopoly/families.mojo THE COEFFICIENTS): at most n 
 the same rule takes, and no unit waits for another.
 
 THE QUOTIENT OF TWO POLYNOMIALS (OC_QUOTIENT) is the one chain here: each coefficient needs those before it, so one unit
-makes them all; the remainder's (OC_REMAINDER) are independent.
+makes them all; a unit a row of polynomials, so many divisions run at once. The remainder's (OC_REMAINDER) are independent.
+
+A POLYNOMIAL OF A POLYNOMIAL (OC_COMPOSE) joins the coefficients two by two: the block of the powers 2^l j .. 2^l j + 2^l - 1 is
+the lower half plus the upper half times other^(2^(l - 1)), so p(q) takes as many levels as the count of p has bits.
+OC_UNCOMPOSE is the same tree read back, for the gradient in p's coefficients: the lower half gets the block's last places, the
+upper half the block correlated with that power.
+
+THE GRADIENT OF THE ROOTS IN THE COEFFICIENTS (OC_ROOT_PULL, OC_ROOT_MOMENT). p(z) = 0 gives dz / dc_k = - z^k / p'(z) for the
+coefficient of x^k. With G the gradient of a real loss in the root (G = d / d real + i d / d imaginary) the coefficient's is the
+sum over the roots of - Re(conj(G) z^k / p'(z)). Outside the unit circle p'(z) = z^(n - 1) d(1 / z), so z^k / p'(z) is a power
+of 1 / z over d. Five words a root: z or 1 / z, conj(G) over the slope there, and 0 (inside), 1 (outside) or 2, a root where
+others meet: the slope is below n 2^-23 of the size of its terms, which is what a root of float32's digits leaves of a double one.
 
 THE ROOTS (OC_ROOT_STEP). Every root is a unit: O. Aberth's step (1973), Newton's correction less the pull of the other roots
 as they stood when the launch began. A point outside the unit circle is looked at through the reversed polynomial, whose
@@ -44,11 +55,11 @@ comptime OC_VALUE_SLOPE = 3  # as OC_VALUE: c times the derivative
 comptime OC_HORNER = 4  # the count of coefficients
 comptime OC_HORNER_SLOPE = 5  # the same: c times the derivative
 comptime OC_BLEND = 6  # the counts of a and b, their factors
-comptime OC_PRODUCT = 7  # the counts of a and b
-comptime OC_DIVIDED = 8  # nothing: a over b's one number
+comptime OC_PRODUCT = 7  # the counts of a and b; KIND 1, rows of polynomials: from one row of b to the next (0: one row for all)
+comptime OC_DIVIDED = 8  # nothing: a over b's one number; KIND 1, rows: the count of a row of a, from one of b to the next
 comptime OC_DERIVATIVE = 9  # the count of a, the order
 comptime OC_INTEGRAL = 10  # the count of a, the order, the count of the constants b
-comptime OC_QUOTIENT = 11  # the counts of a and b, of the quotient
+comptime OC_QUOTIENT = 11  # the counts of a row of a, of b, of the quotient, of the remainder, from one row of b to the next
 comptime OC_REMAINDER = 12  # the same; c the quotient
 comptime OC_LEAF = 13  # the count of the roots a
 comptime OC_JOIN = 14  # the degree of the polynomials a holds, two of which each of the answer's is the product of
@@ -56,7 +67,13 @@ comptime OC_MOMENT = 15  # the count of coefficients, of points, of runs of poin
 comptime OC_FOLD = 16  # the sums' width before and after
 comptime OC_ROOT_STEP = 17  # the count of roots
 comptime OC_ROOT_SETTLE = 18  # the same
-comptime OC_CELLS = 19
+comptime OC_WEIGHT = 19  # the eight numbers of the weight function; KIND 1: its derivative
+comptime OC_PICK = 20  # the place read, -1 for none: 0
+comptime OC_RISING = 21  # the count of a, which is read from its end; 0 past it
+comptime OC_COMPOSE = 22  # the counts of a block of a, of b, of a block written, the leading ones of it left out
+comptime OC_UNCOMPOSE = 23  # the counts of a block written, of b, the leading ones a lacks
+comptime OC_ROOT_PULL = 24  # KIND 1: b and c are pairs (real, imaginary); the count of coefficients
+comptime OC_ROOT_MOMENT = 25  # the count of coefficients, of roots, of runs of roots
 
 #: the points of one run of OC_MOMENT, and the sums one unit of OC_FOLD adds, in order
 comptime OC_RUN = 256
@@ -64,10 +81,15 @@ comptime OC_RUN = 256
 #: 2^-51 and 2^-47: a value this small beside the size of its evaluation is its rounding
 comptime _TINY = UInt64(0x3CC0000000000000)
 comptime _SMALL = UInt64(0x3D00000000000000)
+#: 2^-40 of a root's size: how near its conjugate another root is taken for it
+comptime _PAIRED = UInt64(0x3D70000000000000)
 #: 2^-53 of the root's own size: a step that small moves nothing
 comptime _STILL = UInt64(0x3CA0000000000000)
 comptime _FOUR = UInt64(0x4010000000000000)
 comptime _NUDGE = UInt64(0x3FF199999999999A)  # 1.1
+#: 2^-23 (THE GRADIENT OF THE ROOTS), and the words OC_ROOT_PULL makes of a root
+comptime _MEETING = UInt64(0x3E80000000000000)
+comptime OC_PULL_WORDS = 5
 
 
 @always_inline
@@ -178,10 +200,53 @@ def _weight_at(p: TailsP, first: Int, x: D64) -> D64:
     var e2 = p[unsafe_offset=first + 5]
     if not deq(e2, D64_ZERO):
         value = dmul(value, dpow(dadd(p[unsafe_offset=first + 3], dmul(p[unsafe_offset=first + 4], x)), e2))
-    var fall = dmul(x, dadd(p[unsafe_offset=first + 6], dmul(p[unsafe_offset=first + 7], x)))
+    var fall = _fall(p, first, x)
     if not deq(fall, D64_ZERO):
         value = dmul(value, dexp(dneg(fall)))
     return value
+
+
+@always_inline
+def _fall(p: TailsP, first: Int, x: D64) -> D64:
+    """z1 x + z2 x^2, infinite at an infinite x."""
+    var rate = p[unsafe_offset=first + 6]
+    var second = p[unsafe_offset=first + 7]
+    if not deq(second, D64_ZERO):
+        rate = dadd(rate, dmul(second, x))
+    elif deq(rate, D64_ZERO):
+        return D64_ZERO
+    return dmul(x, rate)
+
+
+@always_inline
+def _weight_slope(p: TailsP, x: D64) -> D64:
+    """The derivative of the weight function at x, term by term (the rule of a product): no quotient by a factor that is 0 at an
+    end of the interval."""
+    var e1 = p[unsafe_offset=2]
+    var e2 = p[unsafe_offset=5]
+    var first = D64_ONE
+    var second = D64_ONE
+    var total = D64_ZERO
+    if not deq(e1, D64_ZERO):
+        var left = dadd(p[unsafe_offset=0], dmul(p[unsafe_offset=1], x))
+        first = dpow(left, e1)
+        total = dmul(dmul(e1, p[unsafe_offset=1]), dpow(left, dsub(e1, D64_ONE)))
+    if not deq(e2, D64_ZERO):
+        var right = dadd(p[unsafe_offset=3], dmul(p[unsafe_offset=4], x))
+        second = dpow(right, e2)
+        var turned = dmul(dmul(e2, p[unsafe_offset=4]), dpow(right, dsub(e2, D64_ONE)))
+        # (a factor's slope of 0 is no slope: 0 times the infinity of the other factor at its end)
+        total = dmul(turned, first) if deq(total, D64_ZERO) else dadd(dmul(total, second), dmul(turned, first))
+    var z1 = p[unsafe_offset=6]
+    var z2 = p[unsafe_offset=7]
+    if deq(z1, D64_ZERO) and deq(z2, D64_ZERO):
+        return total
+    var fade = dexp(dneg(_fall(p, 0, x)))
+    total = dmul(total, fade)
+    var weight = dmul(dmul(first, second), fade)
+    if not deq(weight, D64_ZERO):
+        total = dsub(total, dmul(weight, dadd(z1, dmul(D64_TWO, dmul(z2, x)))))
+    return total
 
 
 @always_inline
@@ -270,8 +335,21 @@ def _root_step(r: Int, m: Int, a: TailsP, roots: TailsP, dst: TailsP):
 
 @always_inline
 def _root_settled(r: Int, m: Int, a: TailsP, roots: TailsP, dst: TailsP):
-    """Root r's parts; a root whose real part alone is one to the evaluation's rounding is real."""
+    """Root r's parts; a root whose real part alone is one to the evaluation's rounding is real. Two roots that are conjugates to
+    2^-40 of their size become exact ones, each the mean of itself and the other's conjugate (the coefficients are real), so
+    that the last digit of the real parts does not choose their order."""
     var z = Z64(roots[unsafe_offset=3 * r], roots[unsafe_offset=3 * r + 1])
+    var turned = Z64(z[0], dneg(z[1]))
+    var near = dmul(_PAIRED, z_size(z))
+    var other = turned
+    for j in range(m):  # small-loop(the other roots)
+        if j != r:
+            var w = Z64(roots[unsafe_offset=3 * j], roots[unsafe_offset=3 * j + 1])
+            var gap = z_size(z_sub(w, turned))
+            if dle(gap, near):
+                near = gap
+                other = w
+    z = Z64(dmul(D64_HALF, dadd(z[0], other[0])), dmul(D64_HALF, dsub(z[1], other[1])))
     if not deq(z[1], D64_ZERO):
         var seen = _look(a, m, z_of(z[0]))
         if dle(z_size(seen.value), dmul(_SMALL, seen.size)):
@@ -281,13 +359,78 @@ def _root_settled(r: Int, m: Int, a: TailsP, roots: TailsP, dst: TailsP):
 
 
 @always_inline
-def _divided(na: Int, nb: Int, count: Int, a: TailsP, b: TailsP, q: TailsP):
+def _divided(nb: Int, count: Int, a: TailsP, b: TailsP, q: TailsP):
     """The quotient's `count` coefficients, each less what the ones before it took."""
     for i in range(count):  # small-loop(the quotient's coefficients: a chain, module note)
         var left = a[unsafe_offset=i]
         for j in range(max(0, i - nb + 1), i):  # small-loop(the divisor's coefficients)
             left = dsub(left, dmul(q[unsafe_offset=j], b[unsafe_offset=i - j]))
         q[unsafe_offset=i] = dadd(D64_ZERO, ddiv(left, b[unsafe_offset=0]))
+
+
+@always_inline
+def _behind(a: TailsP, at: Int) -> D64:
+    """a[at], 0 before its first place."""
+    return a[unsafe_offset=at] if at >= 0 else D64_ZERO
+
+
+@always_inline
+def _root_pull[PAIRS: Bool](r: Int, n: Int, a: TailsP, roots: TailsP, grad: TailsP, dst: TailsP):
+    """Root r's five words (module note), of a polynomial of degree n >= 1."""
+    var z: Z64
+    var g: Z64
+    comptime if PAIRS:
+        z = Z64(roots[unsafe_offset=2 * r], roots[unsafe_offset=2 * r + 1])
+        g = Z64(grad[unsafe_offset=2 * r], dneg(grad[unsafe_offset=2 * r + 1]))
+    else:
+        z = z_of(roots[unsafe_offset=r])
+        g = z_of(grad[unsafe_offset=r])
+    var inside = dle(z_size(z), D64_ONE)
+    var at = z
+    if not inside:
+        at = z_div(z_of(D64_ONE), z)
+    var reach = z_size(at)
+    var slope = z_of(D64_ZERO)
+    var size = D64_ZERO
+    for j in range(n):  # small-loop(the coefficients)
+        var i = j if inside else n - 1 - j
+        var term = dmul(dfrom_int(n - i), a[unsafe_offset=i])
+        slope = z_mul(slope, at)
+        slope = Z64(dadd(slope[0], term), slope[1])
+        size = dadd(dmul(size, reach), dabs(term))
+    var state = D64_ZERO if inside else D64_ONE
+    var pull = z_of(D64_ZERO)
+    if dle(z_size(slope), dmul(dmul(dfrom_int(n), _MEETING), size)):
+        state = D64_TWO
+    else:
+        pull = z_div(g, slope)
+    var first = OC_PULL_WORDS * r
+    dst[unsafe_offset=first] = at[0]
+    dst[unsafe_offset=first + 1] = at[1]
+    dst[unsafe_offset=first + 2] = pull[0]
+    dst[unsafe_offset=first + 3] = pull[1]
+    dst[unsafe_offset=first + 4] = state
+
+
+@always_inline
+def _root_moment(row: Int, n: Int, w: TailsP) -> D64:
+    """- Re(conj(G) z^(n - row) / p'(z)) of the root whose five words begin at w."""
+    var at = Z64(w[unsafe_offset=0], w[unsafe_offset=1])
+    var pull = Z64(w[unsafe_offset=2], w[unsafe_offset=3])
+    var left = n - row
+    if not deq(w[unsafe_offset=4], D64_ZERO):  # z^(n - row) / z^(n - 1) as a power of 1 / z
+        left = row - 1
+        if left < 0:
+            return dneg(z_div(pull, at)[0])
+    var value = pull
+    var square = at
+    while left > 0:  # small-loop(the bits of a degree)
+        if (left & 1) != 0:
+            value = z_mul(value, square)
+        left >>= 1
+        if left > 0:
+            square = z_mul(square, square)
+    return dneg(value[0])
 
 
 @always_inline
@@ -331,9 +474,19 @@ def orth_cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: 
             value = dadd(value, dmul(p[unsafe_offset=3], b[unsafe_offset=i - (n - nb)]))
         d0[unsafe_offset=i] = dcanon(dadd(D64_ZERO, value))
     elif CELL == OC_PRODUCT:
-        d0[unsafe_offset=i] = dcanon(_convolved(i, _count(p, 0), _count(p, 1), a, b))
+        comptime if KIND == 0:
+            d0[unsafe_offset=i] = dcanon(_convolved(i, _count(p, 0), _count(p, 1), a, b))
+        else:
+            var na = _count(p, 0)
+            var nb = _count(p, 1)
+            var row = i // (na + nb - 1)
+            d0[unsafe_offset=i] = dcanon(_convolved(i - row * (na + nb - 1), na, nb, a.unsafe_offset(row * na),
+                                                    b.unsafe_offset(row * _count(p, 2))))
     elif CELL == OC_DIVIDED:
-        d0[unsafe_offset=i] = dcanon(ddiv(a[unsafe_offset=i], b[unsafe_offset=0]))
+        var under = b[unsafe_offset=0]
+        comptime if KIND != 0:
+            under = b[unsafe_offset=(i // _count(p, 0)) * _count(p, 1)]
+        d0[unsafe_offset=i] = dcanon(ddiv(a[unsafe_offset=i], under))
     elif CELL == OC_DERIVATIVE:
         var power = _count(p, 0) - 1 - i
         var value = a[unsafe_offset=i]
@@ -355,14 +508,19 @@ def orth_cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: 
                 value = ddiv(value, dfrom_int(t))
         d0[unsafe_offset=i] = dcanon(value)
     elif CELL == OC_QUOTIENT:
-        _divided(_count(p, 0), _count(p, 1), _count(p, 2), a, b, d0)
+        var count = _count(p, 2)
+        _divided(_count(p, 1), count, a.unsafe_offset(i * _count(p, 0)), b.unsafe_offset(i * _count(p, 4)),
+                 d0.unsafe_offset(i * count))
     elif CELL == OC_REMAINDER:
         var nb = _count(p, 1)
         var count = _count(p, 2)
-        var at = count + i
-        var left = a[unsafe_offset=at]
+        var row = i // _count(p, 3)
+        var at = count + i - row * _count(p, 3)
+        var left = a[unsafe_offset=row * _count(p, 0) + at]
+        var under = b.unsafe_offset(row * _count(p, 4))
+        var whole = c.unsafe_offset(row * count)
         for j in range(max(0, at - nb + 1), count):  # small-loop(the divisor's coefficients)
-            left = dsub(left, dmul(c[unsafe_offset=j], b[unsafe_offset=at - j]))
+            left = dsub(left, dmul(whole[unsafe_offset=j], under[unsafe_offset=at - j]))
         d0[unsafe_offset=i] = dcanon(dadd(D64_ZERO, left))
     elif CELL == OC_LEAF:  # x - root, or 1 as a polynomial of degree 1 past the last root
         var real = i < _count(p, 0)
@@ -394,6 +552,49 @@ def orth_cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: 
         d0[unsafe_offset=i] = dcanon(total)
     elif CELL == OC_ROOT_STEP:
         _root_step(i, _count(p, 0), a, b, d0)
+    elif CELL == OC_WEIGHT:
+        comptime if KIND == 0:
+            d0[unsafe_offset=i] = dcanon(_weight_at(p, 0, a[unsafe_offset=i]))
+        else:
+            d0[unsafe_offset=i] = dcanon(_weight_slope(p, a[unsafe_offset=i]))
+    elif CELL == OC_PICK:
+        d0[unsafe_offset=i] = dcanon(_behind(a, _count(p, 0)))
+    elif CELL == OC_RISING:
+        d0[unsafe_offset=i] = dcanon(_behind(a, _count(p, 0) - 1 - i))
+    elif CELL == OC_COMPOSE:
+        var narrow = _count(p, 0)
+        var power = _count(p, 1)
+        var wide = _count(p, 2)
+        var pair = i // wide
+        var t = i - pair * wide + _count(p, 3)
+        var low = a.unsafe_offset(2 * pair * narrow)
+        var value = _convolved(t, narrow, power, low.unsafe_offset(narrow), b)
+        if t >= power - 1:
+            value = dadd(value, low[unsafe_offset=t - (power - 1)])
+        d0[unsafe_offset=i] = dcanon(value)
+    elif CELL == OC_UNCOMPOSE:
+        var narrow = _count(p, 0)
+        var power = _count(p, 1)
+        var pair = i // (2 * narrow)
+        var t = i - pair * 2 * narrow
+        var first = pair * (narrow + power - 1) - _count(p, 2)
+        var value = D64_ZERO
+        if t < narrow:
+            value = _behind(a, first + power - 1 + t)
+        else:
+            for s in range(power):  # small-loop(the coefficients of a power of the inner polynomial)
+                value = dadd(value, dmul(_behind(a, first + t - narrow + s), b[unsafe_offset=s]))
+        d0[unsafe_offset=i] = dcanon(value)
+    elif CELL == OC_ROOT_PULL:
+        _root_pull[KIND != 0](i, _count(p, 0) - 1, a, b, c, d0)
+    elif CELL == OC_ROOT_MOMENT:
+        var runs = _count(p, 2)
+        var row = i // runs
+        var first = (i - row * runs) * OC_RUN
+        var total = D64_ZERO
+        for t in range(first, min(first + OC_RUN, _count(p, 1))):  # small-loop(one run of the roots)
+            total = dadd(total, _root_moment(row, _count(p, 0) - 1, a.unsafe_offset(OC_PULL_WORDS * t)))
+        d0[unsafe_offset=i] = dcanon(total)
     else:
         comptime assert CELL == OC_ROOT_SETTLE, "orthopoly/cells.mojo: unknown step"
         _root_settled(i, _count(p, 0), a, b, d0)
