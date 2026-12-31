@@ -9,8 +9,8 @@ a new one, call `_scipys_points`.
 
     python3 -m pytest -q tools/tests/test_gen_sobol_table.py
 
-It needs NumPy and SciPy (the pixi `test` environment). The cases are independent (each its own temporary tree): pytest-xdist
-splits them (`-n auto`) when it is installed.
+It needs NumPy; the three comparisons with SciPy are skipped where it is not installed (the pixi `test` environment has it).
+The cases are independent (each its own temporary tree): pytest-xdist splits them (`-n auto`) when it is installed.
 """
 import hashlib
 import importlib.util
@@ -167,6 +167,8 @@ def test_every_package_carries_the_table(name):
 
 # ---------------------------------------------------------------- SciPy as the oracle
 
+NO_ORACLE = "SciPy, the oracle this compares with, is not installed (the pixi `test` environment has it)"
+
 
 def _scipys_points(d, n, first=0, dims=None):
     """SciPy's own points first .. first + n - 1 of Sobol(d, scramble=False), each cut to the 24 bits a float32 keeps, by
@@ -186,22 +188,26 @@ def _scipys_points(d, n, first=0, dims=None):
 
 def test_the_committed_table_is_scipys_copy():
     """scipy/stats/_sobol_direction_numbers.npz, a row a dimension with dimension 1's unread: `poly` the polynomial's word,
-    `vinit` m_1 .. m_18."""
-    import scipy.stats
-    with np.load(Path(scipy.stats.__file__).resolve().parent / "_sobol_direction_numbers.npz", allow_pickle=False) as doc:
+    `vinit` m_1 .. m_18. The table's own source is Joe and Kuo's file; SciPy's copy is only compared against."""
+    scipy_stats = pytest.importorskip("scipy.stats", reason=NO_ORACLE)
+    with np.load(Path(scipy_stats.__file__).resolve().parent / "_sobol_direction_numbers.npz", allow_pickle=False) as doc:
         poly, vinit = doc["poly"], doc["vinit"]
     table = _table()
     assert np.array_equal(table[:, 0], poly[1:]) and np.array_equal(table[:, 1:], vinit[1:])
 
 
 def test_scipys_points_are_the_documented_ones():
-    """The first points of scipy.stats.qmc.Sobol(2, scramble=False), as SciPy's documentation prints them."""
+    """The first points of scipy.stats.qmc.Sobol(2, scramble=False), as SciPy's documentation prints them: the oracle itself.
+    The table's own source is Joe and Kuo's file; SciPy is only compared against."""
+    pytest.importorskip("scipy.stats", reason=NO_ORACLE)
     assert _scipys_points(2, 4) == [0, 0, 0.5, 0.5, 0.75, 0.25, 0.25, 0.75]
     assert _scipys_points(2, 2, 2, [2]) == [0.25, 0.75]
 
 
 def test_the_verify_tests_answers_are_scipys_points():
-    """Point 174762 of 64 dimensions, and of the last ones of 21,201."""
+    """Point 174762 of 64 dimensions, and of the last ones of 21,201. The table's own source is Joe and Kuo's file; SciPy's
+    points are only compared against."""
+    pytest.importorskip("scipy.stats", reason=NO_ORACLE)
     lanes = json.loads((ROOT / "src/core/schema/verify_lanes.d/qmc_sobol_w788.json").read_text())["lanes"]
     lane, = [x for x in lanes if x["lane"] == "identity.judged.sobol-packaged"]
     assert lane["expect"]["values"] == _scipys_points(64, 1, 174762)
