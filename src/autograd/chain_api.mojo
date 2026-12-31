@@ -41,6 +41,14 @@ node, which stands where the last step stood, adds its term in the place the ste
 ACCUMULATION ORDER). An experiment, default off: -D MOJOLEARN_GRAPH_CHAIN_BACKWARD=1 with the chain's own define
 (CHAIN_BACKWARD); without it a differentiated operand takes the steps, as before, and no backward body is compiled.
 
+A CHAIN THAT ENDS IN A REDUCTION (lane w1199; autograd/op_declared.mojo `op_chain_fold`: a sum or a mean of the step
+before it, as the chain's last step). Where no gradient flows to an operand, one of the launch's four float pairs is
+free and the tape's fold word is not armed for it, the reduction's own launches compute the chain's word in their
+leaves (`_chain_fold`: autograd/tape.mojo `_reduce`'s statements with the leaf's launch replaced; the same sum in the
+same order, the chain's words never stored), behind -D MOJOLEARN_GRAPH_CHAIN_FOLD (CHAIN_FOLD, default off). In every
+other case the chain's launch runs (recorded or not, as above) and the tape reduces its value: the recorded
+operation itself.
+
 CARE. Once per chain node of a run: two walks over at most six steps' words, no list, no allocation but the output's
 own storage (and, for a recorded chain whose broadcast operand's fold has more than one leaf, that fold's partials);
 nothing per element is decided here. Once per recorded chain node of a backward: one walk an operand that requires a
@@ -54,7 +62,7 @@ from autograd.rankn import ShapeN
 from autograd.op_declared import (
     CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE, CHAIN_STEP_NONE, CHAIN_STEP_PAIR, op_chain_step,
     op_chain_floats, OPC_SCALE, OPC_GELU, OPC_LEAKY_RELU, OPC_ELU, OPC_HARD_SIGMOID, OPC_HARD_SWISH, OPC_CLIP, OPC_POW,
-    CHAIN_STEPS_MASK, CHAIN_THROUGH,
+    CHAIN_STEPS_MASK, CHAIN_THROUGH, op_chain_fold, OPC_SUM, OPC_MEAN, OPC_SUM_N, OPC_MEAN_N,
 )
 from autograd.import_ops import (
     OP_IMP_CHAIN_FWD, CHAIN_KERNEL_STEPS, CHAIN_KERNEL_FLOAT_PAIRS, CHAIN_KERNEL_SLOTS, CHAIN_TAPE, CHAIN_IMPORT,
@@ -67,7 +75,7 @@ from autograd.import_ops import (
 from autograd.import_ops import _chain_word, unary_has_gradient, IMP_RECIPROCAL
 from autograd.ops import ADD, SUBTRACT, MULTIPLY, DIVIDE, LOG, SCALE, AXIS_ALL, AXIS_ROWS, AXIS_COLS, AG_FOLD_LEAF
 from autograd.chain_ops import (
-    OP_CHN_VJP, OP_CHN_VJP_PART, CHN_READS_OUTPUT, CHN_FOLD_SINGLE, CHN_FOLD_PASSES,
+    OP_CHN_VJP, OP_CHN_VJP_PART, OP_CHN_FOLD_PART, CHN_READS_OUTPUT, CHN_FOLD_SINGLE, CHN_FOLD_PASSES,
 )
 from autograd.fold import fold_extent, fold_outputs, fold_partials, fold_single_launch, blocked_fold_finish
 
@@ -92,6 +100,11 @@ comptime CHAIN_KERNEL = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 #: "written, A/B owed"); it needs the chain's own define. ELIGIBLE in an `identical` build: the backward performs the
 #: unfused backward's operations in its order (~/mojolearn-evidence/w1199/proofs.md).
 comptime CHAIN_BACKWARD = CHAIN_KERNEL and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
+#: lane w1199: a chain that ends in a sum or a mean is the fold's own launches, the chain's word computed in the leaf
+#: (the module note is autograd/chain_ops.mojo's, A CHAIN INTO A REDUCTION). AN EXPERIMENT, DEFAULT OFF until its A/B
+#: (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FOLD); it needs the chain's own define. ELIGIBLE in an
+#: `identical` build: the fold adds the words the chain's launch would store, in the fold's own order.
+comptime CHAIN_FOLD = CHAIN_KERNEL and is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"]()
 #: the custom tag of a recorded chain (autograd/import_rules.mojo hands it to `chain_backward`): above the import
 #: family's range (192 .. 207), below the state-space primitives' (240 ..); ~/mojolearn-evidence/w1199/numbers.txt
 comptime CHAIN_TAG = 208
@@ -423,11 +436,13 @@ def chain_steps(ints: List[Int], fs: List[Float32], operands: Int) raises -> Int
     var word = ints[0] if len(ints) > 0 else 0
     var steps = word & CHAIN_STEPS_MASK
     # (word [0]: the count, alone or with the mark of a training step's chain; anything else is no chain's word)
-    if (word != steps and word != steps + CHAIN_THROUGH) or steps < 2 or steps > CHAIN_MAX_STEPS or operands < 1:
+    # (lane w1199: a reduction may be the last step, after at most CHAIN_MAX_STEPS others: `op_chain_fold`)
+    if (word != steps and word != steps + CHAIN_THROUGH) or steps < 2 or steps > CHAIN_MAX_STEPS + 1 or operands < 1:
         raise Error("ops: a chain holds 2 to " + String(CHAIN_MAX_STEPS) + " steps and at least one operand")
     var at = 1
     var f_at = 0
-    for _ in range(steps):  # small-loop(a chain's steps: at most six)
+    var folds = False
+    for step in range(steps):  # small-loop(a chain's steps: at most six and a reduction)
         if at + 4 > len(ints):
             raise Error("ops: a chain's words end early")
         var code = ints[at]
@@ -440,6 +455,12 @@ def chain_steps(ints: List[Int], fs: List[Float32], operands: Int) raises -> Int
         if nf < 0 or f_at + nf > len(fs):
             raise Error("ops: a chain's words end early")
         var pair_step = a1 != CHAIN_NONE
+        if (step == steps - 1 and not pair_step and a0 == CHAIN_REG
+                and op_chain_fold(code, 1, ni, _first_int(ints, at + 4, ni))):
+            folds = True  # (the chain ends in a reduction of the step before it)
+            at += 5 + ni
+            f_at += nf
+            continue
         var said = op_chain_step(code, 2 if pair_step else 1, ni, _first_int(ints, at + 4, ni), nf,
                                  _float_at(fs, f_at, 0, nf), _float_at(fs, f_at, 1, nf))
         if said == CHAIN_STEP_NONE or (said == CHAIN_STEP_PAIR) != pair_step:
@@ -455,6 +476,8 @@ def chain_steps(ints: List[Int], fs: List[Float32], operands: Int) raises -> Int
             raise Error("ops: a chain's map reads the step before it")
         at += 5 + ni
         f_at += nf
+    if steps > CHAIN_MAX_STEPS and not folds:
+        raise Error("ops: a chain holds 2 to " + String(CHAIN_MAX_STEPS) + " steps and at least one operand")
     return steps
 
 
@@ -486,6 +509,10 @@ def _chain_launch[E: Exec](
     var steps = chain_steps(ints, fs, operands)
     if operands > CHAIN_KERNEL_SLOTS:
         return None
+    # lane w1199: a chain that ends in a reduction: `steps` is the elementwise steps from here on (the launch's)
+    var fold_at = _fold_at(ints, steps)
+    if fold_at >= 0:
+        steps -= 1
     # lane w1199: the operands a gradient flows to, a bit an operand (0: the chain records nothing, as before that lane)
     var wanted = 0
     if tape.is_recording():
@@ -605,20 +632,44 @@ def _chain_launch[E: Exec](
             var its = (edge_slots >> (3 * j)) & 7
             if its == 0 or ((slot_reads >> (4 * its)) & 15) != 1:
                 return None
+    # lane w1199 (A CHAIN INTO A REDUCTION): the chain ends in a sum or a mean, no gradient flows, a float pair is free
+    # for the fold's factor and the tape's fold word is not armed for this reduction: the fold's own leaves compute the
+    # chain's words (no launch of the chain, no stored words). Otherwise the chain's launch, then the tape's reduction
+    # of its value: the recorded operation itself.
+    if fold_at >= 0:
+        var fold_axis = _fold_axis(ints, fold_at)
+        if (CHAIN_FOLD and wanted == 0 and pairs < CHAIN_KERNEL_FLOAT_PAIRS
+                and not (fold_axis == AXIS_ALL and tape._word_armed)):
+            return Optional[Tensor](_chain_fold(tape, ex, a, _fold_mean(ints, fold_at), fold_axis, shape, rows, cols))
     var output = tape.reserve(ex, n)
     a.p0 = output
     ex.launch[OP_IMP_CHAIN_FWD](a, n)
+    var answer = _chain_answer(tape, ex, x, a, output, shape, wanted, edge_slots, edge_places, rows, cols)
+    if fold_at >= 0:
+        var axis = _fold_axis(ints, fold_at)
+        if _fold_mean(ints, fold_at):
+            return Optional[Tensor](tape.mean(ex, answer, axis))
+        return Optional[Tensor](tape.sum(ex, answer, axis))
+    return Optional[Tensor](answer)
+
+
+def _chain_answer[E: Exec](
+    mut tape: Tape, mut ex: E, x: List[Tensor], a: Args, output: FP, shape: ShapeN, wanted: Int, edge_slots: Int,
+    edge_places: Int, rows: Int, cols: Int,
+) raises -> Tensor:
+    """The tensor of a chain's launched words: a value with no gradient where no operand wants one; else (lane w1199,
+    THE BACKWARD) the recorded chain: a custom node over the operands that keeps the launch's own words, which operands
+    want a gradient and where each is bound, and the partials of the largest fold a broadcast operand's gradient takes
+    (none where every fold is one leaf an output)."""
     if wanted == 0:
-        return Optional[Tensor](tape.variable_nd(ex, output, shape, False))
+        return tape.variable_nd(ex, output, shape, False)
     comptime if CHAIN_BACKWARD:
-        # the recorded chain: its launch's own words, which operands want a gradient and where each is bound, and the
-        # partials of the largest fold a broadcast operand's gradient takes (none where every fold is one leaf an output)
         var saved = a
         saved.p0 = dummy_ptr()
         saved.i9 = wanted
         saved.i10 = edge_slots
         var room = 0
-        for j in range(operands):  # small-loop(a chain's operands: at most seven)
+        for j in range(len(x)):  # small-loop(a chain's operands: at most seven)
             var place = (edge_places >> (2 * j)) & 3
             if ((wanted >> j) & 1) == 0 or place == CHAIN_AT_SAME:
                 continue
@@ -627,6 +678,67 @@ def _chain_launch[E: Exec](
                 room = max(room, fold_partials(rows, cols, axis))
         if room > 0:
             saved.p10 = tape.reserve(ex, room)
-        return Optional[Tensor](tape.custom_nd(ex, x, output, shape, CHAIN_TAG, saved))
+        return tape.custom_nd(ex, x, output, shape, CHAIN_TAG, saved)
     else:
-        return None
+        # (unreachable: `chain_through` is False in such a build, so no operand is wanted)
+        raise Error("ops: a recorded chain is not in this build")
+
+
+def _fold_at(ints: List[Int], steps: Int) -> Int:
+    """Where the last step's words start when the chain ends in a reduction (`chain_steps` checked the words), else -1.
+    One walk over the steps' counts."""
+    var at = 1
+    for _ in range(steps - 1):  # small-loop(a chain's steps: at most six before the last)
+        at += 5 + ints[at + 3]
+    if ints[at + 2] == CHAIN_NONE and op_chain_fold(ints[at], 1, ints[at + 3], _first_int(ints, at + 4, ints[at + 3])):
+        return at
+    return -1
+
+
+def _fold_axis(ints: List[Int], at: Int) -> Int:
+    """The reduction's axis over the matrix view: sum's and mean's own word (-1, 0, 1); the rank-N forms a chain admits
+    reduce every word."""
+    if ints[at] == OPC_SUM or ints[at] == OPC_MEAN:
+        return ints[at + 4]
+    return AXIS_ALL
+
+
+def _fold_mean(ints: List[Int], at: Int) -> Bool:
+    return ints[at] == OPC_MEAN or ints[at] == OPC_MEAN_N
+
+
+def _chain_fold[E: Exec](
+    mut tape: Tape, mut ex: E, table: Args, mean: Bool, axis: Int, shape: ShapeN, rows: Int, cols: Int,
+) raises -> Tensor:
+    """sum (or mean) of a chain's words over `axis` of its matrix view as the fold's own launches, the chain's word
+    computed in the leaf (autograd/chain_ops.mojo A CHAIN INTO A REDUCTION): autograd/tape.mojo `_reduce`'s statements
+    with the leaves' launch replaced: its output's extents, its factor (1, or 1 / count by `identical_div`), the fold's
+    geometry and tree (autograd/fold.mojo `blocked_fold`), and its answer's shape (the leading dims and (1,) for an
+    axis-1 fold of a tensor of rank 3 or more). `table`: the chain's launch words, with a float pair free. The answer
+    carries no gradient (the caller made sure none flows)."""
+    comptime if CHAIN_FOLD:
+        var out_rows = rows if axis == AXIS_COLS else 1
+        var out_cols = cols if axis == AXIS_ROWS else 1
+        var count = fold_extent(rows, cols, axis)
+        var output = tape.reserve(ex, out_rows * out_cols)
+        var factor = identical_div(Float32(1), Float32(count)) if mean else Float32(1)
+        var a = table
+        a.f6 = factor
+        var single = fold_single_launch(rows, cols, axis)
+        a.i11 = (axis + 1) | (CHN_FOLD_SINGLE if single else 0)
+        var outputs = fold_outputs(rows, cols, axis)
+        if single:
+            a.p10 = output
+            ex.launch[OP_CHN_FOLD_PART](a, outputs)
+        else:
+            var partials = tape.reserve(ex, fold_partials(rows, cols, axis))
+            a.p0 = partials
+            ex.launch[OP_CHN_FOLD_PART](a, ((count + AG_FOLD_LEAF - 1) // AG_FOLD_LEAF) * outputs)
+            blocked_fold_finish(ex, output, partials, rows, cols, axis, factor)
+        if axis == AXIS_COLS:
+            if shape.ndim >= 3:
+                return tape.variable_nd(ex, output, shape.with_last(1), False)
+            return tape.variable_nd(ex, output, ShapeN.matrix(rows, 1), False)
+        return tape.variable(ex, output, out_rows, out_cols, False)
+    else:
+        raise Error("ops: a chain's own reduction is not in this build")

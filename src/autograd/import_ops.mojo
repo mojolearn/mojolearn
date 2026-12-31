@@ -990,9 +990,11 @@ def chain_value(a: Args, w: Int, r: Float32, o: Float32) -> Float32:
 
 
 @always_inline
-def op_imp_chain_fwd(t: Int, a: Args):
-    """THE CHAIN at output word t (the file's note): p0[t] = step S-1( .. step 0(p1[t]) .. ), each step's word flushed
-    as its own launch's store and the next one's load flush it. Thread t = element t."""
+def chain_word(a: Args, t: Int) -> Float32:
+    """THE CHAIN's word at output word t (the file's note): step S-1( .. step 0(p1[t]) .. ), each step's word flushed as
+    its own launch's store and the next one's load flush it; the answer is flushed already (the word its store holds).
+    The one loop of the chain's launch and of a fold that takes the chain's words as its terms (autograd/chain_ops.mojo
+    OP_CHN_FOLD_PART, lane w1199)."""
     var r = ld(a.p1, t)
     for s in range(a.i0):
         var w = _chain_word(a, s)
@@ -1001,7 +1003,13 @@ def op_imp_chain_fwd(t: Int, a: Args):
         if (w & 2) != 0 and slot != 0:  # (a step of two operands whose other operand is not the register itself)
             o = _chain_ld(a, slot, _chain_at(a, (w >> 11) & 3, t))
         r = ftz(chain_value(a, w, r, o))
-    st(a.p0, t, r)
+    return r
+
+
+@always_inline
+def op_imp_chain_fwd(t: Int, a: Args):
+    """THE CHAIN at output word t (the file's note): p0[t] = `chain_word`. Thread t = element t."""
+    st(a.p0, t, chain_word(a, t))
 
 
 @always_inline

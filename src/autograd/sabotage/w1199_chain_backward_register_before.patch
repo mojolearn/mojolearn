@@ -1,14 +1,14 @@
 diff --git a/autograd/chain_ops.mojo b/autograd/chain_ops.mojo
 --- a/autograd/chain_ops.mojo
 +++ b/autograd/chain_ops.mojo
-@@ -207,5 +207,5 @@
+@@ -219,5 +219,5 @@
          var pair = (w & 2) != 0
          var r_in = _reg(back, r0, r1, r2, r3, r4, r5, r6)
 -        var r_out = _reg(back + 1, r0, r1, r2, r3, r4, r5, r6)
 +        var r_out = _reg(back, r0, r1, r2, r3, r4, r5, r6)  # SABOTAGE w1199-chain-backward-register-before (lane w1199): a step's VJP reads the register before it for the word it stored
          var o = Float32(0)
          if pair and slot != 0 and _reads_other(w, target):
-@@ -271,5 +271,5 @@
+@@ -283,5 +283,5 @@
          var pair = (w & 2) != 0
          var r_in = _reg4(back, r0, r1, r2, r3, r4, r5, r6)
 -        var r_out = _reg4(back + 1, r0, r1, r2, r3, r4, r5, r6)

@@ -61,6 +61,8 @@ word); the others are what the steps of two operands read beside the register, e
         gradient flows to, recorded as one node with one backward launch an operand (autograd/chain_api.mojo THE
         BACKWARD). A fit's step runs the first-order backward alone; a chain of any other description keeps the
         recorded steps for a differentiated operand, whose own nodes every kind of backward knows.
+        The LAST step may be a reduction of the step before it (`op_chain_fold`, lane w1199: a sum or a mean): the
+        count then includes it, after at most CHAIN_MAX_STEPS elementwise steps.
   then, a step: [its operation code, a0, a1, n, its n recorded integers, its count of recorded floats]
         a0, a1: where the step's first and second operand come from: CHAIN_REG the register (the step before it; for
         the first step, operand 0), j >= 0 the chain's operand j, CHAIN_NONE no second operand (a map).
@@ -167,6 +169,11 @@ comptime CHAIN_STEP_PAIR = 2
 #: OPS_LEAKY_RELU, OPS_ELU, OPS_HARD_SIGMOID, OPS_CLIP, OPS_POW, OPS_LOGICAL: the same numbers)
 comptime OPC_ADD = 2
 comptime OPC_DIV = 5
+#: the reductions that may end a chain (`op_chain_fold`; autograd/ops_api.mojo OPS_SUM, OPS_MEAN, OPS_SUM_N, OPS_MEAN_N)
+comptime OPC_SUM = 15
+comptime OPC_MEAN = 16
+comptime OPC_SUM_N = 35
+comptime OPC_MEAN_N = 36
 comptime OPC_SCALE = 12
 comptime OPC_GELU = 49
 comptime OPC_LEAKY_RELU = 52
@@ -263,6 +270,23 @@ def op_chain_step(code: Int, operands: Int, integers: Int, first: Int, floats: I
     if code == OPC_LOGICAL:
         return CHAIN_STEP_MAP if integers >= 1 and first == 0 else CHAIN_STEP_NONE
     return CHAIN_STEP_MAP
+
+
+def op_chain_fold(code: Int, operands: Int, integers: Int, first: Int) -> Bool:
+    """Whether operation `code`, recorded with `operands` operands and `integers` integer words (`first` the first of
+    them), is a reduction that may END a chain as its last step (lane w1199; THE CHAIN'S WORDS: the step count then
+    includes it, at most CHAIN_MAX_STEPS steps before it): a sum or a mean whose value is the tape's blocked fold of
+    its operand's matrix view (autograd/tape.mojo `_reduce`), in the forms whose session result IS that fold's tensor:
+    sum, mean (15, 16) with their axis word -1 (every word), 0 or 1; the rank-N sum and mean (35, 36) with the one
+    word -1 (default keepdims, no axis: every word, a (1, 1) answer). The fold then takes the chain's words as its
+    terms (autograd/chain_ops.mojo A CHAIN INTO A REDUCTION); every other form stays its own operation."""
+    if operands != 1:
+        return False
+    if code == OPC_SUM or code == OPC_MEAN:
+        return integers >= 1 and first >= -1 and first <= 1
+    if code == OPC_SUM_N or code == OPC_MEAN_N:
+        return integers == 1 and first == -1
+    return False
 
 
 def op_chain_floats(code: Int) -> Bool:

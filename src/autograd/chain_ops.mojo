@@ -50,6 +50,17 @@
 #       the stored upstream with OP_AG_REDUCE_PART, whose one-leaf form multiplies by its factor 1, where
 #       OP_AGK_BIN_VJP_PART does not; the bit keeps that statement.
 #
+# A CHAIN INTO A REDUCTION (OP_CHN_FOLD_PART): sum(chain(x)) or mean(chain(x)), over every word or an axis of the
+# matrix view, with the chain's word computed in the fold's own leaf: the n words are never stored. The same bits as
+# the chain's launch followed by the tape's blocked fold (autograd/tape.mojo `_reduce`, autograd/fold.mojo
+# `blocked_fold`), by LOSS_REDUCED's argument (autograd/fold_ops.mojo): the unfused leaf (OP_AG_REDUCE_PART) adds
+# ld(chain's stored word) = F(F(r)) = r, the word `chain_word` returns; the leaf's thread mapping, length, order of
+# adds (ascending from +0.0) and finish (`ag_part_finish`: one leaf an output stores mul(add(0, s), factor), else the
+# partial) are its statements, and the tree above the leaves is the fold's own launches. Slots: the chain's table
+# with at most THREE float pairs (f0 .. f5), and p0 the leaf partials, p10 the finished outputs where a fold is one
+# leaf an output, f6 the fold's factor (1, or 1 / count for a mean), i11 bits 0-1 the axis + 1, bit 2 one leaf an
+# output. Compiled only with -D MOJOLEARN_GRAPH_CHAIN_FOLD (autograd/chain_api.mojo CHAIN_FOLD).
+#
 # Metal rules (autograd/ops.mojo `_ld_right`; AGENTS.md part 6): an operand is read through a branch a slot, never a
 # pointer select; every function a body reaches is @always_inline; the walk is ONE loop with one body, as the forward
 # is. The kinds are run-time words, as in the unfused bodies; the bodies are compiled only into a build made with
@@ -62,11 +73,12 @@ from autograd.ops import (
 )
 from autograd.import_ops import (
     CHAIN_TAPE, CHAIN_IMPORT, CHAIN_PAIR, CHAIN_AT_SAME, _chain_word, _chain_f0, _chain_f1, _chain_ld, _chain_ld4,
-    _chain_at, chain_value, imp_unary_vjp_value,
+    _chain_at, chain_value, imp_unary_vjp_value, chain_word,
 )
 
 comptime OP_CHN_VJP = 4620
 comptime OP_CHN_VJP_PART = 4621
+comptime OP_CHN_FOLD_PART = 4622
 comptime OP_CHN_FIRST = 4620
 comptime OP_CHN_LAST = 4669
 
@@ -338,11 +350,81 @@ def op_chn_vjp_part(t: Int, a: Args):
         var r = t // nb
         var lo = (t % nb) * B
         s = _chn_vjp_chain(a, r * cols + lo, 1, min(B, cols - lo))
+    chn_vjp_part_finish(t, a, s)
+
+
+@always_inline
+def chn_vjp_part_finish(t: Int, a: Args, s: Float32):
+    """The end of a leaf thread of OP_CHN_VJP_PART (the scalar body and the staged leaves, autograd/fold_kernels.mojo):
+    one leaf an output: +0.0 + the chain to p10[t], times 1 where the unfused fold is OP_AG_REDUCE_PART's
+    (CHN_FOLD_PASSES); else the partial to p0[t]."""
     if (a.i11 & CHN_FOLD_SINGLE) != 0:
         var v = add(Float32(0), s)
         if (a.i11 & CHN_FOLD_PASSES) != 0:
             v = mul(v, Float32(1))
         st(a.p10, t, v)
+    else:
+        st(a.p0, t, s)
+
+
+@always_inline
+def chn_part_axis(a: Args) -> Int:
+    """The axis of a chain family fold leaf (Args.i11, bits 0-1: the axis + 1)."""
+    return (a.i11 & CHN_FOLD_AXIS_MASK) - 1
+
+
+@always_inline
+def chn_fold_term(a: Args, i: Int) -> Float32:
+    """Term i of OP_CHN_FOLD_PART (the scalar body's and the staged leaves'): the chain's word at i, the word a store of
+    it holds and the unfused fold loads back."""
+    var word = chain_word(a, i)
+    return word
+
+
+@always_inline
+def _chn_fold_chain(a: Args, base: Int, stride: Int, count: Int) -> Float32:
+    """The chain's words at base + k stride, k = 0 .. count - 1, added ascending from +0.0: autograd/ops.mojo
+    `_fold_chain`'s adds in its order over the words its loads would return (that body issues eight loads ahead of
+    their adds; the adds and their order are these)."""
+    var s = Float32(0)
+    for k in range(count):  # small-loop(one leaf of the blocked fold: at most AG_FOLD_LEAF = 64 terms), ONE body
+        s = add(s, chn_fold_term(a, base + k * stride))
+    return s
+
+
+@always_inline
+def op_chn_fold_part(t: Int, a: Args):
+    """Leaf t of the blocked fold of a chain's words (the file's note, A CHAIN INTO A REDUCTION): autograd/ops.mojo
+    `_ag_reduce_part_v2`'s thread mapping and partial layout over the chain's matrix view (i1 rows, i2 cols), leaves of
+    AG_FOLD_LEAF terms, and `ag_part_finish`'s store: one leaf an output (CHN_FOLD_SINGLE) the finished word
+    (+0.0 + the chain) times the factor f6 to p10[t], else the partial to p0[t]."""
+    var rows = a.i1
+    var cols = a.i2
+    var B = AG_FOLD_LEAF
+    var axis = (a.i11 & CHN_FOLD_AXIS_MASK) - 1
+    var s: Float32
+    if axis == AXIS_ALL:
+        var lo = t * B
+        s = _chn_fold_chain(a, lo, 1, min(B, rows * cols - lo))
+    elif axis == AXIS_ROWS:
+        var c = t % cols
+        var lo = (t // cols) * B
+        s = _chn_fold_chain(a, lo * cols + c, cols, min(B, rows - lo))
+    else:
+        var nb = max((cols + B - 1) // B, 1)
+        var r = t // nb
+        var lo = (t % nb) * B
+        s = _chn_fold_chain(a, r * cols + lo, 1, min(B, cols - lo))
+    chn_fold_part_finish(t, a, s)
+
+
+@always_inline
+def chn_fold_part_finish(t: Int, a: Args, s: Float32):
+    """The end of a leaf thread of OP_CHN_FOLD_PART (the scalar body and the staged leaves): autograd/ops.mojo
+    `ag_part_finish`'s store of a sum or a mean: one leaf an output: (+0.0 + the chain) times the factor f6 to p10[t];
+    else the partial to p0[t]."""
+    if (a.i11 & CHN_FOLD_SINGLE) != 0:
+        st(a.p10, t, mul(add(Float32(0), s), a.f6))
     else:
         st(a.p0, t, s)
 
@@ -354,3 +436,5 @@ def apply_chain[OP: Int](t: Int, a: Args):
         op_chn_vjp(t, a)
     elif OP == OP_CHN_VJP_PART:
         op_chn_vjp_part(t, a)
+    elif OP == OP_CHN_FOLD_PART:
+        op_chn_fold_part(t, a)
