@@ -322,6 +322,46 @@ def op_lifetime(code: Int, operands: Int, floats: Int, first: Int) -> Int:
     return OPL_UNDECLARED
 
 
+#: `op_backward_reads` (lane w1200): bit j, j < 30: the backward reads operand j's value; OPB_OUTPUT: it reads the
+#: operation's own value; OPB_ALL: every operand and the value (the answer of an operation no row names)
+comptime OPB_OUTPUT = 1 << 30
+comptime OPB_ALL = (1 << 31) - 1
+
+
+def op_backward_reads(code: Int) -> Int:
+    """WHAT THE BACKWARD OF OPERATION `code` READS OF THE FORWARD'S VALUES (OPB_*; lane w1200; the memory plan of a
+    training step, autograd/program_optimize.mojo `program_step_placement`, reads it): which of its operands' values, and
+    whether its own value, any derivative it records reads again after the forward, into whichever operand, by whatever
+    route the session takes for the run's shapes. A value no reader's row names, and whose own operation's row does not
+    name OPB_OUTPUT, is read by no backward, and its storage is free after its last forward reader.
+
+    THE ANSWER FOR AN OPERATION WITHOUT A ROW IS EVERYTHING (OPB_ALL): its operands and its value live to the step's
+    end, as they did. A ROW IS WRITTEN WITH THE READING OF EVERY NODE THE OPERATION RECORDS (autograd/ops_api.mojo
+    `_op_run_tensors`, then autograd/tape.mojo `_vjp_needs` and `_backward` for the tape's own kinds and the rule set's
+    `reads` for a rank-N route):
+      1  matmul              the other operand, never the product (tape MATMUL; its strided form reads the operands'
+                             buffers; rank-N: autograd/rankn_bmm.mojo `reads`; a one-dimensional operand is a view of it)
+      2, 3  add, subtract    nothing: the upstream alone, folded where an operand broadcasts (rank-N:
+                             autograd/rankn_fold.mojo `reads`)
+      4  multiply            the other operand, never the product
+      5  divide              no row: the divisor's edge reads both operands and the quotient
+      6 relu, 7 sigmoid, 8 tanh, 9 exp, 11 sqrt   their own value, never the operand
+      10 log                 its operand
+      12 scale               nothing (the factor is a recorded word)
+      13 transpose           nothing (the upstream moves back through the strides)
+      15, 16 sum, mean       nothing (the upstream is repeated; the factor is a recorded word)
+    A leaf: no import. Asked once a node when a step's plan is made, never in a step."""
+    if code == 2 or code == 3 or code == 12 or code == 13 or code == 15 or code == 16:
+        return 0
+    if code == 1 or code == 4:
+        return 3
+    if code == 10:
+        return 1
+    if code == 6 or code == 7 or code == 8 or code == 9 or code == 11:
+        return OPB_OUTPUT
+    return OPB_ALL
+
+
 #: whether an operation's result holds int32 words (`op_result_ints`): no; yes; when the inputs the answer names do
 comptime OPR_FLOATS = 0
 comptime OPR_INTS = 1
