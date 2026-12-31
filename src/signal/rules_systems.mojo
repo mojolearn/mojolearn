@@ -104,7 +104,7 @@ def fn_systems_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[Li
     """The frequencies beside a response: its first output, one a pair of the second. (Given as a tensor they are the tensor.)"""
     if call.array("worN") >= 0:
         return
-    ifcall.name.startswith("signal.freq") or call.name == "signal.sosfreqz":
+    if call.name.startswith("signal.freq") or call.name == "signal.sosfreqz":
         if call.output == 1:
             outputs.append(0)
             var lead = call.out_shape.dims()
