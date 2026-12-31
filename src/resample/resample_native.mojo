@@ -40,6 +40,11 @@ kernels are untouched. This file reads no experiment define.
     11  drawn_rows           op 8's idx, the n binary64 weights     n, n_samples, mode (2: weights, 4:
                              or int32 class codes, then per array   classes, 5: with replacement), seed,
                              as op 8                                the classes, then per array as op 8
+    14  lent rows            source, destination                    resample/lent_rows.mojo's own words
+
+SAMPLES ON THE DEVICE (lane w1280): ops 0 to 3 take one int more, 1, of a call whose samples lie there: every array address
+(the prior's and the distributions' too) is then a device address, each sample is in its slot, and what the scalars are made
+of is all that comes home.
 
 LENT ARRAYS (lane w923): op 10 makes a slot over an array that lies on the device, on the session's queue
 (core/device_store.mojo `lend`: no copy), for op 8; with count 0 it ends the slot once op 8 has returned.
@@ -69,13 +74,16 @@ from resample.mojolearn_resample_run import (
     _mc_run,
 )
 from resample.drawn_rows import drawn_rows_device
+from resample.lent_rows import lent_rows
+from resample.lent_words import RS_OP_LENT_ROWS
 from resample.estimator import resample_indices_replace_into, resample_indices_permute_into, resample_rows_device
 from resample.resample_store import (
     resample_store_route, resample_store_v1, RESAMPLE_STORE, RESAMPLE_STORE_PREFIX, resample_store_ctx,
 )
 from core.scope_store_slot import ScopeInput, scope_store_slot, scope_store_ref  # lane doors-device (P1)
 
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 12  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows
+#: op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows; 12, 13: lane w1287's; 14: the lent rows (w1280)
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 15
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -88,7 +96,7 @@ def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> 
         )
     # p[8] the store slot of x (-1: none, module note), p[9] the prior's count; lane w602a: p[10] SciPy's batch
     # (0: None), the sort path's chunk bound
-    if len(p) != 11 or len(f) != 2:
+    if (len(p) != 11 and len(p) != 12) or len(f) != 2:
         raise Error(
             "bootstrap: params must contain 13 values (n, d, statistic,"
             + " n_resamples, seed, method, alternative, r_first, x_slot, n_prior,"
@@ -111,7 +119,7 @@ def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> 
     var q_or_prop = Float32(f[1])
     _bootstrap_run(
         xp, n, d, statistic, n_resamples, seed, method, confidence_level,
-        alternative, q_or_prop, r_first, dp, sdp, sp, p[8], a[4], p[9], p[10],
+        alternative, q_or_prop, r_first, dp, sdp, sp, p[8], a[4], p[9], p[10], len(p) == 12,
     )
     return 0
 
@@ -127,7 +135,7 @@ def _resample_bootstrap_unpaired(a: List[Int], p: List[Int], f: List[Float64]) r
     # batch, unread on the device: each replicate is one block over the samples in place (two means), nothing is
     # materialised per replicate, so any batch holds
     # p[11] the statistic ('diff_means' or 'pearson')
-    if len(p) != 12 or len(f) != 1:
+    if (len(p) != 12 and len(p) != 13) or len(f) != 1:
         raise Error(
             "bootstrap(paired=False): params must contain 13 values (n_x, n_y,"
             + " n_resamples, seed, method, alternative, r_first, x_slot, y_slot,"
@@ -148,7 +156,7 @@ def _resample_bootstrap_unpaired(a: List[Int], p: List[Int], f: List[Float64]) r
     var yp = _f32_ptr(a[1])
     _bootstrap_unpaired_run(
         xp, n_x, yp, n_y, n_resamples, seed, method, confidence_level,
-        alternative, r_first, dp, sdp, sp, p[7], p[8], a[5], p[9], p[11],
+        alternative, r_first, dp, sdp, sp, p[7], p[8], a[5], p[9], p[11], len(p) == 13,
     )
     return 0
 
@@ -164,7 +172,7 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
     # (0: sampled), which n_resamples then equals; lane w602a: p[10] SciPy's batch, unread on the device: one block per
     # rearrangement reads the pooled sample in place (nothing materialised per rearrangement), so any batch holds
     # lane w777: f[0] the order statistics' parameter (q_or_prop)
-    if len(p) != 11 or len(f) != 1:
+    if (len(p) != 11 and len(p) != 12) or len(f) != 1:
         raise Error(
             "permutation_test: params must contain 12 values (n_x, n_y,"
             + " statistic, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch, q_or_prop), got "
@@ -190,7 +198,7 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
     var sp = _f64_ptr(a[3])
     _permutation_run(
         xp, n_x, yp, n_y, statistic, n_resamples, seed, alternative, r_first, np_, sp, p[7], p[8], p[9],
-        Float32(f[0]),
+        Float32(f[0]), len(p) == 12,
     )
     return 0
 
@@ -200,7 +208,7 @@ def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) 
     # lane w602a: p[9] SciPy's batch, unread on the device (one block per arrangement over the pairs in place)
     # lane w782: p[10] the statistic, p[11] 1 for pearson's 'independent' null, f[0] the order statistics' parameter
     # (q_or_prop)
-    if len(a) != 4 or len(p) != 12 or len(f) != 1:
+    if len(a) != 4 or (len(p) != 12 and len(p) != 13) or len(f) != 1:
         raise Error(
             "permutation_test(samples): addrs must hold 4 addresses and params 13 values (n, n_y,"
             + " n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch, statistic, split, q_or_prop)"
@@ -219,7 +227,7 @@ def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) 
     var y_slot = p[7] if n_y > 0 else -1
     _permutation_samples_run(
         xp, n, yp, n_y, n_resamples, seed, alternative, r_first, np_, sp, p[6], y_slot, p[8], p[10], Float32(f[0]),
-        p[11] != 0,
+        p[11] != 0, len(p) == 13,
     )
     return 0
 
@@ -327,6 +335,8 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         return 0
     if op == 11:
         return _drawn_rows(a, p, f)
+    if op == RS_OP_LENT_ROWS:
+        return lent_rows(a, p, f)
     raise Error("resample native ABI: unknown operation")
 
 
