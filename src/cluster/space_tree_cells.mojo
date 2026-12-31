@@ -84,7 +84,7 @@ from neighbors.impl.ball_cover.common import rbc_cmp_bound, rbc_cmp_dist, rbc_tr
 from neighbors.impl.distance.detail.distance_cells import (
     chebyshev_rows, cityblock_rows, inner_product_core, l1_core, l2_unexp_core, linf_core, lp_one_over,
     lp_unexp_core, lp_unexp_epilog, minkowski_rows, pair_distance, PD_DICE, PD_HAVERSINE, PD_JACCARD,
-    PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH,
+    PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH, PD_YULE,
 )
 from neighbors.impl.distance.detail.distance_ops import (
     DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_L2_SQRT_UNEXPANDED, DIST_LINF,
@@ -219,8 +219,8 @@ def space_tree_form(metric: Int) -> Int:
         return TREE_FORM_LINF
     if metric == DIST_LP_UNEXPANDED:
         return TREE_FORM_LP
-    if metric == DIST_BRAY_CURTIS or metric == TREE_METRIC_PD + PD_DICE:
-        return TREE_FORM_SCAN  # neither satisfies the triangle inequality
+    if metric == DIST_BRAY_CURTIS or metric == TREE_METRIC_PD + PD_DICE or metric == TREE_METRIC_PD + PD_YULE:
+        return TREE_FORM_SCAN  # none satisfies the triangle inequality
     return TREE_FORM_PAIR
 
 
@@ -228,7 +228,8 @@ def space_tree_boolean(metric: Int) -> Bool:
     """The metrics of truth values: their cells read a row as its nonzero pattern (scikit-learn's DistanceMetric), so
     the tree holds 0 and 1: its splits and its balls' centres are then the pattern's, and its balls small."""
     var m = metric - TREE_METRIC_PD
-    return (m == PD_JACCARD or m == PD_DICE or m == PD_ROGERSTANIMOTO or m == PD_RUSSELLRAO or m == PD_SOKALSNEATH)
+    return (m == PD_JACCARD or m == PD_DICE or m == PD_ROGERSTANIMOTO or m == PD_RUSSELLRAO or m == PD_SOKALSNEATH
+            or m == PD_YULE)
 
 
 def tree_cell_of(metric: Int) -> Int:
@@ -240,12 +241,15 @@ def tree_cell_of(metric: Int) -> Int:
 # names the metrics its estimators can ask, and compiles those walks only. A metric outside them is refused by `tree_no_cell`.
 #: the k-NN search's own metrics, the walk's CELL 0 (LocalOutlierFactor, the interpolators)
 comptime TREE_ASKS_SEARCH = 0
-#: those and haversine (KNeighbors*, NearestNeighbors: core/schema/neighbors.json)
+#: those and haversine
 comptime TREE_ASKS_HAVERSINE = 1
 #: every metric a ball tree serves (HDBSCAN, OPTICS, Isomap, LocallyLinearEmbedding)
 comptime TREE_ASKS_EVERY = 2
 #: the k-NN search's own metrics and the periodic distance (scipy.spatial's tree functions)
 comptime TREE_ASKS_PERIODIC = 3
+#: every metric a ball tree serves and yule, which has no tree of its name: its search reads every row (KNeighbors*,
+#: NearestNeighbors: core/schema/neighbors.json)
+comptime TREE_ASKS_NEIGHBORS = 4
 
 
 def tree_cell_asked(asks: Int, cell: Int) -> Bool:
@@ -255,8 +259,10 @@ def tree_cell_asked(asks: Int, cell: Int) -> Bool:
     if cell == TREE_METRIC_PERIODIC:
         return asks == TREE_ASKS_PERIODIC
     if cell == TREE_METRIC_PD + PD_HAVERSINE:
-        return asks == TREE_ASKS_HAVERSINE or asks == TREE_ASKS_EVERY
-    return asks == TREE_ASKS_EVERY
+        return asks == TREE_ASKS_HAVERSINE or asks == TREE_ASKS_EVERY or asks == TREE_ASKS_NEIGHBORS
+    if cell == TREE_METRIC_PD + PD_YULE:
+        return asks == TREE_ASKS_NEIGHBORS
+    return asks == TREE_ASKS_EVERY or asks == TREE_ASKS_NEIGHBORS
 
 
 @always_inline
@@ -548,7 +554,7 @@ def _tree_span_pair[CELL: Int, KNN: Bool](nodef: TFP, node: Int, q: TFP, i: Int,
     """`tree_span` of a metric only pairwise_distances has (CELL its code): the triangle inequality on the query's
     distance to the ball's centre, its radius and the three roundings' margin. `near` and `far` hold [0, inf) on
     entry and keep it where there is no bound."""
-    comptime if CELL == TREE_METRIC_PD + PD_DICE:
+    comptime if CELL == TREE_METRIC_PD + PD_DICE or CELL == TREE_METRIC_PD + PD_YULE:
         return  # no triangle inequality: no bound is compiled (space_tree_form: TREE_FORM_SCAN)
     elif CELL == TREE_METRIC_PERIODIC:
         if not t.ball:  # (no BallTree takes it)

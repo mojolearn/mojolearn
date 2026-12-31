@@ -57,6 +57,7 @@ from kde.impl.distance.distance_ops import (
 from kde.impl.neighbors.kernel_density import host_sum_weights, log_kernel_norm
 from neighbors.impl.distance.detail.distance_cells import (
     PD_DICE, PD_HAMMING, PD_HAVERSINE, PD_JACCARD, PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH,
+    PD_YULE,
 )
 from neighbors.knn_host_predict import KNN_HOST_NORM_TPB, host_row_norm_fold
 from neighbors.seam_knn import seam_host_knn_search
@@ -103,6 +104,8 @@ def tree_cells_checked():
     comptime assert TREE_METRIC_PD + PD_ROGERSTANIMOTO == 115, "space tree: the rogerstanimoto CELL moved"
     comptime assert TREE_METRIC_PD + PD_RUSSELLRAO == 116, "space tree: the russellrao CELL moved"
     comptime assert TREE_METRIC_PD + PD_SOKALSNEATH == 117, "space tree: the sokalsneath CELL moved"
+    # (118 is in the lists of the build, the k-NN into a caller's buffers and the radius search: no tree of its name)
+    comptime assert TREE_METRIC_PD + PD_YULE == 118, "space tree: the yule CELL moved"
     comptime assert TREE_METRIC_PD + PD_HAVERSINE == 119, "space tree: the haversine CELL moved"
     comptime assert TREE_METRIC_PERIODIC == 190, "space tree: the periodic CELL moved"
     comptime assert TREE_FORM_L2 == 0, "space tree: an unbuilt tree's form (cluster/tree_state.mojo) moved"
@@ -294,7 +297,7 @@ def space_tree_build(var rows: List[Float32], n: Int, d: Int, ball: Bool, leaf_s
     t.weighted = weighted
     var cell = tree_cell_of(metric)
     var reached = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 118, 119, 190]:
         if cell == CELL:
             _reach_host[CELL](t)
             reached = True
@@ -385,7 +388,7 @@ def space_tree_knn_into[IDS: DType, ASKS: Int, EITHER: Bool](
     var dist_words = TFP(unsafe_from_address=dist_address if dist_address != 0 else ids_address)
     var cell = tree_cell_of(t.metric)
     var ran = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 118, 119]:
         comptime if tree_cell_asked(ASKS, CELL):
             if cell == CELL and not others:
                 if dist_address != 0:
@@ -509,7 +512,7 @@ def _radius_pass(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Fl
         if not ran:
             tree_no_cell(t.metric)
         return
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 118, 119, 190]:
         if cell == CELL:
             _radius_host[CELL](t, dims, q, nq, r, mode, fill, want_distance, by_distance, chunk, tasks, counts, found)
             ran = True

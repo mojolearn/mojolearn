@@ -836,7 +836,7 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
     var cell = tree_cell_of(metric)
     if euclid or (ball and t.form != TREE_FORM_SCAN):
         var launched = False
-        comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
+        comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 118, 119, 190]:
             if cell == CELL:  # the metric's cell chosen once a build, outside the levels (audit w761)
                 _reach_levels[CELL](ctx, t, placed, dnorms, dnodef, dints, part, flags)
                 launched = True
@@ -1043,7 +1043,7 @@ def space_tree_knn_device_into[IDS: DType, ASKS: Int, EITHER: Bool](
     var dids = ctx.enqueue_create_buffer[IDS](nq * k)
     var cell = tree_cell_of(t.metric)
     var launched = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 118, 119, 190]:
         comptime if tree_cell_asked(ASKS, CELL):
             if cell == CELL and not others:
                 _knn_launch[CELL, False, IDS](ctx, dev, t, scan, dq, qnorms, keys, ddist, dids, nq, k)
@@ -1190,7 +1190,7 @@ def _radius_launch(ctx: DeviceContext, mut dev: TreeWords, t: SpaceTree, mut wal
                 _radius_slices[CELL, True](ctx, dev, t, walk, flags, nq, mode, step)
                 launched = True
     else:
-        comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
+        comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 118, 119, 190]:
             if cell == CELL:
                 _radius_slices[CELL, False](ctx, dev, t, walk, flags, nq, mode, step)
                 launched = True
