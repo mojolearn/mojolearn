@@ -31,28 +31,28 @@
       "name": "dct",
       "doc": "Discrete cosine transform along one axis (scipy.fftpack.dct), type 1, 2, 3 or 4: scipy.fft.dct with norm None or 'ortho'. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dct([1, 2, 3, 4], type=1) is [15, -4, 0, -1].",
       "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "*", "device"],
-      "entry": {"operation": 0}, "arrays": ["x"], "params": ["type", "norm", "overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 0}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": ["x"], "params": ["type", "norm", "overwrite_x", "device", "axis", "n"],
       "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
     },
     {
       "name": "idct",
       "doc": "Inverse discrete cosine transform along one axis (scipy.fftpack.idct), UNSCALED without a norm as in FFTPACK: idct(dct(x)) is 2 n x (type 1: 2 (n - 1) x); norm='ortho' undoes norm='ortho'. scipy.fft.idct divides by it. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idct([15, -4, 0, -1], type=1) is [6, 12, 18, 24].",
       "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "*", "device"],
-      "entry": {"operation": 1}, "arrays": ["x"], "params": ["type", {"like": "inverse_norm", "name": "norm"}, "overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 1}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": ["x"], "params": ["type", {"like": "inverse_norm", "name": "norm"}, "overwrite_x", "device", "axis", "n"],
       "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
     },
     {
       "name": "dst",
       "doc": "Discrete sine transform along one axis (scipy.fftpack.dst), type 1, 2, 3 or 4: scipy.fft.dst with norm None or 'ortho'. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dst([1, 2, 3]) is approximately [8, -3.4641, 4].",
       "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "*", "device"],
-      "entry": {"operation": 2}, "arrays": ["x"], "params": ["type", "norm", "overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 2}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": ["x"], "params": ["type", "norm", "overwrite_x", "device", "axis", "n"],
       "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
     },
     {
       "name": "idst",
       "doc": "Inverse discrete sine transform along one axis (scipy.fftpack.idst), UNSCALED without a norm as in FFTPACK: idst(dst(x)) is 2 n x (type 1: 2 (n + 1) x); norm='ortho' undoes norm='ortho'. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idst([2, 0], type=1) is approximately [3.4641, 3.4641].",
       "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "*", "device"],
-      "entry": {"operation": 3}, "arrays": ["x"], "params": ["type", {"like": "inverse_norm", "name": "norm"}, "overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 3}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": ["x"], "params": ["type", {"like": "inverse_norm", "name": "norm"}, "overwrite_x", "device", "axis", "n"],
       "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
     },
     {

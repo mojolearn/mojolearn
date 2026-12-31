@@ -162,84 +162,84 @@
       "outputs": [{"name": "typical_dist", "kind": "data", "dtype": "F64", "entry": true, "shape": "[]", "doc": "The length."}]
     },
     {
-      "name": "inner_product", "entry": {"operation": 16},
+      "name": "inner_product", "entry": {"operation": 16}, "batched": {"arrays": ["point", "tangent_vector_a", "tangent_vector_b"], "outputs": ["result"]},
       "doc": "The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. Example: inner_product(symmetric_positive_definite(1), [[2]], [[4]], [[6]]) is 4 6 / 2^2 = 6.",
       "signature": ["manifold", "point", "tangent_vector_a", "tangent_vector_b", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "tangent_vector_a", "doc": "A tangent at the point."}, {"like": "third", "name": "tangent_vector_b", "doc": "Another."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The products, of the batch's shape."}]
     },
     {
-      "name": "norm", "entry": {"operation": 17},
+      "name": "norm", "entry": {"operation": 17}, "batched": {"arrays": ["point", "tangent_vector"], "outputs": ["result"]},
       "doc": "The length of a tangent at a point, by the manifold's metric. Example: norm(sphere(3), [1, 0, 0], [0, 3, 4]) is 5.",
       "signature": ["manifold", "point", "tangent_vector", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "tangent_vector", "doc": "A tangent at the point."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lengths, of the batch's shape."}]
     },
     {
-      "name": "dist", "entry": {"operation": 18},
+      "name": "dist", "entry": {"operation": 18}, "batched": {"arrays": ["point_a", "point_b"], "outputs": ["result"]},
       "doc": "The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. Example: dist(sphere(2), [1, 0], [0, 1]) is pi / 2.",
       "signature": ["manifold", "point_a", "point_b", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", {"like": "point", "name": "point_a"}, {"like": "second", "name": "point_b", "doc": "The other point."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distances, of the batch's shape."}]
     },
     {
-      "name": "projection", "entry": {"operation": 19},
+      "name": "projection", "entry": {"operation": 19}, "batched": {"arrays": ["point", "vector"], "outputs": ["result"]},
       "doc": "The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. Example: projection(sphere(2), [1, 0], [3, 4]) is [0, 4].",
       "signature": ["manifold", "point", "vector", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "vector", "doc": "The array to project, of a point's shape."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The tangents."}]
     },
     {
-      "name": "embedding", "entry": {"operation": 20},
+      "name": "embedding", "entry": {"operation": 20}, "batched": {"arrays": ["point", "tangent_vector"], "outputs": ["result"]},
       "doc": "A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. Example: embedding(special_orthogonal_group(2), [[0, -1], [1, 0]], [[0, -1], [1, 0]]) is [[-1, 0], [0, -1]].",
       "signature": ["manifold", "point", "tangent_vector", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "tangent_vector", "doc": "A tangent at the point."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The directions."}]
     },
     {
-      "name": "euclidean_to_riemannian_gradient", "entry": {"operation": 21},
+      "name": "euclidean_to_riemannian_gradient", "entry": {"operation": 21}, "batched": {"arrays": ["point", "euclidean_gradient"], "outputs": ["result"]},
       "doc": "The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. Example: of the symmetric positive definite 1 x 1 matrix 2 and the derivative 3 it is 2 3 2 = 12.",
       "signature": ["manifold", "point", "euclidean_gradient", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "euclidean_gradient", "doc": "The derivatives in the point's numbers, of a point's shape."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The Riemannian gradients, tangents."}]
     },
     {
-      "name": "euclidean_to_riemannian_hessian", "entry": {"operation": 22},
+      "name": "euclidean_to_riemannian_hessian", "entry": {"operation": 22}, "batched": {"arrays": ["point", "euclidean_gradient", "euclidean_hessian", "tangent_vector"], "outputs": ["result"]},
       "doc": "The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. Example: of the function x1 on the circle at (1, 0), whose derivatives are (1, 0) and whose second ones are 0, along (0, 1) it is (0, -1).",
       "signature": ["manifold", "point", "euclidean_gradient", "euclidean_hessian", "tangent_vector", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "euclidean_gradient", "doc": "The derivatives in the point's numbers."}, {"like": "third", "name": "euclidean_hessian", "doc": "The second derivatives' product with the tangent's direction, of a point's shape."}, {"like": "fourth", "name": "tangent_vector", "doc": "The tangent."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The Riemannian Hessians' products, tangents."}]
     },
     {
-      "name": "retraction", "entry": {"operation": 23},
+      "name": "retraction", "entry": {"operation": 23}, "batched": {"arrays": ["point", "tangent_vector"], "outputs": ["result"]},
       "doc": "A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. Example: retraction(sphere(2), [1, 0], [0, 1]) is [0.7071, 0.7071].",
       "signature": ["manifold", "point", "tangent_vector", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "tangent_vector", "doc": "A tangent at the point."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The points."}]
     },
     {
-      "name": "exp", "entry": {"operation": 24},
+      "name": "exp", "entry": {"operation": 24}, "batched": {"arrays": ["point", "tangent_vector"], "outputs": ["result"]},
       "doc": "The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. Example: exp(sphere(2), [1, 0], [0, pi / 2]) is [0, 1].",
       "signature": ["manifold", "point", "tangent_vector", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "tangent_vector", "doc": "A tangent at the point."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The points."}]
     },
     {
-      "name": "log", "entry": {"operation": 25},
+      "name": "log", "entry": {"operation": 25}, "batched": {"arrays": ["point_a", "point_b"], "outputs": ["result"]},
       "doc": "The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. Example: log(sphere(2), [1, 0], [0, 1]) is [0, pi / 2].",
       "signature": ["manifold", "point_a", "point_b", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", {"like": "point", "name": "point_a"}, {"like": "second", "name": "point_b", "doc": "The other point."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The tangents at point_a."}]
     },
     {
-      "name": "transport", "entry": {"operation": 26},
+      "name": "transport", "entry": {"operation": 26}, "batched": {"arrays": ["point_a", "point_b", "tangent_vector_a"], "outputs": ["result"]},
       "doc": "A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). Example: transport(sphere(2), [1, 0], [0, 1], [0, 2]) is [0, 0].",
       "signature": ["manifold", "point_a", "point_b", "tangent_vector_a", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", {"like": "point", "name": "point_a"}, {"like": "second", "name": "point_b", "doc": "The point carried to."}, {"like": "third", "name": "tangent_vector_a", "doc": "A tangent at point_a."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The tangents at point_b."}]
     },
     {
-      "name": "pair_mean", "entry": {"operation": 27},
+      "name": "pair_mean", "entry": {"operation": 27}, "batched": {"arrays": ["point_a", "point_b"], "outputs": ["result"]},
       "doc": "The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. Example: of the symmetric positive definite 1 x 1 matrices 1 and 4 it is 2, their geometric mean.",
       "signature": ["manifold", "point_a", "point_b", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", {"like": "point", "name": "point_a"}, {"like": "second", "name": "point_b", "doc": "The other point."}], "params": ["device"],
@@ -260,7 +260,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The tangents."}]
     },
     {
-      "name": "manifold_vjp", "entry": {"operation": 30},
+      "name": "manifold_vjp", "entry": {"operation": 30}, "batched": {"arrays": ["point", "grad", "first", "second", "third"], "outputs": ["grad_point", "grad_first", "grad_second", "grad_third"]},
       "doc": "The gradient of a number in the arrays of an operation of a manifold, given its gradient in the operation's answer: the vector-Jacobian product a recording session runs backward. of names the operation (inner_product, retraction, log, ..); point, first, second and third are its arrays in its own order. The derivatives are those of the operation's formula in the numbers given, exact but for rounding, a matrix function's by its divided differences, so equal eigenvalues are no exception. Returns grad_point, grad_first and, for an operation of three or four arrays, grad_second and grad_third. Example: of='norm' on the sphere at (1, 0) with the tangent (0, 2) and grad 1 gives (0, 0) and (0, 1).",
       "note": "manifoldopt/unit_cells.mojo: a thread a number of the arguments, the tangent sweep of the operation's tape. The rules of the twelve operations are one call of it.",
       "signature": ["manifold", "point", "grad", "first", "second", "third", "*", "of", "device"], "python_given": {"manifold": {"array": "manifold"}},
@@ -274,14 +274,14 @@
       ]
     },
     {
-      "name": "riemannian_gradient", "entry": {"operation": 31}, "takes_estimator": true, "python_required": ["cost"],
+      "name": "riemannian_gradient", "entry": {"operation": 31}, "batched": {"arrays": ["point"], "outputs": ["result"]}, "takes_estimator": true, "python_required": ["cost"],
       "doc": "The Riemannian gradient of a cost at points of a manifold (Pymanopt's Problem.riemannian_gradient), the cost's derivatives by the program's own reverse sweep in 64-bit arithmetic. In a recording session it has its gradient in point and args, by the program's exact second derivatives. Example: of the cost x1 on the circle at (0, 1) it is (1, 0).",
       "signature": ["cost", "manifold", "point", "args", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", "args"], "params": ["cost", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The gradients, tangents."}]
     },
     {
-      "name": "riemannian_hessian", "entry": {"operation": 32}, "takes_estimator": true, "python_required": ["cost"],
+      "name": "riemannian_hessian", "entry": {"operation": 32}, "batched": {"arrays": ["point", "tangent_vector"], "outputs": ["result"]}, "takes_estimator": true, "python_required": ["cost"],
       "doc": "The Riemannian Hessian of a cost along a tangent (Pymanopt's Problem.riemannian_hessian). The program's second derivatives come from one sweep forward over reverse, exact but for rounding; for FixedRankEmbedded, and for a program that calls functions of the library, the answer is the difference of the gradients at the point and a short way along the tangent, about half as many digits. In a recording session it has its gradient in tangent_vector. Example: of the cost x1 on the circle at (1, 0) along (0, 1) it is (0, -1).",
       "signature": ["cost", "manifold", "point", "tangent_vector", "args", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "tangent_vector", "doc": "A tangent at the point."}, "args"], "params": ["cost", "device"],
@@ -366,7 +366,7 @@
       "outputs": {"like": "steepest_descent"}
     },
     {
-      "name": "problem_vjp", "entry": {"operation": 38}, "takes_estimator": true,
+      "name": "problem_vjp", "entry": {"operation": 38}, "batched": {"arrays": ["point", "grad"], "outputs": ["gradient", "grad_args"]}, "takes_estimator": true,
       "doc": "The gradient of a number through a cost over a manifold, given its gradient in the answer: the vector-Jacobian products a recording session runs backward. of='optimum': point is a minimum that an optimizer found and grad the gradient in it; the answer is the gradient in args, by the implicit-function rule: the Riemannian Hessian is solved with grad's tangent, and the derivative of the cost's gradient in args is taken along the solution. It holds at an isolated minimum; at a point that is none, or where the cost does not change along a direction, the answer is not a number. of='gradient': grad is the gradient in riemannian_gradient's answer; returns the gradient in point, and grad_args. of='hessian': grad is the gradient in riemannian_hessian's answer; returns the gradient in tangent_vector, whatever tangent that was. of='cost': grad is the gradient in the cost, a number a problem; returns the gradient in point, and grad_args. Example: the minimum of -a . x on the circle is a / |a|, so at a = (2, 0) a gradient of (0, 1) in the point gives (0, 0.5) in a.",
       "note": "manifoldopt/solve_cells.mojo; the rules of riemannian_gradient, riemannian_hessian and the optimizers are one call of it.",
       "signature": ["point", "grad", "args", "*", "of", "problem", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},

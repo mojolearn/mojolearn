@@ -30,7 +30,7 @@
       "name": "rfft",
       "doc": "Discrete Fourier transform of a real sequence in FFTPACK's order (scipy.fftpack.rfft): n real values, y[0] the sum, then the real and the imaginary part of each frequency in turn, and last, for an even n, the real part at n / 2. scipy.fft.rfft gives the same numbers as complex ones. The result is float32, the same bits on every device. Example: rfft([1, 2, 3, 4]) is [10, -2, 2, -2].",
       "signature": ["x", "n", "axis", "overwrite_x", "*", "device"],
-      "entry": {"operation": 0}, "arrays": [{"like": "real", "name": "x"}], "params": ["overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 0}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": [{"like": "real", "name": "x"}], "params": ["overwrite_x", "device", "axis", "n"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The transform, float32, n long along axis."}],
       "conformance": {"refusal": {"param": "n", "kind": "bool", "value": "true", "text": "TypeError: mojolearn.fftpack: n must be an integer, not bool"}}
     },
@@ -38,7 +38,7 @@
       "name": "irfft",
       "doc": "Inverse of rfft (scipy.fftpack.irfft): the real sequence whose transform in FFTPACK's order is x, over n. irfft(rfft(x)) is x. The result is float32, the same bits on every device. Example: irfft([10, -2, 2, -2]) is [1, 2, 3, 4].",
       "signature": ["x", "n", "axis", "overwrite_x", "*", "device"],
-      "entry": {"operation": 1}, "arrays": [{"like": "real", "name": "x", "doc": "The transform, in the order rfft gives, of any rank."}], "params": ["overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 1}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": [{"like": "real", "name": "x", "doc": "The transform, in the order rfft gives, of any rank."}], "params": ["overwrite_x", "device", "axis", "n"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The sequence, float32, n long along axis."}],
       "conformance": {"refusal": {"param": "axis", "kind": "float", "value": "1.5", "text": "TypeError: mojolearn.fftpack: axis must be an integer, got 1.5"}}
     },
@@ -59,7 +59,7 @@
       "name": "diff",
       "doc": "The derivative of a periodic sequence, or with a negative order its integral (scipy.fftpack.diff): each frequency j of x's transform times (i j 2 pi / period)**order, and 0 at j = 0. Order 0 answers x. At an odd order the frequency n / 2 of an even n counts as 0; at an even one it is taken as every other. The result is float32 (complex64 for a complex x), the same bits on every device. Example: diff([0, 1, 0, -1]), a sine, is [1, 0, -1, 0], its cosine.",
       "signature": ["x", "order", "period", "*", "device"],
-      "entry": {"operation": 3}, "arrays": ["x"],
+      "entry": {"operation": 3}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"],
       "params": [{"name": "order", "type": "number", "truncate": true, "integral_only": true, "default": 1, "pack": {"int": 13}, "kind_texts": ["", "TypeError: mojolearn.fftpack: order must be an integer, got {repr}", "", "TypeError: mojolearn.fftpack: order must be an integer, got {repr}", "TypeError: mojolearn.fftpack: order must be an integer, got None"], "stage": "construct", "value": "int", "doc": "How often the sequence is differentiated; negative: integrated, its mean left out."}, "period", "device"],
       "conformance": {"refusal": {"param": "period", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.fftpack.diff: period must be a number that is not 0"}}
     },
@@ -67,7 +67,7 @@
       "name": "tilbert",
       "doc": "The h-Tilbert transform of a periodic sequence (scipy.fftpack.tilbert): each frequency j of x's transform times i coth(j h 2 pi / period), and 0 at j = 0; the frequency n / 2 of an even n counts as 0. The result is float32 (complex64 for a complex x), the same bits on every device. Example: tilbert([0, 1, 0, -1], log(2)) is [5/3, 0, -5/3, 0].",
       "signature": ["x", "h", "period", "*", "device"],
-      "entry": {"operation": 4}, "arrays": ["x"],
+      "entry": {"operation": 4}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"],
       "params": [{"like": "a", "name": "h", "kind_texts": ["", "", "TypeError: mojolearn.fftpack: h must be a real number, got {repr}", "TypeError: mojolearn.fftpack: h must be a real number, got {repr}", "TypeError: mojolearn.fftpack: h must be a real number, got None"], "doc": "The transform's height, in the period's unit, not 0."}, "period", "device"],
       "conformance": {"refusal": {"param": "h", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.fftpack.tilbert: h must not be 0: coth(0) is infinite"}}
     },
@@ -75,7 +75,7 @@
       "name": "itilbert",
       "doc": "The inverse h-Tilbert transform of a periodic sequence (scipy.fftpack.itilbert): each frequency j of x's transform times -i tanh(j h 2 pi / period), and 0 at j = 0; the frequency n / 2 of an even n counts as 0. Of a sequence of odd length and mean 0, tilbert(itilbert(x, h), h) is x. The result is float32 (complex64 for a complex x), the same bits on every device. Example: itilbert([0, 1, 0, -1], log(2)) is [-0.6, 0, 0.6, 0].",
       "signature": ["x", "h", "period", "*", "device"],
-      "entry": {"operation": 5}, "arrays": ["x"],
+      "entry": {"operation": 5}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"],
       "params": [{"like": "a", "name": "h", "kind_texts": ["", "", "TypeError: mojolearn.fftpack: h must be a real number, got {repr}", "TypeError: mojolearn.fftpack: h must be a real number, got {repr}", "TypeError: mojolearn.fftpack: h must be a real number, got None"], "doc": "The transform's height, in the period's unit."}, "period", "device"],
       "conformance": {"refusal": {"param": "h", "kind": "None", "value": "", "text": "TypeError: mojolearn.fftpack: h must be a real number, got None"}}
     },
@@ -83,49 +83,49 @@
       "name": "hilbert",
       "doc": "The Hilbert transform of a periodic sequence with SciPy's sign (scipy.fftpack.hilbert): each frequency j of x's transform times i sign(j), and 0 at j = 0 and at n / 2 of an even n. signal.hilbert is another function, the analytic signal, whose imaginary part is this with the other sign. The result is float32 (complex64 for a complex x), the same bits on every device. Example: hilbert([0, 1, 0, -1]) is [1, 0, -1, 0].",
       "signature": ["x", "*", "device"],
-      "entry": {"operation": 6}, "arrays": ["x"], "params": ["device"],
+      "entry": {"operation": 6}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"], "params": ["device"],
       "conformance": {"refusal": {"param": "device", "kind": "int", "value": 3, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 3"}}
     },
     {
       "name": "ihilbert",
       "doc": "The inverse Hilbert transform of a periodic sequence (scipy.fftpack.ihilbert): hilbert's negative. Of a sequence of odd length and mean 0, ihilbert(hilbert(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device. Example: ihilbert([1, 0, -1, 0]) is [0, 1, 0, -1].",
       "signature": ["x", "*", "device"],
-      "entry": {"operation": 7}, "arrays": ["x"], "params": ["device"],
+      "entry": {"operation": 7}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"], "params": ["device"],
       "conformance": {"refusal": {"param": "device", "kind": "int", "value": 3, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 3"}}
     },
     {
       "name": "cs_diff",
       "doc": "The (a, b)-cosh/sinh operator on a periodic sequence (scipy.fftpack.cs_diff): each frequency j of x's transform times -i cosh(j a 2 pi / period) / sinh(j b 2 pi / period), and 0 at j = 0 and at n / 2 of an even n. The result is float32 (complex64 for a complex x), the same bits on every device. Example: cs_diff([0, 1, 0, -1], log(2), log(3)) is [-0.9375, 0, 0.9375, 0].",
       "signature": ["x", "a", "b", "period", "*", "device"],
-      "entry": {"operation": 8}, "arrays": ["x"], "params": ["a", {"like": "b", "doc": "The number b of the operator, in the period's unit, not 0."}, "period", "device"],
+      "entry": {"operation": 8}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"], "params": ["a", {"like": "b", "doc": "The number b of the operator, in the period's unit, not 0."}, "period", "device"],
       "conformance": {"refusal": {"param": "b", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.fftpack.cs_diff: b must not be 0: it divides by sinh(0)"}}
     },
     {
       "name": "sc_diff",
       "doc": "The (a, b)-sinh/cosh operator on a periodic sequence (scipy.fftpack.sc_diff): each frequency j of x's transform times i sinh(j a 2 pi / period) / cosh(j b 2 pi / period), and 0 at j = 0 and at n / 2 of an even n. Of a sequence of odd length and mean 0, sc_diff(cs_diff(x, a, b), b, a) is x. The result is float32 (complex64 for a complex x), the same bits on every device. Example: sc_diff([0, 1, 0, -1], log(2), log(3)) is [0.45, 0, -0.45, 0].",
       "signature": ["x", "a", "b", "period", "*", "device"],
-      "entry": {"operation": 9}, "arrays": ["x"], "params": ["a", "b", "period", "device"],
+      "entry": {"operation": 9}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"], "params": ["a", "b", "period", "device"],
       "conformance": {"refusal": {"param": "a", "kind": "None", "value": "", "text": "TypeError: mojolearn.fftpack: a must be a real number, got None"}}
     },
     {
       "name": "ss_diff",
       "doc": "The (a, b)-sinh/sinh operator on a periodic sequence (scipy.fftpack.ss_diff): each frequency j of x's transform times sinh(j a 2 pi / period) / sinh(j b 2 pi / period), and a / b at j = 0. ss_diff(ss_diff(x, a, b), b, a) is x. The result is float32 (complex64 for a complex x), the same bits on every device. Example: ss_diff([0, 1, 0, -1], log(2), log(3)) is [0, 0.5625, 0, -0.5625].",
       "signature": ["x", "a", "b", "period", "*", "device"],
-      "entry": {"operation": 10}, "arrays": ["x"], "params": ["a", {"like": "b", "doc": "The number b of the operator, in the period's unit, not 0."}, "period", "device"],
+      "entry": {"operation": 10}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"], "params": ["a", {"like": "b", "doc": "The number b of the operator, in the period's unit, not 0."}, "period", "device"],
       "conformance": {"refusal": {"param": "b", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.fftpack.ss_diff: b must not be 0: it divides by sinh(0)"}}
     },
     {
       "name": "cc_diff",
       "doc": "The (a, b)-cosh/cosh operator on a periodic sequence (scipy.fftpack.cc_diff): each frequency j of x's transform times cosh(j a 2 pi / period) / cosh(j b 2 pi / period). cc_diff(cc_diff(x, a, b), b, a) is x. The result is float32 (complex64 for a complex x), the same bits on every device. Example: cc_diff([1, 2, 1, 0], log(2), log(3)) is [1, 1.75, 1, 0.25].",
       "signature": ["x", "a", "b", "period", "*", "device"],
-      "entry": {"operation": 11}, "arrays": ["x"], "params": ["a", "b", "period", "device"],
+      "entry": {"operation": 11}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"], "params": ["a", "b", "period", "device"],
       "conformance": {"refusal": {"param": "b", "kind": "None", "value": "", "text": "TypeError: mojolearn.fftpack: b must be a real number, got None"}}
     },
     {
       "name": "shift",
       "doc": "A periodic sequence read a further on (scipy.fftpack.shift): the values at u + a of the function whose values at u are x, each frequency j of x's transform times exp(i j a 2 pi / period). The frequency n / 2 of an even n takes the cosine alone, so a whole number of samples moves the sequence as it is. The result is float32 (complex64 for a complex x), the same bits on every device. Example: shift([1, 2, 3, 5], 1, period=4) is [2, 3, 5, 1].",
       "signature": ["x", "a", "period", "*", "device"],
-      "entry": {"operation": 12}, "arrays": ["x"], "params": [{"like": "a", "doc": "How far, in the period's unit."}, "period", "device"],
+      "entry": {"operation": 12}, "batched": {"arrays": ["x"], "outputs": ["result"]}, "arrays": ["x"], "params": [{"like": "a", "doc": "How far, in the period's unit."}, "period", "device"],
       "conformance": {"refusal": {"param": "a", "kind": "None", "value": "", "text": "TypeError: mojolearn.fftpack: a must be a real number, got None"}}
     }
   ]
