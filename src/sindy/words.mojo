@@ -65,8 +65,8 @@ comptime PK_LIBRARY = 0x534C4942    # "SLIB"
 comptime PK_DERIVATIVE = 0x53444946  # "SDIF"
 comptime PK_OPTIMIZER = 0x534F5054   # "SOPT"
 
-# ---- a library's operations, in postfix order: each of the first six puts a list of features on a stack; each of the others takes
-# lists off it and puts one back. After code and words comes, of the first six, the count of chosen inputs (0: all) and the inputs.
+# ---- a library's operations, in postfix order: each of the first five puts a list of features on a stack; each of the others takes
+# lists off it and puts one back. After code and words comes, of the first five, the count of chosen inputs (0: all) and the inputs.
 comptime LB_POLYNOMIAL = 1  # degree, include_interaction, interaction_only, include_bias
 comptime LB_FOURIER = 2     # n_frequencies, include_sin, include_cos
 comptime LB_IDENTITY = 3
@@ -109,11 +109,11 @@ comptime WN_BOUNDARY = 4
 comptime WN_LEN = 5
 
 # ---- a differentiation method
-comptime DF_FINITE = 1      # order, d, axis (two words, signed), is_uniform, drop_endpoints, periodic
+comptime DF_FINITE = 1      # order, d, axis (two words, signed), drop_endpoints, periodic
 comptime DF_SMOOTHED = 2    # the same, then window_length, polyorder
 comptime DF_SPECTRAL = 3    # d, axis (two words, signed)
 
-# ---- an optimizer: its code, then OP_LEN fields, a number two words (float64), a count one behind a zero
+# ---- an optimizer: OP_FIELDS numbers of two words each (float64, the low word first), counts too; then its constraints' numbers
 comptime OP_STLSQ = 1
 comptime OP_SR3 = 2
 comptime OP_SSR = 3

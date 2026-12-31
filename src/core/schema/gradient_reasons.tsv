@@ -445,3 +445,5 @@ io.netcdf_*	text	a file
 io.savemat	text	a file
 io.wavfile.*	text	a file
 io.whosmat	text	a file
+# ---- lane w1292: the identification of dynamics
+sindy.model_program	text	a model written as a program: with coefficients_as_args=True the solver that runs it differentiates in the coefficients

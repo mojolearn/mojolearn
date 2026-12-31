@@ -2306,7 +2306,7 @@ Beyond SciPy:
 | Very high | Automatic vectorization (vmap) | JAX | Fable, when a Fable slot frees (w1301) |
 | Very high | Bayesian optimization | BoTorch | w1290 |
 | Very high | Optimal transport and Sinkhorn algorithms | POT | w1291 |
-| Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292 |
+| Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292: WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sindy`, unit `sindy`, docs/families/sindy.md). Not offered: `WeakPDELibrary`, `MIOSR` (needs a mixed-integer quadratic solve), inequality constraints |
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
 | High | Global sensitivity analysis | SALib | w1294 |
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |

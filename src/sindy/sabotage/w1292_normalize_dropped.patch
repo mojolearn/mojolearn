@@ -1,0 +1,8 @@
+diff --git a/sindy/regress.mojo b/sindy/regress.mojo
+--- a/sindy/regress.mojo
++++ b/sindy/regress.mojo
+@@ -136,3 +136,3 @@
+         var square = g[unsafe_offset=a * side + a]
+-        var some = _int(h, RH_NORMALIZE) != 0 and dgt(square, D64_ZERO)
++        var some = _int(h, RH_NORMALIZE) > 1 and dgt(square, D64_ZERO)  # SABOTAGE (w1292-normalize-dropped)
+         scales[unsafe_offset=a] = ddiv(D64_ONE, dsqrt(square)) if some else D64_ONE

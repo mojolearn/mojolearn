@@ -10,6 +10,7 @@ from std.memory import bitcast
 from autograd.program_literals import ProgramLiterals
 from core.d64_words import dw
 from sindy.words import (
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, OF_COLS, OF_ROWS, OP_CONSTRAINED, OP_FIELDS, OP_STLSQ, PK_DERIVATIVE, PK_OPTIMIZER,
     FA_POWER, FA_PROGRAM, FA_UNARY, FT_FACTOR, FT_FACTOR_AT, FT_FEATURES, FT_INPUTS, FT_LEN, FT_OUTPUTS, FT_PROGRAMS, FT_PROGRAM_AT, FT_SLOTS,
     LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_IDENTITY, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR, PK_LEN, PK_LIBRARY, PK_MAGIC, PK_OPS,
     PK_WORDS, PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SINDY_MOST_FEATURES,
@@ -89,17 +90,82 @@ def packed_of(address: Int, count: Int, magic: Int, wrong: String) raises -> Lis
     return packed_checked(words^, magic, wrong)
 
 
+def _texts_end(words: List[UInt32], first: Int, count: Int, end: Int) -> Int:
+    """Where `count` texts from `first` on end; -1: behind `end`."""
+    var at = first
+    for _ in range(count):  # small-loop(the names; it stops at `end`)
+        if at >= end:
+            return -1
+        at += 1 + Int(words[at])
+    return at
+
+
+def _op_end(words: List[UInt32], magic: Int, at: Int, end: Int) -> Int:
+    """Where the operation at `at` ends by its own counts (sindy/words.mojo LB_*, DF_*, OP_*), read below `end` alone; -1: none has them."""
+    var code = Int(words[at])
+    var f = at + 2
+    if magic == PK_DERIVATIVE:
+        if code == DF_FINITE:
+            return f + 6
+        if code == DF_SMOOTHED:
+            return f + 8
+        return f + 3 if code == DF_SPECTRAL else -1
+    if magic == PK_OPTIMIZER:
+        var settled = f + 2 * OP_FIELDS
+        if code < OP_STLSQ or code > OP_CONSTRAINED or settled > end:
+            return -1
+        var rows = unpack_double(words, f + 2 * OF_ROWS)
+        var cols = unpack_double(words, f + 2 * OF_COLS)
+        if code != OP_CONSTRAINED:
+            return settled if rows == 0.0 else -1
+        if not (rows >= 1.0 and rows < 1.0e9 and cols >= 1.0 and cols < 1.0e9):
+            return -1
+        return settled + 2 * Int(rows) * (Int(cols) + 1)
+    if code == LB_CONCAT or code == LB_TENSOR:
+        return f + 1
+    if code == LB_PDE:
+        if f + 5 > end:
+            return -1
+        var line = f + 5
+        for _ in range(Int(words[f + 4])):  # small-loop(the axes; it stops at `end`)
+            if line >= end:
+                return -1
+            line += 1 + 2 * Int(words[line])
+        return line
+    if code < LB_POLYNOMIAL or code > LB_PROGRAM or f >= end:
+        return -1
+    var own = f + 1 + Int(words[f])  # (behind the chosen inputs)
+    if code == LB_POLYNOMIAL:
+        return own + 4
+    if code == LB_FOURIER:
+        return own + 3
+    if code == LB_IDENTITY:
+        return own
+    if code == LB_FUNCTIONS:
+        if own + 2 > end:
+            return -1
+        var many = Int(words[own + 1])
+        return _texts_end(words, own + 2 + many, many, end)
+    if own + 6 > end:
+        return -1
+    var texts = _texts_end(words, own + 6, Int(words[own + 1]), end)
+    return -1 if texts < 0 else texts + 2 * Int(words[own + 2]) + Int(words[own + 3]) + Int(words[own + 4]) + 3 * Int(words[own + 5])
+
+
 def packed_checked(var words: List[UInt32], magic: Int, wrong: String) raises -> List[UInt32]:
-    """Such words, whole: every operation lies inside them."""
+    """Such words, whole: every operation lies inside them and has the words its counts say, so what reads one stays inside it."""
     var whole = len(words) >= PK_LEN and Int(words[PK_MAGIC]) == magic and Int(words[PK_WORDS]) == len(words)
     if whole:
         var at = PK_LEN
         for _ in range(Int(words[PK_OPS])):  # small-loop(the operations)
-            if at + 2 > len(words) or Int(words[at + 1]) < 2:
+            var end = at + 2
+            if end <= len(words):
+                end = at + Int(words[at + 1])
+            if end < at + 2 or end > len(words) or _op_end(words, magic, at, end) != end:
                 whole = False
                 break
-            at += Int(words[at + 1])
-        whole = whole and at == len(words)
+            at = end
+        whole = whole and at == len(words) and (magic == PK_LIBRARY or Int(words[PK_OPS]) == 1)
     if not whole:
         raise Error("TypeError: " + wrong)
     return words^
