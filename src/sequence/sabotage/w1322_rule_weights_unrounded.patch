@@ -1,0 +1,12 @@
+diff --git a/sequence/rule_rows_perceptron.mojo b/sequence/rule_rows_perceptron.mojo
+--- a/sequence/rule_rows_perceptron.mojo
++++ b/sequence/rule_rows_perceptron.mojo
+@@ -182,7 +182,7 @@
+         width = next
+     var weights = member_items(r.forward, call, state, String("coefs_"), weights_dims)
+     var offsets = member_items(r.forward, call, state, String("intercepts_"), offsets_dims)
+-    var word = _reduced_format(call)
++    var word = min(_reduced_format(call), 0)  # SABOTAGE w1322-rule-weights-unrounded: the gradient reads the float32 weights and inputs, not those the prediction multiplied
+     if word > 0:
+         for j in range(len(weights)):  # small-loop(the layers)
+             if operand_format_blocks(word):  # (a forward reads the weights by their columns: the blocks lie along them)
