@@ -54,6 +54,7 @@ import struct
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import forms_expect
 from adapter_templates import views
 
 LANG = "matlab"
@@ -187,14 +188,8 @@ AS_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "BOOL": -2}
 SPECIAL = {"inf": "Inf", "+inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
 
-class Refused(Exception):
-    """A name or a value MATLAB cannot take (the reason is the message)."""
-
-
-class NameClash(Exception):
-    """A core name that meets a name of the hand-written runtime (+mojolearn/Model.m, its sibling classes): generation
-    FAILS (lane matlab-mojo, the names rule, as Rust's and Go's NameClash). Not a Refused, so no caller turns it into a
-    LEFT line: the runtime's helper is renamed instead."""
+Refused = names.Refused  # what MATLAB cannot take, with the words
+NameClash = names.NameClash  # a core name that meets a name of +mojolearn/Model.m or of its sibling classes
 
 
 # ---- MATLAB names and literals
@@ -214,12 +209,6 @@ def identifier(name, what):
     if not isinstance(name, str) or not name:
         raise Refused("the %s %r is not a MATLAB name" % (what, name))
     return names.ident("matlab", name, KIND_OF[what])
-
-
-def core_note(given, emitted, core=None):
-    """The help sentence of a renamed definition (names.renamed_doc of `core`, default `given`), or "" when
-    `identifier` kept the name it was `given`."""
-    return "" if given == emitted else " " + names.renamed_doc(core or given)
 
 
 def method_source(m):
@@ -664,17 +653,17 @@ def value_type(p):
             + ("|positions" if p.get("positions") or p.get("position") else ""))
 
 
+#: what is said beside `device` and `numeric_mode` (plan.column_doc)
+COLUMN_DOC = {"device": " Kernels exist for: %s; the loaded library runs one column (mojolearn.Model.column()).",
+              "numeric_mode": " Kernels exist for: %s."}
+
+
 def param_doc(devices, modes, p):
     """A value plan's doc line; `devices` / `modes` the estimator's (a function's: none)."""
     default = "required" if p["required"] else (
         "default %s" % (SPECIAL.get(str(p["default_number"]).lower(), str(p["default_number"]))
                         if p["has_default_number"] else json.dumps(p["default"])))
-    extra = ""
-    if p["name"] == "device" and devices:
-        extra = " Kernels exist for: %s; the loaded library runs one column (mojolearn.Model.column())." % ", ".join(
-            devices)
-    if p["name"] == "numeric_mode" and modes:
-        extra = " Kernels exist for: %s." % ", ".join(modes)
+    extra = plan.column_doc({"devices": devices, "modes": modes}, p["name"], COLUMN_DOC)
     if p["named_value"]:
         # lane forms-b (plan "named_value": MultiLabelBinarizer classes): the gateway sends the value as MATLAB holds
         # it, by its "array" type: a cell of texts as TEXTS, an integer-class array as INTEGERS (exact), numbers as ARRAY
@@ -691,7 +680,7 @@ def method_doc(m):
     if m.get("doc"):
         # (2026-12-16) the method's own text (the schema's method "doc"), after the line naming it
         text += " " + doc_line(m["doc"])
-    return text + method_forms_doc(m)
+    return text + "".join(plan.method_notes(m, METHOD_NOTES))
 
 
 def method_value_help(m, indent="            "):
@@ -715,17 +704,18 @@ def method_value_help(m, indent="            "):
     return lines
 
 
-def method_forms_doc(m):
-    """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in MATLAB's words."""
-    extra = ""
-    if m.get("x_rank4"):
-        # "x_rank4" (MOJOLEARN_INPUT_X4): the gateway passes an n x c x h x w X as n rows of c*h*w in C order
-        extra += " X may be an n x c x h x w array of images."
-    if m.get("fit_keywords_of"):
-        # "fit_keywords_of" (RFE.fit(**fit_params)): any other name-value pair goes to that estimator's fit
-        extra += " Other name-value pairs are the fit keywords of the estimator given as %s." % m["fit_keywords_of"]
-    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
-    return extra
+#: the help line of a class whose X may be a table (plan.table_x). A variable of numbers in another form (a cell of numbers) is
+#: read as numbers by every family (core/admission_table.mojo `table_call_in`); a text one is refused
+TABLE_DOC = {"text": "%   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical "
+                     "variables as categories (cat_features).",
+             "numbers": "%   X may be a table of numeric and logical variables (a cell of numbers is read as its "
+                        "numbers; a text or categorical variable is refused)."}
+
+#: what a method also takes, a sentence each (plan.method_notes)
+METHOD_NOTES = {
+    "x_rank4": " X may be an n x c x h x w array of images.",
+    "fit_keywords_of": " Other name-value pairs are the fit keywords of the estimator given as %s.",
+}
 
 
 def session_members(e, functions, estimators=()):
@@ -776,16 +766,9 @@ def estimator_file(e, functions=(), estimators=()):
                      "(one list, as '%s', {item1, item2} sends; the core copies them);" % (name, vp["name"], vp["name"]))
     lines += ["%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python "
               "name."]
-    if any(m.get("x_table") for m in e["methods"]):
-        # lane forms-c (plan `x_table` / `text_x`, TABLE_FORM): the methods whose X may be a table, in MATLAB's words
-        if e.get("text_x"):
-            lines.append("%   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical "
-                         "variables as categories (cat_features).")
-        else:
-            # lane caps2-adapt (item 2): a variable of numbers in another form (a cell of numbers) is read as numbers
-            # by every family (core/admission_table.mojo `table_call_in`); a text one is refused
-            lines.append("%   X may be a table of numeric and logical variables (a cell of numbers is read as its "
-                         "numbers; a text or categorical variable is refused).")
+    table = plan.table_x(e, e["methods"])
+    if table:
+        lines.append(TABLE_DOC[table])
     lines.append("%")
     params = e["params"]
     if params:
@@ -820,7 +803,7 @@ def estimator_file(e, functions=(), estimators=()):
         lines.append("    properties (Dependent)")
         for a in e["matlab_attributes"]:
             lines.append("        %s  %% %s%s" % (a["matlab_name"], doc_line(a["doc"]),
-                                                  core_note(a["name"], a["matlab_name"])))
+                                                  names.renamed_note(a["name"], a["matlab_name"])))
         lines += ["    end", ""]
     lines += ["    methods",
               "        function obj = %s(varargin)" % name,
@@ -839,7 +822,7 @@ def estimator_file(e, functions=(), estimators=()):
                 lines.append("")
             lines += ["        function obj = %s(varargin)" % ctor,
                       "            %%%s  %s%s" % (ctor.upper(), doc_line(c["doc"]),
-                                             core_note(c["constructs"][1], ctor, c["name"])),
+                                             names.renamed_note(c["constructs"][1], ctor, c["name"])),
                       "            obj = mojolearn.%s(mojolearn.Model.construct_named('%s', varargin));" % (
                           name, c["name"]),
                       "        end"]
@@ -865,7 +848,7 @@ def estimator_file(e, functions=(), estimators=()):
                       "            obj.apply_method('%s', '%s', key, '%s', value);" % (m["name"], ps[0], ps[1]),
                       "        end"]
             continue
-        it = iterated_of(methods, m)
+        it = plan.iterated_of(m, {x["name"]: x["name"] for _, x in methods})
         if it is not None:
             # thin3-g2 (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as
             # python_template.py's generator and Julia's / R's lazy split): the method answers a mojolearn.Windows
@@ -876,12 +859,12 @@ def estimator_file(e, functions=(), estimators=()):
                       "            %%%s  %s Lazily: a mojolearn.Windows of {train, test} (w.hasNext(), w.next()), "
                       "%d splits read at a time (%s); w.Count from %s; m.apply_method('%s', ...) answers them all.%s" % (
                           mname.upper(), method_doc(m), chunk, window, total, m["name"],
-                          core_note(method_source(m), mname, m["name"])),
+                          names.renamed_note(method_source(m), mname, m["name"])),
                       "            w = mojolearn.Windows(obj, '%s', '%s', %d, varargin);" % (window, total, chunk),
                       "        end"]
             continue
         lines += ["        function varargout = %s(obj, varargin)" % mname,
-                  "            %%%s  %s%s" % (mname.upper(), method_doc(m), core_note(method_source(m), mname,
+                  "            %%%s  %s%s" % (mname.upper(), method_doc(m), names.renamed_note(method_source(m), mname,
                                                                                     m["name"]))]
         lines += method_value_help(m)  # (2026-12-16) its keywords' and outputs' texts, in its help
         if session and mname in session["shared"]:
@@ -930,19 +913,6 @@ def sequence_lines(e, methods):
             "            items = obj.%s();" % got,
             "            v = items{i + 1};",
             "        end"]
-
-
-def iterated_of(methods, m):
-    """(window method's Python name, total method's Python name, chunk) of a method answered lazily (manifest
-    "iterated": LeavePOut.split over split_window), or None (no "iterated", or its window / total method not offered in
-    MATLAB: the method keeps its whole answer). `methods` the class's [(MATLAB name, method)]."""
-    it = m.get("iterated")
-    if not isinstance(it, dict) or not it.get("window"):
-        return None
-    offered = {x["name"] for _, x in methods}
-    if it["window"] not in offered or it.get("total") not in offered:
-        return None
-    return it["window"], it["total"], int(it["chunk"])
 
 
 def call_form(m):
@@ -1311,7 +1281,7 @@ def qualified_note(x):
     """The help sentence of a function or constant whose MATLAB name is not its core name (module.name: a module
     part or the name renamed by `identifier`), or ""."""
     core = ".".join(p for p in (x["module"], x["name"]) if p)
-    return core_note("mojolearn." + core, matlab_qualified(x), core)
+    return names.renamed_note("mojolearn." + core, matlab_qualified(x), core)
 
 
 #: the names a function file of a filled argument takes itself (function_file): the argument never meets one
@@ -1417,9 +1387,8 @@ def frozen_file(module, fs, law=None):
              "held = mojolearn.internal.ml_held('%s', %d, {%s}, varargin);" % (
                  where, len(held), ", ".join("'%s'" % n for n in holds)),
              "d = struct('args', {held});"]
-    for f in fs:
-        leading, trailing = plan.frozen_own(f)
-        own = [identifier(s["name"], "argument") for s in leading]
+    for f, leading, trailing in plan.frozen_methods(fs):
+        own = [identifier(n, "argument") for n in leading]
         late = ["varargin"] if trailing else []
         lines.append("d.%s = @(%s) %s(%s);" % (f["matlab_name"], ", ".join(own + late), matlab_qualified(f), ", ".join(
             own + ["held{:}"] + ["%s{:}" % x for x in late])))
@@ -1463,7 +1432,7 @@ def object_file(o, name):
     f = o["kind"]["methods"][0]["function"]
     where = ".".join(["mojolearn"] + list(f["matlab_parts"]) + [name])
     lines = ["function o = %s(varargin)" % name,
-             "%%%s  %s%s" % (name.upper(), doc_line(o["doc"]), core_note("mojolearn.%s.%s" % (o["module"], o["name"]), where,
+             "%%%s  %s%s" % (name.upper(), doc_line(o["doc"]), names.renamed_note("mojolearn.%s.%s" % (o["module"], o["name"]), where,
                                                                         "%s.%s" % (o["module"], o["name"]))),
              "%%   s = %s(%s, Name, Value, ...)" % (where, ", ".join(s["name"] for s in o["signature"])),
              "%   Arguments that are not text may be given by position, in this order; every one by name."]
@@ -1499,15 +1468,14 @@ def object_data_file(rows):
                                cells([a["name"] for a in m["own"] if a["required"]]),
                                cells([a["name"] for a in m["own"] if a["held"]]), cells(m["held"]),
                                m_str("%s.%s" % (o["module"], m["answers"]) if m["answers"] else ""), rules(m["sets"]),
-                               "true" if m.get("varargs") else "false", cells([k for k, _ in m["keeps"]]),
-                               cells([k for k, value in m["keeps"] if value]),
-                               cells([a["argument"] for a in m["own"] if a["replaces"]]), cells(m["drops"])))
+                               "true" if m.get("varargs") else "false", cells(m["kept"]), cells(m["numbers"]),
+                               cells(m["replaced"]), cells(m["drops"])))
         lines += ["    case %s" % m_str(path),
                   "        row = struct('makes', %s, 'takes', {%s}, 'fit', %s, 'fit_takes', {%s}, 'keeps', {%s}, "
                   "'numbers', {%s}, 'holds', {%s}, 'defaults', {%s}, 'takes_frozen', %s);" % (
                       m_str("%s.%s" % (o["module"], o["makes"])), cells([s["name"] for s in o["signature"]]),
-                      m_str(o["fit"]["path"] if o["fit"] else ""), cells(o["fit_takes"]), cells([k for k, _ in o["keeps"]]),
-                      cells([k for k, value in o["keeps"] if value]), cells(o["holds"]), rules(o["defaults"]),
+                      m_str(o["fit"]["path"] if o["fit"] else ""), cells(o["fit_takes"]), cells(o["kept"]),
+                      cells(o["numbers"]), cells(o["holds"]), rules(o["defaults"]),
                       m_str((o.get("takes_frozen") or {}).get("text", ""))),
                   # (lane w813: the held array the object is where arrays are read; the schema's "stands_for")
                   "        row.given = %s;" % m_str(plan.object_stands_for(o) or ""),
@@ -1707,16 +1675,12 @@ def forms_typed_file(plans, estimators, functions):
     sum only."""
     by_path = {f["path"]: f for f in functions}
     offered = {e["name"] for e in estimators}
-    cases = plan.forms_cases(plans, lambda c: c["path"] in by_path, lambda c: c["name"] in offered, language=LANG)
+    cases = plan.forms_cases(by_path, offered, LANG)
     tests, bodies = [], []
 
     def expect_m(expect, vectors=()):
-        rows = []
-        for h, parts in expect:
-            if h in vectors:
-                parts = [p for p in parts if not p.startswith(("rank=", "shape="))]
-            rows.append("{%s, {%s}}" % (m_str(h), ", ".join(m_str(p) for p in parts)))
-        return "{%s}" % ", ".join(rows)
+        return forms_expect.expected([(h, [p for p in parts if h not in vectors or not p.startswith(("rank=", "shape="))])
+                                      for h, parts in expect], m_str, "{%s}", "{%s, {%s}}")
 
     for k, c in enumerate(cases["functions"]):
         f = by_path[c["path"]]
@@ -1804,7 +1768,7 @@ def forms_typed_file(plans, estimators, functions):
             "% (expected_calls.json array_data: array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
             "function a = typed_array(rank, offset)", "if rank == 2", "    a = [1 2; 3 4] + offset;", "else",
             "    a = [1; 2; 3] + offset;", "end", "end", "",
-            "% every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+            "% " + forms_expect.BY_HEAD,
             "function typed_check(rec, expect)", "lines = strsplit(rec, sprintf('\\n'));",
             "for k = 1:numel(expect)", "    head = expect{k}{1};", "    at = 0;", "    for j = 1:numel(lines)",
             "        if strcmp(lines{j}, head) || strncmp(lines{j}, [head ' '], numel(head) + 1)", "            at = j;",
@@ -2037,22 +2001,14 @@ def cross_language_m(plans, estimators, functions):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no %s" % c["estimator"]))
                 continue
-            rows, cols, xdata = c["x"]
             args = []
             for n, kind, v in c["values"]:
                 args += [m_str(n), _m_value(kind, v)]
             part = "state" if c["fit"] else c["method"]
-            steps = c.get("x_steps", 0)
-            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
-            body = ["        X = %s;" % _m_array("F32", xshape, xdata),
+            body = ["        X = %s;" % _m_array(*c["x_array"]),
                     "        m = mojolearn.%s(%s);" % (c["estimator"], ", ".join(args))]
             if c["fit"]:
-                if c["y"] is None:
-                    body.append("        m.fit(X);")
-                else:
-                    form, data = c["y"]
-                    body.append("        m.fit(X, %s);" % _m_array("I32" if form == "labels" else "F32", (len(data),),
-                                                                   data))
+                body.append("        m.fit(X, %s);" % _m_array(*c["y_array"]) if c["y_array"] else "        m.fit(X);")
                 body.append("        fprintf('XLANG\\t%%s\\tstate\\t%%s\\n', %s, char(m.fitted_digest()));" % m_str(c["case"]))
             if c["method"]:
                 body.append("        part = %s;" % m_str(c["method"]))
@@ -2061,10 +2017,10 @@ def cross_language_m(plans, estimators, functions):
                 # lane w646b (the attribute kind): the attribute read by name (the class's accessor, the core's one
                 # attribute answer), a composed one's fields by their Python names, each digested
                 attr = c["attribute"]
-                body.append("        part = %s;" % m_str(cross_language.attribute_part(attr, c["attribute_fields"][0])))
+                body.append("        part = %s;" % m_str(c["attribute_rows"][0][1]))
                 body.append("        V = m.%s;" % attr)
-                for f in c["attribute_fields"]:
-                    body.append("        part = %s;" % m_str(cross_language.attribute_part(attr, f)))
+                for f, read, _dtype in c["attribute_rows"]:
+                    body.append("        part = %s;" % m_str(read))
                     body += digest_line(c["case"], "V" if f == attr else "V.%s" % f)
         else:
             f = by_path.get(c["path"])

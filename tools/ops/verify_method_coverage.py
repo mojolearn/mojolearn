@@ -37,7 +37,10 @@ THE RULES OF `through`, each with its reason:
       they touch (the state each is called on, the states and answers handed to it, the state it makes). Stated
       fitted attributes ("expect_attributes") are such a judged read too. A FUNCTION THAT A SESSION RUNS AS A NODE
       (Session.function: `gen_verify_table.session_node`) is judged so as well: whatever its schema answers, the node
-      answers tensors' numbers, and the read of a tensor computed from them states the value.
+      answers tensors' numbers, and the read of a tensor computed from them states the value. Checked: the node's OWN
+      ANSWER reaches the judged call (`Run.answer_reaches`), given to it or to calls whose answers, files, changed states
+      or gradients it uses. Every call of a session touches the session, so a shared state proves nothing here: a node
+      whose answer is thrown away, or handed only to calls nothing states, is executed and no more.
   T2  A LAYER'S OR BLOCK'S forward is the same body its model runs. Checked: the judged call is a forward-like call of a
       DIFFERENT class (FORWARD_READS) in a test that builds this layer and hands it to that model.
   T3  A TWIN ("same_as"): the test's digest must equal, in the same run, the digest of a test that is judged. Checked:
@@ -131,6 +134,12 @@ CLOSERS = ("close",)
 ALWAYS_REFUSES = {(cls, "predict_proba"): "this model was fitted with 'RMSE'"
                   for cls in ("OrderedRMSE", "ExperimentalTwoLevelFeatureFreq")}
 ALWAYS_REFUSES[("CompoundKernel", "hessian")] = "has no hessian: ask each of its kernels"
+#: T1, a node's answer, by the beginning of a method's name: the methods that change the state they run on although they may
+#: answer something; those that write into the tensors they are given (a step its parameters); and a Session's that read
+#: the gradients its backward left
+_CHANGING_METHOD = re.compile(r"^(fit|partial_fit|train|load|set|step)")
+_FILLS_GIVEN = re.compile(r"^(step|load)")
+_GRADIENT_READ = re.compile(r"^(grad|step)")
 #: a scratch file a test's text names (it may stand inside a JSON text)
 _SCRATCH = re.compile(r"\{verify_dir\}/([^\s\"\\|,]+)")
 
@@ -151,6 +160,14 @@ def answers_value(method):
                    for o, handle in zip(outputs, handles))
     form = (method.get("output") or {}).get("form")
     return form not in (None, "self", "state", "none")
+
+
+def answers_nothing(method):
+    """Whether manifest method `method` answers nothing at all (Session.backward, a step) or the object itself (fit)."""
+    outputs = method.get("outputs")
+    if outputs is not None:
+        return all(o.get("kind") in ("none", "self") for o in outputs)
+    return (method.get("output") or {}).get("form") in (None, "self", "none")
 
 
 def states_value(expect):
@@ -207,6 +224,13 @@ class Classes:
         self.by_class = {e["name"]: e for e in list(manifest.get("estimators") or []) + list(internal)}
         self.by_path = {f["path"]: f for f in manifest.get("functions") or []}
 
+    @classmethod
+    def of(cls, by_class, by_path):
+        """The same over two tables a caller holds already (one lookup table for every test, none built a test)."""
+        made = cls({})
+        made.by_class, made.by_path = by_class, by_path
+        return made
+
     def built(self, name):
         """The class a constructor's name makes: "BpeTokenizer.from_token_bytes" makes a BpeTokenizer."""
         e = self.by_class.get(name) or {}
@@ -226,9 +250,9 @@ class Classes:
 
 class Run:
     """One verify test as the calls it makes, in order: events of {"kind", "cls", "name", "touch", "reads", "writes",
-    "effect", "on", "guard", "tensors"}, `touch` the nodes (states and answers) the call is run on, is given, or makes;
-    `reads` the scratch files it names and does not write, `writes` those it does; `effect` the node a T5 function changes
-    or opens; `on` the state a method runs on; `guard` whether it is one of GUARDS, given nothing (T6); `tensors` whether
+    "effect", "on", "guard", "tensors", "gives"}, `touch` the nodes (states and answers) the call is run on, is given, or
+    makes; `gives` those it makes; `reads` the scratch files it names and does not write, `writes` those it does;
+    `effect` the node a T5 function changes or opens; `on` the state a method runs on; `guard` whether it is one of GUARDS, given nothing (T6); `tensors` whether
     it is a function that a Session runs as a node (T1)."""
 
     def __init__(self, classes):
@@ -236,6 +260,7 @@ class Run:
         self.events = []
         self.refused = []   # the calls the test expects refused: {"at": the events before it, "on", "cls", "name", "words"}
         self.stated = []    # the events whose call states outputs of its own ("expect" on the call)
+        self.compared = []  # the events whose answer the test digests or states
         self.named = {}     # "$name" -> node
         self.cls_of = {}    # node -> class name, or None where the source does not settle it
         self.unresolved = 0
@@ -289,7 +314,7 @@ class Run:
         elif kind in ("method", "shared") and _WRITING_METHOD.match(name):
             reads, writes = set(), reads
         self.events.append({"kind": kind, "cls": cls, "name": name, "touch": set(touch), "reads": reads, "writes": writes,
-                            "effect": None, "on": on, "guard": False, "tensors": False})
+                            "effect": None, "on": on, "guard": False, "tensors": False, "gives": set()})
         return len(self.events) - 1
 
     def make(self, node, word, touch=(), source=None):
@@ -325,6 +350,7 @@ class Run:
             if len(of) == 1:
                 self.cls_of[made] = self.cls_of[of[0]]
         k = self.add("function", "", path, set(touch) | ({made} if made else set()), source)
+        self.events[k]["gives"].update([made] if made else [])  # (an after call reads what the test's function answered)
         given = source if isinstance(source, dict) else {}
         self.events[k]["guard"] = path in GUARDS and source is not None and not touch and not any(
             given.get(w) for w in ("values", "arrays", "keywords"))
@@ -381,14 +407,18 @@ class Run:
                 path = _generator().session_node(call) if self.cls_of.get(node) == "Session" else ""
                 ran = self.add("function", "", path, ()) if path in self.classes.by_path else None
                 at.append(self.method(node, call.get("method") or "", touch, made, call))
-                if ran is not None:  # (one call, two rows: what the session's method touches, its function does)
-                    self.events[ran].update(touch=self.events[at[-1]]["touch"], tensors=True)
+                if ran is not None:  # (one call, two rows: what the session's method touches and makes, its function does)
+                    self.events[ran].update({key: self.events[at[-1]][key] for key in ("touch", "gives")}, tensors=True)
+            self.events[at[-1]]["gives"].add(made)
+            if call.get("digest") or call.get("expect"):
+                self.compared.append(at[-1])
             if call.get("as"):
                 self.named[call["as"].lstrip("$")] = made
             for name, pick in (call.get("also") or {}).items():
                 node = (tag, k, name)
                 self.named[name.lstrip("$")] = node
                 self.events[at[-1]]["touch"].add(node)
+                self.events[at[-1]]["gives"].add(node)
                 if str(pick).startswith("made:"):
                     event = self.events[at[-1]]
                     answer = (self.classes.by_path.get(event["name"]) if event["kind"] == "function"
@@ -412,6 +442,37 @@ class Run:
         """Whether an event of `inside` after `j` reads a file `j` wrote (the file, or one in the directory it wrote)."""
         return any(path == wrote or path.startswith(wrote + "/") for i in inside if i > j
                    for path in self.events[i]["reads"] for wrote in self.events[j]["writes"])
+
+    def answer_reaches(self, j, k):
+        """T1, a node: whether call `k` uses what node `j` answers: it is the same call, or it is given the answer, or it uses
+        what a call between them made of it: that call's own answer, the file it wrote, the state it changed, or the
+        gradients it left in its session. A call that is given the answer and makes nothing `k` uses passes nothing on."""
+        used, files, graded = set(self.events[j]["gives"]), set(), set()
+        for i in range(j + 1, k + 1):
+            event = self.events[i]
+            if event["gives"] is self.events[j]["gives"]:  # (the session's own row of the node's call)
+                if i == k:
+                    return True
+                continue
+            session = event["on"] if event["cls"] == "Session" else None
+            taken = event["touch"] - event["gives"] - {session}
+            if not (taken & used or (session in graded and _GRADIENT_READ.match(event["name"]))
+                    or any(path == wrote or path.startswith(wrote + "/") for path in event["reads"] for wrote in files)):
+                continue
+            if i == k:
+                return True
+            used |= event["gives"]
+            files |= event["writes"]
+            if event["kind"] != "method":
+                continue
+            silent = answers_nothing(self.classes.method(event["cls"], event["name"]) or {"output": {"form": "result"}})
+            if session is not None and event["name"] == "backward":
+                graded.add(session)
+            elif silent and _FILLS_GIVEN.match(event["name"]):
+                used |= taken  # (the tensors it is given, and the object it runs on where that is no session)
+            elif session is None and (silent or _CHANGING_METHOD.match(event["name"])):
+                used.add(event["on"])
+        return False
 
     def effect_read(self, j, inside):
         """T5: whether an event of `inside` after `j` reads what `j` is for: its file, the container it changed or the
@@ -534,6 +595,19 @@ def function_run(classes, lane):
     return run, digested, stated
 
 
+def nodes_compared(classes, lane):
+    """The functions that a test's Sessions run as nodes and whose own answers reach a call the test digests or states (T1's
+    check, asked for the name level: gen_verify_table.py `lane_executes`)."""
+    if lane["kind"]:
+        run, digested, _stated = function_run(classes, lane)
+        read = None
+    else:
+        run, digested, read = estimator_run(classes, lane)
+    ends = sorted(set(run.compared) | {k for k in (digested, read) if k is not None})
+    return {event["name"] for j, event in enumerate(run.events) if event["tensors"]
+            and any(k > j and run.answer_reaches(j, k) for k in ends)}
+
+
 def lane_words(classes, lane):
     """What one verify test says of each method: {"name", "same_as", "judged": whether its digested call is judged,
     "said": [(kind, class, name, status, rule)], "twin": the (kind, class, name) its digest is of, "unresolved"}."""
@@ -590,6 +664,8 @@ def lane_words(classes, lane):
             say(k, "judged")
         inside = run.joined(k)
         for j in inside | ({k} if not run.answers(k) else set()):
+            if run.events[j]["tensors"] and not run.answer_reaches(j, k):
+                continue  # (a node beside the judged call, not before it)
             if run.effect_read(j, inside | {k}):
                 say(j, "through", "T5: " + read)
             elif not run.answers(j) and (not run.events[j]["writes"] or run.file_read(j, inside | {k})):

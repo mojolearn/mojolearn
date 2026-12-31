@@ -41,6 +41,8 @@ import re
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import forms_expect
+from adapter_templates import unread
 from adapter_templates import views
 # lane mojo-link-c: the one header reader (its parse_header) for mojo_api/capi_extern.mojo (`extern_text`)
 from adapter_templates import rust_template
@@ -197,13 +199,8 @@ def mojo_literal(value, mojo_type):
     return json.dumps(value)
 
 
-def _param_of(p):
-    """A value plan: `p` itself, or the plan of a manifest param (a test hands the helpers a manifest param)."""
-    return p if "has_default_number" in p else plan.param_plan(p)
-
-
 def param_type(p):
-    p = _param_of(p)
+    p = plan.param_of(p)
     if p["value"] in NOT_OFFERED:
         return None, None
     if p["named_value"]:
@@ -258,7 +255,7 @@ def param_type(p):
 
 def literal_fits(p, mojo_type):
     """Can the parameter's default be written as a literal of `mojo_type` (and is it not required)?"""
-    p = _param_of(p)
+    p = plan.param_of(p)
     if p["required"] or p["has_default_number"]:
         return False
     value = p["default"]
@@ -1177,6 +1174,13 @@ def mojo_doc_text(text):
     return " ".join(str(text).split()).replace("\\", "\\\\").replace('"', '\\"')
 
 
+#: what a method also takes, a sentence each (plan.method_notes)
+METHOD_NOTES = {
+    "x_rank4": " Images (n, c, h, w) go as x of rows n and cols c * h * w, C order.",
+    "fit_keywords_of": " fit_params_keys / fit_params_values: the fit keywords of the estimator given as %s.",
+}
+
+
 def mojo_forms_doc(m):
     """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in Mojo's words ("" for none).
     First the method's own text (the schema's method "doc", 2026-12-16), its keywords' (name, default, text) and its
@@ -1199,14 +1203,7 @@ def mojo_forms_doc(m):
             for o in m.get("outputs") or [] if o.get("doc")]
     if outs:
         extra += " Outputs: " + "; ".join(outs) + "."
-    if m.get("x_rank4"):
-        # "x_rank4" (MOJOLEARN_INPUT_X4): X is the C form already: n rows of c * h * w values in C order
-        extra += " Images (n, c, h, w) go as x of rows n and cols c * h * w, C order."
-    if m.get("fit_keywords_of"):
-        extra += (" fit_params_keys / fit_params_values: the fit keywords of the estimator given as %s."
-                  % m["fit_keywords_of"])
-    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core lays exog out)
-    return extra
+    return extra + "".join(plan.method_notes(m, METHOD_NOTES))
 
 
 def _method_variant(m, weighted, labels, fit_params, no_y=False):
@@ -2532,10 +2529,8 @@ def admit_method_text(m):
     return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, sig), doc] + body
 
 
-class NameClash(Exception):
-    """A core member's Mojo name that meets a helper the template writes into every struct (STRUCT_HELPERS): generation
-    FAILS (lane matlab-mojo, the names rule, as Rust's and Go's NameClash; not a ValueError, so no caller turns it into
-    a LEFT line): the helper is renamed in this template, never the core's member left out or suffixed."""
+#: a core member's Mojo name that meets a helper this template writes into every struct (STRUCT_HELPERS): the helper is renamed here
+NameClash = names.NameClash
 
 
 #: THE HELPERS EVERY GENERATED STRUCT HAS (lane matlab-mojo): the field `member` and the methods of no argument but
@@ -2748,14 +2743,14 @@ def mojo_offered(plans):
     for e in estimators:
         served = {m["name"]: m for m in e.get("named_methods", [])}
         for m in e.get("methods") or []:
-            it = m.get("iterated")
-            if not isinstance(it, dict) or not it.get("window") or not it.get("total") or m["name"] in served:
+            it = None if m["name"] in served else plan.iterated(m)
+            if it is None:
                 continue
-            window = served.get(it["window"])
-            total = next((x for x in e.get("methods") or [] if x["name"] == it["total"]), None)
+            window = served.get(it[0])
+            total = next((x for x in e.get("methods") or [] if x["name"] == it[1]), None)
             if window is None or total is None or not any(i["name"] == "X" for i in window["inputs"]):
                 continue
-            e.setdefault("iterated_methods", []).append((m, window, total, int(it.get("chunk") or 1)))
+            e.setdefault("iterated_methods", []).append((m, window, total, it[2]))
             left = [x for x in left if not (x[0] == e["name"] and x[1] == m["name"])]
     return estimators, left
 
@@ -2992,8 +2987,7 @@ def frozen_text(plans):
     count is a compile error, as SciPy refuses it at construction; it lays them out once in the call's lists (moved,
     never copied). No value is judged here (each is the function form's, at the call). "" when no module has a
     frozen form."""
-    if "words" not in plans:
-        plans = plan.build_plans(plans)
+    plans = plan.plans_of(plans)
     offered = [f for f in plans["functions"] if not f.get("c_pending")]
     frozen = plan.frozen_modules(offered)
     if not frozen:
@@ -3096,8 +3090,7 @@ def objects_text(plans):
     arguments have the reference's names; the required ones come first, in its order. An object that makes another
     (CubicSpline a PPoly) has that one's methods. A row with its fit's own name (make_interp_spline) is a def that
     answers the object: `var s = make_interp_spline(x^, y^, k=3)`. "" when the schema has no object."""
-    if "words" not in plans:
-        plans = plan.build_plans(plans)
+    plans = plan.plans_of(plans)
     offered = [f for f in plans["functions"] if not f.get("c_pending")]
     rows = plan.objects(offered)
     if not rows:
@@ -3196,10 +3189,7 @@ def objects_text(plans):
         body = len(out)
         out += ["        var held = HeldFit()"] + lays
         if o["fit"]:
-            taken = [s["name"] for s in o["fit"]["signature"] if s["name"] in set(o["fit_takes"])]
-            arrays = {a["name"] for a in o["fit"]["arrays"]}
-            out += lists([("fit_arrays", [n for n in taken if n in arrays]),
-                          ("fit_values", [n for n in taken if n not in arrays])])
+            out += lists(zip(("fit_arrays", "fit_values"), o["fit_given"]))
             out.append("        var got = held.fit(function_id(%s), fit_arrays, fit_values)" % path_constant(o["fit"]))
         for r in o["defaults"]:
             out += ["        if held.lacks(%s)%s:" % (json.dumps(r["param"]), " and held.says(%s, %s)" % (
@@ -3242,7 +3232,7 @@ def objects_text(plans):
             else:  # (held arrays this function does not take, or the method's own of a held one's name)
                 out += lists([("uses", uses)])
                 call = "self.held.call_with(self._ids[%d], takes, uses, own^)" % k
-            replaces = [a["argument"] for a in m["own"] if a["replaces"]]
+            replaces = m["replaced"]
             if replaces:
                 out += lists([("replaces", replaces)]) + ["        var changed = own.picked(replaces)"]
             if not m["answers"]:
@@ -3442,8 +3432,7 @@ def functions_text(plans):
     no wrapper is generated here; a constant that is a table is a function of its name answering Mojo's nearest native
     form of it (lane w620c: `mojo_table_constant_lines`; it was listed as not offered). (`plans`: the plans, or a
     manifest a test hands over, planned first.)"""
-    if "words" not in plans:
-        plans = plan.build_plans(plans)
+    plans = plan.plans_of(plans)
     out = ["# SPDX-License-Identifier: Apache-2.0",
            "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.",
            '"""THE MOJO ADAPTER\'S FUNCTIONS AND CONSTANTS, GENERATED (lane R2 GEN-3): the public path of each function',
@@ -3500,25 +3489,11 @@ def functions_text(plans):
 
 def mojo_string(text):
     """A Mojo string literal of `text` (UTF-8 kept as is; backslash, quote and control characters escaped)."""
-    out = []
-    for ch in text:
-        if ch == "\\":
-            out.append("\\\\")
-        elif ch == '"':
-            out.append('\\"')
-        elif ch == "\n":
-            out.append("\\n")
-        elif ch == "\t":
-            out.append("\\t")
-        elif ord(ch) < 32:
-            out.append("\\x%02x" % ord(ch))
-        else:
-            out.append(ch)
-    return '"%s"' % "".join(out)
+    return plan.quoted(text)
 
 
 #: what the forms test's typed constructions call, recorded as the structs are written (init_text)
-FORMS = {"estimators": {}}
+FORMS = forms_expect.Written()
 
 #: where the forms test's typed entries go (built by tools/ops/adapter_forms.sh as stub_forms.mojo is)
 FORMS_OUT = "src/mojo_api/tests/stub_forms_typed.mojo"
@@ -3578,7 +3553,7 @@ def forms_typed_mojo(plans):
 
     # (a function taking an estimator setting: forms_exclusions.json "mojo" value_kinds, with its reason; a case
     # this filter refuses is a gap gen_adapters.py names)
-    cases = plan.forms_cases(plans, lambda c: c["path"] in paths, ctor_ok, language=LANG)
+    cases = plan.forms_cases(paths, ctor_ok, LANG)
     consts = [fn_constant(c["path"]) for c in cases["functions"]]
     structs = [mojo_name(c["name"], "estimator") for c in cases["estimators"]]
     out = ["# SPDX-License-Identifier: Apache-2.0",
@@ -3927,7 +3902,7 @@ def render(manifest, conformance, function_conformance=None):
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    FORMS["estimators"].clear()
+    FORMS.start()
     conformance, function_conformance = plans["conformance"], plans["function_conformance"]
     estimators, left = mojo_offered(plans)
     # lane wire-gen (C56): "<Class>.<method>" is a static constructor of <Class> (made by the ENTRY's name)
@@ -4532,10 +4507,9 @@ def cross_language_mojo(plans, estimators):
                 cross_language.GAPS.append((c["case"], "the Mojo adapter offers no %s%s" % (
                     c["estimator"], "" if e is None else "." + str(c["method"]))))
                 continue
-            rows, cols, xdata = c["x"]
+            rows, _cols, xdata = c["x"]
             # (lane w620c) a rank-3 X: the generated forms' rows, steps, features (steps_variant)
-            steps = c.get("x_steps", 0)
-            shape = "%d, %d" % (rows, cols) if not steps else "%d, %d, %d" % (rows, steps, cols // steps)
+            shape = ", ".join(map(str, c["x_array"][1]))
             body += ["    var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in xdata),
                      "    var model = %s(wrapped=Member(String(%s), keys^, values^))" % (
                          mojo_name(c["estimator"], "estimator"), json.dumps(c["estimator"]))]
@@ -4565,12 +4539,12 @@ def cross_language_mojo(plans, estimators):
                 # lane w646b (the attribute kind): the attribute read by name, ONE Member.present (the core's one
                 # attribute answer), each listed field digested in its declared dtype (field_array)
                 # (a refusal after the state line is printed under the attribute's first part, never a second state)
-                first_part = cross_language.attribute_part(c["attribute"], c["attribute_fields"][0])
+                first_part = c["attribute_rows"][0][1]
                 body += ["    try:",
                          "        var attribute = model.member.present(String(%s))" % json.dumps(c["attribute"])]
-                for f, dt in zip(c["attribute_fields"], c["attribute_dtypes"]):
+                for f, part, dt in c["attribute_rows"]:
                     body.append("        digest_line(%s, %s, field_array(attribute, String(%s), %s), %s, \"\")" % (
-                        json.dumps(c["case"]), json.dumps(cross_language.attribute_part(c["attribute"], f)),
+                        json.dumps(c["case"]), json.dumps(part),
                         json.dumps(f), json.dumps(dt), json.dumps(dt)))
                 body += ["    except error:",
                          "        refused(%s, %s, String(error))" % (json.dumps(c["case"]), json.dumps(first_part))]
@@ -4633,12 +4607,8 @@ def cross_language_mojo(plans, estimators):
     return "\n".join(out)
 
 
-class UnusedParameter(Exception):
-    """A generated Mojo def names a parameter its body never reads (audit matlab-mojo, the rule of rust_template's
-    UnusedParameter, audit fix-cpp-args 2026-12-10: the conformal fit took X_train and y_train and sent only the
-    params' arrays). The Mojo compiler does not refuse an unused argument, so generation FAILS here, naming the def and
-    the parameter. A parameter whose name starts with "_" is unread on purpose and is not reported. Not a ValueError
-    (nothing turns it into a LEFT line)."""
+#: a parameter that a def's body never reads (unread.py). One whose name starts with "_" is unread on purpose
+UnusedParameter = unread.UnusedParameter
 
 
 #: a def head of the generated Mojo: its indent, its name, its parameters' bracket (and the "(" that opens its list)
@@ -4699,29 +4669,17 @@ def _mojo_parameter_names(params):
     return found
 
 
-def mojo_unused_parameters(text):
-    """Every (line number, def, parameter) of `text`'s defs whose body never names a parameter of its own, read from
-    the emitted text itself: a def head holds its whole parameter list on its line (a head whose list does not close
-    there FAILS: the scan must see every def); its body is the rest of the head's line after the ":" and every later
-    line indented deeper than the head (or blank). Literals and comments are not uses. A body that is only `...` (a
-    trait's declaration) is not read."""
-    lines = text.split("\n")
+def _mojo_defs(lines):
+    """The defs of the emitted lines (unread.unused): a def head holds its whole parameter list on its line (a head whose list
+    does not close there FAILS: the scan must see every def); its body is the rest of the head's line after the ":" and every
+    later line indented deeper than the head (or blank). A body that is only `...` (a trait's declaration) is not read."""
     code = _mojo_code_lines(lines)
-    found = []
     for i, line in enumerate(code):
         head = _MOJO_DEF_HEAD.match(line)
         if head is None:
             continue
         start = head.end() - 1
-        depth, close = 0, -1
-        for k in range(start, len(line)):
-            if line[k] in "([":
-                depth += 1
-            elif line[k] in ")]":
-                depth -= 1
-                if depth == 0:
-                    close = k
-                    break
+        close = unread.closing(line, start, "([", ")]")
         if close < 0:
             raise UnusedParameter("mojo_template: line %d: def %s's parameter list does not close on its line; the "
                                   "unused-parameter scan reads one-line heads only" % (i + 1, head.group(2)))
@@ -4735,21 +4693,18 @@ def mojo_unused_parameters(text):
         text_of_body = "\n".join(body)
         if text_of_body.strip() == "...":
             continue
-        for name in _mojo_parameter_names(line[start + 1:close]):
-            if not re.search(r"\b%s\b" % re.escape(name), text_of_body):
-                found.append((i + 1, head.group(2), name))
-    return found
+        yield i, head.group(2), line[start + 1:close], text_of_body
+
+
+def mojo_unused_parameters(text):
+    """Every (line number, def, parameter) of `text` whose body never names it (unread.unused)."""
+    return unread.unused(text, _mojo_defs, _mojo_parameter_names)
 
 
 def no_unused_parameters(path, text):
-    """`text` when no def it holds names a parameter its body does not use; else generation FAILS (UnusedParameter),
-    naming each one."""
-    unused = mojo_unused_parameters(text)
-    if unused:
-        raise UnusedParameter("mojo_template: %s: %d named parameter(s) the generated body never sends: %s. Send each "
-                              "under its core name, or write it `_name` with the reason it is unread" % (
-                                  path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
-    return text
+    """`text` when no def it holds names a parameter its body does not use; else generation FAILS (UnusedParameter)."""
+    return unread.none_unused("mojo_template", path, text, mojo_unused_parameters(text), ". Send each under its core name, or "
+                              "write it `_name` with the reason it is unread")
 
 
 # ---- THE BINDING TO THE BUILT LIBRARY (lane mojo-link-c, 2026-12-11)
@@ -5147,8 +5102,7 @@ def identifiers(plans):
     fn_constant, constant_name). The structs and their methods, accessors and arguments are read off the generated def
     lines themselves, so a name that bypasses mojo_name is still checked; the runtime's fixed members (load, clone,
     digest, ...) are not rows: an overload of one by a generated method is the compiler's to judge."""
-    if "words" not in plans:
-        plans = plan.build_plans(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = mojo_offered(plans)
     module = "module:" + OUT
     for e in [x for x in estimators if x["constructs"]]:

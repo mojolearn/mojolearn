@@ -5,6 +5,11 @@ function varargout = ballistic_trajectory(varargin)
 %     r0: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 %     v0: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 %     t_eval: an array (F32). The times at which the state is given (s), increasing.
+%     g: an array (F32), optional. Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN).
+%     ballistic_coefficient: an array (F32), optional. Cd A / m (m^2 / kg), non-negative; 0: no drag.
+%     rho0: an array (F32), optional. The density at h0 (kg / m^3).
+%     h0: an array (F32), optional. The reference height of the atmosphere (m).
+%     scale_height: an array (F32), optional. The atmosphere's scale height (m), positive.
 %     method: The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt (str, default "RK45").
 %     t0: The time of r0, v0 (s) (float, default 0.0).
 %     dt: The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for the other methods (float|None, default null).
@@ -13,11 +18,6 @@ function varargout = ballistic_trajectory(varargin)
 %     max_step: The largest step (s) of solve_ivp's methods, positive (float, default Inf).
 %     first_step: The first step (s) of solve_ivp's methods, positive; None: SciPy's choice (float|None, default null).
 %     max_steps: The most steps of one body, at least 1 (int, default 100000).
-%     g: Uniform gravity along -z (m / s^2) (float, default 9.80665).
-%     ballistic_coefficient: Cd A / m (m^2 / kg), non-negative; 0: no drag (float, default 0.0).
-%     rho0: The density at h0 (kg / m^3) (float, default 1.225).
-%     h0: The reference height of the atmosphere (m) (float, default 0.0).
-%     scale_height: The atmosphere's scale height (m), positive (float, default 8500.0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: r, v

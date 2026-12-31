@@ -33,6 +33,7 @@ __all__ = [
     'lsqr',
     'matrix_power',
     'minres',
+    'multigrid_solve',
     'norm',
     'onenormest',
     'operator_args_gradient',
@@ -217,6 +218,9 @@ def matrix_power(A: ArrayLike, power: Int, *, device: Literal["gpu", "cpu"] | No
 
 def minres(A: ArrayLike, b: ArrayLike, x0: ArrayLike | None = ..., *, rtol: Float = ..., shift: Float = ..., maxiter: Int | None = ..., M: ArrayLike | None = ..., callback: None = ..., show: bool = ..., check: bool = ..., preconditioner: Literal["none", "jacobi"] | None = ..., args: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, int]:
     """Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres)."""
+
+def multigrid_solve(hierarchy: ArrayLike | None, b: ArrayLike, x0: ArrayLike | None = ..., tol: Float = ..., maxiter: Int | None = ..., cycle: Literal["V", "W", "F"] = ..., accel: Literal["cg", "bicgstab", "gmres", "minres"] | None = ..., *, A: ArrayLike | None = ..., method: Literal["ruge_stuben", "smoothed_aggregation"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, int, NDArray] | Varies:
+    """Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned."""
 
 def norm(x: ArrayLike, ord: Literal["fro", "f"] | Int | Float | None = ..., axis: Int | tuple[Any, ...] | Sequence[Any] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Norm of a sparse matrix (scipy.sparse.linalg.norm), over its stored entries."""

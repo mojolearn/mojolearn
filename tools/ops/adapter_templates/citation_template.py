@@ -20,6 +20,7 @@ Called by tools/ops/gen_adapters.py like a language template (`--lang citation`)
 the marked files, not the manifest. Serial by nature: seven small text files.
 """
 import json
+from . import plan
 from .descriptions import GUIDES
 from pathlib import Path
 
@@ -194,10 +195,6 @@ def cite_text(c):
         ""])
 
 
-def mojo_string(text):
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
-
-
 def core_words(c):
     """core/citation_words.mojo: the cite text as one Mojo constant (core/citation_text.mojo fills the version)."""
     return "\n".join([
@@ -207,8 +204,8 @@ def core_words(c):
         "from capi/citation.json, the one place the paper's citation lives. CITATION_VERSION_MARK stands where",
         'core/citation_text.mojo puts the library\'s own version. Constants only: no imports, nothing computed."""',
         "",
-        "comptime CITATION_VERSION_MARK = %s" % mojo_string(VERSION_MARK),
-        "comptime CITATION_TEXT = %s" % mojo_string(cite_text(c)),
+        "comptime CITATION_VERSION_MARK = %s" % plan.quoted(VERSION_MARK),
+        "comptime CITATION_TEXT = %s" % plan.quoted(cite_text(c)),
         ""])
 
 

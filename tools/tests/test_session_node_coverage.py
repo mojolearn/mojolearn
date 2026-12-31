@@ -20,7 +20,9 @@ FUNCTIONS = [{"path": "sde.sdeint", "module": "sde", "outputs": [{"name": "ys", 
 SESSION = {"name": "Session", "family": "SESSION", "methods": [
     {"name": "function", "outputs": [{"name": "outputs", "kind": "tensors"}]},
     {"name": "sum", "outputs": [{"name": "h", "kind": "tensor"}]},
-    {"name": "numpy", "outputs": [{"name": "array", "kind": "data"}]}]}
+    {"name": "numpy", "outputs": [{"name": "array", "kind": "data"}]},
+    {"name": "tensor", "outputs": [{"name": "h", "kind": "tensor"}]}, {"name": "backward", "outputs": []},
+    {"name": "grad", "outputs": [{"name": "g", "kind": "data"}]}]}
 MANIFEST = {"functions": FUNCTIONS, "estimators": [
     SESSION, {"name": "Ridge", "family": "LINEAR", "methods": [{"name": "fit", "output": {"form": "self"}}]},
     {"name": "ImportedProgram", "family": "PROGRAM", "methods": []}]}
@@ -67,7 +69,7 @@ def test_a_test_executes_the_function_of_a_node():
     assert executed(node("sde.sdeint", refusal="ValueError: no"), READ)[1] == set()
     assert executed(node("Ridge.fit"), node("sde.unknown"), READ)[1] == set()
     # the state that the function answers is held, as a plain call's is
-    assert "ImportedProgram" in executed(node("import_model"), READ)[0]
+    assert "ImportedProgram" in executed(node("import_model"), SUM, READ)[0]
 
 
 def test_a_node_is_judged_by_the_stated_read_of_its_tensors():
@@ -78,6 +80,36 @@ def test_a_node_is_judged_by_the_stated_read_of_its_tensors():
     assert status(form(node("sde.sdeint"), SUM, READ, expect=[]))["sde.sdeint"] == "executed"
     assert status(form(READ, node("sde.sdeint")))["sde.sdeint"] == "executed"
     assert status(form(node("sde.sdeint", refusal="ValueError: no"), READ))["sde.sdeint"] == "none"
+
+
+OTHER = {"method": "tensor", "values": [{"key": "x", "kind": "float", "number": 1.0}], "as": "$x"}
+LOST = {"method": "sum", "values": [{"key": "input", "ref": "$ys"}], "as": "$lost"}
+SUM_X = {"method": "sum", "values": [{"key": "input", "ref": "$x"}], "as": "$all"}
+
+
+def given(*names):
+    """A node of sde.sdeint that is given the tensors named."""
+    call = node("sde.sdeint")
+    call["values"] += [{"key": "inputs", "ref": n} for n in names]
+    return call
+
+
+def test_planted_a_node_whose_answer_nothing_compares_is_no_test_of_it():
+    # thrown away; thrown away beside a judged call that reads the same input; handed on to a call whose answer is thrown away
+    for calls in ((OTHER, node("sde.sdeint"), SUM_X, READ), (OTHER, given("$x"), SUM_X, READ),
+                  (OTHER, given("$x"), LOST, SUM_X, READ)):
+        assert executed(*calls)[1] == set()
+        assert status(form(*calls))["sde.sdeint"] == "executed"
+
+
+def test_a_node_is_judged_through_the_gradients_its_answer_left():
+    back = {"method": "backward", "values": [{"key": "loss", "ref": "$all"}]}
+    grad = {"method": "grad", "values": [{"key": "h", "ref": "$x"}], "digest": True}
+    assert executed(OTHER, given("$x"), SUM, back, grad)[1] == {"sde.sdeint"}
+    assert status(form(OTHER, given("$x"), SUM, back, grad))["sde.sdeint"] == "through"
+    # PLANTED: the backward is of another tensor, or there is none
+    assert executed(OTHER, given("$x"), LOST, SUM_X, back, grad)[1] == set()
+    assert executed(OTHER, given("$x"), SUM, grad)[1] == set()
 
 
 def test_the_real_tests_of_the_functions_that_nodes_alone_call():

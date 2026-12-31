@@ -5,7 +5,7 @@ function varargout = freqs_zpk(varargin)
 %     z: an array (F64/C128). The zeros, complex or real, 1-D.
 %     p: an array (F64/C128). The poles, complex or real, 1-D.
 %     k: The gain (float, required).
-%     worN: The number of frequencies, or the frequencies in rad/s (int|list|tuple|array|None, default 200).
+%     worN: The number of frequencies, or the frequencies in rad/s. In a session the frequencies may be a 1-D tensor that requires a gradient (int|list|tuple|array|None, default 200).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: w, h
 %     w: The angular frequencies.

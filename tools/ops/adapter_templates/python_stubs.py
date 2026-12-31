@@ -1047,9 +1047,7 @@ class Stubs:
         if m.get("nested_result"):
             return FORMS["nested dict"]
         if m.get("pairs"):
-            windows = {x["iterated"]["window"] for x in e["offered_methods"]
-                       if isinstance(x.get("iterated"), dict) and x["iterated"].get("window")}
-            return ("list[%s]" if m["name"] in windows else "Iterator[%s]") % FORMS["folds"]
+            return ("list[%s]" if m["name"] in plan.window_methods(e["offered_methods"]) else "Iterator[%s]") % FORMS["folds"]
         if m.get("answer_pair"):
             return FORMS["answer pair"]
         if (m.get("python_ragged_output") or {}).get("counts"):

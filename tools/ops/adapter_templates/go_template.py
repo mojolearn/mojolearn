@@ -77,6 +77,7 @@ from adapter_templates import names as naming
 from adapter_templates import plan
 from adapter_templates import forms_expect
 from adapter_templates import cross_language
+from adapter_templates import unread
 from adapter_templates import views
 
 LANG = "go"
@@ -222,9 +223,7 @@ HEADER_NAMING = [
 MODEL_MEMBERS = MODEL_HELPERS | GO_WORDS
 
 
-class NameClash(RuntimeError):
-    """Rule 2 of the names rule above MODEL_HELPERS: a core name meets a runtime member's name. Generation FAILS,
-    naming both sides; never a silent rename, never a LEFT line (not a ValueError, so no caller turns it into one)."""
+NameClash = naming.NameClash  # rule 2 of the names rule above MODEL_HELPERS: a core name meets a runtime member's
 # The language's protocol of Python's container methods (manifest "protocol", W1C-GEN section 3 (5)): Go's
 # idiomatic names (a Len method, as sort.Interface; Items for the whole sequence; At for an index, as Matrix.At;
 # Call for __call__, as Go names a function value's call).
@@ -329,21 +328,6 @@ def sentence(text):
     return t + "." if t else ""
 
 
-def py_literal(v):
-    """A value as Python writes it (for the docs only)."""
-    if v is None:
-        return "None"
-    if v is True:
-        return "True"
-    if v is False:
-        return "False"
-    if isinstance(v, str):
-        return "'%s'" % v
-    if isinstance(v, list):
-        return "(%s)" % ", ".join(py_literal(x) for x in v)
-    return repr(v)
-
-
 class Names:
     """Every Go identifier the package declares: the runtime's and the generated ones; a second taker is refused."""
 
@@ -364,11 +348,8 @@ class Names:
         if not IDENT.match(ident):
             raise ValueError("go_template: %s gives %r, which is not a Go identifier: add a naming rule" % (
                 origin, ident))
-        if ident in self.seen:
-            raise ValueError("go_template: %s and %s both give the Go name %s: add a naming rule" % (
-                self.seen[ident], origin, ident))
-        self.seen[ident] = origin
-        return ident
+        return naming.take(self.seen, ident, origin, lambda other: ValueError(
+            "go_template: %s and %s both give the Go name %s: add a naming rule" % (other, origin, ident)))
 
 
 # ---- what Go offers (offer.py, then the runtime's call forms) ----------------------------------------------------
@@ -676,13 +657,8 @@ def go_offered(plans):
     """(offered estimators, left out): the shared offer less what the Go runtime has no call form for, and less a
     method or accessor whose Go name meets another of its type. Each estimator carries `offered_methods` and
     `go_attributes` (the attributes with an accessor)."""
-    estimators, left = [], []
-    for e in plans["estimators"]:
-        why = go_estimator_reason(e)
-        if why:
-            left.append((e["name"], None, why))
-        else:
-            estimators.append(dict(e))
+    left = []
+    estimators = plan.offer(plans["estimators"], go_estimator_reason, dict, left)
     for e in estimators:
         # (audit left-rust: rule 2, a runtime member's name, fails generation in helper_clash; rule 4, Go's words)
         taken = {n: "Go's own word %s (the embedded *Model)" % n for n in GO_WORDS}
@@ -756,13 +732,13 @@ def fit_method(e):
 def param_doc(p):
     text = sentence(p.get("doc"))
     if p.get("choices"):
-        text += " One of %s." % ", ".join(py_literal(c) for c in p["choices"])
+        text += " One of %s." % ", ".join(plan.python_text(c) for c in p["choices"])
     if p.get("required"):
         text += " Required."
     elif p["has_default_number"]:
         text += " Default: %s." % p["default_number"]
     else:
-        text += " Default: %s." % py_literal(p.get("default"))
+        text += " Default: %s." % plan.python_text(p.get("default"))
     return text.strip()
 
 
@@ -988,7 +964,7 @@ def field_default(p):
         return ""
     if p["has_default_number"]:
         return str(p["default_number"])
-    return py_literal(p.get("default"))
+    return plan.python_text(p.get("default"))
 
 
 def field_doc(p):
@@ -997,7 +973,7 @@ def field_doc(p):
     Python writes it. One line (a trailing comment)."""
     text = sentence(p.get("doc"))
     if p.get("choices"):
-        text += " One of %s." % ", ".join(py_literal(c) for c in p["choices"])
+        text += " One of %s." % ", ".join(plan.python_text(c) for c in p["choices"])
     if p.get("required"):
         text += " Required."
     if p.get("positions"):
@@ -1210,7 +1186,7 @@ def method_help_go(go, m):
     if keys:
         out.append("// Keyword options (Keyword(name, value)):")
         for p in keys:  # driver-loop: over the method's keywords (generation time)
-            default = "required" if p.get("required") else "default %s" % py_literal(p.get("default"))
+            default = "required" if p.get("required") else "default %s" % plan.python_text(p.get("default"))
             out += comment_wrap("%s: %s (%s%s)." % (p["name"], sentence(p["doc"]).rstrip("."), default,
                                                     list_help_go(p)), "//   - ", "//     ")
         out.append("//")
@@ -1223,6 +1199,17 @@ def method_help_go(go, m):
     return out
 
 
+#: what a method also takes, a sentence each (plan.method_notes; runtime_table.go: a *Table is an Array)
+METHOD_NOTES = {
+    "x_table": " X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent "
+               "for the call.",
+    "x_rank4": " X may be a rank-4 *Tensor (n x c x h x w, a CNN's images): it goes as n rows of c*h*w values in C "
+               "order (MOJOLEARN_INPUT_X4).",
+    "fit_keywords_of": " Keyword(name, v) passes a fit keyword of the estimator given as %s (Python's **fit_params): the "
+                       "core forwards it and refuses an unknown name in that estimator's words.",
+}
+
+
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): what the caller hands over;
     the runtime adds nothing (a rank-4 Tensor is already n rows of c*h*w in C order: Tensor.view). (The method's own
@@ -1231,21 +1218,7 @@ def method_forms_doc(m):
     if m.get("go_taken"):
         # lane left-rust (the naming rule's step 2, go_offered)
         out += " Its Go name: %s is another member's of this type (the package's names rule)." % m["go_taken"]
-    if m.get("x_table"):
-        # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (runtime_table.go: a
-        # *Table is an Array, MOJOLEARN_X_TABLE), its columns lent for the call
-        out += (" X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent "
-                "for the call.")
-    if m.get("x_rank4"):
-        # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word
-        out += (" X may be a rank-4 *Tensor (n x c x h x w, a CNN's images): it goes as n rows of c*h*w values in C "
-                "order (MOJOLEARN_INPUT_X4).")
-    if m.get("fit_keywords_of"):
-        # the nested estimator's fit keywords (Python's **fit_params), forwarded by the core by that estimator's names
-        out += (" Keyword(name, v) passes a fit keyword of the estimator given as %s (Python's **fit_params): the "
-                "core forwards it and refuses an unknown name in that estimator's words." % m["fit_keywords_of"])
-    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
-    return out
+    return out + "".join(plan.method_notes(m, METHOD_NOTES))
 
 
 def method_go(t, m, var, call_options, record=None):
@@ -1637,7 +1610,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     elif kinds == ["self"]:
         lines += [doc + "; it returns the object.", "func (e *%s) %s(%s) (*%s, error) {" % (t, go, sig, t)] + block + [
                   "\treturn selfOr(e, errOf(%s))" % call, "}", ""]
-    elif len(outs) == 1 and kinds[0] == "data" and (method_output_nested(outs[0]) or outs[0].get("per_output")):
+    elif len(outs) == 1 and kinds[0] == "data" and (outs[0]["nested"] or outs[0].get("per_output")):
         # (lane w651, a parity defect the cross-language state case met: a PER-OUTPUT output, ImportedProgram.Run's
         # `outputs`, is answered by the core as the LIST "outputs" of "outputs.<k>" (core/member_result.mojo
         # member_result_per_output_list), which the one nested reader gives as Items; the single-output branch below
@@ -1744,14 +1717,6 @@ def self_method_go(names, t, m, var, made, call_options, answer=None):
             "\t}",
             "\treturn %s" % expr,
             "}", ""]
-
-
-def method_output_nested(o):
-    """True when a METHOD's output is answered nested by the core and read by the one nested reader by its name: a
-    split / list output (plan output "nested"), or, lane thin5-core D3 (plan.method_plan), an output with a tuple / list
-    container (Session.shape, learning_rates), which the method plan marks "nested" (an estimator's methods are
-    plans). (thin6-core: plan.output_container answers None, its call deleted.)"""
-    return bool(o.get("nested")) or plan.output_plan(o)["nested"]
 
 
 def container_parts(a):
@@ -2356,9 +2321,7 @@ def estimator_go(names, e):
         keywords = args_name if args_struct else None
         type_decls += args_struct
         input_lines, input_made = keyword_input_funcs(names, prefix, owner, m)
-        it = m.get("iterated")
-        lazy = (it if isinstance(it, dict) and it.get("window") and it.get("total")
-                and {it["window"], it["total"]} <= {x["name"] for x in e["offered_methods"]} else None)
+        lazy = plan.iterated_of(m, {x["name"]: x for x in e["offered_methods"]})
         mixin = method_mixin(m) if lazy is None else None
         # audit go-api: the arrays a method takes by name (IVFIndex.search's filter, Sequential.predict's graph,
         # UMAP.fit_transform's graph), each given as KeywordArrays and sent in the call's array block on every path
@@ -2410,13 +2373,13 @@ def estimator_go(names, e):
             private = go[0].lower() + go[1:] + "All"
             out += [x.replace(" %s(" % go, " %s(" % private, 1).replace("// %s " % go, "// %s " % private, 1)
                     for x in hidden]
-            window_var = lc + pascal(lazy["window"]) + "Method"
-            total_var = lc + pascal(lazy["total"]) + "Method"
-            total_m = next(x for x in e["offered_methods"] if x["name"] == lazy["total"])
+            window_m, total_m, chunk = lazy
+            window_var = lc + pascal(window_m["name"]) + "Method"
+            total_var = lc + pascal(total_m["name"]) + "Method"
             count = ((total_m.get("outputs") or [{}])[0]).get("name") or total_m["name"]
             out += ["// %s returns the Python method %s lazily: a *Windows whose Next answers one window of at most %d "
                     "splits read from the core at a time (%s), each item one (train, test) split." % (
-                        go, m["name"], int(lazy.get("chunk") or 1), lazy["window"]),
+                        go, m["name"], chunk, window_m["name"]),
                     "func (e *%s) %s(x Array, opts ...CallOption) (*Windows, error) {" % (t, go),
                     "\tn, err := modelOf(e).callResult(%s, x, nil, opts)" % total_var,
                     "\tif err != nil {", "\t\treturn nil, err", "\t}",
@@ -2424,7 +2387,7 @@ def estimator_go(names, e):
                     "\t\tw := append(append([]CallOption{}, opts...), Keyword(\"start\", Int(start)), "
                     "Keyword(\"count\", Int(count)))",
                     "\t\treturn modelOf(e).callResult(%s, x, nil, w)" % window_var,
-                    "\t}, countOf(n, %s), %d), nil" % (go_str(count), int(lazy.get("chunk") or 1)),
+                    "\t}, countOf(n, %s), %d), nil" % (go_str(count), chunk),
                     "}", ""]
         else:
             out += method_go(t, m, var, call_options, record)
@@ -2686,10 +2649,10 @@ def one_state_type(names, f):
     """audit w632a: the Go type a function returns when its one output is ONE new state (kind "state"): the generated
     type of its declared class (`*SingleCellData`, when estimators_go made it), else `Estimator`; None for any other
     function (it returns its Outputs)."""
-    outs = f.get("outputs") or []
-    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+    one = plan.one_state(f)
+    if one is None:
         return None
-    cls = outs[0].get("kind_name")
+    cls = one.get("kind_name")
     return "*%s" % type_name(cls) if cls and cls in names.wrapped else "Estimator"
 
 
@@ -3059,13 +3022,11 @@ def objects_go(names, functions):
             go_str(r["param"]), value(r["value"]), go_str(r["when"][0] if r["when"] else ""),
             go_str(r["when"][1] if r["when"] else "")) for r in items) if items else "nil"
 
-    def split(f, taken):
-        """The function's arrays (heldArray rows) and values among `taken`, in its signature's order."""
+    def split(f, given):
+        """What the function is given (the arrays, as heldArray rows; the values)."""
         arrays = {a["name"]: a for a in f["arrays"]}
-        order = [s["name"] for s in f["signature"] if s["name"] in taken]
         return ("[]heldArray{%s}" % ", ".join("{%s, %s, %s}" % (
-            go_str(n), go_rank(arrays[n]), "true" if arrays[n].get("list") else "false") for n in order if n in arrays),
-            strings([n for n in order if n not in arrays]))
+            go_str(n), go_rank(arrays[n]), "true" if arrays[n].get("list") else "false") for n in given[0]), strings(given[1]))
 
     def fn_var(f):
         return FORMS["vars"][f["path"]]
@@ -3096,13 +3057,13 @@ def objects_go(names, functions):
         specs = {s["name"]: plan.object_spec(o, s["name"]) for s in o["signature"]}
         arrays = [s["name"] for s in o["signature"] if specs[s["name"]][0]]
         values = [s["name"] for s in o["signature"] if not specs[s["name"]][0]]
-        fit_arrays, fit_values = split(o["fit"], set(o["fit_takes"])) if o["fit"] else ("nil", "nil")
+        fit_arrays, fit_values = split(o["fit"], o["fit_given"]) if o["fit"] else ("nil", "nil")
         typ = types[o["makes"]]
         ctor = None if o["same_name"] else names.take("New" + go_name(pascal(o["module"]) + pascal(o["name"]), "function"), "the constructor of %s" % path)
         out += [one_line(vars_[o["name"]], "objectRow", [
             ("name", go_str(path)), ("makes", go_str("%s.%s" % (o["module"], o["makes"]))),
             ("fit", fn_var(o["fit"]) if o["fit"] else "nil"), ("fitArrays", fit_arrays), ("fitValues", fit_values),
-            ("keeps", strings([k for k, _ in o["keeps"]])), ("numbers", strings([k for k, v in o["keeps"] if v])),
+            ("keeps", strings(o["kept"])), ("numbers", strings(o["numbers"])),
             ("takes", strings(values)), ("holds", strings(o["holds"])), ("defaults", rules(o["defaults"]))]), ""]
         if ctor is None:
             continue
@@ -3130,17 +3091,15 @@ def objects_go(names, functions):
             var = names.take("met" + pascal(o["module"]) + pascal(o["name"]) + method, "%s.%s's %s" % (
                 o["module"], o["name"], m["name"]))
             spec = {a["name"]: a for a in f["arrays"]}
-            own_arrays = [a for a in m["own"] if a["array"]]
-            own_values = [a for a in m["own"] if not a["array"]]
-            got_arrays, got_values = split(f, set(m["held"]) | {a["argument"] for a in m["own"]})
+            own_arrays, own_values = m["own_arrays"], m["own_values"]
+            got_arrays, got_values = split(f, m["given"])
             out += [one_line(var, "objectMethod", [
                 ("name", go_str(m["name"])), ("fn", fn_var(f)), ("arrays", got_arrays), ("values", got_values),
                 ("own", "[]ownValue{%s}" % ", ".join("{%s, %s, %s}" % (
                     go_str(a["name"]), go_str(a["argument"]), "true" if a["held"] else "false") for a in own_values)
                  if own_values else "nil"),
                 ("answers", vars_[m["answers"]] if m["answers"] else "nil"), ("sets", rules(m["sets"])),
-                ("keeps", strings([k for k, _ in m["keeps"]])), ("numbers", strings([k for k, v in m["keeps"] if v])),
-                ("replaces", strings([a["argument"] for a in m["own"] if a["replaces"]])),
+                ("keeps", strings(m["kept"])), ("numbers", strings(m["numbers"])), ("replaces", strings(m["replaced"])),
                 ("drops", strings(m["drops"]))]), ""]
             formals = [formal(a["name"], spec[a["argument"]]) for a in own_arrays] + ["opts ...Option"]
             own = "map[string][]Array{%s}" % ", ".join(
@@ -3436,7 +3395,7 @@ def identifiers(plans):
 
 
 #: what the forms test's typed cases call, recorded as the wrappers are written (estimator_go, function_go)
-FORMS = {"functions": {}, "estimators": {}, "vars": {}}  # ("vars": every function's data variable by path, a body's too)
+FORMS = forms_expect.Written("vars")  # ("vars": every function's data variable by path, a body's too)
 
 
 def _go_value(gotype, kind, value, estimator_var):
@@ -3475,26 +3434,21 @@ def forms_typed_go(plans):
     """THE TYPED ENTRIES OF THE FORMS TEST (go/mojolearn/stub_forms_typed_test.go): one generated function and one
     generated constructor per distinct signature shape (plan.forms_cases, of what this template wrote: FORMS), each
     called with plain values over the stub library and its record (stub.last) checked."""
-    cases = plan.forms_cases(plans, lambda c: c["path"] in FORMS["functions"],
-                             lambda c: c["name"] in FORMS["estimators"], language=LANG)
+    cases = plan.forms_cases(FORMS["functions"], FORMS["estimators"], LANG)
     state = FORMS["estimators"].get(plan.FORMS_STATE_CLASS)
     session = FORMS["estimators"].get("Session")
     out = ["//go:build mojolearn_stub_forms", "",
            "// SPDX-License-Identifier: Apache-2.0", "//",
            # Go's own mark of a generated file (https://go.dev/s/generatedcode): gofmt, go vet and pkg.go.dev read it
-           "// Code generated by tools/ops/gen_adapters.py --lang go from capi/mojolearn_api.json; DO NOT EDIT.", "//",
-           "// THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
-           "// constructor per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases),",
-           "// each called with plain values over the stub library, which answers these functions by their real paths and",
-           "// computes nothing; its record of the call (stub.last) shows the name, the arrays in order with their ranks,",
-           "// shapes and sums, and each value's kind and value.",
+           "// Code generated by tools/ops/gen_adapters.py --lang go from capi/mojolearn_api.json; DO NOT EDIT.",
+           "//"] + forms_expect.notice("// ", "constructor", each_below=True) + [
            "package mojolearn", "", 'import (', '\t"strings"', '\t"testing"', ')', "",
            "type typedLine struct {", "\thead  string", "\tparts []string", "}", "",
-           "// (expected_calls.json \"array_data\": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
+           "// " + forms_expect.ARRAYS_SENT,
            "func typedArray(rank int, offset float64) Array {", "\tif rank == 2 {", "\t\tm := NewMatrix[float64](2, 2)",
            "\t\tcopy(m.Data, []float64{1 + offset, 2 + offset, 3 + offset, 4 + offset})", "\t\treturn m", "\t}",
            "\treturn Vector([]float64{1 + offset, 2 + offset, 3 + offset})", "}", "",
-           "// every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+           "// " + forms_expect.BY_HEAD,
            "func typedCheck(t *testing.T, record string, expect []typedLine) {", "\tt.Helper()",
            "\tfor _, fault := range typedFaults(record, expect) {", "\t\tt.Error(fault)", "\t}", "}", "",
            "// what the record lacks of the expected lines",
@@ -3513,9 +3467,7 @@ def forms_typed_go(plans):
            "\t}{"]
 
     def expect_go(expect):
-        return "[]typedLine{%s}" % ", ".join(
-            "{%s, %s}" % (go_str(h), "[]string{%s}" % ", ".join(go_str(p) for p in parts) if parts else "nil")
-            for h, parts in expect)
+        return forms_expect.expected(expect, go_str, "[]typedLine{%s}", "{%s, []string{%s}}", "{%s, nil}")
 
     for c in cases["functions"]:
         r = FORMS["functions"][c["path"]]
@@ -3708,11 +3660,8 @@ def cross_language_go(plans):
     cases = cross_language.cases(plans)
     out = ["// SPDX-License-Identifier: Apache-2.0", "//",
            "// Code generated by tools/ops/gen_adapters.py --lang go from capi/mojolearn_api.json; DO NOT EDIT.", "//"]
-    out += cross_language.notice("//")
-    out += ["//", "// The Go case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
-            "// every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
-            "// Serial by nature: one case after another over one library load.",
-            "package main", "", "import (", '\t"fmt"'] + (
+    out += cross_language.heading("//", "Go")
+    out += ["package main", "", "import (", '\t"fmt"'] + (
                 # (lane w651: the state cases' temporary directory)
                 ['\t"os"', '\t"path/filepath"'] if cross_language.state_cases(plans) else []) + ['\t"strings"', "",
             '\t"github.com/mojolearn/mojolearn/go/mojolearn"', ")", "",
@@ -3797,27 +3746,17 @@ def cross_language_go(plans):
             '\tfmt.Printf("INSTALL_CHECK report %s\\n", report)']
     for c in cases:
         if c["kind"] in ("estimator", "attribute"):
-            rows, cols, xdata = c["x"]
             opts = ", ".join("mojolearn.With(%s, %s)" % (go_str(k), _go_case_value(kind, v)) for k, kind, v in c["values"])
-            y = "nil"
-            if c["y"] is not None:
-                form, data = c["y"]
-                y = _go_array("I32" if form == "labels" else "F32", (len(data),), data)
-            steps = c.get("x_steps", 0)
-            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            x, y = _go_array(*c["x_array"]), _go_array(*c["y_array"]) if c["y_array"] else "nil"
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): `attribute` above
-                fields = c["attribute_fields"]
-                out += ["\tattribute(%s, %s, []mojolearn.Option{%s}, %s, %s, %s, []string{%s}, []string{%s}, "
-                        "[]string{%s})" % (
-                            go_str(c["case"]), go_str(c["estimator"]), opts, _go_array("F32", xshape, xdata), y,
-                            go_str(c["attribute"]), ", ".join(go_str(f) for f in fields),
-                            ", ".join(go_str(cross_language.attribute_part(c["attribute"], f)) for f in fields),
-                            ", ".join(go_str(d) for d in c["attribute_dtypes"]))]
+                out += ["\tattribute(%s, %s, []mojolearn.Option{%s}, %s, %s, %s, %s)" % (
+                    go_str(c["case"]), go_str(c["estimator"]), opts, x, y, go_str(c["attribute"]), ", ".join(
+                        "[]string{%s}" % ", ".join(map(go_str, words)) for words in zip(*c["attribute_rows"])))]
                 continue
             out += ["\testimator(%s, %s, []mojolearn.Option{%s}, %s, %s, %s, %s)" % (
                 go_str(c["case"]), go_str(c["estimator"]), opts, "true" if c["fit"] else "false",
-                _go_array("F32", xshape, xdata), y, go_str(c["method"] or ""))]
+                x, y, go_str(c["method"] or ""))]
             continue
         r = FORMS["functions"].get(c["path"])
         if r is None or any(k not in r["options"] for k, _kind, _v in c["values"]) or any(
@@ -3992,9 +3931,7 @@ def render(manifest, conformance, function_conformance=None):
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    FORMS["functions"].clear()
-    FORMS["vars"].clear()
-    FORMS["estimators"].clear()
+    FORMS.start()
     names = Names()
     estimators = estimators_go(plans, names)
     functions, _function_vars = functions_go(plans, names)
@@ -4048,8 +3985,7 @@ def view_entries(plans):
     functions, functions_left = go_functions(plans)
     OBJECT_ANSWERS.clear()
     OBJECT_ANSWERS.update(plan.object_answers(functions))
-    for table in FORMS.values():
-        table.clear()
+    FORMS.start()
     # (the two whole files, once, as `render` writes them: a name taken in the package leaves an operation out, and the
     # objects' rows name the data of the functions written before them)
     names = Names()
@@ -4178,92 +4114,36 @@ def _view_renamed(fields):
     return {core: field for core, field in fields.items() if field != pascal(core)}
 
 
-class UnusedParameter(Exception):
-    """A generated Go function names a parameter its body never reads (lane fix-cpp-args, 2026-12-10: the conformal Fit
-    took xTrain and yTrain and sent only fitParamsArrays; Go's compiler says nothing of an unused parameter). Generation
-    FAILS naming the function and the parameter. Not a Refused (nothing catches it)."""
-
+UnusedParameter = unread.UnusedParameter  # a parameter that a body never reads (unread.py)
 
 #: a Go string, raw string or rune literal (its contents are not code: a key "X_train" is not a use of xTrain)
 _GO_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|`[^`]*`|\'(?:\\.|[^\'\\])*\'')
 _GO_FUNC_NAME = re.compile(r"\s*([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(")
 
 
-def _go_code_only(line):
-    """`line` as code: its literals emptied, its // and /* */ comments removed (one scan from the left; audit
-    fix-cpp-args: a `/* xTrain */` was read as a use)."""
-    out, k, n = [], 0, len(line)
-    while k < n:
-        if line.startswith("//", k):
-            break
-        if line.startswith("/*", k):
-            end = line.find("*/", k + 2)
-            out.append(" ")
-            k = n if end < 0 else end + 2
-            continue
-        if line[k] in "\"'`":
-            lit = _GO_LITERAL.match(line, k)
-            if lit:
-                out.append(line[k] * 2)
-                k = lit.end()
-                continue
-        out.append(line[k])
-        k += 1
-    return "".join(out)
-
-
-def _go_closing(text, start):
-    """The index of the parenthesis closing the one at text[start], or -1."""
-    depth = 0
-    for k in range(start, len(text)):
-        if text[k] == "(":
-            depth += 1
-        elif text[k] == ")":
-            depth -= 1
-            if depth == 0:
-                return k
-    return -1
-
-
 def _go_parameter_names(params):
     """The named parameters of a Go parameter list (`a, b Array, opts ...CallOption`: a, b, opts); an unnamed list
     (`Array, error`) or `_` gives none."""
-    parts, depth, cur = [], 0, ""
-    for ch in params:
-        if ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth -= 1
-        if ch == "," and depth == 0:
-            parts.append(cur.strip())
-            cur = ""
-        else:
-            cur += ch
-    parts.append(cur.strip())
-    parts = [p for p in parts if p]
+    parts = [p.strip() for p in unread.pieces(params) if p.strip()]
     if not any(len(p.split(None, 1)) == 2 for p in parts):
         return []
     return [p.split(None, 1)[0] for p in parts if p.split(None, 1)[0] != "_"]
 
 
-def unused_parameters(text):
-    """Every (line number, function, parameter) of `text`'s top-level functions (gofmt's form: `func` at column 0, a
-    body on its header's line or ending at a `}` line of column 0) whose body never names a parameter (the receiver
-    excluded). Literals and comments are not uses."""
-    lines = text.split("\n")
-    found = []
+def _go_functions(lines):
+    """The top-level functions of the emitted lines (unread.unused; gofmt's form: `func` at column 0, a body on its header's
+    line or ending at a `}` line of column 0), the receiver no parameter."""
     i = 0
-    # (one pass over the emitted lines, at generation: a body found is skipped whole, so the scan is serial by nature)
     while i < len(lines):
-        line = _go_code_only(lines[i])
+        line = unread.code_only(lines[i], _GO_LITERAL)
         if not line.startswith("func "):
             i += 1
             continue
         k = 4
         if line[k:].lstrip().startswith("("):
-            k = _go_closing(line, line.index("(", k)) + 1
+            k = unread.closing(line, line.index("(", k)) + 1
         head = _GO_FUNC_NAME.match(line, k) if k > 0 else None
-        close = _go_closing(line, head.end() - 1) if head else -1
+        close = unread.closing(line, head.end() - 1) if head else -1
         if close < 0:
             # (audit fix-cpp-args: a func whose parameter list does not close on its line would be one the scan cannot
             # see: generation fails rather than pass it unread)
@@ -4274,25 +4154,23 @@ def unused_parameters(text):
             body = []
             while j + 1 < len(lines) and lines[j + 1].rstrip() != "}":
                 j += 1
-                body.append(_go_code_only(lines[j]))
+                body.append(unread.code_only(lines[j], _GO_LITERAL))
             body = "\n".join(body)
             j += 1
         else:
             body = line[close + 1:]
-        for name in _go_parameter_names(line[head.end():close]):
-            if not re.search(r"\b%s\b" % re.escape(name), body):
-                found.append((i + 1, head.group(1), name))
+        yield i, head.group(1), line[head.end():close], body
         i = j + 1
-    return found
+
+
+def unused_parameters(text):
+    """Every (line number, function, parameter) of `text` whose body never names it (unread.unused)."""
+    return unread.unused(text, _go_functions, _go_parameter_names)
 
 
 def no_unused_parameters(path, text):
     """`text` when no function it defines names a parameter its body does not use; else generation FAILS."""
-    unused = unused_parameters(text)
-    if unused:
-        raise UnusedParameter("go_template: %s: %d named parameter(s) the generated body never sends: %s" % (
-            path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
-    return text
+    return unread.none_unused("go_template", path, text, unused_parameters(text))
 
 
 _ONE_LINE_FUNC = re.compile(r"^(func .*) \{ return (.*) \}$")

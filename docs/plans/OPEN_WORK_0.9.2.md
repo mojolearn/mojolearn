@@ -2353,7 +2353,7 @@ settings that the rules of OTHER families still take as numbers, each a row of w
 
 Written by lane w1228 (2026-12-31; not compiled, not run): `signal.whittaker_henderson`'s `lamb`, `signal.freqs` and
 `freqs_zpk`'s `worN` (and the gain `k`), `sigma` of `ndimage`'s four Gaussian filters (docs/families/signal.md "Gradients in a
-setting").
+setting"). Its audit w1228a added `ndimage.fourier_gaussian`'s `sigma`.
 
 ### The order, and when finite elements are decided (Andrew, 2026-12-30: "add to plan the order and to do it when those other things are in place")
 
@@ -2464,7 +2464,7 @@ it the discovery that exists.
 | One command line, native | `mojolearn` as a native executable over the C interface, shipped with every language's package, needing no Python; the Python `python -m mojolearn` prints the same lines | w1216 | WRITTEN, audited and joined (w1222); not compiled, not run |
 | One skill, every language | `skills/mojolearn/SKILL.md` + references; `languages/<language>.md` GENERATED from the same views, so a new language gets its page | w1215 (hand pages), w1217 (generated pages) | WRITTEN, audited and joined (w1222); not compiled, not run |
 | Portability, machine-queryable | Which transitions of a saved model, program and training checkpoint are supported (language to language, device to device, vendor to vendor, version to version), as catalog data and `catalog.portability`, so an agent knows before trying | w1217 (data), w1211 (function) | WRITTEN, audited and joined (w1222); not compiled, not run |
-| A new language is five things | A small native runtime; a language description; a syntax renderer; a package description; adapter tests. Everything else generated. Factor what the nine templates (2,200 to 5,100 lines each) repeat into `plan.py`'s common form, incrementally | after w1211, w1214 and w1217 leave `gen_adapters.py` and the templates (they own those files now); w1217 lists the duplication it meets | owed, starts when those three are merged |
+| A new language is five things | A small native runtime; a language description; a syntax renderer; a package description; adapter tests. Everything else generated. What the nine templates repeated (the 20 pieces w1217 listed) is in one place each: `plan.py`, `names.py`, `forms_expect.py`, `cross_language.py`, `unread.py`; docs/plans/ADAPTER_GENERATOR.md "Adding a language" has the five things and the fields of a language description | w1230 | WRITTEN; not run (the generator's `--check` and the template tests decide it) |
 
 Independence kept (each lane's brief carries it): adding a language touches its runtime, renderer, package and
 tests; changing one language's syntax rebuilds that language's generation and tests only; agent documentation

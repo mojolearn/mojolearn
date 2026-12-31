@@ -767,7 +767,7 @@ def test_identifiers_of_a_tiny_manifest_pass_the_name_check():
     f = function(name="Cls.method", module="", path="Cls.method")
     m = manifest(estimator("Cls", attributes=[attribute("conv1.weight_")], params=[param("alpha", 1.0)]),
                  functions=[f, function(name="g", arrays=[{"name": "x", "optional": False}])])
-    rows = list(pt.identifiers(pt._plans_of(m)))
+    rows = list(pt.identifiers(pt.plan.plans_of(m)))
     assert ("class:Cls", "attribute", "conv1.weight_", "conv1__weight_") in rows
     assert ("module:_generated_functions", "function", "Cls.method", "Cls__method") in rows
     assert chk.check_identifiers("python", rows) == []

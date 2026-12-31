@@ -75,6 +75,7 @@ from pathlib import Path
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import forms_expect
 from adapter_templates import views
 
 LANG = "julia"
@@ -224,17 +225,10 @@ GENERIC_DOC = ("model, X; kwargs...",
 NUMBERS = {"inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
 
-class Refused(Exception):
-    """A name or value the template cannot express (listed as not offered with its reason, never dropped
-    silently)."""
+Refused = names.Refused  # what Julia cannot express, with the words
 
 
 # ---- names
-
-
-def _plan_of(m):
-    """A method plan: `m` itself, or the plan of a manifest method (a test hands the helpers a manifest method)."""
-    return m if "call_form_known" in m else plan.method_plan(m)
 
 
 def method_name(m):
@@ -248,7 +242,7 @@ def julia_call(m):
     """The slot's call form (src/runtime.jl `_Method.call`): the plan's route as a Julia symbol (:names, :result,
     :core), :self for the model from an operation that is not a fit (`self_call`), or :scalar for one number from an
     operation that is not SCORE (`scalar_call`, lane w660)."""
-    mp = _plan_of(m)
+    mp = plan.method_of(m)
     if self_call(mp):
         return ":self"
     return ":scalar" if scalar_call(mp) else ":" + mp["route"]
@@ -404,7 +398,7 @@ def julia_method_reason(m):
     """Why the Julia runtime has no form for a method plan, or None (offered): plan.buffer_method_reason by
     JULIA_BUFFER_RULES, with a positional order whose names after the head are Python's positional KEYWORDS offered
     (`keyword_tail`)."""
-    mp = _plan_of(m)
+    mp = plan.method_of(m)
     if keyword_tail(mp) or python_order(mp) is not None:
         mp = dict(mp, head_refusal=None)
     if rows_of_three(mp):
@@ -501,13 +495,6 @@ def keyword_tail(mp):
     return bool(tail) and all(n in inputs - {"X", "y"} or n in keywords for n in tail)
 
 
-def no_fit_offered(e):
-    """lane wire-gen: a class offered without a fit: "predict_only" (made from a saved model's fields), a named
-    constructor (C56), a family of typed admissions with no fit (an ops Session, a block, a tokenizer): plan's rule by
-    JULIA_RULES."""
-    return plan.offered_without_fit(e, JULIA_RULES)
-
-
 def rich_literal(m, keyword_arrays=False):
     """The slot's `_Rich` (src/runtime.jl): Python's positions, the array block, the outputs, the input forms, from the
     method plan. `keyword_arrays`: the block of a fit given keyword arrays (the plan's `keyword_arrays`, each of
@@ -573,13 +560,9 @@ def julia_offered(plans):
     """The estimators Julia offers (julia_estimator_reason, julia_method_reason: this runtime's forms, read from the
     plans), the name rule applied: (estimators, left). Each offered estimator carries `offered_methods` and
     `offered_attributes`."""
-    estimators, left = [], []
-    for e in plans["estimators"]:
-        reason = julia_estimator_reason(e)
-        if reason:
-            left.append((e["name"], None, reason))
-            continue
-        estimators.append(dict(e, offered_methods=list(e["methods"])))
+    left = []
+    estimators = plan.offer(plans["estimators"], julia_estimator_reason,
+                            lambda e: dict(e, offered_methods=list(e["methods"])), left)
     out = []
     seen = {}
     named_seen = {}
@@ -709,7 +692,7 @@ def julia_offered(plans):
                                  "%s(model::%s, ...): one would overwrite the other (give one its core name: plan "
                                  "`public_taken`)" % (e["name"], generic[g], m["name"], g, jname))
             generic[g] = m["name"]
-        if fit is None and e.get("role") not in ("spec", "splitter") and not no_fit_offered(e):
+        if fit is None and e.get("role") not in ("spec", "splitter") and not plan.offered_without_fit(e, JULIA_RULES):
             # (a SPEC / splitter value has no fit: its constructor is offered, to be passed to another estimator)
             left.append((e["name"], None, "Julia: its fit method is not offered"))
             continue
@@ -956,26 +939,21 @@ def slot_name(e, m):
     return slot_of("_M_", e["name"], m["name"])
 
 
-def column_doc(e, p):
-    if p["name"] == "device":
-        return " Kernels exist for: %s; the package runs on the column of the library it loaded (mojolearn_column())." % (
-            ", ".join(e["devices"]))
-    if p["name"] == "numeric_mode":
-        return " Kernels exist for: %s; the loaded library runs one of them (mojolearn_column())." % (
-            ", ".join(e["modes"]))
-    if p.get("positions"):
-        # (2026-12-16) the core takes Julia's 1 from a position it is given (src/core/index_base.mojo)
-        return " A position, counted from 1 as Julia counts (0 and negative values are refused)."
-    return ""
+#: what is said beside `device` and `numeric_mode` (plan.column_doc)
+COLUMN_DOC = {"device": " Kernels exist for: %s; the package runs on the column of the library it loaded (mojolearn_column()).",
+              "numeric_mode": " Kernels exist for: %s; the loaded library runs one of them (mojolearn_column())."}
+#: and beside a position: the core takes Julia's 1 from one it is given (src/core/index_base.mojo)
+POSITION_DOC = " A position, counted from 1 as Julia counts (0 and negative values are refused)."
 
 
 def table_doc(e):
     """lane forms-c (plan TABLE_FORM): the docstring's lines on THE TABLE X, read from the plans: an estimator whose
     family reads text columns (`text_x`) says so; one whose methods take a table (`x_table`) of numbers says that; none
     for an estimator whose methods take no table."""
-    if not any(_plan_of(m).get("x_table") for m in e["offered_methods"]):
+    table = plan.table_x(e, e["offered_methods"])
+    if table is None:
         return []
-    if e.get("text_x"):
+    if table == "text":
         return ["`X` may also be a table: a NamedTuple of column vectors (a Tables.jl column table, as "
                 "`Tables.columntable(df)` gives it). Number columns are read as they are; text columns (strings, "
                 "with `missing`) and CategoricalArrays are categories, read where `cat_features` names them.", ""]
@@ -1002,7 +980,7 @@ def method_value_docs(m):
     """(2026-12-16) A method's keyword and output lines for the model's "# Methods" list: "- keyword `name` (default
     ...): text" for each keyword with a text, "- returns `name`: text" for each output with one (the schema's param
     and output "doc"); [] for none."""
-    mp = _plan_of(m)
+    mp = plan.method_of(m)
     return (["- array `%s`: %s" % (a["name"], doc_line(a["doc"])) for a in mp.get("arrays") or [] if a.get("doc")]
             + ["- keyword `%s` (%s): %s" % (keyword(p["name"]), default_doc(p), doc_line(p["doc"]))
                for p in mp.get("params") or [] if p.get("doc")]
@@ -1040,7 +1018,8 @@ def estimator_doc_parts(e):
         for p in e["params"]:
             choices = " One of: %s." % ", ".join(json.dumps(c) for c in p["choices"]) if p.get("choices") else ""
             kws.append("- `%s` (%s): %s%s%s" % (p["name"], default_doc(p), doc_line(p["doc"]), choices,
-                                                 column_doc(e, p)))
+                                                 plan.column_doc(e, p["name"], COLUMN_DOC)
+                                                 or (POSITION_DOC if p.get("positions") else "")))
         tail.append("")
     tail.append("# Methods")
     shown_methods = [m for m in e["offered_methods"] if not m.get("julia_hidden")]
@@ -1326,7 +1305,7 @@ def slot_keywords(e, m):
     """The generated slot's manifest-read keywords (src/runtime.jl `_Method`): its call form, the keywords that are
     positions, Python's result object, a nested result and an X of its own dtype; empty
     for a method with none of them (the slot reads as before)."""
-    m = _plan_of(m)
+    m = plan.method_of(m)
     out = []
     call = julia_call(m)
     if call != ":core":
@@ -1351,20 +1330,6 @@ def slot_keywords(e, m):
     # (ABI 14, lane adapters2: a y goes as the caller holds it and the core routes it by the method's schema: the
     # "y_rows" form of a method without X is gone)
     return out
-
-
-def iterated_of(e, m):
-    """(window method's Julia name, total method's Julia name, chunk) of a method answered lazily (manifest "iterated":
-    LeavePOut.split over split_window), or None (no "iterated", or its window / total method not offered in Julia: the
-    method keeps its whole answer)."""
-    it = m.get("iterated")
-    if not isinstance(it, dict) or not it.get("window"):
-        return None
-    by_name = {x["name"]: x for x in e["offered_methods"]}
-    window, total = by_name.get(it["window"]), by_name.get(it.get("total"))
-    if window is None or total is None:
-        return None
-    return method_name(window), method_name(total), int(it["chunk"])
 
 
 def method_def(e, m, defs=None):
@@ -1455,7 +1420,7 @@ def method_def(e, m, defs=None):
         else:
             lines.append("%s(%s, st = nothing) = %s(model, %s, st)" % (base, model, body, slot))
         return lines
-    it = iterated_of(e, m)
+    it = plan.iterated_of(m, {x["name"]: method_name(x) for x in e["offered_methods"]})
     if it is not None:
         # thin3-g2 (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as
         # python_template.py's generator; put back after thin2-core: the window method answers (train, test) pairs):
@@ -1895,7 +1860,7 @@ def frozen_text(module, fs, law=None):
     if len(names) != len(keywords) or positional != [keyword(n) for n, form in fs[0]["signature_forms"]
                                                      if form == "array" and n in holds]:
         raise ValueError("%s: the frozen form's arguments do not follow the function form's" % module)
-    own_of = {f["path"]: ([keyword(s["name"]) for s in plan.frozen_own(f)[0]], bool(plan.frozen_own(f)[1])) for f in fs}
+    own_of = {f["path"]: ([keyword(n) for n in leading], bool(trailing)) for f, leading, trailing in plan.frozen_methods(fs)}
 
     def shown(f):
         own, late = own_of[f["path"]]
@@ -1944,18 +1909,16 @@ def object_tables(rows):
             jl_string(r["param"]), jl_value(r["value"]), jl_string(r["when"][0] if r["when"] else ""),
             jl_string(r["when"][1] if r["when"] else "")) for r in items)
 
-    def split(f, names):
-        arrays = [a["name"] for a in f["arrays"]]
-        order = [s["name"] for s in f["signature"] if s["name"] in names]
-        return "%s, %s" % (jl_strings([n for n in order if n in arrays]), jl_strings([n for n in order if n not in arrays]))
+    def split(given):
+        return "%s, %s" % tuple(map(jl_strings, given))
     out = ["# the objects that hold a fit (lane w779; src/runtime.jl _object_new, _object_call)",
            "const _OBJECTS = Dict{String,_ObjectRow}("]
     for o in rows:
         out.append("    %s => _ObjectRow(%s, %s, %s, %s, %s, %s, %s)," % (
             key(o, o["name"]), key(o, o["makes"]), "%s, %s" % (slot_of("_F_", o["fit"]["path"]), split(
-                o["fit"], o["fit_takes"])) if o["fit"] else "nothing, String[], String[]",
-            jl_strings([k for k, _ in o["keeps"]]), jl_strings([k for k, value in o["keeps"] if value]),
-            jl_strings(o["holds"]), rules(o["defaults"]), jl_string((o.get("takes_frozen") or {}).get("text", ""))))
+                o["fit_given"])) if o["fit"] else "nothing, String[], String[]",
+            jl_strings(o["kept"]), jl_strings(o["numbers"]), jl_strings(o["holds"]), rules(o["defaults"]),
+            jl_string((o.get("takes_frozen") or {}).get("text", ""))))
     out += [")", "const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}("]
     for o in rows:
         if o["makes"] != o["name"]:
@@ -1968,10 +1931,9 @@ def object_tables(rows):
                 ", ".join("%s => %s" % (jl_string(a["name"]), jl_string(a["argument"])) for a in m["own"]),
                 jl_strings([a["name"] for a in m["own"] if a["required"]]),
                 jl_strings([a["name"] for a in m["own"] if a["held"]]),
-                split(f, set(m["held"]) | {a["argument"] for a in m["own"]}),
+                split(m["given"]),
                 key(o, m["answers"]) if m["answers"] else '""', rules(m["sets"]), "true" if m.get("varargs") else "false",
-                jl_strings([k for k, _ in m["keeps"]]), jl_strings([k for k, value in m["keeps"] if value]),
-                jl_strings([a["argument"] for a in m["own"] if a["replaces"]]), jl_strings(m["drops"])))
+                jl_strings(m["kept"]), jl_strings(m["numbers"]), jl_strings(m["replaced"]), jl_strings(m["drops"])))
         out.append("    ),")
     return out + [")"] + object_operators_jl(rows) + [""]
 
@@ -2104,7 +2066,7 @@ def identifiers(plans):
     "module:<Submodule>" (a public module's functions and constants), "call:<owner>" (the keyword and positional
     argument names of one constructor, method or function), "struct:<case>" (a conformance fixture's NamedTuple
     keys)."""
-    plans = plans if "words" in plans else plan.build_plans(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = julia_offered(plans)
     for e in estimators:
         if e.get("named_ctor"):
@@ -2179,22 +2141,18 @@ def forms_typed_jl(plans):
     functions, _ = julia_functions(plans)
     by_path = {f["path"]: f for f in functions}
     offered = {e["name"] for e in julia_offered(plans)[0]}
-    cases = plan.forms_cases(plans, lambda c: c["path"] in by_path, lambda c: c["name"] in offered, language=LANG)
-    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#",
-           "# THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
-           "# constructor per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
-           "# called with plain values over the stub library, which answers these functions by their real paths and",
-           "# computes nothing; its record of the call (stub_last_call) shows the name, the arrays in order with their",
-           "# ranks, shapes and sums, and each value's kind and value.", "",
+    cases = plan.forms_cases(by_path, offered, LANG)
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#"] + forms_expect.notice(
+        "# ", "constructor", "stub_last_call") + ["",
            "using Test", "using Mojolearn", "const ML = Mojolearn", "",
            "function last_call()", "    fn = ML.Libdl.dlsym(ML._LIB[], :stub_last_call)", "    n = Ref{Int64}(0)",
            "    @assert ccall(fn, Int64, (Ptr{UInt8}, Int64, Ptr{Int64}), C_NULL, 0, n) == 0",
            "    buf = Vector{UInt8}(undef, n[] + 1)",
            "    @assert ccall(fn, Int64, (Ptr{UInt8}, Int64, Ptr{Int64}), buf, length(buf), n) == 0",
            "    return String(buf[1:n[]])", "end", "",
-           "# (expected_calls.json \"array_data\": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
+           "# " + forms_expect.ARRAYS_SENT,
            "typed_array(rank, offset) = (rank == 2 ? [1.0 2.0; 3.0 4.0] : [1.0, 2.0, 3.0]) .+ offset", "",
-           "# every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+           "# " + forms_expect.BY_HEAD,
            "function check(record, expect)", "    lines = split(record, '\\n')",
            "    for (head, parts) in expect",
            "        at = findfirst(l -> l == head || startswith(l, head * \" \"), lines)",
@@ -2209,8 +2167,7 @@ def forms_typed_jl(plans):
            "    state = ML.%s()" % identifier(plan.FORMS_STATE_CLASS, "estimator")]
 
     def expect_jl(expect):
-        return "[%s]" % ", ".join("(%s, String[%s])" % (jl_string(h), ", ".join(jl_string(p) for p in parts))
-                                  for h, parts in expect)
+        return forms_expect.expected(expect, jl_string, "[%s]", "(%s, String[%s])")
 
     for c in cases["functions"]:
         f = by_path[c["path"]]
@@ -2405,10 +2362,7 @@ def cross_language_jl(plans):
     offered = {e["name"]: e for e in julia_offered(plans)[0]}
     by_path = {f["path"]: f for f in julia_functions(plans)[0]}
     methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
-    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, "#"] + cross_language.notice("#") + [
-        "#", "# The Julia case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
-        "# every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
-        "# Serial by nature: one case after another over one library load.",
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, "#"] + cross_language.heading("#", "Julia") + [
         "using Mojolearn", "const ML = Mojolearn", "",
         "# the JSON text of a function's answer (one TEXT value, texts or bytes: the same text)",
         "as_text(v) = v isa AbstractString ? String(v) : v isa AbstractVector{<:AbstractString} ? join(v) :",
@@ -2476,29 +2430,20 @@ def cross_language_jl(plans):
                 # by `ctor(::Type{C}; ...)`): not a type of its own to call, so a gap, never `ML.None(...)`
                 cross_language.GAPS.append((c["case"], "the Julia adapter offers no %s type" % c["estimator"]))
                 continue
-            rows, cols, xdata = c["x"]
             kws = ", ".join("%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"])
             make = "() -> ML.%s(%s)" % (e["julia_name"], "; " + kws if kws else "")
-            y = "nothing"
-            if c["y"] is not None:
-                form, data = c["y"]
-                y = _jl_array("I32" if form == "labels" else "F32", (len(data),), data)
+            x, y = _jl_array(*c["x_array"]), _jl_array(*c["y_array"]) if c["y_array"] else "nothing"
             method = "nothing"
             if c["method"]:
                 method = "(%s, ML.%s)" % (jl_string(c["method"]), method_name(methods[c["estimator"]][c["method"]]))
-            steps = c.get("x_steps", 0)
-            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): `attribute_case` above, (field, part) per listed field
-                fields = ", ".join("(%s, %s)" % (jl_string(f), jl_string(cross_language.attribute_part(
-                    c["attribute"], f))) for f in c["attribute_fields"])
+                fields = ", ".join("(%s, %s)" % (jl_string(f), jl_string(part)) for f, part, _dtype in c["attribute_rows"])
                 out.append("    attribute_case(%s, %s, %s, %s, %s, [%s])" % (
-                    jl_string(c["case"]), make, _jl_array("F32", xshape, xdata), y, jl_string(c["attribute"]),
-                    fields))
+                    jl_string(c["case"]), make, x, y, jl_string(c["attribute"]), fields))
                 continue
             out.append("    estimator(%s, %s, %s, %s, %s, %s)" % (
-                jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", xshape, xdata), y,
-                method))
+                jl_string(c["case"]), make, "true" if c["fit"] else "false", x, y, method))
             continue
         f = by_path.get(c["path"])
         if f is None:

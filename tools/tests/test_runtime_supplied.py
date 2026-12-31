@@ -40,9 +40,9 @@ def environment(tmp, files, record=None):
     return lib
 
 
-def manifest(*rows):
+def manifest(*rows, word=RS.EXPERIMENT):
     return RS.manifest_text([{"file": n, "sha256": RS.sha256(d), "supplier_sha256": RS.sha256(d), "package": "runtime-1.0-0"}
-                             for n, d in rows]).encode()
+                             for n, d in rows], word).encode()
 
 
 def audited(libs):
@@ -53,9 +53,11 @@ def audited(libs):
 
 # ---------------------------------------------------------------- the switch
 
-def test_the_switch_is_off_unless_it_is_1():
+def test_the_switch_is_off_unless_it_is_1_or_release():
     assert not RS.enabled({}) and not RS.enabled({RS.SWITCH: ""}) and not RS.enabled({RS.SWITCH: "0"})
     assert RS.enabled({RS.SWITCH: "1"})
+    assert RS.enabled({RS.SWITCH: "release"}) and RS.value({RS.SWITCH: "release"}) == RS.RELEASE
+    assert RS.value({RS.SWITCH: "1"}) == RS.EXPERIMENT and RS.value({}) == ""
     with pytest.raises(SystemExit, match=RS.SWITCH):
         RS.enabled({RS.SWITCH: "yes"})
 
@@ -168,18 +170,18 @@ def test_the_switch_wants_a_manifest_and_an_ordinary_wheel_is_audited_as_before(
 def test_planted_a_manifest_that_lies_excuses_nothing():
     changed = IMAGE + b"changed"
     # the shipped bytes are not the listed ones
-    names, problems, lines = RS.audit({RUNTIME: changed, RS.MANIFEST: manifest((RUNTIME, IMAGE))}, W.built_here, True)
+    names, problems, lines = RS.audit({RUNTIME: changed, RS.MANIFEST: manifest((RUNTIME, IMAGE))}, W.built_here, RS.EXPERIMENT)
     assert names == set() and lines == [] and len(problems) == 1 and "is not the supplier's file" in problems[0]
     # a library of ours is listed; a bundled library is not; a listed one does not ship
     names, problems, _lines = RS.audit(
         {"libmojolearn_core.so": CORE, RUNTIME: IMAGE,
-         RS.MANIFEST: manifest(("libmojolearn_core.so", CORE), ("libgone.so", IMAGE))}, W.built_here, True)
+         RS.MANIFEST: manifest(("libmojolearn_core.so", CORE), ("libgone.so", IMAGE))}, W.built_here, RS.EXPERIMENT)
     assert names == set() and len(problems) == 3
     assert any("which this project builds" in p for p in problems)
     assert any("which no audited wheel ships" in p for p in problems)
     assert any("does not list the bundled library " + RUNTIME in p for p in problems)
     # one that cannot be read
-    assert RS.audit({RUNTIME: IMAGE, RS.MANIFEST: b"{}"}, W.built_here, True)[0] == set()
+    assert RS.audit({RUNTIME: IMAGE, RS.MANIFEST: b"{}"}, W.built_here, RS.EXPERIMENT)[0] == set()
 
 
 def test_built_here_is_every_library_and_program_of_ours():
@@ -187,6 +189,42 @@ def test_built_here_is_every_library_and_program_of_ours():
                  "libmojolearn_select.so", "mojolearn_select", "mojolearn", "libMojolearnMath.so", "libMojolearnMath.dylib"):
         assert W.built_here(name), name
     assert not W.built_here(RUNTIME) and not W.built_here("libz.so.1")
+
+
+def test_a_release_as_supplied_is_audited_without_the_switch_and_still_by_its_bytes(monkeypatch):
+    monkeypatch.delenv(RS.SWITCH, raising=False)
+    libs = {"libmojolearn_core.so": CORE, RUNTIME: IMAGE, RS.MANIFEST: manifest((RUNTIME, IMAGE), word=RS.RELEASE)}
+    problems, notes = audited(libs)
+    assert not [p for p in problems if RUNTIME in p or RS.MANIFEST in p] and len(notes) == 1
+    # PLANTED: the shipped file is not the supplier's
+    problems, notes = audited(dict(libs, **{RUNTIME: IMAGE + b"changed"}))
+    assert any("is not the supplier's file" in p for p in problems) and notes == []
+
+
+@pytest.mark.parametrize("packed, on", [(RS.EXPERIMENT, RS.RELEASE), (RS.RELEASE, RS.EXPERIMENT)])
+def test_planted_a_manifest_of_the_other_value_excuses_nothing(packed, on):
+    names, problems, lines = RS.audit({RUNTIME: IMAGE, RS.MANIFEST: manifest((RUNTIME, IMAGE), word=packed)}, W.built_here, on)
+    assert names == set() and lines == [] and len(problems) == 1 and "audited with" in problems[0]
+
+
+def test_planted_a_release_with_one_platform_changed_is_refused(monkeypatch):
+    monkeypatch.delenv(RS.SWITCH, raising=False)
+    supplied = {"libmojolearn_core.so": CORE, RUNTIME: IMAGE, RS.MANIFEST: manifest((RUNTIME, IMAGE), word=RS.RELEASE)}
+    infos = [{"platform": "linux", "libs": supplied, "columns": None, "units": None, "role": "core"},
+             {"platform": "macos", "libs": {}, "columns": None, "units": None, "role": "full"}]
+    assert any("ship as supplied on linux and changed on macos" in p for p in W.audit_set(infos))
+
+
+def test_the_command_line_keeps_the_owned_host_math_in_a_release_as_supplied(tmp_path, monkeypatch):
+    # hm_py given (a release): staged as without the switch; not given (an experiment build): relocated only
+    calls = []
+    monkeypatch.setattr(W, "runtime_files", lambda *a, **_k: calls.append("pin") or {})
+    monkeypatch.setattr(W, "relocate", lambda _p, src, dst, _t: calls.append("relocate") or dst.write_bytes(b"x"))
+    monkeypatch.setattr(W.PP, "files", lambda pack: pack.place("mojolearn", tmp_path / "program"))
+    args = type("Args", (), {"part": None})()
+    W.package_part_files("linux", args, {}, tmp_path, {}, "python3", [], {"a": []})
+    W.package_part_files("linux", args, {}, tmp_path, {}, None, [], {"a": []})
+    assert calls == ["pin", "relocate"]
 
 
 # ---------------------------------------------------------------- the release
@@ -198,3 +236,30 @@ def test_the_release_tool_refuses_the_switch(monkeypatch):
     for argv in (["9.9.9", "--plan"], ["candidate", "--commit", "HEAD"]):
         with pytest.raises(SystemExit, match="experiment build"):
             driver.main(argv)
+
+
+@pytest.mark.parametrize("word, handed", [(None, False), ("0", False), ("release", True)])
+def test_the_linux_build_is_handed_the_word_of_a_release_and_nothing_without_it(tmp_path, monkeypatch, word, handed):
+    import contextlib
+    import types
+    sys.path.insert(0, str(ROOT / "tools"))
+    from release_tool import build_linux as BL
+    monkeypatch.delenv(RS.SWITCH, raising=False)
+    if word is not None:
+        monkeypatch.setenv(RS.SWITCH, word)
+    seen = []
+
+    class Submitted(Exception):
+        pass
+
+    def run(cmd, *_a, **_k):
+        seen.append(cmd)
+        raise Submitted
+    monkeypatch.setattr(BL, "run", run)
+    release = types.SimpleNamespace(state={"steps": {}}, rel=tmp_path, commit="c" * 40, version="9.9.9", measurement_build=False,
+                                    record_all=False, args=types.SimpleNamespace(modes=""), orch=None,
+                                    records_map=lambda _columns: contextlib.nullcontext(None))
+    with pytest.raises(Submitted):
+        BL.BuildLinux.step_build_linux(release)
+    assert seen == [["bash", "tools/cpu_central.sh", "build", "c" * 40, "--version", "9.9.9", "--full-verify", "--strict"]
+                    + (["--runtime-as-supplied=release"] if handed else [])]

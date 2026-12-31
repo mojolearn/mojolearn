@@ -1,8 +1,8 @@
 diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
 --- a/signal/rules_systems.mojo
 +++ b/signal/rules_systems.mojo
-@@ -816,3 +816,3 @@
-         return s.linear(String("signal.whittaker_henderson"), args, members, members, [n])
+@@ -818,3 +818,3 @@
+         s.refuse(flat, String("lamb is 0 beside a weight of 0, where the smoothed signal jumps"))
 -    var left = s.p.sub(s.p.mul(w, apart), pull)
 +    var left = s.p.sub(s.p.mul(w, y), pull)  # SABOTAGE w1106f-weights-unread: a weight's gradient takes the sample, not what the smoothing leaves of it
-     var unit = s.p.pattern(n, RULE_EQ)
+     return _weighted_solve(s, w, factor, left, n, order)
