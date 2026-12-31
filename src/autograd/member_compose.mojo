@@ -824,7 +824,7 @@ def _importances[E: Exec & Movable & Deinitable](
     var why = String("")
     var tables = List[Int]()
     try:
-        tables = _shuffled_scores(s, hs, pi, first, outs[2], made, why)
+        tables = _shuffled_scores(s, hs, pi, made, why)
     except e:
         tables.clear()
         why = String(e)
@@ -848,7 +848,7 @@ def _importances[E: Exec & Movable & Deinitable](
 
 
 def _shuffled_scores[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], pi: Int, first: Int, table: Int, mut made: List[Int], mut why: String
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], pi: Int, mut made: List[Int], mut why: String
 ) raises -> List[Int]:
     """The mean and the deviation of each column's importances and the importances themselves, (columns, repeats): the score of every
     row less the score of X with the column's rows shuffled, the shuffles the function's own (randstreams/stream.mojo
@@ -1117,7 +1117,8 @@ def _crossed_scores[E: Exec & Movable & Deinitable](
         var targets = y
         if permuted:
             var order = _drawn_order(n, Int(draws.salt()))
-            targets = _session(s, OPS_TAKE, [y, _rows_tensor(s, order, made)], down, made)
+            var drawn = _rows_tensor(s, order, made)
+            targets = _session(s, OPS_TAKE, [y, drawn], down, made)
         for f in range(folds):  # driver-loop: over the folds
             var of_fit = _session(s, OPS_TAKE, [targets, kept_rows[f]], down, made)
             var cut: List[Int] = [0, 0, 2, starts[f], lengths[f], 1]
