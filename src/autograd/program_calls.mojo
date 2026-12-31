@@ -28,23 +28,49 @@ answer, silently. A fact that is absent is not a fact. So:
     MOJOLEARN_FUNCTION_REPEATABLE; and "elementwise": true (each element of its answer depends on the same element of
     its array arguments and on nothing else of them: MOJOLEARN_FUNCTION_ELEMENTWISE). A function whose row says
     neither is stamped neither: never merged, never replayed over many points at once.
-  THE OLD TESTS STAY AS FENCES behind the declaration (a row that says repeatable and holds a process-state flag, an
-    array written in place or a seed's name is stamped nothing: the generator refuses such a row too).
-  UNTIL THE SCHEMA CARRIES THE TWO KEYS no function answers either flag (describe writes 0 there), so no call is merged
-    and no program is elementwise: the pass is on and proved, and gains nothing until rows declare. The exact hunks
-    for the schema's generator, the layout, describe and the header: ~/mojolearn-evidence/w1251a/for_the_merge.txt.
+  THE OLD TESTS STAY AS FENCES behind the declaration (a row that says repeatable and holds a process-state flag or a
+    seed's name is stamped nothing: the generator refuses such a row too, and one whose every call writes an array).
+  THE SCHEMA CARRIES THE TWO KEYS since lane w1260 (the generator, the layout, describe and the header:
+    ~/mojolearn-evidence/w1251a/for_the_merge.txt part A, applied there). Before, describe wrote 0 for both and no
+    call was merged. An array written in place is the CALL's fact now, not the function's: lane w1263's note below.
+
+LANE w1263 (Fable, 2026-12-31, the third read), THE STAMP IS OF THE CALL, BY THE CALL'S OWN WORDS. Lane w1260 put the two
+keys in the schema (4,332 rows declare "repeatable"; describe carries both bits), and found that the stamp still refused
+every function whose description holds MOJOLEARN_FUNCTION_WRITES_IN_PLACE: describe sets that bit where ANY array of the
+function is "inplace", an OPTIONAL out= too, so special.erf and every ufunc with an out= was declared and never stamped,
+though its call was given nothing to write. Whether a call writes is the CALL's, not the function's:
+  a call that PASSES an array to write is never merged, never elementwise, and nothing behind it is one before it;
+  a call that passes none is as repeatable as the function's row says.
+HOW A CALL SAYS IT, AND THE FENCE BEHIND THE WORD. The session's binding writes "@inplace" beside every tensor given for an
+array the function writes (autograd/function_bind.mojo `_put_written`), which `call_reads_alone` and `op_function_lifetime`
+read. But the saved form may be written by hand (a C caller's own mapping, a loaded program), and the session lends a
+tensor named WITHOUT the mark as it lends any input (autograd/ops_api.mojo `_function_lend_input`): the function then
+writes it and no word of the node says so. So the mark is not the proof. THE PROOF is the function's signature, which the
+generator writes (tools/ops/gen_function_schema.py `signature_text`): an array the function writes in place stands in it as
+">@x" / ">@+x" (an argument of the reference's), or, where it is no argument of the reference's or an item of one, under
+"-", "(" or "%"; a plain "@x" entry is never one. `call_names_written` answers True where the call's text holds the quoted
+name of ANY entry of those four kinds (a text VALUE that spells one is read as the name: the safe side). Such a call is
+stamped OPN_WORLD (the merge starts anew behind it, as behind an operation that writes in place) and never
+OPN_REPEATABLE. Asked only of a function whose description says it writes an array at all: one more question of the
+front (its signature) a call node of such a function, once a plan.
+WHAT IS NOT CLOSED HERE, AND WHERE IT IS (~/mojolearn-evidence/w1263/for_the_merge.txt part A): such an unmarked call still
+declares OPL_LENDS by its words (`op_function_lifetime`: a leaf that asks no front), so the passes that read `written`
+alone do not know its write. The door must refuse the form (one test an array argument, once a node a session): then
+"a function whose schema writes an array takes a tensor there only under the mark" is enforced, not assumed.
 
 `call_stamps` answers ONE WORD A NODE (OPN_READ; OPN_REPEATABLE; OPN_WORLD; OPN_ELEMENTWISE):
   OPN_REPEATABLE   THE FUNCTION DECLARES IT (the flag above), and: every mark of the call's arguments names something the function READS ("@input", "@value",
                    "@complex", "@sparse", "@array", "@dtype", "@shape", "@text", "@table": no tensor to write, no state,
                    no object made or held, no estimator), the front knows the function, it reads and writes no process
-                   state and no array in place, and no parameter of its signature holds one of the words a seed or a
+                   state, THE CALL names no array the function writes in place (lane w1263: `call_names_written`; the
+                   function may have an out= the call leaves out), and no parameter of its signature holds one of the words a seed or a
                    generator is named by (seed, random, rng, generator). A function that takes a seed is NOT repeatable
                    even where the call gives one: a splitter given no seed draws a new one each call, and a seed's
                    kind is the function's own to read. The safe side throughout: a function the stamp does not prove is
                    never merged.
   OPN_WORLD        the front's process-state flag: the planner starts duplicate elimination anew behind such a call
-                   (a profile it sets may change what the operations behind it compute).
+                   (a profile it sets may change what the operations behind it compute). Lane w1263: and a call that
+                   names an array its function writes in place, whatever its marks say (`call_names_written`).
   OPN_ELEMENTWISE  the call is OPN_REPEATABLE and THE FUNCTION DECLARES that it is elementwise in its arrays (the flag
                    above). `program_elementwise` reads it: a program every node of which is elementwise may be replayed
                    over many points in one run (usermodel/replay.mojo, MANY POINTS).
@@ -57,8 +83,9 @@ NOTHING IS CALLED BUT THE FRONT'S THREE DESCRIBING ENTRIES (find, describe, sign
 no plan of the session is made, no object is constructed, no state of the session is touched.
 
 CARE. Once a plan (autograd/program_optimize.mojo `_duplicates`: once a program and form, once a set of trained
-parameters), never in a run: a program without a call pays one walk of its codes; one with calls three questions of the
-front a call node. State: none. Unsafe memory operations: the two word lists the front writes through their addresses
+parameters), never in a run: a program without a call pays one walk of its codes; one with calls two questions of the
+front a call node (find, describe), and the third (signature) for a function that declares itself repeatable or writes
+an array. Nothing is kept past the plan: a row that loses its declaration is read without it by the next plan. State: none. Unsafe memory operations: the two word lists the front writes through their addresses
 (`_flags_of`: the form of autograd/program_validate.mojo `_function_flags`)."""
 from std.sys.compile import is_defined
 from core.column_forward import column_call7
@@ -88,8 +115,8 @@ comptime GRAPH_FUNCTION_REPEATS = (not is_defined["MOJOLEARN_GRAPH_FUNCTION_REPE
 comptime _PROCESS_STATE = 536870912
 comptime _WRITES_IN_PLACE = 1073741824
 #: audit w1251a: the two bits a function's own schema row sets (the module note; core/function_call.mojo
-#: FUNCTION_REPEATABLE and FUNCTION_ELEMENTWISE once ~/mojolearn-evidence/w1251a/for_the_merge.txt part A is applied:
-#: 2^27 and 2^26, below MOJOLEARN_GIL_FREE's 2^28; until then describe never writes them and no call is stamped)
+#: FUNCTION_REPEATABLE and FUNCTION_ELEMENTWISE, which lane w1260 put there with the schema's two keys: 2^27 and 2^26,
+#: below MOJOLEARN_GIL_FREE's 2^28; mojolearn_function_describe writes them from the function's layout)
 comptime _REPEATABLE = 134217728
 comptime _ELEMENTWISE = 67108864
 
@@ -136,14 +163,67 @@ def signature_takes_seed(signature: String) -> Bool:
             or _occurrences(signature, String("rng")) > 0 or _occurrences(signature, String("generator")) > 0)
 
 
-def call_stamp_of(reads_alone: Bool, flags: Int, takes_seed: Bool) -> Int:
-    """THE ONE RULE (the module note): the stamp of a call the front knows, from the three facts. Host words; a native
-    check states it by hand (src/checks/native_tests/autograd_function_calls.mojo)."""
+def call_names_written(arguments: String, signature: String) raises -> Bool:
+    """Whether a call's arguments NAME an array its function may write in place (lane w1263; the module note, THE STAMP
+    IS OF THE CALL): the quoted name of an entry of the signature's first part that begins ">" (an out=, an array the
+    function writes), or of an array ("@") inside an entry that begins "-", "(" or "%" (an array that is no argument of
+    the reference's, or an item of one: the generator marks no write there, so each may be one), stands in the
+    arguments' text. A plain "@x" entry is never written (tools/ops/gen_function_schema.py `signature_text` tests
+    "inplace" before it). Once a call node of a function that writes an array, of a plan: one walk of the signature's
+    bytes and one search of the arguments' a fenced name."""
+    var text = signature.as_bytes()
+    var n = len(text)
+    var at = 0
+    while at < n:  # small-loop(the entries of one signature's first part)
+        var stop = at
+        while stop < n and Int(text[stop]) != 44 and Int(text[stop]) != 59:  # small-loop(one entry's bytes: to "," or ";")
+            stop += 1
+        var lead = Int(text[at]) if stop > at else 0
+        if lead == 62 or lead == 45 or lead == 40 or lead == 37:  # ">", "-", "(", "%"
+            var piece = at
+            while piece < stop:  # small-loop(the names of one entry, ":" between them)
+                var to = piece
+                while to < stop and Int(text[to]) != 58:  # small-loop(one name's bytes)
+                    to += 1
+                # the marks before the name; an array where one of them is "@" (every name of a ">" or "%" entry counts)
+                var from_at = piece
+                var array = lead == 62 or lead == 37
+                while from_at < to:  # small-loop(a name's leading marks: at most four)
+                    var c = Int(text[from_at])
+                    if c == 64:
+                        array = True
+                    if not (c == 62 or c == 45 or c == 40 or c == 37 or c == 63 or c == 33 or c == 64 or c == 43
+                            or c == 124 or c == 38 or c == 42):  # > - ( % ? ! @ + | & *
+                        break
+                    from_at += 1
+                if array and to > from_at:
+                    var quoted = List[UInt8](capacity=to - from_at + 2)
+                    quoted.append(UInt8(34))
+                    for i in range(from_at, to):  # small-loop(one name's bytes)
+                        quoted.append(text[i])
+                    quoted.append(UInt8(34))
+                    if _occurrences(arguments, String(from_utf8=Span(quoted))) > 0:
+                        return True
+                piece = to + 1
+        if stop >= n or Int(text[stop]) == 59:
+            break  # (the first part ends at the first ";")
+        at = stop + 1
+    return False
+
+
+def call_stamp_of(reads_alone: Bool, flags: Int, takes_seed: Bool, names_written: Bool) -> Int:
+    """THE ONE RULE (the module note): the stamp of a call the front knows, from the four facts. Host words; a native
+    check states it by hand (src/checks/native_tests/autograd_function_calls.mojo).
+
+    Lane w1263: `names_written` (`call_names_written`: the CALL names an array its function writes in place) took the
+    place of the function's MOJOLEARN_FUNCTION_WRITES_IN_PLACE bit in the fence: a function with an optional out= is
+    as repeatable as its row says wherever the call leaves the out= out. A call that names one is stamped OPN_WORLD:
+    nothing behind it is one before it."""
     var stamp = OPN_READ
-    if (flags & _PROCESS_STATE) != 0:
+    if (flags & _PROCESS_STATE) != 0 or names_written:
         stamp |= OPN_WORLD
-    # (audit w1251a: the function's own declaration first; the three tests behind it are fences, not the reason)
-    if ((flags & _REPEATABLE) != 0 and reads_alone and (flags & (_PROCESS_STATE | _WRITES_IN_PLACE)) == 0
+    # (audit w1251a: the function's own declaration first; the tests behind it are fences, not the reason)
+    if ((flags & _REPEATABLE) != 0 and reads_alone and (flags & _PROCESS_STATE) == 0 and not names_written
             and not takes_seed):
         stamp |= OPN_REPEATABLE
         if (flags & _ELEMENTWISE) != 0:
@@ -189,12 +269,17 @@ def _stamp(ints: List[Int], first: Int, stop: Int) raises -> Int:
     var arguments = _text_at(ints, at, stop)
     var function = verify_c_function_find(path)
     var flags = _flags_of(function)
-    if (flags & _REPEATABLE) == 0:
-        # (audit w1251a: the function does not declare itself: nothing more is asked of the front; the rule answers
-        # READ, with WORLD where the flag says so, whatever the other two facts are)
-        return call_stamp_of(False, flags, True)
+    var may_write = (flags & _WRITES_IN_PLACE) != 0
+    if (flags & _REPEATABLE) == 0 and not may_write:
+        # (audit w1251a: the function does not declare itself, and (lane w1263) writes no array: nothing more is asked
+        # of the front; the rule answers READ, with WORLD where the flag says so, whatever the other facts are)
+        return call_stamp_of(False, flags, True, False)
     var signature = verify_c_function_signature(function)
-    return call_stamp_of(call_reads_alone(arguments), flags, signature_takes_seed(signature))
+    # lane w1263: whether THIS CALL names an array the function writes (asked of a function that writes one at all)
+    var names_written = may_write and call_names_written(arguments, signature)
+    if (flags & _REPEATABLE) == 0:
+        return call_stamp_of(False, flags, True, names_written)
+    return call_stamp_of(call_reads_alone(arguments), flags, signature_takes_seed(signature), names_written)
 
 
 def call_stamps(p: OpsProgram) -> List[Int]:
