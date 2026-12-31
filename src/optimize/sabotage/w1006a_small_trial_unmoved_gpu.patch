@@ -1,12 +1,12 @@
 diff --git a/optimize/lsq_small.mojo b/optimize/lsq_small.mojo
 --- a/optimize/lsq_small.mojo
 +++ b/optimize/lsq_small.mojo
-@@ -228,7 +228,7 @@
-         comptime if TRIAL:
-             var to = VF(trial)
+@@ -243,7 +243,7 @@
+             var x = head.words_from(dv_at(n, DV_X))
+             var xn = head.words_from(dv_at(n, DV_XN))
              for k in range(n):  # over the unknowns
--                to[k] = _nd_add(VF(at)[k], _nd_mul(scale[k], p[k]))
-+                to[k] = VF(at)[k]  # SABOTAGE (w1006a-small-trial-unmoved-gpu): the trial's cost is the current point's
+-                xn[k] = _nd_add(x[k], _nd_mul(scale[k], p[k]))
++                xn[k] = x[k]  # SABOTAGE (w1006a-small-trial-unmoved-gpu): the trial's cost is the current point's
 
 
  def small_newton_kernel(t: PF, free: PI, rows: PF, c: PF, home: PF, n_in: Int32, kept_in: Int32, tall_in: Int32,

@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_rankn.mojo b/autograd/higher_rankn.mojo
+--- a/autograd/higher_rankn.mojo
++++ b/autograd/higher_rankn.mojo
+@@ -256,7 +256,7 @@
+     var g = rn_as_shape(tape, ex, upstream, so)
+     if edge == 0:
+         var yt = _last_two_exchanged(tape, ex, y)
+-        var dx = rankn_matmul(tape, ex, g, yt)
++        var dx = rankn_matmul(tape, ex, g, y)  # SABOTAGE w1301-product-vjp-not-transposed (lane w1301c): G @ Y where the VJP is G @ Y^T
+         var sdx = tape.shape_of(dx)
+         return fold_nd(tape, ex, dx, sdx, sx)
+     if sx.ndim < 2:

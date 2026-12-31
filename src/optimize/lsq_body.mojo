@@ -2,8 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Nonlinear least squares and nonnegative least squares (lane w730): the solvers behind scipy.optimize's least_squares
-(methods 'trf', 'dogbox' and 'lm'), curve_fit and nnls, float32. The trust-region iterations are driver code on the
-host; what they ask of the DATA is asked through `LsqProblem`, which answers on the column's own device.
+(methods 'trf', 'dogbox' and 'lm'), curve_fit and nnls, float32. What the trust-region methods ask of the DATA is asked
+through `LsqProblem`, which answers on the column's own device; what they do with the unknowns is
+optimize/lsq_drive_cells.mojo's stages over the solve's own words, on the same column (lane w1328: before, three host
+functions here over host lists), and the order of their launches optimize/lsq_drive.mojo's. This file keeps the
+problem, the methods' own arithmetic that those stages call, and nnls.
 
 THE RESIDUALS are a program's output vector (usermodel/words.mojo UH_OUTN words: `LsqProblem`), less the data and
 weighted where curve_fit gives them; the Jacobian is exact, forward mode. `LsqProblem` has two forms (lane w749b):
@@ -23,19 +26,14 @@ weighted where curve_fit gives them; the Jacobian is exact, forward mode. `LsqPr
 THE LINEAR ALGEBRA of an iteration (lane w1006) is optimize/lsq_model.mojo's, on the library's own column: the scaled
 Jacobian's triangle, then that of [A; sqrt(alpha) I] at each trial of the Levenberg-Marquardt parameter (2 n rows whatever
 the residuals' count), their triangular solves, dogbox's step over the free columns, the products of the quadratic terms.
-What stands here is the method: its scalars, and vectors of n words. scipy's trf reads the same steps from one SVD;
-MINPACK's lm from the same two QRs. (tr_solver='lsmr' asks for no factorization of its own: LSMR on the same column,
-optimize/lsq_products.mojo.) The small dense systems of nnls and of the box-constrained linear solvers are
-pharmadev/drc_bodies.mojo `_qr_solve`'s.
+scipy's trf reads the same steps from one SVD; MINPACK's lm from the same two QRs. (tr_solver='lsmr' asks for no
+factorization of its own: LSMR on the same column, optimize/lsq_products.mojo.) The small dense systems of nnls and of
+the box-constrained linear solvers are pharmadev/drc_bodies.mojo `_qr_solve`'s.
 
-READS of a GPU library, an iteration of lm, or of trf without bounds. OF FEW UNKNOWNS (optimize/lsq_small.mojo
-`small_fits`): ONE, the model, the step and its trial's cost together; one more each time the radius shrinks. OF MANY: one
-for the model (6 n words, the Gauss-Newton step in them), one a trial of the damping where that step is too long (4 n
-words, at most 10), one a trial point (THE SUM's last words). Two are the least there: whether a damped system is to be
-factored at all, and with which alpha, is read off the last solve, and each factorization is some 2 n launches that
-cannot be queued on a guess; the trial point waits for the step they give. Beside those launches a read is nothing.
-With bounds one more for the products of a step cut at a bound (and of many unknowns one for the scaled system); dogbox
-one for its Newton step and one a trial point, its quadratic terms in the same two (`LsqModel.curves_queue`).
+READS of a GPU library: the head of the solve's strip alone, where the order of the launches depends on it
+(optimize/lsq_drive.mojo's module note counts them by method). Whether a damped system is to be factored at all, and
+with which alpha, is read off the last solve, and each factorization is some 2 n launches that cannot be queued on a
+guess.
 
 trf   scipy/optimize/_lsq/trf.py: `trf_no_bounds`, and `trf_bounds` (Branch, Coleman and Li's reflective method).
 dogbox  scipy/optimize/_lsq/dogbox.py: the dogleg path in the box of the bounds and a rectangular trust region.
@@ -43,7 +41,7 @@ lm    MINPACK's lmder (More 1977), as scipy calls it: the scaling, the radius up
 nnls  Lawson and Hanson's active-set method, each passive set's least squares by the same QR.
 
 THE PINNED DECISIONS:
-  L1 the trust-region step (`_Region.step`) is More's iteration as scipy's `solve_lsq_trust_region` writes it (at most
+  L1 the trust-region step (optimize/lsq_region.mojo's walk) is More's iteration as scipy's `solve_lsq_trust_region` writes it (at most
      10 values of alpha, 1 % of the radius); lm uses it too (MINPACK's lmpar stops at 10 %).
   L2 a matrix has full rank when its smallest |R_ii| exceeds eps rows max |R_ii|, eps float32's 2^-23 (scipy: singular
      values and float64's).
@@ -54,6 +52,7 @@ THE PINNED DECISIONS:
 """
 from std.math import ceildiv
 from std.memory import ArcPointer, bitcast
+from max.gpu.host import DeviceBuffer  # lane w1328: where a trial's sum is left for the stage that judges it
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -74,18 +73,14 @@ from optimize.nnls_device import (
 )
 from optimize.lsq_asked import LsqReplay, asked_host_rows, asked_host_terms  # lane w1255
 from optimize.lsq_device import (
-    LsqDevice, _ctx, lsq_device_close, lsq_device_kept, lsq_device_open, lsq_device_rows, lsq_device_sum, lsq_factor_enqueue,
-    lsq_rows_enqueue,
+    LsqDevice, _ctx, lsq_device_close, lsq_device_kept, lsq_device_open, lsq_factor_enqueue, lsq_rows_enqueue,
+    lsq_sum_enqueue,
 )
-from optimize.lsq_model import (
-    LsqModel, MH_GRADIENT, MH_NORMS, MH_STEP, MODEL_PAIRS, model_column_scale, triangle_covariance,
-)
-from optimize.lsq_region import REGION_TRIALS, RegionStart, RegionWalk, region_damped, region_finish
+from optimize.lsq_model import LsqModel, LsqWords, model_column_scale
 from optimize.lsq_region import region_full_rank as _full_rank, region_norm as _norm
-from optimize.lsq_small import SmallStep, small_fits, small_newton, small_open, small_reset, small_run
-from optimize.lsq_point import (
-    lsq_host_open, lsq_host_sum, lsq_host_levels, lsq_host_rows, lsq_host_factor, lsq_sum_finish,
-)
+from optimize.lsq_small import small_fits, small_open_at
+from optimize.lsq_point import lsq_host_open, lsq_host_sum, lsq_host_levels, lsq_host_rows, lsq_host_factor
+from x_decomp.linalg_public_device import _download  # lane w1328: a host call's rows, the one time they come home
 from optimize.lsq_whole import whole_host_open, whole_host_terms, whole_host_rows  # lane w842
 from usermodel.point import um_point_plan
 
@@ -124,23 +119,18 @@ struct LsqProblem(Movable):
     solvers below ask for them (the module note's two forms):
 
       open(loss, f_scale)   once, before the solve; `close()` once after it
-      evaluate(x)           a TRIAL point: `cost_try` (the loss's cost) and `norm_try` (|r|); False when a residual is
-                            not finite
-      accept()              the last trial is the CURRENT point (`cost_now` its cost)
-      linearize(x, ...)     the MODEL at the current point x, J (m x n) and f (m words) scaled for the loss as scipy's:
-                            J^T f, the cost's gradient, and the columns' norms come back; J^T J is its Gauss-Newton
+      cost_queue(s, at)     a TRIAL point, n words of the solve's strip `s`: the last words of its terms' sum, left where
+                            the stage that judges it reads them (a NaN term: a residual that is not finite)
+      model_queue(s, at, ..)  the MODEL at such a point, J (m x n) and f (m words) scaled for the loss as scipy's: J^T f,
+                            the cost's gradient, and the columns' norms in the model's `home`; J^T J is its Gauss-Newton
                             matrix. The model is `model`'s (optimize/lsq_model.mojo), a triangle of n + 1 rows (`points`
                             is always the residuals' count: the rank tests of L2 keep it)
-      covariance(dst)       (J^T J)^-1 of the last model
-      answer(x, r, rows)    the residuals and the points x n Jacobian (a row a point) themselves at x, written into the
-                            result's arrays
+      covariance(dst)       (J^T J)^-1 of the last model, for a host call
+      answer(s, at, r, rows)  the residuals and the points x n Jacobian (a row a point) themselves at a point, written
+                            into a host call's arrays
 
     `products` (tr_solver='lsmr', whose subproblem is solved by products with J, optimize/lsq_products.mojo): the model is
-    the triangle of a problem of more points than unknowns (m = n + 1), else the rows as they are (m = points).
-
-    A STEP AND ITS COST IN ONE READ: of few unknowns, a GPU library makes the step and evaluates the point it leads to with
-    nothing read in between (optimize/lsq_small.mojo `small_run`): `region_step`, or `linearize` where the radius is known
-    already, leaves the trial's sum in `last`, and the `evaluate` of that point, which is always the next call, takes it."""
+    the triangle of a problem of more points than unknowns (m = n + 1), else the rows as they are (m = points)."""
 
     var n: Int
     var m: Int
@@ -151,10 +141,6 @@ struct LsqProblem(Movable):
     var products: Bool
     var reduced: Bool      # the model is a triangle
     var model: LsqModel
-    var last: List[Float32]  # `tried`: the last words of the sum of the point the last step leads to
-    var tried: Bool
-    var ahead: Bool          # the model's strip holds the step of `asked`
-    var asked: SmallStep
     var pp: List[Float32]  # the point plan (usermodel/point.mojo); the whole form: the program's own
     var flags: Int
     var loss: Int
@@ -163,13 +149,16 @@ struct LsqProblem(Movable):
     var terms: List[Float32]    # in a CPU library: `lsq_host_open`'s or `whole_host_open`'s words (empty otherwise)
     var scratch: List[Float32]
     var rows: List[Float32]
-    var cost_try: Float32
-    var norm_try: Float32
-    var cost_now: Float32
     # lane w922: curve_fit's data where it lies on the device (0: y is the list's, and the plan holds xdata)
     var x_lent: Int
     var x_words: Int
     var y_lent: Int
+    # lane w1328: where the last words of a trial's sum lie for the stage that judges it: in a GPU library the first
+    # `left` words of `sums[0]` (the same buffer and count at every trial: they depend on the points' count alone), in a
+    # CPU library the list `tail`
+    var left: Int
+    var sums: List[DeviceBuffer[DType.float32]]
+    var tail: List[Float32]
 
     def lend(mut self, x_at: Int, x_words: Int, y_at: Int):
         """Before `open`: xdata's words, the plan's last constants, lie at device `x_at`, ydata's at `y_at` (0: not)."""
@@ -217,10 +206,6 @@ struct LsqProblem(Movable):
         self.products = products
         self.reduced = reduced
         self.model = LsqModel()
-        self.last = List[Float32]()
-        self.tried = False
-        self.ahead = False
-        self.asked = SmallStep(Float32(0), Float32(0), 0, False)
         self.pp = pp^
         self.flags = flags
         self.loss = LOSS_LINEAR
@@ -231,12 +216,12 @@ struct LsqProblem(Movable):
         self.rows = List[Float32]()
         self.y = y^
         self.w = w^
-        self.cost_try = Float32(0)
-        self.norm_try = Float32(0)
-        self.cost_now = Float32(0)
         self.x_lent = 0
         self.x_words = 0
         self.y_lent = 0
+        self.left = 0
+        self.sums = List[DeviceBuffer[DType.float32]]()
+        self.tail = List[Float32]()
 
     def open(mut self, loss: Int, f_scale: Float32) raises:
         """Before the solve: the loss, and the solve's words: in a GPU library on the device (the plan, the data and the
@@ -281,59 +266,63 @@ struct LsqProblem(Movable):
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             pass
         else:
+            self.sums = List[DeviceBuffer[DType.float32]]()
             self.model.close()
             lsq_device_close(self.dev)  # (drains the context: the model's words too)
 
-    def _cost(self, total: Float32) -> Float32:
-        """The cost of THE SUM `total` of the points' terms (optimize/lsq_cells.mojo)."""
-        if self.loss == LOSS_LINEAR:
-            return _nd_mul(Float32(0.5), total)
-        return _nd_mul(_nd_mul(Float32(0.5), _nd_mul(self.f_scale, self.f_scale)), total)
+    # ---- the two things a solve asks of the data, for a point that lies in the solve's strip (lane w1328;
+    # optimize/lsq_model.mojo `LsqWords`): enqueued, and nothing of them is read by the host
 
-    def evaluate(mut self, x: PF) raises -> Bool:
-        """A trial point (struct note)."""
-        var last = List[Float32]()
+    def cost_queue(mut self, src: LsqWords, first: Int) raises:
+        """The cost's terms at the n unknowns of the strip from `first` on, summed down to the sum's last words, which
+        stay where the stage that judges the trial reads them (`left`, `sums` / `tail`). A replayed program's replay
+        waits (optimize/lsq_asked.mojo), behind everything queued before it; the rest is enqueued."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var x_at = Int(src.at(first))
             var y_at = Int(self.y.unsafe_ptr())
             var w_at = Int(self.w.unsafe_ptr())
             if self.whole:
-                if len(self.dev.asked) > 0:  # lane w1255: one length test a whole problem's pass
-                    asked_host_terms(self.dev.asked[0][], Int(x), self.points, y_at, w_at, self.flags, self.loss,
+                if len(self.dev.asked) > 0:  # (one length test a whole problem's pass)
+                    asked_host_terms(self.dev.asked[0][], x_at, self.points, y_at, w_at, self.flags, self.loss,
                                      self.f_scale, self.terms, self.scratch)
                 else:
-                    whole_host_terms(self.pp, Int(x), self.points, y_at, w_at, self.flags, self.loss, self.f_scale,
+                    whole_host_terms(self.pp, x_at, self.points, y_at, w_at, self.flags, self.loss, self.f_scale,
                                      self.terms, self.scratch)
-                last = lsq_host_levels(self.terms)
+                self.tail = lsq_host_levels(self.terms)
             else:
-                last = lsq_host_sum(self.pp, Int(x), self.points, y_at, w_at, self.flags, self.loss, self.f_scale,
-                                    self.terms, self.scratch)
+                self.tail = lsq_host_sum(self.pp, x_at, self.points, y_at, w_at, self.flags, self.loss, self.f_scale,
+                                         self.terms, self.scratch)
+            self.left = len(self.tail)
         else:
-            if self.tried:
-                swap(last, self.last)  # (it came home with the step that leads to x)
-                self.tried = False
-            else:
-                last = lsq_device_sum(self.dev, Int(x), self.flags, self.loss, self.f_scale)
-        var total = lsq_sum_finish(last)
-        self.cost_try = self._cost(total)
-        self.norm_try = opt_sqrt(total)  # read by lm only, whose loss is linear: the terms are the squares
-        return total == total            # a NaN term: a residual that is not finite
+            var ctx = _ctx()
+            var dx = src.view(first, self.n)
+            var left = 0
+            var sums = lsq_sum_enqueue(ctx, self.dev, dx, self.flags, self.loss, self.f_scale, left)
+            if len(self.sums) == 0:  # (the first trial of the solve: the same buffer and count at every one)
+                self.left = left
+                self.sums.append(sums.copy())
+            _ = sums^  # (the solve's own buffer, held to its end)
+            _ = dx^    # a view: the strip outlives the next wait
 
-    def accept(mut self):
-        """The last trial is the current point (struct note)."""
-        self.cost_now = self.cost_try
-
-    def linearize(mut self, x: PF, scale: PF, jac: Bool, keep: Bool, solve: Bool, g: PF, norms: PF,
-                  delta: Float32 = 0.0, alpha: Float32 = 0.0) raises:
-        """The model at the current point x (struct note), its gradient J^T f into g and the columns' norms. The diagonal D of
-        the model's operations is `scale`, or with `jac` what `model_column_scale` makes of the norms and it (`keep`: not
-        the first time), as the caller then does with its own copy. `solve`: the Gauss-Newton step of J D as well, for
-        `_Region.open` without bounds; and then, where the next step's radius is known (`delta` above 0, with the alpha it
-        starts from), that step and its trial's cost in the same read, of few unknowns."""
-        var n = self.n
-        self.ahead = False
-        self.tried = False
+    def rows_queue(mut self, src: LsqWords, first: Int, scaled: Bool) raises:
+        """[J | r] at the n unknowns of the strip from `first` on, in the solve's rows; `scaled`: r scaled for the loss
+        as the model's is (else r itself: the answer's fun). Enqueued, but for a replayed program's pulls."""
+        var flags = self.flags | (LSQ_SCALED_R if scaled else 0)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._host_rows(Int(x), self.flags | LSQ_SCALED_R)
+            self._host_rows(Int(src.at(first)), flags)
+        else:
+            var dx = src.view(first, self.n)
+            lsq_rows_enqueue(_ctx(), self.dev, dx, flags, self.loss, self.f_scale)
+            _ = dx^  # a view: the strip outlives the next wait
+
+    def model_queue(mut self, src: LsqWords, first: Int, jac: Bool, keep: Bool, solve: Bool) raises:
+        """The model at the n unknowns of the strip from `first` on (struct note), D where
+        `LsqModel.diagonal` left it: the rows, their triangle, the gradient and the norms, with `jac` D from the norms and
+        itself, with `solve` the Gauss-Newton solve; all left in the model's own words, where the stage that follows reads
+        them. Enqueued (but for a factorization in slices, and a replayed program's pulls)."""
+        var n = self.n
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self.rows_queue(src, first, True)
             if self.reduced:
                 var tall = max(self.points, n + 1)
                 for e in range(self.points * (n + 1), tall * (n + 1)):  # native data loop (the rows of zeros behind the points')
@@ -341,36 +330,18 @@ struct LsqProblem(Movable):
                 self.model.t = lsq_host_factor(self.rows, tall, n + 1)
             else:
                 swap(self.model.t, self.rows)
-            self.model.measure(scale, jac, keep, solve and not self.products)
+            self.model.measure(jac, keep, solve and not self.products)
         else:
             if self.model.small:
-                small_open(self.model, self.dev, x, scale, self.flags | LSQ_SCALED_R, self.loss, self.f_scale, jac, keep, solve)
-                self.asked = SmallStep(delta, alpha, self.points, True)
-                self.ahead = solve and delta > Float32(0)
-                self.tried = self.ahead
-                small_run(self.model, self.dev, True, self.ahead, self.asked, self.flags, self.loss, self.f_scale, self.last)
+                var at = src.view(first, n)
+                small_open_at(self.model, self.dev, at, self.flags | LSQ_SCALED_R, self.loss, self.f_scale, jac, keep,
+                              solve)
+                _ = at^  # a view: the strip outlives the next wait
             else:
-                var ctx = _ctx()
-                var at = self.model.point(x)
-                lsq_rows_enqueue(ctx, self.dev, at, self.flags | LSQ_SCALED_R, self.loss, self.f_scale)
+                self.rows_queue(src, first, True)
                 if self.reduced:
-                    lsq_factor_enqueue(ctx, self.dev)
-                self.model.measure(scale, jac, keep, solve and not self.products)
-                _ = at^
-        for k in range(n):  # small-loop(over the unknowns)
-            g[unsafe_offset=k] = self.model.home[MH_GRADIENT * n + k]
-            norms[unsafe_offset=k] = self.model.home[MH_NORMS * n + k]
-
-    def region_step(mut self, delta: Float32, alpha: Float32, bounded: Bool) raises:
-        """In a GPU library, of few unknowns: the step of radius `delta` from the last model (`LsqModel.strip`), and without
-        bounds its trial's cost, in one read; none where `linearize` brought them."""
-        if self.ahead and self.asked.delta == delta and self.asked.alpha == alpha:
-            self.ahead = False
-            return
-        self.ahead = False
-        self.asked = SmallStep(delta, alpha, self.points + (self.n if bounded else 0), not bounded)
-        self.tried = not bounded
-        small_run(self.model, self.dev, False, True, self.asked, self.flags, self.loss, self.f_scale, self.last)
+                    lsq_factor_enqueue(_ctx(), self.dev)
+                self.model.measure(jac, keep, solve and not self.products)
 
     def covariance(mut self, dst: PF) raises -> Bool:
         """(J^T J)^-1 of the last model into dst (n x n); False when J has not full rank (L2)."""
@@ -400,36 +371,37 @@ struct LsqProblem(Movable):
             lsq_host_rows(self.pp, at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale, self.rows,
                           self.scratch)
 
-    @staticmethod
-    def _address(x: List[Float32]) -> Int:
-        """A point's words, for the calls below that read them before they return (the caller holds the list)."""
-        return Int(x.unsafe_ptr())
+    def _rows_down(mut self) raises -> List[Float32]:
+        """In a GPU library: the rows just queued, points x (n + 1), on the host: the one time they come home."""
+        var drows = lsq_device_kept(self.dev, False)
+        var rows = _download(_ctx(), drows, self.points * (self.n + 1))
+        _ = drows^
+        return rows^
 
-    def residuals(mut self, x: List[Float32]) raises -> List[Float32]:
-        """The residuals at the current point x, a new list of points words (curve_fit's fvec; lane w829)."""
+    def residuals(mut self, src: LsqWords, first: Int) raises -> List[Float32]:
+        """The residuals at the strip's point from `first` on, a new list of points words (curve_fit's fvec of a host
+        call; lane w829)."""
         var width = self.n + 1
         var r = List[Float32](capacity=self.points)
+        self.rows_queue(src, first, False)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._host_rows(Self._address(x), self.flags)
             for i in range(self.points):  # PACK: the last word of each row [J | r]
                 r.append(self.rows[i * width + self.n])
         else:
-            var rows = lsq_device_rows(self.dev, Self._address(x), self.flags, self.loss, self.f_scale)
+            var rows = self._rows_down()
             for i in range(self.points):  # PACK: the last word of each row [J | r]
                 r.append(rows[i * width + self.n])
         return r^
 
-    def answer(mut self, at: List[Float32], r: PF, jac: PF) raises:
+    def answer(mut self, src: LsqWords, first: Int, r: PF, jac: PF) raises:
         """The residuals (points words into r) and the Jacobian (points x n, a row a point, into jac; scaled for the
-        loss as scipy's `jac`) at the current point `at`: the result's arrays, written once, the one time the rows come
-        home."""
-        var x_at = Self._address(at)
+        loss as scipy's `jac`) at the strip's point from `first` on: a host call's arrays, written once, the one time
+        the rows come home."""
+        self.rows_queue(src, first, False)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._host_rows(x_at, self.flags)
             _answer_rows(self.rows, self.points, self.n, Int(r), Int(jac))
         else:
-            _answer_rows(lsq_device_rows(self.dev, x_at, self.flags, self.loss, self.f_scale), self.points, self.n,
-                         Int(r), Int(jac))
+            _answer_rows(self._rows_down(), self.points, self.n, Int(r), Int(jac))
 
 
 # ---------------------------------------------------------------- the trust-region step
@@ -449,143 +421,19 @@ def lsq_square_full_rank(A: PF, n: Int) -> Bool:
     return ok
 
 
-trait LsqRegion:
-    """One iteration's trust-region subproblem of trf and lm (lane w787): `_Region` by the factored Jacobian, tr_solver
-    'exact'; optimize/lsq_lsmr_body.mojo `LsmrPlane` by its products alone, 'lsmr'."""
-
-    def open(mut self, mut problem: LsqProblem, d: PF, diag: PF, bounded: Bool, g: PF, delta: Float32) raises:
-        """The problem's last model |J diag(d) p + r|^2 / 2 + p^T diag(diag) p / 2 (the second with bounds only), its
-        gradient g; delta the first radius."""
-        ...
-
-    def step(mut self, mut problem: LsqProblem, delta: Float32, g: PF, mut alpha: Float32, p: PF,
-             mut bent: Float32) raises:
-        """p: the step of at most delta. bent: |J diag(d) p|^2 where the solve has it, else -1."""
-        ...
+# ---------------------------------------------------------------- the methods' own arithmetic
+# The statements of trf, dogbox and lm over the unknowns are optimize/lsq_drive_cells.mojo's stages, which call the
+# functions below on the solve's own words (lane w1328); the order of their launches is optimize/lsq_drive.mojo's.
 
 
-trait LsqNewton:
-    """dogbox's Newton step (lane w787): `LsqQrNewton`, or optimize/lsq_lsmr_body.mojo `LsmrNewton`."""
-
-    def newton(mut self, mut problem: LsqProblem, held: PF, scale: PF, norms: PF, dst: PF) raises:
-        """The least |J p + f| over the columns with held[k] = 0 into dst, 0 elsewhere (norms: the columns')."""
-        ...
-
-
-struct LsqQrNewton(LsqNewton, Movable):
-    """By the QR of the free columns, on the library's column. Columns of less than full rank (L2), or more of them than
-    residuals: the solution with the ridge sqrt(eps) |J|, close to the one of least norm that scipy's lstsq gives
-    (`_free_newton`'s rule)."""
-
-    def __init__(out self):
-        pass
-
-    def newton(mut self, mut problem: LsqProblem, held: PF, scale: PF, norms: PF, dst: PF) raises:
-        var free = List[Int32]()
-        var widest = Float32(0)
-        for k in range(problem.n):  # small-loop(over the unknowns)
-            dst[unsafe_offset=k] = Float32(0)
-            if held[unsafe_offset=k] == Float32(0):
-                free.append(Int32(k))
-                widest = opt_max(widest, norms[unsafe_offset=k])
-        var kept = len(free)
-        if kept == 0:
-            return
-        self._solve(problem.model, free, Float32(0))
-        var ridge = _nd_mul(LSQ_ROOT_EPS, widest)
-        if (not _full_rank(lsq_at(Int(problem.model.home.unsafe_ptr())), kept, problem.points)
-                and ridge > Float32(0)):
-            self._solve(problem.model, free, ridge)
-        for c in range(kept):  # small-loop(over the free unknowns)
-            var p = problem.model.home[kept + c]
-            # (free columns of zeros alone, or a system that overflows: no step)
-            dst[unsafe_offset=Int(free[c])] = p if widest > Float32(0) and opt_abs(p) < _nd_inf() else Float32(0)
-
-    @staticmethod
-    def _solve(mut model: LsqModel, free: List[Int32], ridge: Float32) raises:
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if model.small:
-                small_newton(model, free, ridge)
-                return
-        model.newton(free, ridge)
-
-
-struct _Region(LsqRegion, Movable):
-    """min |A p + b| with |p| <= Delta for the scaled Jacobian A of one iteration and its residuals b: its triangle and
-    Gauss-Newton solve once, a damped one at each trial of the parameter (`step`, L1), all on the library's column
-    (optimize/lsq_model.mojo; its decisions optimize/lsq_region.mojo's). `newton`: the Gauss-Newton solve's s, kept for every
-    radius of the iteration. In a GPU library a problem of few unknowns has the same step made there whole
-    (optimize/lsq_small.mojo): these lists stay unread."""
-
-    var n: Int
-    var bounded: Bool
-    var newton: List[Float32]
-    var start: RegionStart
-
-    def __init__(out self, n: Int):
-        self.n = n
-        self.bounded = False
-        self.newton = List[Float32](length=n, fill=Float32(0))
-        self.start = RegionStart()
-
-    def open(mut self, mut problem: LsqProblem, d: PF, diag: PF, bounded: Bool, g: PF, delta: Float32) raises:
-        """A's solve and whether its rank is full (L2). Without bounds it came with the model (`LsqProblem.linearize`)."""
-        var n = self.n
-        self.bounded = bounded
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if problem.model.small:
-                if bounded:
-                    small_reset(problem.model, d, diag)  # (d and diag are the caller's to the step that follows)
-                return
-        if bounded:
-            problem.model.reset(d, diag)
-        self.start = RegionStart(lsq_at(Int(problem.model.home.unsafe_ptr())), n, problem.points + (n if bounded else 0))
-        for k in range(n):  # small-loop(over the unknowns)
-            self.newton[k] = problem.model.home[MH_STEP * n + k]
-
-    def step(mut self, mut problem: LsqProblem, delta: Float32, g: PF, mut alpha: Float32, p: PF,
-             mut bent: Float32) raises:
-        """scipy's `solve_lsq_trust_region` (L1): p with |p| = delta, or the Gauss-Newton step inside it (alpha 0);
-        g = A^T b. `alpha` starts from the last one."""
-        var n = self.n
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if problem.model.small:
-                problem.region_step(delta, alpha, self.bounded)
-                for k in range(n):  # small-loop(over the unknowns)
-                    p[unsafe_offset=k] = problem.model.strip[k]
-                alpha = problem.model.strip[n]
-                bent = problem.model.strip[n + 1]
-                return
-        if self.start.inside(delta):
-            for k in range(n):  # small-loop(over the unknowns)
-                p[unsafe_offset=k] = -self.newton[k]
-            alpha = Float32(0)
-            bent = self.start.bent
-            return
-        var gn = _norm(g, n)
-        var walk = RegionWalk(self.start, gn, delta, alpha)
-        var norm = Float32(0)
-        var slope = Float32(0)
-        var solved = False
-        for _ in range(REGION_TRIALS):  # small-loop(over the trials of alpha)
-            walk.aim()
-            problem.model.damped(opt_sqrt(walk.alpha))
-            solved = region_damped(lsq_at(Int(problem.model.home.unsafe_ptr())), n, p, norm, slope, bent)
-            if walk.judge(solved, norm, slope):
-                break
-        alpha = walk.alpha
-        region_finish(solved, norm, delta, gn, g, n, p, bent)
-
-
-# ---------------------------------------------------------------- trf
-
-
+@always_inline
 def _column_scales(norms: PF, n: Int, keep: Bool, scale: PF):
-    """`model_column_scale` of every column, from the norms `LsqProblem.linearize` answers."""
+    """`model_column_scale` of every column, from the norms a model leaves (`LsqProblem.model_queue`)."""
     for k in range(n):  # small-loop(over the unknowns)
         scale[unsafe_offset=k] = model_column_scale(norms[unsafe_offset=k], keep, scale[unsafe_offset=k])
 
 
+@always_inline
 def _curve(bent: Float32, diag: PF, bounded: Bool, u: PF, v: PF, n: Int) -> Float32:
     """u^T (A^T A) v for the scaled Jacobian A of the iteration, where (J diag(d) u) . (J diag(d) v) is `bent`
     (`LsqModel.curves`): with bounds, their diagonal block added."""
@@ -596,15 +444,7 @@ def _curve(bent: Float32, diag: PF, bounded: Bool, u: PF, v: PF, n: Int) -> Floa
     return acc
 
 
-def _quadratic(mut problem: LsqProblem, u: PF, bent: Float32, pairs: PF) raises -> Float32:
-    """|J D u|^2, D the diagonal the model holds: `bent` where the caller has it (`LsqRegion.step`), else asked of the
-    column; `pairs` MODEL_PAIRS words of the caller's."""
-    if bent >= Float32(0):
-        return bent
-    problem.model.curves(u, 1, pairs)
-    return pairs[unsafe_offset=0]
-
-
+@always_inline
 def _to_bound(x: PF, s: PF, lo: PF, hi: PF, n: Int) -> Float32:
     """scipy's `step_size_to_bound`: the t >= 0 at which x + t s first meets a bound."""
     var t = _nd_inf()
@@ -614,6 +454,7 @@ def _to_bound(x: PF, s: PF, lo: PF, hi: PF, n: Int) -> Float32:
     return t
 
 
+@always_inline
 def _to_region(p: PF, s: PF, n: Int, delta: Float32) -> Float32:
     """scipy's `intersect_trust_region`: the larger t with |p + t s| = delta (p inside)."""
     var a = opt_dot(s, s, n)
@@ -628,6 +469,7 @@ def _to_region(p: PF, s: PF, n: Int, delta: Float32) -> Float32:
     return opt_max(_nd_div(q, a), _nd_div(c, q))
 
 
+@always_inline
 def _least_on(a: Float32, b: Float32, lo: Float32, hi: Float32, c: Float32, mut value: Float32) -> Float32:
     """scipy's `minimize_quadratic_1d`: the least of a t^2 + b t + c on [lo, hi], its value in `value`."""
     var t = lo
@@ -657,6 +499,7 @@ def _next_toward(x: Float32, up: Bool) -> Float32:
     return bitcast[DType.float32](bits + UInt32(1) if away else bits - UInt32(1))
 
 
+@always_inline
 def lsq_make_feasible(x: PF, lo: PF, hi: PF, n: Int, touch: Bool):
     """scipy's `make_strictly_feasible`: a coordinate on (or, without `touch`, within L3 of) a bound moves inside, by
     one float32 with `touch`, else by L3's distance."""
@@ -680,16 +523,24 @@ def lsq_make_feasible(x: PF, lo: PF, hi: PF, n: Int, touch: Bool):
         x[unsafe_offset=k] = v
 
 
+@always_inline
+def lsq_active_code(x: Float32, lo: Float32, hi: Float32, xtol: Float32) -> Int:
+    """scipy's `find_active_constraints` for one variable: -1 at its lower bound, 1 at its upper one, 0 between, within
+    xtol of it. The one body: `lsq_active` on host words, optimize/lsq_drive_cells.mojo `active_cell` on the solve's."""
+    var below = _nd_sub(x, lo)
+    var above = _nd_sub(hi, x)
+    var code = 0
+    if opt_abs(lo) < _nd_inf() and below <= opt_min(above, _nd_mul(xtol, opt_max(Float32(1), opt_abs(lo)))):
+        code = -1
+    if opt_abs(hi) < _nd_inf() and above <= opt_min(below, _nd_mul(xtol, opt_max(Float32(1), opt_abs(hi)))):
+        code = 1
+    return code
+
+
 def lsq_active(x: PF, lo: PF, hi: PF, n: Int, xtol: Float32, dst: MutPointer[Int32, MutUntrackedOrigin]):
     """scipy's `find_active_constraints`: -1 at a lower bound, 1 at an upper one, 0 between, within xtol of it."""
     for k in range(n):  # small-loop(over the unknowns)
-        var below = _nd_sub(x[unsafe_offset=k], lo[unsafe_offset=k])
-        var above = _nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k])
-        dst[unsafe_offset=k] = Int32(0)
-        if opt_abs(lo[unsafe_offset=k]) < _nd_inf() and below <= opt_min(above, _nd_mul(xtol, opt_max(Float32(1), opt_abs(lo[unsafe_offset=k])))):
-            dst[unsafe_offset=k] = Int32(-1)
-        if opt_abs(hi[unsafe_offset=k]) < _nd_inf() and above <= opt_min(below, _nd_mul(xtol, opt_max(Float32(1), opt_abs(hi[unsafe_offset=k])))):
-            dst[unsafe_offset=k] = Int32(1)
+        dst[unsafe_offset=k] = Int32(lsq_active_code(x[unsafe_offset=k], lo[unsafe_offset=k], hi[unsafe_offset=k], xtol))
 
 
 @always_inline
@@ -705,30 +556,6 @@ def _status(fallen: Float32, cost: Float32, dx: Float32, xn: Float32, ratio: Flo
     return 3 if by_x else -1
 
 
-struct LsqAnswer(Movable):
-    """What a solve leaves: x, the gradient g, the cost, the first-order optimality, scipy's status and the evaluations. The
-    model at x is the problem's (`LsqProblem.covariance`), and the problem's own residuals and Jacobian are the result's
-    arrays (`LsqProblem.answer`)."""
-
-    var x: List[Float32]
-    var g: List[Float32]
-    var cost: Float32
-    var optimality: Float32
-    var status: Int
-    var nfev: Int
-    var njev: Int
-
-    def __init__(out self, var x: List[Float32]):
-        var n = len(x)
-        self.x = x^
-        self.g = List[Float32](length=n, fill=Float32(0))
-        self.cost = Float32(0)
-        self.optimality = Float32(0)
-        self.status = 0
-        self.nfev = 0
-        self.njev = 0
-
-
 @fieldwise_init
 struct LsqSettings(Copyable, Movable):
     var ftol: Float32
@@ -738,225 +565,6 @@ struct LsqSettings(Copyable, Movable):
     var f_scale: Float32
     var jac_scale: Bool  # x_scale='jac'
     var max_nfev: Int
-
-
-def _select_step(x: PF, mut problem: LsqProblem, diag: PF, gh: PF, d: PF, ph: PF, bent: Float32, delta: Float32,
-                 lo: PF, hi: PF, theta: Float32, step: PF, t: PF, pairs: PF) raises -> Float32:
-    """trf.py's `select_step`: ph (the trust-region step in the scaled variables, `bent` |J diag(d) ph|^2 or -1) becomes the
-    best of itself pulled back from the bound, its reflection there and the scaled steepest descent step; `step` the same
-    in x's variables; the predicted reduction is returned. The two vectors behind ph are this call's, and `pairs` holds
-    MODEL_PAIRS words: the products of the three steps' images are asked for at once."""
-    var n = problem.n
-    var ah = ph.unsafe_offset(n)  # the steepest descent step, then the reflected one: `curves` takes the three together
-    var rh = ph.unsafe_offset(2 * n)
-    var inside = True
-    for k in range(n):  # small-loop(over the unknowns)
-        step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], ph[unsafe_offset=k])
-        var v = _nd_add(x[unsafe_offset=k], step[unsafe_offset=k])
-        if v < lo[unsafe_offset=k] or v > hi[unsafe_offset=k]:
-            inside = False
-    var half = Float32(0.5)
-    if inside:
-        var curve = _curve(_quadratic(problem, ph, bent, pairs), diag, True, ph, ph, n)
-        return -_nd_add(_nd_mul(half, curve), opt_dot(gh, ph, n))
-    var stride = _to_bound(x, step, lo, hi, n)
-    # the reflected direction, and the step cut at the bound
-    for k in range(n):  # small-loop(over the unknowns)
-        var hit = step[unsafe_offset=k] != Float32(0) and opt_max(_nd_div(_nd_sub(lo[unsafe_offset=k], x[unsafe_offset=k]), step[unsafe_offset=k]),
-                                                    _nd_div(_nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k]), step[unsafe_offset=k])) == stride
-        rh[unsafe_offset=k] = -ph[unsafe_offset=k] if hit else ph[unsafe_offset=k]
-        ph[unsafe_offset=k] = _nd_mul(stride, ph[unsafe_offset=k])
-        t[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], _nd_mul(stride, step[unsafe_offset=k]))  # the point on the bound
-        step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], rh[unsafe_offset=k])                  # the reflected direction in x's variables
-    var to_region = _to_region(ph, rh, n, delta)
-    var to_bound = _to_bound(t, step, lo, hi, n)
-    var reach = opt_min(to_bound, to_region)
-    var low = Float32(0)
-    var high = Float32(-1)
-    if reach > Float32(0):
-        low = _nd_div(_nd_mul(_nd_sub(Float32(1), theta), stride), reach)
-        high = _nd_mul(theta, to_bound) if reach == to_bound else to_region
-    var r_value = _nd_inf()
-    for k in range(n):  # small-loop(over the unknowns): the scaled steepest descent step
-        ah[unsafe_offset=k] = -gh[unsafe_offset=k]
-    problem.model.curves(ph, 3 if low <= high else 2, pairs)  # (0: ph ph, 2: ah ah, 3: ph rh, 5: rh rh)
-    # the pulled-back step's own curvature: theta^2 times that of the step it is pulled back from
-    var p_whole = _curve(pairs[unsafe_offset=0], diag, True, ph, ph, n)
-    var p_curve = _nd_mul(_nd_mul(theta, theta), p_whole)
-    if low <= high:
-        var qa = _nd_mul(half, _curve(pairs[unsafe_offset=5], diag, True, rh, rh, n))
-        var qb = _nd_add(opt_dot(gh, rh, n), _curve(pairs[unsafe_offset=3], diag, True, ph, rh, n))
-        var qc = _nd_add(_nd_mul(half, p_whole), opt_dot(gh, ph, n))
-        var s = _least_on(qa, qb, low, high, qc, r_value)
-        for k in range(n):  # small-loop(over the unknowns)
-            rh[unsafe_offset=k] = _nd_add(_nd_mul(s, rh[unsafe_offset=k]), ph[unsafe_offset=k])
-    for k in range(n):  # small-loop(over the unknowns): strictly inside
-        ph[unsafe_offset=k] = _nd_mul(theta, ph[unsafe_offset=k])
-    var p_value = _nd_add(_nd_mul(half, p_curve), opt_dot(gh, ph, n))
-    # the scaled steepest descent step
-    for k in range(n):  # small-loop(over the unknowns)
-        step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], ah[unsafe_offset=k])
-    var a_region = _nd_div(delta, _norm(ah, n))
-    var a_bound = _to_bound(x, step, lo, hi, n)
-    var a_most = _nd_mul(theta, a_bound) if a_bound < a_region else a_region
-    var a_value = Float32(0)
-    var s = _least_on(_nd_mul(half, _curve(pairs[unsafe_offset=2], diag, True, ah, ah, n)), opt_dot(gh, ah, n),
-                      Float32(0), a_most, Float32(0), a_value)
-    var value = a_value
-    if p_value < r_value and p_value < a_value:
-        value = p_value
-    elif r_value < p_value and r_value < a_value:
-        value = r_value
-        for k in range(n):  # small-loop(over the unknowns)
-            ph[unsafe_offset=k] = rh[unsafe_offset=k]
-    else:
-        for k in range(n):  # small-loop(over the unknowns)
-            ph[unsafe_offset=k] = _nd_mul(s, ah[unsafe_offset=k])
-    for k in range(n):  # small-loop(over the unknowns)
-        step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], ph[unsafe_offset=k])
-    return -value
-
-
-def lsq_trf[S: LsqRegion](mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32],
-                          bounds: List[Float32], bounded: Bool, mut region: S) raises:
-    """scipy's trf from ans.x (strictly inside `bounds`, lb then ub, when `bounded`), its subproblem solved by `region`
-    (optimize/lsq_lsmr_body.mojo `lsq_trf_by` makes the one tr_solver names). scale_in: x_scale, n words (not read with
-    o.jac_scale). The data is read through `problem` only (its struct note)."""
-    var n = problem.n
-    var room = List[Float32](length=12 * n + MODEL_PAIRS, fill=Float32(0))
-    var at = lsq_at(Int(room.unsafe_ptr()))
-    var xn = at
-    var v = at.unsafe_offset(n)
-    var dv = at.unsafe_offset(2 * n)
-    var d = at.unsafe_offset(3 * n)
-    var diag = at.unsafe_offset(4 * n)
-    var gh = at.unsafe_offset(5 * n)
-    var ph = at.unsafe_offset(6 * n)         # and `_select_step`'s two vectors behind it
-    var step = at.unsafe_offset(9 * n)
-    var tp = at.unsafe_offset(10 * n)
-    var norms = at.unsafe_offset(11 * n)
-    var pairs = at.unsafe_offset(12 * n)
-    var x = lsq_at(Int(ans.x.unsafe_ptr()))
-    var g = lsq_at(Int(ans.g.unsafe_ptr()))
-    var scale = lsq_at(Int(scale_in.unsafe_ptr()))
-    var lo = lsq_at(Int(bounds.unsafe_ptr()))
-    var hi = lo.unsafe_offset(n)
-    if not problem.evaluate(x):
-        ans.status = LSQ_BAD_START
-        return
-    problem.accept()
-    problem.linearize(x, scale, o.jac_scale, False, not bounded, g, norms)
-    ans.nfev = 1
-    ans.njev = 1
-    ans.cost = problem.cost_now
-    if o.jac_scale:
-        _column_scales(norms, n, False, scale)
-    var delta = Float32(0)
-    for k in range(n):  # small-loop(over the unknowns): |x0 / scale|, by the first Coleman-Li factors with bounds
-        var u = _nd_div(x[unsafe_offset=k], scale[unsafe_offset=k])
-        if bounded:
-            var c = Float32(1)
-            if g[unsafe_offset=k] < Float32(0) and hi[unsafe_offset=k] < _nd_inf():
-                c = _nd_div(_nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k]), scale[unsafe_offset=k])
-            elif g[unsafe_offset=k] > Float32(0) and lo[unsafe_offset=k] > -_nd_inf():
-                c = _nd_div(_nd_sub(x[unsafe_offset=k], lo[unsafe_offset=k]), scale[unsafe_offset=k])
-            u = _nd_div(u, opt_sqrt(c))
-        delta = _nd_add(delta, _nd_mul(u, u))
-    delta = opt_sqrt(delta)
-    if not (delta > Float32(0)) or not (delta < _nd_inf()):
-        delta = Float32(1)
-    var alpha = Float32(0)
-    var status = -1
-    while True:  # small-loop(over the iterations: each evaluates the residuals, at most max_nfev times)
-        # the Coleman-Li factors: the distance to the bound the gradient points at, else 1
-        var gn = Float32(0)
-        for k in range(n):  # small-loop(over the unknowns)
-            v[unsafe_offset=k] = Float32(1)
-            dv[unsafe_offset=k] = Float32(0)
-            if bounded:
-                if g[unsafe_offset=k] < Float32(0) and hi[unsafe_offset=k] < _nd_inf():
-                    v[unsafe_offset=k] = _nd_sub(hi[unsafe_offset=k], x[unsafe_offset=k])
-                    dv[unsafe_offset=k] = Float32(-1)
-                elif g[unsafe_offset=k] > Float32(0) and lo[unsafe_offset=k] > -_nd_inf():
-                    v[unsafe_offset=k] = _nd_sub(x[unsafe_offset=k], lo[unsafe_offset=k])
-                    dv[unsafe_offset=k] = Float32(1)
-            gn = opt_max(gn, opt_abs(_nd_mul(g[unsafe_offset=k], v[unsafe_offset=k])))
-        ans.optimality = gn
-        if gn < o.gtol:
-            status = 1
-        if status >= 0 or ans.nfev >= o.max_nfev:
-            break
-        for k in range(n):  # small-loop(over the unknowns): the scaled variables
-            if dv[unsafe_offset=k] != Float32(0):
-                v[unsafe_offset=k] = _nd_div(v[unsafe_offset=k], scale[unsafe_offset=k])
-            d[unsafe_offset=k] = _nd_mul(opt_sqrt(v[unsafe_offset=k]), scale[unsafe_offset=k])
-            diag[unsafe_offset=k] = _nd_mul(_nd_mul(g[unsafe_offset=k], dv[unsafe_offset=k]), scale[unsafe_offset=k])
-            gh[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], g[unsafe_offset=k])
-        region.open(problem, d, diag, bounded, gh, delta)  # (without bounds d is the scale `linearize` was given)
-        var theta = opt_max(Float32(0.995), _nd_sub(Float32(1), gn))
-        var x_size = _norm(x, n)
-        var fallen = Float32(-1)
-        while fallen <= Float32(0) and ans.nfev < o.max_nfev:  # small-loop(over the radii)
-            var bent = Float32(-1)
-            region.step(problem, delta, gh, alpha, ph, bent)
-            var predicted = Float32(0)
-            if bounded:
-                predicted = _select_step(x, problem, diag, gh, d, ph, bent, delta, lo, hi, theta, step, tp, pairs)
-            else:
-                predicted = -_nd_add(_nd_mul(Float32(0.5), _quadratic(problem, ph, bent, pairs)), opt_dot(gh, ph, n))
-                for k in range(n):  # small-loop(over the unknowns)
-                    step[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], ph[unsafe_offset=k])
-            for k in range(n):  # small-loop(over the unknowns)
-                xn[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], step[unsafe_offset=k])
-            if bounded:
-                lsq_make_feasible(xn, lo, hi, n, True)
-            var finite = problem.evaluate(xn)
-            ans.nfev += 1
-            var length = _norm(ph, n)
-            if not finite:
-                delta = _nd_mul(Float32(0.25), length)
-                if not (delta > Float32(0)):
-                    break
-                continue
-            var cost = problem.cost_try
-            fallen = _nd_sub(ans.cost, cost)
-            var ratio = Float32(0)
-            if predicted > Float32(0):
-                ratio = _nd_div(fallen, predicted)
-            elif predicted == Float32(0) and fallen == Float32(0):
-                ratio = Float32(1)
-            var wider = delta
-            if ratio < Float32(0.25):
-                wider = _nd_mul(Float32(0.25), length)
-            elif ratio > Float32(0.75) and length > _nd_mul(Float32(0.95), delta):
-                wider = _nd_mul(Float32(2), delta)
-            status = _status(fallen, ans.cost, _norm(step, n), x_size, ratio, o.ftol, o.xtol)
-            if fallen > Float32(0):
-                ans.cost = cost
-            if status >= 0:
-                break
-            if not (wider > Float32(0)):
-                status = 3  # the radius is gone: no float32 step is left
-                break
-            alpha = _nd_mul(alpha, _nd_div(delta, wider))
-            delta = wider
-        if fallen > Float32(0):
-            for k in range(n):  # small-loop(over the unknowns)
-                x[unsafe_offset=k] = xn[unsafe_offset=k]
-            problem.accept()  # the trial that lowered the cost was the last one evaluated
-            # (the Gauss-Newton step, and the next step from the radius just set, come with the model where another iteration
-            # may read them)
-            problem.linearize(x, scale, o.jac_scale, True, not bounded and status < 0 and ans.nfev < o.max_nfev, g, norms,
-                              delta, alpha)
-            ans.njev += 1
-            if o.jac_scale:
-                _column_scales(norms, n, True, scale)
-        elif status < 0 and ans.nfev < o.max_nfev:
-            break  # no finite trial at any radius
-    ans.status = max(status, 0)
-    _ = len(room)
-    _ = len(scale_in)
-    _ = len(bounds)
 
 
 # ---------------------------------------------------------------- dogbox
@@ -1006,6 +614,7 @@ def _free_newton(J: PF, f: PF, m: Int, n: Int, on: PF, a: PF, dst: PF, rows_in: 
             return
 
 
+@always_inline
 def _dogleg_box(x: PF, newton: PF, g: PF, held: PF, qa: Float32, qb: Float32, reach: Float32, scale: PF, lo: PF,
                 hi: PF, n: Int, low: PF, high: PF, step: PF, diff: PF, hit: PF) -> Bool:
     """dogbox.py's `dogleg_step` over the variables with held[k] = 0: the Newton step inside the box of the bounds and
@@ -1055,266 +664,6 @@ def _dogleg_box(x: PF, newton: PF, g: PF, held: PF, qa: Float32, qb: Float32, re
     for k in range(n):  # small-loop(over the unknowns)
         step[unsafe_offset=k] = _nd_add(step[unsafe_offset=k], _nd_mul(least, diff[unsafe_offset=k]))
     return region
-
-
-def lsq_dogbox[S: LsqNewton](mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32],
-                             bounds: List[Float32], mut solver: S) raises:
-    """scipy's dogbox (_lsq/dogbox.py: Voglis and Lagaris' dogleg method in a rectangular trust region) from ans.x, on
-    or inside `bounds` (lb then ub, infinite where there is none), its Newton steps by `solver`
-    (optimize/lsq_lsmr_body.mojo `lsq_dogbox_by`). scale_in: x_scale, n words (not read with
-    o.jac_scale). A variable on a bound that the gradient pushes against is held."""
-    var n = problem.n
-    var room = List[Float32](length=12 * n + MODEL_PAIRS, fill=Float32(0))
-    var at = lsq_at(Int(room.unsafe_ptr()))
-    var xn = at
-    var newton = at.unsafe_offset(n)
-    var step = at.unsafe_offset(2 * n)
-    var diff = at.unsafe_offset(3 * n)
-    var gf = at.unsafe_offset(4 * n)     # the gradient, 0 for a held variable
-    var low = at.unsafe_offset(5 * n)
-    var high = at.unsafe_offset(6 * n)
-    var one = at.unsafe_offset(7 * n)
-    var hit = at.unsafe_offset(8 * n)
-    var on = at.unsafe_offset(9 * n)     # -1 on a lower bound, 1 on an upper one
-    var held = at.unsafe_offset(10 * n)
-    var norms = at.unsafe_offset(11 * n)
-    var pairs = at.unsafe_offset(12 * n)
-    var x = lsq_at(Int(ans.x.unsafe_ptr()))
-    var g = lsq_at(Int(ans.g.unsafe_ptr()))
-    var scale = lsq_at(Int(scale_in.unsafe_ptr()))
-    var lo = lsq_at(Int(bounds.unsafe_ptr()))
-    var hi = lo.unsafe_offset(n)
-    if not problem.evaluate(x):
-        ans.status = LSQ_BAD_START
-        return
-    problem.accept()
-    for k in range(n):  # small-loop(over the unknowns): the model's diagonal: this method scales its box, not J
-        one[unsafe_offset=k] = Float32(1)
-    problem.linearize(x, one, False, False, False, g, norms)
-    ans.nfev = 1
-    ans.njev = 1
-    ans.cost = problem.cost_now
-    if o.jac_scale:
-        _column_scales(norms, n, False, scale)
-    var delta = Float32(0)
-    for k in range(n):  # small-loop(over the unknowns)
-        delta = opt_max(delta, opt_abs(_nd_div(x[unsafe_offset=k], scale[unsafe_offset=k])))
-        on[unsafe_offset=k] = Float32(-1) if x[unsafe_offset=k] == lo[unsafe_offset=k] else (Float32(1) if x[unsafe_offset=k] == hi[unsafe_offset=k] else Float32(0))
-    if not (delta > Float32(0)) or not (delta < _nd_inf()):
-        delta = Float32(1)
-    var status = -1
-    while True:  # small-loop(over the iterations: each evaluates the residuals, at most max_nfev times)
-        for k in range(n):  # small-loop(over the unknowns)
-            held[unsafe_offset=k] = Float32(1) if _nd_mul(on[unsafe_offset=k], g[unsafe_offset=k]) < Float32(0) else Float32(0)
-            gf[unsafe_offset=k] = g[unsafe_offset=k] if held[unsafe_offset=k] == Float32(0) else Float32(0)
-        ans.optimality = opt_norm_inf(gf, n)
-        if ans.optimality < o.gtol:
-            status = 1
-        if status >= 0 or ans.nfev >= o.max_nfev:
-            break
-        problem.model.curves_queue(gf, 1, pairs)  # (|J gf|^2 comes home with the Newton step: one wait for the two)
-        solver.newton(problem, held, scale, norms, newton)
-        problem.model.curves_done()
-        var qa = _nd_mul(Float32(0.5), pairs[unsafe_offset=0])
-        var qb = -opt_dot(gf, gf, n)
-        var x_size = _norm(x, n)
-        var fallen = Float32(-1)
-        while fallen <= Float32(0) and ans.nfev < o.max_nfev:  # small-loop(over the radii)
-            var region = _dogleg_box(x, newton, gf, held, qa, qb, delta, scale, lo, hi, n, low, high, step, diff, hit)
-            problem.model.curves_queue(step, 1, pairs)  # (|J step|^2 comes home with the trial's cost: one wait for the two)
-            var length = Float32(0)
-            for k in range(n):  # small-loop(over the unknowns)
-                xn[unsafe_offset=k] = opt_min(opt_max(_nd_add(x[unsafe_offset=k], step[unsafe_offset=k]), lo[unsafe_offset=k]), hi[unsafe_offset=k])
-                if held[unsafe_offset=k] == Float32(0) and hit[unsafe_offset=k] != Float32(0):
-                    xn[unsafe_offset=k] = lo[unsafe_offset=k] if hit[unsafe_offset=k] < Float32(0) else hi[unsafe_offset=k]
-                length = opt_max(length, opt_abs(_nd_div(step[unsafe_offset=k], scale[unsafe_offset=k])))
-            var finite = problem.evaluate(xn)
-            problem.model.curves_done()
-            var predicted = -_nd_add(_nd_mul(Float32(0.5), pairs[unsafe_offset=0]), opt_dot(gf, step, n))
-            ans.nfev += 1
-            if not finite:
-                delta = _nd_mul(Float32(0.25), length)
-                if not (delta > Float32(0)):
-                    break
-                continue
-            var cost = problem.cost_try
-            fallen = _nd_sub(ans.cost, cost)
-            var ratio = Float32(0)
-            if predicted > Float32(0):
-                ratio = _nd_div(fallen, predicted)
-            elif predicted == Float32(0) and fallen == Float32(0):
-                ratio = Float32(1)
-            if ratio < Float32(0.25):
-                delta = _nd_mul(Float32(0.25), length)
-            elif ratio > Float32(0.75) and region:
-                delta = _nd_mul(Float32(2), delta)
-            status = _status(fallen, ans.cost, _norm(step, n), x_size, ratio, o.ftol, o.xtol)
-            if fallen > Float32(0):
-                ans.cost = cost
-            if status >= 0:
-                break
-            if not (delta > Float32(0)):
-                status = 3  # the radius is gone: no float32 step is left
-                break
-        if fallen > Float32(0):
-            for k in range(n):  # small-loop(over the unknowns)
-                if held[unsafe_offset=k] == Float32(0):
-                    on[unsafe_offset=k] = hit[unsafe_offset=k]
-                x[unsafe_offset=k] = xn[unsafe_offset=k]
-            problem.accept()  # the trial that lowered the cost was the last one evaluated
-            problem.linearize(x, one, False, False, False, g, norms)
-            ans.njev += 1
-            if o.jac_scale:
-                _column_scales(norms, n, True, scale)
-        elif status < 0 and ans.nfev < o.max_nfev:
-            break  # no finite trial at any radius
-    ans.status = max(status, 0)
-    _ = len(room)
-    _ = len(scale_in)
-    _ = len(bounds)
-
-
-# ---------------------------------------------------------------- lm
-
-
-def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32], factor: Float32) raises:
-    """MINPACK's lmder from ans.x as scipy's method 'lm' calls it (factor, the first step's bound over |diag x|, 100 but
-    for leastsq's own; diag 1 / x_scale, or the columns' norms with o.jac_scale); the status is scipy's (1 gtol, 2 ftol, 3 xtol, 4 both, 0 max_nfev). m >= n."""
-    var n = problem.n
-    var room = List[Float32](length=5 * n + MODEL_PAIRS, fill=Float32(0))
-    var at = lsq_at(Int(room.unsafe_ptr()))
-    var xn = at
-    var gh = at.unsafe_offset(n)
-    var ph = at.unsafe_offset(2 * n)
-    var none = at.unsafe_offset(3 * n)  # the bounds' diagonal block: not read
-    var norms = at.unsafe_offset(4 * n)
-    var pairs = at.unsafe_offset(5 * n)
-    var x = lsq_at(Int(ans.x.unsafe_ptr()))
-    var g = lsq_at(Int(ans.g.unsafe_ptr()))
-    var d = lsq_at(Int(scale_in.unsafe_ptr()))  # 1 / MINPACK's diag
-    var region = _Region(n)
-    if not problem.evaluate(x):
-        ans.status = LSQ_BAD_START
-        return
-    problem.accept()
-    ans.nfev = 1
-    var fnorm = problem.norm_try
-    var delta = Float32(0)
-    var xnorm = Float32(0)
-    var par = Float32(0)
-    var first = True
-    var fresh = False  # J belongs to x
-    var status = -1
-    while status < 0:  # small-loop(over the iterations: each evaluates the residuals, at most max_nfev times)
-        # (the first radius is made from this model's norms: 0 here, no step with it)
-        problem.linearize(x, d, o.jac_scale, not first, True, g, norms, delta, par)
-        ans.njev += 1
-        fresh = True
-        # the cosine of the angle between r and the columns
-        var cosine = Float32(0)
-        for k in range(n):  # small-loop(over the unknowns)
-            var c = norms[unsafe_offset=k]
-            if c > Float32(0) and fnorm > Float32(0):
-                cosine = opt_max(cosine, opt_abs(_nd_div(_nd_div(g[unsafe_offset=k], fnorm), c)))
-        if o.jac_scale:  # from the same norms, as the model scaled itself
-            _column_scales(norms, n, not first, d)
-        if first:
-            for k in range(n):  # small-loop(over the unknowns)
-                ph[unsafe_offset=k] = _nd_div(x[unsafe_offset=k], d[unsafe_offset=k])
-            xnorm = _norm(ph, n)
-            delta = _nd_mul(factor, xnorm)
-            if not (delta > Float32(0)):
-                delta = factor
-        if cosine <= o.gtol:
-            status = 1
-            break
-        for k in range(n):  # small-loop(over the unknowns)
-            gh[unsafe_offset=k] = _nd_mul(d[unsafe_offset=k], g[unsafe_offset=k])
-        region.open(problem, d, none, False, gh, delta)
-        var ratio = Float32(0)
-        while True:  # small-loop(over the radii)
-            var bent = Float32(-1)
-            region.step(problem, delta, gh, par, ph, bent)
-            for k in range(n):  # small-loop(over the unknowns)
-                xn[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], _nd_mul(d[unsafe_offset=k], ph[unsafe_offset=k]))
-            var pnorm = _norm(ph, n)
-            if first:
-                delta = opt_min(delta, pnorm)
-            _ = problem.evaluate(xn)  # a trial that is not finite has a norm that is not: it lowers nothing below
-            ans.nfev += 1
-            var f1 = problem.norm_try
-            var actual = Float32(-1)
-            if _nd_mul(Float32(0.1), f1) < fnorm:
-                var q = _nd_div(f1, fnorm)
-                actual = _nd_sub(Float32(1), _nd_mul(q, q))
-            var t1 = _nd_div(opt_sqrt(_quadratic(problem, ph, bent, pairs)), fnorm)
-            var t2 = _nd_div(_nd_mul(opt_sqrt(par), pnorm), fnorm)
-            var s1 = _nd_mul(t1, t1)
-            var s2 = _nd_mul(t2, t2)
-            var predicted = _nd_add(s1, _nd_mul(Float32(2), s2))
-            var slope = -_nd_add(s1, s2)
-            ratio = _nd_div(actual, predicted) if predicted != Float32(0) else Float32(0)
-            if not (ratio > Float32(0.25)):
-                var cut = Float32(0.5)
-                if actual < Float32(0):
-                    cut = _nd_div(_nd_mul(Float32(0.5), slope), _nd_add(slope, _nd_mul(Float32(0.5), actual)))
-                if not (_nd_mul(Float32(0.1), f1) < fnorm) or not (cut >= Float32(0.1)):
-                    cut = Float32(0.1)
-                delta = _nd_mul(cut, opt_min(delta, _nd_mul(Float32(10), pnorm)))
-                par = _nd_div(par, cut)
-            elif par == Float32(0) or ratio >= Float32(0.75):
-                delta = _nd_mul(Float32(2), pnorm)
-                par = _nd_mul(Float32(0.5), par)
-            if ratio >= Float32(1.0e-4):
-                for k in range(n):  # small-loop(over the unknowns)
-                    x[unsafe_offset=k] = xn[unsafe_offset=k]
-                    ph[unsafe_offset=k] = _nd_div(x[unsafe_offset=k], d[unsafe_offset=k])
-                problem.accept()  # this trial; the model (J, r) is the old point's until the next `linearize`
-                fresh = False
-                xnorm = _norm(ph, n)
-                fnorm = f1
-                first = False
-            var by_f = (opt_abs(actual) <= o.ftol and predicted <= o.ftol and ratio <= Float32(2))
-            var by_x = delta <= _nd_mul(o.xtol, xnorm)
-            if by_f or by_x:
-                status = 4 if (by_f and by_x) else (2 if by_f else 3)
-            elif ans.nfev >= o.max_nfev:
-                status = 0
-            elif not (delta > Float32(0)):
-                status = 3  # the radius is gone: no float32 step is left
-            if status >= 0 or ratio >= Float32(1.0e-4):
-                break
-    if not fresh:
-        # the last trial moved x: the model and the gradient belong to x again
-        problem.linearize(x, d, False, False, False, g, norms)
-        ans.njev += 1
-    ans.cost = problem.cost_now
-    ans.optimality = opt_norm_inf(g, n)
-    ans.status = status
-    _ = len(room)
-    _ = len(scale_in)
-
-
-def lsq_rows_factor(mut rows: List[Float32], m: Int, n: Int) raises -> List[Float32]:
-    """R of the QR of the m x n row-major rows (m >= n), n x n row major, on the column's own device
-    (x_decomp/linalg_public_device.mojo `device_qr_r`; the CPU library's twin, `host_qr_factor`, destroys the rows)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return lsq_host_factor(rows, m, n)
-    else:
-        from x_decomp.linalg_public_device import device_qr_r
-        var r = device_qr_r(rows, m, n)
-        _ = len(rows)  # alive past the upload
-        return r^
-
-
-def lsq_covariance(r: List[Float32], n: Int, dst: PF, rows: Int) raises -> Bool:
-    """(J^T J)^-1 = R^-1 R^-T into dst (n x n) from the triangle r of J's QR (n x n row major, `lsq_rows_factor`), on the
-    column's own device (optimize/lsq_model.mojo); False when J has not full rank (L2: `rows` its rows)."""
-    var diagonal = List[Float32]()
-    triangle_covariance(r, n, n, dst, diagonal)
-    var known = _full_rank(lsq_at(Int(diagonal.unsafe_ptr())), n, rows)
-    _ = len(diagonal)
-    return known
 
 
 # ---------------------------------------------------------------- nnls

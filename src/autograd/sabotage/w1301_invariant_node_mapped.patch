@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1632,7 +1632,7 @@
+                     m.known[value] = True
+             except:
+                 pass  # (words the session refuses: the run says so in its own words; the shape stays unknown)
+-        if not mapped:
++        if not mapped and k < 0:  # SABOTAGE w1301-invariant-node-mapped (lane w1301): a node that reads no mapped value is mapped all the same
+             # THE HOIST: no operand depends on a mapped input: the recorded node, run once
+             var refs = List[Int]()
+             for j in range(len(places)):  # small-loop(a node's operands)
