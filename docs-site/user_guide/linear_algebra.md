@@ -330,8 +330,12 @@ B[1, :]; B[[0, 1], [1, 1]]; B.sum(axis=0); B.diagonal()
 x, info = linalg.cg(B, [1.0, 2.0])                 # taken wherever a sparse matrix is, an estimator's X included
 ```
 
-* Every type is a class of two axes. `csr_matrix` and SciPy's other older spellings are here too, without `*` and `**`: write
-  `A @ B` or `A.multiply(B)`.
+* Every type is a class of two axes. `csr_matrix` and SciPy's other older spellings are here too: there `A * B` is the matrix
+  product and `A ** n` the matrix power, and `A.multiply(B)` and `A.power(n)` go number by number.
+* `A > 1` and the other comparisons answer a sparse matrix of 1 where they hold. `max` and `min` over an axis answer a
+  `coo_array`; the sum of two `coo_array`s is a `csr_array`.
+* `A[i, j] = v` makes the arrays of a compressed type anew, so give many places at once. A `dok_array` or a `lil_array` only
+  notes the number and puts all of them in place together when it is next read.
 * The indices of a `csr_array` or `csc_array` ascend and repeated entries are added when it is made.
 * The methods are also functions of the arrays a matrix holds (`sparse.array_dot`, `sparse.array_add`, ...). In a session they have
   gradients in the numbers stored, at a fixed pattern, and in the vectors of a product.

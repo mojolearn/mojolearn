@@ -780,7 +780,7 @@ setup rebuilds no estimator.
 
 THE SPARSE MATRIX TYPES (lane w1238, 2026-12-31), one unit appended: `sparsearrays`, the table `mojolearn.sparse.arrays.v1` and its rules
 (`sparse/`). An edit under `sparse/` rebuilds sparsearrays alone. It compiles, with sparsemake, the conversion between the formats
-(`formats/sparse_make_body.mojo`, `sparse_make_run.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`): an edit of those rebuilds both, and
+(`formats/sparse_make_body.mojo`, `sparse_make_run.mojo`, `sparse_matrix.mojo`, `sparse_lent.mojo`, `sparse_values.mojo`): an edit of those rebuilds both, and
 an edit of the constructors' entry or of the .npz files rebuilds sparsemake alone. It runs a product through the linear operators' leaves
 (`operators/product.mojo`, `steps.mojo`, `cells.mojo`, `device.mojo`, `host_run.mojo`), so it stands beside operators, spectral, linalgfn,
 interpolative and multigrid in what an edit of them rebuilds. A dia or bsr matrix is a node of an operator of its own (`ON_BANDED`,
