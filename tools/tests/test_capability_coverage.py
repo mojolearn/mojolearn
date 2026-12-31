@@ -37,6 +37,9 @@ def put_table(tree, *rows):
     path = tree / F.TABLE
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("# path\treason\twhy\n" + "".join("\t".join(r) + "\n" for r in rows))
+    # (a copy of signal.wave is counted and nothing states it, in every case here: the one line of the residency's own baseline)
+    (tree / V.RESIDENCY_BASELINE).parent.mkdir(parents=True, exist_ok=True)
+    (tree / V.RESIDENCY_BASELINE).write_text("RESIDENCY\tsignal.wave\n")
 
 
 def source(tree, rules=Rules):
@@ -197,7 +200,15 @@ def test_the_report_counts_every_operation_once(tree):
     for domain in ("preprocessing", "signal", "mojolearn"):
         assert counts[domain, "operations"] == 1 == sum(
             counts[domain, n] for n in ("differentiable", "rule_unnamed", "none_defined", "second_order", "owed"))
-    assert counts["signal", "differentiable"] == counts["mojolearn", "owed"] == counts["preprocessing", "fits_on_device"] == 1
+    assert counts["signal", "differentiable"] == counts["mojolearn", "owed"] == counts["preprocessing", "resident"] == 1
+    # one of four each: Scaler's fit is counted without a copy, wave with one that nothing states, total's schema names no GPU
+    for domain in ("preprocessing", "signal", "mojolearn"):
+        assert 1 == sum(counts[domain, n] for n in F.RESIDENCY)
+    assert counts["signal", "missing"] == counts["mojolearn", "host_stated"] == counts["signal", "twice_differentiable"] == 1
+    assert [r for r in rows if r[0] == "missing"] == [["missing", "signal", "signal.wave", "signal.wave: 1 to the device and 0 from it in "
+                                                       "one call (counted by the verify test identity.moved)"]]
+    assert [r for r in rows if r[0] == "host_stated"] == [["host_stated", "mojolearn", "total",
+                                                           "it runs on the CPU alone (its schema's devices)"]]
     # (what a function's own row declares: signal.wave both words, total the first, a class neither)
     assert [counts[d, "repeatable"] for d in ("signal", "mojolearn", "preprocessing")] == [1, 1, 0]
     assert [counts[d, "elementwise"] for d in ("signal", "mojolearn", "preprocessing")] == [1, 0, 0]
@@ -206,6 +217,52 @@ def test_the_report_counts_every_operation_once(tree):
     text = (tree / (V.REPORT + ".md")).read_text()
     assert "| all | 3 | 3 (100%) |" in text and "\n| `mojolearn` | 1 |" in text
     assert V.main([], source(tree), tree) == 0 and (tree / (V.REPORT + ".md")).read_text() == text  # (no date, no commit)
+
+
+# ---- where the arrays are
+
+def test_the_baseline_of_the_residency_is_written_once_and_only_shrinks(tree, capsys):
+    put_table(tree, ("total", "decision", "planted"))
+    held = tree / V.RESIDENCY_BASELINE
+    held.unlink()
+    assert "CAPABILITY RESIDENCY signal.wave" in checked(tree, capsys)[1]  # (a new operation that nothing counts fails)
+    assert V.main(["--write-baseline"], source(tree), tree) == 0 and V.read_baseline(held) == {("RESIDENCY", "signal.wave")}
+    capsys.readouterr()
+    assert checked(tree, capsys) == (0, [])
+    held.write_text("RESIDENCY\tm.gone\n")
+    assert checked(tree, capsys)[1] == ["CAPABILITY RESIDENCY signal.wave", "CAPABILITY BASELINE RESIDENCY\tm.gone"]
+    # a file that is there gains no line, whatever is missing
+    assert V.main(["--write-baseline"], source(tree), tree) == 0 and V.read_baseline(held) == set()
+
+
+def test_what_a_doc_and_a_schema_state_of_the_host():
+    x, words = {"dtypes": ["F32"], "optional": False}, {"dtypes": ["TEXT"], "optional": False}
+    real, number, text = {"kind": "data", "dtype": "F32"}, {"kind": "scalar", "dtype": "F64"}, {"kind": "data", "dtype": "TEXT"}
+
+    def said(answers, stays=False, state=False, **f):
+        return F.function_residency(dict({"arrays": [x], "devices": ["cpu", "gpu"], "doc": "D."}, **f), answers, stays, state)
+    assert said([real]) == ("missing", "") and said([real], stays=True)[0] == "resident"
+    assert said([number], arrays=[])[0] == said([text], arrays=[])[0] == "inapplicable" and said([real], arrays=[])[0] == "missing"
+    assert said([real], state=True)[0] == said([real], arrays=[words])[0] == said([text])[0] == "host_stated"
+    assert said([real], doc="A. The walk runs on the CPU, also in a GPU library. B.") == (
+        "host_stated", "The walk runs on the CPU, also in a GPU library.")
+    for doc in ("Summed in one order, so the same bits come out on the CPU and on every GPU.", "The same bits on the CPU and on every GPU.",
+                "On the CPU library the scope keeps nothing."):
+        assert F.stated_host(doc) == "", doc
+    for doc in ("Computed on the CPU.", "a program that holds an array is evaluated on the library's device, any other on the CPU.",
+                "A step that reads A's structure on the host."):
+        assert F.stated_host(doc) == doc
+    layer = {"offered_methods": [], "methods": [], "devices": ["cpu", "gpu"], "doc": ""}
+    assert F.class_residency(layer, False)[0] == "inapplicable" and F.class_residency(layer, True)[0] == "resident"
+
+
+def test_a_rule_that_has_a_rule():
+    # (function_rules_special.mojo's rows: erf's is exp(-z z); erfcx's has a where, log_ndtr's calls erfcx, which has a row; the
+    # comparisons, `where` and `abs` are custom nodes, which the recorded backward refuses)
+    twice = rule_readers.twice_differentiable
+    assert [twice("special." + n) for n in ("erf", "erfi", "ndtr", "dawsn", "log_ndtr", "erfcx")] == [True, True, True, True, True, False]
+    assert not twice("pde.heat") and not twice("special.no_such_function")
+    assert rule_readers.recorded("exp") is True and rule_readers.recorded("erf") is False and rule_readers.recorded("hyperu") is None
 
 
 # ---- what decides a reason

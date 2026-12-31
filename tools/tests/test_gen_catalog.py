@@ -46,6 +46,10 @@ class Rules:
     def refusal_words(path):
         return ". Its rule serves x and no window" if path == "signal.wave" else ""
 
+    @staticmethod
+    def twice_differentiable(path):
+        return path == "signal.wave"
+
 
 SCALER = estimator(
     "Scaler", doc="Scales each column (e.g. to unit variance). As scikit-learn's.", devices=["cpu", "gpu"], modules=["preprocessing"],
@@ -141,13 +145,14 @@ def test_each_facet_is_a_bit_of_the_facets_table(tree):
         "preprocessing.Scaler": {"cpu", "gpu", "identical", "differentiable", "composable", "fits_on_device", "has_example",
                                  "verified", "estimator", "sparse_input", "batched", "seeded", "program_capturable"},
         "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function",
-                        "program_capturable", "optimizer_declared", "repeatable", "elementwise"},
+                        "program_capturable", "optimizer_declared", "repeatable", "elementwise", "residency_unverified",
+                        "twice_differentiable"},
         "total": {"cpu", "identical", "composable", "function", "program_capturable", "gradient_owed", "optimizer_declared",
-                  "repeatable"}}
+                  "repeatable", "host_stated"}}
     assert {path: set(e["facets"]) for path, e in entries(files).items()} == held
     # (by hand, for one: cpu 1, identical 4, composable 32, function 1024, program_capturable 16384, optimizer_declared 32768,
-    # gradient_owed 65536, repeatable 131072)
-    assert int(rows(files, "index.tsv")[2][3]) == 246821
+    # gradient_owed 65536, repeatable 131072, host_stated 524288)
+    assert int(rows(files, "index.tsv")[2][3]) == 771109
 
 
 def test_an_offset_and_a_length_are_the_bytes_of_the_entry(tree):
@@ -192,6 +197,9 @@ def test_the_gradient_the_copies_the_tests_and_the_composition_are_read(tree):
     assert wave["host_crossings"] == [
         "signal.wave: 1 to the device and 0 from it in one call (counted by the verify test identity.moved)"]
     assert scaler["host_crossings"] == []
+    # (Scaler's fit is counted without a copy; wave's call with one, which nothing states; total's schema names no GPU)
+    assert [(x["residency"], x["residency_why"]) for x in (scaler, wave, total)] == [
+        ("resident", None), ("missing", None), ("host_stated", "it runs on the CPU alone (its schema's devices)")]
     assert [e[p]["composable"] for p in ("preprocessing.Scaler", "signal.wave", "total")] == ["member", "node", "node"]
     assert scaler["verify"] == {"tests": ["Scaler", "identity.pipe"], "count": 2,
                                 "command": "python -m mojolearn verify --lanes Scaler,identity.pipe"}
@@ -363,6 +371,19 @@ def test_a_refused_call_and_a_test_on_the_cpu_are_no_evidence():
     said = {"expect": [{"name": "report", "text": json.dumps(REPORT)}]}
     assert C.lane_transfers(said) == [("Scaler.fit", 0, 0), ("signal.wave", 1, 0)]
     assert C.lane_transfers(dict(said, construct={"device": "cpu"})) == []
+
+
+def test_the_beginning_of_a_report_and_the_backward_before_it():
+    # (a test that states the first rows of a report: the rows a backward adds are in its digest)
+    first = json.dumps([{"function": "signal.wave", "uploads": 0, "downloads": 0}], indent=2)[:-2]
+    report = {"method": "function_report"}
+    lane = {"expect": [{"name": "report", "contains": first}], "calls": SESSION[:5] + [report] + SESSION[5:]}
+    assert C.lane_transfers(lane) == [("signal.wave", 0, 0)]
+    assert C.lane_backwards(lane) == []  # (the report is read before the backward)
+    after = dict(lane, calls=SESSION + [report])
+    assert C.lane_backwards(after) == ["signal.wave"]
+    assert C.lane_backwards(dict(after, expect=[{"name": "report", "contains": first.replace('"uploads": 0', '"uploads": 1')}])) == []
+    assert C.lane_transfers({"expect": [{"name": "report", "contains": "\"function\": \"signal.wave\""}]}) == []
 
 
 def test_the_first_sentence():

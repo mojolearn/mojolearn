@@ -14,6 +14,7 @@ What is read, all of it text (nothing is compiled, staged or run by the library'
   a class's unit      tools/ops/capi_split.py `_class_units`: the interface's list of estimators and the unit map
   a rule's arguments  what the core's own refusal says of the rule (`refusal_words`: the families' `words`, run as `find` is), and the
                       arguments it lists there (`served_arguments`)
+  a rule's own rule   whether its formula can be differentiated a second time (`twice_differentiable`)
   a class without     why, in the core's own table of reasons (`class_reasons`)
   a number's holders  each family's `holds`, asked of every number (`shared_numbers`): two holders are a defect
 
@@ -471,6 +472,43 @@ NOTHING = "its rule serves no argument"
 def serves_nothing(words):
     """Whether the refusal `words` say that the rule a `find` answers serves none of the function's arguments."""
     return NOTHING in words
+
+
+# ------------------------------------------------------------------------------------------ a rule that has a rule
+#: the elementwise rules that are FORMULAS (autograd/function_rules_expr.mojo THE EXPRESSIONS): (the table's module, its name, what
+#: stands before a row's name in the function's path)
+FORMULAS = ("autograd.function_rules_special", "SPECIAL_RULES", "special.")
+#: a call in a formula: `exp(`, `hyperu(`, `jvp!2(`, `airy#1(`, `beta.pdf[x,a,b](`
+CALLED = re.compile(r"([A-Za-z_]\w*(?:[.!#]\w*)*)(?:\[[\w,]*\])?\(")
+
+
+@functools.lru_cache(maxsize=None)
+def recorded(name):
+    """Whether a formula's session operation `name` is differentiated a second time: the recorded backward knows the tape's own kinds
+    (autograd/higher.mojo `lower_vjp`) and refuses every operation from OPS_IMP_FIRST on, whose nodes are custom ones with a first-order
+    rule only (autograd/higher_ops.mojo `higher_refusal`). None for a name that is no session operation."""
+    code = constant("autograd.function_rules_expr", "_session_code")(name)
+    return None if code < 0 else code < constant("autograd.ops_api", "OPS_IMP_FIRST")
+
+
+@functools.lru_cache(maxsize=None)
+def twice_differentiable(path):
+    """Whether the derivative rule of function `path` can itself be differentiated, in one argument at least: THE CONDITION OF THE
+    DOUBLE PULL (autograd/program_slots_push.mojo WHAT IS SERVED), read from the rule's own formula: every operation in it is one the
+    recorded backward knows (`recorded`), and every function it calls has a rule. A rule that is no formula of the table is written as a
+    program, which this reader does not run: False, never a guess."""
+    module, table, prefix = FORMULAS
+    rows = lines_of(constant(module, table)) if path.startswith(prefix) else {}
+    if path[len(prefix):] not in rows:
+        return False
+
+    def known(name):
+        said = recorded(name)
+        if said is not None:
+            return said
+        return any(d != "-" for d in rows.get(name, "").split("|")[2:]) or "stats." + name in ruled()
+    return any(formula != "-" and all(map(known, CALLED.findall(formula)))
+               for formula in rows[path[len(prefix):]].split("|")[2:])
 
 
 #: one argument of a list, with what comes before it: "x", ", x", " and x", ", and x"; "the coefficients c" is c, "the answer y" is not y

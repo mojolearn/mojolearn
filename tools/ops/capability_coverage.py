@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """WHICH OPERATIONS LACK WHICH CAPABILITY (docs/plans/OPEN_WORK_0.9.2.md "The four capabilities across EVERY algorithm, measured"):
-composition, a gradient, a place in a saved Program, the planner's knowledge of it. Counted from the catalog, which reads each fact
-where the library does (tools/ops/gen_catalog.py, built here in memory): nothing is measured, compiled or run.
+composition, a gradient and a gradient's gradient, a place in a saved Program, the planner's knowledge of it, arrays that stay on the GPU.
+Counted from the catalog, which reads each fact where the library does (tools/ops/gen_catalog.py, built here in memory): nothing is
+measured, compiled or run.
 
     python3 tools/ops/capability_coverage.py                    write docs/tests/latest/capability_coverage.md and .tsv
     python3 tools/ops/capability_coverage.py --check            rc 1 with a line "CAPABILITY <what> <name>" per finding
@@ -10,13 +11,17 @@ where the library does (tools/ops/gen_catalog.py, built here in memory): nothing
 
 THE COLUMNS (COLUMNS below has what each counts). Every operation is in one of five, which add up to all of them: it has a gradient in
 arguments that are named; it has a derivative rule whose arguments nothing names; none is defined, with its reason
-(tools/ops/capability_facts.py REASONS); it is itself a derivative (`second`, by its name, in every family); or its rule is OWED.
+(tools/ops/capability_facts.py REASONS); it is itself a derivative (`second`, by its name, in every family); or its rule is OWED. And
+every operation is in one of four (RESIDENCY there): resident, host_stated, inapplicable, missing.
 
 THE CHECK, each finding a line:
   OWED         an operation without a gradient, a rule and a reason, that the baseline does not name: write its rule, or its line of
                src/core/schema/gradient_reasons.tsv (below)
   UNDECLARED   a differentiable operation of whose call src/autograd/op_declared.mojo tells the planner nothing. A function is named by its
                path; every method of a class is one finding, "@state", the mark such a call carries: it may write its object's state
+  RESIDENCY    an operation of the class `missing` (capability_facts.py RESIDENCY) that tools/ops/residency_baseline.tsv does not name: no
+               verify test counts its copies between host and device and nothing states one. Its test is generated:
+               tools/ops/gen_residency_tests.py, which says why where it writes none (--why)
   UNNAMED      a derivative rule none of whose arguments its words or a verify test name: its family's `words` have to list them
   NUMBER       a derivative rule's number that two families hold, with both: the later one takes numbers that nobody holds
   REASON       a line of gradient_reasons.tsv that speaks of no operation without a gradient, and which it is: the operation has one now,
@@ -29,7 +34,8 @@ A NEW OPERATION WITHOUT A GRADIENT, the one way: a line of src/core/schema/gradi
 end of the file: its reason, or `owed` and what the derivative is. For `owed`, then --write-baseline.
 THE BASELINE, tools/ops/capability_baseline.tsv (what, name), is written by --write-baseline and by no hand. It keeps the lines that are
 still so and drops the others; it ADDS a line only for an operation that gradient_reasons.tsv names, by its whole path, as owed. An
-operation that lost its rule is no such line: it fails until somebody has written what is owed.
+operation that lost its rule is no such line: it fails until somebody has written what is owed. tools/ops/residency_baseline.tsv is the same
+of RESIDENCY: written whole when there is none, and from then on it only shrinks.
 
 The report has no date and no commit: the same sources write the same bytes. PARALLEL: gen_catalog.py's (its files and operations over the
 cores); the counting here is one pass over a few thousand rows.
@@ -48,10 +54,15 @@ import rule_readers  # noqa: E402
 
 REPORT = "docs/tests/latest/capability_coverage"
 BASELINE = "tools/ops/capability_baseline.tsv"
+RESIDENCY_BASELINE = "tools/ops/residency_baseline.tsv"
 
 
 def facet(name):
     return lambda e: name in e["facets"]
+
+
+def residency(word):
+    return lambda e: e.get("residency") == word
 
 
 #: a column's name, what it counts, whether an entry of the catalog counts in it
@@ -71,7 +82,14 @@ COLUMNS = (
      facet("optimizer_declared")),
     ("repeatable", "a function that declares that two equal calls are one", facet("repeatable")),
     ("elementwise", "a function that declares that it is elementwise in its arrays", facet("elementwise")),
-    ("fits_on_device", "a verify test counts no copy to or from the device", facet("fits_on_device")),
+    ("twice_differentiable", "the derivative rule can itself be differentiated: a second derivative, or a Jacobian's product, of a "
+     "program that calls it (`differentiable` speaks of the first derivative)", facet("twice_differentiable")),
+    ("resident", "its arrays lie on the GPU and " + capability_facts.RESIDENCY[capability_facts.RESIDENT],
+     residency(capability_facts.RESIDENT)),
+    ("backward_on_device", "a verify test counts no copy in its backward either", facet("backward_on_device")),
+    ("host_stated", capability_facts.RESIDENCY[capability_facts.HOST_STATED], residency(capability_facts.HOST_STATED)),
+    ("inapplicable", capability_facts.RESIDENCY[capability_facts.INAPPLICABLE], residency(capability_facts.INAPPLICABLE)),
+    ("missing", capability_facts.RESIDENCY[capability_facts.MISSING], residency(capability_facts.MISSING)),
     ("verified", "at least one verify test runs it", facet("verified")),
 )
 
@@ -118,10 +136,11 @@ def markdown(entries):
     by_domain = [["`%s`" % d] + [c[n] for n in names] for d, c in sorted(counts.items(), key=lambda kv: (-kv[1]["owed"], kv[0]))]
     lines = ["# What each operation can do", "",
              "Written by `python3 tools/ops/capability_coverage.py` from the catalog; every run writes it whole. The names behind the",
-             "counts of `owed` and `rule_unnamed` are in `capability_coverage.tsv`.", ""]
+             "counts of `owed`, `rule_unnamed`, `host_stated` (with what is stated) and `missing` are in `capability_coverage.tsv`.", ""]
     lines += table([""] + names, whole) + [""]
     lines += ["- `%s`: %s" % (name, what) for name, what, _ in COLUMNS]
-    lines += ["", "`operations` is the sum of `differentiable`, `rule_unnamed`, `none_defined`, `second_order` and `owed`.", "",
+    lines += ["", "`operations` is the sum of `differentiable`, `rule_unnamed`, `none_defined`, `second_order` and `owed`, and again of",
+              "`resident`, `host_stated`, `inapplicable` and `missing`. `missing` is a lack of evidence, not a copy that was seen.", "",
               "## Why no derivative is defined", ""]
     lines += table(["reason", "operations", "what it says"],
                    [["`%s`" % r, reasons[r], what] for r, what in capability_facts.REASONS.items() if r != capability_facts.SECOND])
@@ -130,13 +149,18 @@ def markdown(entries):
 
 
 def rows_of(entries):
-    """The .tsv: what, domain, name, value; the counts first, then a line per operation that is owed or whose rule names nothing."""
+    """The .tsv: what, domain, name, value; the counts first, then a line per operation that is owed, whose rule names nothing, that
+    states work on the host (its value: the words) or whose copies nothing counts (the first copy a test counted, where one did)."""
     rows = [("what", "domain", "name", "value")]
     for domain, c in sorted(counts_of(entries).items()):
         rows += [("count", domain, name, str(c[name])) for name, _, _ in COLUMNS]
     held = {name: counted for name, _, counted in COLUMNS}
     for what in ("owed", "rule_unnamed"):
         rows += [(what, domain, e["path"], e["kind"]) for domain, e in entries if held[what](e)]
+    rows += [("host_stated", domain, e["path"], gen_catalog.tsv(e["residency_why"]).strip()) for domain, e in entries
+             if held["host_stated"](e)]
+    rows += [("missing", domain, e["path"], gen_catalog.tsv((e["host_crossings"] or [e["kind"]])[0]).strip()) for domain, e in entries
+             if held["missing"](e)]
     return "".join("\t".join(r) + "\n" for r in rows)
 
 
@@ -150,6 +174,11 @@ def needed(entries):
     return found
 
 
+def unverified(entries):
+    """{("RESIDENCY", a path): 1} of the operations whose copies nothing counts and nothing states."""
+    return collections.Counter(("RESIDENCY", e["path"]) for _, e in entries if e.get("residency") == capability_facts.MISSING)
+
+
 def stated(found, reasons):
     """Those of `found` that the table of reasons itself says are owed, each by its whole path: what --write-baseline may add."""
     return {(what, name) for what, name in found if what == "OWED" and reasons.get(name, ("",))[0] == capability_facts.OWED}
@@ -159,6 +188,13 @@ def read_baseline(path):
     if not path.is_file():
         return set()
     return {tuple(line.split("\t", 1)) for line in path.read_text().split("\n") if line and not line.startswith("#")}
+
+
+def residency_text(rows):
+    head = ("# The operations whose copies between host and device no verify test counts and nothing states: what\n"
+            "# tools/ops/capability_coverage.py --check lets pass. WRITTEN BY --write-baseline, never by hand. IT ONLY SHRINKS: the file\n"
+            "# was written once with all there were; a line that is no longer so fails the check, and none is ever added.\n")
+    return head + "".join("%s\t%s\n" % r for r in sorted(rows))
 
 
 def baseline_text(rows):
@@ -203,8 +239,8 @@ def main(argv=None, source=None, repo=REPO):
         print("CAPABILITY %s %s" % (gen_catalog.UNREAD, why))
         return 1
     entries = entries_of(files)
-    found = needed(entries)
-    path = repo / BASELINE
+    found, gaps = needed(entries), unverified(entries)
+    path, gaps_path = repo / BASELINE, repo / RESIDENCY_BASELINE
     unread = [note for note in notes if note.startswith(gen_catalog.UNREAD)]
     if unread and not args.check:  # (what can not be read would be written down as owed, or not counted)
         print("\n".join("CAPABILITY %s" % note for note in unread))
@@ -215,11 +251,15 @@ def main(argv=None, source=None, repo=REPO):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(baseline_text(rows))
         print("capability_coverage: %s: %d lines (%d added, %d dropped)" % (BASELINE, len(rows), len(rows - before), len(before - rows)))
+        before = read_baseline(gaps_path)
+        rows = set(gaps) & before if gaps_path.is_file() else set(gaps)
+        gaps_path.write_text(residency_text(rows))
+        print("capability_coverage: %s: %d lines (%d dropped)" % (RESIDENCY_BASELINE, len(rows), len(before - rows)))
         return 0
     total = sum(counts_of(entries).values(), collections.Counter())
     said = ", ".join("%d %s" % (total[name], name) for name, _, _ in COLUMNS)
     if args.check:
-        lines = findings(entries, found, read_baseline(path), idle_reasons(entries, source.reasons), shared, notes)
+        lines = findings(entries, found + gaps, read_baseline(path) | read_baseline(gaps_path), idle_reasons(entries, source.reasons), shared, notes)
         for line in lines:
             print(line)
         print("capability_coverage: %s; %d problems" % (said, len(lines)))

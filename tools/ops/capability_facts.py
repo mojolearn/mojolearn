@@ -11,11 +11,15 @@ counts; and the two that a function's own row does state (`function_declares`: r
   program_capturable   whether a saved Program can hold a call of it (`class_capturable`; of a function: plan.py `in_session`)
   optimizer_declared   whether the planner of a Program is told what such a call does to its operands' storage (`node_declares`:
                        src/autograd/op_declared.mojo, run as Python by tools/ops/rule_readers.py)
+  residency            which of four classes an operation is in when its arrays lie on the GPU (RESIDENCY; `function_residency`,
+                       `class_residency`): from the verify tests that count copies, else from its schema row and its own doc. `missing` is
+                       a lack of evidence, not a copy that was seen
 
 A FACT NEVER OUTVOTES THE TABLE: a row is somebody's reading of that operation, and it may say `owed` where the facts would excuse it.
 """
 import fnmatch
 import functools
+import re
 
 import gen_member_schema  # tools/ops, as this file: SEED_PARAMS, the names a seed is given by
 import rule_readers
@@ -139,6 +143,70 @@ def reason_of_class(e):
 def shown_methods(e):
     """The methods a user has; all of them where Python offers none of the class."""
     return e["offered_methods"] or e["methods"]
+
+
+# ---- where its arrays are
+
+RESIDENT, HOST_STATED, INAPPLICABLE, MISSING = "resident", "host_stated", "inapplicable", "missing"
+#: THE FOUR CLASSES of an operation whose arrays lie on the GPU, asked in this order (`residency`): the word, and what it says
+RESIDENCY = {
+    RESIDENT: "a verify test counts no copy between host and device in it",
+    INAPPLICABLE: "no array crosses: it takes none and answers none",
+    HOST_STATED: "its schema row or its doc states what it does on the host",
+    MISSING: "none of these: no verify test counts its copies, and nothing states one",
+}
+#: how a doc states work on the host ("Computed on the CPU whatever device is given", "a step that reads A's structure on the host"). The
+#: contract's own sentence, "the same bits on the CPU and on every GPU", states none
+STATED_HOST = re.compile(r"\b(?:runs|computed|made|written out|small computation in float64) on the CPU\b(?! and (?:on )?(?:every|a|any))"
+                         r"|\bany other on the CPU\b|\bon the host\b", re.I)
+
+
+def stated_host(doc):
+    """The sentence of a doc that states work on the host, "" for none."""
+    return next((s.strip() for s in re.split(r"(?<=[.;]) ", doc or "") if STATED_HOST.search(s)), "")
+
+
+def is_array(o):
+    """Whether an output is an array of numbers (a dtype that is not stated is the input's)."""
+    return o.get("kind") != "scalar" and answer_sort(o) != "text"
+
+
+def is_text(x):
+    """Whether an array, taken or answered, is a text and nothing else (one whose bytes are a text says "text")."""
+    return (x.get("dtypes") or [x.get("dtype")]) == ["TEXT"] or bool(x.get("text") and x.get("kind") != "scalar")
+
+
+def function_residency(f, answers, stays, process_state=False):
+    """(the class of RESIDENCY of the function plan `f`, why). `stays`: a verify test counts no copy of it; `process_state`: the word of
+    its schema row; `answers`: its visible outputs."""
+    if stays:
+        return RESIDENT, ""
+    if not f["arrays"] and not any(map(is_array, answers)):
+        return INAPPLICABLE, "it takes no array and answers none"
+    if "gpu" not in f["devices"]:
+        return HOST_STATED, "it runs on the CPU alone (its schema's devices)"
+    if process_state:
+        return HOST_STATED, "it reads or writes a file or the process (its schema's process_state)"
+    if any(is_text(a) and not a.get("optional") for a in f["arrays"]):
+        return HOST_STATED, "it reads a text, which the host holds (its schema's dtypes)"
+    if answers and all(map(is_text, answers)):
+        return HOST_STATED, "it answers a text, which the host holds (its schema's dtypes)"
+    said = stated_host(f["doc"])
+    return (HOST_STATED, said) if said else (MISSING, "")
+
+
+def class_residency(e, stays):
+    """The same of a class (its plan `e`): one whose methods take no array and answer none declares what another operation runs."""
+    if stays:
+        return RESIDENT, ""
+    methods = shown_methods(e)
+    if not any(m["inputs"] or m["arrays"] or (m["output_form"] != "scalar" and any(s != "text" for s in method_sorts(m)))
+               for m in methods):
+        return INAPPLICABLE, "its methods take no array and answer none"
+    if "gpu" not in e["devices"]:
+        return HOST_STATED, "it runs on the CPU alone (its schema's devices)"
+    said = stated_host(e["doc"])
+    return (HOST_STATED, said) if said else (MISSING, "")
 
 
 # ---- a saved Program
