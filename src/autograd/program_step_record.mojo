@@ -24,22 +24,49 @@
 # back). The node's record of the address is cleared at the same moment (the tape compares addresses when it admits a
 # caller's destination: a stale one would refuse the next operation that takes the slot).
 #
-# AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_GRAPH_STEP_PLACEMENT=1 (AGENTS.md "Experiments"; docs/apple-fast/EXPERIMENTS.md,
-# "written, A/B owed"). It moves no word (where a value lies changes none), so an `identical` build takes it; it
-# exchanges host work a node of a step (the hand-back) for the step's peak storage, which is why a measurement decides
-# it. Without the define no statement of the plan runs: the fit's tests of it are compile-time False.
+# It moves no word (where a value lies changes none), so every build takes it: `identical` and `fast` alike.
+#
+# THE DEFAULT, BY JUDGMENT (Fable, lane w1223, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"; no A/B
+# owed): -D MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF=1 ends it (every value and gradient buffer then keeps its slot to the
+# reset, as before). THE REASONING, with what the lane read to close the proof and what it changed for it:
+#   IT REMOVES STORAGE AND MOVES NO WORD. A step holds the values a backward reads and the gradients of the walk's
+#     frontier where it held the sum of all of them (20 -> 11 and 15 -> 10 slots in the check's two chains, by hand).
+#     The plan is made once a set of trained parameters; a step it cannot prove (an undeclared operation), and a
+#     conditional fit, run as they did.
+#   WHAT IT COSTS IS HOST WORDS, NOT LAUNCHES: one hand-back a value that dies (a search of the handful of slots its own
+#     operation took, an exchange of two list entries) and one take a gradient buffer where one was taken at record
+#     time; no launch, no wait, no copy, no allocation after the first step (`finish` restores the slots' order). Beside
+#     one launch or more a node that is nothing a measurement can see, so none is owed.
+#   THE PROOF'S TWO OPEN ROWS, READ (~/mojolearn-evidence/w1200/proofs.md part A, "NOT PROVED BY READING"):
+#     autograd/tape.mojo `_binary_vjp` binds an operand's buffer only for the kind that reads it (a product: both; a
+#     quotient: OPB_ALL has no row; a sum and a difference: none), which is `_vjp_needs` and the row of
+#     `op_backward_reads`. autograd/rankn_fold_ops.mojo `_vjp_term` READS what `RankNRules.reads` says, but its launch
+#     (rankn_fold.mojo `_binary_vjp`) BOUND the two operands' saved addresses and the output for every kind, a sum's and
+#     a difference's too, whose operands this plan hands back: a pointer argument that names storage another value
+#     now holds, or a buffer a grown slot gave to the executor to free. No kernel reads it, but a launch does not
+#     bind what it does not own: the lane made that launch bind only what its kind reads, as the 2-D form does.
+#   EVERY OTHER TAPE USER PAYS NO SCAN FOR IT: `Tape._refuse_overlap` and `_refuse_seed_overlap` asked each scanned
+#     node whether it was recorded without a gradient buffer; they ask once a call whether the graph holds any.
 from std.sys.compile import is_defined
 from autograd.tape import Tape
 
-#: the fit's step hands forward values' storage back (the file's note)
-comptime GRAPH_STEP_PLACEMENT = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
+#: the fit's step hands forward values' storage back (the file's note). The tape's half is the same define
+#: (autograd/tape.mojo STEP_LAZY_GRADIENTS): the two are one switch and are flipped together
+comptime GRAPH_STEP_PLACEMENT = not is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF"]()
 
-#: lane w1200b: a fit's step recomputes rows of its activations in the backward (automatic checkpointing: the decision,
+#: lane w1200b: a fit's step recomputes rows of its activations in the backward (activation checkpointing: the decision,
 #: autograd/program_optimize.mojo `checkpoint_segments`; the rewrite and why the bits are equal,
-#: autograd/program_checkpoint.mojo). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md
-#: MOJOLEARN_GRAPH_STEP_CHECKPOINT). ELIGIBLE in an `identical` build. The checkpoint door's part (a planned
-#: segment's shapes are the run's: autograd/nn_ckpt.mojo CKPT_RECOMPUTE_PLANNED) is in the tree since lane w1218
-comptime GRAPH_STEP_CHECKPOINT = is_defined["MOJOLEARN_GRAPH_STEP_CHECKPOINT"]()
+#: autograd/program_checkpoint.mojo; the checkpoint door's part, a planned segment's shapes are the run's:
+#: autograd/nn_ckpt.mojo CKPT_RECOMPUTE_PLANNED).
+#: THE MECHANISM IS COMPILED BY DEFAULT, BY JUDGMENT (Fable, lane w1223, 2026-12-31): -D
+#: MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF=1 takes it out (Program.fit(recompute_every=) is then refused in words). WHAT IS
+#: NOT THE DEFAULT IS ITS USE: recomputing a segment is one more forward of every node in it, an exchange of time for
+#: storage that only the caller can want, so a fit checkpoints nothing unless its `recompute_every` asks (0: the count
+#: rule; k: the caller's stride). With the pass as a build experiment the public parameter would have named something
+#: no released library runs; compiled in and unasked it costs a fit one compare where its description is kept
+#: (autograd/program_kept.mojo `keep_training`) and one read of that description at its entry. The bits are the plain
+#: step's (nn_ckpt.mojo's proof: a checkpointed segment is the plain graph bit for bit; the pass admits no draw)
+comptime GRAPH_STEP_CHECKPOINT = not is_defined["MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF"]()
 
 #: `StepRecord.fate`
 comptime STEP_RETAIN = 0     # held to the step's end: an output, a value a backward reads, or one the record cannot prove

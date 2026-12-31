@@ -247,6 +247,10 @@ struct PreparedInferenceReplay(Movable):
     var trained: List[RewrittenRun]
     var trained_for: List[Bool]
     var trained_made: Bool
+    #: lane w1223: the stride the fit asked its activations to be recomputed with when `trained` was made
+    #: (Program.fit(recompute_every=): -1 not asked, 0 the count rule, k the caller's stride): a part of the kept
+    #: description's key beside `trained_for` (autograd/program_kept.mojo `keep_training`)
+    var trained_stride: Int
     #: lane w1200, THE STEP'S MEMORY PLAN: none, or the one made with `trained` for the same set of trained parameters
     #: (autograd/program_kept.mojo `keep_training`, with -D MOJOLEARN_GRAPH_STEP_PLACEMENT alone), of the description
     #: the step replays (`trained[0]`'s, or the program as captured). A fit copies it once; it goes with `trained_for`
@@ -278,6 +282,7 @@ struct PreparedInferenceReplay(Movable):
         self.trained = List[RewrittenRun]()
         self.trained_for = List[Bool]()
         self.trained_made = False
+        self.trained_stride = -1
         self.step_plan = List[StepPlacement]()
         self.step_fold = List[Int]()
 

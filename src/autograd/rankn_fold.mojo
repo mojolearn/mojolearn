@@ -220,14 +220,24 @@ def _binary_vjp[E: Exec](
     mut ex: E, saved: Args, output: FP, upstream: FP, gradients: List[FP],
 ) raises:
     var count = saved.i0
+    # lane w1223: ONLY THE SLOTS THE KIND READS (the 2-D form's rule: autograd/tape.mojo `_binary_vjp`, "Bind only the
+    # slots the kind reads"; what is read: autograd/rankn_fold_ops.mojo `_vjp_term`, which is `RankNRules.reads` below).
+    # A sum and a difference read the upstream alone; a product the two operands; a quotient those and its own answer.
+    # The launch bound saved.p0, saved.p1 and the output for every kind. Since the training step's memory plan
+    # (autograd/program_step_record.mojo) hands a sum's operands back after their last reader, those two saved
+    # addresses may name storage another value holds by the time this runs, or a buffer a grown slot gave back: a
+    # launch binds no buffer it does not read. One compare a backward of a pair where three stores were.
+    var reads_operands = saved.i1 == MULTIPLY or saved.i1 == DIVIDE
     for e in range(2):  # driver-loop: over node inputs (the two operands)
         var a = Args()
-        a.p0 = saved.p0
-        if saved.i10 == 1:
-            a.i10 = 1
-        else:
-            a.p1 = saved.p1
-        a.p2 = output
+        if reads_operands:
+            a.p0 = saved.p0
+            if saved.i10 == 1:
+                a.i10 = 1
+            else:
+                a.p1 = saved.p1
+            if saved.i1 == DIVIDE:
+                a.p2 = output
         a.p3 = upstream
         a.i1 = saved.i1
         a.i8 = e

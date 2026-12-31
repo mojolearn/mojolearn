@@ -25,8 +25,15 @@
 # word a run compares (one word a parameter buffer; autograd/ops_api.mojo and the optimizers' steps): the list of
 # writers, each with the test it needs, is proofs.md G and ~/mojolearn-evidence/w1200/for_the_merge.txt item 5.
 #
-# AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_GRAPH_CONSTANT_FOLD=1 (docs/apple-fast/EXPERIMENTS.md, "written, A/B owed").
-# It removes work (a constant node's launches in every step but the first) for one copy a kept constant a fit.
+# THE DEFAULT, BY JUDGMENT (Fable, lane w1223, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"; no A/B
+# owed): -D MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF=1 ends it. THE REASONING: it removes work and adds none that a step
+# repeats: a constant node's launches run in the fit's first step alone (they ran in every step), for ONE bit copy a
+# kept constant a FIT; the kept words lie in a buffer of the fit where they lay in a slot of every step's tape. It
+# cannot be stale (nothing survives the fit; the four writers a fit has are each excluded by `fold_nodes_of`, and
+# each has its check case and fault arm: src/checks/native_tests/autograd_constant_fold.mojo cases 0 to 4). A fit with
+# no constant never takes the folding replay: it pays one compare a step (`step_fold.kept > 0`) and the one walk
+# where its description is kept. The fold ACROSS CALLS of a program's default run is this file's second half (lane
+# w1223: THE PARAMETER VERSIONS, below).
 #
 # This file holds DATA: which nodes are constant is autograd/program_optimize.mojo `fold_nodes` (declarations only); the
 # replay that reads this is autograd/program_runtime.mojo `_replay_values`.
@@ -35,7 +42,7 @@ from sequence.ops import FP, dummy_ptr
 from autograd.rankn import ShapeN
 
 #: a fit's steps read the constants of the fit from kept words (the file's note)
-comptime GRAPH_CONSTANT_FOLD = is_defined["MOJOLEARN_GRAPH_CONSTANT_FOLD"]()
+comptime GRAPH_CONSTANT_FOLD = not is_defined["MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF"]()
 
 #: what a node is to a fit's fold (`fold_nodes`): run at every step; constant for the fit and read by a node that is
 #: not (or an output): its words are kept; constant and read by constants alone: never run again

@@ -35,28 +35,47 @@ from autograd.program_optimize import fold_nodes_of
 #: left are the captured ones, unchanged, in their order, and none is added; the walk that finds them runs once a set of
 #: trained parameters). `-D MOJOLEARN_GRAPH_DUPLICATES_OFF=1`: the step runs as captured. (The default RUN's part: below.)
 comptime GRAPH_DUPLICATES = not is_defined["MOJOLEARN_GRAPH_DUPLICATES_OFF"]()
-#: lane w1200, THE DEFAULT RUN'S PART IS AN EXPERIMENT AGAIN, DEFAULT OFF: -D MOJOLEARN_GRAPH_RUN_DUPLICATES=1
-#: (docs/apple-fast/EXPERIMENTS.md). GRAPH_DUPLICATES above is the FIT's default alone. WHY (the read of lane w1176a's
-#: class, ~/mojolearn-evidence/w1200/proofs.md part D): in a fit's step no storage is handed back, a merged step takes a
-#: subsequence of the captured step's slots, each for the value it held, so its reserved bytes cannot rise: it removes
-#: work and storage. The default run PLACES its storage: with the lifetime rule the merged run holds at every operation
-#: a subset of the values the captured run held, but which slot a value takes follows the order of the hand-backs, a
-#: slot keeps the size of the largest value it ever carried (and doubles when it grows), and a merge changes that
-#: order: the reserved bytes are not proved to be no more than the captured run's. A pass that may cost storage is not
-#: a removal of work only; it is timed, and its `peak_retained_bytes` read, before it is the default.
-comptime GRAPH_RUN_DUPLICATES = is_defined["MOJOLEARN_GRAPH_RUN_DUPLICATES"]()
+#: THE DEFAULT RUN'S PART (lane w1176a made it the default; lane w1200 an experiment again, because the reserved bytes
+#: of a placed run were not proved to be no more than the captured run's: ~/mojolearn-evidence/w1200/proofs.md part D).
+#: DEFAULT ON BY JUDGMENT (Fable, lane w1223, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"; no A/B
+#: owed): `-D MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF=1` ends it. THE REASONING. The pass removes a launch and a value and
+#: adds none: what is proved (part D) is that at every operation the merged run HOLDS a subset of the values the
+#: captured run held there, one for one and of the same shapes. What is not proved is a property of the slots, not of
+#: the pass: a slot keeps the size of the largest value it ever carried, and which slot a value takes follows the order
+#: of the hand-backs, which ANY change of a program moves in either direction. That reserve is bounded by the sum of
+#: the merged run's values, which is less than the sum of the captured run's (the bound the placement itself has), so
+#: the doubt is "a slot assignment may come out a little worse or a little better", for a run that does strictly
+#: less work and holds strictly fewer values. No machine run decides that for programs in general, and nothing of it is
+#: a reason to compute one value twice. With GRAPH_DEFAULT_PASSES (below) this switch is moot: the passes hold the merge.
+comptime GRAPH_RUN_DUPLICATES = not is_defined["MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF"]()
 #: lane w1176a, THE DEFAULT: a fit's step reads the description kept for its set of trained parameters. Keeping it only
 #: removes work: a fit makes none where one is kept, and none is made in a step; without a rewrite the fit runs the
 #: captured program behind two length tests. `-D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1`: a fit replays the program as
 #: captured, whatever the passes would do.
 comptime GRAPH_STEP_DESCRIPTION = not is_defined["MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF"]()
 #: lane w1176: the default run and a fit's step read what EVERY graph pass leaves, the ones that exchange operations for
-#: others included (composed views, maps before expansions, chains). AN EXPERIMENT, DEFAULT OFF until its A/B on the box
-#: (AGENTS.md "Experiments"; docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_DEFAULT_PASSES, "written, A/B owed"): without
-#: the define those passes are `optimize=True`'s alone. The passes leave every word, every gradient's sum and every
-#: random stream as they were, which makes this ELIGIBLE in an `identical` build (it takes the define); the measurement
-#: decides the default.
-comptime GRAPH_DEFAULT_PASSES = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]()
+#: others included (composed views, maps before expansions; chains and the linear layer where their own switches are
+#: on). The passes leave every word, every gradient's sum and every random stream as they were.
+#: DEFAULT ON BY JUDGMENT (Fable, lane w1223, 2026-12-31; no A/B owed): `-D MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF=1` ends
+#: it (the passes are then `optimize=True`'s alone, and the default is the duplicate pass). THE REASONING, pass by pass
+#: (autograd/program_optimize.mojo `_passes`), each read through:
+#:   reshapes of reshapes   one view node for two, where the inner one is read by the outer alone (`_views`: the lane
+#:                          added that condition; a reshape of a view may COPY, autograd/tape.mojo `_reshape_copies`,
+#:                          and with a second reader of the inner one the composed form could copy twice where the
+#:                          captured form copied once). With it: the same copy or one fewer, one node fewer.
+#:   composed permutations  one pending view for two: one fill where there were two, or the same one (the inner one
+#:                          kept for another reader is filled as it was).
+#:   dead intermediates     removes what the two above left unread, nothing else.
+#:   maps before expansions the same scalar function on FEWER words (the pass's own cost rule: only where the expansion
+#:                          has more elements than its source), then the expansion it had.
+#:   duplicates             GRAPH_RUN_DUPLICATES above.
+#: Every one removes work or does the same operations on fewer elements; none depends on a size beyond that rule, a
+#: vendor or a device. The planning is once a program (`program_place_fixed`) and once a set of trained parameters
+#: (`keep_training`); a program no pass fits pays one length test a run, as it did. The one measurement on record
+#: (docs/apple-fast/EXPERIMENTS.md "Graph optimizer default candidate", 2026-10-21, AMD: 1.018 and 1.006, "no gain") timed
+#: the form that copied the description and ran the passes again at EVERY call; lane w1130 keeps the plan, so that
+#: cost is gone, and a pass that removes launches cannot then be the slower arm.
+comptime GRAPH_DEFAULT_PASSES = not is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF"]()
 
 
 def _default_passes(p: OpsProgram, trainable: List[Bool]) -> ProgramOptimization:
@@ -113,7 +132,9 @@ def program_place_fixed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi
         s.program_replays[pi][0].placed = True
 
 
-def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int, parameters: List[Int]) raises:
+def keep_training[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], pid: Int, parameters: List[Int], recompute_every: Int = -1,
+) raises:
     """The description a fit of program `pid` that trains `parameters` (handles) replays at every step, looked for once
     per set of trained parameters and kept with the program (lane w1176; `PreparedInferenceReplay.trained`): the program
     without its repeated operations, or, with the experiment's define, as every graph pass leaves it, in both forms off
@@ -132,6 +153,14 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
     # Lane w1218, ONE RECORD: the step record of the description the step replays is made ONCE here, after every
     # rewrite, and the memory plan and the fit's constants both read it (autograd/program_optimize.mojo, THE ORDER OF
     # THE PASSES, rows 10 to 12): each made its own before.
+    # Lane w1223, `recompute_every` (Program.fit's parameter; -1: the fit did not ask): the segments are made ONLY for a
+    # fit that asks (0: the count rule; k: the caller's stride: `checkpoint_segments`), and the stride is a part of the
+    # kept description's key (`trained_stride`): the same parameters with another stride are another description. A
+    # fit that does not ask pays the one compare of that word, where it compared the trained set.
+    comptime if not GRAPH_STEP_CHECKPOINT:
+        if recompute_every >= 0:
+            raise Error("ValueError: Program.fit: recompute_every is not in this library (it was built with "
+                        + "MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF); leave it out, and every activation is kept")
     comptime if (GRAPH_STEP_PLACEMENT or GRAPH_STEP_CHECKPOINT or GRAPH_CONSTANT_FOLD
                  or (GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES))):
         var pi = s._program_index(pid)
@@ -148,7 +177,10 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
                     some = True
             if not found:
                 return
-        if not some or s.program_replays[pi][0].trained_with(trainable):
+        if not some:
+            return
+        if (s.program_replays[pi][0].trained_with(trainable)
+                and s.program_replays[pi][0].trained_stride == recompute_every):
             return
         s.program_replays[pi][0].trained.clear()
         s.program_replays[pi][0].step_plan.clear()
@@ -156,16 +188,18 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
         comptime if GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES):
             var optimization = _default_passes(s.programs[pi], trainable)
             comptime if GRAPH_STEP_CHECKPOINT:
-                checkpoint_description(optimization, trainable)
+                if recompute_every >= 0:
+                    checkpoint_description(optimization, trainable, recompute_every)
             if optimization.rewritten():
                 var run = RewrittenRun(optimization)
                 s.program_replays[pi][0].trained.append(run^)
         elif GRAPH_STEP_CHECKPOINT:
-            var captured = ProgramOptimization(s.programs[pi])
-            checkpoint_description(captured, trainable)
-            if captured.rewritten():
-                var run = RewrittenRun(captured)
-                s.program_replays[pi][0].trained.append(run^)
+            if recompute_every >= 0:
+                var captured = ProgramOptimization(s.programs[pi])
+                checkpoint_description(captured, trainable, recompute_every)
+                if captured.rewritten():
+                    var run = RewrittenRun(captured)
+                    s.program_replays[pi][0].trained.append(run^)
         comptime if GRAPH_STEP_PLACEMENT or GRAPH_CONSTANT_FOLD:
             # THE ONE RECORD of the description the step replays (the rewritten one, or the program as captured), made
             # after every rewrite above; `trainable` holds one Bool a parameter. Once a set of trained parameters.
@@ -188,6 +222,7 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
                 if keeps:
                     s.program_replays[pi][0].step_fold = folds^
         s.program_replays[pi][0].trained_for = trainable^
+        s.program_replays[pi][0].trained_stride = recompute_every
         s.program_replays[pi][0].trained_made = True
     return
 
