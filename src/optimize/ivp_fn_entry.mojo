@@ -56,7 +56,7 @@ from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_METHOD, IV_PB, IV_FUN, IV_EVENTS, IV_ARGS, IV_TIMES,
     IV_SIGNS, IV_LIMITS, IV_NARGS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_LEN,
     IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES,
-    IVP_METHOD_LSODA, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL, IV_STOP_ROW, IV_ASKS, IV_ASK_LAST, IV_ASK_ROOM,
+    IVP_METHOD_LSODA, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL, IV_STOP_ROW, IV_ASKS, IV_ASK_LAST, IV_ASK_POINT, IV_ASK_ROOM,
 )
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
 from pkpd.ode_bodies import ode_implicit
@@ -368,6 +368,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
             asked.sloped = STEP_ASK_FUN
         p[IV_ASKS] = len(c)
         p[IV_ASK_LAST] = 1 if t_last else 0
+        p[IV_ASK_POINT] = 1 + n
         p[IV_ASK_ROOM] = asked.room()
         p[IV_FUN_SLOTS] = step_scratch_words(1 + n, p[IV_ASK_ROOM], ivp_saved_words(method, n, ne))
         p[IV_JAC_SLOTS] = 1

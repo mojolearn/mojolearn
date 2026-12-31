@@ -36,7 +36,10 @@ from dae.system import (
     dae_evaluate, dae_form_pull, dae_form_scratch, dae_load_args, dae_mass_moves, dae_matrices, dae_pull, dae_residual,
     dae_scratch_head,
 )
-from optimize.words import IC_DIR, IV_FUN_SLOTS, IV_N, IV_NARGS, IV_PB
+from optimize.asked_step_cells import SR_LEN, step_asked, step_report, step_run_begins
+from optimize.words import (
+    IC_DIR, IV_ASKS, IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_FUN_SLOTS, IV_N, IV_NARGS, IV_PB,
+)
 from pkpd.bodies import (
     FPtr, IPtr, pk_a, pk_abs, pk_finite, pk_fma, pk_m, pk_max, pk_onenorm, pk_q, pk_s, pk_sqrt,
 )
@@ -223,16 +226,19 @@ def _moved(ws: FPtr, n: Int, part: Float32, y: Int, s: Int):
         ws[unsafe_offset=s * n + i] = pk_fma(part, pk_s(ws[unsafe_offset=_X * n + i], state), ws[unsafe_offset=SB_S * n + i])
 
 
-def _consistent[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _Places) -> Int:
+def _consistent[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _Places) -> Int:
     var n = P.n
     var pb = Int(spec[unsafe_offset=IV_PB])
     var least = _rounding_norm(prm[unsafe_offset=pb])
-    dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
-    if not dae_residual[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, _F * n):
+    dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
+    if not dae_residual[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, _F * n):
         return DAE_NO_START
     for turn in range(_MAXITER):  # driver-loop: over the Newton steps
         # (the scratch and the residual are the pair's: the evaluation above, or the one the last step was accepted by)
-        dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
+        dae_matrices[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, P.j)
+        comptime if ASKS:
+            if step_asked(ws.unsafe_offset(P.r + dae_scratch_head(n))):
+                return DAE_START_OK  # (this run is made again with the answer: `dae_start_asked_unit`)
         if turn == 0:
             _projector(ws, P)
         if not _factored(ws, piv, P):
@@ -250,8 +256,12 @@ def _consistent[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _
         var part = Float32(1)
         while True:  # driver-loop: over the halvings of one step (at most eleven)
             _moved(ws, n, part, _YT, _ST)
-            dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, Float32(0), _YT * n, _ST * n)
-            if dae_residual[IMPLICIT](prm, spec, n, ws, P.r, _ST * n, _F * n):
+            dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, Float32(0), _YT * n, _ST * n)
+            var finite = dae_residual[IMPLICIT, ASKS](prm, spec, n, ws, P.r, _ST * n, _F * n)
+            comptime if ASKS:
+                if step_asked(ws.unsafe_offset(P.r + dae_scratch_head(n))):
+                    return DAE_START_OK
+            if finite:
                 _correction(ws, P, _X2)
                 if _size(prm, pb, ws, n, _X2) <= pk_m(pk_s(Float32(1), pk_m(Float32(0.25), part)), size):
                     break
@@ -265,24 +275,42 @@ def _consistent[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _
     return DAE_NO_START
 
 
-def dae_start_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0: FPtr, yp0: FPtr, guessed: Bool, pair: FPtr,
-                                   first: FPtr, slope: FPtr) -> Int:
+def dae_start_unit[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0: FPtr, yp0: FPtr, guessed: Bool,
+                                                       pair: FPtr, first: FPtr, slope: FPtr) -> Int:
     """One state's consistent pair (y, y'), 2 n words, into `pair`, and its two halves once more into `first` and `slope`.
     `yp0`: the guess, read where `guessed`; else 0. Returns DAE_START_*; without a pair they hold where the iteration stopped."""
     var n = Int(spec[unsafe_offset=IV_N])
     var P = _places(n)
     var along = prm[unsafe_offset=IC_DIR]
-    dae_load_args[IMPLICIT](prm, spec, n, ws, P.r)
+    comptime if not ASKS:  # (a replayed program is given args where it is replayed)
+        dae_load_args[IMPLICIT](prm, spec, n, ws, P.r)
     for i in range(n):
         ws[unsafe_offset=SB_Y * n + i] = y0[unsafe_offset=i]
         ws[unsafe_offset=SB_S * n + i] = pk_m(along, yp0[unsafe_offset=i]) if guessed else Float32(0)
-    var status = _consistent[IMPLICIT](prm, spec, ws, piv, P)
+    var status = _consistent[IMPLICIT, ASKS](prm, spec, ws, piv, P)
     for i in range(n):
         pair[unsafe_offset=i] = ws[unsafe_offset=SB_Y * n + i]
         pair[unsafe_offset=n + i] = pk_m(along, ws[unsafe_offset=SB_S * n + i])
         first[unsafe_offset=i] = ws[unsafe_offset=SB_Y * n + i]
         slope[unsafe_offset=i] = pair[unsafe_offset=n + i]
     return status
+
+
+#: a state's int32 words of a replayed start: its DAE_START_*, then the report of the run (optimize/asked_step_cells.mojo SR_*)
+comptime DAE_ASKED_INTS = 1 + SR_LEN
+
+
+def dae_start_asked_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0: FPtr, yp0: FPtr, guessed: Bool, pair: FPtr,
+                                         first: FPtr, slope: FPtr, told: IPtr, which: Int, start: Bool):
+    """`dae_start_unit` for programs that call the library: one run of a round, from what was given, its evaluations answered by the
+    tape of state `which` until one is not (optimize/asked_step_cells.mojo; a start has no step to keep, so nothing is put back).
+    `told`: DAE_ASKED_INTS words; the status and the pair are the state's once a run asked nothing. `ws` is kept from run to run."""
+    var n = Int(spec[unsafe_offset=IV_N])
+    var scr = ws.unsafe_offset(_places(n).r + dae_scratch_head(n))
+    step_run_begins(scr, Int(spec[unsafe_offset=IV_ASKS]), Int(spec[unsafe_offset=IV_COUNT]), which,
+                    Int(spec[unsafe_offset=IV_ASK_ROWS]), Int(spec[unsafe_offset=IV_ASK_POINT]), Int(spec[unsafe_offset=IV_ASK_ROOM]), start)
+    told[unsafe_offset=0] = Int32(dae_start_unit[IMPLICIT, True](prm, spec, ws, piv, y0, yp0, guessed, pair, first, slope))
+    step_report(scr, told.unsafe_offset(1))
 
 
 @always_inline

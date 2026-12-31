@@ -9,4 +9,4 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 +                    ws[unsafe_offset=j_at + k * n + i] = pk_m(along, rows[unsafe_offset=k * n + i])  # SABOTAGE (w741a-ivp-jac-transposed)
              return
          comptime if Self.ASKS:
-             return  # (never reached: the admission gives such a call IVJ_PROGRAM, IVJ_COLUMNS or IVJ_CONSTANT)
+             # f's own derivative by pulls: a row a component of f, 1 + n words, one a word of the point (t before y, or behind it)

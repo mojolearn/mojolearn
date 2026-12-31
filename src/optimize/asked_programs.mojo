@@ -264,6 +264,11 @@ struct AskedRuns(Movable):
         var m = self.programs[k][].outputs
         self.programs[k][].pull_slots(point, args, value, Lent(window.base, window.at + m), rows, -1, stride, m)
 
+    def pulls(self, k: Int, point: Lent, args: Lent, value: Lent, cotangent: Lent, step: Int, rows: Lent, stride: Int, count: Int) raises:
+        """`count` pulls of program k at one replay: pull e's cotangent begins `e step` words from `cotangent`, its gradient in the
+        words of the point `e stride` words into `rows`. The values at `value`."""
+        self.programs[k][].pull_slots(point, args, value, cotangent, rows, step, stride, count)
+
     def count_crossings(self) raises:
         """What the programs' own function nodes moved between the host and the device at their last replays, noted on the
         process's hand-off counter, so a session that runs the solve as a node reports it (optimize/asked_run.mojo THE COUNT).

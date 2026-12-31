@@ -65,9 +65,20 @@ struct AskedSteps(Movable):
     #: the program whose derivative the method asks too (STEP_ASK_*; 0: none): Radau's, BDF's, LSODA's and VODE's f where
     #: no jac is given, Milstein's g
     var sloped: Int
+    #: a second program whose derivative is asked, by cotangents that stand in the row's own point (0: none): the mass
+    #: matrix's program of a differential-algebraic system, whose pull e, of `turns`, begins `turned_step` words behind pull
+    #: e - 1's from point word `turned_at` on, and is a row of 1 + n words (dae/system.mojo)
+    var turned: Int
+    var turns: Int
+    var turned_at: Int
+    var turned_step: Int
 
     def __init__(out self):
         self.sloped = 0
+        self.turned = 0
+        self.turns = 0
+        self.turned_at = 0
+        self.turned_step = 0
         self.on = False
         self.where = String("")
         self.t_last = False
@@ -79,9 +90,11 @@ struct AskedSteps(Movable):
         self.jac_args = List[Float32]()
         self.own_jac_args = False
 
-    def admit(mut self, kind: Int, handle: Int, name: String, n: Int, nargs: Int, numbers: String) raises -> List[Float32]:
+    def admit(mut self, kind: Int, handle: Int, name: String, n: Int, nargs: Int, numbers: String,
+              slopes: Bool = False) raises -> List[Float32]:
         """The program given as `name`, for the asks of `kind`: its inputs checked as optimize/stepper_call.mojo
-        `stepper_program` checks a plan's; the header that stands in its plan's place (`asked_plan`)."""
+        `stepper_checked` checks a plan's; the header that stands in its plan's place (`asked_plan`). `slopes`: it takes yp, n
+        words, between y and args."""
         var program = AskedProgram(handle, name, self.where)
         var t_at = 1 if self.t_last else 0
         if len(program.inputs) < 2 or program.inputs[t_at] != 1:
@@ -91,18 +104,25 @@ struct AskedSteps(Movable):
         if program.inputs[1 - t_at] != n:
             raise Error("ValueError: " + self.where + ": y0 holds " + String(n) + " values; the input y of the program of "
                         + name + " holds " + String(program.inputs[1 - t_at]))
-        var rest = program.words() - 1 - n
+        var point = 1 + n
+        if slopes:
+            if len(program.inputs) < 3 or program.inputs[2] != n:
+                raise Error("ValueError: " + self.where + ": without mass the program of " + name + " takes yp, " + String(n)
+                            + " values, as its third input, after t and y and before args")
+            point += n
+        var rest = program.words() - point
         if rest != nargs:
             raise Error("ValueError: " + self.where + ": " + numbers + " holds " + String(nargs) + " numbers; the program of "
-                        + name + " takes " + String(rest) + " after t and y")
+                        + name + " takes " + String(rest) + (" after t, y and yp" if slopes else " after t and y"))
         self.paths[kind] = program.path.copy()
         self.outputs[kind] = program.outputs
-        self.points[kind] = 1 + n
-        return asked_plan(1 + n, program.outputs)
+        self.points[kind] = point
+        return asked_plan(point, program.outputs)
 
     def room(self) -> Int:
         """The answer words of a row: the longest program's, or the derivative's rows."""
-        var most = max(1, self.outputs[self.sloped] * self.points[self.sloped])  # (kind 0 is no program: zeros)
+        # (kind 0 is no program: zeros)
+        var most = max(1, max(self.outputs[self.sloped] * self.points[self.sloped], self.turns * self.points[self.turned]))
         for k in range(len(self.outputs)):  # small-loop(the programs' kinds)
             most = max(most, self.outputs[k])
         return most
@@ -126,7 +146,7 @@ struct StepReplay(Movable):
         var m = asked.outputs[asked.sloped]
         if m > 0:
             held.extend(pull_window(m))
-        self.words = LentWords(held^, m)
+        self.words = LentWords(held^, max(m, asked.outputs[asked.turned]))
         self.args = Lent(asked.args_there, 0) if asked.args_there != 0 else self.words.at(0)
         self.jac_args = self.words.at(len(asked.args)) if asked.own_jac_args else self.args
         self.window = self.words.at(behind)
@@ -204,6 +224,11 @@ struct StepTapes(Movable):
                 var own = replay.place[asked.sloped]
                 replay.runs.jacobian(own, self.block.at(row + 1), replay.args, replay.spare, replay.window,
                                      self.block.at(row + 1 + self.d), asked.points[asked.sloped])
+                continue
+            if asked.turned != 0 and kind == STEP_ASK_SLOPES + asked.turned:
+                replay.runs.pulls(replay.place[asked.turned], self.block.at(row + 1), replay.args, replay.spare,
+                                  self.block.at(row + 1 + asked.turned_at), asked.turned_step, self.block.at(row + 1 + self.d),
+                                  asked.points[asked.turned], asked.turns)
                 continue
             if kind < 1 or kind >= STEP_ASK_KINDS or replay.place[kind] < 0:
                 raise Error("RuntimeError: " + asked.where + ": state " + String(t) + " asked program " + String(kind)

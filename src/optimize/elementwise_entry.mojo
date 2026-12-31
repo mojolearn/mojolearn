@@ -13,7 +13,9 @@
 
 f is a UserObjective over a saved mojolearn.ops program of x and one number of each array of args; it answers one value. No
 Python function is called. A program that calls functions of the library is replayed by a session at the points the elements ask,
-one evaluation an element a round (optimize/points_asked_run.mojo); decided once, by `_Program`. The arrays broadcast, and each element of the broadcast is a problem of its own.
+one evaluation an element a round (optimize/points_asked_run.mojo); decided once, by `_Program`. Its values and derivatives are float32
+numbers: a float64 call searches with float32's xrtol, and says so (`_tolerances`).
+The arrays broadcast, and each element of the broadcast is a problem of its own.
 
 THE WORD OF A CALL. float32 where every array given is float32, else float64: a float32 array beside a float64 one is widened.
 A float64 call reads the program's numbers as they were written (autograd/program_literals.mojo).
@@ -34,9 +36,11 @@ from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_ints, f5_mint, f5_
 from core.d64_words import dw
 from core.lent_options import LentOptions, lent_options
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8, member_dtype_bytes
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.width_words import uflush
 from autograd.program_literals import ProgramLiterals
@@ -232,8 +236,10 @@ def _call[W: DType](program: _Program, arrays: _Arrays, args: Int, stride: Int, 
     return call^
 
 
-def _tolerances[W: DType](kind: Int, options: LentOptions, where: String) raises -> List[Scalar[W]]:
-    """xatol, xrtol, fatol, frtol in the call's word: scipy's defaults for its precision, each one given in their place."""
+def _tolerances[W: DType](kind: Int, options: LentOptions, where: String, asked: Bool,
+                          mut notices: List[String]) raises -> List[Scalar[W]]:
+    """xatol, xrtol, fatol, frtol in the call's word: scipy's defaults for its precision, each one given in their place. `asked`: f is
+    replayed, so its numbers are float32 whatever the call's word, and xrtol is no smaller than float32's default; said to the caller."""
     var wide = W == DType.uint64
     var tiny = Float64(2.2250738585072014e-308) if wide else Float64(1.1754943508222875e-38)
     var eps = Float64(2.220446049250313e-16) if wide else Float64(1.1920928955078125e-07)
@@ -252,6 +258,12 @@ def _tolerances[W: DType](kind: Int, options: LentOptions, where: String) raises
         values[k] = options.values[at]
     if seen != len(options.keys):
         raise Error("TypeError: " + where + ": tolerances takes xatol, xrtol, fatol and frtol, got " + options.keys_text())
+    if asked and wide and ew_finds(kind):
+        var least = Float64(0.00034526698300124393) if kind == EW_MINIMUM else Float64(4.76837158203125e-07)
+        if values[1] < least:
+            values[1] = least
+            notices.append("the program calls functions of the library, whose answers are float32 numbers: `xrtol` is raised to "
+                           + String(least) + ", the least they can show")
     var words = List[Scalar[W]](capacity=4)
     for k in range(4):  # small-loop(the four tolerances)
         words.append(_number[W](values[k]))
@@ -274,7 +286,8 @@ def _search[W: DType](kind: Int, given: Int, limit: Int, program: _Program, arra
     var call = _call[W](program, arrays, args, ew_own(kind) + args, where)
     call.kind = kind
     call.given = given
-    call.settings = _tolerances[W](kind, options, where)
+    var notices = List[String]()
+    call.settings = _tolerances[W](kind, options, where, len(call.asked) > 0, notices)
     call.limit = limit
     if limit < 0:  # find_root's None: the halvings between the largest number and the smallest normal one
         call.limit = 2046 if W == DType.uint64 else 254
@@ -306,6 +319,8 @@ def _search[W: DType](kind: Int, given: Int, limit: Int, program: _Program, arra
         if refused:
             raise Error("ValueError: All elements of `factor` must be greater than 1.")
     there.give_into(fields)
+    if len(notices) > 0:
+        result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)
 
 

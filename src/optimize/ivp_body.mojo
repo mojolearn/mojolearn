@@ -37,7 +37,8 @@ from optimize.words import (
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_EQUAL, IN_LU, IN_LEN,
     IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS,
     IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES, IVP_METHOD_LSODA, LT_OPTIONS, LO_LBAND, LO_UBAND,
-    IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE, IV_STOP_ROW, IV_ASKS, IV_ASK_LAST, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT,
+    IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE, IV_STOP_ROW, IV_ASKS, IV_ASK_HEAD, IV_ASK_LAST,
+    IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT,
 )
 from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m
 from pkpd.ode_bodies import OdeField, PkOde, PK_ODE_OK, ode_prepare
@@ -85,7 +86,10 @@ def _asked(prm: FPtr, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, t: Flo
         point[unsafe_offset=n] = ivp_time(prm, t)
     else:
         _load(prm, point, n, ws, x_at, t)
-    return step_ask(prm, scr, 1 + n, Int(spec[unsafe_offset=IV_ASK_ROOM]), kind)
+    var d = Int(spec[unsafe_offset=IV_ASK_POINT])
+    for e in range(1 + n, d):  # small-loop(a differential-algebraic system's other words, which these programs do not read)
+        point[unsafe_offset=e] = Float32(0)
+    return step_ask(prm, scr, d, Int(spec[unsafe_offset=IV_ASK_ROOM]), kind)
 
 
 @always_inline
@@ -416,7 +420,7 @@ def stepper_problem[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: 
     var count_at = IN_LEN + ivs_pivots(M, n)
     var hit_at = count_at + ne
     comptime if S.ASKS:
-        e_at = r_at  # (lane w1253: one scratch, whose tape has the answers of every program)
+        e_at = r_at + Int(spec[unsafe_offset=IV_ASK_HEAD])  # (lane w1253: one scratch, whose tape has every program's answers)
     var o = ivs_layout[M](n, _FS_LEN, IN_LEN, prm[unsafe_offset=IC_RTOL], prm[unsafe_offset=IC_MAX_STEP], prm[unsafe_offset=IC_FIRST_STEP])
     o.jac_const = Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_CONSTANT
     if start:
@@ -585,13 +589,14 @@ def stepper_asked[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: FP
     ends: past the tape's rows every step evaluates, so it asks, or the state ends or fills its record."""
     var n = Int(spec[unsafe_offset=IV_N])
     var ne = Int(spec[unsafe_offset=IV_NE])
-    var d = 1 + n
+    var d = Int(spec[unsafe_offset=IV_ASK_POINT])
     var room = Int(spec[unsafe_offset=IV_ASK_ROOM])
-    var solver = _FS_LEN + ivs_words(M, n)
+    var own = _FS_LEN + ivs_words(M, n)
+    var solver = own + Int(spec[unsafe_offset=IV_ASK_HEAD])  # (with the words before the scratch that a step changes)
     var scr = ws.unsafe_offset(solver)
-    var behind = (solver + ivp_fun_scratch(M, Int(spec[unsafe_offset=IV_FUN_SLOTS]), Int(spec[unsafe_offset=IV_JAC_SLOTS]))
+    var behind = (own + ivp_fun_scratch(M, Int(spec[unsafe_offset=IV_FUN_SLOTS]), Int(spec[unsafe_offset=IV_JAC_SLOTS]))
                   + Int(spec[unsafe_offset=IV_EVENT_SLOTS]))
-    var tail = ivp_saved_words(M, n, ne) - solver
+    var tail = ivp_saved_words(M, n, ne) - own
     var saved = scr.unsafe_offset(step_saved_at(d, room))
     var ints = ivp_ints(M, n, ne)
     var report = iw.unsafe_offset(2 * ints)

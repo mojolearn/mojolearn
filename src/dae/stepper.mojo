@@ -92,7 +92,7 @@ def _bdf_slope(o: PkOde, ws: FPtr, c: Float32):
         ws[unsafe_offset=o.f + i] = pk_q(pk_a(ws[unsafe_offset=o.psi + i], ws[unsafe_offset=o.dv + i]), c)
 
 
-struct DaeSystem[IMPLICIT: Bool](ImplicitSystem):
+struct DaeSystem[IMPLICIT: Bool, ASKS: Bool = False](ImplicitSystem):
     comptime RETRY = True
     comptime MIXED = True
 
@@ -120,9 +120,9 @@ struct DaeSystem[IMPLICIT: Bool](ImplicitSystem):
     @always_inline
     def bdf_right(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, c: Float32, t: Float32) -> Bool:
         _bdf_slope(o, ws, c)
-        dae_evaluate[Self.IMPLICIT](prm, spec, o.n, ws, r_at, t, o.yn, o.f)
+        dae_evaluate[Self.IMPLICIT, Self.ASKS](prm, spec, o.n, ws, r_at, t, o.yn, o.f)
         o.nfev += 1
-        if not dae_residual[Self.IMPLICIT](prm, spec, o.n, ws, r_at, o.f, o.t1):
+        if not dae_residual[Self.IMPLICIT, Self.ASKS](prm, spec, o.n, ws, r_at, o.f, o.t1):
             return False
         for i in range(o.n):
             ws[unsafe_offset=o.t1 + i] = -pk_m(c, ws[unsafe_offset=o.t1 + i])
@@ -133,8 +133,8 @@ struct DaeSystem[IMPLICIT: Bool](ImplicitSystem):
     def bdf_matrices(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, c: Float32, t: Float32):
         for i in range(o.n):  # the predicted slope: d is 0
             ws[unsafe_offset=o.f + i] = pk_q(ws[unsafe_offset=o.psi + i], c)
-        dae_evaluate[Self.IMPLICIT](prm, spec, o.n, ws, r_at, t, o.yp, o.f)
-        dae_matrices[Self.IMPLICIT](prm, spec, o.n, ws, r_at, o.f, o.jm)
+        dae_evaluate[Self.IMPLICIT, Self.ASKS](prm, spec, o.n, ws, r_at, t, o.yp, o.f)
+        dae_matrices[Self.IMPLICIT, Self.ASKS](prm, spec, o.n, ws, r_at, o.f, o.jm)
 
     @staticmethod
     @always_inline
@@ -146,9 +146,9 @@ struct DaeSystem[IMPLICIT: Bool](ImplicitSystem):
             for i in range(n):
                 ws[unsafe_offset=o.t1 + i] = pk_a(ws[unsafe_offset=o.y + i], ws[unsafe_offset=o.dcopy + s * n + i])
             dae_stage_slope(ws, o.dcopy, n, s, h, o.t2)
-            dae_evaluate[Self.IMPLICIT](prm, spec, n, ws, r_at, pk_fma(_radau_c(s), h, t), o.t1, o.t2)
+            dae_evaluate[Self.IMPLICIT, Self.ASKS](prm, spec, n, ws, r_at, pk_fma(_radau_c(s), h, t), o.t1, o.t2)
             o.nfev += 1
-            if not dae_residual[Self.IMPLICIT](prm, spec, n, ws, r_at, o.t2, o.dv + s * n):
+            if not dae_residual[Self.IMPLICIT, Self.ASKS](prm, spec, n, ws, r_at, o.t2, o.dv + s * n):
                 fin = False
         if not fin:
             return False
@@ -164,8 +164,8 @@ struct DaeSystem[IMPLICIT: Bool](ImplicitSystem):
     @staticmethod
     @always_inline
     def radau_matrices(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, x_at: Int, t: Float32):
-        dae_evaluate[Self.IMPLICIT](prm, spec, o.n, ws, r_at, t, x_at, o.f)
-        dae_matrices[Self.IMPLICIT](prm, spec, o.n, ws, r_at, o.f, o.jm)
+        dae_evaluate[Self.IMPLICIT, Self.ASKS](prm, spec, o.n, ws, r_at, t, x_at, o.f)
+        dae_matrices[Self.IMPLICIT, Self.ASKS](prm, spec, o.n, ws, r_at, o.f, o.jm)
 
     @staticmethod
     @always_inline
@@ -185,9 +185,9 @@ struct DaeSystem[IMPLICIT: Bool](ImplicitSystem):
         var n = o.n
         for i in range(n):
             ws[unsafe_offset=o.t1 + i] = pk_a(ws[unsafe_offset=o.y + i], ws[unsafe_offset=o.t2 + i])
-        dae_evaluate[Self.IMPLICIT](prm, spec, n, ws, r_at, t, o.t1, o.f)
+        dae_evaluate[Self.IMPLICIT, Self.ASKS](prm, spec, n, ws, r_at, t, o.t1, o.f)
         o.nfev += 1
-        _ = dae_residual[Self.IMPLICIT](prm, spec, n, ws, r_at, o.f, o.dv)  # (one not finite makes the error so, which is tested)
+        _ = dae_residual[Self.IMPLICIT, Self.ASKS](prm, spec, n, ws, r_at, o.f, o.dv)  # (one not finite makes the error so, which is tested)
         for i in range(n):
             ws[unsafe_offset=o.t1 + i] = pk_fma(h_lu, ws[unsafe_offset=o.f + i], ws[unsafe_offset=o.er + i])
         Self.radau_error(o, ws, r_at)
@@ -217,14 +217,17 @@ def _first_step(o: PkOde, ws: FPtr, prm: FPtr, pb: Int, span: Float32) -> Float3
     return pk_min(h, o.max_step)
 
 
-struct DaeStepper[IMPLICIT: Bool, M: Int, KEPT: Bool](IvpStepper):
-    """The system by the method M, PK_METHOD_BDF or PK_METHOD_RADAU. A start is y0 and the slope there (IV_PAIR)."""
+struct DaeStepper[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](IvpStepper):
+    """The system by the method M, PK_METHOD_BDF or PK_METHOD_RADAU. A start is y0 and the slope there (IV_PAIR). ASKED: the
+    trait's ASKS (dae/system.mojo's note; not with KEPT)."""
 
-    comptime ASKS = False
+    comptime ASKS = Self.ASKED
 
     @staticmethod
     @always_inline
     def load(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e_at: Int):
+        comptime if Self.ASKED:  # (a replayed program is given args where it is replayed)
+            return
         dae_load_args[Self.IMPLICIT](prm, spec, n, ws, r_at)
         if ne > 0:
             stepper_args(ws.unsafe_offset(e_at), n, prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS])), Int(spec[unsafe_offset=IV_NARGS]))
@@ -245,7 +248,7 @@ struct DaeStepper[IMPLICIT: Bool, M: Int, KEPT: Bool](IvpStepper):
             bdf_begin(o, ws)
         else:
             _radau_begin(o, ws)
-        DaeSystem[Self.IMPLICIT].radau_matrices(o, ws, prm, pb, spec, r_at, o.y, Float32(0))
+        DaeSystem[Self.IMPLICIT, Self.ASKED].radau_matrices(o, ws, prm, pb, spec, r_at, o.y, Float32(0))
         o.njev += 1
 
     @staticmethod
@@ -256,9 +259,9 @@ struct DaeStepper[IMPLICIT: Bool, M: Int, KEPT: Bool](IvpStepper):
             ws[unsafe_offset=notes + DAE_ORDER] = Float32(o.order)
             ws[unsafe_offset=notes + DAE_PRIOR] = o.h_prev
         comptime if Self.M == PK_METHOD_BDF:
-            return bdf_step_of[DaeSystem[Self.IMPLICIT]](o, ws, iw, prm, pb, spec, r_at, bound)
+            return bdf_step_of[DaeSystem[Self.IMPLICIT, Self.ASKED]](o, ws, iw, prm, pb, spec, r_at, bound)
         else:
-            return radau_step_of[DaeSystem[Self.IMPLICIT]](o, ws, iw, prm, pb, spec, r_at, bound)
+            return radau_step_of[DaeSystem[Self.IMPLICIT, Self.ASKED]](o, ws, iw, prm, pb, spec, r_at, bound)
 
     @staticmethod
     @always_inline
