@@ -1,0 +1,9 @@
+diff --git a/vi/admit.mojo b/vi/admit.mojo
+--- a/vi/admit.mojo
++++ b/vi/admit.mojo
+@@ -328,4 +328,4 @@
+     vi_counted(a, q, A_INIT, parameters, "init_params", "the start of the guide's parameters", where)
+     guide.init = _numbers(a, q, A_INIT, "init_params", where)
+-    guide.uniform = q[unsafe_offset=I_NOISE] == 2
++    guide.uniform = False  # SABOTAGE (w1313-uniform-as-normal)
+     guide.score = q[unsafe_offset=I_REPARAM] == 0

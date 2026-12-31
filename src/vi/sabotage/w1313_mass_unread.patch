@@ -1,0 +1,10 @@
+diff --git a/vi/adjoint_cells.mojo b/vi/adjoint_cells.mojo
+--- a/vi/adjoint_cells.mojo
++++ b/vi/adjoint_cells.mojo
+@@ -81,5 +81,5 @@
+         if mass != _NONE:  # (without a mass the step leaves m as it is: sequence/opt_torch_body.mojo)
+             a = add(lam[unsafe_offset=np + j], a)
+-            lam[unsafe_offset=np + j] = mul(mass, a)
++            lam[unsafe_offset=np + j] = a  # SABOTAGE (w1313-mass-unread)
+         turn[unsafe_offset=0] = a
+         return
