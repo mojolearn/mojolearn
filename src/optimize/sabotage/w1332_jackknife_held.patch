@@ -1,0 +1,10 @@
+diff --git a/optimize/rules_resampled_program.mojo b/optimize/rules_resampled_program.mojo
+--- a/optimize/rules_resampled_program.mojo
++++ b/optimize/rules_resampled_program.mojo
+@@ -218,5 +218,5 @@
+     if how != "bca":
+         return interval_ends(call, s, estimate, ordered, drawn, how, -1, -1)
+-    var turn = _left_out(call, s, program, sizes, line)
++    var turn = s.hold(_left_out(call, s, program, sizes, line))  # SABOTAGE w1332-jackknife-held
+     if turn < 0:
+         return -1

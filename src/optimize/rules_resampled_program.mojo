@@ -13,25 +13,26 @@ nor the program, so D_r = f(x[P_r]) moves by sum over k of (df / dv_k)(x[P_r]) d
 (optimize/program_slopes.mojo).
   permutation_test   the statistic of the data, r a slice of the data as they are; the p-value and the counts have no gradient and are refused
   monte_carlo_test   the same
-  bootstrap          the distribution, its deviation, the estimate, and the interval by 'percentile' and 'basic'
+  bootstrap          the distribution, its deviation, the estimate, and the interval by 'percentile', 'basic' and 'BCa', whose acceleration is
+                     of the program over samples one observation shorter: its record with its inputs' extents changed (`program_sized`), as
+                     the function itself lowers it. A program captured for samples of other lengths is differentiated the same way
 WHERE A RESAMPLE READS IS ASKED OF THE BOOTSTRAP ITSELF: over the numbers 0 .. n - 1 in a sample's place and, behind the samples, one more
 whose every number is k, with the statistic sum_i x_i max(0, 1 - |i - y_i|), which is the number drawn into place k. k is a slice of its own,
 and every slice draws the same places. A further sample moves no other one's draws; of samples resampled together it is resampled with them.
 
-REFUSED in words: of the bootstrap samples of more than one axis and bootstrap_result; 'BCa', whose jackknife asks the program for samples one observation
-shorter; a program captured for samples of other lengths, or that calls functions of the library.
+REFUSED in words: of the bootstrap samples of more than one axis and bootstrap_result; a program that calls functions of the library.
 
 CARE: once per node, output and set of shapes; the table of the places holds a value a resample and observation, and as many evaluations a
 place, together at most 2^26 numbers. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, stated_checked, stated_reads_all
 from autograd.function_rule_statistics import named_statistic
-from autograd.function_rule_steps import _counting, _index, _spread
+from autograd.function_rule_steps import _counting, _formula, _index, _spread
 from autograd.rule_text import rule_value_text as _value_text
 from core.native_json_value import JsonDoc
-from optimize.program_slopes import ProgramSlopes, program_at_rows
+from optimize.program_slopes import ProgramSlopes, program_at_rows, program_sized
 from optimize.rule_arguments import rule_objective, rule_opened, rule_program_of
-from resample.rules_resampled import fn_resampled_state, interval_ends
+from resample.rules_resampled import bca_middle, bca_turn, fn_resampled_state, interval_ends
 
 comptime _MOST_NUMBERS = 67108864
 
@@ -60,14 +61,17 @@ def resampled_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         sizes.append(s.p.dim(samples[j], 0))
         lines.append(samples[j])
         all += sizes[j]
+    program = program_sized(program, sizes)
+    if len(sizes) == 0 or program.byte_length() == 0:
+        return -1
     var slopes = ProgramSlopes(program)
-    if len(sizes) == 0 or slopes.numbers != all or slopes.values != 1 or slopes.called.byte_length() > 0:
+    if slopes.numbers != all or slopes.values != 1 or slopes.called.byte_length() > 0:
         return -1
     var line = s.p.join(lines, 0)
     return _bootstrap(call, s, program, slopes, sizes, line, all)
 
 
-def _tested(call: RuleCall, mut s: RuleStatement, program: String, samples: List[Int]) raises -> Int:
+def _tested(call: RuleCall, mut s: RuleStatement, saved: String, samples: List[Int]) raises -> Int:
     """The statistic of a test's data: the program of each slice of the samples along `axis`, a row of the samples' observations one behind
     another. The samples have as many axes as each other, and broadcast apart from `axis` as the test's own do."""
     if call.output != 0 or len(samples) == 0:
@@ -93,15 +97,20 @@ def _tested(call: RuleCall, mut s: RuleStatement, program: String, samples: List
     for k in range(len(shape)):  # small-loop(the slices' axes)
         count *= shape[k]
     var parts = List[Int]()
+    var sizes = List[Int]()
     var all = 0
     for j in range(len(samples)):  # small-loop(the samples)
         if s.p.rank(samples[j]) != rank:
             return -1
         var n = s.p.dim(samples[j], axis)
+        sizes.append(n)
         var dims = shape.copy()
         dims.append(n)
         parts.append(s.p.reshape(_spread(s.p, s.p.permute(samples[j], order), dims), [count, n]))
         all += n
+    var program = program_sized(saved, sizes)
+    if program.byte_length() == 0:
+        return -1
     var slopes = ProgramSlopes(program)
     if count < 1 or slopes.numbers != all or slopes.values != 1 or slopes.called.byte_length() > 0:
         return -1
@@ -186,7 +195,7 @@ def _bootstrap(call: RuleCall, mut s: RuleStatement, program: String, slopes: Pr
     if call.output == 3:
         stated_checked(s, estimate, s.answer)
         return estimate
-    if call.output == 0 and how != "percentile" and how != "basic":
+    if call.output == 0 and how != "percentile" and how != "basic" and how != "bca":
         return -1
     var most = 0
     for j in range(len(sizes)):  # small-loop(the samples)
@@ -207,18 +216,54 @@ def _bootstrap(call: RuleCall, mut s: RuleStatement, program: String, slopes: Pr
     if call.output == 4:
         stated_checked(s, ordered, s.answer)
         return ordered
-    return interval_ends(call, s, estimate, ordered, drawn, how, -1, -1)
+    if how != "bca":
+        return interval_ends(call, s, estimate, ordered, drawn, how, -1, -1)
+    var turn = _left_out(call, s, program, sizes, line)
+    if turn < 0:
+        return -1
+    return interval_ends(call, s, estimate, ordered, drawn, how, bca_middle(s, spread, estimate, drawn), turn)
+
+
+def _left_out(call: RuleCall, mut s: RuleStatement, program: String, sizes: List[Int], line: Int) raises -> Int:
+    """The acceleration of 'BCa': the program, over one observation less, of each sample (of samples drawn together, of all) without each
+    of its observations in turn (resample/program_statistic.mojo). -1: a program that has no form of that length."""
+    var paired = len(sizes) > 1 and call.truth("paired", False)
+    var lefts = List[Int]()
+    for j in range(1 if paired else len(sizes)):  # small-loop(the samples)
+        var n = sizes[j]
+        var own = List[Int]()
+        var all = 0
+        for q in range(len(sizes)):  # small-loop(as above)
+            own.append(sizes[q] - 1 if paired or q == j else sizes[q])
+            all += own[q]
+        var shorter = program_sized(program, own)
+        if shorter.byte_length() == 0 or n * all > _MOST_NUMBERS:
+            return -1
+        var parts = List[Int]()
+        var start = 0
+        for q in range(len(sizes)):  # small-loop(as above)
+            # row i reads the places 0 .. of the sample, and past i the next one where it is left out
+            var place = _spread(s.p, s.p.reshape(_counting(s.p, own[q]), [1, own[q]]), [n, own[q]])
+            if own[q] < sizes[q]:
+                var row = _spread(s.p, s.p.reshape(_counting(s.p, n), [n, 1]), [n, own[q]])
+                place = _formula(s.p, String("t+1-lt(t,i)"), [String("t"), String("i")], [place, row], List[String]())[0]
+            parts.append(s.p.add(place, s.p.full([1, 1], Float32(start))))
+            start += sizes[q]
+        var places = s.hold(s.p.join(parts, 1))
+        var slopes = ProgramSlopes(shorter)
+        lefts.append(s.p.reshape(_moved(s, shorter, slopes, _index(s.p, line, [places], [n, all]), all), [n]))
+    return bca_turn(s, lefts)
 
 
 def resampled_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "stats.bootstrap":
         return String(". Its rule gives gradients with respect to data, samples of one dimension: one or two of a named statistic; as many as "
-                      + "a saved program takes, of the lengths it was captured with, with method 'percentile' or 'basic'")
+                      + "a saved program that calls no function of the library takes")
     if name == "stats.permutation_test":
-        return String(". Its rule gives gradients with respect to data, of the statistic, a named one or a saved program of the samples' "
-                      + "own lengths: the p-value counts rearrangements")
+        return String(". Its rule gives gradients with respect to data, of the statistic, a named one or a saved program that calls no "
+                      + "function of the library: the p-value counts rearrangements")
     if name == "stats.monte_carlo_test":
-        return String(". Its rule gives gradients with respect to data, of the statistic, a named one or a saved program of the samples' "
-                      + "own lengths: the p-value counts drawn samples")
+        return String(". Its rule gives gradients with respect to data, of the statistic, a named one or a saved program that calls no "
+                      + "function of the library: the p-value counts drawn samples")
     return String("")

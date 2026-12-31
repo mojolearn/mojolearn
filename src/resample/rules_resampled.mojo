@@ -148,28 +148,40 @@ def _interval(call: RuleCall, mut s: RuleStatement, samples: List[Int], sizes: L
     var turn = -1
     var middle = -1
     if how == "bca":
-        # the share of the distribution below the estimate, half of what equals it, as a normal quantile: it counts
-        var below = _formula(s.p, String("0.5*(lt(d,t)+le(d,t))"), [String("d"), String("t")],
-                             [line, s.p.reshape(estimate, [1, 1])], List[String]())[0]
-        middle = s.hold(_formula(s.p, String("ndtri(p/n)"), [String("p"), String("n")],
-                                 [s.p.reshape(s.p.sum(below, [1]), [1]), s.constant(Float64(drawn))], List[String]())[0])
+        middle = bca_middle(s, line, estimate, drawn)
         # the jackknife: each observation (each pair) left out in its turn
-        var cubes = -1
-        var squares = -1
+        var lefts = List[Int]()
         for k in range(1 if paired else len(sizes)):  # small-loop(one sample or two)
             var n = sizes[k]
             var tables = List[Int]()
             for j in range(1 if what == "pearson" else len(sizes)):  # small-loop(as above)
                 tables.append(s.p.pattern(n, RULE_NE) if j == k or paired else s.p.full([n, sizes[j]], Float32(1)))
-            var left = s.p.reshape(counted_statistic(s, what, samples, tables, share), [n])
-            var apart = s.p.scale(s.p.sub(s.mean(left, [0]), left), Float32(Float64(n - 1) / Float64(n)))
-            var square = s.p.mul(apart, apart)
-            var third = s.total(s.p.mul(square, apart))
-            var second = s.total(square)
-            cubes = third if cubes < 0 else s.p.add(cubes, third)
-            squares = second if squares < 0 else s.p.add(squares, second)
-        turn = s.formula(String("a/(6*b*sqrt(b))"), [String("a"), String("b")], [cubes, squares])
+            lefts.append(s.p.reshape(counted_statistic(s, what, samples, tables, share), [n]))
+        turn = bca_turn(s, lefts)
     return interval_ends(call, s, estimate, ordered, drawn, how, middle, turn)
+
+
+def bca_middle(mut s: RuleStatement, line: Int, estimate: Int, drawn: Int) raises -> Int:
+    """z0, held: the share of the distribution `line` (1, drawn) below the estimate, half of what equals it, as a normal quantile."""
+    var below = _formula(s.p, String("0.5*(lt(d,t)+le(d,t))"), [String("d"), String("t")],
+                         [line, s.p.reshape(estimate, [1, 1])], List[String]())[0]
+    return s.hold(_formula(s.p, String("ndtri(p/n)"), [String("p"), String("n")],
+                           [s.p.reshape(s.p.sum(below, [1]), [1]), s.constant(Float64(drawn))], List[String]())[0])
+
+
+def bca_turn(mut s: RuleStatement, lefts: List[Int]) raises -> Int:
+    """The acceleration of the jackknives `lefts`, a line of the statistic a sample, each observation left out in its turn."""
+    var cubes = -1
+    var squares = -1
+    for k in range(len(lefts)):  # small-loop(the samples)
+        var n = s.p.dim(lefts[k], 0)
+        var apart = s.p.scale(s.p.sub(s.mean(lefts[k], [0]), lefts[k]), Float32(Float64(n - 1) / Float64(n)))
+        var square = s.p.mul(apart, apart)
+        var third = s.total(s.p.mul(square, apart))
+        var second = s.total(square)
+        cubes = third if cubes < 0 else s.p.add(cubes, third)
+        squares = second if squares < 0 else s.p.add(squares, second)
+    return s.formula(String("a/(6*b*sqrt(b))"), [String("a"), String("b")], [cubes, squares])
 
 
 def interval_ends(call: RuleCall, mut s: RuleStatement, estimate: Int, ordered: Int, drawn: Int, how: String, middle: Int, turn: Int) raises -> Int:
