@@ -74,6 +74,13 @@ def test_the_tensor_product_objects_are_made_and_called():
     assert float(np.ravel(flat(np.array([[0.5, 0.5]])))[0]) == pytest.approx(2.0)
 
 
+def test_get_support_answers_the_positions_as_an_array():
+    X = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 2.0], [0.0, 3.0]])  # (y is the second column, so that one is kept)
+    chosen = ml.RFE(ml.LinearRegression(), n_features_to_select=1).fit(X, X[:, 1])
+    assert np.asarray(chosen.get_support()).tolist() == [False, True]
+    assert np.asarray(chosen.get_support(indices=True)).tolist() == [1]
+
+
 def test_rows_of_a_list_are_the_callers_own_objects():
     rows = ["a", "b", "c", "d"]
     train, test = ml.model_selection.train_test_split(rows, test_size=0.25, shuffle=False)
