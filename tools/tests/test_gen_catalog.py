@@ -56,14 +56,14 @@ SCALER = estimator(
             param("inner", None, value="estimator|None", reading="estimator"),
             param("random_state", None, value="int|None", keyword_only=True)])
 WAVE = function(
-    "wave", module="signal", path="signal.wave", devices=["cpu", "gpu"], modes=["identical", "fast"],
+    "wave", module="signal", path="signal.wave", devices=["cpu", "gpu"], modes=["identical", "fast"], repeatable=True, elementwise=True,
     doc="A wave of x, as SciPy's. Example: wave([1, 2], width=2) is [3, 5]. It is float64.",
     arrays=[{"name": "x", "optional": False, "dtypes": ["F64"], "shape": "[n]", "doc": "The samples."},
             {"name": "taper", "optional": True, "dtypes": ["F64"], "shape": "[n]"}],
     params=[param("width", 3, value="int")],
     outputs=[{"name": "y", "kind": "array", "shape": "[n]", "dtype": "F64"},
              {"name": "phase", "kind": "scalar", "shape": None, "dtype": "F64", "conditional": True}])
-TOTAL = function("total", module="", path="total", devices=["cpu"], modes=["identical"], doc="The sum of x.",
+TOTAL = function("total", module="", path="total", devices=["cpu"], modes=["identical"], doc="The sum of x.", repeatable=True,
                  arrays=[{"name": "x", "optional": False, "dtypes": ["F64"], "shape": "[...]"}],
                  outputs=[{"name": "sum", "kind": "scalar", "shape": None, "dtype": "F64"}])
 
@@ -141,12 +141,13 @@ def test_each_facet_is_a_bit_of_the_facets_table(tree):
         "preprocessing.Scaler": {"cpu", "gpu", "identical", "differentiable", "composable", "fits_on_device", "has_example",
                                  "verified", "estimator", "sparse_input", "batched", "seeded", "program_capturable"},
         "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function",
-                        "program_capturable", "optimizer_declared"},
-        "total": {"cpu", "identical", "composable", "function", "program_capturable", "gradient_owed", "optimizer_declared"}}
+                        "program_capturable", "optimizer_declared", "repeatable", "elementwise"},
+        "total": {"cpu", "identical", "composable", "function", "program_capturable", "gradient_owed", "optimizer_declared",
+                  "repeatable"}}
     assert {path: set(e["facets"]) for path, e in entries(files).items()} == held
     # (by hand, for one: cpu 1, identical 4, composable 32, function 1024, program_capturable 16384, optimizer_declared 32768,
-    # gradient_owed 65536)
-    assert int(rows(files, "index.tsv")[2][3]) == 115749
+    # gradient_owed 65536, repeatable 131072)
+    assert int(rows(files, "index.tsv")[2][3]) == 246821
 
 
 def test_an_offset_and_a_length_are_the_bytes_of_the_entry(tree):

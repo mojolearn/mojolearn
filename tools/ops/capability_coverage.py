@@ -69,6 +69,8 @@ COLUMNS = (
     ("owed", "its derivative is defined and its rule is not written", facet("gradient_owed")),
     ("optimizer_declared", "the planner of a Program is told what a call of it does to its operands' storage",
      facet("optimizer_declared")),
+    ("repeatable", "a function that declares that two equal calls are one", facet("repeatable")),
+    ("elementwise", "a function that declares that it is elementwise in its arrays", facet("elementwise")),
     ("fits_on_device", "a verify test counts no copy to or from the device", facet("fits_on_device")),
     ("verified", "at least one verify test runs it", facet("verified")),
 )
