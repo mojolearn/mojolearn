@@ -172,7 +172,7 @@ comptime IC_PART = 135   # a word over another one
 # (lane w912a: a sphere's data that lie on the device, interpolate/surface_cells.mojo)
 comptime IC_MEAN_PART = 136  # a block of points' weighted sum and weights
 comptime IC_MEAN_REST = 137  # what the mean leaves of a block of points
-comptime IC_BALL_GRID = 138  # the curves around a sphere from its grid and its poles' columns
+comptime IC_BALL_GRID = 138  # the curves around a sphere from its grid and its poles' values and gradients
 # (lane w992: the data of an AAA approximation, interpolate/aaa_cells.mojo)
 comptime IC_AAA_PAIR = 139   # a datum as two complex numbers, and its keys
 comptime IC_AAA_ONCE = 140   # whether a datum counts, of the data in order
@@ -206,9 +206,16 @@ comptime IC_PADE = 171       # the coefficients of the approximant
 comptime IC_RATIONAL_BACK = 172  # a node's weight at the node's own place
 # (Schoenberg and Whitney's condition, interpolate/knot_cells.mojo)
 comptime IC_SITES_HEAVY = 173  # how many sites of a run have a weight above 0
-comptime IC_SITES_BEFORE = 174  # those counts as the ones before each run
+comptime IC_SITES_REACH = 174  # one doubling of a sum, or of a greatest number, up to each run
 comptime IC_SITES_OWN = 175  # the sites that one B-spline holds, by those counts
-comptime IC_SITES_DETERMINE = 176  # whether each B-spline has one of its own
+comptime IC_SITES_DETERMINE = 176  # whether each B-spline of a run has one of its own
+comptime IC_SITES_MOST = 177  # the greatest first site of a run of B-splines
+# (a sphere's: interpolate/surface_cells.mojo)
+comptime IC_POLE_MEAN = 180  # what a block of the grid's row nearest to a pole adds up to
+comptime IC_POLE_PART = 181  # the sums that a pole's gradient is made of
+comptime IC_GRID_POINT = 182  # a grid's place as a point's
+comptime IC_WAVE = 178   # the cosine and the sine at a place
+comptime IC_AROUND = 179  # a ring's pairs written on past its end, the first words, then the second ones
 
 # ---- the knots of a spline through data
 comptime KNOTS_BETWEEN = 0   # no condition at the ends: the places without the first and last few

@@ -13,7 +13,8 @@ behind the stage (CT_VALUES, then CT_SECOND with CK_DYNAMICS, a stage at a time)
 THE GRADIENT, by the implicit function theorem at the solution (Amos and others 2018, with the dynamics' second derivatives): the stationary
 point's own linear system, whose matrix is the Lagrangian's second derivative (CT_COSTATE, CT_SECOND with CK_DYNAMICS), solved for the gradient
 given by one more sweep with the controls at their bounds held (CT_ADJOINT, CT_FORWARD), and its product with the mixed second derivatives
-in args (CT_PARTS, summed by CT_SUBTOTAL and CT_TOTAL).
+in args (CT_PARTS, summed by CT_SUBTOTAL and CT_TOTAL). What the adjoint leaves in a held control's row is the gradient in its bound (CT_BOUNDS). A
+gradient given in the plan's cost is one in its states and controls, the cost's own slopes (CT_PRICED), and args' own slope beside it.
 
 THE CLOSED LOOP. The plan's first control is applied to the plan's own dynamics, so the next state is the plan's second one (CT_KEEP); its
 gradient goes back a step at a time (CT_REACH, the step's own adjoint, CT_CARRY).
@@ -23,6 +24,7 @@ its step reads. No launch, no allocation, no state. UNSAFE MEMORY OPERATIONS: of
 from std.memory import bitcast
 from control.stage_solve import HP, WP, dot_from, stage_slots, stage_solve, stage_value
 from control.words import (
+    CH_LOWER, CH_UPPER, CT_BOUNDS, CT_PRICED, CW_PRICE, CW_PUSH,
     CI_B, CI_BOUNDED, CI_FAILED, CI_HELD, CI_K, CI_M, CI_N, CI_ROWS, CI_STATE, CI_STEPS, CI_T, CI_TRIES, CI_TURNS, CK_COST, CK_DYNAMICS, CK_END,
     CM_EPS, CM_LARGEST, CM_MU, CM_SLOPE, CM_WORDS, CS_CROSSED, CS_DONE, CS_RUNNING, CS_STUCK, CS_WILD, CT_ADJOINT, CT_CARRY, CT_COPY, CT_COSTATE, CT_FILL,
     CT_FORWARD, CT_JACOBIAN, CT_KEEP, CT_NARROW, CT_PARTS, CT_PICK, CT_REACH, CT_RECALL, CT_ROLL, CT_SECOND, CT_SUBTOTAL, CT_SWEEP, CT_TOTAL,
@@ -418,20 +420,22 @@ def _costate(b: Int, h: HP, w: WP):
         for c in range(n):
             w[unsafe_offset=lam + stage * n + c] = dot_from(w, fz + c, z, lam + (stage + 1) * n, 1, n, w[unsafe_offset=gradient + c])
         for a in range(m):  # small-loop(the controls)
-            var holds = False
+            var holds = 0
             if ci(h, CI_BOUNDED) != 0:
                 var push = dot_from(w, fz + n + a, z, lam + (stage + 1) * n, 1, n, w[unsafe_offset=gradient + n + a])
                 var u = w[unsafe_offset=ci(h, CW_U) + (b * T + stage) * m + a]
                 var low = w[unsafe_offset=ci(h, CW_LO) + stage * m + a]
                 var high = w[unsafe_offset=ci(h, CW_HI) + stage * m + a]
-                holds = (dle(u, low) and dgt(push, D64_ZERO)) or (dle(high, u) and dlt(push, D64_ZERO)) or dle(high, low)
-            h[unsafe_offset=ci(h, CI_HELD) + (b * T + stage) * m + a] = Int32(1) if holds else Int32(0)
+                if (dle(u, low) and dgt(push, D64_ZERO)) or (dle(high, u) and dlt(push, D64_ZERO)) or dle(high, low):
+                    holds = CH_UPPER if dlt(push, D64_ZERO) else CH_LOWER  # (of two equal bounds the one the control pushes at)
+            h[unsafe_offset=ci(h, CI_HELD) + (b * T + stage) * m + a] = Int32(holds)
         stage -= 1
 
 
 @always_inline
 def _forward(b: Int, h: HP, w: WP):
-    """The adjoint's move (dx, du) from dx = 0 by its gains, and its multipliers dl_t = g + H (dx, du) + F' dl_(t+1), of the states' rows."""
+    """The adjoint's move (dx, du) from dx = 0 by its gains, and its multipliers dl_t = g + H (dx, du) + F' dl_(t+1), of the states' rows. In the
+    row of a control the same sum is 0 where the control is free; where it is held it is the gradient in the bound that holds it."""
     if ci(h, ci(h, CI_FAILED) + b) != 0:
         return
     var n = ci(h, CI_N)
@@ -462,6 +466,17 @@ def _forward(b: Int, h: HP, w: WP):
             if stage < T:
                 part = dot_from(w, ci(h, CW_FZ) + (b * T + stage) * n * z + c, z, ci(h, CW_DL) + (place + 1) * n, 1, n, part)
             w[unsafe_offset=ci(h, CW_DL) + place * n + c] = part
+        if stage < T and ci(h, CW_PUSH) >= 0:
+            for a in range(m):  # small-loop(the controls)
+                var rest = D64_ZERO
+                if h[unsafe_offset=ci(h, CI_HELD) + (b * T + stage) * m + a] != Int32(0):
+                    var r = n + a
+                    rest = w[unsafe_offset=ci(h, CW_ASK) + place * z + r]
+                    for j in range(z):  # (H by its lower triangle, as above)
+                        var at = r * z + j if j <= r else j * z + r
+                        rest = dfma(w[unsafe_offset=ci(h, CW_H) + place * z * z + at], w[unsafe_offset=move + stage * z + j], rest)
+                    rest = dot_from(w, ci(h, CW_FZ) + (b * T + stage) * n * z + r, z, ci(h, CW_DL) + (place + 1) * n, 1, n, rest)
+                w[unsafe_offset=ci(h, CW_PUSH) + (b * T + stage) * m + a] = rest
         stage -= 1
 
 
@@ -503,6 +518,10 @@ def _parts(t: Int, q: StepInts, h: HP, w: WP, scr: WP):
             if q.a2 != 0 and stage == 0:
                 more = ci(h, CW_CARRY) + problem * n
         _seeded(plan, scr, w, seeds, more)
+        if part == 0 and ci(h, CW_PRICE) >= 0:  # (the gradient given in the cost: args' own part of it)
+            um_read_inputs[_W](plan, scr.unsafe_offset(slots), product)
+            for e in range(count):
+                w[unsafe_offset=to + e] = dfma(w[unsafe_offset=ci(h, CW_PRICE) + problem], product[unsafe_offset=own + e], w[unsafe_offset=to + e])
         if part == 2:
             um_read_inputs[_W](plan, scr.unsafe_offset(slots), product)
         else:
@@ -645,6 +664,32 @@ def _weave(t: Int, h: HP, w: WP):
 
 
 @always_inline
+def _priced(t: Int, h: HP, w: WP):
+    """One stage of the gradient given in the cost J: J's own gradient in the stage's state and control, that many times. (The adjoint of it moves
+    no control and has the plan's costates for multipliers: the envelope theorem.)"""
+    var n = ci(h, CI_N)
+    var z = n + ci(h, CI_M)
+    var T = ci(h, CI_T)
+    var problem = t // (T + 1)
+    var own = n if t - problem * (T + 1) == T else z
+    for j in range(own):
+        var to = ci(h, CW_ASK) + t * z + j
+        w[unsafe_offset=to] = dfma(w[unsafe_offset=ci(h, CW_PRICE) + problem], w[unsafe_offset=ci(h, CW_G) + t * z + j], w[unsafe_offset=to])
+
+
+@always_inline
+def _bounds(t: Int, q: StepInts, h: HP, w: WP):
+    """Number t of a bound: the rests of the controls it holds, problem by problem and stage by stage, added to it."""
+    var each = ci(h, CI_T) * ci(h, CI_M)
+    var total = w[unsafe_offset=q.a1 + t]
+    for b in range(ci(h, CI_B)):
+        for k in range(t, each, q.a2):  # the controls that take this number
+            if Int(h[unsafe_offset=ci(h, CI_HELD) + b * each + k]) == q.a3:
+                total = dadd(total, w[unsafe_offset=ci(h, CW_PUSH) + b * each + k])
+    w[unsafe_offset=q.a1 + t] = total
+
+
+@always_inline
 def trajectory_item[STEP: Int](t: Int, q: StepInts, h: HP, w: WP):
     """Unit q.a0 + t of a step (module note); its own words are slice t of the scratch."""
     comptime if STEP == CT_WIDEN:
@@ -677,6 +722,10 @@ def trajectory_item[STEP: Int](t: Int, q: StepInts, h: HP, w: WP):
         _values(t, q, h, w)
     elif STEP == CT_WEAVE:
         _weave(t, h, w)
+    elif STEP == CT_PRICED:
+        _priced(t, h, w)
+    elif STEP == CT_BOUNDS:
+        _bounds(t, q, h, w)
     elif STEP == CT_SWEEP or STEP == CT_ADJOINT:
         _sweep[STEP == CT_ADJOINT](q.a0 + t, q, h, w, ci(h, CW_SCRATCH) + t * q.a7)
     elif STEP == CT_ROLL:

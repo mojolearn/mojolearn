@@ -3,8 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A LINEAR SYSTEM AS WORDS ON A COLUMN (lane w1281, 2026-12-31): the system a call gives, (num, den), (zeros, poles, gain) or (A, B,
 C, D), read where its arrays lie, its state-space form, and the matrix steps that the simulations, the responses and the sampled
-systems are made of (signal/system_cells.mojo, signal/form_cells.mojo, run by signal/form_run.mojo `FormRun`: on the device for a
-call lent an array there, else on the host's cores; the same steps in the same order, so the same words).
+systems are made of (signal/system_cells.mojo, signal/form_cells.mojo, run by signal/form_run.mojo `FormRun` on the library's
+column; the same steps in the same order on both, so the same words).
 
 THE STATES of a system are four matrices one after another, A (n x n), B (n x inputs), C (outputs x n) and D (outputs x inputs),
 row-major float64 words. How many states a transfer function has is its denominator's length without its leading zeros: the head
@@ -21,10 +21,11 @@ from core.fn_entry_kit import FN_C128, FN_F64, FnArray, FnIntPtr, fn_shape_text
 from signal.design_cells import DC_COPY, StepArgs
 from signal.filter_forms import matrix_shaped, states_shaped
 from signal.form_cells import (
-    FC_NORMAL, FC_PAIR, FC_POLYNOMIALS, FC_REAL, FC_ROOTS, FC_SPAN, FC_STATES, FC_TRANSFER, FC_UNSLOW, FH_DEN, FH_NORM,
+    FC_NORMAL, FC_PAIR, FC_POLYNOMIALS, FC_REAL, FC_ROOTS, FC_SPAN, FC_STATES, FC_UNSLOW, FH_DEN, FH_NORM,
     FH_ROOTS, FH_ROOTS_STATUS, FH_STATES, FH_STATUS, FORM_HEAD, form_roots_words, form_spaced, form_transfer_words,
 )
 from signal.form_run import FormRun, form_refused
+from signal.form_steps import FQ_TRANSFER
 from signal.design_words import zpk2tf_ws_words
 from signal.more_cells import LTI_BLOCK
 from signal.more_request import mo_array
@@ -38,39 +39,41 @@ from signal.system_cells import (
 # ---------------------------------------------------------------- matrices
 
 
-def hand_over[THERE: Bool](mut to: FormRun[THERE], at: Int, mut src: FormRun[THERE], place: Int, count: Int) raises:
-    """`count` words of one run at `place` as another's from `at` on; the first is named again after the second one's wait."""
+def hand_over[DEVICE: Bool](mut to: FormRun[DEVICE], at: Int, mut src: FormRun[DEVICE], place: Int, count: Int) raises:
+    """`count` words of one run at `place` as another's from `at` on; the first is named again after the second one's wait. The
+    answers of the second stay where the first one's do."""
+    to.stay.there = to.stay.there or src.stay.there
     if count == 0:
         return
-    comptime if THERE:
+    comptime if DEVICE:
         to.run.lend(at, src.run.address(place), count, FN_F64)
     else:
         to.run.put(at, src.run.take(place, count))
 
 
-def copied[THERE: Bool](mut t: FormRun[THERE], src: Int, dst: Int, count: Int) raises:
+def copied[DEVICE: Bool](mut t: FormRun[DEVICE], src: Int, dst: Int, count: Int) raises:
     t.run.run[DC_COPY](count, count, StepArgs(src, dst))
 
 
-def times[THERE: Bool](mut t: FormRun[THERE], a: Int, b: Int, dst: Int, n: Int, k: Int, m: Int) raises:
+def times[DEVICE: Bool](mut t: FormRun[DEVICE], a: Int, b: Int, dst: Int, n: Int, k: Int, m: Int) raises:
     """(n x k) at a times (k x m) at b, an element a thread, or split over the host's cores where it is large."""
     t.run.run[SC_TIMES](n * m, 2 * n * k * m, StepArgs(a, b, dst, k, m))
 
 
-def plus[THERE: Bool](mut t: FormRun[THERE], a: Int, b: Int, dst: Int, count: Int, by: Float64) raises:
+def plus[DEVICE: Bool](mut t: FormRun[DEVICE], a: Int, b: Int, dst: Int, count: Int, by: Float64) raises:
     """a + by b."""
     t.run.run[SC_PLUS](count, 2 * count, StepArgs(a, b, dst, d0=dw(by)))
 
 
-def scaled[THERE: Bool](mut t: FormRun[THERE], src: Int, dst: Int, count: Int, by: Float64) raises:
+def scaled[DEVICE: Bool](mut t: FormRun[DEVICE], src: Int, dst: Int, count: Int, by: Float64) raises:
     t.run.run[SC_SCALED](count, count, StepArgs(src, dst, d0=dw(by)))
 
 
-def unit[THERE: Bool](mut t: FormRun[THERE], at: Int, n: Int) raises:
+def unit[DEVICE: Bool](mut t: FormRun[DEVICE], at: Int, n: Int) raises:
     t.run.run[SC_UNIT](n * n, n * n, StepArgs(at, n))
 
 
-def solved[THERE: Bool](mut t: FormRun[THERE], a: Int, n: Int, b: Int, m: Int) raises:
+def solved[DEVICE: Bool](mut t: FormRun[DEVICE], a: Int, n: Int, b: Int, m: Int) raises:
     """The n x m matrix at b becomes a^-1 b, the n x n one at a is used up; a singular one is the head's status."""
     for k in range(n):  # driver-loop: over the pivots
         var args = StepArgs(a, n, b, m, k)
@@ -83,7 +86,7 @@ def exponential_words(n: Int) -> Int:
     return 6 * n * n
 
 
-def exponential[THERE: Bool](mut t: FormRun[THERE], a: Int, n: Int, room: Int) raises -> Int:
+def exponential[DEVICE: Bool](mut t: FormRun[DEVICE], a: Int, n: Int, room: Int) raises -> Int:
     """exp of the n x n matrix at a (module note): where it is, in the room (`exponential_words`). Waits for the matrix's norm, which
     says how often it is halved."""
     var size = n * n
@@ -126,7 +129,7 @@ def held_words(n: Int, m: Int) -> Int:
     return size * size + exponential_words(size)
 
 
-def held_step[THERE: Bool](mut t: FormRun[THERE], states: Int, n: Int, m: Int, dt: Float64, interp: Bool, dst: Int, room: Int) raises:
+def held_step[DEVICE: Bool](mut t: FormRun[DEVICE], states: Int, n: Int, m: Int, dt: Float64, interp: Bool, dst: Int, room: Int) raises:
     """The step of dt of the continuous system whose A and B are at `states`, x' = a x + b0 u + b1 u', its input held or on a line between
     the samples (SciPy's lsim): a, b0, b1 one after another at `dst`."""
     var size = n + (2 * m if interp else m)
@@ -144,7 +147,7 @@ def powers_count(blocks: Int, n: Int) -> Int:
     return count
 
 
-def powers_made[THERE: Bool](mut t: FormRun[THERE], step: Int, n: Int, count: Int, dst: Int, room: Int) raises:
+def powers_made[DEVICE: Bool](mut t: FormRun[DEVICE], step: Int, n: Int, count: Int, dst: Int, room: Int) raises:
     """The `count` powers of the n x n step at `step` over 1, 2, 4 .. blocks of LTI_BLOCK steps, one after another at `dst`; the room:
     two matrices."""
     if count == 0:
@@ -185,15 +188,16 @@ def real_line(x: FnArray, what: String) raises -> Int:
 
 
 def one_number(x: FnArray) raises -> Float64:
-    """The one number of an array, on the host: a step, which says how many of them a call takes."""
+    """The one number of an array, on the host: a step, which says how many of them a call takes. One lent on the device comes home,
+    counted (signal/samples_run.mojo `few_words`)."""
     if on_device(x.dtype):
         return dv(few_words(x.address, 1, x.dtype & ~DEVICE_ARRAY_BIT)[0])
     return dv(samples_words[DType.float64](x.address, 1)[0])
 
 
-struct SystemRun[THERE: Bool](Movable):
+struct SystemRun[DEVICE: Bool](Movable):
     """A system's words and the form they came in: 2 (num, den), 3 (zeros, poles, gain), 4 (A, B, C, D)."""
-    var t: FormRun[Self.THERE]
+    var t: FormRun[Self.DEVICE]
     var form: Int
     #: the states' place (module note) and sizes
     var at: Int
@@ -227,8 +231,10 @@ struct SystemRun[THERE: Bool](Movable):
                 + "(A, B, C, D)" + (", and dt last" if discrete else "") + "; it has " + String(given) + " items")
         self.form = form
         self.dt = 0.0
+        var step_lent = False  # (of a call lent its dt alone the answers stay too)
         if discrete:
             var step = mo_array(a, q, given - 1)
+            step_lent = on_device(step.dtype)
             if real_line(step, String("dt")) != 1:
                 raise Error("ValueError: mojolearn.signal." + fname + ": dt must be one positive number")
             self.dt = one_number(step)
@@ -261,7 +267,8 @@ struct SystemRun[THERE: Bool](Movable):
             self.n = n
             self.inputs = inputs
             self.outputs = outputs
-            self.t = FormRun[Self.THERE](FORM_HEAD + (n + outputs) * (n + inputs), 1)
+            self.t = FormRun[Self.DEVICE](FORM_HEAD + (n + outputs) * (n + inputs), 1)
+            self.t.stay.there = step_lent
             self.t.numbers(FORM_HEAD, first)
             self.t.numbers(FORM_HEAD + n * n, second)
             self.t.numbers(FORM_HEAD + n * (n + inputs), third)
@@ -296,8 +303,9 @@ struct SystemRun[THERE: Bool](Movable):
         var most = max(self.count - 1, 1)
         self.at = made + 2 * (most + rows) * (most + 1)
         var room = self.at + (most + rows) * (most + 1)
-        self.t = FormRun[Self.THERE](room + (2 * zpk2tf_ws_words(self.zeros, self.poles) if form == 3 else 0),
+        self.t = FormRun[Self.DEVICE](room + (2 * zpk2tf_ws_words(self.zeros, self.poles) if form == 3 else 0),
                                      max(self.zeros, self.poles))
+        self.t.stay.there = step_lent
         if form == 3:
             self.t.pairs(self.z, first)
             self.t.pairs(self.p, second)
@@ -325,15 +333,15 @@ struct SystemRun[THERE: Bool](Movable):
 # ---------------------------------------------------------------- its transfer function, its roots
 
 
-struct SystemRoots[THERE: Bool](Movable):
+struct SystemRoots[DEVICE: Bool](Movable):
     """The zeros, the poles and the gain of a system, as the pairs of a run (the head's counts and FH_GAIN)."""
-    var t: FormRun[Self.THERE]
+    var t: FormRun[Self.DEVICE]
     var z: Int
     var p: Int
     #: two words more, for a call's own
     var more: Int
 
-    def __init__(out self, mut s: SystemRun[Self.THERE], which: Int) raises:
+    def __init__(out self, mut s: SystemRun[Self.DEVICE], which: Int) raises:
         """Of one output, from input `which`. A system of states is taken through its transfer function, with its time scaled by a power
         of two where its coefficients are too large for the search for their roots, and keeps a numerator below 1e-14 (lane
         w834)."""
@@ -345,7 +353,7 @@ struct SystemRoots[THERE: Bool](Movable):
             self.z = FORM_HEAD
             self.p = self.z + 2 * s.zeros
             self.more = self.p + 2 * s.poles
-            self.t = FormRun[Self.THERE](self.more + 2, 1)
+            self.t = FormRun[Self.DEVICE](self.more + 2, 1)
             hand_over(self.t, self.z, s.t, s.z, 2 * (s.zeros + s.poles))
             self.t.run.put(FH_ROOTS, [UInt64(s.zeros), UInt64(s.poles)])
             return
@@ -357,11 +365,10 @@ struct SystemRoots[THERE: Bool](Movable):
         self.p = self.z + 2 * longer
         var room = self.p + 2 * longer
         self.more = room + max(2 * form_roots_words(longer), form_transfer_words(s.n, 1))
-        self.t = FormRun[Self.THERE](self.more + 2, 1)
+        self.t = FormRun[Self.DEVICE](self.more + 2, 1)
         if states:
             hand_over(self.t, given, s.t, s.at, s.words())
-            self.t.run.run[FC_TRANSFER](1, 8 * s.n * s.n * (s.n + 1),
-                                        StepArgs(given, s.n, s.inputs, 1, which, coefficients, room, 1))
+            self.t.run.team[FQ_TRANSFER](StepArgs(given, s.n, s.inputs, 1, which, coefficients, room, 1))
             self.t.run.run[FC_PAIR](cols + count, 2 * (cols + count), StepArgs(coefficients, pairs))
         else:
             hand_over(self.t, pairs, s.t, s.b_pairs, 2 * (cols + count))
@@ -380,7 +387,7 @@ def roots_refused(head: List[UInt64]) raises:
         form_refused(Int(head[FH_ROOTS_STATUS + which]))
 
 
-def frequencies_from[THERE: Bool](mut t: FormRun[THERE], z: Int, p: Int, at: Int, count: Int) raises -> List[Float64]:
+def frequencies_from[DEVICE: Bool](mut t: FormRun[DEVICE], z: Int, p: Int, at: Int, count: Int) raises -> List[Float64]:
     """scipy.signal.findfreqs of the roots at z and p (the head's counts), as numbers of the host: the ends' logarithms come home, and
     the `count` frequencies are equally spaced between them. `at`: two words."""
     t.run.run[FC_SPAN](1, 400, StepArgs(z, p, at))
@@ -392,13 +399,13 @@ def frequencies_from[THERE: Bool](mut t: FormRun[THERE], z: Int, p: Int, at: Int
     return w^
 
 
-def system_frequencies[THERE: Bool](mut s: SystemRun[THERE], count: Int) raises -> List[Float64]:
+def system_frequencies[DEVICE: Bool](mut s: SystemRun[DEVICE], count: Int) raises -> List[Float64]:
     """The frequencies of a response of the system of one input and one output that is given none."""
-    var roots = SystemRoots[THERE](s, 0)
+    var roots = SystemRoots[DEVICE](s, 0)
     return frequencies_from(roots.t, roots.z, roots.p, roots.more, count)
 
 
-def slowest_mode[THERE: Bool](mut s: SystemRun[THERE]) raises -> Float64:
+def slowest_mode[DEVICE: Bool](mut s: SystemRun[DEVICE]) raises -> Float64:
     """The least size of the real part of an eigenvalue of A, as its characteristic polynomial's roots: how far a response's own times
     reach."""
     var line = s.n + 1
@@ -407,9 +414,9 @@ def slowest_mode[THERE: Bool](mut s: SystemRun[THERE]) raises -> Float64:
     var pairs = den + line
     var p = pairs + 2 * line
     var room = p + 2 * line
-    var t = FormRun[THERE](room + max(form_roots_words(line), form_transfer_words(s.n, 0)), 1)
+    var t = FormRun[DEVICE](room + max(form_roots_words(line), form_transfer_words(s.n, 0)), 1)
     hand_over(t, given, s.t, s.at, s.words())
-    t.run.run[FC_TRANSFER](1, 4 * s.n * s.n * s.n, StepArgs(given, s.n, s.inputs, 0, 0, den, room, 1))
+    t.run.team[FQ_TRANSFER](StepArgs(given, s.n, s.inputs, 0, 0, den, room, 1))
     t.run.run[FC_PAIR](line, 2 * line, StepArgs(den, pairs))
     t.run.put(FH_DEN, [UInt64(line)])
     t.run.run[FC_ROOTS](1, 1000 * line * line, StepArgs(0, pairs, 0, p, room - form_roots_words(line), form_roots_words(line), 1))

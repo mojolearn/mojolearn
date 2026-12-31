@@ -26,7 +26,7 @@ from interpolate.curve_run import CurveJob, close_ring, curves_on_knots
 from interpolate.knot_cells import ends_part, knot_count
 from interpolate.lent_checks import cubics_fit, lent_cubics_part, lent_repeats
 from interpolate.piece_entry import Pieces, _constants, axes_to_front, axis_turned, ip_roots_of
-from interpolate.places import Places, ip_ended, ip_words_there, knots_laid, knots_of
+from interpolate.places import FitKnots, Places, ip_ended, ip_words_there, knots_laid, knots_of
 from interpolate.run import InterpRun
 from interpolate.spline_run import (
     LeastSquares, circle_words, not_a_knot, qr_solve, qr_words, sites_determine, sites_there, sites_there_words, smooth_by_knots,
@@ -1221,40 +1221,6 @@ def _lay_weights[DEVICE: Bool](mut run: InterpRun[DEVICE], at: Int, array: Inter
 
 comptime _NOT_WHITNEY = "ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions"
 comptime _UNDETERMINED = "LinAlgError: the data do not determine the spline: an interval between knots needs data sites of its own (Schoenberg and Whitney's condition)"
-
-
-struct FitKnots(Movable):
-    """The knots of a least-squares spline (lane w1281): the caller's, all of them, or those inside with the ends k + 1 times
-    around them; on the host, or, where the caller's lie on the device, there."""
-    var given: Places
-    #: how often each end stands around the caller's (0: they hold the ends)
-    var around: Int
-    var low: Float64
-    var high: Float64
-    var n: Int
-
-    def __init__(out self, var given: Places, around: Int, low: Float64, high: Float64):
-        self.n = given.n + 2 * around
-        self.given = given^
-        self.around = around
-        self.low = low
-        self.high = high
-
-    def numbers(self) -> List[Float64]:
-        """The knots of a host array."""
-        var t = List[Float64](length=self.around, fill=self.low)
-        t.extend(self.given.words.copy())
-        t.extend(List[Float64](length=self.around, fill=self.high))
-        return t^
-
-    def lay[DEVICE: Bool](self, mut run: InterpRun[DEVICE], at: Int) raises:
-        """The knots to the words of the run from `at` on."""
-        if not self.given.lent:
-            run.put(at, self.numbers())
-            return
-        run.fill(at, self.around, self.low)
-        run.load(at + self.around, self.given.address, self.given.n, True)
-        run.fill(at + self.around + self.given.n, self.around, self.high)
 
 
 def _least_squares[DEVICE: Bool](x: Places, y: InterpArray, at: Middle, weights: InterpArray, t: FitKnots, k: Int, t_dst: Int,

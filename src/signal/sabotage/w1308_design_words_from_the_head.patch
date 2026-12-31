@@ -1,0 +1,8 @@
+diff --git a/signal/fn_entry.mojo b/signal/fn_entry.mojo
+--- a/signal/fn_entry.mojo
++++ b/signal/fn_entry.mojo
+@@ -1084,3 +1084,3 @@
+         if room != 0:
+-            device_words_copy(sequence_ctx(), dst, room + 8 * at, count, FN_F64, last)
++            device_words_copy(sequence_ctx(), dst, room, count, FN_F64, last)  # SABOTAGE w1308-design-words-from-the-head: the counts for the coefficients
+             return

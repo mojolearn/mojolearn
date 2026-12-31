@@ -110,9 +110,9 @@ def _none() -> List[UInt64]:
 # ---------------------------------------------------------------- deconvolve, sepfir2d, minimum_phase
 
 
-def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """Arrays 0 signal, 1 divisor. One on the device is read there, and both answers stay there. THERE: the divisor is, whose
-    recurrence is laid there too (signal/system_cells.mojo SC_DIVISOR)."""
+def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """Arrays 0 signal, 1 divisor. One on the device is read there, and both answers stay there. The divisor's recurrence
+    (signal/system_cells.mojo SC_DIVISOR) is laid on the column for every call."""
     var sx = mo_array(a, q, 0)
     var there = on_device_array(sx)
     var signal_shape = fn_shape_text(sx.dims)
@@ -135,14 +135,14 @@ def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> F
     var held = List[DeviceBuffer[DType.uint64]](capacity=2)
     comptime if DEVICE:
         held.append(samples_on(sx.address, n, sx.dtype, there, signal_words))
-    var stays = there or THERE
+    var stays = there or on_device(dx.dtype)
     var stay = LentAnswers(stays)
     var dst = stay.alloc(out, 0, [count])
     # the divisor's recurrence: the state is the last d - 1 quotient terms
     var order = max(d - 1, 1)
     var table = step_table(order, 1, 1, max(count, 1))
     var given = table.room() + 2 * order * order
-    var plan = FormRun[THERE](given + d, 1)
+    var plan = FormRun[DEVICE](given + d, 1)
     plan.numbers(given, dx)
     if count > 0:
         if dv(plan.run.take(given, 1)[0]) == 0.0:
@@ -153,7 +153,7 @@ def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> F
         comptime if DEVICE:
             if not stays:
                 held.append(samples_room(count))  # (the quotient's room, made before an address of `held` is taken)
-            var run = Simulation[DEVICE, THERE](plan, table, u^, count, Int(held[0].unsafe_ptr()), FN_F64)
+            var run = Simulation[DEVICE](plan, table, u^, count, Int(held[0].unsafe_ptr()), FN_F64)
             if stays:
                 run.read_into(dst, 0, True)
             else:
@@ -163,11 +163,11 @@ def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> F
             u.reserve(count)
             for i in range(count):  # small-loop(a copy of the driven terms)
                 u.append(signal_words[i])
-            var run = Simulation[DEVICE, THERE](plan, table, u^, count)
+            var run = Simulation[DEVICE](plan, table, u^, count)
             run.read_into(dst)
             quot = samples_words[DType.float64](dst, count)
     var words = List[UInt64]()
-    comptime if not THERE:
+    comptime if not DEVICE:
         words = plan.run.take(given, d)
     var q2: List[Int64] = [Int64(d), Int64(count)]
     var t = SampleTables(signal_words^, quot^, words^, q2^)
@@ -175,8 +175,7 @@ def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> F
         t.lend_a(Int(held[0].unsafe_ptr()), n, FN_F64)
         if count > 0:
             t.lend_b(dst if stays else Int(held[1].unsafe_ptr()), count, FN_F64)
-        comptime if THERE:
-            t.lend_c_words(plan.run.address(given), d)
+        t.lend_c_words(plan.run.address(given), d)
         t.there = stays
     samples_run[MC_REMAINDER, DType.uint64, 1, DEVICE](t, n, 8 * d, stay.alloc(out, 1, [n]))
     _ = held^  # read by the runs above, which have waited
@@ -432,7 +431,7 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
 
 def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """List 0 shape, list 1 idx; words 0 idx's form (0 None, 1 the text 'mid', 2 a list, 3 one number, float 0), 1 the
-    dtype's code."""
+    dtype's code. Int 69 (the schema's "device_answers"): the caller keeps the array on the device."""
     var shape = mo_whole_list(a, q, 0, String("shape"))
     var form = mo_word(q, 0)
     var at = mo_whole_list(a, q, 1, String("idx"))
@@ -462,9 +461,11 @@ def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     if dtype != FN_F32 and dtype != FN_F64 and dtype != FN_I32 and dtype != FN_I64:
         raise Error("TypeError: mojolearn.signal.unit_impulse: dtype must be float64, float32, int64 or int32")
     var out = mo_one(String("out"), dtype)
-    var dst = out.alloc(0, shape)
+    var stay = LentAnswers(DEVICE and fn_word_int(q, 69) != 0)
+    var dst = stay.alloc(out, 0, shape)
     var one = dw(Float64(1)) if dtype == FN_F32 or dtype == FN_F64 else UInt64(1)
     var t = SampleTables(_none(), _none(), [one], [Int64(place)])
+    t.there = stay.there
     if dtype == FN_F32:
         samples_run[MC_IMPULSE, DType.uint32, 1, DEVICE](t, count, 1, dst)
     elif dtype == FN_F64:
@@ -473,6 +474,7 @@ def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
         samples_run[MC_IMPULSE, DType.int32, 1, DEVICE](t, count, 1, dst)
     else:
         samples_run[MC_IMPULSE, DType.int64, 1, DEVICE](t, count, 1, dst)
+    stay.give(out)
     return out^
 
 
@@ -489,7 +491,8 @@ def _default_taps(bits: Int) raises -> List[Int]:
 
 
 def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """Lists 0 state, 1 taps; words 0 nbits, 1 length given, 2 length."""
+    """Lists 0 state, 1 taps; words 0 nbits, 1 length given, 2 length. Int 69 (the schema's "device_answers"): the caller keeps
+    both answers on the device."""
     var bits = mo_word(q, 0)
     var taps: List[Int]
     if a[unsafe_offset=7] == 0:
@@ -548,39 +551,39 @@ def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var out = FnResult(names^, dtypes^)
     var words: List[Int64] = [Int64(bits), Int64(powers), 0]
     var t = SampleTables(table^, _none(), _none(), words^)
-    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, length, 4 * bits * powers, out.alloc(0, [length]))
+    var stay = LentAnswers(DEVICE and fn_word_int(q, 69) != 0)
+    t.there = stay.there
+    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, length, 4 * bits * powers, stay.alloc(out, 0, [length]))
     # the register after the last bit: its bits are the sequence's next ones
     t.q = [Int64(bits), Int64(powers), Int64(length)]
-    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, bits, 4 * bits * powers, out.alloc(1, [bits]))
+    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, bits, 4 * bits * powers, stay.alloc(out, 1, [bits]))
+    stay.give(out)
     return out^
 
 
 # ---------------------------------------------------------------- the dispatch
 
 
-def _of_system[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """The functions of a linear system (signal/lti_fn.mojo). THERE: one of its arrays lies on the device."""
+def _of_system[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """The functions of a linear system (signal/lti_fn.mojo)."""
     if operation == MO_LSIM:
-        return simulate_input[DEVICE, THERE](a, q)
+        return simulate_input[DEVICE](a, q)
     if operation == MO_IMPULSE or operation == MO_STEP:
-        return respond[DEVICE, THERE](a, q, operation == MO_IMPULSE)
+        return respond[DEVICE](a, q, operation == MO_IMPULSE)
     if operation == MO_DLSIM:
-        return simulate_steps[DEVICE, THERE](a, q)
+        return simulate_steps[DEVICE](a, q)
     if operation == MO_DIMPULSE or operation == MO_DSTEP:
-        return respond_steps[DEVICE, THERE](a, q, operation == MO_DIMPULSE)
+        return respond_steps[DEVICE](a, q, operation == MO_DIMPULSE)
     if operation == MO_FREQRESP or operation == MO_BODE:
-        return respond_frequencies[DEVICE, THERE](a, q, operation == MO_BODE)
-    return to_discrete[THERE](a, q, f)
+        return respond_frequencies[DEVICE](a, q, operation == MO_BODE)
+    return to_discrete[DEVICE](a, q, f)
 
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation <= MO_OACONVOLVE:
         return convolve_spectra[DEVICE](a, q, f, operation == MO_OACONVOLVE)
     if operation == MO_DECONVOLVE:
-        comptime if DEVICE:
-            if on_device(q[unsafe_offset=55]):
-                return _deconvolve[DEVICE, True](a, q)
-        return _deconvolve[DEVICE, False](a, q)
+        return _deconvolve[DEVICE](a, q)
     if operation == MO_SEPFIR2D:
         return _sepfir2d[DEVICE](a, q)
     if operation == MO_MINIMUM_PHASE:
@@ -617,10 +620,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == MO_MAX_LEN_SEQ:
         return _max_len_seq[DEVICE](a, q)
     if operation >= MO_LSIM and operation <= MO_CONT2DISCRETE:
-        comptime if DEVICE:
-            if on_device(q[unsafe_offset=54] | q[unsafe_offset=55] | q[unsafe_offset=56] | q[unsafe_offset=57]):
-                return _of_system[DEVICE, True](operation, a, q, f)
-        return _of_system[DEVICE, False](operation, a, q, f)
+        return _of_system[DEVICE](operation, a, q, f)
     if operation > MO_TABLE_WINDOWS:
         return _table_window_of[DEVICE](operation - MO_TABLE_WINDOWS, a, q, f)
     if operation >= MO_WINDOWS + WIN_BOXCAR and operation <= MO_WINDOWS + WIN_GENERAL_HAMMING:
