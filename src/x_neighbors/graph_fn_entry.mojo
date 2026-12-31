@@ -123,15 +123,15 @@ from x_neighbors.hull import (
 from x_neighbors.hull_dev import HullGiven, HullPart
 from x_neighbors.hull_tables import HullField
 from x_neighbors.pair_weights import (  # lanes w842, w1024
-    pair_bounds, pair_ranks, pair_totals_home, pair_weight_lent, pair_weight_sums,
+    pair_bounds, pair_ranks, pair_totals_home, pair_weight_lent, pair_weight_sums, pair_weight_there,
 )
 # lane w1024: scipy.spatial's tree functions over arrays lent on the device
 from cluster.seam_tree_asked import seam_tree_asked
 from cluster.tree_ask import TREE_ASK_LENGTHS, TREE_ASK_NEAREST, TREE_ASK_PAIRS, TREE_ASK_WITHIN, TreeAsk
-from core.device_lent import device_view, handed_words
+from core.device_lent import LENT_NAN, device_view, handed_words, lent_marks
 from x_neighbors.kdtree_lent import (
-    KD_BOX_ABOVE, KD_BOX_BELOW, kd_bins_lent, kd_box_fault, kd_box_place, kd_box_refuse, kd_boxed_lent, kd_first_above,
-    kd_nearest_lent, kd_pairs_lent,
+    KD_BOX_ABOVE, KD_BOX_BELOW, KdRadii, kd_bins_lent, kd_bins_refuse, kd_box_fault, kd_box_place, kd_box_refuse, kd_boxed_lent,
+    kd_first_above, kd_nearest_lent, kd_pairs_lent, kd_radii_lent,
 )
 from x_neighbors.hull_tables import PARAM_NEAR, PARAM_NEAR2, PARAM_RADIUS, PARAM_RADIUS2, PARAM_WORDS
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -280,6 +280,7 @@ comptime KD_INT_DATA = 24
 comptime KD_INT_ASKED = 25
 #: this tree's weights, then the other's
 comptime KD_INT_WEIGHTS = 26
+comptime KD_INT_RADIUS = 28
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
@@ -2463,7 +2464,8 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
 #    (float64; int 12 its rank, 13 .. its extents); ints 21 k, 22 return_length / cumulative, 23 leafsize; floats 0 p,
 #    1 eps, 2 distance_upper_bound / max_distance. query: int 12 k's form (1 an int, 2 a list: address GRAPH_FN_LENT0,
 #    int 13 its count). count_neighbors: addresses GRAPH_FN_LENT0 and GRAPH_FN_LENT1 the weights (float64) of this tree's
-#    points and of the other's. ints 24 .. 27 the dtype words of data, of x or other, and of the two weights.
+#    points and of the other's. ints 24 .. 28 the dtype words of data, of x or other, of the two weights and of r (float32
+#    where it was lent on the device).
 #    A GPU LIBRARY HAS ONE ROUTE (lane w1024; every call since audit w1024a): `_kdtree_lent`, the same questions of the same
 #    tree, whose answer is made on the device. An array lent there is read there, a host array goes up once, and the answer
 #    stays there when an array was lent, else comes home once, whole. `_kdtree_over`, the host's making of an answer's own
@@ -2590,20 +2592,13 @@ def _kd_radii(a: _IP, q: _IP, head: Int, flags: List[Float64], wanted: Int, who:
     2 an array, [1] the number, [2] the array's count, then `flags`, then the array). `wanted`: the count an array must
     have (-1: any, one axis)."""
     var rank = q[unsafe_offset=12]
-    var count = 1
-    for k in range(rank):  # small-loop(r's axes)
-        count *= q[unsafe_offset=13 + k]
+    var count = _kd_radii_count(q, wanted, who)
     var src = _F64P(unsafe_from_address=a[unsafe_offset=2])
     var options = List[Float64](length=head + (count if rank > 0 else 0), fill=0.0)
     if rank == 0:
         options[0] = 1.0
         options[1] = src[unsafe_offset=0]
     else:
-        if wanted >= 0 and count != wanted and count != 1:
-            raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number or one for each point "
-                + "of x, got shape " + _kd_shape(q, 12))
-        if wanted < 0 and rank != 1:
-            raise Error("ValueError: r must be either a single value or a one-dimensional array of values")
         options[0] = 2.0
         options[2] = Float64(count)
         if count > 0:
@@ -2613,15 +2608,46 @@ def _kd_radii(a: _IP, q: _IP, head: Int, flags: List[Float64], wanted: Int, who:
     return options^
 
 
-def _kd_number(a: _IP, q: _IP, who: String) raises -> Float64:
-    """r of a method that takes one radius (array 2: a number, or an array of one)."""
+def _kd_radius_cells(q: _IP) -> Int:
     var count = 1
     for k in range(q[unsafe_offset=12]):  # small-loop(r's axes)
         count *= q[unsafe_offset=13 + k]
-    if count != 1:
+    return count
+
+
+def _kd_radii_count(q: _IP, wanted: Int, who: String) raises -> Int:
+    """How many radii r holds, its shape admitted (`_kd_radii`)."""
+    var count = _kd_radius_cells(q)
+    if q[unsafe_offset=12] == 0:
+        return 1
+    if wanted >= 0 and count != wanted and count != 1:
+        raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number or one for each point "
+            + "of x, got shape " + _kd_shape(q, 12))
+    if wanted < 0 and q[unsafe_offset=12] != 1:
+        raise Error("ValueError: r must be either a single value or a one-dimensional array of values")
+    return count
+
+
+def _kd_number_check(q: _IP, who: String) raises:
+    if _kd_radius_cells(q) != 1:
         raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number, got shape "
             + _kd_shape(q, 12))
+
+
+def _kd_number(a: _IP, q: _IP, who: String) raises -> Float64:
+    """r of a method that takes one radius (array 2: a number, or an array of one)."""
+    _kd_number_check(q, who)
     return _F64P(unsafe_from_address=a[unsafe_offset=2])[unsafe_offset=0]
+
+
+def _kd_ask_lent_radii(mut ask: TreeAsk, mut slots: LentSlots, a: _IP, q: _IP, count: Int) raises:
+    """The `count` radii of a radius question where r was lent on the device: they stay there. Refused where one is a NaN, in
+    the tree's words (cluster/clext_trees.mojo `_radii_refuse`), by one word read back."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if (lent_marks(sequence_ctx(), a[unsafe_offset=2], count) & LENT_NAN) != 0:
+            raise Error("ValueError: Input r contains NaN.")
+    ask.radii_word = _lent_word(slots, a[unsafe_offset=2], count, q[unsafe_offset=KD_INT_RADIUS])
+    ask.radii_count = count
 
 
 def _kd_one_radius(r: Float64, distances: Float64) -> List[Float64]:
@@ -2685,8 +2711,7 @@ def _kd_count_options(a: _IP, q: _IP) raises -> List[Float64]:
     if q[unsafe_offset=22] == 0:
         for j in range(4, len(options)):  # small-loop(the caller's radii)
             if not (options[j] >= options[j - 1]):
-                raise Error("ValueError: mojolearn.spatial.cKDTree.count_neighbors: with cumulative=False the radii "
-                    + "are the ends of the bins and must not decrease")
+                kd_bins_refuse()
     return options^
 
 
@@ -2769,8 +2794,14 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var lent = (on_device(q[unsafe_offset=KD_INT_DATA])
                     or (a[unsafe_offset=1] != 0 and on_device(q[unsafe_offset=KD_INT_ASKED]))
+                    or on_device(q[unsafe_offset=KD_INT_RADIUS])
                     or (operation == GRAPH_FN_KD_COUNT and (_kd_weight_lent(a, q, 0) or _kd_weight_lent(a, q, 1))))
-        _kdtree_lent(operation, a, q, ff, box, not lent)
+        var widened = LentWide(Int(a), GRAPH_FN_ADDRESSES, Int(q), KD_INT_RADIUS + 1)
+        if operation == GRAPH_FN_KD_COUNT:  # (weights lent as float32 are read as float64)
+            widened.array(GRAPH_FN_LENT0, KD_INT_WEIGHTS, n)
+            widened.array(GRAPH_FN_LENT1, KD_INT_WEIGHTS + 1, q[unsafe_offset=4])
+        _kdtree_lent(operation, fn_ints(widened.aa), fn_ints(widened.pp), ff, box, not lent)
+        widened.keep()
     else:
         # where the tree's points and the asked ones (the other tree's) are read, and their words a row
         var data_at = a[unsafe_offset=0]
@@ -2830,8 +2861,12 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
     var leafsize = q[unsafe_offset=23]
     var p = _f(ff, 0)
     _kd_admit(leafsize, p)
+    var r_there = on_device(q[unsafe_offset=KD_INT_RADIUS])
     if n < 1 or (asked_rows < 1 and operation != GRAPH_FN_KD_PAIRS):
-        _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)
+        if r_there:
+            _kd_nothing(operation, a, q, ff, data_at, asked_at, wide)
+        else:
+            _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)
         return
     if operation == GRAPH_FN_KD_QUERY:
         var ranks = List[Int]()
@@ -2856,20 +2891,36 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
         return
     if operation == GRAPH_FN_KD_COUNT:
         _ = _kd_other(q, d, String("count_neighbors"))
-        var limits = _kd_count_limits(_kd_count_options(a, q))
-        var m = len(limits)
+        var cumulative = q[unsafe_offset=22] != 0
+        var limits = List[Float32]()
+        var there = KdRadii()  # (r lent on the device: its order, made there)
+        var m = 0
+        if r_there:
+            m = _kd_radii_count(q, -1, String("count_neighbors"))
+            if m > 0:
+                sequence_ctx().synchronize()
+                there = kd_radii_lent(stay, a[unsafe_offset=2], m, _kd_squared(p, boxed), not cumulative)
+        else:
+            limits = _kd_count_limits(_kd_count_options(a, q))
+            m = len(limits)
         var widest = Float32(-1.0)
-        for j in range(m):  # small-loop(the caller's radii)
+        for j in range(len(limits)):  # small-loop(the caller's radii)
             widest = max(widest, limits[j])
         var weighted = a[unsafe_offset=GRAPH_FN_LENT0] != 0 or a[unsafe_offset=GRAPH_FN_LENT1] != 0
-        if m == 0 or (weighted and widest < Float32(0.0)):
-            _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)  # (no pair is asked for)
+        if m == 0 or (weighted and not r_there and widest < Float32(0.0)):
+            if r_there:
+                _kd_nothing(operation, a, q, ff, data_at, asked_at, wide)
+            else:
+                _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)  # (no pair is asked for)
             return
-        var cumulative = q[unsafe_offset=22] != 0
         if weighted:
             # `_kd_weighted_count`'s question: this tree's points against the other, within the greatest radius
             var ask = TreeAsk(TREE_ASK_WITHIN, asked_at, asked_rows, wide, leafsize, p, boxed, data_at, n)
-            ask.radii.append(widest)
+            if r_there:
+                ask.radii_word = there.widest
+                ask.radii_count = 1
+            else:
+                ask.radii.append(widest)
             ask.want_distance = True
             ask.compared = True
             seam_tree_asked(ask)
@@ -2878,10 +2929,19 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
             var starts = handed_words[DType.int32](ctx, ask.starts, n + 1)
             var rows = handed_words[DType.int32](ctx, ask.ids, words)
             var near = handed_words[DType.float32](ctx, ask.distances, words)
-            pair_weight_lent(ctx, n, asked_rows, ask.pairs, starts, rows, near, a[unsafe_offset=GRAPH_FN_LENT0],
-                             _kd_weight_lent(a, q, 0), a[unsafe_offset=GRAPH_FN_LENT1], _kd_weight_lent(a, q, 1),
-                             pair_bounds(limits, _kd_squared(p, boxed)), cumulative,
-                             stay.answer(MEMBER_F64, m))  # (waits)
+            var dst = stay.answer(MEMBER_F64, m)
+            if r_there:
+                var bounds = handed_words[DType.float32](ctx, there.bounds, m)
+                var ranks = handed_words[DType.int32](ctx, there.ranks, m)
+                pair_weight_there(ctx, n, asked_rows, ask.pairs, starts, rows, near, a[unsafe_offset=GRAPH_FN_LENT0],
+                                  _kd_weight_lent(a, q, 0), a[unsafe_offset=GRAPH_FN_LENT1], _kd_weight_lent(a, q, 1),
+                                  bounds, ranks, m, cumulative, dst)  # (waits)
+                _ = bounds^  # views of the words `stay` keeps
+                _ = ranks^
+            else:
+                pair_weight_lent(ctx, n, asked_rows, ask.pairs, starts, rows, near, a[unsafe_offset=GRAPH_FN_LENT0],
+                                 _kd_weight_lent(a, q, 0), a[unsafe_offset=GRAPH_FN_LENT1], _kd_weight_lent(a, q, 1),
+                                 pair_bounds(limits, _kd_squared(p, boxed)), cumulative, dst)  # (waits)
             _ = starts^  # views of the tree's slots, which `ask` owns
             _ = rows^
             _ = near^
@@ -2889,6 +2949,9 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
         else:
             var ask = TreeAsk(TREE_ASK_PAIRS, data_at, n, wide, leafsize, p, boxed, asked_at, asked_rows)
             ask.radii = limits^
+            ask.radii_word = there.bounds
+            ask.radii_count = m
+            ask.ranks_word = there.ranks
             ask.counts = stay.place(MEMBER_I64, m) if cumulative else stay.place_ids(2 * m)
             seam_tree_asked(ask)
             if not cumulative:
@@ -2909,9 +2972,12 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
     var ask = TreeAsk(TREE_ASK_WITHIN, asked_at if other else data_at, asked_rows if other else n, wide, leafsize, p, boxed,
                       data_at if asks_own else asked_at, nq)
     if operation == GRAPH_FN_KD_BALL_POINT:
-        var none = List[Float64]()
-        var options = _kd_radii(a, q, 3, none, nq, String("query_ball_point"))
-        ask.radii = _kd_radius_words(options)
+        if r_there:
+            _kd_ask_lent_radii(ask, slots, a, q, _kd_radii_count(q, nq, String("query_ball_point")))
+        else:
+            var none = List[Float64]()
+            var options = _kd_radii(a, q, 3, none, nq, String("query_ball_point"))
+            ask.radii = _kd_radius_words(options)
         if q[unsafe_offset=22] != 0:
             ask.what = TREE_ASK_LENGTHS
             ask.counts = stay.place_ids(nq)
@@ -2931,8 +2997,12 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
         ask.radii.append(Float32(_f(ff, 2)))
         ask.want_distance = True
     else:
-        ask.radii.append(Float32(_kd_number(a, q, String("query_pairs") if operation == GRAPH_FN_KD_PAIRS
-                                            else String("query_ball_tree"))))
+        var who = String("query_pairs") if operation == GRAPH_FN_KD_PAIRS else String("query_ball_tree")
+        if r_there:
+            _kd_number_check(q, who)
+            _kd_ask_lent_radii(ask, slots, a, q, 1)
+        else:
+            ask.radii.append(Float32(_kd_number(a, q, who)))
     seam_tree_asked(ask)
     if operation == GRAPH_FN_KD_PAIRS:
         var found = kd_pairs_lent(stay, ask)
@@ -2952,6 +3022,22 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
         _put(a, stay.field_to(home, 1, String("results_indptr"), [nq + 1]))
     _ = ask^  # the tree's slots, read by the launches above, each waited for
     slots.keep()
+
+
+def _kd_nothing(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at: Int, wide: Int) raises:
+    """`_kdtree_over` of a call with nothing to search whose r was lent on the device: the radii, which decide the refusals
+    and the shape of the empty answer, come home."""
+    var single = lent_home(a[unsafe_offset=2], _kd_radius_cells(q))
+    var radii = List[Float64](capacity=len(single))
+    for j in range(len(single)):  # small-loop(a call that searches nothing)
+        radii.append(Float64(single[j]))
+    var own = List[Int](capacity=GRAPH_FN_ADDRESSES)
+    for k in range(GRAPH_FN_ADDRESSES):  # small-loop(the request's twelve address words)
+        own.append(a[unsafe_offset=k])
+    own[2] = Int(radii.unsafe_ptr())
+    _kdtree_over(operation, fn_ints(Int(own.unsafe_ptr())), q, ff, data_at, asked_at, wide)
+    _ = len(radii)  # both read through their addresses above
+    _ = len(own)
 
 
 def _kd_rows_lent(mut slots: LentSlots, mut stay: GraphLent, address: Int, n: Int, d: Int, box: List[Float64], tree: Bool,
