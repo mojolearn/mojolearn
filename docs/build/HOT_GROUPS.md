@@ -815,6 +815,11 @@ THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the tabl
 edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
 `core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
 
+THE CONTROLLED EQUATIONS (lane w1299, 2026-12-31), one unit appended: `cde`, the table `mojolearn.cde.functions.v1` and its rules (`cde/`).
+An edit under `cde/` rebuilds cde alone. It compiles `pkpd/ode_bodies.mojo`, `core/rk_tableau.mojo`, `optimize/stepper_call.mojo`,
+`stepper_field.mojo`, `asked_stepper.mojo`, `asked_step_cells.mojo` and `program_work.mojo`, `usermodel/`, `sequence/opt_torch_body.mojo` and
+`randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
+
 THE ORTHOGONAL DISTANCE REGRESSION (lane w1239, 2026-12-31), one unit appended: `odr`, the table `mojolearn.odr.functions.v1` and its rule
 (`odr/`). An edit under `odr/` rebuilds odr alone. It compiles the program form of a caller's function (`usermodel/`,
 `optimize/fn_shared.mojo`, `optimize/program_work.mojo`, `optimize/rule_arguments.mojo`), `optimize/quad_words.mojo`, `optimize/words.mojo` and

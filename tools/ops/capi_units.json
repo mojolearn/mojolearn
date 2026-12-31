@@ -571,6 +571,10 @@
   {"unit": "dmd", "root": "capi/split/unit_dmd.mojo", "member_rows": [],
    "function_rows": ["dmd/function_rows_dmd.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.dmd (lane w1293, 2026-12-31): the table mojolearn.dmd.functions.v1 and the rules of its functions (dmd/). A unit of its own so that an edit of a fit, of the variable projection or of a rule rebuilds this library and not linalgfn, whose kit, complex factorizations, triangular recurrences and request it compiles (gemm/linalg_fn_entry.mojo, decomposition/planar_kit.mojo, matfun_run.mojo, tri_wave_run.mojo, interpolative/decompose.mojo); it asks the linalg unit's tables through its route row's companions, no unit but them and the rule door, and answers none"}
+   "note": "mojolearn.dmd (lane w1293, 2026-12-31): the table mojolearn.dmd.functions.v1 and the rules of its functions (dmd/). A unit of its own so that an edit of a fit, of the variable projection or of a rule rebuilds this library and not linalgfn, whose kit, complex factorizations, triangular recurrences and request it compiles (gemm/linalg_fn_entry.mojo, decomposition/planar_kit.mojo, matfun_run.mojo, tri_wave_run.mojo, interpolative/decompose.mojo); it asks the linalg unit's tables through its route row's companions, no unit but them and the rule door, and answers none"},
+  {"unit": "cde", "root": "capi/split/unit_cde.mojo", "member_rows": [],
+   "function_rows": ["cde/function_rows_cde.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "mojolearn.cde (lane w1299, 2026-12-31): the table mojolearn.cde.functions.v1 and the rules of its functions (cde/): control paths, the controlled solve and its discrete adjoint, log-signatures, the ready model. A unit of its own so that an edit of one of them rebuilds this library alone; it compiles the explicit pairs' step (pkpd/ode_bodies.mojo, core/rk_tableau.mojo), the caller's function admitted, loaded and asked (optimize/stepper_call.mojo, stepper_field.mojo, asked_stepper.mojo, asked_step_cells.mojo, usermodel/), AdamW's element (sequence/opt_torch_body.mojo) and the seeded stream (randstreams/stream.mojo), whose edits rebuild it with their own units; it asks no unit but through the rule door and the programs' own functions, and answers none"}
  ]
 }

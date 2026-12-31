@@ -56,6 +56,7 @@ from core.split_unit_names import SPLIT_UNIT_TREES, SPLIT_UNIT_GBDT  # lane w124
 from core.split_unit_names import SPLIT_UNIT_SDE  # lane w1189
 from core.split_unit_names import SPLIT_UNIT_DAE  # lane w1202
 from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
+from core.split_unit_names import SPLIT_UNIT_CDE  # lane w1299
 from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
 from core.split_unit_names import SPLIT_UNIT_FEM  # lane w1234
 from core.split_unit_names import SPLIT_UNIT_ODR  # lane w1239
@@ -109,6 +110,7 @@ def _holds_rules(unit: Int) -> Bool:
       sde                       the stochastic solvers' (sde/rule_rows_sde.mojo)
       dae                       the differential-algebraic solver's (dae/rule_rows_dae.mojo)
       dde                       the delay equations' (dde/rule_rows_dde.mojo)
+      cde                       the controlled equations' (cde/rule_rows_cde.mojo)
       odr                       the orthogonal distance regression's (odr/rule_rows_odr.mojo)
       differentiate             the numerical derivatives' (differentiate/rule_rows_differentiate.mojo)
       elementwise               optimize.elementwise's roots and minima (optimize/rule_rows_elementwise.mojo)
@@ -179,7 +181,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_CVXLAYERS
             or unit == SPLIT_UNIT_BAYESOPT
             or unit == SPLIT_UNIT_NEIGHBORS
-            or unit == SPLIT_UNIT_DMD)
+            or unit == SPLIT_UNIT_DMD
+            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_CDE)
 
 
 def _names_a_class(name: String) -> Bool:

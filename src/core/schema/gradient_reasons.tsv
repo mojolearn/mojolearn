@@ -493,3 +493,6 @@ dmd.mrdmd_fit	owed	dmd_fit's in each window, with what the levels before took aw
 dmd.optdmd_fit	owed	that of the eigenvalues of P' Y X^+ P, with the turn of the leading left singular vectors P of Y V V'
 dmd.rdmd_fit	owed	dmd_fit's: the sketch's basis spans the snapshots' range, and turns with it
 dmd.spdmd_fit	owed	dmd_fit's in modes and eigenvalues; the amplitudes kept move as least squares on them do, the zeros held
+# ---- functions: a controlled equation's model
+cde.neural_cde_init	draw	weights drawn by a seed
+cde.neural_cde_fit	owed	the last weights move with the paths, the targets and the first weights through every step of AdamW: each step's derivative holds the loss's second derivative in the weights

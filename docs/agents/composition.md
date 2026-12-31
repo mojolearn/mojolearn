@@ -58,6 +58,7 @@ The library does not call back into your language. Where a reference library tak
 | `integrate.solve_ivp` | the time, the state, then the numbers of `args` | the state's derivative |
 | `sde.sdeint` | the time, the state, then the numbers of `args` | the drift, and in a second program the diffusion |
 | `dde.solve_dde` | the time, the state, each delayed state, then `args` | the state's derivative |
+| `cde.cdeint` | the time, the state, then the numbers of `args` | a matrix, a row for each component of the state and a column for each channel of the path |
 | `dae.solve_dae` with `mass` | the time, the state, then the numbers of `args` | the mass matrix times the state's derivative |
 | `odr.odr`, `odr.Model` | the parameters, x, then the numbers of `extra_args` | the model at every observation |
 | `sparse.linalg.LinearOperator` | a vector, then the numbers of `args` | the matrix times the vector |
