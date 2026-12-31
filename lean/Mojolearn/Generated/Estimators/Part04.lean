@@ -1430,7 +1430,7 @@ end TunedThresholdClassifierCV
 
 /-- A fitted estimator whose fit does nothing, so a meta-estimator or a search leaves it as it is.
 
-Make it with `FrozenEstimator.new`. Methods: `fit`, `predict`, `predictProba`, `predictLogProba`, `decisionFunction`, `transform`, `inverseTransform`, `scoreSamples`, `score`. Fitted attributes: `classes_`, `nFeaturesIn_`, `estimator_`. -/
+Make it with `FrozenEstimator.new`. Methods: `fit`, `predict`, `predictProba`, `predictLogProba`, `decisionFunction`, `transform`, `inverseTransform`, `scoreSamples`, `score`. Fitted attributes: `classes_`, `nFeaturesIn_`, `_estimator`. -/
 mojolearn_model FrozenEstimator
 
 namespace FrozenEstimator
@@ -1492,8 +1492,8 @@ def classes_ (m : FrozenEstimator) : IO Value := Runtime.attr m.model "classes_"
 /-- Number of features the estimator was fitted on. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : FrozenEstimator) : IO Value := Runtime.attr m.model "n_features_in_"
 
-/-- The fitted estimator it holds. (Python's `estimator_`, shape scalar.) -/
-def estimator_ (m : FrozenEstimator) : IO Value := Runtime.attr m.model "estimator_"
+/-- The fitted estimator it holds. (Python's `_estimator`, shape scalar.) -/
+def _estimator (m : FrozenEstimator) : IO Value := Runtime.attr m.model "_estimator"
 
 mojolearn_common FrozenEstimator "FrozenEstimator"
 

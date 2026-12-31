@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 881150867863708691;
+pub const SCHEMA_HASH: i64 = 110584277549709923;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -11355,7 +11355,7 @@ impl FrozenEstimator {
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_FROZENESTIMATOR__SCORE.get()?, x.into(), y, Some(options));
         #[doc = " The estimator's class labels (a classifier) (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of features the estimator was fitted on (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
-        #[doc = " The fitted estimator it holds: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
+        #[doc = " The fitted estimator it holds: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro _estimator() -> AttributeResult = attr_result(c"_estimator");
     }
 
     crate::runtime::estimator_members!("FrozenEstimator", ["cpu", "gpu"], ["identical", "fast"]);

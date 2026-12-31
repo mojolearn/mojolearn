@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 881150867863708691
+const schemaHash int64 = 110584277549709923
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -23338,9 +23338,9 @@ func (e *FrozenEstimator) Fit(x, y Array, opts ...CallOption) error {
 	return errOf(modelOf(e).fit(frozenEstimatorFitMethod, x, y, opts))
 }
 
-// Estimator returns the fitted attribute estimator_: The fitted estimator it holds. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+// Estimator returns the fitted attribute _estimator: The fitted estimator it holds. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *FrozenEstimator) Estimator() (Outputs, error) {
-	return modelOf(e).AttributeResult("estimator_")
+	return modelOf(e).AttributeResult("_estimator")
 }
 
 var frozenEstimatorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -23352,7 +23352,7 @@ var frozenEstimatorInverseTransformMethod = &methodInfo{name: "inverse_transform
 var frozenEstimatorScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var frozenEstimatorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var frozenEstimatorInfo = &estimatorInfo{name: "FrozenEstimator", params: paramsOf[FrozenEstimatorParams], wrap: wrapAs[FrozenEstimator], fit: frozenEstimatorFitMethod, methods: []*methodInfo{frozenEstimatorFitMethod, frozenEstimatorPredictMethod, frozenEstimatorPredictProbaMethod, frozenEstimatorPredictLogProbaMethod, frozenEstimatorDecisionFunctionMethod, frozenEstimatorTransformMethod, frozenEstimatorInverseTransformMethod, frozenEstimatorScoreSamplesMethod, frozenEstimatorScoreMethod}, attributes: []string{"classes_", "n_features_in_", "estimator_"}}
+var frozenEstimatorInfo = &estimatorInfo{name: "FrozenEstimator", params: paramsOf[FrozenEstimatorParams], wrap: wrapAs[FrozenEstimator], fit: frozenEstimatorFitMethod, methods: []*methodInfo{frozenEstimatorFitMethod, frozenEstimatorPredictMethod, frozenEstimatorPredictProbaMethod, frozenEstimatorPredictLogProbaMethod, frozenEstimatorDecisionFunctionMethod, frozenEstimatorTransformMethod, frozenEstimatorInverseTransformMethod, frozenEstimatorScoreSamplesMethod, frozenEstimatorScoreMethod}, attributes: []string{"classes_", "n_features_in_", "_estimator"}}
 
 // GEE is Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
 //
@@ -49074,10 +49074,10 @@ type ProgramFitArgs struct {
 	ValidationProgram   Opt[Estimator] `ml:"validation_program"`      // A Program of this session that computes the validation loss on the validation arrays; None uses this program and loss. Default: None.
 	CheckValEveryNEpoch Opt[int]       `ml:"check_val_every_n_epoch"` // How often, in epochs, the validation loss is computed, at least 1. Default: 1.
 	Targets             Opt[bool]      `ml:"targets"`                 // Whether a targets array follows the inputs in arrays (in Python, the targets array itself, or None): one row per input row. Give targets for every loss but 'output'; with source the source supplies them. Default: False.
-	CheckpointEvery     Opt[int]       `ml:"checkpoint_every"`        // Write checkpoint_path (save_training's file) every this many batches, at a batch boundary: with source the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch. Default: None.
+	CheckpointEvery     Opt[int]       `ml:"checkpoint_every"`        // Save training progress to a file, for recovery: checkpoint_path (save_training's file) is written every this many batches, at a batch boundary: with source the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch. The memory a step holds is recompute_every's. Default: None.
 	CheckpointPath      Opt[string]    `ml:"checkpoint_path"`         // The training checkpoint each period replaces. Default: None.
 	GradScaler          Opt[Estimator] `ml:"grad_scaler"`             // A GradScaler: the loss scaled before each minibatch's backward, the gradients unscaled, a step with inf or NaN skipped, the scale updated (torch.amp.GradScaler's loop); the optimizer's gradient clip reads the unscaled gradients. A checkpoint of checkpoint_every keeps the scaler's state too: the fit after Session.load_training gives it to the GradScaler passed here. Default: None.
-	RecomputeEvery      Opt[int]       `ml:"recompute_every"`         // Activation checkpointing of the training step: in each run of the step's operations keep every recompute_every-th activation and compute the ones between again in the backward, which holds less storage and runs those operations once more. 0 chooses the stride from the run's length (the least k with k * k at least the length, for runs of nine operations or more); a stride of the run's length or more, and 1, keep every activation. The trained parameters are the same numbers for every value. None keeps every activation. Default: None.
+	RecomputeEvery      Opt[int]       `ml:"recompute_every"`         // Trade more computation for less activation memory: in each run of the step's operations keep about every recompute_every-th activation and compute the ones between again in the backward (activation checkpointing), which runs those operations once more. 0 chooses by itself: a run of nine or more consecutive operations keeps about every k-th activation, k the square root of the run's length rounded up (every 4th of 16), and a shorter run keeps them all. A stride of the run's length or more, and 1, keep every activation, and so does a step with a random operation such as dropout, whatever the value. The trained parameters are the same numbers for every value. None keeps every activation. Nothing is written to a file: checkpoint_every does that. Default: None.
 }
 type ProgramFitIfArgs struct {
 	Parameters    Opt[Value]   `ml:"parameters"`       // The parameters to train: one tensor handle or a list of them; None trains every parameter of the program (with fit_if, also of otherwise) except state tensors. Default: None.
@@ -49482,23 +49482,26 @@ var programFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, que
 //   - targets: Whether a targets array follows the inputs in arrays (in Python, the targets array
 //     itself, or None): one row per input row. Give targets for every loss but 'output'; with
 //     source the source supplies them (default False).
-//   - checkpoint_every: Write checkpoint_path (save_training's file) every this many batches, at a
-//     batch boundary: with source the source's position, on arrays the position inside the epoch;
-//     Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed)
-//     continue at the next batch (default None).
+//   - checkpoint_every: Save training progress to a file, for recovery: checkpoint_path
+//     (save_training's file) is written every this many batches, at a batch boundary: with source
+//     the source's position, on arrays the position inside the epoch; Session.load_training and fit
+//     (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch.
+//     The memory a step holds is recompute_every's (default None).
 //   - checkpoint_path: The training checkpoint each period replaces (default None).
 //   - grad_scaler: A GradScaler: the loss scaled before each minibatch's backward, the gradients
 //     unscaled, a step with inf or NaN skipped, the scale updated (torch.amp.GradScaler's loop);
 //     the optimizer's gradient clip reads the unscaled gradients. A checkpoint of checkpoint_every
 //     keeps the scaler's state too: the fit after Session.load_training gives it to the GradScaler
 //     passed here (default None).
-//   - recompute_every: Activation checkpointing of the training step: in each run of the step's
-//     operations keep every recompute_every-th activation and compute the ones between again in the
-//     backward, which holds less storage and runs those operations once more. 0 chooses the stride
-//     from the run's length (the least k with k * k at least the length, for runs of nine
-//     operations or more); a stride of the run's length or more, and 1, keep every activation. The
-//     trained parameters are the same numbers for every value. None keeps every activation (default
-//     None).
+//   - recompute_every: Trade more computation for less activation memory: in each run of the step's
+//     operations keep about every recompute_every-th activation and compute the ones between again
+//     in the backward (activation checkpointing), which runs those operations once more. 0 chooses
+//     by itself: a run of nine or more consecutive operations keeps about every k-th activation, k
+//     the square root of the run's length rounded up (every 4th of 16), and a shorter run keeps
+//     them all. A stride of the run's length or more, and 1, keep every activation, and so does a
+//     step with a random operation such as dropout, whatever the value. The trained parameters are
+//     the same numbers for every value. None keeps every activation. Nothing is written to a file:
+//     checkpoint_every does that (default None).
 //
 // Outputs:
 //   - self: The program itself, its parameters trained in place.
@@ -49864,10 +49867,10 @@ type ImportedProgramFitArgs struct {
 	ValidationProgram   Opt[Estimator] `ml:"validation_program"`      // A Program of this session that computes the validation loss on the validation arrays; None uses this program and loss. Default: None.
 	CheckValEveryNEpoch Opt[int]       `ml:"check_val_every_n_epoch"` // How often, in epochs, the validation loss is computed, at least 1. Default: 1.
 	Targets             Opt[bool]      `ml:"targets"`                 // Whether a targets array follows the inputs in arrays (in Python, the targets array itself, or None): one row per input row. Give targets for every loss but 'output'; with source the source supplies them. Default: False.
-	CheckpointEvery     Opt[int]       `ml:"checkpoint_every"`        // Write checkpoint_path (save_training's file) every this many batches, at a batch boundary: with source the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch. Default: None.
+	CheckpointEvery     Opt[int]       `ml:"checkpoint_every"`        // Save training progress to a file, for recovery: checkpoint_path (save_training's file) is written every this many batches, at a batch boundary: with source the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch. The memory a step holds is recompute_every's. Default: None.
 	CheckpointPath      Opt[string]    `ml:"checkpoint_path"`         // The training checkpoint each period replaces. Default: None.
 	GradScaler          Opt[Estimator] `ml:"grad_scaler"`             // A GradScaler: the loss scaled before each minibatch's backward, the gradients unscaled, a step with inf or NaN skipped, the scale updated (torch.amp.GradScaler's loop); the optimizer's gradient clip reads the unscaled gradients. A checkpoint of checkpoint_every keeps the scaler's state too: the fit after Session.load_training gives it to the GradScaler passed here. Default: None.
-	RecomputeEvery      Opt[int]       `ml:"recompute_every"`         // Activation checkpointing of the training step: in each run of the step's operations keep every recompute_every-th activation and compute the ones between again in the backward, which holds less storage and runs those operations once more. 0 chooses the stride from the run's length (the least k with k * k at least the length, for runs of nine operations or more); a stride of the run's length or more, and 1, keep every activation. The trained parameters are the same numbers for every value. None keeps every activation. Default: None.
+	RecomputeEvery      Opt[int]       `ml:"recompute_every"`         // Trade more computation for less activation memory: in each run of the step's operations keep about every recompute_every-th activation and compute the ones between again in the backward (activation checkpointing), which runs those operations once more. 0 chooses by itself: a run of nine or more consecutive operations keeps about every k-th activation, k the square root of the run's length rounded up (every 4th of 16), and a shorter run keeps them all. A stride of the run's length or more, and 1, keep every activation, and so does a step with a random operation such as dropout, whatever the value. The trained parameters are the same numbers for every value. None keeps every activation. Nothing is written to a file: checkpoint_every does that. Default: None.
 }
 type ImportedProgramFitIfArgs struct {
 	Parameters    Opt[Value]   `ml:"parameters"`       // The parameters to train: one tensor handle or a list of them; None trains every parameter of the program (with fit_if, also of otherwise) except state tensors. Default: None.
@@ -50325,23 +50328,26 @@ var importedProgramFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput
 //   - targets: Whether a targets array follows the inputs in arrays (in Python, the targets array
 //     itself, or None): one row per input row. Give targets for every loss but 'output'; with
 //     source the source supplies them (default False).
-//   - checkpoint_every: Write checkpoint_path (save_training's file) every this many batches, at a
-//     batch boundary: with source the source's position, on arrays the position inside the epoch;
-//     Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed)
-//     continue at the next batch (default None).
+//   - checkpoint_every: Save training progress to a file, for recovery: checkpoint_path
+//     (save_training's file) is written every this many batches, at a batch boundary: with source
+//     the source's position, on arrays the position inside the epoch; Session.load_training and fit
+//     (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch.
+//     The memory a step holds is recompute_every's (default None).
 //   - checkpoint_path: The training checkpoint each period replaces (default None).
 //   - grad_scaler: A GradScaler: the loss scaled before each minibatch's backward, the gradients
 //     unscaled, a step with inf or NaN skipped, the scale updated (torch.amp.GradScaler's loop);
 //     the optimizer's gradient clip reads the unscaled gradients. A checkpoint of checkpoint_every
 //     keeps the scaler's state too: the fit after Session.load_training gives it to the GradScaler
 //     passed here (default None).
-//   - recompute_every: Activation checkpointing of the training step: in each run of the step's
-//     operations keep every recompute_every-th activation and compute the ones between again in the
-//     backward, which holds less storage and runs those operations once more. 0 chooses the stride
-//     from the run's length (the least k with k * k at least the length, for runs of nine
-//     operations or more); a stride of the run's length or more, and 1, keep every activation. The
-//     trained parameters are the same numbers for every value. None keeps every activation (default
-//     None).
+//   - recompute_every: Trade more computation for less activation memory: in each run of the step's
+//     operations keep about every recompute_every-th activation and compute the ones between again
+//     in the backward (activation checkpointing), which runs those operations once more. 0 chooses
+//     by itself: a run of nine or more consecutive operations keeps about every k-th activation, k
+//     the square root of the run's length rounded up (every 4th of 16), and a shorter run keeps
+//     them all. A stride of the run's length or more, and 1, keep every activation, and so does a
+//     step with a random operation such as dropout, whatever the value. The trained parameters are
+//     the same numbers for every value. None keeps every activation. Nothing is written to a file:
+//     checkpoint_every does that (default None).
 //
 // Outputs:
 //   - self: The program itself, its parameters trained in place.

@@ -313,7 +313,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 881150867863708691
+comptime MOJO_API_SCHEMA_HASH = 110584277549709923
 
 
 trait MojolearnModel:
@@ -24142,9 +24142,9 @@ struct FrozenEstimator(MojolearnModelFile, Movable):
         """Number of features the estimator was fitted on (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def estimator_(self) raises -> AttributeAnswer:
+    def _estimator(self) raises -> AttributeAnswer:
         """The fitted estimator it holds: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
-        return self.member.attribute_answer(String("estimator_"))
+        return self.member.attribute_answer(String("_estimator"))
 
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""

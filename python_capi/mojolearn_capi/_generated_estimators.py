@@ -368,7 +368,6 @@ _DOC_LINES = (
     "2jp3a5yd        distance of the rows to their nearest code at the start of every training epoch in `history_` (kohonen's",
     '2jtgs5yz    fittedvalues : array of shape [t,k]',
     '2jtvffry    knots : array or None, default=None',
-    "2ju4uttc            Write checkpoint_path (save_training's file) every this many batches, at a batch boundary: with source",
     '2jx4usao        function, before any gradient changes, unless the function was given detached tensors.',
     '2jxskesx        the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit.',
     '2jxt4rxn        classes and n_classes for more. A fit that stopped early has fewer iterations (n_iter_). Raises',
@@ -390,7 +389,6 @@ _DOC_LINES = (
     "2kso6pnv            The norm's epsilon.",
     '2kux5y7n        array of shape [n,r]',
     '2kwca3iw        Learning rate of the optimizer.',
-    "2kz3ghtd            the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the",
     '2l2ecwn2Apply transformers to columns of an array and concatenate their outputs.',
     '2l44zzju        and another call goes on from its distances. Raises NotFittedError before fit and ValueError for data of',
     '2l6kllwb    is_open : scalar',
@@ -1284,7 +1282,6 @@ _DOC_LINES = (
     '3zgghrqt        x0, x1, ... when None). Returns an array of str.',
     '3zguak6p        indices : int',
     '3zjki4sb        or a value is not finite, and an error when the parameters were already given. Returns the trainer.',
-    '3zkao4l5            more, and 1, keep every activation. The trained parameters are the same numbers for every value. None',
     '3zkx5n23        location or None.',
     "3zlqwwxr        torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what",
     '3zns5rgx    n_features_out_ : scalar',
@@ -2175,6 +2172,7 @@ _DOC_LINES = (
     '5ihhnst2        radius : float or None, default=None',
     '5ihnmm5m        heads, a cache of `max_positions` per sequence for `batch_size` sequences and the given rotary,',
     "5ihqtfkg        this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`)",
+    '5iigjwly    _estimator : scalar',
     '5iiguajc        tie : int or float or bool or str or None or tuple or list, default=None',
     '5iisnywz        (U+001F); None gives every parameter one.',
     '5ikhsrn3            Approximate distances to the neighbors, ascending; a query whose probed lists hold fewer than k rows is',
@@ -3468,7 +3466,6 @@ _DOC_LINES = (
     '7jl3smdq        The rising epochs at which the next schedule starts; one fewer than the schedules.',
     '7jqskvp5        where the sample has the class of that column of classes_, else 0. A label not in classes_ is ignored.',
     '7jxnq5dv    mst : int, default=1',
-    "7jxwbg6r            Activation checkpointing of the training step: in each run of the step's operations keep every",
     '7jyeud5t        losses are train_score_).',
     '7jygvemy        shape). df is a scalar or an array of any number of dimensions, broadcast against size as NumPy does. A draw',
     '7k2am62e    eta0 : float, default=0.01',
@@ -3747,7 +3744,6 @@ _DOC_LINES = (
     '7xbnaxovAppend an adaptive 1-D average pool to a fixed output length `output_size`, the windows chosen from the',
     "7xhls67b        The state each series' recurrence starts from, one row per series: the level, the trend, then the seasons of",
     '7xk36hm6        Python): the step, its hashes, losses, learning rate, timings and checkpoint; the kept list is emptied.',
-    '7xk4spne            same arrays with the same batch_size, shuffle and seed) continue at the next batch.',
     '7xkgelriWhether input and other have the same shape and every element equal (a NaN equals nothing), as',
     '7xorszyx            The axis each index tensor indexes, one per tensor, in ascending order; None indexes the leading axes.',
     '7xqxcuge        Any classifier with predict_proba, a pipeline or a search included, or a LogisticRegressionPropensityModel;',
@@ -3784,6 +3780,7 @@ _DOC_LINES = (
     '7yzu3x7k        Out-of-fold propensity of the treatment at each row (clipped): a vector, or of more than two treatments one',
     '7yzxcvrp            Only SGD, Adam and AdamW take one.',
     '7z2skcuk        Add lin_r(x_i).',
+    "7z3oazoz            Save training progress to a file, for recovery: checkpoint_path (save_training's file) is written every",
     '7zdbcfp5            The sorted segment ends, the last being n_samples.',
     '7zfd7voi    n_components : int or None, default=None',
     '7zggyz3m        The number of boosting stages.',
@@ -5810,7 +5807,6 @@ _DOC_LINES = (
     "d34heyh2        following the observations. Available after a fit with covariance=True and covariance_matrix 'sandwich' or",
     'd34snzem        The axis split in two, counted with the batch axis.',
     "d35j5jeb        y_pred_intervals): the median model's predictions and a float64 array of shape (n_samples, 2, 1). When the",
-    "d36jnzrd            storage and runs those operations once more. 0 chooses the stride from the run's length (the least k",
     'd36vhsja    low_pass_deg : int, default=1',
     'd3aoi562        Must be None (a per-class rescaling is not served).',
     "d3beafxh        `padding`, `output_padding`, `groups`, `dilation` and an optional bias, as PyTorch's ConvTranspose2d.",
@@ -5864,7 +5860,6 @@ _DOC_LINES = (
     'd5ede4lb    item_factors_ : array of shape [d,f]',
     "d5ftf7p3        every stratum, at covariates of 0), then each stratum's own parameters: the spline's slope in log time and",
     'd5geubzl        logical_stages : I64',
-    'd5gopoyv            recompute_every-th activation and compute the ones between again in the backward, which holds less',
     "d5hqit32        Sampling interval; None uses scikit-learn's default for `sample_steps`.",
     'd5mx7rrv        inner_iter : int or None, default=None',
     'd5pjzqj4            the steps before) and their covariances (forecasts_error_cov).',
@@ -8960,6 +8955,7 @@ _DOC_LINES = (
     'i4736chf        elbo : F32',
     "i47z6xl4        float32 copy and never writes the caller's array, so True and False fit the same model.",
     "i4a32yyq            'martingale', 'deviance', 'score', 'schoenfeld', 'scaled_schoenfeld' or 'delta_beta'.",
+    'i4dcw6o3            The trained parameters are the same numbers for every value. None keeps every activation. Nothing is',
     'i4ds4bcm        dt_proj.weight : F32',
     "i4eh5epw        layers are added if the model's input is known, else when the model is first fitted or used.",
     'i4ev3scv            The counts, int64 in the output shape.',
@@ -9415,6 +9411,7 @@ _DOC_LINES = (
     'is7c6r4p        Epochs the last fit ran.',
     'iscykak2        a transformer the target is used as it is. Returns the estimator. func and inverse_func, Python callables,',
     "isdc4f3q        second derivatives of the objective the fit minimises, each group's random effects at their mode, symmetric.",
+    "isdkrp47            this many batches, at a batch boundary: with source the source's position, on arrays the position inside",
     'isezluxv        The number of steps less the number of diffuse states (the burn-in), missing observations counted, per',
     "isfnhjxc            The field's value as JSON text (Python's config[key]); KeyError with the key's repr for a missing field.",
     'isghksc2        tuple (x, coef, intercept, sigma, mu, tau, theta, eta, theta_0, theta_1, theta_2, theta_3)',
@@ -9491,6 +9488,7 @@ _DOC_LINES = (
     "iuzhxdmh    whiten_solver : str, default='eigh'",
     'iv24brqi        int32 : bool, default=False',
     'iv2egibf        important columns (by coef_ or feature_importances_, or importance_getter) are dropped, and this repeats',
+    'iv7wvjqj            the epoch; Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed)',
     'ivasvqqp            Whether the condition stopped the loop before max_iterations (1) or the limit did (0).',
     'ivcp75ki        Number of latitudes.',
     'ivcuffo4Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step',
@@ -11313,6 +11311,7 @@ _DOC_LINES = (
     'ls7ixgbv            With do_sample=False, or temperature 1, top_k 0 and top_p 1, they are the logits; otherwise the logits',
     "lsb6lerv        The inverse of the fixed effects' information with the random effects integrated out at their modes.",
     'lscenbwn        concentration : int',
+    "lsdh37zc            consecutive operations keeps about every k-th activation, k the square root of the run's length rounded",
     "lsfodgph        chosen one fitted with trend on all of them. The model answers VARResults' attributes (params, coefs,",
     'lshbka2g        intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn.',
     "lsiiurbk            The draws, float32 in size's shape.",
@@ -11934,6 +11933,7 @@ _DOC_LINES = (
     'msi5neih        returned as float64. `X` and a numeric `y` are read as the float32 numbers they are given as, exactly, and',
     'msimmprm            The first axis to merge (negative counts from the end); 0, the first axis, by default.',
     'mslytjev            element type code it is read in without a conversion (0 float32, 2 int32 for an input of ids), the bytes',
+    "msn6h6my            continue at the next batch. The memory a step holds is recompute_every's.",
     'msnl5xcx        nonzero cell is an edge) or sparse (every stored entry is an edge; the values are not read), and `y` gives',
     'mst2wd4z    positive : bool, default=False',
     "msu4yggtThe source's position as a dict, so that a later fit, after `load_state_dict`, continues from the same",
@@ -12733,6 +12733,7 @@ _DOC_LINES = (
     'o2uy4upw        Shuffle the rows before batching.',
     'o2v443onSelect the features with the ``k`` highest scores.',
     "o2xfn2ka            mode='max'.",
+    'o32y2rsz            recompute_every-th activation and compute the ones between again in the backward (activation',
     'o33mlttf    file : scalar',
     'o36mgla5-x elementwise. Returns a new tensor.',
     'o37wywgt            The draws, float32 of shape size + (k,).',
@@ -13414,6 +13415,7 @@ _DOC_LINES = (
     'p4q5cdn3        Fit an intercept for the location, and for an ancillary parameter that has covariates. False leaves them',
     'p4q6x7tm        The l1 penalty strength, >= 0.',
     'p4qw5e2a    data_max_ : array of shape [d]',
+    "p4srkq4f            up (every 4th of 16), and a shorter run keeps them all. A stride of the run's length or more, and 1,",
     'p4tfqnybThe names of the columns `transform` returns, as an array of str, as scikit-learn names them for this',
     'p4u5toyw        batch statistics are used and the running ones updated with `momentum`; otherwise `running_mean` and',
     'p4urfcaaThe inverse of rfftn over the axes `dim` with output sizes `s`, as torch.fft.irfftn. Returns a new tensor.',
@@ -15306,7 +15308,6 @@ _DOC_LINES = (
     's4ctscrk            The arrays by name (checkpoint).',
     's4cxilve        Query batch size the last `kneighbors` call ran with.',
     's4dcgihf            number of devices; the results depend on it, not on the devices, so keep it fixed when comparing',
-    "s4edcvgu            with k * k at least the length, for runs of nine operations or more); a stride of the run's length or",
     's4ediass        t : array-like',
     's4eizg7u    downsample : bool or None, default=None',
     's4gjtvkkFit as fit does and return transform of the training rows from the same call.',
@@ -15901,6 +15902,7 @@ _DOC_LINES = (
     't3g5i4lo        diagonal : int, default=0',
     't3gpkhyg            Clip every gradient value to this bound before each step (torch.nn.utils.clip_grad_value_); None does',
     't3gxqlckThe inverse of rfft along `dim`: a real signal of `n` points from its non-negative frequencies, as',
+    't3hez6xx            written to a file: checkpoint_every does that.',
     't3ishs4g        Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2.',
     't3jpo4pn    fit_X_ : array of shape [n,d]',
     "t3ntru3k            'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a",
@@ -16913,6 +16915,7 @@ _DOC_LINES = (
     'ulwpausn    border_build_max_samples : int, default=200000',
     'ulwxki4g        The levels of each categorical covariate seen at fit, flat.',
     'ulwzrpvv            How many iterations run on the device between reads of the condition, at least 1; the loop still stops',
+    "ulxjbfkg            Trade more computation for less activation memory: in each run of the step's operations keep about every",
     'um2wcfla            The saved seed (its 64 bits).',
     "um5rm4b3        The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed",
     "um6retowThe weighted mean of the estimators' predictions for each row of X (weights, or equal weights when None).",
@@ -17060,7 +17063,6 @@ _DOC_LINES = (
     'utf5lgtp        suppress_tokens : None, default=None',
     'uti7xjab    memory : int or float or bool or str or None or tuple or list, default=None',
     'utjc7od4The learning rate of one absolute training step: table(step) is rates[step - start_step], as kept in',
-    'utjr2ur7            keeps every activation.',
     'utkmdkx3    n_targets_ : scalar',
     'utnii2sgx repeated `sizes` times along each axis, as torch.Tensor.repeat. Returns a new tensor.',
     'utoeeh7g        With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping',
@@ -17839,6 +17841,7 @@ _DOC_LINES = (
     'vzvazfzk        `init` is given) and two columns: the raw stress the iteration reached (half the summed squared differences,',
     'vzvjs6j3        n_targets) after a fit on several targets, in the units of y (the normalize_y shift and scale are applied',
     'vzvtne7y    min_frequency : int or float or None, default=None',
+    'vzyl2xuu            keep every activation, and so does a step with a random operation such as dropout, whatever the value.',
     'vzymx4k6        column.',
     'vzzxxmn3Run the program across its devices on the inputs `arrays` and return the output as a host array.',
     'w22kcs4x        As on `GraphicalLasso`. One of: "cd", "lars".',
@@ -18270,6 +18273,7 @@ _DOC_LINES = (
     'wqznq3sz        Positions the cache holds.',
     "wr26ssxe        drops the graph and each uploaded tensor starts the next graph with no gradient (torch's tensors keep .grad",
     'wr3cvd7zIndependence working correlation: the observations of a group are treated as uncorrelated (a specification: pass',
+    'wr6p3kia            checkpointing), which runs those operations once more. 0 chooses by itself: a run of nine or more',
     "wral3qwy        from -127 to 127 and 'int15' integers from -16383 to 16383. Except for 'bfloat16', which has float32's",
     "wrbneemu        The source projection's bias. Its core name is `lin.bias_`.",
     'wre54ytl        `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a',
@@ -30341,12 +30345,12 @@ _M_FrozenEstimator_score = _Method('FrozenEstimator', 'score', 0)
 
 
 class FrozenEstimator(_Estimator):
-    __doc__ = _doc('5jteo5cf 4oymiquy 7xsph6zn 6r2dzv7n fmqilta3 twsxm2o7 rz5gwlpy jxhom2ux olclnuyz imwu57dg lgfk4vta ys2qiyw2 hjqyhq43 won2hgqx 4oymiquy xouz4rcz 6r2dzv7n yo54sr5i 4szm5u3n eysheftc qqfolibc hqddqout viwgxnhd', 4)
+    __doc__ = _doc('5jteo5cf 4oymiquy 7xsph6zn 6r2dzv7n fmqilta3 twsxm2o7 rz5gwlpy jxhom2ux olclnuyz imwu57dg lgfk4vta ys2qiyw2 hjqyhq43 won2hgqx 4oymiquy xouz4rcz 6r2dzv7n yo54sr5i 4szm5u3n eysheftc qqfolibc 5iigjwly viwgxnhd', 4)
 
     _NAME = 'FrozenEstimator'
     _PARAMS = ('estimator', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'estimator_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', '_estimator')
     _FIT = _M_FrozenEstimator_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -30385,7 +30389,7 @@ class FrozenEstimator(_Estimator):
 
     classes_ = _Attribute('classes_', 1, -1, "The estimator's class labels (a classifier).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features the estimator was fitted on.')
-    estimator_ = _ResultAttribute('estimator_', 'The fitted estimator it holds.')
+    _estimator = _ResultAttribute('_estimator', 'The fitted estimator it holds.')
 _set_docs(FrozenEstimator, (('fit', '5wzho7tr xcrfildy 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('predict', 'wvtw3v4o 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 7qxariqo', 8), ('predict_proba', 'kpr3a6zm 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 64lyfgda', 8), ('predict_log_proba', '6pbt6x4c 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 64lyfgda', 8), ('decision_function', 'ikjlezp6 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('transform', 'yb2bjlje 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks oy6vnfu3', 8), ('inverse_transform', 'iw3xm4sy 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks cyvi2i36', 8), ('score_samples', 'omim3xuh 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks y7kerdgj', 8), ('score', 'erpseu5v 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 2wityj32 t6var5o7 4oymiquy tl2sewna llg5vgks d4ecsulz', 8),), _doc)
 
 
@@ -41830,7 +41834,7 @@ class Program(_Estimator):
     _graph_outputs = _Attribute('_graph_outputs', 1, -1, "The value references of the graph's outputs.")
     _graph_signature = _Attribute('_graph_signature', 1, -1, 'The input, parameter and output descriptors of the graph.')
     _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in parameter order.")
-_set_docs(Program, (('run', 'npzx4jam f7ca6yuj sa7hw7wd 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq pbmamn34 d63m4blx zrodc3nw snbre7hd ijbs2m7k 55yyajft aa6434if hhsrqzb5 whvpnnyx dybun4nw 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('validate', 'rfz4x5ud ghiunm5l 2y3fwyg7 vpzf6wxb jsacitx7 zvnj777p 4oymiquy wlknsvbm zk5jxh5y dm773c46 jcngsmuj bflwa6qr zdw2kwfy adchlvrl ip6b55ik pgmvcvuv u3zklh2e 7ixyrifk tr5oijhj tlwaeqw7 mgp6vf5c 4oymiquy tl2sewna llg5vgks agivvxm6 wd4s52xw qcljq2gr xbcfpx2g xewld3k5 mwd5bxjo joil4d4k oq7l2hvo daxkztdu mt7e7u4d hvvajen7 yyq4yg5q 5xrarjmh n4lpjx3l zkvjfzrg', 8), ('inspect', 'upxk6ys4 btpsxa5i 4oymiquy wlknsvbm zk5jxh5y snbre7hd 7pzhvsrv 4oymiquy tl2sewna llg5vgks agivvxm6 szusegb5 e3b5n5l3 sprpoxiu', 8), ('profile', 'cgfcoe4w ib624klw 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq pbmamn34 d63m4blx zrodc3nw snbre7hd ijbs2m7k 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 ez2wjw2d 6bh4l3da ckycfsg7 izfeurwg', 8), ('run_if', 'hxrkoea5 inooepay 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq figr5naw phjdfh2x jo2i7lqk vxb3hmn4 vjo6jahv snbre7hd ijbs2m7k 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('run_dynamic', 'lcmatsj3 36hol546 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq snbre7hd ijbs2m7k p2euemgh eqllecyv 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 ez2wjw2d bqgroqwu', 8), ('vjp_if', 'dcnvzqbd 2o3hyxx7 4gncugxs 4oymiquy wlknsvbm zk5jxh5y chpoikwx ufboobm7 ngrxcu7u figr5naw phjdfh2x jo2i7lqk vxb3hmn4 vjo6jahv ut6djfer 6ehttrqq 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dedsgenw bthgfsfd icd4msu3 pqdxuu75 zngpp5hr avcue6i4 7kqgi77d 4xmxmob4 tguaybll 4xmxmob4', 8), ('vjp_while', 'zjiki64f uwk3i3f6 nll5sysl 4oymiquy wlknsvbm zk5jxh5y chpoikwx ufboobm7 ngrxcu7u figr5naw lfvxtxts duf3ihjp tbwkzxqv 7ayc37tk ut6djfer 6ehttrqq 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dedsgenw bthgfsfd icd4msu3 pqdxuu75 zngpp5hr avcue6i4 7kqgi77d cpjgq2mq tguaybll ivasvqqp', 8), ('while_loop', '3tjzjutv 3vds4cae 3t6ag44f n4lf5dlh 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq figr5naw lfvxtxts duf3ihjp tbwkzxqv 7ayc37tk snbre7hd ijbs2m7k lrugmu7o ulwzrpvv yxwxrbtf 3orlrnjr d3zdouzo knqpj2yt 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 7kqgi77d cpjgq2mq tguaybll ivasvqqp', 8), ('decode', 'bnj5ezhu bmdxieil nam3nv4u 4oymiquy wlknsvbm zk5jxh5y chpoikwx l55ypmgu u22yf3hk xfllz5fr kf3ntlhv 4bylvwkf jaoagg5m sqwi5fsz slvexp3g fo5rrwc3 mzt2sjku 3orlrnjr d3zdouzo knqpj2yt 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dbamfw7p b6vho7c6 rde7qpzt 7kqgi77d cpjgq2mq', 8), ('fit', 'bhcasuto j2lwwmko hd3qkqxm smwou3ef hmjxeyae 4oymiquy wlknsvbm zk5jxh5y chpoikwx b4igq3re lvjosckf usmi2sql ihkuwoxv y77w2qmz awe4vxeu teq6xb3n 5yozyarh besrwfmb 3oq3zhb5 m44fblrc avinyrjm y4inrjrq txai5kxg znxuyqy7 ij7yfdsg lo5xhofv alrvv6dn mmep7gqw a5hpcdeq zemxyyah fekkfnxz ghugmz7m zv6hmob2 sasybhuh wc6pxzzb 5uhjudwv w74w5d6y b7o4ocvp siksewyi jwuknwan spnz4euv txee7so3 mt7cffkf kyyoo7gz mvvtmefh ja3jano7 jdol3xxk 2lknpuvl dwvrd6oz 3bavqzio k5nlbhqj rut3pwyy k7hfntur ds6odb7e kolwzeps buqgluqq melccokw h6jd7w73 kldnrlf4 w3ktmchy hqh3fkis u5zv74sg c3xrwaet qevnxztc 2ju4uttc 2kz3ghtd 7xk4spne ew6b4bs5 odnxjyfw q3mwanya yqmmf4gu pd7ge3hm gdskzznt gngbuqo7 2tbdw7x2 7jxwbg6r d5gopoyv d36jnzrd s4edcvgu 3zkao4l5 utjr2ur7 4oymiquy tl2sewna llg5vgks bwde3sio 32vo5hdl f6kqsxcz cekrwrx2 lyli3jqg cbz4cfbz zevaar5y', 8), ('fit_if', 'hupwp6k5 yqadpxwg 4oymiquy wlknsvbm zk5jxh5y chpoikwx b4igq3re egf2gxax figr5naw phjdfh2x jo2i7lqk vxb3hmn4 6fupxr3i 37he7cdh ihkuwoxv y77w2qmz awe4vxeu teq6xb3n 5yozyarh besrwfmb 3oq3zhb5 m44fblrc avinyrjm y4inrjrq txai5kxg znxuyqy7 vg3zrkte lo5xhofv hdi6r6tz a5hpcdeq zemxyyah 6dzsu63n qlkecfc2 sasybhuh wc6pxzzb 5uhjudwv nqdpzjwt gg65bu3a jwuknwan spnz4euv hqh3fkis pvoheedm zlguhakd 4oymiquy tl2sewna llg5vgks bwde3sio 32vo5hdl f6kqsxcz tufdby5t cbz4cfbz zevaar5y', 8), ('partition', 't2cgxnes aertkg7x e4axizre 4oymiquy wlknsvbm zk5jxh5y cplfrps2 qxxr2r6t 44wbzapf dazwtpid awgboylj svzx5d73 hgzat5cc mbk5vkxd ahvcvzng 5jgz6zxe yhd5qr7v xtaqhale 47fapfdj ihkuwoxv ooswrpn7 o3wg4jyj wu4oqjo4 tvzy2tzw shhv7ovp a5hpcdeq avpxtvho qfqqmkn6 54bdhemb 4oymiquy tl2sewna llg5vgks w5jqiv33 2xdboljs', 8), ('distribute', 'kdgodyzs q46dcvjo 4oymiquy wlknsvbm zk5jxh5y cplfrps2 qxxr2r6t 44wbzapf dazwtpid bbhkw5a6 tb6f2tcd s4dcgihf f4xmeqsj ihkuwoxv ooswrpn7 75qd37c6 wu4oqjo4 tvzy2tzw shhv7ovp a5hpcdeq avpxtvho qfqqmkn6 54bdhemb 4oymiquy tl2sewna llg5vgks w5jqiv33 o3p3mbzy', 8), ('save_control', 'iw4x3vyn 2zrnebed 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho figr5naw lfvxtxts duf3ihjp xa6r6ftc nboqgvwi q4v2t35d 2zikn4j5 nj4ylfak 5tz7sbvd goltrtbz a5hpcdeq jsj25ouq ghugmz7m zv6hmob2 4oymiquy tl2sewna llg5vgks z3zorn6p osj6t6k6', 8), ('save_training', 'tu2ezyza bnlo7dl5 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho ihkuwoxv y77w2qmz txee7so3 gxm6e3xg k7pz4fzj 4oymiquy tl2sewna llg5vgks z3zorn6p osj6t6k6', 8), ('save', 'wweg26ht lidq7poi 4hbankh7 5vmg4o5h iweur4we xxejetay uat5l7pw 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho 46iw5icf 6s6vpkl6 syaom4zl n4i4wufq qpwzm4mz', 8), ('free', 't453lqkm', 8), ('_describe', 'dlbe2el7 bz6c24k6 4oymiquy tl2sewna llg5vgks wqduhxr6 fnsohh3c mq5koe3v', 8), ('io_layout', 'v6iiyfor 3w2z6z3s p6cpy2av 4oymiquy tl2sewna llg5vgks cciqlqq7 zetizl3i yxcujrej dldytmu7 a2qvmd5v 37kjd5xy bqh3bk2r xr762k74 cpruupc3 qbblyjd7 pbgyfmbb', 8),), _doc)
+_set_docs(Program, (('run', 'npzx4jam f7ca6yuj sa7hw7wd 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq pbmamn34 d63m4blx zrodc3nw snbre7hd ijbs2m7k 55yyajft aa6434if hhsrqzb5 whvpnnyx dybun4nw 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('validate', 'rfz4x5ud ghiunm5l 2y3fwyg7 vpzf6wxb jsacitx7 zvnj777p 4oymiquy wlknsvbm zk5jxh5y dm773c46 jcngsmuj bflwa6qr zdw2kwfy adchlvrl ip6b55ik pgmvcvuv u3zklh2e 7ixyrifk tr5oijhj tlwaeqw7 mgp6vf5c 4oymiquy tl2sewna llg5vgks agivvxm6 wd4s52xw qcljq2gr xbcfpx2g xewld3k5 mwd5bxjo joil4d4k oq7l2hvo daxkztdu mt7e7u4d hvvajen7 yyq4yg5q 5xrarjmh n4lpjx3l zkvjfzrg', 8), ('inspect', 'upxk6ys4 btpsxa5i 4oymiquy wlknsvbm zk5jxh5y snbre7hd 7pzhvsrv 4oymiquy tl2sewna llg5vgks agivvxm6 szusegb5 e3b5n5l3 sprpoxiu', 8), ('profile', 'cgfcoe4w ib624klw 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq pbmamn34 d63m4blx zrodc3nw snbre7hd ijbs2m7k 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 ez2wjw2d 6bh4l3da ckycfsg7 izfeurwg', 8), ('run_if', 'hxrkoea5 inooepay 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq figr5naw phjdfh2x jo2i7lqk vxb3hmn4 vjo6jahv snbre7hd ijbs2m7k 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('run_dynamic', 'lcmatsj3 36hol546 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq snbre7hd ijbs2m7k p2euemgh eqllecyv 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 ez2wjw2d bqgroqwu', 8), ('vjp_if', 'dcnvzqbd 2o3hyxx7 4gncugxs 4oymiquy wlknsvbm zk5jxh5y chpoikwx ufboobm7 ngrxcu7u figr5naw phjdfh2x jo2i7lqk vxb3hmn4 vjo6jahv ut6djfer 6ehttrqq 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dedsgenw bthgfsfd icd4msu3 pqdxuu75 zngpp5hr avcue6i4 7kqgi77d 4xmxmob4 tguaybll 4xmxmob4', 8), ('vjp_while', 'zjiki64f uwk3i3f6 nll5sysl 4oymiquy wlknsvbm zk5jxh5y chpoikwx ufboobm7 ngrxcu7u figr5naw lfvxtxts duf3ihjp tbwkzxqv 7ayc37tk ut6djfer 6ehttrqq 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dedsgenw bthgfsfd icd4msu3 pqdxuu75 zngpp5hr avcue6i4 7kqgi77d cpjgq2mq tguaybll ivasvqqp', 8), ('while_loop', '3tjzjutv 3vds4cae 3t6ag44f n4lf5dlh 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq figr5naw lfvxtxts duf3ihjp tbwkzxqv 7ayc37tk snbre7hd ijbs2m7k lrugmu7o ulwzrpvv yxwxrbtf 3orlrnjr d3zdouzo knqpj2yt 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 7kqgi77d cpjgq2mq tguaybll ivasvqqp', 8), ('decode', 'bnj5ezhu bmdxieil nam3nv4u 4oymiquy wlknsvbm zk5jxh5y chpoikwx l55ypmgu u22yf3hk xfllz5fr kf3ntlhv 4bylvwkf jaoagg5m sqwi5fsz slvexp3g fo5rrwc3 mzt2sjku 3orlrnjr d3zdouzo knqpj2yt 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dbamfw7p b6vho7c6 rde7qpzt 7kqgi77d cpjgq2mq', 8), ('fit', 'bhcasuto j2lwwmko hd3qkqxm smwou3ef hmjxeyae 4oymiquy wlknsvbm zk5jxh5y chpoikwx b4igq3re lvjosckf usmi2sql ihkuwoxv y77w2qmz awe4vxeu teq6xb3n 5yozyarh besrwfmb 3oq3zhb5 m44fblrc avinyrjm y4inrjrq txai5kxg znxuyqy7 ij7yfdsg lo5xhofv alrvv6dn mmep7gqw a5hpcdeq zemxyyah fekkfnxz ghugmz7m zv6hmob2 sasybhuh wc6pxzzb 5uhjudwv w74w5d6y b7o4ocvp siksewyi jwuknwan spnz4euv txee7so3 mt7cffkf kyyoo7gz mvvtmefh ja3jano7 jdol3xxk 2lknpuvl dwvrd6oz 3bavqzio k5nlbhqj rut3pwyy k7hfntur ds6odb7e kolwzeps buqgluqq melccokw h6jd7w73 kldnrlf4 w3ktmchy hqh3fkis u5zv74sg c3xrwaet qevnxztc 7z3oazoz isdkrp47 iv7wvjqj msn6h6my ew6b4bs5 odnxjyfw q3mwanya yqmmf4gu pd7ge3hm gdskzznt gngbuqo7 2tbdw7x2 ulxjbfkg o32y2rsz wr6p3kia lsdh37zc p4srkq4f vzyl2xuu i4dcw6o3 t3hez6xx 4oymiquy tl2sewna llg5vgks bwde3sio 32vo5hdl f6kqsxcz cekrwrx2 lyli3jqg cbz4cfbz zevaar5y', 8), ('fit_if', 'hupwp6k5 yqadpxwg 4oymiquy wlknsvbm zk5jxh5y chpoikwx b4igq3re egf2gxax figr5naw phjdfh2x jo2i7lqk vxb3hmn4 6fupxr3i 37he7cdh ihkuwoxv y77w2qmz awe4vxeu teq6xb3n 5yozyarh besrwfmb 3oq3zhb5 m44fblrc avinyrjm y4inrjrq txai5kxg znxuyqy7 vg3zrkte lo5xhofv hdi6r6tz a5hpcdeq zemxyyah 6dzsu63n qlkecfc2 sasybhuh wc6pxzzb 5uhjudwv nqdpzjwt gg65bu3a jwuknwan spnz4euv hqh3fkis pvoheedm zlguhakd 4oymiquy tl2sewna llg5vgks bwde3sio 32vo5hdl f6kqsxcz tufdby5t cbz4cfbz zevaar5y', 8), ('partition', 't2cgxnes aertkg7x e4axizre 4oymiquy wlknsvbm zk5jxh5y cplfrps2 qxxr2r6t 44wbzapf dazwtpid awgboylj svzx5d73 hgzat5cc mbk5vkxd ahvcvzng 5jgz6zxe yhd5qr7v xtaqhale 47fapfdj ihkuwoxv ooswrpn7 o3wg4jyj wu4oqjo4 tvzy2tzw shhv7ovp a5hpcdeq avpxtvho qfqqmkn6 54bdhemb 4oymiquy tl2sewna llg5vgks w5jqiv33 2xdboljs', 8), ('distribute', 'kdgodyzs q46dcvjo 4oymiquy wlknsvbm zk5jxh5y cplfrps2 qxxr2r6t 44wbzapf dazwtpid bbhkw5a6 tb6f2tcd s4dcgihf f4xmeqsj ihkuwoxv ooswrpn7 75qd37c6 wu4oqjo4 tvzy2tzw shhv7ovp a5hpcdeq avpxtvho qfqqmkn6 54bdhemb 4oymiquy tl2sewna llg5vgks w5jqiv33 o3p3mbzy', 8), ('save_control', 'iw4x3vyn 2zrnebed 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho figr5naw lfvxtxts duf3ihjp xa6r6ftc nboqgvwi q4v2t35d 2zikn4j5 nj4ylfak 5tz7sbvd goltrtbz a5hpcdeq jsj25ouq ghugmz7m zv6hmob2 4oymiquy tl2sewna llg5vgks z3zorn6p osj6t6k6', 8), ('save_training', 'tu2ezyza bnlo7dl5 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho ihkuwoxv y77w2qmz txee7so3 gxm6e3xg k7pz4fzj 4oymiquy tl2sewna llg5vgks z3zorn6p osj6t6k6', 8), ('save', 'wweg26ht lidq7poi 4hbankh7 5vmg4o5h iweur4we xxejetay uat5l7pw 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho 46iw5icf 6s6vpkl6 syaom4zl n4i4wufq qpwzm4mz', 8), ('free', 't453lqkm', 8), ('_describe', 'dlbe2el7 bz6c24k6 4oymiquy tl2sewna llg5vgks wqduhxr6 fnsohh3c mq5koe3v', 8), ('io_layout', 'v6iiyfor 3w2z6z3s p6cpy2av 4oymiquy tl2sewna llg5vgks cciqlqq7 zetizl3i yxcujrej dldytmu7 a2qvmd5v 37kjd5xy bqh3bk2r xr762k74 cpruupc3 qbblyjd7 pbgyfmbb', 8),), _doc)
 
 
 # ---- ImportedProgram
@@ -42026,7 +42030,7 @@ class ImportedProgram(_Estimator):
     _graph_outputs = _Attribute('_graph_outputs', 1, -1, "The value references of the graph's outputs.")
     _graph_signature = _Attribute('_graph_signature', 1, -1, 'The input, parameter and output descriptors of the graph.')
     _parameters = _Attribute('_parameters', -1, -1, "The values of the program's parameters, in parameter order.")
-_set_docs(ImportedProgram, (('run', 'g2e6cet7 3e3dg6l2 4oymiquy wlknsvbm zk5jxh5y bcs77xa7 h3ewg3s3 55yyajft aa6434if hhsrqzb5 whvpnnyx dybun4nw 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('run_torch', 'jj4q6oqu eyvvcstr 4oymiquy wlknsvbm zk5jxh5y zk3ftcop bxu2bgxi 55yyajft izlrnz53 qw67fpej ntunytub flfpbwge 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('save', 'wweg26ht lidq7poi 4hbankh7 5vmg4o5h iweur4we xxejetay uat5l7pw 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho 46iw5icf 6s6vpkl6 syaom4zl n4i4wufq qpwzm4mz', 8), ('free', 't453lqkm', 8), ('validate', 'rfz4x5ud ghiunm5l 2y3fwyg7 vpzf6wxb jsacitx7 zvnj777p 4oymiquy wlknsvbm zk5jxh5y dm773c46 jcngsmuj bflwa6qr zdw2kwfy adchlvrl ip6b55ik pgmvcvuv u3zklh2e 7ixyrifk kesks3dl alnehcoj l7db7n2f 4oymiquy tl2sewna llg5vgks agivvxm6 wd4s52xw qcljq2gr xbcfpx2g xewld3k5 mwd5bxjo joil4d4k oq7l2hvo daxkztdu mt7e7u4d hvvajen7 yyq4yg5q 5xrarjmh n4lpjx3l zkvjfzrg', 8), ('inspect', 'upxk6ys4 btpsxa5i 4oymiquy wlknsvbm zk5jxh5y snbre7hd 7pzhvsrv 4oymiquy tl2sewna llg5vgks agivvxm6 szusegb5 e3b5n5l3 sprpoxiu', 8), ('profile', 'cgfcoe4w ib624klw 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq pbmamn34 d63m4blx zrodc3nw snbre7hd ijbs2m7k 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 ez2wjw2d 6bh4l3da ckycfsg7 izfeurwg', 8), ('run_if', 'hxrkoea5 inooepay 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq figr5naw phjdfh2x jo2i7lqk vxb3hmn4 vjo6jahv snbre7hd ijbs2m7k 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('run_dynamic', 'lcmatsj3 36hol546 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq snbre7hd ijbs2m7k p2euemgh eqllecyv 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 ez2wjw2d bqgroqwu', 8), ('vjp_if', 'dcnvzqbd 2o3hyxx7 4gncugxs 4oymiquy wlknsvbm zk5jxh5y chpoikwx ufboobm7 ngrxcu7u figr5naw phjdfh2x jo2i7lqk vxb3hmn4 vjo6jahv ut6djfer 6ehttrqq 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dedsgenw bthgfsfd icd4msu3 pqdxuu75 zngpp5hr avcue6i4 7kqgi77d 4xmxmob4 tguaybll 4xmxmob4', 8), ('vjp_while', 'zjiki64f uwk3i3f6 nll5sysl 4oymiquy wlknsvbm zk5jxh5y chpoikwx ufboobm7 ngrxcu7u figr5naw lfvxtxts duf3ihjp tbwkzxqv 7ayc37tk ut6djfer 6ehttrqq 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dedsgenw bthgfsfd icd4msu3 pqdxuu75 zngpp5hr avcue6i4 7kqgi77d cpjgq2mq tguaybll ivasvqqp', 8), ('while_loop', '3tjzjutv 3vds4cae 3t6ag44f n4lf5dlh 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq figr5naw lfvxtxts duf3ihjp tbwkzxqv 7ayc37tk snbre7hd ijbs2m7k lrugmu7o ulwzrpvv yxwxrbtf 3orlrnjr d3zdouzo knqpj2yt 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 7kqgi77d cpjgq2mq tguaybll ivasvqqp', 8), ('decode', 'bnj5ezhu bmdxieil nam3nv4u 4oymiquy wlknsvbm zk5jxh5y chpoikwx l55ypmgu u22yf3hk xfllz5fr kf3ntlhv 4bylvwkf jaoagg5m sqwi5fsz slvexp3g fo5rrwc3 mzt2sjku 3orlrnjr d3zdouzo knqpj2yt 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dbamfw7p b6vho7c6 rde7qpzt 7kqgi77d cpjgq2mq', 8), ('fit', 'bhcasuto j2lwwmko hd3qkqxm smwou3ef hmjxeyae 4oymiquy wlknsvbm zk5jxh5y chpoikwx b4igq3re lvjosckf usmi2sql ihkuwoxv y77w2qmz awe4vxeu teq6xb3n 5yozyarh besrwfmb 3oq3zhb5 m44fblrc avinyrjm y4inrjrq txai5kxg znxuyqy7 ij7yfdsg lo5xhofv alrvv6dn mmep7gqw a5hpcdeq zemxyyah fekkfnxz ghugmz7m zv6hmob2 sasybhuh wc6pxzzb 5uhjudwv w74w5d6y b7o4ocvp siksewyi jwuknwan spnz4euv txee7so3 mt7cffkf kyyoo7gz mvvtmefh ja3jano7 jdol3xxk 2lknpuvl dwvrd6oz 3bavqzio k5nlbhqj rut3pwyy k7hfntur ds6odb7e kolwzeps buqgluqq melccokw h6jd7w73 kldnrlf4 w3ktmchy hqh3fkis u5zv74sg c3xrwaet qevnxztc 2ju4uttc 2kz3ghtd 7xk4spne ew6b4bs5 odnxjyfw q3mwanya yqmmf4gu pd7ge3hm gdskzznt gngbuqo7 2tbdw7x2 7jxwbg6r d5gopoyv d36jnzrd s4edcvgu 3zkao4l5 utjr2ur7 4oymiquy tl2sewna llg5vgks bwde3sio 32vo5hdl f6kqsxcz cekrwrx2 lyli3jqg cbz4cfbz zevaar5y', 8), ('fit_if', 'hupwp6k5 yqadpxwg 4oymiquy wlknsvbm zk5jxh5y chpoikwx b4igq3re egf2gxax figr5naw phjdfh2x jo2i7lqk vxb3hmn4 6fupxr3i 37he7cdh ihkuwoxv y77w2qmz awe4vxeu teq6xb3n 5yozyarh besrwfmb 3oq3zhb5 m44fblrc avinyrjm y4inrjrq txai5kxg znxuyqy7 vg3zrkte lo5xhofv hdi6r6tz a5hpcdeq zemxyyah 6dzsu63n qlkecfc2 sasybhuh wc6pxzzb 5uhjudwv nqdpzjwt gg65bu3a jwuknwan spnz4euv hqh3fkis pvoheedm zlguhakd 4oymiquy tl2sewna llg5vgks bwde3sio 32vo5hdl f6kqsxcz tufdby5t cbz4cfbz zevaar5y', 8), ('partition', 't2cgxnes aertkg7x e4axizre 4oymiquy wlknsvbm zk5jxh5y cplfrps2 qxxr2r6t 44wbzapf dazwtpid awgboylj svzx5d73 hgzat5cc mbk5vkxd ahvcvzng 5jgz6zxe yhd5qr7v xtaqhale 47fapfdj ihkuwoxv ooswrpn7 o3wg4jyj wu4oqjo4 tvzy2tzw shhv7ovp a5hpcdeq avpxtvho qfqqmkn6 54bdhemb 4oymiquy tl2sewna llg5vgks w5jqiv33 2xdboljs', 8), ('distribute', 'kdgodyzs q46dcvjo 4oymiquy wlknsvbm zk5jxh5y cplfrps2 qxxr2r6t 44wbzapf dazwtpid bbhkw5a6 tb6f2tcd s4dcgihf f4xmeqsj ihkuwoxv ooswrpn7 75qd37c6 wu4oqjo4 tvzy2tzw shhv7ovp a5hpcdeq avpxtvho qfqqmkn6 54bdhemb 4oymiquy tl2sewna llg5vgks w5jqiv33 o3p3mbzy', 8), ('save_control', 'iw4x3vyn 2zrnebed 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho figr5naw lfvxtxts duf3ihjp xa6r6ftc nboqgvwi q4v2t35d 2zikn4j5 nj4ylfak 5tz7sbvd goltrtbz a5hpcdeq jsj25ouq ghugmz7m zv6hmob2 4oymiquy tl2sewna llg5vgks z3zorn6p osj6t6k6', 8), ('save_training', 'tu2ezyza bnlo7dl5 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho ihkuwoxv y77w2qmz txee7so3 gxm6e3xg k7pz4fzj 4oymiquy tl2sewna llg5vgks z3zorn6p osj6t6k6', 8), ('_describe', 'dlbe2el7 bz6c24k6 4oymiquy tl2sewna llg5vgks wqduhxr6 fnsohh3c mq5koe3v', 8), ('io_layout', 'v6iiyfor jpnl7rnd 2t4626l2 4oymiquy tl2sewna llg5vgks cciqlqq7 nibzv5w3 mslytjev 2mzpq5z2 a2qvmd5v mntickrq 3wlovk7x xr762k74 uex3tky5 qbblyjd7 uoafuwv7', 8),), _doc)
+_set_docs(ImportedProgram, (('run', 'g2e6cet7 3e3dg6l2 4oymiquy wlknsvbm zk5jxh5y bcs77xa7 h3ewg3s3 55yyajft aa6434if hhsrqzb5 whvpnnyx dybun4nw 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('run_torch', 'jj4q6oqu eyvvcstr 4oymiquy wlknsvbm zk5jxh5y zk3ftcop bxu2bgxi 55yyajft izlrnz53 qw67fpej ntunytub flfpbwge 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('save', 'wweg26ht lidq7poi 4hbankh7 5vmg4o5h iweur4we xxejetay uat5l7pw 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho 46iw5icf 6s6vpkl6 syaom4zl n4i4wufq qpwzm4mz', 8), ('free', 't453lqkm', 8), ('validate', 'rfz4x5ud ghiunm5l 2y3fwyg7 vpzf6wxb jsacitx7 zvnj777p 4oymiquy wlknsvbm zk5jxh5y dm773c46 jcngsmuj bflwa6qr zdw2kwfy adchlvrl ip6b55ik pgmvcvuv u3zklh2e 7ixyrifk kesks3dl alnehcoj l7db7n2f 4oymiquy tl2sewna llg5vgks agivvxm6 wd4s52xw qcljq2gr xbcfpx2g xewld3k5 mwd5bxjo joil4d4k oq7l2hvo daxkztdu mt7e7u4d hvvajen7 yyq4yg5q 5xrarjmh n4lpjx3l zkvjfzrg', 8), ('inspect', 'upxk6ys4 btpsxa5i 4oymiquy wlknsvbm zk5jxh5y snbre7hd 7pzhvsrv 4oymiquy tl2sewna llg5vgks agivvxm6 szusegb5 e3b5n5l3 sprpoxiu', 8), ('profile', 'cgfcoe4w ib624klw 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq pbmamn34 d63m4blx zrodc3nw snbre7hd ijbs2m7k 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 ez2wjw2d 6bh4l3da ckycfsg7 izfeurwg', 8), ('run_if', 'hxrkoea5 inooepay 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq figr5naw phjdfh2x jo2i7lqk vxb3hmn4 vjo6jahv snbre7hd ijbs2m7k 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7', 8), ('run_dynamic', 'lcmatsj3 36hol546 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq snbre7hd ijbs2m7k p2euemgh eqllecyv 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 ez2wjw2d bqgroqwu', 8), ('vjp_if', 'dcnvzqbd 2o3hyxx7 4gncugxs 4oymiquy wlknsvbm zk5jxh5y chpoikwx ufboobm7 ngrxcu7u figr5naw phjdfh2x jo2i7lqk vxb3hmn4 vjo6jahv ut6djfer 6ehttrqq 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dedsgenw bthgfsfd icd4msu3 pqdxuu75 zngpp5hr avcue6i4 7kqgi77d 4xmxmob4 tguaybll 4xmxmob4', 8), ('vjp_while', 'zjiki64f uwk3i3f6 nll5sysl 4oymiquy wlknsvbm zk5jxh5y chpoikwx ufboobm7 ngrxcu7u figr5naw lfvxtxts duf3ihjp tbwkzxqv 7ayc37tk ut6djfer 6ehttrqq 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dedsgenw bthgfsfd icd4msu3 pqdxuu75 zngpp5hr avcue6i4 7kqgi77d cpjgq2mq tguaybll ivasvqqp', 8), ('while_loop', '3tjzjutv 3vds4cae 3t6ag44f n4lf5dlh 4oymiquy wlknsvbm zk5jxh5y chpoikwx ek6gmsqq figr5naw lfvxtxts duf3ihjp tbwkzxqv 7ayc37tk snbre7hd ijbs2m7k lrugmu7o ulwzrpvv yxwxrbtf 3orlrnjr d3zdouzo knqpj2yt 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 7kqgi77d cpjgq2mq tguaybll ivasvqqp', 8), ('decode', 'bnj5ezhu bmdxieil nam3nv4u 4oymiquy wlknsvbm zk5jxh5y chpoikwx l55ypmgu u22yf3hk xfllz5fr kf3ntlhv 4bylvwkf jaoagg5m sqwi5fsz slvexp3g fo5rrwc3 mzt2sjku 3orlrnjr d3zdouzo knqpj2yt 4oymiquy tl2sewna llg5vgks p3ptdhst ao2dwvv7 dbamfw7p b6vho7c6 rde7qpzt 7kqgi77d cpjgq2mq', 8), ('fit', 'bhcasuto j2lwwmko hd3qkqxm smwou3ef hmjxeyae 4oymiquy wlknsvbm zk5jxh5y chpoikwx b4igq3re lvjosckf usmi2sql ihkuwoxv y77w2qmz awe4vxeu teq6xb3n 5yozyarh besrwfmb 3oq3zhb5 m44fblrc avinyrjm y4inrjrq txai5kxg znxuyqy7 ij7yfdsg lo5xhofv alrvv6dn mmep7gqw a5hpcdeq zemxyyah fekkfnxz ghugmz7m zv6hmob2 sasybhuh wc6pxzzb 5uhjudwv w74w5d6y b7o4ocvp siksewyi jwuknwan spnz4euv txee7so3 mt7cffkf kyyoo7gz mvvtmefh ja3jano7 jdol3xxk 2lknpuvl dwvrd6oz 3bavqzio k5nlbhqj rut3pwyy k7hfntur ds6odb7e kolwzeps buqgluqq melccokw h6jd7w73 kldnrlf4 w3ktmchy hqh3fkis u5zv74sg c3xrwaet qevnxztc 7z3oazoz isdkrp47 iv7wvjqj msn6h6my ew6b4bs5 odnxjyfw q3mwanya yqmmf4gu pd7ge3hm gdskzznt gngbuqo7 2tbdw7x2 ulxjbfkg o32y2rsz wr6p3kia lsdh37zc p4srkq4f vzyl2xuu i4dcw6o3 t3hez6xx 4oymiquy tl2sewna llg5vgks bwde3sio 32vo5hdl f6kqsxcz cekrwrx2 lyli3jqg cbz4cfbz zevaar5y', 8), ('fit_if', 'hupwp6k5 yqadpxwg 4oymiquy wlknsvbm zk5jxh5y chpoikwx b4igq3re egf2gxax figr5naw phjdfh2x jo2i7lqk vxb3hmn4 6fupxr3i 37he7cdh ihkuwoxv y77w2qmz awe4vxeu teq6xb3n 5yozyarh besrwfmb 3oq3zhb5 m44fblrc avinyrjm y4inrjrq txai5kxg znxuyqy7 vg3zrkte lo5xhofv hdi6r6tz a5hpcdeq zemxyyah 6dzsu63n qlkecfc2 sasybhuh wc6pxzzb 5uhjudwv nqdpzjwt gg65bu3a jwuknwan spnz4euv hqh3fkis pvoheedm zlguhakd 4oymiquy tl2sewna llg5vgks bwde3sio 32vo5hdl f6kqsxcz tufdby5t cbz4cfbz zevaar5y', 8), ('partition', 't2cgxnes aertkg7x e4axizre 4oymiquy wlknsvbm zk5jxh5y cplfrps2 qxxr2r6t 44wbzapf dazwtpid awgboylj svzx5d73 hgzat5cc mbk5vkxd ahvcvzng 5jgz6zxe yhd5qr7v xtaqhale 47fapfdj ihkuwoxv ooswrpn7 o3wg4jyj wu4oqjo4 tvzy2tzw shhv7ovp a5hpcdeq avpxtvho qfqqmkn6 54bdhemb 4oymiquy tl2sewna llg5vgks w5jqiv33 2xdboljs', 8), ('distribute', 'kdgodyzs q46dcvjo 4oymiquy wlknsvbm zk5jxh5y cplfrps2 qxxr2r6t 44wbzapf dazwtpid bbhkw5a6 tb6f2tcd s4dcgihf f4xmeqsj ihkuwoxv ooswrpn7 75qd37c6 wu4oqjo4 tvzy2tzw shhv7ovp a5hpcdeq avpxtvho qfqqmkn6 54bdhemb 4oymiquy tl2sewna llg5vgks w5jqiv33 o3p3mbzy', 8), ('save_control', 'iw4x3vyn 2zrnebed 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho figr5naw lfvxtxts duf3ihjp xa6r6ftc nboqgvwi q4v2t35d 2zikn4j5 nj4ylfak 5tz7sbvd goltrtbz a5hpcdeq jsj25ouq ghugmz7m zv6hmob2 4oymiquy tl2sewna llg5vgks z3zorn6p osj6t6k6', 8), ('save_training', 'tu2ezyza bnlo7dl5 4oymiquy wlknsvbm zk5jxh5y eqm7keww xef6eoho ihkuwoxv y77w2qmz txee7so3 gxm6e3xg k7pz4fzj 4oymiquy tl2sewna llg5vgks z3zorn6p osj6t6k6', 8), ('_describe', 'dlbe2el7 bz6c24k6 4oymiquy tl2sewna llg5vgks wqduhxr6 fnsohh3c mq5koe3v', 8), ('io_layout', 'v6iiyfor jpnl7rnd 2t4626l2 4oymiquy tl2sewna llg5vgks cciqlqq7 nibzv5w3 mslytjev 2mzpq5z2 a2qvmd5v mntickrq 3wlovk7x xr762k74 uex3tky5 qbblyjd7 uoafuwv7', 8),), _doc)
 
 
 # ---- GraphIR

@@ -4693,8 +4693,8 @@ s.family = 'ENSEMBLE';
 s.param_names = {'estimator', 'numeric_mode', 'device'};
 s.param_types = {'estimator', 'str|None', 'str|None'};
 s.readings = {'estimator', '', ''};
-s.attributes = {'classes_', 'n_features_in_', 'estimator_'};
-s.states = {'estimator_'};
+s.attributes = {'classes_', 'n_features_in_', '_estimator'};
+s.states = {'_estimator'};
 s.method_names = {'fit', 'predict', 'predict_proba', 'predict_log_proba', 'decision_function', 'transform', 'inverse_transform', ...
     'score_samples', 'score'};
 s.method_info = cell(1, 9);

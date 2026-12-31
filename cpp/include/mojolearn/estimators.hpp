@@ -20,7 +20,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 881150867863708691LL;
+inline constexpr std::int64_t schema_hash = 110584277549709923LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.2.dev0";
@@ -7678,7 +7678,7 @@ public:
     double score(const Input &X, const Input &y = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The estimator's own score of X and y. The estimator must have score. score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The estimator's class labels (a classifier).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features the estimator was fitted on.
-    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The fitted estimator it holds. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs _estimator() { return attribute_result("_estimator"); }  ///< _estimator: The fitted estimator it holds. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
