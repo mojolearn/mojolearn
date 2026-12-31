@@ -1,7 +1,7 @@
 diff --git a/sampling/sampling_entry.mojo b/sampling/sampling_entry.mojo
 --- a/sampling/sampling_entry.mojo
 +++ b/sampling/sampling_entry.mojo
-@@ -170,7 +170,7 @@
+@@ -171,7 +171,7 @@
          var ends = self.numbers(_A_DOMAIN)
          if len(ends) != 2 or not (Real(ends[0]) < Real(ends[1])):
              raise Error("ValueError: " + self.where + ": domain must be two numbers, the left one below the right one")

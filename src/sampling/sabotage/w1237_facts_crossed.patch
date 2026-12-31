@@ -1,7 +1,7 @@
 diff --git a/sampling/sampling_entry.mojo b/sampling/sampling_entry.mojo
 --- a/sampling/sampling_entry.mojo
 +++ b/sampling/sampling_entry.mojo
-@@ -534,21 +534,21 @@
+@@ -535,21 +535,21 @@
              raise Error("ValueError: " + c.where + ": this sampler has no intervals")
          var none = List[Int]()
          c.fields.append(f5_field("result", MEMBER_I64, none, False))

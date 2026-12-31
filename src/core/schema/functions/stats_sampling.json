@@ -291,6 +291,21 @@
       "signature": ["table", "size", "random_state", "*", "device"], "aux_counts": [{"address": 9, "count": {"int": 89}}],
       "arrays": ["table"], "params": ["size", "random_state", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The draws."}]
+    },
+    {
+      "name": "sampler_ppf_vjp", "entry": {"operation": 25},
+      "doc": "The gradient of a number in u, loc and scale, given its gradient in the answer of inverse_ppf: the vector-Jacobian product, float64, by the derivative of the table's own polynomials. Of a TransformedDensityRejection's table it is the gradient of hat_ppf in u, the hat's area over its height. The table is held as it is: numerical_inverse_ppf has the gradient in the density's parameters too. Example: of a table of x = 2 u, a gradient of 1 gives 2 in u.",
+      "note": "sampling/draws.mojo `quantile_gradient`; the rules of inverse_ppf, inverse_cdf and hat_ppf (sampling/rules_sampling.mojo) are one call of it.",
+      "signature": ["table", "u", "grad", "*", "loc", "scale", "device"],
+      "arrays": ["table", "u",
+        {"like": "u", "name": "grad", "pack": {"address": 8}, "rank_pack": {"int": 72}, "extents_pack": {"int": 73}, "dtype_pack": {"int": 82}, "doc": "The gradient in the quantiles, of u's shape."},
+        "loc", "scale"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "grad_u", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The gradient in u, of its shape."},
+        {"name": "grad_loc", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The gradient in loc, (1,)."},
+        {"name": "grad_scale", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The gradient in scale, (1,)."}
+      ]
     }
   ],
   "objects": [

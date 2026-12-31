@@ -449,13 +449,16 @@ struct SamplingBody(StepBody):
             u[unsafe_offset=q.a2 + 2 * t] = D64_NAN if disnan(held) else most
             u[unsafe_offset=q.a2 + 2 * t + 1] = held
         elif STEP == S_HAT_PPF:
-            # a0 the shares of the hat's area, a1 the numbers, a2 the table
+            # a0 the shares of the hat's area, a1 the numbers, a2 the table, a3 the derivatives, the area over the hat there (-1: none)
             var x = u[unsafe_offset=q.a0 + t]
             var j = 0
-            if dge(x, D64_ZERO) and dle(x, D64_ONE):
-                u[unsafe_offset=q.a1 + t] = dcanon(_hat_point(u, q.a2, x, j))
-            else:
-                u[unsafe_offset=q.a1 + t] = D64_NAN
+            var z = _hat_point(u, q.a2, x, j) if dge(x, D64_ZERO) and dle(x, D64_ONE) else D64_NAN
+            u[unsafe_offset=q.a1 + t] = dcanon(z)
+            if q.a3 >= 0:
+                var n = _count(u, q.a2 + T_COUNT)
+                var p = q.a2 + T_HEAD + 2 * n + 2 + j
+                var y = dadd(u[unsafe_offset=p + n], dmul(u[unsafe_offset=p + 2 * n], dsub(z, u[unsafe_offset=p])))
+                u[unsafe_offset=q.a3 + t] = ddiv(u[unsafe_offset=q.a2 + T_A], hat_height(_count(u, q.a2 + T_FORM), y))
         elif STEP == S_TIMES:
             # a0, a1 the factors, a2 the products, a3 a number of all of them
             u[unsafe_offset=q.a2 + t] = dmul(dmul(u[unsafe_offset=q.a0 + t], u[unsafe_offset=q.a1 + t]), u[unsafe_offset=q.a3])

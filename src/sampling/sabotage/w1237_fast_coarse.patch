@@ -1,7 +1,7 @@
 diff --git a/sampling/sampling_entry.mojo b/sampling/sampling_entry.mojo
 --- a/sampling/sampling_entry.mojo
 +++ b/sampling/sampling_entry.mojo
-@@ -338,7 +338,7 @@
+@@ -339,7 +339,7 @@
                  raise Error("ValueError: " + c.where + ": dist must be a distribution of mojolearn.stats; of a density of your own use "
                              + "NumericalInversePolynomial")
              var moved = c.moved()

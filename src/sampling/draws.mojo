@@ -268,7 +268,7 @@ def table_at_points(table: List[UInt64], points: Given, moved: List[UInt64], wha
         elif what == S_CDF:
             run.run[S_CDF](count, 400 * count, StepInts(a0=x, a1=answers, a2=held, a3=0))
         elif what == S_HAT_PPF:
-            run.run[S_HAT_PPF](count, 100 * count, StepInts(a0=x, a1=answers, a2=held))
+            run.run[S_HAT_PPF](count, 100 * count, StepInts(a0=x, a1=answers, a2=held, a3=-1))
         else:
             run.run[S_GUIDED](count, 20 * count, StepInts(a0=x, a1=answers, a2=held, a3=0))
         give(run, answers, count, wanted, first)
@@ -412,7 +412,7 @@ def quantile_gradient(mut f: Density, table: List[UInt64], probabilities: Given,
                       distances: List[UInt64], to: Gradient) raises:
     """The gradient of a number in u, args, loc and scale from its gradient in x = loc + scale z(u; args), z the table's quantile.
 
-    dz / du is the derivative of the piece's polynomial. dz / da = -(dF / da) / f at z: F(z) = I(z) / I(all), so with J(z) the integral of
+    dz / du is the derivative of the piece's polynomial (of a hat's table, the hat's area over its height). dz / da = -(dF / da) / f at z: F(z) = I(z) / I(all), so with J(z) the integral of
     df / da up to z, dF / da = (J(z) - u J(all)) / I(all): J by the table's own pieces and rule, df / da by the program's forward derivative. Of
     a law dF / da is the difference of its distribution function at the two laws of `shifts` over `distances` (two an argument)."""
     var n = probabilities.count
@@ -443,7 +443,10 @@ def quantile_gradient(mut f: Density, table: List[UInt64], probabilities: Given,
     var run = run_of(List[Int32](), 1, words^, scratch + (f.scratch(ASK_PDF, most, 2) if k_args > 0 else 0))
     take(run, probabilities, 0, n, u)
     take(run, given, 0, n, g)
-    run.run[S_PPF](n, 100 * n, StepInts(a0=u, a1=z, a2=0, a3=place, a4=slope))
+    if dto_int(table[T_KIND]) == TABLE_HAT:
+        run.run[S_HAT_PPF](n, 100 * n, StepInts(a0=u, a1=z, a2=0, a3=slope))
+    else:
+        run.run[S_PPF](n, 100 * n, StepInts(a0=u, a1=z, a2=0, a3=place, a4=slope))
     run.run[S_TIMES](n, 2 * n, StepInts(a0=g, a1=slope, a2=by_u, a3=place + 2))
     if to.u.address != 0:
         give(run, by_u, n, to.u, 0)

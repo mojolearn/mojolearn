@@ -1,7 +1,7 @@
 diff --git a/sampling/draws.mojo b/sampling/draws.mojo
 --- a/sampling/draws.mojo
 +++ b/sampling/draws.mojo
-@@ -450,7 +450,7 @@
+@@ -453,7 +453,7 @@
      if to.loc.address != 0:
          give(run, sum_at(run, g, n, room), 1, to.loc, 0)
      if to.scale.address != 0:

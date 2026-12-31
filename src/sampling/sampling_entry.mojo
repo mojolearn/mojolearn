@@ -47,8 +47,8 @@ comptime SAMPLING_FN_ABI = "mojolearn.stats.sampling.v1"
 comptime SAMPLING_FN_ADDRESSES = 11
 comptime SAMPLING_FN_INTS = 96
 comptime SAMPLING_FN_FLOATS = 11
-comptime SAMPLING_FN_OPERATION_COUNT = 25
-comptime SAMPLING_FN_OPERATIONS = "0 numerical_inverse_polynomial -;1 numerical_inverse_hermite -;2 fast_generator_inversion -;3 transformed_density_rejection -;4 simple_ratio_uniforms -;5 ratio_uniforms -;6 discrete_alias_urn -;7 discrete_guide_table -;8 sampler_rvs -;9 inverse_qrvs -;10 inverse_ppf -;11 inverse_cdf -;12 inverse_u_error -;13 fast_inversion_evaluate_error -;14 hat_ppf -;15 guide_ppf -;16 sampler_intervals -;17 inverse_midpoint_error -;18 hat_area -;19 squeeze_area -;20 squeeze_hat_ratio -;21 inverse_support -;22 numerical_inverse_ppf -;23 numerical_inverse_ppf_vjp -;24 discrete_rvs -"
+comptime SAMPLING_FN_OPERATION_COUNT = 26
+comptime SAMPLING_FN_OPERATIONS = "0 numerical_inverse_polynomial -;1 numerical_inverse_hermite -;2 fast_generator_inversion -;3 transformed_density_rejection -;4 simple_ratio_uniforms -;5 ratio_uniforms -;6 discrete_alias_urn -;7 discrete_guide_table -;8 sampler_rvs -;9 inverse_qrvs -;10 inverse_ppf -;11 inverse_cdf -;12 inverse_u_error -;13 fast_inversion_evaluate_error -;14 hat_ppf -;15 guide_ppf -;16 sampler_intervals -;17 inverse_midpoint_error -;18 hat_area -;19 squeeze_area -;20 squeeze_hat_ratio -;21 inverse_support -;22 numerical_inverse_ppf -;23 numerical_inverse_ppf_vjp -;24 discrete_rvs -;25 sampler_ppf_vjp -"
 #: the address slot of the laws' companion (sampling/function_rows_sampling.mojo)
 comptime SAMPLING_FN_LAW_SLOT = 10
 
@@ -77,6 +77,7 @@ comptime OP_SUPPORT = 21
 comptime OP_ONE_PPF = 22
 comptime OP_ONE_VJP = 23
 comptime OP_DISCRETE_RVS = 24
+comptime OP_PPF_VJP = 25
 
 comptime _A_DIST = 0
 comptime _A_ARGS = 1
@@ -557,17 +558,45 @@ def _facts(op: Int, mut c: _Call) raises:
 # ---------------------------------------------------------------- the inverse in one call, and its gradient
 
 
-def _one_vjp(mut c: _Call) raises:
-    """numerical_inverse_ppf_vjp: the setup again, then sampling/draws.mojo `quantile_gradient`."""
+def _asked(c: _Call) raises -> List[Int]:
+    """The shape of u, which the given gradient has too."""
     if not c.given(_A_U) or not c.given(_A_GIVEN):
         raise Error("TypeError: " + c.where + ": u and grad are required")
     var shape = c.shape(_A_U)
     var other = c.shape(_A_GIVEN)
     if f5_shape_text(shape) != f5_shape_text(other):
         raise Error("ValueError: " + c.where + ": grad has the shape of u, " + f5_shape_text(shape) + ", got " + f5_shape_text(other))
-    var points = c.points()
-    if points.count < 1 or points.count > _MOST_NUMBERS:
+    var count = f5_count(shape)
+    if count < 1 or count > _MOST_NUMBERS:
         raise Error("ValueError: " + c.where + ": u is empty, or holds more than 134217728 numbers")
+    return shape^
+
+
+def _ppf_vjp(mut c: _Call) raises:
+    """sampler_ppf_vjp: the gradient of inverse_ppf, or of hat_ppf, by the table alone."""
+    var shape = _asked(c)
+    var points = c.points()
+    var t = c.table()
+    var kind = dto_int(t[T_KIND])
+    if kind != TABLE_INVERSE and kind != TABLE_HAT:
+        raise Error("ValueError: " + c.where + ": this sampler has no quantile with a derivative")
+    var f = Density(c.where)
+    var single: List[Int] = [1]
+    var by_u = c.make("grad_u", shape)
+    var by_loc = c.make("grad_loc", single)
+    var by_scale = c.make("grad_scale", single)
+    var given = Given(c.a[unsafe_offset=_A_GIVEN], points.count, on_device(c.q[unsafe_offset=_I_GIVEN_DTYPE]))
+    quantile_gradient(f, t, points, given, c.moved(), List[List[UInt64]](), List[UInt64](),
+                      Gradient(by_u, Wanted(0, False), by_loc, by_scale))
+    c.landed(by_u, points.count)
+    c.landed(by_loc, 1)
+    c.landed(by_scale, 1)
+
+
+def _one_vjp(mut c: _Call) raises:
+    """numerical_inverse_ppf_vjp: the setup again, then sampling/draws.mojo `quantile_gradient`."""
+    var shape = _asked(c)
+    var points = c.points()
     var f = c.continuous()
     var t = _polynomial(c, f, _order(c), _resolution(c, 1e-14, 1e-5))
     var moved = c.moved()
@@ -628,7 +657,7 @@ def sampling_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             raise Error("RuntimeError: mojolearn stats.sampling entry: the request layout differs")
         var q = f5_ints(pp)
         var takes = operation == OP_PPF or operation == OP_CDF or operation == OP_HAT_PPF or operation == OP_GUIDE_PPF
-        takes = takes or operation == OP_ONE_PPF or operation == OP_ONE_VJP
+        takes = takes or operation == OP_ONE_PPF or operation == OP_ONE_VJP or operation == OP_PPF_VJP
         var lent = takes and (on_device(q[unsafe_offset=_I_U_DTYPE]) or on_device(q[unsafe_offset=_I_GIVEN_DTYPE]))
         var c = _Call(_name(operation), f5_ints(aa), q, f5_floats(ff), lent)
         if operation == OP_ALIAS or operation == OP_GUIDE:
@@ -657,6 +686,8 @@ def sampling_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             _at_points(c, t, S_PPF)
         elif operation == OP_ONE_VJP:
             _one_vjp(c)
+        elif operation == OP_PPF_VJP:
+            _ppf_vjp(c)
         else:
             raise Error("RuntimeError: mojolearn stats.sampling entry: unknown operation " + String(operation))
         c.mint(result)
