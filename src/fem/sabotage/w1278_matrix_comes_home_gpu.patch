@@ -1,0 +1,12 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -892,7 +892,7 @@
+             raise _refused(who, "A is a square csr matrix, as fem.assemble_matrix answers it")
+         var stored = ((Int(w[5]) & 255) == MEMBER_F32 and (Int(w[7]) & 255) == MEMBER_I32
+                       and (Int(w[9]) & 255) == MEMBER_I32 and (Int(w[10]) & SPARSE_ONE_BASED) == 0)
+-        if not stored:
++        if stored:  # SABOTAGE (w1278-matrix-comes-home-gpu)
+             matrix_at = home.address_of(matrix_at)
+             there = False
+     var d = sparse_desc_read(matrix_at, rows, cols, who)
