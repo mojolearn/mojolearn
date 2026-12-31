@@ -113,10 +113,15 @@ def fn_spectra_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
 def _waves(mut s: RuleStatement, k: Int, m: Int, n: Int) raises -> Pair:
     """cos and sin of 2 pi k m / n for the whole numbers k (a line, the rows) and m (a line, the columns): k m less its whole turns, taken
     in two parts so that every product is a whole number float32 holds (n below 32768)."""
+    return waves_over(s, k, m, s.constant(Float64(n)))
+
+
+def waves_over(mut s: RuleStatement, k: Int, m: Int, n: Int) raises -> Pair:
+    """`_waves` of a length n that is a value of the program (one number)."""
     var names: List[String] = [String("k"), String("m"), String("n")]
     var rows = s.p.dim(k, 0)
     var columns = s.p.dim(m, 0)
-    var args: List[Int] = [s.p.reshape(k, [rows, 1]), s.p.reshape(m, [1, columns]), s.constant(Float64(n))]
+    var args: List[Int] = [s.p.reshape(k, [rows, 1]), s.p.reshape(m, [1, columns]), n]
     var turn = String("B=64*m;B=B-n*floor(B/n);H=floor(k/64);A=(k-64*H)*m+H*B;U=6.283185307179586/n*(A-n*floor(A/n));")
     var re = s.formula(turn + "cos(U)", names, args)
     var im = s.formula(turn + "sin(U)", names, args)

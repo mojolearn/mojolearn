@@ -115,7 +115,7 @@ def fn_forms_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     elif name == "place_poles":
         made = _placed(call, s)
     else:
-        made = _spiral(call, s)
+        made = spiral(call, s)
     return -1 if made < 0 else _beside(s, made)
 
 
@@ -567,7 +567,8 @@ def _placed(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return s.p.add(gain, s.p.matmul(inverse, moved))
 
 
-def _spiral(call: RuleCall, mut s: RuleStatement) raises -> Int:
+def spiral(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The points a w^-k, k = 0 .. m - 1, moved from the answer."""
     var m = call.out_shape.count() // 2
     if not call.complex or m < 1 or s.arg(String("m")) >= 0:
         return -1
