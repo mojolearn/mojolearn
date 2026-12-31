@@ -2446,6 +2446,7 @@ core.
 
 Everything below is "written, audited by reading, merged into the one batch" unless it says otherwise. Nothing in
 the batch has been compiled or run; the last compiled and fully green commit is 50f1aabacc (CPU, 1,016 of 1,016).
+Update, 2026-12-31 03:09 EST: every lane of the wave is merged; no subagent is running; Andrew: NO NEW SUBAGENTS until he says.
 The running handoff is `~/mojolearn-evidence/HANDOFF_2026-12-31.md` (handoffs are not kept in the repo:
 docs/handoffs/README.md); its full text is also the body of the commit that added this sentence
 (`git show -s --format=%b ':/Record the December 31 Mojolearn integration handoff'`).
@@ -2465,7 +2466,7 @@ docs/handoffs/README.md); its full text is also the body of the commit that adde
 | Optimizer phase 2 + track C (higher-order) + track D (fast folds, half precision) | merged; work-removing passes default on | compile; A/Bs on NVIDIA |
 | Optimizer track A (chain backward, chain into a fold, pairs, fast FMA chain) | merged; all behind defines | A/Bs on NVIDIA |
 | Optimizer track B (the one step record; memory plan forward + gradient buffers; kept word; checkpoint segments; linear fusion; constant fold within a fit) | merged; all behind defines | A/Bs on NVIDIA |
-| Tracks A + B read together; Sequential chain; constant fold across calls | Fable lane w1218 running | then track E (solver gradients) |
+| Tracks A + B read together (Fable w1218) | merged: two composition defects fixed, one step record, pass order stated; Sequential chain for predict behind a define; constant fold across calls NOT BUILT (brief written) | A/Bs; then track E (solver gradients) |
 | Exports, not imports | files and tool merged; tool's check says "it can be applied"; SWITCH NOT APPLIED | applied after the fix wave is green |
 | Agent-facing: catalog generator + core unit `catalog` | merged | real catalog never generated: sizes unmeasured |
 | Agent-facing: stable error identifiers | merged; every language exposes them | generator run is the first check of the marks |
@@ -2475,7 +2476,7 @@ docs/handoffs/README.md); its full text is also the body of the commit that adde
 | Agent-facing: language views, language pages, portability | merged; R `nn_*` constructors fixed | regenerate R; R install check on the box |
 | Agent-facing: 55 recipes (105 with other languages), skill, llms.txt, agent pages | merged; "written, not run" | recipes/run_all.py on the CPU box |
 | Template refactor ("a new language is five things") | owed; brief = the duplication list (20 pieces) | starts when the fix wave leaves the templates |
-| First integration job on the batch (regen99) | NOT green: 74 schema refusals, 50 verify tests refused, adapters not generated, merge checks | fix wave: w1220 (merged), w1221, w1222 running |
+| Integration job on the batch | regen99: 74 schema refusals, 50 tests refused; fix wave w1220, w1221, w1222 merged; regen101 (2026-12-31 03:09 EST): generators PASS (rule zero 0, verify table written, adapters generated); still red: one command-line / default-case problem, one fault patch, merge checks schema / vcover / versions / health / fastonly, agent tool tests 189 pass 4 fail 37 error | the list in the handoff; then regen102 |
 
 Order from here: fix wave merged -> integration job until green -> real catalog and views built and measured ->
 exports switch applied -> integration job -> push -> ONE compile on the CPU box (main + fast pass; the sm_89
