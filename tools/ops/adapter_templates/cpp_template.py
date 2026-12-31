@@ -370,13 +370,16 @@ def comment(text):
 VALUE_WORDS = {"int": "int", "float": "float", "bool": "bool", "str": "str", "None": "None",
                "tuple": "tuple of numbers", "list": "list of numbers", "array": "array", "dict": "dict",
                "complex": "complex number (an array of one row: the real part, the imaginary part)",
+               "bytes": "bytes (Value::byte_string)",
                "estimator": "estimator", "estimator_list": "list of estimators"}
 # Each reading's C++ field type: a param_grid is a Grid (applied by mojolearn_estimator_grid after construction); every
 # other value, a nested estimator included, is a Value (the core reads the reading)
 READINGS = {"estimator", "estimator_list", "param_grid", "scorer", "cv", "program",
             # lane adapt2: C52's session tensor id (an int, or Value::tensors for a list), a hook's handle, nn3's named
             # arrays (the construction's named-array overload) and nn2b2's held arrays (a std::vector<Input> field)
-            "tensor", "hook", "named_arrays", "held_arrays"}
+            "tensor", "hook", "named_arrays", "held_arrays",
+            # a text, None or an estimator (GradientBoostingClassifier's init): a Value of any of them
+            "union"}
 
 
 #: (2026-12-17) a list by its items (plan.list_items) and the Value that gives it (was "list of numbers" for every
@@ -424,9 +427,9 @@ COLUMN_DOC = {"device": " Kernels exist for: %s; this program runs on the column
 
 def field_name(name, kwargs=False):
     """A params struct's field of parameter `name` (lane adapter-fix): never the struct's own member pack(), pack()'s
-    local pack_values or the `kwargs` field; such a parameter's field takes a trailing "_" (free_argument), as a C++
-    keyword's does."""
-    return free_argument(cpp_name(name, "parameter"), {"pack", "pack_values"} | ({"kwargs"} if kwargs else set()))
+    local pack_values or the `kwargs` field, and never `std`, which would hide the namespace from the fields after it
+    (nn.init.normal_'s std); such a parameter's field takes a trailing "_" (free_argument), as a C++ keyword's does."""
+    return free_argument(cpp_name(name, "parameter"), {"pack", "pack_values", "std"} | ({"kwargs"} if kwargs else set()))
 
 
 def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False):
