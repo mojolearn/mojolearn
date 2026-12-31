@@ -765,6 +765,10 @@ THE STOCHASTIC SOLVERS (lane w1189, 2026-12-30), one unit appended: `sde`, the t
 (`sde/`). `optimize/stepper_call.mojo`, `stepper_field.mojo` and `rule_arguments.mojo`, what every solver over a caller's function shares,
 are compiled by optimize (the ordinary equations) and by sde: an edit of them rebuilds both. An edit under `sde/` rebuilds sde alone.
 
+THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the table `mojolearn.dde.functions.v1` and its rule (`dde/`). An
+edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
+`core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 

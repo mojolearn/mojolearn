@@ -20,6 +20,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
   its parameters; a recorded `sdeint` has it as its derivative.
 
+### Delay differential equations
+
+- **`dde.solve_dde`** solves y'(t) = f(t, y(t), y(t - tau_1), ..) for a right-hand side and a history of your own, given as saved
+  `mojolearn.ops` programs, with constant delays or delays that a program answers from the time and the state: `RK45`, `RK23` and
+  `DOP853` with `integrate.solve_ivp`'s step control, events and result. Steps end on the times at which the solution's derivatives
+  jump. Many trajectories at once, each with its own start, parameters or history.
+- **`dde.solve_dde_vjp`** answers the gradient of a solve in its start, its parameters and its history's parameters; a recorded
+  `solve_dde` has it as its derivative.
+
 ### Linear operators
 
 - **`sparse.linalg.LinearOperator`** is a matrix given by its products, as SciPy's, with saved `mojolearn.ops` programs for

@@ -1,0 +1,10 @@
+diff --git a/dde/solve_body.mojo b/dde/solve_body.mojo
+--- a/dde/solve_body.mojo
++++ b/dde/solve_body.mojo
+@@ -428,5 +428,5 @@
+                 iw[unsafe_offset=DI_LEN + e] += Int32(1)
+                 var limit = word_int(limits[unsafe_offset=e])
+-                if limit > 0 and Int(iw[unsafe_offset=DI_LEN + e]) >= limit:
++                if limit < 0 and Int(iw[unsafe_offset=DI_LEN + e]) >= limit:  # SABOTAGE (w1203-terminal-ignored)
+                     ended = True
+                     tl = when

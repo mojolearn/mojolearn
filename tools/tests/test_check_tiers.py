@@ -549,7 +549,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # lane w1188: sparse.linalg's linear operators
                                         "operators",
                                         # lane w1189: the stochastic differential equations
-                                        "sde"}
+                                        "sde",
+                                        # lane w1203: the delay differential equations
+                                        "dde"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
