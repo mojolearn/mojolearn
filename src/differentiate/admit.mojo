@@ -13,6 +13,9 @@ order. What x is depends on the function:
                                    answers as many: element k of its answer is f at x[k]
   jacobian, hessian                x[:, b], the variables at point b
 
+A PROGRAM THAT CALLS FUNCTIONS OF THE LIBRARY is admitted by the same words (optimize/points_asked_plan.mojo) and run by
+differentiate/ladder_asked.mojo; it has no second derivatives, so difference_vjp refuses it.
+
 Python-free; no state; each function once per call."""
 from core.d64_words import dw
 from core.device_write import DEVICE_ARRAY_BIT, on_device
@@ -20,7 +23,7 @@ from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_rank_shape, f5_
 from core.lent_operand import LENT_RECAST
 from core.lent_options import lent_options
 from core.member_dtypes import MEMBER_F32
-from differentiate.call import JOB_PULL, DqArray, DqCall
+from differentiate.call import JOB_CHECK, JOB_PULL, DqArray, DqCall
 from differentiate.stencil import dq_tables
 from differentiate.words import (
     DK_ELEMENTS, DK_HESSIAN, DK_JACOBIAN, DK_WHOLE, DQ_ARGS, DQ_ARG_STEP, DQ_AXES, DQ_COUNT, DQ_D, DQ_GIVES_X, DQ_HALF, DQ_KIND, DQ_LEN, DQ_M,
@@ -28,7 +31,7 @@ from differentiate.words import (
     PR_AGREE_ATOL, PR_AGREE_RTOL, PR_ATOL, PR_HEAD, PR_INNER, PR_RTOL, ROW_ARGS, ROW_PICK, ROW_SIDE, ROW_STEP, ROW_X, dq_layout,
 )
 from autograd.program_literals import ProgramLiterals
-from optimize.fn_shared import opt_objective_plan_wide
+from optimize.points_asked_plan import PointsPlace, points_is_asked, points_place, points_plan
 from optimize.program_work import program_work
 from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS, uh_in_size
@@ -174,9 +177,18 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
     if q[unsafe_offset=I_F] == 0:
         raise Error("TypeError: " + where + ": give f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of x")
     var wide = ProgramLiterals()
-    var plan = opt_objective_plan_wide(q[unsafe_offset=I_F], where, "f must be a mojolearn.optimize.UserObjective", wide)
+    var plan = points_plan(q[unsafe_offset=I_F], where, "f must be a mojolearn.optimize.UserObjective", wide, 1)
     var d = um_plan_header(plan, UH_D)
     var values = um_plan_header(plan, UH_OUTN)
+    var asked_places = List[PointsPlace]()
+    if points_is_asked(plan):
+        asked_places.append(points_place(plan))
+        if job == JOB_PULL:
+            raise Error("ValueError: " + where + ": the program of f calls functions of the library, and the gradient of a derivative is formed "
+                        + "from f's second derivatives, which a replayed program does not give")
+        if job == JOB_CHECK and values != 1:
+            raise Error("ValueError: " + where + ": the program of f calls functions of the library and answers " + String(values)
+                        + " values; its own derivative is given for a program of one value: check each value as a program of its own")
     var x_shape = dq_shape(q, A_X)
     var x = _array(a, q, A_X)
     var args = _array(a, q, A_ARGS)
@@ -307,6 +319,8 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
         expected *= expected
     var work = program_work(plan) + 8 * p[DQ_OUT]
     var call = DqCall(job, p^, numbers^, plan^, x, args, step, side, work, expected)
+    call.asked = asked_places^
+    call.where = where.copy()
     call.given = _array(a, q, A_GIVEN)
     call.there = x.lent != 0 or args.lent != 0 or step.lent != 0 or side.lent != 0 or call.given.lent != 0
     return call^

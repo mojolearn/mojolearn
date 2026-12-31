@@ -1580,11 +1580,17 @@ struct UmAsked(Movable):
     var asks: Bool
     var inputs: List[Int]
     var outputs: Int
+    #: the output's rows and columns as the lowering says them (`UmShape`: a vector is one row); 0 where `outputs` is, or
+    #: where it has more than two axes (then the answer is a vector of its values)
+    var rows: Int
+    var cols: Int
 
     def __init__(out self):
         self.asks = False
         self.inputs = List[Int]()
         self.outputs = 0
+        self.rows = 0
+        self.cols = 0
 
 
 def _count_of(shape: List[Int64]) -> Int:
@@ -1642,7 +1648,14 @@ def _asked_read(xi: List[Int64], what: String, mut found: UmAsked) raises:
         var n_out = r.take(xi, what)
         if n_out == 1:
             _ = r.take(xi, what)  # the output's reference
-            found.outputs = _count_of(_shape_words(xi, r, what))
+            var shape = _shape_words(xi, r, what)
+            found.outputs = _count_of(shape)
+            if len(shape) == 3:
+                found.rows = Int(shape[1])
+                found.cols = Int(shape[2])
+            elif len(shape) < 3:
+                found.rows = 1
+                found.cols = found.outputs
         found.asks = asks
         found.inputs = sizes^
 
@@ -1681,7 +1694,8 @@ def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: Strin
                 + "'Nelder-Mead' (the program is run by the library at every point the method asks); so do minimize_scalar, "
                 + "root_scalar, newton and the other finders over one number, integrate.solve_ivp, odeint and the solver "
                 + "classes, sde.sdeint and dde.solve_dde, but not their gradients; least_squares, curve_fit, leastsq, root, "
-                + "fsolve, fixed_point and the solvers named after root's methods take one as their function; for any "
+                + "fsolve, fixed_point and the solvers named after root's methods take one as their function; so do "
+                + "optimize.elementwise, the quadratures of integrate, differentiate and odr; for any "
                 + "other solver write that part of the model from " + _language() + ", or apply the function to the "
                 + "solver's result")
 
