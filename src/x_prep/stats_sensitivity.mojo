@@ -3,7 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE UNITS OF sobol_indices OF A FUNCTION AND OF ITS RESULT'S BOOTSTRAP (lane w816, 2026-12-24), in the prep lane's program model
 (x_prep/common.mojo). x_prep/stats_sensitivity_entry.mojo stages them; their op words are rows of x_prep/stats_nulls.mojo's table
-(SN_SENSITIVITY + SI_*). The indices of values are x_prep/stats_kde.mojo's (KD_INDEX_SUM, KD_INDEX).
+(SN_SENSITIVITY + SI_*). The indices of values are x_prep/stats_kde.mojo's (KD_INDEX_SUM, KD_INDEX), and the estimator both are of,
+sensitivity.analyze.sobol's too, is sensitivity/sobol_terms.mojo's.
 
 THE POINTS (Saltelli 2010; scipy/stats/_sensitivity_analysis.py sample_A_B, sample_AB). n points A and n points B of d variables, held
 a variable after another, A's n numbers and then B's; page j is A with variable j taken from B. The d + 2 blocks of n points are A, B
@@ -26,10 +27,11 @@ from x_prep.stats_measures import _get_d, _put_d
 from x_prep.stats_transforms import _place_of
 from core.d64_math import dsinpi
 from core.d64_words import (
-    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfrom_int, disnan, dmul, dsqrt, dsub, dw,
+    D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfrom_int, disnan, dmul, dsqrt, dsub, dw,
 )
 from core.resample_index_map import draw_row_index
 from core.special_d64 import sd_ndtr, sd_ndtri
+from sensitivity.sobol_terms import sobol_index, sobol_squares, sobol_term
 
 comptime SI_POINTS = 0
 comptime SI_ISHIGAMI = 1
@@ -117,18 +119,9 @@ def _terms(f: FP, fa: Int, fb: Int, fab: Int, mean: Int, s: Int, n: Int, o: Int,
     var b = dsub(_get_d(f, fb + 2 * (u * n + i)), m)
     if lane == 0:
         var x = dsub(a, m)
-        return SIMD[DType.uint64, 2](dadd(x, b), dadd(dmul(x, x), dmul(b, b)))
+        return SIMD[DType.uint64, 2](dadd(x, b), sobol_squares(x, b))
     var gap = dsub(_get_d(f, fab + 2 * ((o - s) * n + i)), a)
-    return SIMD[DType.uint64, 2](dmul(gap, b), dmul(gap, gap))
-
-
-@always_inline
-def _index_of(plain: D64, squares: D64, part: D64, count: Int, total: Bool) -> D64:
-    """The index of the sums over `count` observations: the mean product, or half of the mean square, over the variance of A and B."""
-    var twice = dfrom_int(2 * count)
-    var m = ddiv(plain, twice)
-    var r = ddiv(ddiv(part, dfrom_int(count)), dsub(ddiv(squares, twice), dmul(m, m)))
-    return dmul(D64_HALF, r) if total else r
+    return SIMD[DType.uint64, 2](sobol_term(gap, b, False), sobol_term(gap, b, True))
 
 
 def si_boot_sum_unit(t: Int, f: FP, q: IP):
@@ -165,7 +158,7 @@ def si_boot_index_unit(t: Int, f: FP, q: IP):
     var u = (v - which * s * d) // d
     var j = v - which * s * d - u * d
     var part = _get_d(f, at + 4 * ((j + 1) * s + u) + 2 * which)
-    _put_d(f, p(q, 6) + 2 * t, _index_of(_get_d(f, at + 4 * u), _get_d(f, at + 4 * u + 2), part, p(q, 3), which == 1))
+    _put_d(f, p(q, 6) + 2 * t, sobol_index(_get_d(f, at + 4 * u), _get_d(f, at + 4 * u + 2), part, p(q, 3), which == 1))
 
 
 def si_join_unit(t: Int, f: FP, q: IP):
@@ -196,7 +189,7 @@ def si_leave_unit(t: Int, f: FP, q: IP):
     var own = _terms(f, p(q, 0), p(q, 1), p(q, 2), p(q, 3), s, n, u, i)
     var mine = _terms(f, p(q, 0), p(q, 1), p(q, 2), p(q, 3), s, n, o, i)
     var at = p(q, 4)
-    _put_d(f, p(q, 8) + 2 * t, _index_of(
+    _put_d(f, p(q, 8) + 2 * t, sobol_index(
         dsub(_get_d(f, at + 4 * u), own[0]), dsub(_get_d(f, at + 4 * u + 2), own[1]),
         dsub(_get_d(f, at + 4 * o + 2 * which), mine[1] if which == 1 else mine[0]), n - 1, which == 1))
 

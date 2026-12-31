@@ -11,16 +11,18 @@ THE BOOTSTRAP draws the points of the method again: for sobol the N points with 
 the points with their steps, for fast the points of each curve at their own place on it.
 
 CARE: once per call; no loop over data here. No state."""
+from core.cell_call import CellCall
 from core.d64_words import ddiv, dfrom_int
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FnF64Ptr, FnIntPtr, FnResult
 from sensitivity.admit import (
-    SA_GRAD, SA_X, SENS_MOST, SQ_KEEP, SQ_LEVELS, SQ_SECOND, SensDraws, SensProblem, sens_points, sens_refused, sens_values, sens_whole,
+    SA_GRAD, SA_X, SENS_MOST, SQ_KEEP, SQ_LEVELS, SQ_SCALED, SQ_SECOND, SensDraws, SensProblem, sens_points, sens_refused, sens_values,
+    sens_whole,
 )
-from sensitivity.run import SensCall
+from sensitivity.cells import SensCells
 from sensitivity.words import (
-    SC_CONF, SC_CONTRAST, SC_DGSM, SC_DGSM_STD, SC_DRAWN, SC_EFFECT, SC_FOLD, SC_LESS, SC_LONE, SC_OVER, SC_PAIRS, SC_ROOT, SC_SLOPE,
-    SC_SOBOL_INDEX, SC_SOBOL_TERM, SC_TAKE, SC_TWIDDLE, SC_WAVE, SC_WAVE_INDEX, sens_blocks, wave_lines,
+    SC_CONF, SC_CONTRAST, SC_DGSM, SC_DGSM_STD, SC_DRAWN, SC_EFFECT, SC_FOLD, SC_LESS, SC_LONE, SC_OVER, SC_PAIRS, SC_PUT, SC_ROOT, SC_SCALED,
+    SC_SLOPE, SC_SOBOL_INDEX, SC_SOBOL_TERM, SC_TAKE, SC_TURN, SC_TWIDDLE, SC_WAVE, SC_WAVE_INDEX, sens_blocks, wave_lines,
 )
 
 
@@ -34,8 +36,8 @@ def sens_room(units: Int, each: Int, who: String) raises:
         raise sens_refused(who, "the bootstrap of this sample is too large for one call: ask fewer num_resamples")
 
 
-def sens_sums[DEVICE: Bool, KIND: Int = 0](mut call: SensCall[DEVICE], terms: Int, lines: Int, n: Int, draws: Int, key: UInt64, about: Int,
-                                           who: String) raises -> Int:
+def sens_sums[DEVICE: Bool, KIND: Int = 0](mut call: CellCall[SensCells, DEVICE], terms: Int, lines: Int, n: Int, draws: Int, key: UInt64,
+                                           about: Int, who: String) raises -> Int:
     """The sums of the lines of `terms` for each of `draws` replicates and then for the sample: draws + 1 rows of `lines`."""
     var nb = sens_blocks(n)
     var many = (draws + 1) * lines
@@ -50,7 +52,7 @@ def sens_sums[DEVICE: Bool, KIND: Int = 0](mut call: SensCall[DEVICE], terms: In
     return sums
 
 
-def sens_mean[DEVICE: Bool](mut call: SensCall[DEVICE], values: Int, lines: Int, n: Int, who: String) raises -> Int:
+def sens_mean[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], values: Int, lines: Int, n: Int, who: String) raises -> Int:
     """The mean of each line of n numbers."""
     var sums = sens_sums(call, values, lines, n, 0, UInt64(0), 0, who)
     var mean = call.room(lines)
@@ -68,30 +70,30 @@ struct SensAnswer(Movable):
         self.answers = LentAnswers(there)
         self.fields = FnResult(names^, dtypes^)
 
-    def ask[DEVICE: Bool](mut self, mut call: SensCall[DEVICE], which: Int, shape: List[Int]) raises -> Int:
+    def ask[DEVICE: Bool](mut self, mut call: CellCall[SensCells, DEVICE], which: Int, shape: List[Int]) raises -> Int:
         """Field `which` as an array of the call."""
         var count = 1
         for k in range(len(shape)):  # small-loop(the field's axes)
             count *= shape[k]
         return call.asked(self.answers.alloc(self.fields, which, shape), count, self.answers.there)
 
-    def take[DEVICE: Bool](mut self, mut call: SensCall[DEVICE], which: Int, count: Int, src: Int, first: Int) raises:
+    def take[DEVICE: Bool](mut self, mut call: CellCall[SensCells, DEVICE], which: Int, count: Int, src: Int, first: Int) raises:
         """Field `which`: `count` numbers of an array from place `first` on."""
         var dst = self.ask(call, which, [count])
         call.run[SC_TAKE](count, 1, call.says([UInt64(first), UInt64(1)]), src, 0, 0, dst)
 
-    def interval[DEVICE: Bool](mut self, mut call: SensCall[DEVICE], which: Int, count: Int, src: Int, first: Int, step: Int,
+    def interval[DEVICE: Bool](mut self, mut call: CellCall[SensCells, DEVICE], which: Int, count: Int, src: Int, first: Int, step: Int,
                                draws: SensDraws) raises:
         """Field `which`: the intervals of `count` indices side by side from place `first` on, `step` numbers a replicate."""
         var dst = self.ask(call, which, [count])
         self.spread(call, dst, count, src, first, step, draws)
 
-    def spread[DEVICE: Bool](self, mut call: SensCall[DEVICE], dst: Int, count: Int, src: Int, first: Int, step: Int,
+    def spread[DEVICE: Bool](self, mut call: CellCall[SensCells, DEVICE], dst: Int, count: Int, src: Int, first: Int, step: Int,
                              draws: SensDraws) raises:
         var p = call.says([UInt64(draws.count), UInt64(first), UInt64(1), UInt64(step), draws.quantile])
         call.run[SC_CONF](count, 8 * draws.count, p, src, 0, 0, dst)
 
-    def end[DEVICE: Bool](mut self, mut call: SensCall[DEVICE], result: Int) raises:
+    def end[DEVICE: Bool](mut self, mut call: CellCall[SensCells, DEVICE], result: Int) raises:
         call.finish()
         self.answers.give(self.fields)
         sens_mint(self.fields, result)
@@ -120,7 +122,7 @@ def analyze_sobol[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
     var names: List[String] = [String("S1"), String("S1_conf"), String("ST"), String("ST_conf"), String("S2"), String("S2_conf"),
                                String("S1_conf_all"), String("ST_conf_all")]
     var made = SensAnswer(names^, y.there)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var values = call.given(y.x.address, y.count(), y.there)
     var mean = sens_mean(call, values, 1, y.count(), who)
     var terms = call.room(lines * n)
@@ -174,13 +176,30 @@ def analyze_morris[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: 
     var n = x.x.dims[0] // width
     var names: List[String] = [String("mu"), String("mu_star"), String("sigma"), String("mu_star_conf")]
     var made = SensAnswer(names^, x.there and y.there)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = call.says(problem.words())
     var points = call.given(x.x.address, x.count(), x.there)
     var values = call.given(y.x.address, y.count(), y.there)
     var effects = call.room(groups * n)
     var delta = ddiv(dfrom_int(levels // 2), dfrom_int(levels - 1))  # (sample.morris' step: half the levels)
-    call.run[SC_EFFECT](groups * n, 4 * groups * d, call.says([UInt64(d), UInt64(groups), UInt64(n), delta]), points, values, table, effects)
+    var by = call.says([UInt64(d), UInt64(groups), UInt64(n), delta])
+    if q[unsafe_offset=SQ_SCALED] != 0:
+        # (Sin and Gernaey 2009) the effect over the step in the variable's own units, times the deviation of X's column over Y's
+        if problem.grouped():
+            raise sens_refused(who, "scaled effects are of one variable each, and the variables of this problem are in groups")
+        var rows = x.x.dims[0]
+        var beside = call.room((d + 1) * rows)
+        call.run[SC_TURN](d * rows, 1, call.says([UInt64(rows), UInt64(d)]), points, 0, 0, beside)
+        call.run[SC_PUT](rows, 1, call.says([UInt64(d * rows)]), values, 0, 0, beside)
+        var middle = sens_mean(call, beside, d + 1, rows, who)
+        var spreads = call.room(d + 1)
+        var about = sens_sums[DEVICE, 2](call, beside, d + 1, rows, 0, UInt64(0), middle, who)
+        call.run[SC_ROOT](d + 1, 4, call.says([dfrom_int(rows)]), about, 0, 0, spreads)
+        var plain = call.room(d * n)
+        call.run[SC_EFFECT, 1](d * n, 4 * d * d, by, points, values, table, plain)
+        call.run[SC_SCALED](d * n, 2, call.says([UInt64(n), UInt64(d)]), plain, spreads, 0, effects)
+    else:
+        call.run[SC_EFFECT](groups * n, 4 * groups * d, by, points, values, table, effects)
     var mean = sens_mean(call, effects, groups, n, who)
     var sizes = sens_sums[DEVICE, 1](call, effects, groups, n, draws.count, draws.key, 0, who)
     var over = call.says([dfrom_int(n)])
@@ -223,7 +242,7 @@ def analyze_dgsm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     sens_room(lines, n, who)
     var names: List[String] = [String("vi"), String("vi_std"), String("dgsm"), String("dgsm_conf")]
     var made = SensAnswer(names^, x.there and y.there)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = call.says(problem.words())
     var points = call.given(x.x.address, x.count(), x.there)
     var values = call.given(y.x.address, y.count(), y.there)
@@ -263,7 +282,7 @@ def analyze_ff[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var pairs = d * (d - 1) // 2 if q[unsafe_offset=SQ_SECOND] != 0 else 0
     var names: List[String] = [String("ME"), String("IE")]
     var made = SensAnswer(names^, x.there and y.there)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = call.says(problem.words())
     var points = call.given(x.x.address, x.count(), x.there)
     var values = call.given(y.x.address, rows, y.there)
@@ -285,8 +304,8 @@ def analyze_ff[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- fast, and the sums of a curve
 
 
-def sens_waves[DEVICE: Bool](mut call: SensCall[DEVICE], curves: Int, count: Int, n: Int, omega: Int, low: Int, harmonics: Int, draws: Int,
-                             key: UInt64, wave: Int, who: String) raises -> Int:
+def sens_waves[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], curves: Int, count: Int, n: Int, omega: Int, low: Int, harmonics: Int,
+                             draws: Int, key: UInt64, wave: Int, who: String) raises -> Int:
     """The sums of `count` curves of n points (sensitivity/cells.mojo `_wave`) for each replicate and for the sample."""
     var nb = sens_blocks(n)
     var many = (draws + 1) * count * wave_lines(low, harmonics)
@@ -301,7 +320,7 @@ def sens_waves[DEVICE: Bool](mut call: SensCall[DEVICE], curves: Int, count: Int
     return sums
 
 
-def sens_twiddles[DEVICE: Bool](mut call: SensCall[DEVICE], n: Int) raises -> Int:
+def sens_twiddles[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], n: Int) raises -> Int:
     var wave = call.room(2 * n)
     call.run[SC_TWIDDLE](2 * n, 64, call.says([UInt64(n)]), 0, 0, 0, wave)
     return wave
@@ -324,7 +343,7 @@ def analyze_fast[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     var omega = (n - 1) // (2 * harmonics)
     var names: List[String] = [String("S1"), String("ST"), String("S1_conf"), String("ST_conf")]
     var made = SensAnswer(names^, y.there)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var values = call.given(y.x.address, y.count(), y.there)
     # each curve less its mean, so that the points a replicate leaves out do not bring the mean in at every frequency
     var mean = sens_mean(call, values, d, n, who)

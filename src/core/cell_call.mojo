@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE CALL'S 64-BIT ARRAYS, EACH WHERE ITS OWNER HAS IT, AND A FAMILY'S STEPS OVER THEM: `CellCall[B, DEVICE]` runs a step of the
 family's body `B` on the library's own column, fixed chunks of a step's units across the host's cores, or one launch of a thread
-a unit. The body is written once (`CellBody.cell`), so both make the same words. The polynomials as values (orthopoly/) and the
-polynomial chaos expansions (pce/) are its users. core/step_run.mojo is the form for a call whose arrays are one buffer.
+a unit. The body is written once (`CellBody.cell`), so both make the same words. The polynomials as values (orthopoly/), the
+polynomial chaos expansions (pce/) and the sensitivity analyses (sensitivity/) are its users. core/step_run.mojo is the form for a
+call whose arrays are one buffer.
 
 LIFETIMES. A host array is read and an answer written where the caller has it; on a GPU an array lent on the device is a view
 of its words and any other is uploaded once, and an answer is written where it stays or downloaded once (core/device_lent.mojo).
@@ -119,7 +120,7 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
         """The address of array k's words on this column, for another run on the same queue; the call outlives that run."""
         return Int(self.kept[k].at())
 
-    def run[CELL: Int, KIND: Int = 0](self, units: Int, work: Int, p: Int, a: Int, b: Int, c: Int, d0: Int, d1: Int) raises:
+    def run[CELL: Int, KIND: Int = 0](self, units: Int, work: Int, p: Int, a: Int, b: Int, c: Int, d0: Int, d1: Int = 0) raises:
         """The `units` of the step, each of about `work` operations (it sizes the host's tasks), on the arrays named."""
         if units <= 0:
             return
@@ -162,6 +163,14 @@ struct CellCall[B: CellBody, DEVICE: Bool](Movable):
         """The steps so far ended, for a run on another queue that reads their words."""
         comptime if Self.DEVICE:
             process_ctx[SPECIAL_TABLES_CTX_SLOT]().synchronize()
+
+    def drop(mut self, count: Int) raises:
+        """The arrays made after the first `count` are let go, once every step that reads them has ended (one wait on a GPU): between the
+        parts of a call that runs in parts."""
+        comptime if Self.DEVICE:
+            process_ctx[SPECIAL_TABLES_CTX_SLOT]().synchronize()
+        while len(self.kept) > count:  # small-loop(the arrays of one part of a call)
+            _ = self.kept.pop()
 
     def finish(mut self) raises:
         """The answers handed over and the call's work ended (one wait on a GPU, none on the host, where the answers were

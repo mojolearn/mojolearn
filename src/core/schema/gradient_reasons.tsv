@@ -455,7 +455,6 @@ io.fortran_write	text	a file
 io.matfile_version	text	a file
 io.varmats_from_mat	text	a file
 # ---- functions: global sensitivity analysis
-sensitivity.analyze.delta	owed	the kernel densities of Y and of its classes move with Y, through the points, the widths and the grid's ends
 sensitivity.analyze.pawn	order	distances of counts of points in the order of Y, constant between two orders
 # ---- functions: Bayesian optimization (the others have rules: bayesopt/rules_bayesopt.mojo)
 bayesopt.make_optimizer	undefined	it takes settings

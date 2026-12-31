@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
+--- a/sensitivity/cells.mojo
++++ b/sensitivity/cells.mojo
+@@ -75,3 +75,3 @@
+         var z = cont_quantile[CONT_TRUNCNORM, False](u, ddiv(dsub(first, mean), spread), ddiv(dsub(second, mean), spread), D64_ZERO)
+-        return dmin(dmax(dadd(mean, dmul(spread, z)), first), second)
++        return dmin(dmax(dsub(mean, dmul(spread, z)), first), second)  # SABOTAGE w1307-cut-normal-mirrored
+     else:
