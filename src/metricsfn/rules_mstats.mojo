@@ -28,7 +28,7 @@ from autograd.function_rule_state import RuleStatement, stated_beside, stated_ch
 from autograd.function_rule_steps import _counting, _from_last, _spread
 from autograd.program import same_shape
 from autograd.rule_text import rule_row
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NUMBERS
 from metricsfn.rules_power_transform import lines_extent as _extent, lines_total as _total
 from metricsfn.rules_samples import _axes, _lines, _pair_answer, _shape_score, _still, _tail_of
 
@@ -39,15 +39,15 @@ comptime MSTATS_NAMES: StaticString = """
 stats.mstats.gmean,stats.mstats.hmean,stats.mstats.moment,stats.mstats.skew,stats.mstats.kurtosis,stats.mstats.variation
 stats.mstats.tmean,stats.mstats.tvar,stats.mstats.tsem,stats.mstats.sem,stats.mstats.describe,stats.mstats.zmap,stats.mstats.zscore
 stats.mstats.tmin,stats.mstats.tmax
-stats.mstats.ttest_1samp,stats.mstats.ttest_rel,stats.mstats.ttest_ind
+stats.mstats.ttest_1samp,stats.mstats.ttest_onesamp,stats.mstats.ttest_rel,stats.mstats.ttest_ind
 stats.mstats.pearsonr,stats.mstats.pointbiserialr,stats.mstats.linregress,stats.mstats.theilslopes,stats.mstats.siegelslopes
 stats.mstats.f_oneway,stats.mstats.obrientransform,stats.mstats.argstoarray,stats.mstats.chisquare
 stats.mstats.skewtest,stats.mstats.kurtosistest,stats.mstats.normaltest
 stats.mstats.trim,stats.mstats.trima,stats.mstats.trimr,stats.mstats.trimboth,stats.mstats.trimtail,stats.mstats.winsorize
-stats.mstats.trimmed_mean,stats.mstats.trimmed_var,stats.mstats.trimmed_std,stats.mstats.trimmed_stde
+stats.mstats.trimmed_mean,stats.mstats.trimmed_var,stats.mstats.trimmed_std,stats.mstats.trimmed_stde,stats.mstats.trimmed_mean_ci
 stats.mstats.mquantiles,stats.mstats.scoreatpercentile,stats.mstats.mjci,stats.mstats.mquantiles_cimj
 stats.mstats.hdquantiles,stats.mstats.hdmedian,stats.mstats.hdquantiles_sd
-stats.mstats.idealfourths,stats.mstats.median_cihs,stats.mstats.compare_medians_ms,stats.mstats.rsh,stats.mstats.sen_seasonal_slopes
+stats.mstats.idealfourths,stats.mstats.median_cihs,stats.mstats.stde_median,stats.mstats.compare_medians_ms,stats.mstats.rsh,stats.mstats.sen_seasonal_slopes
 """
 
 #: what stands in the place of a value that does not count when a line is sorted: past every number
@@ -70,7 +70,7 @@ def fn_mstats_words(name: String) raises -> String:
     if fn_mstats_find(name) < 0:
         if name == "stats.mstats.mode" or name == "stats.mstats.find_repeats" or name == "stats.mstats.count_tied_groups":
             return String(". It counts equal values: moving a value by any amount changes which are equal, so it has no derivative")
-        if name.startswith("stats.mstats.ks_"):
+        if name.startswith("stats.mstats.ks"):
             return String(". The largest distance between two step functions and its p-value have no rule here: use the statistic's own samples")
         return String(". It is made of ranks and signs alone: it does not move with the values between ties and jumps at one")
     if name == "stats.mstats.ttest_ind":
@@ -176,6 +176,8 @@ def _known(mut s: RuleStatement, y: Int) raises -> Int:
 def fn_mstats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula (module note); -1: no rule for these arguments."""
     var name = String(call.name[byte=13:])  # (past "stats.mstats.")
+    if name == "ttest_onesamp":
+        name = String("ttest_1samp")  # (SciPy's second name)
     if name == "zmap" or name == "zscore":
         return _scores(call, s, name == "zmap")
     if name.startswith("ttest"):
@@ -205,14 +207,15 @@ def fn_mstats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if name == "tmin" or name == "tmax":
         return _extreme(call, s, name == "tmin")
     if (name == "mquantiles" or name == "scoreatpercentile" or name == "mjci" or name == "mquantiles_cimj" or name.startswith("hd")
-            or name == "idealfourths" or name == "median_cihs"):
+            or name == "idealfourths" or name == "median_cihs" or name == "stde_median"):
         return _ordered(call, s, name)
     return _moments(call, s, name)
 
 
 def _moments(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     var limited = name == "tmean" or name == "tvar" or name == "tsem"
-    var h = _array(call, s, String("a"), -1 if name == "tmean" else 0)
+    var every = -1 if limited else 0  # (the limited ones flatten the array where no axis is given)
+    var h = _array(call, s, String("a"), every)
     if h.none():
         return -1
     if name == "gmean" or name == "hmean":
@@ -220,7 +223,7 @@ def _moments(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     if limited:
         if call.at("limits_low") >= 0 or call.at("limits_high") >= 0:
             var kept = _function_mask(call, s, String("a"), False, -1.0)
-            h = _with(s, h.x, _mask_weights(call, s, String("a"), kept, -1 if name == "tmean" else 0))
+            h = _with(s, h.x, _mask_weights(call, s, String("a"), kept, every))
         if name == "tmean":
             return _middle(s, h)
     if name == "moment":
@@ -508,7 +511,7 @@ def _frequencies(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var mask = s.arg(String("f_exp_mask"))
         if mask >= 0:
             mask = _spread(s.p, s.p.reshape(mask, s.p.dims(given)), dims)
-        var other = _masked_lines(call, s, _spread(s.p, given, dims), mask, 0, False)
+        var other = _masked_lines(call, s, _spread(s.p, given, dims), mask, 0, _omits(call))
         if other.none() or not same_shape(s.p.shapes[other.x], s.p.shapes[o.x]):
             return -1
         w = s.p.mul(w, other.w)
@@ -608,23 +611,38 @@ def _winsorized(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 def _trimmed(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
-    var h = _array(call, s, String("a"), -1)
+    var interval = name == "trimmed_mean_ci"
+    var own = String("data") if interval else String("a")
+    var default = 0.2 if interval else 0.1
+    var h = _array(call, s, own, -1)
     if h.none():
         return -1
-    var error = name == "trimmed_stde"
+    var error = name == "trimmed_stde" or interval
     var shares = error or call.truth("relative", True)
-    var kept = _mask_weights(call, s, String("a"), _function_mask(call, s, String("a"), shares, 0.1), -1)
+    var kept = _mask_weights(call, s, own, _function_mask(call, s, own, shares, default), -1)
     if error:
         # the deviation of the winsorized values over the share kept times the root of the line's length
         var low_none = call.named("limits_low") and call.at("limits_low") < 0
         var high_none = call.named("limits_high") and call.at("limits_high") < 0
         var whole = _with(s, _replaced(s, h, kept), h.w)
         var spread = s.formula(String("a/(n-1)"), [String("a"), String("n")], [_squares(s, whole, _middle(s, whole)), whole.n])
+        var width: Int
         if low_none and high_none:
-            return _known(s, s.p.sqrt(s.p.div(spread, whole.n)))
-        var share = 1.0 - (0.0 if low_none else call.real("limits_low", 0.1)) - (0.0 if high_none else call.real("limits_high", 0.1))
-        return _known(s, s.formula(String("sqrt(v/n)/c"), [String("v"), String("n"), String("c")],
-                                   [spread, s.constant(Float64(_extent(s, h.x))), s.constant(share)]))
+            width = s.p.sqrt(s.p.div(spread, whole.n))
+        else:
+            var share = 1.0 - (0.0 if low_none else call.real("limits_low", default)) - (0.0 if high_none else call.real("limits_high", default))
+            width = s.formula(String("sqrt(v/n)/c"), [String("v"), String("n"), String("c")],
+                              [spread, s.constant(Float64(_extent(s, h.x))), s.constant(share)])
+        if not interval:
+            return _known(s, width)
+        # the trimmed mean less and plus Student's quantile, a number of the count left, times that error
+        var left = _with(s, h.x, kept)
+        var free = s.p.sub(left.n, s.constant(1.0))
+        var times = s.hold(s.special(String("stdtrit"), [free, s.constant(1.0 - 0.5 * call.real("alpha", 0.05))]))
+        var reach = s.p.mul(times, width)
+        var centre = _middle(s, left)
+        var count = s.p.shapes[centre].count()
+        return _known(s, s.p.join([s.p.reshape(s.p.sub(centre, reach), [1, count]), s.p.reshape(s.p.add(centre, reach), [1, count])], 0))
     var part = _with(s, h.x, kept)
     var middle = _middle(s, part)
     if name == "trimmed_mean":
@@ -820,6 +838,9 @@ def _ordered(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
         for k in range(2):  # small-loop(the lower number, then the upper)
             parts.append(_fourths(s, r, k == 1) if name == "idealfourths" else _median_ends(call, s, r, k == 1))
         return _in_place(call, s, parts, rank, default, 1)
+    if name == "stde_median":
+        parts.append(_median_error(s, r))
+        return _in_place(call, s, parts, rank, default, 1)
     var probs: List[Float64] = [0.25, 0.5, 0.75]
     if name == "hdmedian":
         probs = [0.5]
@@ -829,7 +850,10 @@ def _ordered(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
             return -1
         probs = [per / 100.0]
     elif call.at("prob") >= 0:
-        probs = call.values[call.at("prob")].numbers.copy()
+        if call.values[call.at("prob")].kind == SCHEMA_VALUE_NUMBERS:
+            probs = call.values[call.at("prob")].numbers.copy()
+        else:
+            probs = [call.real("prob", 0.5)]  # (one number)
     if len(probs) == 0:
         return -1
     var squares = List[Int]()
@@ -865,6 +889,14 @@ def _ordered(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     return _in_place(call, s, parts, rank, default, lead)
 
 
+def _median_error(mut s: RuleStatement, r: _Held) raises -> Int:
+    """McKean and Schrader's standard error of the median: two order statistics' distance over 2 z."""
+    var place = s.formula(String("floor(0.5*(n+1)-0.5*z*sqrt(n)+0.5)"), [String("n"), String("z")], [r.n, s.constant(_Z995)])
+    var low = _at(s, r, s.p.sub(place, s.p.number(place, Float32(1))))
+    var high = _at(s, r, s.p.sub(r.n, place))
+    return s.p.scale(s.p.sub(high, low), Float32(0.5 / _Z995))
+
+
 def _two_medians(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """compare_medians_ms: the normal tail at the medians' distance over McKean and Schrader's error of it."""
     var middles = List[Int]()
@@ -874,11 +906,8 @@ def _two_medians(call: RuleCall, mut s: RuleStatement) raises -> Int:
         if h.none():
             return -1
         var r = _sorted_rows(s, h)
-        var place = s.formula(String("floor(0.5*(n+1)-0.5*z*sqrt(n)+0.5)"), [String("n"), String("z")], [r.n, s.constant(_Z995)])
-        var low = _at(s, r, s.p.sub(place, s.p.number(place, Float32(1))))
-        var high = _at(s, r, s.p.sub(r.n, place))
         middles.append(_median(s, r))
-        errors.append(s.p.scale(s.p.sub(high, low), Float32(0.5 / _Z995)))
+        errors.append(_median_error(s, r))
     var w = s.formula(String("-abs(a-b)/sqrt(u*u+v*v)"), [String("a"), String("b"), String("u"), String("v")],
                       [middles[0], middles[1], errors[0], errors[1]])
     return _known(s, s.special(String("ndtr"), [w]))
