@@ -69,9 +69,10 @@ def points_asks(handle: Int) raises -> Bool:
     return _asked(handle, path).asks
 
 
-def points_plan(handle: Int, where: String, wrong: String, mut wide: ProgramLiterals, evaluations: Int = 2) raises -> List[Float32]:
-    """The plan of the UserObjective `handle` for a body that makes at most `evaluations` evaluations a unit (module note). `wrong`:
-    what a state of another class is told (optimize/fn_shared.mojo `opt_objective_plan_wide`)."""
+def points_plan(handle: Int, where: String, wrong: String, mut wide: ProgramLiterals, evaluations: Int = 2,
+                derived: Bool = False) raises -> List[Float32]:
+    """The plan of the UserObjective `handle` for a body that makes at most `evaluations` evaluations a unit (module note). `derived`:
+    some launch of the call asks the derivative of its values (optimize/points_asked_cells.mojo `pa_unit_words`). `wrong`: what a state of another class is told (optimize/fn_shared.mojo `opt_objective_plan_wide`)."""
     var packed = List[Float32]()
     if opt_objective_packed(handle, packed, wide):  # (the one lookup and the one plan of every other program)
         return packed^
@@ -91,10 +92,11 @@ def points_plan(handle: Int, where: String, wrong: String, mut wide: ProgramLite
     var text = path.as_bytes()
     for k in range(len(text)):  # small-loop(a path's bytes)
         bytes.append(Float32(Int(text[k])))
-    return _made(asked.inputs, asked.outputs, rows, cols, False, evaluations, bytes)
+    return _made(asked.inputs, asked.outputs, rows, cols, False, evaluations, bytes, derived)
 
 
-def _made(sizes: List[Int], outputs: Int, rows: Int, cols: Int, whole: Bool, evaluations: Int, path: List[Float32]) -> List[Float32]:
+def _made(sizes: List[Int], outputs: Int, rows: Int, cols: Int, whole: Bool, evaluations: Int, path: List[Float32],
+          derived: Bool) -> List[Float32]:
     var head = UH_WORDS + 2 * len(sizes)
     var plan = List[Float32](length=head, fill=Float32(0.0))
     var d = 0
@@ -105,7 +107,7 @@ def _made(sizes: List[Int], outputs: Int, rows: Int, cols: Int, whole: Bool, eva
     plan[UH_MAGIC] = int_word(UM_MAGIC)
     plan[UH_VERSION] = int_word(UM_VERSION)
     plan[UH_NINST] = int_word(0)
-    plan[UH_SLOTS] = int_word(pa_unit_words(d, outputs, evaluations))
+    plan[UH_SLOTS] = int_word(pa_unit_words(d, outputs, evaluations, derived))
     plan[UH_D] = int_word(d)
     plan[UH_NIN] = int_word(len(sizes))
     plan[UH_INST] = int_word(head)
@@ -125,8 +127,11 @@ def _made(sizes: List[Int], outputs: Int, rows: Int, cols: Int, whole: Bool, eva
 
 
 def points_is_asked(plan: List[Float32]) -> Bool:
-    """Whether a plan of an admission is an asking one."""
+    """Whether a plan of an admission is an asking one: no instruction, and an output that is the word behind its inputs, which no
+    lowered program has (without an instruction its output is an input or a constant)."""
     if len(plan) < UH_WORDS or um_plan_header(plan, UH_NINST) != 0 or um_plan_header(plan, UH_NCONST) < _C_PATH:
+        return False
+    if um_plan_header(plan, UH_OUT) != um_plan_header(plan, UH_D):
         return False
     return plan[um_plan_header(plan, UH_CONST) + _C_MARK] == PA_MARK
 
@@ -150,11 +155,12 @@ def points_one(plan: List[Float32], n: Int, evaluations: Int, where: String, nam
     var path = List[Float32]()
     for k in range(consts + _C_PATH, len(plan)):  # small-loop(a path's bytes)
         path.append(plan[k])
-    return _made(sizes, 1, 1, 1, True, evaluations, path)
+    return _made(sizes, 1, 1, 1, True, evaluations, path, False)  # (of one value a block's gradient is the derivative)
 
 
-def points_remade(plan: List[Float32], evaluations: Int) -> List[Float32]:
-    """The asking plan with another count of evaluations a unit (an admission that learns it after the program)."""
+def points_remade(plan: List[Float32], evaluations: Int, derived: Bool = False) -> List[Float32]:
+    """The asking plan with another count of evaluations a unit, or with room for the derivative (`points_plan`): an admission that
+    learns either after the program."""
     var consts = um_plan_header(plan, UH_CONST)
     var sizes = List[Int]()
     for k in range(um_plan_header(plan, UH_NIN)):  # small-loop(the program's inputs)
@@ -163,7 +169,7 @@ def points_remade(plan: List[Float32], evaluations: Int) -> List[Float32]:
     for k in range(consts + _C_PATH, len(plan)):  # small-loop(a path's bytes)
         path.append(plan[k])
     return _made(sizes, um_plan_header(plan, UH_OUTN), um_plan_header(plan, UH_OUT_ROWS), um_plan_header(plan, UH_OUT_COLS),
-                 plan[consts + _C_WHOLE] != Float32(0.0), evaluations, path)
+                 plan[consts + _C_WHOLE] != Float32(0.0), evaluations, path, derived)
 
 
 struct PointsPlace(Copyable, Movable):
@@ -195,7 +201,8 @@ def points_places(plans: List[UInt64]) raises -> List[PointsPlace]:
     while at + UH_WORDS <= len(plans):  # small-loop(a call's programs: at most three, or two a variable)
         var consts = at + word_int(plans[at + UH_CONST])
         var count = word_int(plans[at + UH_NCONST])
-        if word_int(plans[at + UH_NINST]) == 0 and count >= _C_PATH and _number(plans[consts + _C_MARK]) == Int(PA_MARK):
+        if (word_int(plans[at + UH_NINST]) == 0 and word_int(plans[at + UH_OUT]) == word_int(plans[at + UH_D]) and count >= _C_PATH
+                and _number(plans[consts + _C_MARK]) == Int(PA_MARK)):
             places.append(_place(plans, at, consts))
         at = consts + count
     return places^

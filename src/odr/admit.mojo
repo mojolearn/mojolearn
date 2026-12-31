@@ -21,6 +21,7 @@ from odr.words import (
     WR_PENALTY, WR_RADIUS,
 )
 from odr.cells import odr_quotients_most
+from optimize.points_asked_cells import PA_LEAST_TOL, PA_UNIT
 from optimize.points_asked_plan import points_is_asked, points_one, points_plan, points_remade
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_OUTN
@@ -72,6 +73,9 @@ comptime F_ORDER = 3
 comptime _SSTOL = Float64(1.4901161193847656e-08)
 comptime _PARTOL = Float64(3.666852862501036e-11)
 comptime _PARTOL_IMPLICIT = Float64(6.055454452393343e-06)
+#: the same rule (the unit to the powers 1/2 and 2/3) by float32's unit, of a model whose values are float32 numbers
+comptime _SSTOL_SINGLE = Float64(3.4526698300124393e-04)
+comptime _PARTOL_SINGLE = Float64(2.42218178095e-05)
 comptime ODR_MAXIT = 50
 comptime ODR_MAXIT_IMPLICIT = 100  # (of a restart too; SciPy's page says 50, ODRPACK's program takes 100)
 comptime ODR_MORE = 10
@@ -241,7 +245,10 @@ def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where
         var plan = model.plans[k].copy()
         if points_is_asked(plan):
             g.asks = True
-            plan = _asked_observation(plan, g, k == 0, where, names[k])
+            if k == 0:  # (the model's values are float32 numbers: their error is known, and `measure` would look for it between them)
+                g.single = True
+                g.fcn_error = max(g.fcn_error, PA_UNIT)
+            plan = _asked_observation(plan, g, k == 0, derives and k == 0, where, names[k])
         var made = odr_observed(plan^, model.literals[k], g.p, m, n, g.nargs, where, names[k])
         var wanted = responses
         var held = String("y has ")
@@ -253,26 +260,28 @@ def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where
                         + " numbers for an observation; " + held + String(wanted))
         if k == 0:
             g.data.q = made.outputs
-            var exact_beta = not (g.given and model.given(1)) and len(g.step_beta) == 0
-            var exact_x = not (g.given and model.given(2)) and g.step_delta == 0
-            if derives and g.asks and made.outputs != 1 and (exact_beta or exact_x or g.compared):
-                raise Error("ValueError: " + where + ": the program of fcn calls functions of the library and answers " + String(made.outputs)
-                            + " numbers for an observation; its own derivative is given for one: give fjacb and fjacd, or the steps of "
-                            + "differences, stpb and stpd")
         g.program(made^)
 
 
-def _asked_observation(plan: List[Float32], g: OdrProblem, model: Bool, where: String, name: String) raises -> List[Float32]:
+def _asked_observation(plan: List[Float32], g: OdrProblem, model: Bool, derived: Bool, where: String, name: String) raises -> List[Float32]:
     """The asking plan of one observation of a program that calls functions of the library (optimize/points_asked_plan.mojo), which was
-    saved over one or, SciPy's form, over all of them. `model`: it is fcn, whose differences a fit may take."""
+    saved over one or, SciPy's form, over all of them. `model`: it is fcn, whose differences a fit may take; `derived`: or whose own
+    derivative. A step of differences that float32 values cannot show is refused."""
     var n = g.data.n
     var m = g.data.m
     var d = um_plan_header(plan, UH_D)
     var evaluations = 1  # (a unit's words are sized by it: the differences' only where a fit takes them)
     if model and (len(g.step_beta) > 0 or g.step_delta != 0):
         evaluations = odr_quotients_most(g.p, m)
+        var least = g.step_delta_number if g.step_delta == 1 else 1.0
+        for k in range(len(g.step_beta)):  # small-loop(the parameters)
+            least = min(least, g.step_beta[k])
+        if least < PA_LEAST_TOL:
+            raise Error("ValueError: " + where + ": the program of fcn calls functions of the library, whose answers are float32 numbers: a "
+                        + "step of " + String(least) + " of a number's size is lost in them. Give stpb and stpd of at least 2**-20 "
+                        + "(9.5e-07) or an ndigit of at most 7, or none of them, for the program's own derivative")
     if d == g.p + m + g.nargs:
-        return points_remade(plan, evaluations)
+        return points_remade(plan, evaluations, derived)
     if n > 1 and m == 1 and d == g.p + n + g.nargs and um_plan_header(plan, UH_OUTN) == n:
         return points_one(plan, n, evaluations, where, name)
     raise Error("ValueError: " + where + ": the program of " + name + " calls functions of the library and takes " + String(d)
@@ -308,6 +317,15 @@ def _tolerance(q: F5IntPtr, f: F5FloatPtr, given: Int, at: Int, default: Float64
     var v = f[unsafe_offset=at]
     if q[unsafe_offset=given] == 0 or not (v > 0.0) or not (v < 1.0):
         return default
+    return v
+
+
+def _single_tolerance(q: F5IntPtr, f: F5FloatPtr, given: Int, at: Int, default: Float64, name: String, where: String) raises -> Float64:
+    """`_tolerance` of a fit whose model calls functions of the library."""
+    var v = _tolerance(q, f, given, at, default)
+    if v < PA_LEAST_TOL:
+        raise Error("ValueError: " + where + ": a program of the model calls functions of the library, whose answers are float32 numbers: "
+                    + name + " must be at least 2**-20 (9.5e-07), got " + String(v))
     return v
 
 
@@ -525,6 +543,9 @@ def admit_problem(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed
     g.taufac = taufac if q[unsafe_offset=I_TAUFAC] != 0 and taufac > 0.0 and taufac <= 1.0 else 1.0
     g.sstol = _tolerance(q, f, I_SSTOL, F_SSTOL, _SSTOL)
     g.partol = _tolerance(q, f, I_PARTOL, F_PARTOL, _PARTOL_IMPLICIT if g.implicit else _PARTOL)
+    if g.single:  # (the model's values are float32 numbers: ODRPACK's defaults by their unit, and no tolerance under what they show)
+        g.sstol = _single_tolerance(q, f, I_SSTOL, F_SSTOL, _SSTOL_SINGLE, "sstol", where)
+        g.partol = _single_tolerance(q, f, I_PARTOL, F_PARTOL, _PARTOL_SINGLE, "partol", where)
     g.maxit = q[unsafe_offset=I_MAXIT]
     if g.maxit < 0:
         g.maxit = ODR_MAXIT_IMPLICIT if g.implicit else (ODR_MORE if digits[4] == 1 else ODR_MAXIT)

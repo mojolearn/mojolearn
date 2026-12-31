@@ -53,7 +53,8 @@ def dq_row(u: Int, plan: PF, prm: PW, spec: PI, x: PW, args: PW, df: PW, exact: 
 
 @always_inline
 def dq_row_ask(b: Int, prm: PW, spec: PI, x: PW, args: PW, ws: PW):
-    """`dq_row` of a program that calls the library and answers one value (optimize/points_asked_cells.mojo): its asking pass at point b."""
+    """Every row of the Jacobian (`dq_row`) of a program that calls the library (optimize/points_asked_cells.mojo): the asking pass at
+    point b, one evaluation, whose replay pulls each value."""
     var plan = prm.unsafe_offset(dq(spec, DQ_PLAN))
     pa_begin[DType.uint64](plan, ws, 1)
     dq_inputs(spec, x, args, b, ws)
@@ -62,10 +63,12 @@ def dq_row_ask(b: Int, prm: PW, spec: PI, x: PW, args: PW, ws: PW):
 
 @always_inline
 def dq_row_take(b: Int, prm: PW, spec: PI, df: PW, exact: PW, apart: PW, agrees: PB, ws: PW):
-    """And the row from the replay's own gradient."""
-    var slope = pa_gradient[DType.uint64](prm.unsafe_offset(dq(spec, DQ_PLAN)), ws, 0)
-    for j in range(dq(spec, DQ_M)):  # the variables
-        dq_compared(j * dq(spec, DQ_POINTS) + b, slope[unsafe_offset=j], prm, df, exact, apart, agrees)
+    """And the rows from the replay's own derivative, a row a value of the program and a number an input of it."""
+    var slopes = pa_gradient[DType.uint64](prm.unsafe_offset(dq(spec, DQ_PLAN)), ws, 0)
+    var m = dq(spec, DQ_M)
+    for row in range(dq(spec, DQ_OUT)):  # the program's values
+        for j in range(m):  # the variables
+            dq_compared((row * m + j) * dq(spec, DQ_POINTS) + b, slopes[unsafe_offset=row * dq(spec, DQ_D) + j], prm, df, exact, apart, agrees)
 
 
 @always_inline

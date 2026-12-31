@@ -17,9 +17,13 @@ numbers, M its values):
     0 .. D - 1        the inputs, as the body loads them
     D .. D + M - 1    the values, as the body reads them (the plan's output reference is D: optimize/points_asked_plan.mojo)
     D + M + k (1 + 2 D + M)     block k: [1 where evaluation k is asked | its D inputs | its M values | its gradient, D numbers]
+                      (a launch that asks the derivative of a program of several values makes one evaluation a unit: M rows of D)
 
-THE REPLAY'S NUMBERS ARE float32 (a session's tensors): a point of a float64 body is rounded once on its way out, and an answer is
-widened exactly. The four functions below that cross between the two are the only place it happens.
+THE REPLAY'S NUMBERS ARE float32 (a session's tensors, and usermodel/replay.mojo THE WIDTH): a point of a float64 body is rounded once
+on its way out, and an answer is widened exactly. The functions below that cross between the two are the only place it happens. So a
+float64 method works on a function that is known to float32, and what it is asked for must be what such a function can show: each family
+raises its tolerances to PA_LEAST_TOL, or refuses a smaller one, in words (docs/families/optimize.md "Float32 values under a float64
+method").
 
 CARE: with EV_PLAN every function here is the statement it replaced. No launch, no allocation, no state. UNSAFE MEMORY OPERATIONS:
 pointer offsets inside a unit's own words, the family's form."""
@@ -32,6 +36,12 @@ comptime EV_PLAN = 0
 comptime EV_ASK = 1
 comptime EV_TAKE = 2
 
+#: the least relative tolerance a float64 method is run to over float32 values: 2^-20, eight of their spacings (the floor of
+#: optimize/roots_body.mojo ROOT_FTOL_MIN). A smaller one asks for changes the values cannot show
+comptime PA_LEAST_TOL = Float64(9.5367431640625e-07)
+#: float32's unit of rounding, the relative error of a replayed value at the least
+comptime PA_UNIT = Float64(1.1920928955078125e-07)
+
 comptime PF32 = MutPointer[Float32, MutAnyOrigin]
 comptime PI32 = MutPointer[Int32, MutAnyOrigin]
 
@@ -43,9 +53,11 @@ def pa_block_words(d: Int, m: Int) -> Int:
 
 
 @always_inline
-def pa_unit_words(d: Int, m: Int, evaluations: Int) -> Int:
-    """A unit's words of a body that makes at most `evaluations` of them."""
-    return d + m + evaluations * pa_block_words(d, m)
+def pa_unit_words(d: Int, m: Int, evaluations: Int, derived: Bool = False) -> Int:
+    """A unit's words of a body that makes at most `evaluations` of them. `derived`: some launch of the call asks the derivative of
+    every value at the unit's one point: block 0 then ends in M rows of D."""
+    var blocks = evaluations * pa_block_words(d, m)
+    return d + m + (max(blocks, 1 + d + m + m * d) if derived else blocks)
 
 
 @always_inline
@@ -84,7 +96,8 @@ def pa_forward[EV: Int, W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr
 @always_inline
 def pa_gradient[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
                           which: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
-    """EV_TAKE, of a launch that asked for gradients: evaluation `which`'s, a number an input of the program."""
+    """EV_TAKE, of a launch that asked for derivatives: evaluation `which`'s, a number an input of the program, a row a value of it
+    (more rows than one: of evaluation 0, the unit's only one, in words `pa_unit_words` made for them)."""
     return _block[W](plan, scr, which).unsafe_offset(1 + um_header[W](plan, UH_D) + um_header[W](plan, UH_OUTN))
 
 
@@ -129,7 +142,8 @@ def pa_out[W: DType](v: Int, units: Int, evaluations: Int, stride: Int, d: Int, 
 @always_inline
 def pa_in[W: DType](v: Int, evaluations: Int, stride: Int, d: Int, m: Int, width: Int, graded: Bool,
                     scr: MutPointer[Scalar[W], MutAnyOrigin], values: PF32, slopes: PF32, asked: PI32):
-    """Point v's answer back into its block; `graded`: its gradient too, which lies as the points do."""
+    """Point v's answer back into its block; `graded`: its derivative too, M rows of D numbers a point (of a program of one value its
+    gradient, which lies as the points do). A graded launch asks one evaluation a unit."""
     if asked[unsafe_offset=v] == Int32(0):
         return
     var u = v // evaluations
@@ -137,5 +151,5 @@ def pa_in[W: DType](v: Int, evaluations: Int, stride: Int, d: Int, m: Int, width
     for e in range(m):  # small-loop(the program's values)
         own[unsafe_offset=e] = _widen[W](values[unsafe_offset=v * m + e])
     if graded:
-        for i in range(d):  # small-loop(the program's inputs)
-            own[unsafe_offset=m + i] = _widen[W](slopes[unsafe_offset=i * width + v if width > 0 else v * d + i])
+        for i in range(m * d):  # small-loop(the derivative's numbers: a row a value; `width` > 0 is of a program of one)
+            own[unsafe_offset=m + i] = _widen[W](slopes[unsafe_offset=i * width + v if width > 0 else v * m * d + i])
