@@ -117,11 +117,11 @@ from checks.kernel_matrix import (
     lib_int8_matrix_unit_for,
 )
 from checks.numerics import int8_row_exponent
-from gemm.int8_seams import dequant_int8_pinned
+from gemm.int8_seams import dequant_int8_pinned, row_exponent_or_nan, row_magnitude
 from gemm.checks.gemm_int8_mma import _imma_m16n8k32, _pack4, int8_mma_admits
 from gemm.checks.gemm_identical import step_count_sync
 from gemm.checks.gemm_int15_epilogue import int15_store_cell
-from gemm.checks.quantize_int8_par import _absmax_step, _code
+from gemm.checks.quantize_int8_par import _code
 from gemm.contract import INT8_MAX_K
 
 #: `-D MOJOLEARN_INT8_TUNED_UNSTATED=1`: no launch states an alignment, so
@@ -1371,19 +1371,17 @@ def identical_gemm_int8_mma_decode_kernel[QA: Bool, NW: Int](
                 if aligned and c0 + 4 <= k and (k & 3) == 0:
                     var v = x.unsafe_load[width=4, alignment=16](r * k + c0)
                     comptime for i in range(4):
-                        best = _absmax_step(v[i], best)
+                        best = row_magnitude(best, v[i])
                 else:
                     comptime for i in range(4):
                         if c0 + i < k:
-                            best = _absmax_step(x.unsafe_load(r * k + c0 + i), best)
+                            best = row_magnitude(best, x.unsafe_load(r * k + c0 + i))
                 s += WARP_SIZE
             # A maximum of maxima over the warp: exact under any grouping.
             comptime for lvl in range(5):
-                var other = shuffle_xor(best, UInt32(16 >> lvl))
-                if other > best:
-                    best = other
+                best = row_magnitude(best, shuffle_xor(best, UInt32(16 >> lvl)))
             if lane == 0:
-                var ex = int8_row_exponent(best)
+                var ex = row_exponent_or_nan(best, int8_row_exponent(best))
                 ex_s.unsafe_store(r, Int32(ex))
                 if block_idx.x == 0:
                     ea.unsafe_store(r, Int32(ex))

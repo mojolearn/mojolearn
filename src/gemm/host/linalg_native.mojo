@@ -76,7 +76,7 @@ def gemm_bf16_native(
     params: List[Int],
 ) raises -> Int:
     if len(params) != 5:
-        raise Error("gemm_bf16: params must contain 5 values (m, n, k, op, a_bf16), got " + String(len(params)))
+        raise Error("gemm_bf16: params must contain 5 values (m, n, k, op, form), got " + String(len(params)))
     var cp = f32_ptr(c_addr)
     var a_address = a_addr
     var b_address = b_addr
@@ -84,7 +84,7 @@ def gemm_bf16_native(
     var n = params[1]
     var k = params[2]
     var op = params[3]
-    var a_bf16 = params[4] != 0
+    var form = params[4]  # which operand is bits (gemm/contract.mojo BF16_RIGHT, BF16_BOTH, BF16_LEFT)
     if m <= 0 or n <= 0 or k <= 0:
         raise Error("gemm_bf16: m, n and k must all be positive, got m=" + String(m) + " n=" + String(n) + " k=" + String(k))
     if op != OP_NN and op != OP_NT and op != OP_TN:
@@ -92,7 +92,7 @@ def gemm_bf16_native(
     if m > LINALG_HOST_MAX_EXTENT or n > LINALG_HOST_MAX_EXTENT or k > LINALG_HOST_MAX_EXTENT:
         raise Error("gemm_bf16: m, n and k must each be at most 2^30")
     var wrote = 0
-    wrote = gemm_bf16_host_run(cp, a_address, b_address, op, m, n, k, a_bf16)
+    wrote = gemm_bf16_host_run(cp, a_address, b_address, op, m, n, k, form)
     # The CPU column's side of NAN_CANON_ON (default
     # on; core/nan_canon.mojo): the same pass gemm/host_transport.mojo
     # `gemm_down_f32` makes on the device columns, over the finished product.

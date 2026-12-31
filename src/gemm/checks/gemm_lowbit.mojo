@@ -64,12 +64,11 @@ from checks.numerics import (
     NUMERIC_IDENTICAL,
     bf16_bits_to_f32,
     f32_to_bf16_bits_rne,
-    ftz,
     int8_row_exponent,
 )
 from gemm.bf16_kernel import bf16_gemm_enqueue
-from gemm.fold_cell import int_sum
-from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
+from gemm.fold_cell import CodeStep, int_sum
+from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value, row_exponent_or_nan, row_magnitude
 from gemm.checks.gemm_identical import (
     gemm_operand_strides,
     identical_gemm_into,
@@ -338,12 +337,8 @@ def quantize_rows_int8_kernel(
         return
     var best = Float32(0.0)
     for c in range(cols):
-        var v = ftz(x.unsafe_load(r * cols + c))
-        if v < Float32(0.0):
-            v = -v
-        if v > best:
-            best = v
-    var ex = int8_row_exponent(best)
+        best = row_magnitude(best, x.unsafe_load(r * cols + c))
+    var ex = row_exponent_or_nan(best, int8_row_exponent(best))
     e.unsafe_store(r, Int32(ex))
     for c in range(cols):
         q.unsafe_store(r * cols + c, quantize_int8_value(x.unsafe_load(r * cols + c), ex))
@@ -390,7 +385,7 @@ def identical_gemm_int8_flat_kernel(
         return
     var i = cell // n
     var j = cell - i * n
-    var acc = int_sum[DType.int32](qa, qb, i * k, 1, j * k, 1, k)
+    var acc = int_sum[DType.int32, CodeStep](qa, qb, i * k, 1, j * k, 1, k)
     var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
     c.unsafe_store(cell, out)
 
