@@ -108,9 +108,24 @@ with ml.ops.Session(record=False) as s:
 - `vmap_report` says the route of every operation: `a` elementwise and `b` an axis shifted (one launch for all units), `c`
   and `d` a library function that declares itself elementwise or batched, `e` written once a unit inside the one program.
   An operation that draws random numbers or writes its operands is refused by name.
+- A solver written for one problem is mapped over many: a program that calls `integrate.solve_ivp` (with `t_eval`),
+  `optimize.minimize` or `optimize.root` and is mapped over its initial state or start holds ONE call (route `d`), the
+  solver's own launch across the problems; `linalg.qr`, `svd`, `svdvals`, `inv` and `det` likewise over stacked matrices.
+  A call in another form (a mapped `args`, `solve_ivp` without `t_eval` or with events, `root` with `method='lm'`) is
+  written once a unit (route `e`). A gradient through a route `d` call is not served yet (the solvers' derivative rules
+  take one problem); the same call written once a unit has its gradient.
+- Bits: each unit of a mapped program has the bits of the unmapped program on that unit for elementwise operations, sums,
+  means and every operation that moves words. A product of matrices (`matmul`, `linear`) has them where its inner
+  dimension is at most 64; with a longer one the mapped product follows the product kernel's own rule for its larger shape,
+  the same on every device.
 - `grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp` are served for programs written from the operations listed under
-  "A function of your own" (one output, tensors of one or two dimensions); each can be applied to its own answer, so
-  `program.grad().grad()` is a second derivative. Any other operation is refused by name.
+  "A function of your own" and from softmax, log_softmax, linear, where, the comparisons, gelu, silu, leaky_relu, elu, the
+  hard sigmoid and swish, clamp and the squared, absolute and logistic losses (one output, tensors of one or two
+  dimensions); each can be applied to its own answer, so `program.grad().grad()` is a second derivative. `argnums` may be
+  a list for the Jacobians and the Hessian (one output for each input; for the Hessian one for each pair). Any other
+  operation is refused by name.
+- Per-example gradients of a network with shared weights: `loss.grad(argnums=w).vmap(in_axes=[0, 0, None], axis_size=n)`
+  for a loss program of (x, y, weights).
 - For a program that calls the library (`Session.function`, a solver), the gradient is taken when the program runs
   (`vjp_if`). Per-unit gradients of such a program: `program.vmap(...)`, then `vjp_if` with a seed of ones.
 

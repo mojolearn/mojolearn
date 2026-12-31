@@ -9,12 +9,21 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`Program.vmap(in_axes=0, out_axes=0, axis_size=n)`** (automatic vectorization, as `jax.vmap`) answers the program that computes a
   captured program on `n` units at once. Elementwise operations, products of matrices, reductions and reshapes are batched in one launch,
   what does not depend on a mapped input runs once, and an operation without a batched form is written once a unit inside the one
-  program; `Program.vmap_report` says which operation takes which route before anything runs.
+  program; `Program.vmap_report` says which operation takes which route before anything runs. A program that calls
+  `integrate.solve_ivp`, `optimize.minimize` or `optimize.root` for ONE problem and is mapped over its initial state or start holds one
+  call, the solver's own launch across the problems; `linalg.qr`, `svd`, `svdvals`, `inv` and `det` likewise. A loss is reduced a unit in
+  one launch, and a linear layer may have a mapped weight (an ensemble of models).
 - **`Program.grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp`** (as JAX's) answer the derivative of a captured program as another
-  Program, which is run, saved, mapped (`program.grad().vmap(...)` for per-unit gradients) and differentiated again.
+  Program, which is run, saved, mapped (`program.grad().vmap(...)` for per-unit gradients) and differentiated again. They are served
+  through softmax, linear layers, `where`, the common activations and the squared, absolute and logistic losses as well, so
+  `loss.grad(argnums=w).vmap(in_axes=[0, 0, None], axis_size=n)` gives per-example gradients of a network with shared weights;
+  `argnums` may be a list for the Jacobians and the Hessian.
 - **Second derivatives reach further**: `backward(create_graph=True)`, `Session.hvp` and `Session.jvp` now pass through `abs`, `sin`,
-  `cos`, `erf`, `softplus`, `reciprocal`, `pow` with a number, `floor`, `ceil`, `round`, `sign`, `where` and the comparisons, and through
-  every library function whose derivative rule is written with them.
+  `cos`, `erf`, `softplus`, `reciprocal`, `pow` with a number, `floor`, `ceil`, `round`, `sign`, `where`, the comparisons, `gelu`, `silu`,
+  `leaky_relu`, `elu`, the hard sigmoid and swish and `clamp`, and through every library function whose derivative rule is written with
+  them.
+- **A sum or a mean with `dim=0` of a one-dimensional tensor in a saved program** is the sum of every element when a Session runs the
+  program, as it was when a solver evaluated it (the two disagreed for programs recorded with the matrix form of the operation).
 
 ### Optimal transport
 
