@@ -14,8 +14,8 @@ ones by path. A question with no word lists every operation that passes the filt
 
 THE FILTERS ARE NAMES: a facet asked for is looked up in facets.tsv, so one that the catalog gains needs no change here.
 
-Not split over the cores: a few thousand lines of about 200 bytes, a few milliseconds a question, less than starting the tasks; no
-device: there is nothing here one could hold."""
+Not split over the cores: a question goes once through a few thousand lines of about 200 bytes, too little for tasks to repay their
+start; no device: there is nothing here one could hold."""
 from core.numeric_profile_table import np_json_text
 from catalog.table import TsvTable, text_words, words_scored
 
