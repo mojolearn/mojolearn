@@ -20,6 +20,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast, unsafe_memcpy
 from core.ctx_key import ctx_cache_key
+from core.d64_words import D64_NAN, D64_ONE, D64_ZERO, dabs, ddiv, dfrom_f32, dfrom_int, dmul, dto_f32
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.fitted_resident_store import FittedResidentStore, fitted_lease_open, fitted_lease_close, fitted_resident_view
 from core.hostptr import f32_ptr
@@ -224,6 +225,36 @@ def fft_freq_kernel(
     if i >= Int(count):
         return
     fft_freq_point(dst, i, Int(n), Int(positive), val)
+
+
+@always_inline
+def _freq_step(d: Float32, n: Int) -> Float32:
+    """float32(1 / (n d)) of a d that lies on the device: the operations of x_fft/fft_door_plan.mojo `fft_freq_words` in
+    float64, rounded once; NaN for a d of 0, which that function refuses."""
+    var wide = dfrom_f32(d)
+    if dabs(wide) == D64_ZERO:
+        return dto_f32(D64_NAN)
+    return dto_f32(ddiv(D64_ONE, dmul(dfrom_int(n), wide)))
+
+
+def fft_freq_step_kernel(d: MutPointer[Float32, MutAnyOrigin], step: MutPointer[Float32, MutAnyOrigin], n: Int64):
+    """The one word every frequency is a multiple of (`_freq_step`)."""
+    if Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x) == 0:
+        step.unsafe_store(0, _freq_step(d.unsafe_load(0), Int(n)))
+
+
+def fft_freq_there_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    step: MutPointer[Float32, MutAnyOrigin],
+    n: Int32,
+    count: Int32,
+    positive: Int32,
+):
+    """`fft_freq_kernel` with its word read on the device."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(count):
+        return
+    fft_freq_point(dst, i, Int(n), Int(positive), step.unsafe_load(0))
 
 
 def fft_real_gather_kernel(
@@ -810,6 +841,32 @@ def _device_unchanged(ctx: DeviceContext, p: FftProgram) raises:
     _ = pairs^
 
 
+def _device_freq(ctx: DeviceContext, p: FftProgram) raises:
+    """The frequencies, one launch; a d that lies on the device makes their one word in a launch before it, on one queue
+    (lane w1327). One wait, `fft_answer_done`'s (a second wait before the download is gone)."""
+    var freq = fft_answer_words(ctx, p.out_addr, p.out_device, p.freq_count)
+    if p.in_device:
+        var d = fft_input_words(ctx, p.in_addr, True, 1)
+        var step = ctx.enqueue_create_buffer[DType.float32](1)
+        ctx.enqueue_function[fft_freq_step_kernel](
+            d.unsafe_ptr(), step.unsafe_ptr(), Int64(p.freq_n), grid_dim=(1, 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+        ctx.enqueue_function[fft_freq_there_kernel](
+            freq.unsafe_ptr(), step.unsafe_ptr(), Int32(p.freq_n), Int32(p.freq_count), Int32(p.freq_positive),
+            grid_dim=(_grid(p.freq_count), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+        fft_answer_done(ctx, freq, p.out_addr, p.out_device, p.freq_count)
+        _ = d^  # a view: the session owns the word
+        _ = step^
+    else:
+        ctx.enqueue_function[fft_freq_kernel](
+            freq.unsafe_ptr(), Int32(p.freq_n), Int32(p.freq_count), Int32(p.freq_positive), p.freq_val,
+            grid_dim=(_grid(p.freq_count), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+        fft_answer_done(ctx, freq, p.out_addr, p.out_device, p.freq_count)
+    _ = freq^  # written by the launch, drained by the wait
+
+
 def fft_run_device(p: FftProgram) raises:
     """RUN on the device: the program's passes in order, one upload and one download (neither for an array lent where it
     lies and answered there: lane w880)."""
@@ -818,14 +875,7 @@ def fft_run_device(p: FftProgram) raises:
         _device_shift(ctx, p)
         return
     if p.op == FFT_OP_FREQ:
-        var freq = ctx.enqueue_create_buffer[DType.float32](p.freq_count)
-        ctx.enqueue_function[fft_freq_kernel](
-            freq.unsafe_ptr(), Int32(p.freq_n), Int32(p.freq_count), Int32(p.freq_positive), p.freq_val,
-            grid_dim=(_grid(p.freq_count), 1, 1), block_dim=(FFT_TPB, 1, 1),
-        )
-        ctx.synchronize()
-        transfer_download_f32_into[_FFT_POOL](ctx, freq, p.freq_count, f32_ptr(p.out_addr))
-        _ = freq^
+        _device_freq(ctx, p)
         return
     if p.op == FFT_OP_SHT_FORWARD or p.op == FFT_OP_SHT_INVERSE:
         sht_run_device(ctx, p)

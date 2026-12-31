@@ -31,6 +31,9 @@ THE REQUEST (borrowed until return; FFT_FN_ADDRESSES / _INTS / _FLOATS):
               one cast once to it by the core: SHARED NEED SN4), 28 out's dtype (MEMBER_F32 or FFT_FN_DTYPE_C64),
             29 n's absent-value flag (the schema's `none_flag_word`: nonzero when n was given, 0 for None; SHARED
               NEED SN5: the function surface's one None flag, never an in-band sentinel)
+            fftfreq / rfftfreq, which have no arrays (lane w1327): address 0 and int 27 are d's when it is a tensor on the
+              device (the schema's "device_value": float 0 then holds the schema's stand-in), and int 28 is 1 for a caller
+              that keeps the frequencies on the device (the schema's "device_answers")
   floats    0 d (fftfreq / rfftfreq)
 THE RESULT WORD: a RESULT handle this entry mints (core/result_store.mojo `result_mint`) holding one field "result" of
 the dtype and shape Python returns (`_output` of bindings/x_fft_door.mojo): a complex result is complex64 of its logical
@@ -120,6 +123,7 @@ comptime _I_A_RANK = 9
 comptime _I_OUT_RANK = 18
 comptime _I_A_DTYPE = 27
 comptime _I_OUT_DTYPE = 28
+comptime _I_FREQ_KEEP = 28  # lane w1327: fftfreq / rfftfreq take no `out`
 comptime _I_N_GIVEN = 29
 comptime _I_WORKERS = 30  # audit w649a: SciPy's workers (an int), read only when given
 comptime _I_WORKERS_GIVEN = 31
@@ -240,15 +244,16 @@ def _mint(shape: List[Int], dtype: Int, var data: List[UInt8]) raises -> Int:
 
 
 def _lent_answer(var words: List[Int64], in_address: Int, shape: List[Int], dtype: Int, nbytes: Int,
-                 program: NativeDescriptorCall) raises -> Int:
+                 program: NativeDescriptorCall, lent: Bool = True) raises -> Int:
     """The RESULT of a program over an array lent where it lies on the device (int 27's DEVICE_ARRAY_BIT; lane w880): the
     answer is made there too, on the session's context, written by the program's last launch: nothing crosses to the
-    host. A GPU column's code: the CPU library is never lent one."""
+    host. `lent` False: a program that reads no array, its answer kept there (`_freq`). A GPU column's code: the CPU
+    library is never lent one."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: fft functions entry: a device array in the CPU library")
     else:
         var answer = DeviceAnswer(sequence_ctx(), nbytes)
-        words[0] = words[0] | Int64(FFT_IN_ON_DEVICE | FFT_OUT_ON_DEVICE)
+        words[0] = words[0] | Int64((FFT_IN_ON_DEVICE | FFT_OUT_ON_DEVICE) if lent else FFT_OUT_ON_DEVICE)
         words[1] = Int64(in_address)
         words[2] = Int64(answer.address)
         var addresses: List[Int] = [Int(words.unsafe_ptr())]
@@ -351,11 +356,16 @@ def _transform(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raise
 
 def _freq(op: Int, a: _IntP, q: _IntP, f: _F64P, program: NativeDescriptorCall) raises -> Int:
     """fftfreq / rfftfreq (`_freq`): n and d are the schema's (int() / float() of the door), then the door's range
-    refusals (`fft_freq_words`), then the float32 frequencies of length count."""
+    refusals (`fft_freq_words`), then the float32 frequencies of length count. Lane w1327: a d that lies on the device is
+    read there by the program (the range refusal then reads the schema's stand-in; a d of 0 gives NaN), and the frequencies
+    stay there for it, or for a caller that keeps them (int 28)."""
     var fname = fft_op_name(op)
     var words = fft_freq_words(op, q[unsafe_offset=_I_N], f[unsafe_offset=0])
     var count = Int(words[4])
     var dims: List[Int] = [count]
+    var lent = on_device(q[unsafe_offset=_I_A_DTYPE])
+    if lent or q[unsafe_offset=_I_FREQ_KEEP] != 0:
+        return _lent_answer(words^, a[unsafe_offset=_A_A] if lent else 0, dims, MEMBER_F32, count * 4, program, lent)
     return _run(fname, words^, dims, False, False, 0, a, q, program)
 
 

@@ -383,13 +383,13 @@
       "signature": ["n", "d", "*", "xp", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.fft.functions.v1", "operation": 15, "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
-      "entry_result": true,
+      "entry_result": true, "device_answers": {"int": 28},
       "arrays": [],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
         {"name": "n", "type": "number", "default": null, "required": true, "pack": {"int": 0}, "kind_texts": ["", "TypeError: mojolearn.fft: n must be an integer, got {repr}", "TypeError: mojolearn.fft: n must be an integer, not bool", "TypeError: mojolearn.fft: n must be an integer, got {repr}", "TypeError: mojolearn.fft: n must be an integer, got None"], "stage": "construct", "value": "int", "doc": "Window length, 1 .. 2**30."},
         {"name": "xp", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: mojolearn.fft: xp (an array namespace) is not taken; pass xp=None (the frequencies come back as a float32 array)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "SciPy's array namespace of the result: only None is taken (the result is this library's float32 array)."},
-        {"name": "d", "type": "number", "default": 1.0, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "Sample spacing (not zero)."}
+        {"name": "d", "type": "number", "default": 1.0, "pack": {"float": 0}, "device_value": {"address": 0, "dtype": {"int": 27}}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "Sample spacing (not zero). A tensor given for it on a GPU is read there; a spacing of 0 then gives NaN."}
       ],
       "outputs": [
         {"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The float32 frequencies, length n."}
@@ -402,13 +402,13 @@
       "signature": ["n", "d", "*", "xp", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.fft.functions.v1", "operation": 16, "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
-      "entry_result": true,
+      "entry_result": true, "device_answers": {"int": 28},
       "arrays": [],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
         {"name": "n", "type": "number", "default": null, "required": true, "pack": {"int": 0}, "kind_texts": ["", "TypeError: mojolearn.fft: n must be an integer, got {repr}", "TypeError: mojolearn.fft: n must be an integer, not bool", "TypeError: mojolearn.fft: n must be an integer, got {repr}", "TypeError: mojolearn.fft: n must be an integer, got None"], "stage": "construct", "value": "int", "doc": "Window length, 1 .. 2**30."},
         {"name": "xp", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: mojolearn.fft: xp (an array namespace) is not taken; pass xp=None (the frequencies come back as a float32 array)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "SciPy's array namespace of the result: only None is taken (the result is this library's float32 array)."},
-        {"name": "d", "type": "number", "default": 1.0, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "Sample spacing (not zero)."}
+        {"name": "d", "type": "number", "default": 1.0, "pack": {"float": 0}, "device_value": {"address": 0, "dtype": {"int": 27}}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "Sample spacing (not zero). A tensor given for it on a GPU is read there; a spacing of 0 then gives NaN."}
       ],
       "outputs": [
         {"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The float32 frequencies, length n // 2 + 1."}

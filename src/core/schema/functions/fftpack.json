@@ -46,11 +46,11 @@
       "name": "rfftfreq",
       "doc": "The frequency of each place of rfft's answer (scipy.fftpack.rfftfreq): [0, 1, 1, 2, 2, ...] / (d n), n long, float32. Example: rfftfreq(5, d=0.1) is [0, 2, 2, 4, 4].",
       "signature": ["n", "d", "*", "device"],
-      "entry": {"operation": 2}, "arrays": [],
+      "entry": {"operation": 2}, "device_answers": {"int": 13}, "arrays": [],
       "params": [
         "device",
         {"name": "n", "type": "number", "default": null, "required": true, "pack": {"int": 10}, "kind_texts": ["", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", "TypeError: mojolearn.fftpack: n must be an integer, not bool", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", "TypeError: mojolearn.fftpack: n must be an integer, got None"], "stage": "construct", "value": "int", "doc": "Window length, 1 to 2**30."},
-        {"name": "d", "type": "number", "default": 1.0, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: mojolearn.fftpack: d must be a real number, got {repr}", "TypeError: mojolearn.fftpack: d must be a real number, got None"], "stage": "construct", "value": "float", "doc": "Sample spacing, not zero."}
+        {"name": "d", "type": "number", "default": 1.0, "pack": {"float": 3}, "device_value": {"address": 0, "dtype": {"int": 9}}, "kind_texts": ["", "", "", "TypeError: mojolearn.fftpack: d must be a real number, got {repr}", "TypeError: mojolearn.fftpack: d must be a real number, got None"], "stage": "construct", "value": "float", "doc": "Sample spacing, not zero. A tensor given for it on a GPU is read there; a spacing of 0 then gives NaN."}
       ],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The float32 frequencies, length n."}],
       "conformance": {"refusal": {"param": "n", "kind": "None", "value": "", "text": "TypeError: mojolearn.fftpack: n must be an integer, got None"}}
