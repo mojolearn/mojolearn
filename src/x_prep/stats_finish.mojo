@@ -41,7 +41,9 @@ comptime FI_ODDS = 17
 comptime FI_ELSE = 18
 comptime FI_WITHIN = 19
 comptime FI_BANDWIDTH = 20
-comptime FI_N = 21
+comptime FI_ORDERED = 21
+comptime FI_OVER = 22
+comptime FI_N = 23
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -418,6 +420,19 @@ def fi_bandwidth_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 4), Float32(0) if dgt(neff, D64_ZERO) else Float32(1))
 
 
+def fi_ordered_unit(t: Int, f: FP, q: IP):
+    """q = [LOW, LSTEP, HIGH, HSTEP, FLAGS]; t = pair. The float word FLAGS[t]: 0 where binary64 word LSTEP t of LOW is below word HSTEP t
+    of HIGH (a step of 0: one number for every pair), else 1."""
+    var low = _get_d(f, p(q, 0) + 2 * p(q, 1) * t)
+    var high = _get_d(f, p(q, 2) + 2 * p(q, 3) * t)
+    st(f, p(q, 4) + t, Float32(0) if dlt(low, high) else Float32(1))
+
+
+def fi_over_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, n, DST]; t = value. Binary64 value t over the whole number n."""
+    _put_d(f, p(q, 2) + 2 * t, ddiv(_get_d(f, p(q, 0) + 2 * t), dfrom_int(p(q, 1))))
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -464,3 +479,7 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_within_unit(t, f, q)
     elif OP == FI_BANDWIDTH:
         fi_bandwidth_unit(t, f, q)
+    elif OP == FI_ORDERED:
+        fi_ordered_unit(t, f, q)
+    elif OP == FI_OVER:
+        fi_over_unit(t, f, q)
