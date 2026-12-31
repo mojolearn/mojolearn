@@ -58,9 +58,8 @@ signal.chirp,signal.sweep_poly,signal.sawtooth,signal.gausspulse,signal.gauss_sp
 signal.wiener,signal.deconvolve,signal.whittaker_henderson
 """
 
-#: the highest degree of a polynomial, and the longest signal of a dense smoothing solve, a rule here writes out
+#: the highest degree of a polynomial a rule here writes out
 comptime _MOST_DEGREE = 64
-comptime _MOST_SAMPLES = 1024
 
 
 def fn_systems_find(name: String) raises -> Int:
@@ -93,8 +92,8 @@ def fn_systems_words(name: String) raises -> String:
         return String(". Its rule serves real coefficients or roots, freqs_zpk's gain k, and worN where it lists the frequencies "
                       "(a count of them is placed by the filter's own roots)")
     if name == "signal.whittaker_henderson":
-        return String(". Its rule serves the signal, the weights (of at most 1024 samples) and a penalty lamb that the call "
-                      "gives; the one 'reml' chooses moves with the signal and has no rule")
+        return String(". Its rule serves the signal, the weights and a penalty lamb that the call gives; "
+                      "the one 'reml' chooses moves with the signal and has no rule")
     if name == "signal.wiener":
         return String(". Its rule serves a window of odd lengths")
     return String(". Its rule serves real numbers: coefficients, roots, matrices and times")
@@ -776,21 +775,21 @@ def _smoothed(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """whittaker_henderson by the equation its answer x solves, A x = W y with A = W + lamb D'D (D the differences of `order`), at x
     itself: what moves is what is left of the equation there, W (y - x) - lamb D'(D x), through the inverse of A. So the
     backward is one solve with A, which is symmetric, v = A^-1 g, and the gradients are W v in y, v (y - x) in the weights and
-    -(D v)'(D x) in lamb. Without weights that solve is this same function of g at the same penalty: a band in float64, along
-    the signal, of any length. With weights, which may be 0, it is linalg.solve of A. (Before lane w1228 the statement solved the
-    system again to differentiate it, two dense solves in either case.)"""
+    -(D v)'(D x) in lamb. Both forms of the solve are bands in float64 along the signal, of any length:
+      no weights   this same function of g at the same penalty
+      weights      this function answers A^-1 (W z), which no z makes A^-1 g where a weight is 0, so `_weighted_solve`"""
     var y = s.arg(String("signal"))
     var lamb = s.arg(String("lamb"))  # (the penalty as a tensor; else a number of the call)
     if y < 0 or s.p.rank(y) != 1 or s.arg(String("order")) >= 0 or call.is_text("lamb"):
         return -1
     if (lamb < 0 and call.at("lamb") < 0) or (lamb >= 0 and s.p.shapes[lamb].count() != 1):
         return -1  # ('reml', given or by default; more than one penalty)
-    if call.output == 1 and lamb >= 0:  # (the penalty used is the one given)
-        return _beside(s, s.p.line(lamb))
+    if call.output == 1:  # (the penalty used is the one given: it moves with a tensor lamb alone)
+        return _beside(s, s.p.line(lamb if lamb >= 0 else s.answer))
     var n = s.p.dim(y, 0)
     var order = call.whole("order", 2)
     var w = s.arg(String("weights"))
-    if call.output != 0 or order < 1 or order >= n or (w >= 0 and n > _MOST_SAMPLES):
+    if call.output != 0 or order < 1 or order >= n:
         return -1
     var x = s.hold(s.p.line(s.answer))
     var factor = s.p.line(lamb) if lamb >= 0 else s.constant(call.real("lamb", 0.0))
@@ -806,19 +805,59 @@ def _smoothed(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var members = String("\"order\": ") + String(order) + ", "
         var args = List[Int]()
         if lamb >= 0:
-            args.append(s.hold(factor))
+            # (of no axis: a tensor with one reaches a call inside a rule as a list, which lamb does not take)
+            args.append(s.hold(s.p.reshape(factor, List[Int]())))
             members += String("\"lamb\": {\"@value\": 0}, ")
         else:
             members += String("\"lamb\": ") + rule_number_text(call.values[call.at("lamb")]) + ", "
         args.append(left)
         members += rule_mark(String("signal"), len(args) - 1)
         return s.linear(String("signal.whittaker_henderson"), args, members, members, [n])
+    if s.side == 1:
+        var flat = s.formula(String("eq(L,0)*eq(w,0)"), [String("L"), String("w")], [factor, w])
+        s.refuse(flat, String("lamb is 0 beside a weight of 0, where the smoothed signal jumps"))
     var left = s.p.sub(s.p.mul(w, apart), pull)
-    var unit = s.p.pattern(n, RULE_EQ)
-    var steps = unit
-    for k in range(order):  # small-loop(the order of the differences)
-        steps = s.p.sub(s.p.narrow(steps, 0, 1, n - 1 - k), s.p.narrow(steps, 0, 0, n - 1 - k))
-    var penalty = s.p.mul(s.p.matmul(s.p.transpose(steps), steps), factor)
-    var system = s.hold(s.p.add(s.p.mul(unit, s.p.reshape(w, [1, n])), penalty))
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    return s.linear(String("linalg.solve"), [system, s.p.reshape(left, [n, 1])], members, members, [n, 1])
+    return _weighted_solve(s, w, factor, left, n, order)
+
+
+def _weighted_solve(mut s: RuleStatement, w: Int, factor: Int, right: Int, n: Int, order: Int) raises -> Int:
+    """v = (W + lamb D'D)^-1 right, linear in `right`: with u = lamb D v it is the banded system
+        W v + D' u = right,   D v - u / lamb = 0,
+    in the order v_0, u_0, v_1, u_1, .. (u past its n - order places: u = 0), by linalg.solve_banded. Its numbers are the weights,
+    whole numbers and one quotient, each a float32, where the band of W + lamb D'D itself would be rounded: at a penalty of 1e7
+    times the weights that rounding is as large as they are. The matrix is symmetric in all that is read, so the adjoint is the
+    same solve. A penalty below 1e-30 is taken as 1e-30."""
+    var half = 2 * order - 1  # (the diagonals on each side of the main one)
+    var most = n - order
+    var over = s.p.scale(s.p.reciprocal(s.most_of(factor, s.constant(1e-30))), Float32(-1))
+    var own = s.p.join([_spread(s.p, s.p.reshape(over, [1, 1]), [1, most]), s.p.full([1, order], Float32(1))], 1)
+    var steps: List[Float64] = [1.0]  # the difference of `order`, the last place's coefficient first
+    var one: List[Float64] = [1.0, -1.0]
+    for _ in range(order):  # small-loop(the order of the differences)
+        steps = _times(steps, one)
+    var none = s.p.full([1, n], Float32(0))
+    var evens = List[Int]()  # by diagonal, the columns of v
+    var odds = List[Int]()  # and those of u
+    for r in range(2 * half + 1):  # small-loop(the band's diagonals, 4 order - 1)
+        var even = none
+        var odd = none
+        if r == half:
+            even = s.p.reshape(w, [1, n])
+            odd = own
+        elif r % 2 == 0:
+            var m = (half + 1 - r) // 2  # (row u_i, column v_(i + m))
+            var q = (r - half + 1) // 2  # (row v_(i + q), column u_i)
+            if r <= half + 1:
+                even = s.p.pad(s.p.full([1, most], Float32(steps[order - m])), 1, m, order - m)
+            if r >= half - 1:
+                odd = s.p.pad(s.p.full([1, most], Float32(steps[order - q])), 1, 0, order)
+        evens.append(even)
+        odds.append(odd)
+    var rows = 2 * half + 1
+    var both = s.p.join([s.p.reshape(s.p.join(evens, 0), [rows, n, 1]), s.p.reshape(s.p.join(odds, 0), [rows, n, 1])], 2)
+    var band = s.hold(s.p.reshape(both, [rows, 2 * n]))
+    var side = s.p.reshape(s.p.pad(s.p.reshape(right, [n, 1]), 1, 0, 1), [2 * n])
+    var members = String("\"l\": ") + String(half) + ", \"u\": " + String(half) + ", " + rule_mark(String("ab"), 0)
+    members += ", " + rule_mark(String("b"), 1)
+    var solved = s.linear(String("linalg.solve_banded"), [band, side], members, members, [2 * n])
+    return s.p.line(s.p.narrow(s.p.reshape(solved, [n, 2]), 1, 0, 1))
