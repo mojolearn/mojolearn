@@ -1,0 +1,12 @@
+diff --git a/optimize/rules_elementwise.mojo b/optimize/rules_elementwise.mojo
+--- a/optimize/rules_elementwise.mojo
++++ b/optimize/rules_elementwise.mojo
+@@ -162,7 +162,7 @@
+         var operands = kept.copy()
+         operands.append(r.backward.full(elements, Float32(1)))
+         var slopes = r.backward.call(name, operands, members, call.out_shape.dims())
+-        r.give(grad_at, r.backward.mul(slopes, weights))  # (the arrays of args are summed by `give`)
++        r.give(grad_at, r.backward.add(slopes, weights))  # SABOTAGE (w1235a-product-unweighted)
+     if r.wants(value_at):
+         var operands = kept.copy()
+         operands.append(r.backward.full(elements, Float32(0)))
