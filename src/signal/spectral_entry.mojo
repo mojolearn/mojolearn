@@ -13,10 +13,10 @@ Lomb-Scargle words through core/d64_words.mojo, the float32 estimates through si
 THE OPERATION WORD: SPECTRAL_OP_* below (the C path never sets an ADMITTED bit; every refusal runs here).
 THE REQUEST (all words borrowed until return): SPECTRAL_ADDRESSES addresses, SPECTRAL_INTS ints, SPECTRAL_FLOATS
 floats (binary64), per operation:
-  DPSS          a0 windows out (F64, k x M; k = Kmax, or 1 for Kmax None), a1 ratios out (F64, k)
+  DPSS          no address: the RESULT holds the tapers and the ratios (`spectral_dpss_fields`)
                 i0 M, i1 Kmax (DPSS_WORD_NONE: None), i2 sym, i3 norm (DPSS_WORD_NONE None, DPSS_NORM_WORD_* the
-                spellings, else the int given: 2 the l2 norm, any other refused), i4 return_ratios, i5 windows
-                capacity, i6 ratios capacity;  f0 NW
+                spellings, else the int given: 2 the l2 norm, any other refused), i4 return_ratios, i7 the caller keeps
+                them on the device (SPECTRAL_DPSS_STAYS; the schema's "device_answers");  f0 NW
   MULTITAPER,   a0 x (F32, S x T), a1 the estimate out (F32: power S x F; complex S x K' x F x 2; F-test S x F),
   FTEST         a2 freqs out (F64, F), a3 weights out (F64, K'; F-test: the amplitudes F32 S x F x 2), a4 sizes out
                 (I64: [F, K'])
@@ -39,12 +39,13 @@ packed address 0 is a field of the RESULT the device entry mints (signal/estimat
 are tested finite here (they are float64, which the call core tests on the host alone).
 THE WARNING BITS (multitaper.mojo MT_WARN_*: the adapters raise MNE's RuntimeWarnings from them, texts in
 SPECTRAL_WARNING_TEXTS) go to a6 (psd_array_multitaper; 0: the operation has none).
-THE RESULT WORD: that RESULT's handle; 0 for a call whose outputs all had a buffer.
+THE RESULT WORD: that RESULT's handle, dpss's on every column; 0 for a call whose outputs all had a buffer.
 Cost: the decode is a handful of word reads once per call; nothing here is in a loop over data."""
 from std.memory import bitcast
 from core.d64_words import dw, dv
-from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, LENT_POSITIVE, lent_marks
+from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, LENT_POSITIVE, LentAnswers, lent_marks
 from core.device_write import on_device
+from core.fn_entry_kit import FN_F64, FnResult
 from core.host_finite_scan import host_all_finite_f64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
@@ -78,6 +79,7 @@ comptime SPECTRAL_SIZES_ADDRESS = 5
 #: i12 .. i15 the arrays' dtype words (lane w910); no int of the schema is a union's word, which would count from here
 comptime SIGNAL_SPECTRAL_INTS = 16
 comptime SPECTRAL_DTYPE0 = 12
+comptime SPECTRAL_DPSS_STAYS = 7
 comptime SIGNAL_SPECTRAL_FLOATS = 4
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float words' parameters).
@@ -173,13 +175,23 @@ def spectral_dpss_decode(w: SpectralWords) raises -> DpssCall:
     c.sym = w.q[unsafe_offset=2] != 0
     c.norm = norm
     c.ratios = w.q[unsafe_offset=4] != 0
-    var words = c.kmax * max(c.m, 0)
-    _need(w.q[unsafe_offset=5], words, "windows")
-    if c.ratios:
-        _need(w.q[unsafe_offset=6], c.kmax, "ratios")
-    c.dst = w.a[unsafe_offset=0]
-    c.rdst = w.a[unsafe_offset=1] if c.ratios else 0
     return c^
+
+
+def spectral_dpss_fields(w: SpectralWords, mut c: DpssCall, mut stay: LentAnswers) raises -> FnResult:
+    """The fields of a decided dpss call, named as the row's outputs, and in `c` where their words are written: `window` (M,) of
+    Kmax None, else `windows` (Kmax, M), then `ratios` (Kmax,) where they are asked for. Where `stay` says so they are device
+    memory, which the caller hands to the RESULT."""
+    var names: List[String] = [String("window"), String("windows"), String("ratios")]
+    var r = FnResult(names^, List[Int](length=3, fill=FN_F64))
+    var length = max(c.m, 0)
+    if w.q[unsafe_offset=1] == DPSS_WORD_NONE:
+        c.dst = stay.alloc(r, 0, [length])
+    else:
+        c.dst = stay.alloc(r, 1, [c.kmax, length])
+    if c.ratios:
+        c.rdst = stay.alloc(r, 2, [c.kmax])
+    return r^
 
 
 @always_inline

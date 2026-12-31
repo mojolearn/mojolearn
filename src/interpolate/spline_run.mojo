@@ -23,7 +23,8 @@ from interpolate.run import InterpRun
 from interpolate.words import (
     KNOTS_BETWEEN, KNOTS_ENDS, KNOTS_RING, KNOTS_SITES,
     IC_BASIS, IC_COLLOCATION, IC_JUMP, IC_LINES, IC_NORMAL, IC_NORMAL_JOIN, IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE,
-    IC_PATCH_ADD, IC_QR_TURN, IC_RESIDUAL, IC_SITE_REST, IC_SITES_BEFORE, IC_SITES_DETERMINE, IC_SITES_HEAVY, IC_SITES_OWN, IC_WRAP_JOIN, IC_WRAP_ROW, IC_WRAP_SMALL, IP_RUN, InterpArgs,
+    IC_PATCH_ADD, IC_QR_TURN, IC_RESIDUAL, IC_SITE_REST, IC_SITES_DETERMINE, IC_SITES_HEAVY, IC_SITES_MOST, IC_SITES_OWN, IC_SITES_REACH, IC_WRAP_JOIN,
+    IC_WRAP_ROW, IC_WRAP_SMALL, IP_RUN, InterpArgs,
 )
 
 #: The steps of `LeastSquares.refine`: each leaves of an error the part eps times the squared condition number.
@@ -220,21 +221,43 @@ def sites_determine(x: List[Float64], w: List[Float64], t: List[Float64], k: Int
 
 
 def sites_there_words(m: Int, n: Int) -> Int:
-    """The words `sites_there` takes."""
-    return (m + IP_RUN - 1) // IP_RUN + 2 + 2 * n
+    """The words `sites_there` takes: the sites' counts by run twice, the B-splines' numbers, their greatest by run twice, a flag a
+    run."""
+    return 2 * ((m + IP_RUN - 1) // IP_RUN + 1) + 2 * n + 3 * ((n + IP_RUN - 1) // IP_RUN)
+
+
+def _reached[DEVICE: Bool](run: InterpRun[DEVICE], at: Int, other: Int, count: Int, greatest: Bool) raises -> Int:
+    """Where each of the `count` words at `at` stands for all up to it, added up or the greatest: there or at `other`, a launch a
+    doubling of the reach."""
+    var src = at
+    var to = other
+    var reach = 1
+    while reach < count:  # driver-loop: over the doublings of the reach
+        run.run[IC_SITES_REACH](count, 2, InterpArgs(src, to, 0, 0, reach, 1 if greatest else 0))
+        swap(src, to)
+        reach *= 2
+    return src
 
 
 def sites_there[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares, n: Int, at: Int) raises -> Bool:
     """`sites_determine` of the sites, the weights and the knots now in the run (interpolate/knot_cells.mojo), whose
-    `sites_there_words` words begin at `at`: one number comes home. Waits."""
-    var runs = (fit.m + IP_RUN - 1) // IP_RUN
-    var own_at = at + runs + 1
-    var held_at = own_at + 2 * n
+    `sites_there_words` words begin at `at`: a number a run of B-splines comes home. Waits."""
+    var runs = (fit.m + IP_RUN - 1) // IP_RUN + 1  # (and the place behind the last)
+    var parts = (n + IP_RUN - 1) // IP_RUN
+    var own_at = at + 2 * runs
+    var most_at = own_at + 2 * n
+    var held_at = most_at + 2 * parts
     run.run[IC_SITES_HEAVY](runs, IP_RUN, InterpArgs(fit.w_at, at, 0, 0, fit.m))
-    run.run[IC_SITES_BEFORE](1, runs, InterpArgs(0, at, 0, 0, runs))
-    run.run[IC_SITES_OWN](n, 2 * IP_RUN, InterpArgs(fit.x_at, fit.w_at, fit.t_at, at, fit.m, fit.k, n, own_at))
-    run.run[IC_SITES_DETERMINE](1, 2 * n, InterpArgs(own_at, held_at, 0, 0, n))
-    return run.values(held_at, 1)[0] != 0.0
+    var before = _reached(run, at, at + runs, runs, False)
+    run.run[IC_SITES_OWN](n, 2 * IP_RUN, InterpArgs(fit.x_at, fit.w_at, fit.t_at, before, fit.m, fit.k, n, own_at))
+    run.run[IC_SITES_MOST](parts, IP_RUN, InterpArgs(own_at, most_at, 0, 0, n))
+    var most = _reached(run, most_at, most_at + parts, parts, True)
+    run.run[IC_SITES_DETERMINE](parts, 2 * IP_RUN, InterpArgs(own_at, held_at, most, 0, n))
+    var held = run.values(held_at, parts)
+    for r in range(parts):  # driver-loop: over the runs of B-splines
+        if held[r] == 0.0:
+            return False
+    return True
 
 
 def qr_words(fit: LeastSquares, n: Int) -> Int:

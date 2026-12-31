@@ -28,6 +28,8 @@ are a sum over the response's frequencies each, numtaps^2 / 2 terms, fewer than 
 
 No state."""
 from core.d64_words import dv, dw
+from core.device_lent import LentAnswers
+from core.fn_entry_kit import FnResult
 from signal.design_cells import (
     DC_ERRORS, DC_GRID, DC_PICKS, DC_RESPONSE, DC_RESPONSE_TAPS, DC_RUNS, DC_WAVE, REMEZ_BANDPASS, RX_PICK, StepArgs,
 )
@@ -37,6 +39,7 @@ from signal.design_steps import (
     RV_MOVED, RV_WORDS,
 )
 from signal.dft64 import sampled_taps
+from signal.result_put import put_vector
 from signal.sig_math import m64
 
 #: the stages of firls (LeastSquaresWords.stages) that one launch takes: a launch stays short of a display GPU's time limit
@@ -47,8 +50,9 @@ comptime FIRLS_STAGES = 256
 
 
 def fir_sampled[DEVICE: Bool](numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreqs_in: Int,
-                              window: List[Float64], antisymmetric: Bool, nyq: Float64) raises -> List[Float64]:
-    """firwin2; nfreqs_in 0: the default; `window`: numtaps values, or none. The loops here are over the caller's given
+                              window: List[Float64], antisymmetric: Bool, nyq: Float64, mut fields: FnResult,
+                              mut stay: LentAnswers) raises:
+    """firwin2, into field 0; nfreqs_in 0: the default; `window`: numtaps values, or none. The loops here are over the caller's given
     points, a handful of breakpoints by nature; the mesh and the taps are made on the column."""
     if len(freq_in) != len(gain):
         raise Error("ValueError: freq and gain must be of same length.")
@@ -96,15 +100,16 @@ def fir_sampled[DEVICE: Bool](numtaps: Int, freq_in: List[Float64], gain: List[F
             if not (freq[i + 1] > freq[i]):
                 raise Error("ValueError: freq cannot contain numbers that are too close (within eps * (fs/2): "
                     + String(eps) + ") to a repeated value")
-    return sampled_taps[DEVICE](numtaps, freq, gain, nyq, max(nfreqs - 1, 1), window, antisymmetric)
+    sampled_taps[DEVICE](numtaps, freq, gain, nyq, max(nfreqs - 1, 1), window, antisymmetric, fields, stay)
 
 
 # ---------------------------------------------------------------- firls
 
 
 def fir_least_squares[DEVICE: Bool](numtaps: Int, bands_in: List[Float64], desired: List[Float64],
-                                    weight_in: List[Float64], nyq: Float64) raises -> List[Float64]:
-    """firls; weight_in empty: one for every band."""
+                                    weight_in: List[Float64], nyq: Float64, mut fields: FnResult,
+                                    mut stay: LentAnswers) raises:
+    """firls, into field 0; weight_in empty: one for every band."""
     if numtaps % 2 == 0 or numtaps < 1:
         raise Error("ValueError: numtaps must be odd and >= 1")
     if len(bands_in) % 2 != 0:
@@ -156,24 +161,28 @@ def fir_least_squares[DEVICE: Bool](numtaps: Int, bands_in: List[Float64], desir
     var stages = p.stages()
     for first in range(0, stages, FIRLS_STAGES):  # driver-loop: over the launches (one up to 251 taps)
         run.team[DQ_EQUATIONS](StepArgs(numtaps, pairs, first, min(first + FIRLS_STAGES, stages), d0=share))
-    var made = run.take(0, p.taps + numtaps)
+    # (a host answer comes in one transfer with the word that says it is the answer)
+    var made = run.take(0, 1 if stay.there else p.taps + numtaps)
+    if made[0] == 0 and not stay.there:
+        var taps = List[Float64](capacity=numtaps)
+        for i in range(numtaps):  # small-loop(a copy of the taps)
+            taps.append(dv(made[p.taps + i]))
+        put_vector(fields, 0, taps)
+        return
     if made[0] != 0:
         # the square of the share the least norm's rest ends at, 4 units of 2^-52 each
         var enough = Float64(p.order) * 8.881784197001252e-16
         run.team[DQ_LEAST_NORM](StepArgs(numtaps, pairs, d0=dw(m64(enough, enough))))
-        made = run.take(0, p.taps + numtaps)
-    var answer = List[Float64](capacity=numtaps)
-    for i in range(numtaps):  # small-loop(a copy of the taps)
-        answer.append(dv(made[p.taps + i]))
-    return answer^
+    run.vector(p.taps, numtaps, fields, stay)
 
 
 # ---------------------------------------------------------------- remez
 
 
 def fir_equiripple[DEVICE: Bool](numtaps: Int, bands: List[Float64], desired: List[Float64], weight_in: List[Float64],
-                                 kind: Int, maxiter: Int, density: Int, fs: Float64) raises -> List[Float64]:
-    """remez; weight_in empty: one for every band."""
+                                 kind: Int, maxiter: Int, density: Int, fs: Float64, mut fields: FnResult,
+                                 mut stay: LentAnswers) raises:
+    """remez, into field 0; weight_in empty: one for every band."""
     var nb = len(desired)
     if numtaps < 1 or density < 1 or maxiter < 1:
         raise Error("ValueError: mojolearn.signal.remez: numtaps, maxiter and grid_density must be positive")
@@ -248,8 +257,4 @@ def fir_equiripple[DEVICE: Bool](numtaps: Int, bands: List[Float64], desired: Li
     run.run[DC_WAVE](2 * numtaps, 80 * numtaps, StepArgs(wave, 2 * numtaps))
     run.run[DC_RESPONSE_TAPS](numtaps, 4 * numtaps * half,
                               StepArgs(response, wave, numtaps, half, 1 if negative else 0, taps))
-    var made = run.take(taps, numtaps)
-    var answer = List[Float64](capacity=numtaps)
-    for t in range(numtaps):  # small-loop(a copy of the taps)
-        answer.append(dv(made[t]))
-    return answer^
+    run.vector(taps, numtaps, fields, stay)

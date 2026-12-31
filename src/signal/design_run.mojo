@@ -13,12 +13,13 @@ outlives it. No state outside the call.
 
 OF A CALL LENT AN ARRAY ON THE DEVICE (lane w890; a GPU column only): a run made empty (`DesignRun(total)`) takes the lent
 words where they lie (`lend`) and a design's few numbers (`put`), and `land` leaves the answer on the device; it ends with
-`land`, which waits, as another ends with `take`."""
+`land`, which waits, as another ends with `take`. A step of fewer elements than a block of threads is launched with one thread an
+element and no idle ones."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import dcanon, dto_f32
-from core.device_lent import device_answer_end, device_view
-from core.fn_entry_kit import FN_F32, FN_F64
+from core.device_lent import LentAnswers, device_answer_end, device_view
+from core.fn_entry_kit import FN_F32, FN_F64, FnResult
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.neural_context import process_ctx
@@ -29,6 +30,7 @@ from signal.design_steps import DesignSteps, design_sequence
 from signal.design_words import DW
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
 from signal.form_cells import FC_FIRST, form_cell
+from signal.form_steps import FQ_FIRST, form_sequence
 from signal.line_cells import LC_FIRST, line_cell
 from signal.peak_cells import PK_FIRST, peak_cell
 from signal.pole_cells import PO_FIRST, PQ_FIRST, pole_cell, pole_sequence
@@ -63,8 +65,10 @@ def _cell_of[CELL: Int](e: Int, w: DW, a: StepArgs):
 
 @always_inline
 def _sequence_of[SEQUENCE: Int, S: DesignSteps](s: S, w: DW, a: StepArgs):
-    """A design's sequence, or one of place_poles'."""
-    comptime if SEQUENCE >= PQ_FIRST:
+    """A design's sequence, or one of place_poles' or of a linear system's (signal/form_steps.mojo)."""
+    comptime if SEQUENCE >= FQ_FIRST:
+        form_sequence[SEQUENCE](s, w, a)
+    elif SEQUENCE >= PQ_FIRST:
         pole_sequence[SEQUENCE](s, w, a)
     else:
         design_sequence[SEQUENCE](s, w, a)
@@ -113,10 +117,11 @@ struct DesignTeam(DesignSteps, ImplicitlyCopyable, Movable):
         dev_barrier()
 
 
-def design_team_kernel[SEQUENCE: Int](w: DW, i0: Int64, i1: Int64, i2: Int64, i3: Int64, d0: UInt64):
+def design_team_kernel[SEQUENCE: Int](w: DW, i0: Int64, i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64, i6: Int64,
+                                      i7: Int64, d0: UInt64):
     """A sequence of steps on one block of threads."""
     _sequence_of[SEQUENCE](DesignTeam(Int(thread_idx.x), Int(block_dim.x)), w,
-                           StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), d0=d0))
+                           StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), d0=d0))
 
 
 struct DesignCores(DesignSteps, ImplicitlyCopyable, Movable):
@@ -234,6 +239,18 @@ struct DesignRun[DEVICE: Bool](Movable):
         else:
             raise Error("RuntimeError: mojolearn core: a host run has no answer on a device")
 
+    def vector(mut self, at: Int, count: Int, mut fields: FnResult, mut stay: LentAnswers) raises:
+        """The `count` words from `at` on as field 0 of the call, float64: on the device where `stay` keeps the call's answers there
+        (the caller hands them to `fields`), else in host memory; waits."""
+        var dst = stay.alloc(fields, 0, [count])
+        if stay.there:
+            self.land(at, count, dst, FN_F64)
+            return
+        var made = self.take(at, count)
+        var to = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for i in range(count):  # small-loop(a filter's taps)
+            to[unsafe_offset=i] = made[i]
+
     def address(self, at: Int) -> Int:
         """The device address of word `at`."""
         return Int(self.there[0].unsafe_ptr()) + 8 * at
@@ -247,7 +264,7 @@ struct DesignRun[DEVICE: Bool](Movable):
             self.ctx[0].enqueue_function[design_kernel[CELL]](
                 self.there[0].unsafe_ptr(), Int64(units), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4),
                 Int64(a.i5), Int64(a.i6), Int64(a.i7), a.d0, a.d1, a.d2, a.d3, a.d4,
-                grid_dim=(units + _TPB - 1) // _TPB, block_dim=_TPB,
+                grid_dim=(units + _TPB - 1) // _TPB, block_dim=min(units, _TPB),
             )
         else:
             DesignCores().step[CELL](words_dw(self.words), units, work, a)
@@ -267,18 +284,21 @@ struct DesignRun[DEVICE: Bool](Movable):
             DesignCores().step[AFTER](w, (units + DESIGN_BLOCK - 1) // DESIGN_BLOCK, 4 * units, a)
 
     def team[SEQUENCE: Int](mut self, a: StepArgs) raises:
-        """A sequence of steps (signal/design_steps.mojo), which reads the integers i0 .. i3 and the word d0 of `a`: one
-        launch, or the host's cores step by step."""
+        """A sequence of steps (signal/design_steps.mojo), which reads the integers and the word d0 of `a`: one launch, or
+        the host's cores step by step."""
         comptime if Self.DEVICE:
             self.ctx[0].enqueue_function[design_team_kernel[SEQUENCE]](
-                self.there[0].unsafe_ptr(), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), a.d0,
+                self.there[0].unsafe_ptr(), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4), Int64(a.i5),
+                Int64(a.i6), Int64(a.i7), a.d0,
                 grid_dim=1, block_dim=_TPB,
             )
         else:
             _sequence_of[SEQUENCE](DesignCores(), words_dw(self.words), a)
 
     def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
-        """`count` words from `at`; waits."""
+        """`count` words from `at`; waits. They are the run's own words: an answer whose caller keeps host arrays, or the few that
+        the host decides by (a status, a count, a norm), which a session does not count as an array brought home
+        (core/device_lent.mojo `words_home`). A lent array that a host step reads whole comes by `few_words`, which is counted."""
         comptime if Self.DEVICE:
             var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
             var made = transfer_download_list(self.ctx[0], part, count)

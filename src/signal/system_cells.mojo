@@ -15,7 +15,7 @@ from core.d64_words import (
 from core.special_elem_d64 import sx_sincos
 from signal.design_cells import StepArgs
 from signal.design_words import CW, DW, cw_add, cw_div, cw_mul
-from signal.form_cells import FH_BY, FH_GAIN, FH_NORM, FH_ROOTS, FH_STATUS, FS_SINGULAR, form_hessenberg, form_in_order
+from signal.form_cells import FH_BY, FH_GAIN, FH_NORM, FH_ROOTS, FH_STATUS, FS_SINGULAR, form_in_order
 
 comptime SC_FIRST = 224
 comptime SC_TIMES = 224
@@ -30,7 +30,7 @@ comptime SC_NORM = 232
 comptime SC_BLOCK = 233
 comptime SC_HOLD = 234
 comptime SC_HELD = 235
-comptime SC_HESSENBERG = 236
+comptime SC_ORDER_KIND = 236
 comptime SC_LEAD = 237
 comptime SC_MOVED = 238
 comptime SC_SLOWEST = 239
@@ -44,9 +44,10 @@ comptime SC_TALLY = 246
 comptime SC_UNEVEN = 247
 comptime SC_BY = 248
 comptime SC_ABOVE = 249
-comptime SC_ORDERED = 250
+comptime SC_ORDER_PLACE = 250
 comptime SC_POLES = 251
 comptime SC_VECTORS = 252
+comptime SC_ORDER_FACTS = 253
 
 #: the flags one element of SC_TALLY counts
 comptime TALLY_RUN = 256
@@ -278,53 +279,82 @@ def _pair_put(w: DW, at: Int, i: Int, re: D64, im: D64):
     w[unsafe_offset=at + 2 * i + 1] = im
 
 
+#: what a pole is to the order (the low two bits of its word; how often it occurs stands above them): no place of its own (one above
+#: the axis, or one whose conjugate is not given), a real one, the one below the axis of a pair
+comptime ORDER_NONE = 0
+comptime ORDER_REAL = 1
+comptime ORDER_PAIR = 2
+
+
 @always_inline
-def _ordered(w: DW, a: StepArgs):
-    """SC_ORDERED, place_poles' order of the i1 poles at i0, at i2: the real ones rising, then the pairs, rising by the one below the
-    axis, which stands first. At i3 three whole numbers: the poles placed (fewer where a complex one has no conjugate), the real
-    ones, and how often the most frequent one occurs."""
-    var n = a.i1
+def order_words(n: Int) -> Int:
+    """The words behind the ordered poles of FQ_ORDER (signal/form_steps.mojo): three that the host reads, then a pole's own."""
+    return 3 + n
+
+
+@always_inline
+def _order_kind(e: Int, w: DW, a: StepArgs):
+    """SC_ORDER_KIND, pole e of the i1 poles at i0: ORDER_* and how often it occurs, behind the three words at i3."""
+    var re = w[unsafe_offset=a.i0 + 2 * e]
+    var im = w[unsafe_offset=a.i0 + 2 * e + 1]
+    var same = 0
+    var paired = False
+    for l in range(a.i1):  # the poles
+        if deq(w[unsafe_offset=a.i0 + 2 * l], re):
+            var other = w[unsafe_offset=a.i0 + 2 * l + 1]
+            same += 1 if deq(other, im) else 0
+            paired = paired or deq(other, dneg(im))
+    var kind = ORDER_NONE
+    if deq(im, D64_ZERO):
+        kind = ORDER_REAL
+    elif dlt(im, D64_ZERO) and paired:
+        kind = ORDER_PAIR
+    w[unsafe_offset=a.i3 + 3 + e] = UInt64(kind + 4 * same)
+
+
+@always_inline
+def _order_place(e: Int, w: DW, a: StepArgs):
+    """SC_ORDER_PLACE, place_poles' order of the i1 poles at i0, at i2: the real ones rising, then the pairs, rising by the one below the
+    axis, which stands first; equal ones as they are given. Pole e counts those before it."""
+    var kind = Int(w[unsafe_offset=a.i3 + 3 + e]) & 3
+    if kind == ORDER_NONE:
+        return
+    var re = w[unsafe_offset=a.i0 + 2 * e]
+    var im = w[unsafe_offset=a.i0 + 2 * e + 1]
     var reals = 0
-    var placed = 0
+    var before = 0
+    for l in range(a.i1):  # the poles
+        var other = Int(w[unsafe_offset=a.i3 + 3 + l]) & 3
+        reals += 1 if other == ORDER_REAL else 0
+        if other != kind:
+            continue
+        var v = w[unsafe_offset=a.i0 + 2 * l]
+        var u = w[unsafe_offset=a.i0 + 2 * l + 1]
+        var level = deq(v, re) and deq(u, im)
+        if dlt(v, re) or (deq(v, re) and dlt(u, im)) or (level and l < e):
+            before += 1
+    if kind == ORDER_REAL:
+        _pair_put(w, a.i2, before, re, D64_ZERO)
+        return
+    _pair_put(w, a.i2, reals + 2 * before, re, im)
+    _pair_put(w, a.i2, reals + 2 * before + 1, re, dneg(im))
+
+
+@always_inline
+def _order_facts(w: DW, a: StepArgs):
+    """SC_ORDER_FACTS, at i3 three whole numbers: the poles placed (fewer or more than i1 where a complex one has no conjugate of its
+    own), the real ones, and how often the most frequent one occurs."""
+    var reals = 0
+    var pairs = 0
     var most = 0
-    for side in range(2):  # the real poles, then the pairs
-        for k in range(n):  # the poles
-            var re = w[unsafe_offset=a.i0 + 2 * k]
-            var im = w[unsafe_offset=a.i0 + 2 * k + 1]
-            if side == 0:
-                if not deq(im, D64_ZERO):
-                    continue
-            elif not dlt(im, D64_ZERO):
-                continue
-            var same = 0
-            var found = side == 0
-            for l in range(n):  # the poles
-                if deq(w[unsafe_offset=a.i0 + 2 * l], re):
-                    var other = w[unsafe_offset=a.i0 + 2 * l + 1]
-                    same += 1 if deq(other, im) else 0
-                    found = found or deq(other, dneg(im))
-            if not found:
-                continue
-            most = max(most, same)
-            var each = side + 1
-            var at = placed
-            var least = 0 if side == 0 else reals
-            while at > least:  # the ones placed before it
-                var v = w[unsafe_offset=a.i2 + 2 * (at - each)]
-                var u = w[unsafe_offset=a.i2 + 2 * (at - each) + 1]
-                if not (dlt(re, v) or (deq(re, v) and dlt(im, u))):
-                    break
-                _pair_put(w, a.i2, at, v, u)
-                if side == 1:
-                    _pair_put(w, a.i2, at + 1, v, dneg(u))
-                at -= each
-            _pair_put(w, a.i2, at, re, D64_ZERO if side == 0 else im)
-            if side == 1:
-                _pair_put(w, a.i2, at + 1, re, dneg(im))
-            placed += each
-        if side == 0:
-            reals = placed
-    w[unsafe_offset=a.i3] = UInt64(placed)
+    for l in range(a.i1):  # the poles
+        var word = Int(w[unsafe_offset=a.i3 + 3 + l])
+        if word & 3 == ORDER_NONE:
+            continue
+        reals += 1 if word & 3 == ORDER_REAL else 0
+        pairs += 1 if word & 3 == ORDER_PAIR else 0
+        most = max(most, word // 4)
+    w[unsafe_offset=a.i3] = UInt64(reals + 2 * pairs)
     w[unsafe_offset=a.i3 + 1] = UInt64(reals)
     w[unsafe_offset=a.i3 + 2] = UInt64(most)
 
@@ -367,9 +397,6 @@ def system_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
         _hold(e, w, a)
     elif CELL == SC_HELD:
         _held(e, w, a)
-    elif CELL == SC_HESSENBERG:
-        # the i1 x i1 matrix at i0, B's column at i2 and C's row at i3 with it
-        form_hessenberg(w, a.i0, a.i1, a.i2, a.i3)
     elif CELL == SC_LEAD:
         _lead(w, a)
     elif CELL == SC_MOVED:
@@ -413,8 +440,12 @@ def system_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
         if a.i3 != 0:
             by = ddiv(D64_ONE, by)
         w[unsafe_offset=a.i1 + e] = dmul(w[unsafe_offset=a.i0 + e], by)
-    elif CELL == SC_ORDERED:
-        _ordered(w, a)
+    elif CELL == SC_ORDER_KIND:
+        _order_kind(e, w, a)
+    elif CELL == SC_ORDER_PLACE:
+        _order_place(e, w, a)
+    elif CELL == SC_ORDER_FACTS:
+        _order_facts(w, a)
     elif CELL == SC_POLES:
         # pole e of A - B K, from place_poles' (the i1 real ones at i0, each a pair's real part; then the first of each
         # conjugate pair), as the pair e at i2

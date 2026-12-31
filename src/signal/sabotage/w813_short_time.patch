@@ -35,7 +35,7 @@ diff --git a/signal/short_fft_fn.mojo b/signal/short_fft_fn.mojo
 -        put_int(made, 0, below if below == n or mo_word(q, 1) != 0 else below + held.hop)
 +        put_int(made, 0, below)  # SABOTAGE (w813-short-time): always the one before
          return made^
-     var plan = _held[THERE](a, q)
+     var plan = _held[DEVICE](a, q)
      if operation == SF_T:
 diff --git a/signal/short_fft_run.mojo b/signal/short_fft_run.mojo
 --- a/signal/short_fft_run.mojo
