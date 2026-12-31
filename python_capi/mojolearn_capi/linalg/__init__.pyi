@@ -5,9 +5,10 @@
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, overload
 from typing_extensions import Self
-from ._runtime import _SavedEstimator
-from ._typing import ArrayLike, Estimator, FittedObject, Float, Int, NDArray, NestedValue, Varies
-from ._runtime import LinAlgError as LinAlgError
+from .._runtime import _SavedEstimator
+from .._typing import ArrayLike, Estimator, FittedObject, Float, Int, NDArray, NestedValue, Varies
+from . import interpolative as interpolative
+from .._runtime import LinAlgError as LinAlgError
 
 __all__ = [
     'Cholesky',
@@ -64,6 +65,7 @@ __all__ = [
     'helmert',
     'hessenberg',
     'hilbert',
+    'interpolative',
     'inv',
     'invhilbert',
     'invpascal',

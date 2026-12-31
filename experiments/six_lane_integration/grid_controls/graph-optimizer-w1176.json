@@ -8,22 +8,22 @@
   "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/program_optimize.mojo and autograd/program_kept.mojo (nnprogram, nnrt, the causal LM's unit) with each control on and off. A switch's record, written after the grid pass: no algorithm lists these controls",
   "controls": {
     "graph_chain_fusion": {
-      "define": "MOJOLEARN_GRAPH_CHAIN_FUSION",
+      "define": "MOJOLEARN_GRAPH_CHAIN_FUSION_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_GRAPH_CHAIN_FUSION=1"
-        ]
+        "off": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
         "autograd/program_optimize.mojo GRAPH_CHAIN_FUSION",
-        "autograd/chain_api.mojo CHAIN_KERNEL"
+        "autograd/chain_rule.mojo CHAIN_KERNEL"
       ],
       "binding": [],
       "bits_change": false,
-      "status": "judged off for one doubt, Fable w1223, 2026-12-31: whether Apple's shader compiler takes the chain's kernels (run-time formula words in a loop); the run is tools/ops/metal_isolate.py over them and the chain checks on the Apple GPU; no A/B owed when it passes",
+      "status": "default on by judgment, Fable w1251, 2026-12-31: the pass is the same on every library; whether a build holds the chain's kernels is the target's own word (autograd/chain_rule.mojo CHAIN_KERNEL: every target but an Apple GPU build's; MOJOLEARN_GRAPH_CHAIN_KERNEL_OFF=1 leaves them out of any target, MOJOLEARN_GRAPH_CHAIN_KERNEL=1 puts them into an Apple build) and a build without them runs every chain's recorded steps, the same words; no A/B owed. The Apple doubt of lane w1223 is the kernels' now: tools/ops/metal_isolate.py over them built with MOJOLEARN_GRAPH_CHAIN_KERNEL=1",
       "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): a run of elementwise operations of a captured program as one launch (autograd/import_ops.mojo THE CHAIN). docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FUSION.",
       "grid": "exclude"
     },

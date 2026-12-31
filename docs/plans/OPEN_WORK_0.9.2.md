@@ -2468,6 +2468,25 @@ optimizer"; AGENTS.md part 5): a Fable lane judges each switch, and the rows abo
 that removes work or performs the same operations in the same order is the default with a `_OFF` define and no A/B
 owed; one stays off only with the doubt a machine must decide and its run. The record, define by define:
 `~/mojolearn-evidence/w1223/judged.tsv`; the rows: docs/apple-fast/EXPERIMENTS.md (lane/w1223).
+THE THIRD READING (Fable, lane w1251, 2026-12-31; where a row above says otherwise, this is the current state; written,
+not compiled, not run; the record: `~/mojolearn-evidence/w1251/judged.tsv`, the rows: docs/apple-fast/EXPERIMENTS.md):
+- Rows 1 and 5, THE CHAINS ARE THE DEFAULT: the pass, its backward, its reduction and the import family's pairs, each
+  ended by its `_OFF` define (`MOJOLEARN_GRAPH_CHAIN_FUSION_OFF`, `_CHAIN_BACKWARD_OFF`, `_CHAIN_FOLD_OFF`,
+  `_CHAIN_PAIRS_OFF`); in `fast` the fused multiply-add too. The Apple doubt is the chain's KERNELS', one compile-time
+  word of the target (src/autograd/chain_rule.mojo `CHAIN_KERNEL`): every target but an Apple GPU build's holds them;
+  a build without them runs every chain's recorded steps, the same words, so the one compile decides only whether each
+  target's compiler takes the kernels (`-D MOJOLEARN_GRAPH_CHAIN_KERNEL_OFF=1` leaves them out of a target without an
+  edit). Owed: the Apple run of the kernels (needs.txt line 3). A Sequential's group stays off, for Care, not for Apple.
+- Row 2, A TRAINING STEP THAT HOLDS A CALL OF A PUBLIC FUNCTION IS PLANNED (it kept every value before); a call is on a
+  gradient's way only where an operand of it is; a call's value is handed back after its last reader (`OPL_LENDS`);
+  two equal calls of a pure function are one call, by the stamp the front gives of each function
+  (src/autograd/program_calls.mojo). Not built, judged: a call's value handed back where a gradient flows through it
+  (the fact is known only when the node is bound, inside the step).
+- Row 10: `MOJOLEARN_GRAPH_RULE_VALUES_ONCE_OFF`'s pass read through by a third judge and kept on; one hole closed (two
+  equal values on the two sides of a call that writes in place).
+- A gradient asked later on a kept graph gets its numbers or is refused in words (the trace:
+  `~/mojolearn-evidence/w1251/doors.md`; the lane identity.w1251.asked-later-on-a-kept-graph); the scalar backward
+  answers a root recorded without gradient storage where it refused one.
 
 ### The optimizer sees the whole training computation (Andrew's reviewer, 2026-12-30 night; Andrew: "please consider ... and update plans")
 

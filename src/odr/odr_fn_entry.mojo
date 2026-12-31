@@ -59,8 +59,7 @@ comptime ODR_FN_RUN = 9
 comptime ODR_FN_RESTART = 10
 comptime ODR_FN_JOB = 11
 comptime ODR_FN_OPERATION_COUNT = 12  # one past the highest code
-comptime ODR_FN_OPERATIONS = ("1 odr -;2 odr_vjp -;3 make_data -;4 make_real_data -;5 make_model -;6 ready_model -;7 model_values -;"
-                              + "8 data_weights -;9 run_odr -;10 restart_odr -;11 set_job -")
+comptime ODR_FN_OPERATIONS = "1 odr -;2 odr_vjp -;3 make_data -;4 make_real_data -;5 make_model -;6 ready_model -;7 model_values -;8 data_weights -;9 run_odr -;10 restart_odr -;11 set_job -"
 comptime ODR_FN_ADDRESSES = 16
 comptime ODR_FN_INTS = 181
 comptime ODR_FN_FLOATS = 4

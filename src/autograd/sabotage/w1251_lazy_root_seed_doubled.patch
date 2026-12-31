@@ -1,0 +1,9 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -3608,4 +3608,4 @@
+             seed = n.own_grad
+-        _fill(ex, seed, 1, 1)
++        _fill(ex, seed, 1, Float32(2) if lazy_root else Float32(1))  # SABOTAGE w1251-lazy-root-seed-doubled (lane w1251): a root whose gradient buffer the backward takes is seeded with 2
+         try:
+             self._backward(ex, output, seed, rules, accumulate)

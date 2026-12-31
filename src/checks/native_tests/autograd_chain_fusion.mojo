@@ -61,12 +61,19 @@ holds with them too. SINCE LANE w1223's JUDGMENT the default RUN and the fit's s
 the passes are off): of these programs the passes without the chains rewrite case 4's repeat and nothing else, so a
 default build's counts are the `once` ones. "with both defines" above now reads "with the chain's define": the chains
 are the one part that is still an experiment (the Apple shader: autograd/program_optimize.mojo GRAPH_CHAIN_FUSION).
+SINCE LANE w1251's JUDGMENT THE CHAINS ARE THE DEFAULT TOO (and the chain's backward and reduction): "with the chain's
+define" above reads "in the default build", the off switches are -D MOJOLEARN_GRAPH_CHAIN_FUSION_OFF=1,
+_CHAIN_BACKWARD_OFF, _CHAIN_FOLD_OFF, and the check reads the product's own switches. A build that holds no kernel of
+the chain (an Apple GPU build by default; any target with -D MOJOLEARN_GRAPH_CHAIN_KERNEL_OFF=1) forms the same nodes and
+makes the steps' launches: the `once` counts.
 """
 from std.sys.compile import is_defined
 from autograd.ops_api import OpsSession
 from autograd.optimizer_requests import OpsOptimizerRequest
 from autograd.program_kept import keep_training, program_place_fixed
 from autograd.program_optimize import program_optimize
+from autograd.program_optimize import GRAPH_CHAIN_FUSION, GRAPH_CHAIN_BACKWARD, GRAPH_CHAIN_FOLD  # lane w1251
+from autograd.chain_rule import CHAIN_KERNEL  # lane w1251
 from autograd.program_runtime import train_program_control
 from autograd.rankn import ShapeN
 from core.cast_in import CastIn
@@ -82,15 +89,20 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 comptime CHAIN_FUSION_CASES = 7
 comptime STEP_CASES = 4
-#: the passes form chains (what `optimize=True` reports); and the default run reads them (what its launches show)
-comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
-#: (lane w1223: the default run and a fit's step read the passes' description BY DEFAULT now; the chains are still an
-#: experiment, so a default build forms none and its counts are the `once` ones)
+#: the passes form chains (what `optimize=True` reports); and the default run reads them (what its description shows).
+#: Lane w1251: the chains are the DEFAULT now, so the flags are the product's own switches, never a raw define: the pass
+#: (autograd/program_optimize.mojo GRAPH_CHAIN_FUSION, the same on every library) decides the NODES a description holds;
+#: whether the build holds the chain's kernels (autograd/chain_rule.mojo CHAIN_KERNEL, per target) decides the LAUNCHES
+#: a chain node makes: one, or its steps' (an Apple GPU build, until its run).
+comptime _CHAINS = GRAPH_CHAIN_FUSION
+comptime _KERNEL = CHAIN_KERNEL
+#: (lane w1223: the default run and a fit's step read the passes' description BY DEFAULT)
 comptime _PASSES = not is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF"]()
 comptime _FUSED = _CHAINS and _PASSES
 #: lane w1199: a training step's chain may hold steps a gradient flows through; a chain may end in a sum or a mean
-comptime _THROUGH = _FUSED and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
-comptime _FOLDS = _CHAINS and is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"]()
+#: (the planner's switches: what a step's DESCRIPTION holds, with or without the kernels)
+comptime _THROUGH = _FUSED and GRAPH_CHAIN_BACKWARD
+comptime _FOLDS = _CHAINS and GRAPH_CHAIN_FOLD
 #: a fit's step computes a repeated operation once (no experiment: every build but one with the define that ends it)
 comptime _ONCE = _PASSES or not is_defined["MOJOLEARN_GRAPH_DUPLICATES_OFF"]()
 #: the default RUN computes a repeated operation once: the default since lane w1223's judgment
@@ -237,7 +249,9 @@ def run_chain_fusion_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], 
             launches += counted.calls[k]
         # without the defines: one launch an operation (each of these operations is one launch; none allocates at a
         # second run)
-        var want = built.launches if _FUSED else (built.once if _RUN_ONCE else built.captured)
+        # (lane w1251: in a build that forms chains and holds no kernel of theirs a chain node runs its steps, one
+        # launch each: the `once` count, which is every case's count of operations behind the other passes)
+        var want = built.launches if (_FUSED and _KERNEL) else (built.once if _RUN_ONCE else built.captured)
         require(launches == want, label + ": the second run made " + String(launches) + " launches, expected "
                 + String(want))
 

@@ -3228,6 +3228,10 @@ checks/native_tests/kept_word_checkpoint.mojo	autograd/sabotage/w1218_first_pass
 # reads (both columns; the default build). asked_gradients test_asked_gradients case 2 FAILS ("an operation that read two
 # storages reads one twice")
 checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1194_one_storage_read_twice.patch
+# w1251-rule-merge-across-a-writing-call: autograd/rule_duplicates.mojo _merged does not start anew behind a call that
+# writes in place, so two equal values on the two sides of the write are one (both columns; the default build).
+# asked_gradients test_asked_gradients case 2 FAILS ("two equal values on the two sides of a call that writes in place")
+checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1251_rule_merge_across_a_writing_call.patch
 # w1194-second-operand-not-on-the-way: autograd/asked_gradients.mojo asked_flags looks at a node's first operand alone (both
 # columns; the default build: asking for the asked tensors' gradients alone is the default, so the row needs no defines
 # column). asked_gradients test_asked_gradients case 1 FAILS (H v over one weight differs, or makes other launches, beside
@@ -3289,6 +3293,10 @@ checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200_step_no
 # slots ... expected 2 fewer": the next first contribution took the borrowed buffer; the words happen to survive, an
 # elementwise product written over its own upstream, which is why the count is what is asserted)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_borrowed_gradient_handed_back.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1
+# w1251-lazy-root-seed-doubled: autograd/tape.mojo backward_scalar_with_rules seeds a root whose gradient buffer the
+# backward takes with 2 (the default build; both columns). autograd_step_placement case 2 FAILS ("the root left to the
+# backward: the leaf's gradient": (4, 4) for (2, 2))
+checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1251_lazy_root_seed_doubled.patch
 # w1200b-linear-input-rank-assumed (lane w1200b; both columns; the build with the pass's define): autograd/program_optimize.mojo
 # _rank_two takes a program input for a matrix at every run, so a layer that reads the raw input is fused though the
 # description does not fix its rank. autograd_fuse_linear case 1 FAILS ("the passes leave 1 operations, expected 3")
@@ -3321,6 +3329,17 @@ checks/native_tests/autograd_loop_constants.mojo	autograd/sabotage/w1233_loop_ot
 # autograd/op_declared.mojo op_function_lifetime does not look for the "@state" mark, so a method that takes an
 # estimator's state is declared a reader that writes nothing. autograd_function_declared FAILS ("case 2")
 checks/native_tests/autograd_function_declared.mojo	autograd/sabotage/w1233_function_state_mark_unread.patch
+# WHAT THE PLANNER KNOWS OF A CALL (lane w1251; host words; the default build).
+# w1251-call-operand-handed-back: autograd/program_optimize.mojo _last_readers lets a call's operand go once the call has
+# run (a call is lent its operands to the run's end). autograd_function_calls test_call_in_a_run FAILS ("case 4: the
+# placement's starts by node": e dies at the call)
+checks/native_tests/autograd_function_calls.mojo	autograd/sabotage/w1251_call_operand_handed_back.patch
+# w1251-world-call-bars-nothing: autograd/program_optimize.mojo _merge_equal does not start anew behind a call of the
+# process's state. autograd_function_calls test_call_merge FAILS ("case 1: around a call of the process's state 3 nodes")
+checks/native_tests/autograd_function_calls.mojo	autograd/sabotage/w1251_world_call_bars_nothing.patch
+# w1251-draw-stamped-repeatable: autograd/program_calls.mojo call_stamp_of stamps a function that takes a seed repeatable,
+# so two draws would be made one. autograd_function_calls test_call_stamp FAILS ("case 0: a function that takes a seed")
+checks/native_tests/autograd_function_calls.mojo	autograd/sabotage/w1251_draw_stamped_repeatable.patch
 # AUTOMATIC CHECKPOINTING OF A STEP (lane w1200b; the decision is a function of the description in every build, so the
 # default build fails both; both columns).
 # w1200b-checkpoint-two-values-cross: autograd/program_optimize.mojo checkpoint_segments cuts a segment where a value made
