@@ -184,6 +184,21 @@
 #   FUSE_LINEAR x the three step defines                       a fused layer is off every gradient's way: one node
 #   DEFAULT_PASSES / RUN_DUPLICATES / the R defines x any      they choose WHICH description a run reads, nothing else
 # The `fast` defines: each refused in an `identical` build (`_passes`, autograd/chain_api.mojo `chain_launch`).
+#
+# LANE w1251 (FABLE, 2026-12-31), WHAT THE THIRD READING CHANGED (the record: ~/mojolearn-evidence/w1251/judged.tsv; the
+# reasoning stands beside each switch; where a line above says otherwise, this one is the current one).
+#   THE CHAINS ARE THE DEFAULT: GRAPH_CHAIN_FUSION, GRAPH_CHAIN_BACKWARD, GRAPH_CHAIN_FOLD (below), the import pairs
+#     (autograd/op_declared.mojo CHAIN_IMPORT_PAIRS), each ended by its `_OFF` define, and in `fast` the fused
+#     multiply-add (autograd/chain_ops_fast.mojo). The Apple doubt is the KERNELS' own, per target
+#     (autograd/chain_rule.mojo CHAIN_KERNEL): a build that holds none runs every chain's recorded steps, the same
+#     words. A Sequential's group (MOJOLEARN_MODEL_CHAIN_FUSION) stays off, for Care, not for Apple (autograd/model.mojo).
+#     So "WHICH DEFINES STAND TOGETHER" above holds for the default build: every pair named there is on together, and
+#     the three compile-time refusals of a follow-on without the chain are gone (the chain's `_OFF` ends them with it).
+#   A CALL OF A PUBLIC FUNCTION (GRAPH_FUNCTION_STEP below; autograd/program_calls.mojo GRAPH_FUNCTION_REPEATS): a step
+#     that holds calls is planned; a call is on a gradient's way only where an operand is; a call's value is handed
+#     back after its last reader (OPL_LENDS); two equal calls of a pure function are one, by THE STAMP the front gives
+#     of each function (autograd/op_declared.mojo OPN_*), and a call of the process's state bars the merge behind it.
+#   THE ORDER OF THE PASSES is as above; `_duplicates` (row 6) is where the stamps are asked, once a plan.
 from std.sys.compile import is_defined
 from checks.mode_policy import FAST_BUILD
 from autograd.program import OpsProgram
