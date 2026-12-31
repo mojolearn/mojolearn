@@ -1,7 +1,7 @@
 diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
-@@ -546,4 +546,4 @@
+@@ -550,4 +550,4 @@
                  var j = -r - 1
 -                if (j >= len(record.trained) or record.trained[j] or j == schedule or p.param_kind(j) != PROGRAM_PARAM_WEIGHT
 +                if (j >= len(record.trained) or record.trained[j] or j == schedule  # SABOTAGE w1218-fold-state-parameter (lane w1218): a node that reads declared state is kept from the fit's first step
