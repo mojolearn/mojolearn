@@ -16,7 +16,8 @@ The words: [0] op, [1] rank, [2..4] n0 n1 n2 (the 3-D grid with leading ones), [
 [8] scheme, [9..11] the inputs, [12..14] the outputs, [15] the time output (one float32 word), [16] the
 marks of the arrays on the device (lane w912: bit k input k, PDE_STAYS the output fields; 0 for a call of host arrays),
 [17] the coefficient field (0: none) and [18] how many planes of the grid it holds (1: one for every axis, or one an axis),
-[19] the gradient a backward operation starts from, [20] its stored states' distance in steps (lane w1187), [21..36] the
+[19] the gradient a backward operation starts from, [20] its stored states' distance in steps (lane w1187; lane w1224: plus
+PDE_STATE_ONLY where the gradients in the start fields and the boundary value alone are asked), [21..36] the
 coefficients as float32 bits.
 
 THE BACKWARD OPERATIONS (lane w1187; pde/pde_rates.mojo): the request of the solver they differentiate, with [19] and [20]; the
@@ -24,6 +25,11 @@ outputs are the gradients of u0 and v0 ([12], [13]), of the rates ([14], one pla
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div
+from autograd.solver_node import SolverStates, solver_keep, SOLVER_DEFAULT_ROOT, SOLVER_ASKS_STATE, SOLVER_ASKS_PARAMETERS
+
+#: word [20] of a backward's request beside its stride (lane w1224): the rates' gradient is not asked (`PdeRequest.asks`
+#: without SOLVER_ASKS_PARAMETERS). Above every stride a request can hold, so the word's layout and count stay
+comptime PDE_STATE_ONLY = 1 << 40
 
 comptime PDE_OP_HEAT = 1
 comptime PDE_OP_ADVECTION = 2
@@ -132,6 +138,9 @@ struct PdeRequest(Copyable, Movable):
     var planes: Int
     var grad: Int
     var every: Int
+    #: which gradients a backward is asked for (autograd/solver_node.mojo SOLVER_ASKS_*): both, or the start fields' and
+    #: the boundary value's alone, which read no state of the forward
+    var asks: Int
     var coef: List[Float32]
 
     def __init__(out self, op: Int, dims: List[Int]):
@@ -163,6 +172,7 @@ struct PdeRequest(Copyable, Movable):
         self.planes = 0
         self.grad = 0
         self.every = 0
+        self.asks = SOLVER_ASKS_STATE | SOLVER_ASKS_PARAMETERS
         self.coef =List[Float32](length=PDE_COEFS, fill=Float32(0))
 
     def first(self) -> Int:
@@ -184,16 +194,17 @@ struct PdeRequest(Copyable, Movable):
         return PdeStep(self.op, self.scheme, self.iters, self.n0, self.n1, self.n2, self.first(), self.bc, self.size(),
                        self.plane(), coef)
 
-    def stride(self) -> Int:
-        """The steps between two states a backward keeps: `every`, or the least whole number whose square reaches the step
-        count. S steps then hold S / k + k states at once, least at k = sqrt(S), and cost one more forward solve than keeping
-        all of them would: a rule of memory alone."""
-        if self.every > 0:
-            return self.every
-        var k = 1
-        while k * k < self.steps:  # small-loop(the square root of a step count, once a call)
-            k += 1
-        return k
+    def states(self) -> SolverStates:
+        """What a backward keeps of the forward's states and makes again (lane w1224: the one arithmetic of every solver's
+        node, autograd/solver_node.mojo; it replaces this request's own stride rule and the two columns' segment counts).
+        The stride is `every`, the caller's, else the root rule: S steps kept every k-th hold S / k + k states at once,
+        least at the least k whose square reaches S, for one more forward solve; under nine steps every state is kept
+        and none is made again. A rule of memory alone: the gradients are the same words for every stride. Where the
+        rates' gradient is not asked no state is kept at all (`asks`). The wave keeps pairs; the window holds two fields
+        beside the segment's (the state before it and the one after its last step). Once a call."""
+        var walks = (self.asks & SOLVER_ASKS_PARAMETERS) != 0
+        return SolverStates(self.steps, solver_keep(self.steps, self.every, SOLVER_DEFAULT_ROOT),
+                            2 if self.op == PDE_OP_WAVE_BACKWARD else 1, 2, walks)
 
     def extent(self, axis: Int) -> Int:
         if axis == 2:
@@ -231,7 +242,7 @@ struct PdeRequest(Copyable, Movable):
         w.append(Int64(self.coefficient))
         w.append(Int64(self.planes))
         w.append(Int64(self.grad))
-        w.append(Int64(self.every))
+        w.append(Int64(self.every + (0 if (self.asks & SOLVER_ASKS_PARAMETERS) != 0 else PDE_STATE_ONLY)))
         for k in range(PDE_COEFS):  # driver-loop: over the coefficient slots
             w.append(Int64(Int(bitcast[DType.uint32](self.coef[k]))))
         return w^
@@ -274,6 +285,9 @@ def pde_request_read(addr: Int, count: Int) raises -> PdeRequest:
     r.planes = _word(addr, 18)
     r.grad = _word(addr, 19)
     r.every = _word(addr, 20)
+    if r.every >= PDE_STATE_ONLY:  # (lane w1224: the start fields' and the boundary value's gradients alone)
+        r.every -= PDE_STATE_ONLY
+        r.asks = SOLVER_ASKS_STATE
     if r.steps < 0 or r.iters < 0 or r.in0 == 0 or r.out0 == 0 or r.every < 0:
         raise Error("RuntimeError: pde request: a negative count or a missing buffer")
     if r.op >= PDE_OP_HEAT_BACKWARD and (r.grad == 0 or r.out2 == 0 or r.out_t == 0):
