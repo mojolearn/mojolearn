@@ -41,6 +41,7 @@ import re
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import forms_expect
 from adapter_templates import unread
 from adapter_templates import views
 # lane mojo-link-c: the one header reader (its parse_header) for mojo_api/capi_extern.mojo (`extern_text`)
@@ -3495,7 +3496,7 @@ def mojo_string(text):
 
 
 #: what the forms test's typed constructions call, recorded as the structs are written (init_text)
-FORMS = {"estimators": {}}
+FORMS = forms_expect.Written()
 
 #: where the forms test's typed entries go (built by tools/ops/adapter_forms.sh as stub_forms.mojo is)
 FORMS_OUT = "src/mojo_api/tests/stub_forms_typed.mojo"
@@ -3555,7 +3556,7 @@ def forms_typed_mojo(plans):
 
     # (a function taking an estimator setting: forms_exclusions.json "mojo" value_kinds, with its reason; a case
     # this filter refuses is a gap gen_adapters.py names)
-    cases = plan.forms_cases(plans, lambda c: c["path"] in paths, ctor_ok, language=LANG)
+    cases = plan.forms_cases(paths, ctor_ok, LANG)
     consts = [fn_constant(c["path"]) for c in cases["functions"]]
     structs = [mojo_name(c["name"], "estimator") for c in cases["estimators"]]
     out = ["# SPDX-License-Identifier: Apache-2.0",
@@ -3904,7 +3905,7 @@ def render(manifest, conformance, function_conformance=None):
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    FORMS["estimators"].clear()
+    FORMS.start()
     conformance, function_conformance = plans["conformance"], plans["function_conformance"]
     estimators, left = mojo_offered(plans)
     # lane wire-gen (C56): "<Class>.<method>" is a static constructor of <Class> (made by the ENTRY's name)

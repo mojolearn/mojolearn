@@ -4563,7 +4563,7 @@ def forms_typed_py(plans):
     functions, _ = python_functions(plans, package_names(estimators))
     paths = {f["path"]: f for f in functions if not f.get("class_method_of")}
     names = {e["name"] for e in estimators}
-    cases = plan.forms_cases(plans, lambda c: c["path"] in paths, lambda c: c["name"] in names, language=LANG)
+    cases = plan.forms_cases(paths, names, LANG)
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN,
            '"""THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): every case of the expected calls',
            "(src/capi/tests/stand_in/expected_calls.json, written from the schema alone), each called with plain values",

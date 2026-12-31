@@ -2342,11 +2342,11 @@ def session_names(functions):
 FORMS_STATE_CLASS = "KMeans"
 
 
-def forms_cases(plans, offered_function=None, offered_estimator=None, language=None):
-    """THE FORMS TEST'S TYPED CASES: {"functions", "estimators"}, read from the expected calls the schema alone gives
-    (src/capi/tests/stand_in/expected_calls.json, tools/ops/gen_expected_calls.py; adapter_templates/forms_expect.py),
-    never computed from `plans`: a template's plans decide only how its language CALLS each case. Every case is a case
-    of every language; one `offered_*` (a predicate over a case) refuses and that no exclusion names is a gap that fails
-    tools/ops/gen_adapters.py. `plans` is unused (kept so every template's call reads as before)."""
+def forms_cases(offered_functions, offered_estimators, language):
+    """THE FORMS TEST'S TYPED CASES: {"functions", "estimators", "session_calls"}, read from the expected calls the schema alone
+    gives (src/capi/tests/stand_in/expected_calls.json, tools/ops/gen_expected_calls.py; adapter_templates/forms_expect.py),
+    never computed from the plans: they decide only how a language CALLS each case. Every case is a case of every language;
+    one that `offered_*` (what holds the names a language offers, or a function of the case) lacks and that no exclusion
+    names is a gap that fails tools/ops/gen_adapters.py."""
     from adapter_templates import forms_expect
-    return forms_expect.cases(language, offered_function, offered_estimator)
+    return forms_expect.cases(language, offered_functions, offered_estimators)

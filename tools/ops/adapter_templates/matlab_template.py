@@ -54,6 +54,7 @@ import struct
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import forms_expect
 from adapter_templates import views
 
 LANG = "matlab"
@@ -1676,16 +1677,12 @@ def forms_typed_file(plans, estimators, functions):
     sum only."""
     by_path = {f["path"]: f for f in functions}
     offered = {e["name"] for e in estimators}
-    cases = plan.forms_cases(plans, lambda c: c["path"] in by_path, lambda c: c["name"] in offered, language=LANG)
+    cases = plan.forms_cases(by_path, offered, LANG)
     tests, bodies = [], []
 
     def expect_m(expect, vectors=()):
-        rows = []
-        for h, parts in expect:
-            if h in vectors:
-                parts = [p for p in parts if not p.startswith(("rank=", "shape="))]
-            rows.append("{%s, {%s}}" % (m_str(h), ", ".join(m_str(p) for p in parts)))
-        return "{%s}" % ", ".join(rows)
+        return forms_expect.expected([(h, [p for p in parts if h not in vectors or not p.startswith(("rank=", "shape="))])
+                                      for h, parts in expect], m_str, "{%s}", "{%s, {%s}}")
 
     for k, c in enumerate(cases["functions"]):
         f = by_path[c["path"]]
@@ -1773,7 +1770,7 @@ def forms_typed_file(plans, estimators, functions):
             "% (expected_calls.json array_data: array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
             "function a = typed_array(rank, offset)", "if rank == 2", "    a = [1 2; 3 4] + offset;", "else",
             "    a = [1; 2; 3] + offset;", "end", "end", "",
-            "% every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+            "% " + forms_expect.BY_HEAD,
             "function typed_check(rec, expect)", "lines = strsplit(rec, sprintf('\\n'));",
             "for k = 1:numel(expect)", "    head = expect{k}{1};", "    at = 0;", "    for j = 1:numel(lines)",
             "        if strcmp(lines{j}, head) || strncmp(lines{j}, [head ' '], numel(head) + 1)", "            at = j;",

@@ -3447,7 +3447,7 @@ def constants_text(plans):
 
 
 #: what the forms test's typed cases call, recorded as the wrappers are written (estimator_rs, function_rs)
-FORMS = {"functions": {}, "estimators": {}, "cells": {}}  # ("cells": every function's static by path, a body's too)
+FORMS = forms_expect.Written("cells")  # ("cells": every function's static by path, a body's too)
 
 #: where the forms test's typed entries go
 FORMS_OUT = "rust/mojolearn/tests/stub_forms_typed.rs"
@@ -3485,15 +3485,9 @@ def forms_typed_rs(plans):
     generated builder per distinct signature shape (plan.forms_cases, of what this template wrote: FORMS), each called
     with plain values over the stub library and its record (stub.last) checked. One test, the cases in order (the
     stub's record is one per process)."""
-    cases = plan.forms_cases(plans, lambda c: c["path"] in FORMS["functions"],
-                             lambda c: c["name"] in FORMS["estimators"], language=LANG)
+    cases = plan.forms_cases(FORMS["functions"], FORMS["estimators"], LANG)
     state = FORMS["estimators"].get(plan.FORMS_STATE_CLASS)
-    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//",
-           "// THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
-           "// builder per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
-           "// called with plain values over the stub library, which answers these functions by their real paths and",
-           "// computes nothing; its record of the call (stub.last) shows the name, the arrays in order with their ranks,",
-           "// shapes and sums, and each value's kind and value.",
+    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//"] + forms_expect.notice("// ", "builder") + [
            "//", '//     RUSTFLAGS="--cfg mojolearn_stub_forms" cargo test --test stub_forms_typed',
            "#![allow(unexpected_cfgs)]", "#![cfg(mojolearn_stub_forms)]", "#![allow(unused_imports)]", "",
            "use mojolearn::{call_function, ArrayRef, FunctionOutput, Value};", "",
@@ -3502,7 +3496,7 @@ def forms_typed_rs(plans):
            "        Some(FunctionOutput::Text(t)) => t.clone(),",
            '        other => panic!("stub.last answered {other:?}"),', "    }", "}", "",
            "fn check(name: &str, record: &str, expect: &[(&str, &[&str])]) {",
-           "    // every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+           "    // " + forms_expect.BY_HEAD,
            "    let lines: Vec<&str> = record.lines().collect();",
            "    for (head, parts) in expect {",
            "        let at = lines.iter().position(|l| l == head || l.starts_with(&format!(\"{head} \")))",
@@ -3513,8 +3507,7 @@ def forms_typed_rs(plans):
            "#[test]", "fn stub_forms_typed_entries() {"]
 
     def expect_rs(expect):
-        return "&[%s]" % ", ".join("(%s, &[%s] as &[&str])" % (rust_str(h), ", ".join(rust_str(p) for p in parts))
-                                   for h, parts in expect)
+        return forms_expect.expected(expect, rust_str, "&[%s]", "(%s, &[%s] as &[&str])")
 
     if state is not None:
         out.append("    let state = mojolearn::%s::builder().build().unwrap();" % state["type"])
@@ -4180,9 +4173,7 @@ def render(manifest, conformance, function_conformance=None):
     is read once (plan.build_plans); everything below renders plans."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    FORMS["functions"].clear()
-    FORMS["cells"].clear()
-    FORMS["estimators"].clear()
+    FORMS.start()
     out = {SYS_OUT: sys_text(plans["words"]),
            EST_OUT: estimators_text(plans),
            FN_OUT: functions_text(plans),
@@ -4225,8 +4216,7 @@ _VIEW_FN = r"^ *pub fn (\w+)(?:<[^\n(]*>)?\("
 def view_entries(plans):
     """The catalog entries this crate offers (views.entries). The two whole files are written first, once: the crate's
     names (the `_upper` and trailing `_` of a taken one) are given in the files' order, and FORMS holds them."""
-    for table in FORMS.values():
-        table.clear()
+    FORMS.start()
     estimators, left = rust_offered(plans)
     functions, functions_left = rust_functions(plans)
     texts = {"estimators": estimators_text(plans), "functions": functions_text(plans)}

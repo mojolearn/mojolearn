@@ -75,6 +75,7 @@ from pathlib import Path
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import forms_expect
 from adapter_templates import views
 
 LANG = "julia"
@@ -2143,22 +2144,18 @@ def forms_typed_jl(plans):
     functions, _ = julia_functions(plans)
     by_path = {f["path"]: f for f in functions}
     offered = {e["name"] for e in julia_offered(plans)[0]}
-    cases = plan.forms_cases(plans, lambda c: c["path"] in by_path, lambda c: c["name"] in offered, language=LANG)
-    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#",
-           "# THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
-           "# constructor per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
-           "# called with plain values over the stub library, which answers these functions by their real paths and",
-           "# computes nothing; its record of the call (stub_last_call) shows the name, the arrays in order with their",
-           "# ranks, shapes and sums, and each value's kind and value.", "",
+    cases = plan.forms_cases(by_path, offered, LANG)
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#"] + forms_expect.notice(
+        "# ", "constructor", "stub_last_call") + ["",
            "using Test", "using Mojolearn", "const ML = Mojolearn", "",
            "function last_call()", "    fn = ML.Libdl.dlsym(ML._LIB[], :stub_last_call)", "    n = Ref{Int64}(0)",
            "    @assert ccall(fn, Int64, (Ptr{UInt8}, Int64, Ptr{Int64}), C_NULL, 0, n) == 0",
            "    buf = Vector{UInt8}(undef, n[] + 1)",
            "    @assert ccall(fn, Int64, (Ptr{UInt8}, Int64, Ptr{Int64}), buf, length(buf), n) == 0",
            "    return String(buf[1:n[]])", "end", "",
-           "# (expected_calls.json \"array_data\": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
+           "# " + forms_expect.ARRAYS_SENT,
            "typed_array(rank, offset) = (rank == 2 ? [1.0 2.0; 3.0 4.0] : [1.0, 2.0, 3.0]) .+ offset", "",
-           "# every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+           "# " + forms_expect.BY_HEAD,
            "function check(record, expect)", "    lines = split(record, '\\n')",
            "    for (head, parts) in expect",
            "        at = findfirst(l -> l == head || startswith(l, head * \" \"), lines)",
@@ -2173,8 +2170,7 @@ def forms_typed_jl(plans):
            "    state = ML.%s()" % identifier(plan.FORMS_STATE_CLASS, "estimator")]
 
     def expect_jl(expect):
-        return "[%s]" % ", ".join("(%s, String[%s])" % (jl_string(h), ", ".join(jl_string(p) for p in parts))
-                                  for h, parts in expect)
+        return forms_expect.expected(expect, jl_string, "[%s]", "(%s, String[%s])")
 
     for c in cases["functions"]:
         f = by_path[c["path"]]
