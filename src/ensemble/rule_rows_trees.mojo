@@ -25,6 +25,12 @@ RandomForestClassifier.predict_proba,RandomForestClassifier.predict_log_proba,Ex
 TreeExplainer.shap_values,TreeExplainer.shap_interaction_values|stated||model_output|attributed
 """
 
+#: the explainers of any model, whose values are the model's own answers put together (autograd/member_compose_explained.mojo; the
+#: columns are autograd/member_compose.mojo THE LINE's)
+comptime EXPLAINED_LINES: StaticString = """
+KernelExplainer,PermutationExplainer|model|explained|shap_values|
+"""
+
 
 struct TreeRules(MemberFamily):
     @staticmethod
@@ -34,6 +40,10 @@ struct TreeRules(MemberFamily):
     @staticmethod
     def lines() -> StaticString:
         return TREE_LINES
+
+    @staticmethod
+    def composed() -> StaticString:
+        return EXPLAINED_LINES
 
     @staticmethod
     def words(name: String) raises -> String:

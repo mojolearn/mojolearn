@@ -508,8 +508,6 @@ special.roots_sh_legendre	undefined	it takes an order
 # ---- lane w1249: iterations and compositions whose state does not show what a rule must read
 AlternatingLeastSquares	owed	the factors in the ratings: least squares turn by turn from a drawn start, which the state does not show
 Harmony	owed	the corrected rows in the rows: a clustering's soft memberships and a ridge correction, pass by pass
-KernelExplainer	owed	an attribution is a weighted least squares over the model's answers on rows mixed of X and the background: the model's own derivative in X
-PermutationExplainer	owed	an attribution is a mean of differences of the model's answers on rows mixed of X and the background: the model's own derivative in X
 # ---- functions: files, a table of constants, the coordinates of pictures
 constants.precision	undefined	it takes a name
 constants.value	undefined	it takes a name

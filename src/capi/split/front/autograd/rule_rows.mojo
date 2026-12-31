@@ -292,7 +292,8 @@ def _asked(operation: Int, mut route: RuleRoute) raises:
         own = SPLIT_UNIT_NNLAYER
     elif operation == RULE_OP_COMPOSED:
         # (what a class is made of: its own family's unit, which the call runs in, never the one `_beside` names for its rule)
-        own = _unit_of(route.name)
+        # (but the explainers' unit holds no rows: ensemble/rule_rows_trees.mojo EXPLAINED_LINES; lane w1249)
+        own = SPLIT_UNIT_TREES if route.name.endswith("Explainer") else _unit_of(route.name)
     elif operation == RULE_OP_MEMBER:
         # (of a method, before anything is known of its rule: the layers' family alone has an answer, of the layers and of the
         # blocks; every inference session asks this, and opens no library for another class)

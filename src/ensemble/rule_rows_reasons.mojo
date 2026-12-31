@@ -37,7 +37,7 @@ DRLearner,SLearner,TLearner,XLearner|its effect in X has a rule, through its mod
 MDS,SpectralEmbedding,DiffusionMap|the embedding of the fitted rows (embedding_) has a rule through fit(X); it is defined for those rows only: there is no map of a new row to differentiate
 TSNE,ClassicalMDS|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
 GaussianProcessClassifier|the class probability is an integral of the logistic function over the latent normal, answered by a fixed series, not by a closed form
-KernelExplainer,PermutationExplainer|an attribution is a sum of a model's answers over subsets of columns: differentiate the model
+KernelExplainer,PermutationExplainer|its shap_values has the gradient in X of the model it explains, through that model's own predict_proba or predict, for an explainer made in this graph with a background written as numbers and no l1_reg that selects features
 ARIMA,AutoARIMA,GARCH,VAR,STL,ETS,ExponentialSmoothing,Theta,AutoTheta,DynamicTheta,OptimizedTheta,DynamicOptimizedTheta,ProphetForecaster,UnobservedComponents,KaplanMeierFitter,AalenJohansenFitter|its answer continues or smooths the data it was fitted on, through that fit's own iterations: there is no map of new rows in closed form
 CrostonClassic,CrostonOptimized,CrostonSBA|an observation of 0 is no demand, and the smallest change of it makes one and moves every interval: the forecast jumps at the zeros its series are made of
 MCMC,HMC,NUTS,RandomWalkMetropolis,ParticleFilter,GaussianHMM,CategoricalHMM,Scrublet,RandomStream,Sobol,Halton,LatinHypercube,PoissonDisk,MultivariateNormalQMC,MultinomialQMC|its answer is a random draw, or a path through discrete states: the reference defines no gradient of it
