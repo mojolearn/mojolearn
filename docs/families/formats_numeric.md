@@ -36,20 +36,17 @@ anything. (int8's product may run on an integer matrix unit, whose sums are exac
 | FP16 | `linalg.to_fp16`, `from_fp16`: float16 numbers, one scale byte an array | `linalg.matmul_fp16`: takes float32, rounds each array with one scale | `'float16'` | nearest, ties to even; saturates at 65504 | float32, `matmul`'s order |
 | FP8 E4M3, E5M2 | `linalg.to_fp8`, `from_fp8`: one scale byte an array | `linalg.matmul_fp8`: codes or float32 on either side | `'fp8'`: E4M3 forward, E5M2 for the gradient | nearest, ties to even; saturates, or NaN / infinity with `saturate=False` | float32, `matmul`'s order |
 | FP4 E2M1 | `linalg.to_fp4`, `from_fp4`: two codes a byte, each row from a byte on, one scale byte an array | `linalg.matmul_fp4`: takes float32, one scale an array | `'fp4'` | nearest, ties to even; saturates at 6; a NaN makes the scale NaN | float32, `matmul`'s order |
-| MXFP8 | `linalg.to_mxfp8`, `from_mxfp8`: a scale byte every 32 elements of a row | `linalg.matmul_mxfp8`: `a @ b.T`, codes or float32 on either side, an element format each (`operand_gemm_kernel` with the blocks' scales) | none | as FP8 | float32, `matmul`'s order; each element at its block's scale, no scale on a sum |
-| MXFP4 | `linalg.to_mxfp4`, `from_mxfp4`: the same, two codes a byte | `linalg.matmul_mxfp4`: the same; an odd row with the 0 of its last byte | none | as FP4; a NaN makes its block NaN | as MXFP8 |
-| INT15 | `linalg.quantize_int15`, `dequantize_int15`: two int8 planes, one exponent a row | `linalg.matmul_int15`: `a @ b.T` | `'int15'`: one exponent a tensor | nearest, ties to even, clamped to -16383 .. 16383; a NaN makes its row NaN | exact int64, float32 once; at most 65,536 steps |
-| INT8 | `linalg.quantize_int8`, `dequantize_int8`: one exponent a row; `lowbit.pack` with `'int8'` | `linalg.matmul_int8`: `a @ b.T` | `'int8'`: one exponent a tensor | nearest, ties to even, clamped to -127 .. 127; a NaN makes its row NaN | exact int32, float32 once; at most 131,072 steps |
 | MXFP8 | `linalg.to_mxfp8`, `from_mxfp8`: a scale byte every 32 elements of a row | `linalg.matmul_mxfp8`: `a @ b.T`, codes or float32 on either side, an element format each (`operand_gemm_kernel` with the blocks' scales) | `'mxfp8'`: E4M3 forward, E5M2 for the gradient; each tensor packed by the rows and by the columns its products read (`BLOCKS`) | as FP8 | float32, `matmul`'s order; each element at its block's scale, no scale on a sum |
 | MXFP4 | `linalg.to_mxfp4`, `from_mxfp4`: the same, two codes a byte | `linalg.matmul_mxfp4`: the same; an odd row with the 0 of its last byte | `'mxfp4'`: as `'mxfp8'` | as FP4; a NaN makes its block NaN | as MXFP8 |
-| INT15 | `linalg.quantize_int15`, `dequantize_int15`: two int8 planes, one exponent a row | `linalg.matmul_int15`: `a @ b.T` | `'int15'`: one exponent a tensor | nearest, ties to even, clamped to -16383 .. 16383 | exact int64, float32 once; at most 65,536 steps |
-| INT8 | `linalg.quantize_int8`, `dequantize_int8`: one exponent a row; `lowbit.pack` with `'int8'` | `linalg.matmul_int8`: `a @ b.T` | `'int8'`: one exponent a tensor | nearest, ties to even, clamped to -127 .. 127 | exact int32, float32 once; at most 131,072 steps |
+| INT15 | `linalg.quantize_int15`, `dequantize_int15`: two int8 planes, one exponent a row | `linalg.matmul_int15`: `a @ b.T` | `'int15'`: one exponent a tensor | nearest, ties to even, clamped to -16383 .. 16383; a NaN makes its row NaN | exact int64, float32 once; at most 65,536 steps |
+| INT8 | `linalg.quantize_int8`, `dequantize_int8`: one exponent a row; `lowbit.pack` with `'int8'` | `linalg.matmul_int8`: `a @ b.T` | `'int8'`: one exponent a tensor | nearest, ties to even, clamped to -127 .. 127; a NaN makes its row NaN | exact int32, float32 once; at most 131,072 steps |
 | INT4 | `linalg.quantize_int4`, `dequantize_int4`: two codes a byte, one exponent a row | `linalg.matmul_int4`: `a @ b.T`, codes or float32 on either side; one exponent a tensor and any orientation inside the library (`operand_product_native` with `OPERAND_I4`) | `'int4'`: one exponent a tensor | int8's rounding, clamped to -7 .. 7; a NaN makes its row NaN | exact int32, float32 once; at most 33,554,430 steps |
 
 Tests of each format, in `src/core/schema/verify_lanes.d/`: `linalg_w950.json` (FP8), `linalg_w946.json` (MXFP8, MXFP4),
 `linalg_w970.json` (FP16, FP4, FP64), `linalg_int4_w1319.json` (INT4), `linalg_mx_w1320.json` (the MXFP8 and MXFP4 products,
-the FP16 and FP4 conversions), `formats_w1331.json` (BF16's bits on the left and its gradients), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`, `mlp_w970.json`, `mlp_w987.json`, `mlp_int4_w1321.json` and `coverage_w985_mlp_*.json` (training), `linalg_forms_w1248.json` (gradients),
-the FP16 and FP4 conversions), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`, `mlp_w970.json`, `mlp_w987.json`, `mlp_int4_w1321.json`, `mlp_mx_w1322.json` and `coverage_w985_mlp_*.json` (training), `linalg_forms_w1248.json` (gradients),
+the FP16 and FP4 conversions), `formats_w1331.json` (BF16's bits on the left and its gradients), `formats_w1323.json` (exact numbers, half
+units and packed sizes of all of them), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`, `mlp_w970.json`,
+`mlp_w987.json`, `mlp_int4_w1321.json`, `mlp_mx_w1322.json` and `coverage_w985_mlp_*.json` (training), `linalg_forms_w1248.json` (gradients),
 `residency_gen_linalg.json` and `residency_w1283_linalg.json` (no array crosses between host and device). Native checks, in
 `src/checks/native_tests/`: `fp8_gemm_check`, `fp8_gemm_gpu`, `fp8_mlp_check`, `mx_formats_check`, `operand_formats_check`,
 `operand_formats_gpu`, `int8_linalg`, `lowbit_oracles`, `oracle_lowbit`. The fault arms: `src/gemm/sabotage/`,
@@ -83,3 +80,24 @@ P: present. PART: partial, what is missing below. A: absent. n/a: the format nee
 - MXFP8 and MXFP4 have no kind of their own in `src/core/operand_kinds.mojo`: a block's elements are the kinds of FP8 and FP4,
   and what differs is where the scale of an element is read (one byte a tensor, or one every 32 elements of a row).
 - Every language: the packages are generated from the schema, so a public function is in all of them.
+
+## The record: accuracy, model quality, memory
+
+`tools/ops/format_record.py` asks the public functions the same questions in every format and writes
+[docs/tests/latest/format_record.md](../tests/latest/format_record.md) and, unrounded and with the SHA-256 of the answers behind each
+number, `format_record.tsv`. Bitwise identity shows that a result can be reproduced; the record shows what accuracy is given up for
+what memory. It has no speed in it, and in `identical` mode it does not depend on the machine: `--compare` holds two devices' records
+against each other.
+
+| Table | What its numbers are |
+|---|---|
+| Packing and unpacking, largest and root mean square | \|y - x\| / \|x\| of numbers packed and read back: near each other, at the top of a scale, over 24 powers of two, about float32's least normal number, and beside one large outlier, where one scale an array, a row or a block differ most |
+| Matrix product | the error of `a @ b.T` against the exact sums, for short and long sums, rows and columns of unequal size, and sums that cancel |
+| A model trained in the format | the final loss and the held-out score of one small network a task; only `operand_format` differs. The start, the shuffling and the steps are the same; the order of a sum is not, between float32 and the reduced formats, so their last digits can differ without any rounding of the operands |
+| Weights held in the format | the held-out score of the float32 network with its weights packed and read back |
+| Memory: the weights | the codes' and the scales' bytes, by the layout and as the arrays measure |
+| Memory: a training step | the float32 weights, gradient and optimizer's state that every reduced format keeps, and the rounded arrays beside them: training takes more memory in a reduced format, not less |
+| Hashes | one a format and table, the same on every device |
+
+A new format is a row of the tool's `FORMATS`, its calls in `Library`, and its row in `core/operand_formats.mojo` if it trains
+(`tools/tests/test_format_record.py` compares the two lists).

@@ -141,6 +141,8 @@ model.predict_proba(X_new)
 * `'mxfp4'` has no NaN: one in `X` makes its block of 32 NaN, and so that row's prediction.
 * `solver='lbfgs'` raises ValueError with both, as with `'fp8'` and `'fp4'`.
 
+[Choosing a format](linear_algebra.md#choosing-a-format) has the scores and the memory of every `operand_format`, side by side.
+
 ## Weights come from you
 
 The decoder blocks have no initializer. You pass a dict of float32 arrays keyed by the reference
