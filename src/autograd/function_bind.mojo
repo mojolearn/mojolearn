@@ -149,11 +149,12 @@ comptime COMPOSED_UNASKED = 2
 #: and `crossed`)
 comptime FN_SHUFFLED: StaticString = "inspection.permutation_importance"
 comptime FN_CROSSED: StaticString = "model_selection.permutation_test_score"
+comptime FN_PARTIAL: StaticString = "inspection.partial_dependence"  # lane w1268: `partial`
 
 
 def fn_composed_word(name: String) -> Int:
     """`FnSignature.composed` of function `name`: decided once, when its signature is read."""
-    return COMPOSED_YES if name == FN_SHUFFLED or name == FN_CROSSED else COMPOSED_NOT
+    return COMPOSED_YES if name == FN_SHUFFLED or name == FN_CROSSED or name == FN_PARTIAL else COMPOSED_NOT
 
 
 struct FnTaken(Copyable, Movable):

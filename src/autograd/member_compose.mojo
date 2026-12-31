@@ -31,6 +31,8 @@ run_if, while_loop, ...) is run as the operations it holds (autograd/member_comp
             scores of values (r2 and the negative errors)
   crossed   model_selection.permutation_test_score's score and permutation_scores over a plain estimator, in X and y (lane w1250): the
             mean over the folds of an int cv of the scores of an estimator fitted on the other folds; its p-value counts
+  partial   inspection.partial_dependence over an estimator of the session, in X and sample_weight (lane w1268): the responses to X
+            with the features' columns at each point of their grid, one call of the estimator, and their mean (`_partial_tables`)
   conformity  SplitConformalClassifier's conformity_scores_ and quantiles_ in the rows conformalize was given (lane w1250): the
             probabilities the held classifier gives them, summed over the classes that stand before the true one
 
@@ -82,7 +84,7 @@ from core.member_schema_types import SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROU
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.verify_c import verify_c_param_items, verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
-from autograd.function_bind import FN_CROSSED as _CROSSED, FN_SHUFFLED as _SHUFFLED  # lane w1250
+from autograd.function_bind import FN_CROSSED as _CROSSED, FN_PARTIAL as _PARTIAL, FN_SHUFFLED as _SHUFFLED  # lane w1250
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnRefusal, fn_node_words
 from autograd.rule_door import RULE_FIT_NAMED as MEMBER_FIT_NAMED  # lane w1250
 from autograd.rule_text import rule_cut, rule_row  # lane w1110: the table's text, of no rule (was function_rules_expr's)
@@ -94,7 +96,7 @@ from autograd.member_rule_marks import MARK_MOST, member_real_words, member_whol
 from autograd.member_compose_programs import PROGRAMS_RUN, programs_run  # lane w1106i
 from autograd.ops_api import (
     OPS_ABS, OPS_ADD, OPS_COMPARE, OPS_CONCAT, OPS_DETACH, OPS_DIV, OPS_FULL, OPS_MATMUL, OPS_MAX, OPS_MAXIMUM, OPS_MEAN_N, OPS_MINIMUM,
-    OPS_MUL,
+    OPS_MUL, OPS_PERMUTE,
     OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_SEGMENT_SUM, OPS_SIGMOID, OPS_SQRT, OPS_SUB, OPS_SUM_N, OPS_TAKE, OPS_WHERE, OpsSession,
 )
 from autograd.rankn import ShapeN  # lane w1250, and the three below
@@ -117,6 +119,8 @@ comptime _STATE_X_AND_Y: StaticString = "{\"@state\": {\"@input\": 0}, \"X\": {\
 #: of the two functions this module takes apart (lane w1250; autograd/function_bind.mojo FN_SHUFFLED, FN_CROSSED) the most shuffled
 #: copies, or fits, it runs again, and the stream of the importances' shuffles (ensemble/meta_more_run.mojo MORE_STREAM_REPEAT)
 comptime _MOST_SHUFFLED = 256
+#: the most numbers `partial` hands an estimator at once (lane w1268)
+comptime _MOST_CELLS = 67108864
 comptime _STREAM_REPEAT = 3
 
 
@@ -165,6 +169,8 @@ def member_composed[E: Exec & Movable & Deinitable](
         return _importances(s, hs, words, first, outs)
     if name == _CROSSED:
         return _permutation_test(s, hs, words, first, outs)
+    if name == _PARTIAL:  # lane w1268
+        return _partial(s, hs, words, first, outs)
     var at = name.rfind(".")
     var owner = String(name[byte=:at])
     var method = String(name[byte=at + 1:])
@@ -1339,6 +1345,227 @@ def _shuffled_scores[E: Exec & Movable & Deinitable](
     var deviation = _session(s, OPS_MUL, [root, moves], none, made)
     var tables: List[Int] = [mean, deviation, importances]
     return tables^
+
+
+# ================================================================================================ partial dependence (lane w1268)
+def _partial[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], words: List[Int], first: Int, mut outs: List[Int]
+) raises -> Int:
+    """`member_composed` of inspection.partial_dependence over an estimator of the session (module note, partial): the call's own
+    tables with the gradient of the responses they hold."""
+    var asked = False
+    for k in range(len(hs)):  # small-loop(the call's tensors)
+        asked = asked or _asks(s, hs[k])
+    var pi = s[].fnn.find(words) if asked else -1
+    if pi < 0:
+        return first
+    var made = List[Int]()
+    var why = String("")
+    var laid = List[Int](length=len(outs), fill=0)
+    try:
+        _partial_tables(s, hs, pi, outs, laid, made, why)
+    except e:
+        why = String(e)
+        laid = List[Int](length=len(outs), fill=0)
+    if why.byte_length() > 0:
+        s[]._drop_temps(made)
+        for k in range(len(outs)):  # small-loop(the grids and the tables)
+            _explain(s, outs[k], why)
+        return first
+    var stands = first
+    for k in range(len(outs)):  # small-loop(as above)
+        if laid[k] == 0:
+            continue
+        var ints: List[Int] = [0]
+        var shape = s[].shapes[s[]._slot(outs[k])]
+        for axis in range(shape.ndim):  # small-loop(a table's axes)
+            ints.append(shape.d[axis])
+        var as_own = _session(s, OPS_RESHAPE_N, [laid[k]], ints, made)
+        var own = _own_value(s, outs[k], as_own, made, String(_PARTIAL))
+        if outs[k] == first:
+            stands = own
+        outs[k] = own
+    return stands
+
+
+def _output_name[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int
+) raises -> String:
+    """The name of the output of its call that tensor `h` is, "" for none."""
+    var slot = s[]._slot(h)
+    var ri = s[].fnn.record_of(slot, s[].generation[slot])
+    return s[].fnn.records[ri].out_names[s[].fnn.output_of(slot)].copy() if ri >= 0 else String("")
+
+
+def _partial_tables[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], pi: Int, outs: List[Int], mut laid: List[Int], mut made: List[Int],
+    mut why: String
+) raises:
+    """In `laid`, for each of the call's tables `outs`, the values its nodes give it, or `why`. With P grid points and n rows the
+    estimator answers P n rows at once: X with the features' columns at point p, for every p. A grid is the feature's distinct values,
+    where it has fewer than grid_resolution, each the X it came from; else the points between its two quantiles, evenly placed."""
+    if len(s[].fnn.plans[pi].member.lent) != 1:
+        why = String("its estimator is none of the session's")
+        return
+    var state = hs[s[].fnn.plans[pi].member.lent[0].input]
+    var kept = _state_of(s, state)
+    if kept == 0:
+        why = String("its estimator was fitted on a tensor that requires a gradient, or in another graph")
+        return
+    var owner = verify_c_state_class(kept)
+    var x = 0
+    var w = 0
+    for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
+        var h = _array_at(s, hs, pi, k)
+        if s[].fnn.plans[pi].array_keys[k] == "X":
+            x = h
+        elif s[].fnn.plans[pi].array_keys[k] == "sample_weight":
+            w = h
+            if h == 0:
+                why = String("its sample_weight is no tensor of the session")
+                return
+    if x == 0:
+        why = String("its X is no tensor of the session")
+        return
+    var features = List[Int]()
+    var resolution = 100
+    var response = String("auto")
+    var ends = String("[0.05, 0.95]")
+    for k in range(len(s[].fnn.plans[pi].keys)):  # small-loop(the call's named values)
+        var key = s[].fnn.plans[pi].keys[k].copy()
+        var value = s[].fnn.plans[pi].values[k].copy()
+        if value.kind == SCHEMA_VALUE_NONE:
+            continue
+        if key == "features" and value.kind == SCHEMA_VALUE_INT:
+            features.append(Int(value.integer))
+        elif key == "features":
+            for j in range(len(value.numbers)):  # small-loop(the features: one or two)
+                features.append(Int(value.numbers[j]))
+        elif key == "grid_resolution":
+            resolution = Int(value.number)
+        elif key == "response_method":
+            response = value.text.copy()
+        elif key == "percentiles":
+            var fine = True
+            ends = _value_text(value, fine)
+        elif key == "categorical_features" or key == "custom_values" or (key == "method" and value.text == "recursion"):
+            why = "its gradient is stated by method='brute' on grids made from X, without '" + key + "'"
+            return
+    var shape = s[].shapes[s[]._slot(x)]
+    var n = shape.d[0]
+    var d = shape.d[1] if shape.ndim == 2 else 0
+    var place = List[Int](length=d, fill=-1)
+    for j in range(len(features)):  # small-loop(as above)
+        if features[j] < 0 or features[j] >= d or place[features[j]] >= 0:
+            why = String("its features are not told as different column numbers")
+            return
+        place[features[j]] = j
+    var none = List[Int]()
+    var across: List[Int] = [1]
+    var down: List[Int] = [0]
+    var grids = List[Int]()  # each feature's grid as (points, 1), moving with X
+    var sizes = List[Int]()
+    var points = 1
+    for k in range(len(outs)):  # driver-loop: over the features' grids (one or two)
+        if not _output_name(s, outs[k]).startswith("grid_values") or len(grids) >= len(features):
+            continue
+        var m = s[].shapes[s[]._slot(outs[k])].count()
+        var column = _piece(s, x, 1, features[len(grids)], 1, made)  # (n, 1)
+        var held = _session(s, OPS_DETACH, [outs[k]], none, made)
+        var known = _session(s, OPS_RESHAPE_N, [held], [0, m, 1], made)
+        var grid = 0
+        if m < resolution:
+            var line = _session(s, OPS_RESHAPE_N, [column], [0, 1, n], made)
+            var told = _session(s, OPS_DETACH, [line], none, made)
+            var from_row = _session(s, OPS_COMPARE, [known, told], [0], made)  # (m, n)
+            var count = _session(s, OPS_SUM_N, [from_row], [1, 1], made)
+            var total = _session(s, OPS_MATMUL, [from_row, column], none, made)
+            grid = _session(s, OPS_DIV, [total, count], none, made)
+        else:
+            var line = _session(s, OPS_RESHAPE_N, [column], [0, n], made)
+            var text = String("{\"a\": {\"@input\": 0}, \"prob\": ") + ends + "}"
+            var no_fs = List[Float32]()
+            var pair = s[].op(OPS_FUNCTION, [line], fn_node_words(String("stats.mstats.mquantiles"), text), no_fs)
+            made.append(pair)
+            var both = _session(s, OPS_RESHAPE_N, [pair], [0, 2, 1], made)
+            var low = _piece(s, both, 0, 0, 1, made)
+            var high = _piece(s, both, 0, 1, 1, made)
+            var least = _piece(s, known, 0, 0, 1, made)
+            var most = _piece(s, known, 0, m - 1, 1, made)
+            var up = _session(s, OPS_SUB, [known, least], none, made)
+            var wide = _session(s, OPS_SUB, [most, least], none, made)
+            var share = _session(s, OPS_DIV, [up, wide], none, made)
+            var apart = _session(s, OPS_SUB, [high, low], none, made)
+            var over = _session(s, OPS_MUL, [apart, share], none, made)
+            grid = _session(s, OPS_ADD, [low, over], none, made)
+        laid[k] = grid
+        grids.append(grid)
+        sizes.append(m)
+        points *= m
+    if len(grids) != len(features) or len(grids) == 0 or points * n * d > _MOST_CELLS:
+        why = String("its grids are not told, or it asks more than ") + String(_MOST_CELLS) + " numbers of the estimator at once"
+        return
+    # the rows of X, once a point; and the place on each feature's grid (the last feature's runs fastest)
+    var rows = List[Int32](capacity=points * n)
+    for _ in range(points):  # native data loop (the row numbers, once a recorded call)
+        for i in range(n):  # native data loop (as above)
+            rows.append(Int32(i))
+    var every = _rows_tensor(s, rows, made)
+    var columns = List[Int]()
+    for c in range(d):  # driver-loop: over the columns
+        if place[c] < 0:
+            var given = _piece(s, x, 1, c, 1, made)
+            columns.append(_session(s, OPS_TAKE, [given, every], down, made))
+            continue
+        var after = 1
+        for j in range(place[c] + 1, len(sizes)):  # small-loop(the features after this one)
+            after *= sizes[j]
+        for p in range(points):  # native data loop (the grid's numbers, once a recorded call)
+            var at = Int32((p // after) % sizes[place[c]])
+            for i in range(n):  # native data loop (as above)
+                rows[p * n + i] = at
+        var spots = _rows_tensor(s, rows, made)
+        columns.append(_session(s, OPS_TAKE, [grids[place[c]], spots], down, made))
+    var table = _session(s, OPS_CONCAT, columns, across, made) if d > 1 else columns[0]
+    var answer = 0
+    var tries: List[String] = [String("predict_proba"), String("decision_function"), String("predict")]
+    if response != "auto":
+        tries = [response.copy()]
+    for k in range(len(tries)):  # small-loop(what the estimator answers with, scikit-learn's order)
+        try:
+            answer = _member_run(s, owner, tries[k], state, table, made, why)
+        except e:
+            answer = 0
+            why = String(e)
+        if answer != 0:
+            answer = _column(s, answer, made) if tries[k] == "predict" else _second_class(s, answer, made)
+            break
+    if answer == 0:
+        return
+    why = String("")
+    var outputs = s[].shapes[s[]._slot(answer)].d[1]
+    var cube = _session(s, OPS_RESHAPE_N, [answer], [0, points, n, outputs], made)
+    var turned: List[Int] = [0, 2, 1, 0]
+    for k in range(len(outs)):  # small-loop(the call's tables)
+        var name = _output_name(s, outs[k])
+        if name == "individual":
+            laid[k] = _session(s, OPS_PERMUTE, [cube], turned, made)
+        elif name == "average":
+            var mean = 0
+            if w == 0:
+                mean = _session(s, OPS_MEAN_N, [cube], _across_kept(), made)
+            else:
+                var by = _session(s, OPS_RESHAPE_N, [w], [0, 1, n, 1], made)
+                var weighted = _session(s, OPS_MUL, [cube, by], none, made)
+                var above = _session(s, OPS_SUM_N, [weighted], _across_kept(), made)
+                var under = _session(s, OPS_SUM_N, [by], _across_kept(), made)
+                mean = _session(s, OPS_DIV, [above, under], none, made)
+            laid[k] = _session(s, OPS_PERMUTE, [mean], turned, made)
+
+
+def _across_kept() -> List[Int]:
+    """A reduction's integers: over axis 1, kept with length 1."""
+    return [1, 1]
 
 
 #: SCORERS (lane w1249; here since audit w1250a, one table for the functions over an estimator): the scorer's names | the function of

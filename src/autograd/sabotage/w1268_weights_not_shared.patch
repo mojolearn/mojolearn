@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -1560,3 +1560,4 @@
+                 var above = _session(s, OPS_SUM_N, [weighted], _across_kept(), made)
+                 var under = _session(s, OPS_SUM_N, [by], _across_kept(), made)
++                under = _session(s, OPS_DETACH, [under], none, made)  # SABOTAGE w1268-weights-not-shared
+                 mean = _session(s, OPS_DIV, [above, under], none, made)
