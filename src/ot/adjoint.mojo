@@ -21,15 +21,18 @@ AN EXACT PLAN (reg = 0) sits at a vertex: its arcs form a forest, it does not mo
 moves along the forest, dL = <x, da> + <y, db> for the x, y with x_i + y_j = G_ij on every arc that carries mass. Those solve the same
 system, which is asked of the arcs' masses, so one solve serves both.
 
-THE SOLVE is conjugate gradients on the columns' unknowns (ot/adjoint_cells.mojo), binary64, to 1e-24 of the first squared residual, at
-most 4 (n + 50) steps. A solve that stops short answers no number: a gradient is right or refused.
+Where the plan falls in groups that share no place, each group's x and y are known up to a number of its own, and the solve leaves the
+columns' at 0: a weight's gradient is then one of those the plan's change allows.
+
+THE SOLVE is conjugate gradients on the columns' unknowns (ot/adjoint_cells.mojo), binary64, to a squared residual of 1e-24 of the
+greatest gradient's square times the mass, at most 4 (n + 50) steps. A solve that stops short answers no number: a gradient is right or refused.
 
 CARE: ten launches a step, one wait in _QUEUE steps. No state."""
 from ot.run import OtRun
 from ot.scaling import parts
 from ot.scaling_cells import runs_of
 from ot.words import (
-    AS_COUNT, AS_FIRST, AS_RZ, OK_AD_ALPHA, OK_AD_APPLY, OK_AD_BETA, OK_AD_COST, OK_AD_DOT, OK_AD_LEFT, OK_AD_OVER,
+    AS_COUNT, AS_RZ, AS_SIZE, OK_AD_ALPHA, OK_AD_APPLY, OK_AD_BETA, OK_AD_COST, OK_AD_DOT, OK_AD_LEFT, OK_AD_OVER,
     OK_AD_RIGHT, OK_AD_STEP, OK_AD_SUM, OK_AD_TURN, OK_FILL, OT_FOLD, OT_NEVER, OT_RUN, OW_ADD, OW_DIV, OW_MUL, OW_ONE, SB_SIDE, SQ_H,
     SQ_HALT, SQ_K, SQ_M, SQ_N, SQ_PARTS, SQ_REG, SQ_WORDS,
 )
@@ -118,7 +121,13 @@ def plan_pulled(mut r: OtRun, plan: Int, grad: Int, m: Int, n: Int, reg: Float64
     var direction = r.filled(n, 0.0)
     var runs = runs_of(n, OT_FOLD)
     var dots = r.m.take_words(runs)
-    var scalars = r.numbers([0.0, 0.0, 0.0, 0.0, 1e-24])  # (AS_*: the last the tolerance)
+    # what a squared residual is small beside: the greatest gradient's square times the mass. (Not the first residual: of a plan whose
+    # arcs meet in no place, a permutation, that is the rounding of 0, and a step along it would be a quotient of two roundings.)
+    var most_grad = r.greatest(grad, m * n)
+    var mass_at = r.folded(d2, n)
+    var steepest = r.read(most_grad, 1)[0]
+    var mass = r.read(mass_at, 1)[0]
+    var scalars = r.numbers([0.0, steepest * steepest * mass, 0.0, 0.0, 1e-24])  # (AS_*)
     var share = r.joined[OW_DIV](right, d1, m)
     parts[SB_SIDE](r, s, 0, share, m, n, 1)
     r.step[OK_AD_RIGHT](n, 2 * n, s, 0, residual, low)
@@ -144,7 +153,7 @@ def plan_pulled(mut r: OtRun, plan: Int, grad: Int, m: Int, n: Int, reg: Float64
     var x = r.m.take_words(m)
     parts[0](r, s, 0, y, m, n, 1)
     r.step[OK_AD_LEFT](m, 4 * m, s, 0, x, d1, right)
-    if not (ends[AS_RZ] <= 1e-16 * ends[AS_FIRST]):  # (short of eight digits: no gradient)
+    if not (ends[AS_RZ] <= 1e-16 * ends[AS_SIZE]):  # (short of eight digits: no gradient)
         var none = r.number(nan[DType.float64]())
         r.step[OK_FILL](m, m, x, none)
         r.step[OK_FILL](n, n, y, none)

@@ -1,0 +1,84 @@
+{
+  "module": "ot.partial",
+  "declares": {"repeatable": ["partial_wasserstein", "partial_wasserstein2", "entropic_partial_wasserstein"]},
+  "source": "lane w1291 (2026-01-01): POT's module ot.partial.",
+  "note": "The entry and its request: ot/ot_entry.mojo, as ot.json's. Float k stands at word 150 + k of a param's words.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ot.functions.v1", "layout": "descriptor", "host": "ot/ot_entry.mojo ot_fn_entry_v1", "device": "ot/ot_entry.mojo ot_fn_entry_v1", "addresses": 15, "ints": 150, "floats": 8},
+      "entry_result": true,
+      "fixed": [{"int": 130, "value": 0}, {"int": 139, "value": 1}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "a": {"role": "weights", "optional": true, "none_positional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.partial.{fn}: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the first side, (m,), of any total. None or an empty list: equal weights that sum to 1."},
+      "b": {"role": "weights", "optional": true, "none_positional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.partial.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the second side, (n,), of any total. None or an empty list: equal weights that sum to 1."},
+      "M": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "dtype_pack": {"int": 20}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.partial.{fn}: M has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The cost matrix, (m, n)."}
+    },
+    "params": {
+      "m": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"145": 0}}, {"accept": "number", "words": {"145": 1, "154": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.ot.partial: m must be a real number or None, got bool", "TypeError: mojolearn.ot.partial: m must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The mass to move, at most the smaller of the two totals. None: that total."},
+      "nb_dummies": {"type": "number", "integral_only": true, "default": 1, "pack": {"int": 137}, "kind_texts": ["", "TypeError: mojolearn.ot.partial: nb_dummies must be an int, got float", "TypeError: mojolearn.ot.partial: nb_dummies must be an int, got bool", "TypeError: mojolearn.ot.partial: nb_dummies must be an int, got str", "TypeError: mojolearn.ot.partial: nb_dummies must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.ot.partial: nb_dummies must be at least 1"}, "max": {"value": 10000, "inclusive": true, "text": "ValueError: mojolearn.ot.partial: nb_dummies must be at most 10000"}, "stage": "construct", "value": "int", "doc": "How many idle places share the mass that is not moved, on each side. It changes the work and not the cost."},
+      "numItermax": {"type": "number", "integral_only": true, "default": 100000, "pack": {"int": 132}, "kind_texts": ["", "TypeError: mojolearn.ot.partial: numItermax must be an int, got float", "TypeError: mojolearn.ot.partial: numItermax must be an int, got bool", "TypeError: mojolearn.ot.partial: numItermax must be an int, got str", "TypeError: mojolearn.ot.partial: numItermax must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.ot.partial: numItermax must be at least 1"}, "max": {"value": 1000000000, "inclusive": true, "text": "ValueError: mojolearn.ot.partial: numItermax must be at most 1000000000"}, "stage": "construct", "value": "int", "doc": "The most pivots of the exact solver."},
+      "log": {"type": "truthy", "default": false, "pack": {"int": 133}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True: also answer what the solver knows, in Python a dict after the answer."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "partial_wasserstein",
+      "doc": "The cheapest plan that moves a mass m from a to b, less than all of it: rows sum to at most a, columns to at most b, all of it to m. Solved exactly, as a transport problem with idle places. Returns G, (m, n), float32; with log=True also its cost and the duals. Raises ValueError for an m above the smaller total. In a recording mojolearn.ops Session G carries gradients in a and b where m is given. Example: with a = b = [0.5, 0.5], M = [[0., 9.], [9., 4.]] and m=0.5 it is [[0.5, 0], [0, 0]].",
+      "signature": ["a", "b", "M", "m", "nb_dummies", "log", "*", "numItermax", "device"],
+      "entry": {"operation": 8},
+      "arrays": ["a", "b", "M"],
+      "params": ["m", "nb_dummies", "log", "numItermax", "device"],
+      "outputs": [
+        {"name": "G", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
+        {"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: its cost."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: what one more unit at each place of a changes the cost by, m held, (m,): 0 or below."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the same of b, (n,)."},
+        {"name": "m_dual", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: what one more unit of mass moved costs."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["cost", "u", "v", "m_dual"]}
+    },
+    {
+      "name": "partial_wasserstein2",
+      "doc": "The cost of the cheapest plan that moves a mass m from a to b, sum(G * M) of partial_wasserstein's G. Returns one number, float32; with log=True also a log with G and the duals. In a recording mojolearn.ops Session it carries gradients in M, a and b. Example: with a = b = [0.5, 0.5], M = [[0., 9.], [9., 4.]] and m=0.75 it is 1: a quarter moves at 4.",
+      "signature": ["a", "b", "M", "m", "nb_dummies", "log", "*", "numItermax", "device"],
+      "entry": {"operation": 8},
+      "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}],
+      "arrays": ["a", "b", "M"],
+      "params": ["m", "nb_dummies", "log", "numItermax", "device"],
+      "outputs": [
+        {"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The least cost."},
+        {"name": "G", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the plan, (m, n)."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: what one more unit at each place of a changes the cost by, (m,)."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the same of b, (n,)."},
+        {"name": "m_dual", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: what one more unit of mass moved costs."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["G", "u", "v", "m_dual"]}
+    },
+    {
+      "name": "entropic_partial_wasserstein",
+      "doc": "The entropic plan that moves a mass m from a to b: rows sum to at most a, columns to at most b, all of it to m, and sum(P * M) + reg sum(P log P) is the least, by Bregman projections on the logarithms of its scalings. Returns P, (m, n), float32; with log=True also partial_w_dist, its cost, and err, how much the logarithms of the scalings last changed, against which stopThr stands. In a recording mojolearn.ops Session P carries gradients in M, a and b, through at most 100 iterations. Example: with one place on each side, a = [1.], b = [1.], M = [[3.]] and m=0.25, it is [[0.25]].",
+      "signature": ["a", "b", "M", "reg", "m", "numItermax", "stopThr", "verbose", "log", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": ["a", "b", "M"],
+      "params": [
+        {"name": "reg", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ot.partial: reg must be a real number, got bool", "TypeError: mojolearn.ot.partial: reg must be a real number, got str", "TypeError: mojolearn.ot.partial: reg must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of the regularization, above 0."},
+        "m",
+        {"like": "numItermax", "default": 1000, "doc": "The most iterations."},
+        {"name": "stopThr", "type": "number", "default": 1e-100, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.ot.partial: stopThr must be a real number, got bool", "TypeError: mojolearn.ot.partial: stopThr must be a real number, got str", "TypeError: mojolearn.ot.partial: stopThr must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The iteration ends where its error is below this: at the default, where nothing changes any more, or at numItermax."},
+        {"name": "verbose", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.ot.partial: verbose must be False: nothing is printed (log=True answers the error and the iterations)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: nothing is printed."},
+        "log", "device"
+      ],
+      "outputs": [
+        {"name": "P", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
+        {"name": "partial_w_dist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: its cost."},
+        {"name": "err", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the last change looked at."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the iteration it was looked at in."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["partial_w_dist", "err", "niter"]}
+    }
+  ]
+}

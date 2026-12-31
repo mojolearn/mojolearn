@@ -15,7 +15,7 @@ from core.step_run import StepInts
 from core.step_words import StepInt32s, StepUInt64s
 from ot.scaling_cells import joined_runs, runs_of
 from ot.words import (
-    AS_ALPHA, AS_BETA, AS_FIRST, AS_RZ, AS_TOL, OK_AD_ALPHA, OK_AD_APPLY, OK_AD_BETA, OK_AD_COST, OK_AD_DOT, OK_AD_LEFT, OK_AD_OVER,
+    AS_ALPHA, AS_BETA, AS_RZ, AS_SIZE, AS_TOL, OK_AD_ALPHA, OK_AD_APPLY, OK_AD_BETA, OK_AD_COST, OK_AD_DOT, OK_AD_LEFT, OK_AD_OVER,
     OK_AD_RIGHT, OK_AD_STEP, OK_AD_SUM, OK_AD_TURN, OT_FOLD, OT_RUN, SQ_HALT, SQ_K, SQ_M, SQ_N, SQ_PARTS, SQ_REG,
 )
 
@@ -71,17 +71,16 @@ def adjoint_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: St
         var by = u.load(q.a2 + AS_ALPHA)
         u.store(q.a3 + t, dadd(u.load(q.a3 + t), dmul(by, u.load(q.a4 + t))))
         u.store(q.a5 + t, dsub(u.load(q.a5 + t), dmul(by, u.load(q.a6 + t))))
-    elif KIND == OK_AD_BETA:  # the scalars at a2, the runs at a3; bit 1: the first, which every later one is held against
+    elif KIND == OK_AD_BETA:  # the scalars at a2, the runs at a3; bit 1: of the residual the solve begins with
         var acc = D64_ZERO
         for r in range(runs_of(n, OT_FOLD)):  # the runs
             acc = dadd(acc, u.load(q.a3 + r))
         comptime if BITS == 1:
-            u.store(q.a2 + AS_FIRST, acc)
             u.store(q.a2 + AS_BETA, D64_ZERO)
         else:
             u.store(q.a2 + AS_BETA, ddiv(acc, u.load(q.a2 + AS_RZ)))
         u.store(q.a2 + AS_RZ, acc)
-        if dle(acc, dmul(u.load(q.a2 + AS_TOL), u.load(q.a2 + AS_FIRST))):
+        if dle(acc, dmul(u.load(q.a2 + AS_TOL), u.load(q.a2 + AS_SIZE))):
             i.lower_to(halt, Int32(q.a1))
     elif KIND == OK_AD_TURN:  # the scalars at a2; the residual at a3 over the diagonal at a4 joins the direction at a5
         u.store(q.a5 + t, dadd(_over(u.load(q.a3 + t), u.load(q.a4 + t)), dmul(u.load(q.a2 + AS_BETA), u.load(q.a5 + t))))

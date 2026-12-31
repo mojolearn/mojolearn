@@ -189,7 +189,7 @@ comptime OK_AD_TURN = 105
 comptime OK_AD_COST = 106
 #: the scalars of the iteration, 64-bit words
 comptime AS_RZ = 0
-comptime AS_FIRST = 1
+comptime AS_SIZE = 1        # what a residual is small beside
 comptime AS_ALPHA = 2
 comptime AS_BETA = 3
 comptime AS_TOL = 4
