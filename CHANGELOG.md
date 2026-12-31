@@ -17,7 +17,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 In a recorded `Session`, with the choices a call makes (which rows are nearest, which are kept, who is at risk) held as they are:
 
-- **Optimizers**: `step_functional(params, grads)`, new on every optimizer, answers the parameters after one step and carries the gradient in
+- **Optimizers**: `step_functional(params_and_grads)` (one list: the parameters, then their gradients), new on every optimizer, answers the parameters after one step and carries the gradient in
   the parameters, the gradients and the settings given as tensors (`lr`, `betas`, `weight_decay`, ...); `Lion`'s, a sign, in the parameters,
   `lr` and `weight_decay`. `GradScaler.scale` has a gradient too.
 - **Nearest rows**: the distances of `IVFIndex`, `IVFSQIndex`, `IVFPQIndex`, `IVFRaBitQIndex` and `CagraIndex`, `refine`, `knn_graph`,

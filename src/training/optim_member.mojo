@@ -263,7 +263,7 @@ comptime Q_PARAM_GROUPS = 18      # the `param_groups` property: each group's op
 # lane w667 (task O, hunk "groups"): torch's Optimizer.add_param_group and the write of one group's option
 comptime Q_ADD_PARAM_GROUP = 19   # add_param_group(param_group, params): held params then the new group's (INOUT)
 comptime Q_SET_GROUP_OPTION = 20  # set_group_option(group, name, value): finals [0] group [1] name [2] value
-comptime Q_STEP_FUNCTIONAL = 21   # step_functional(params, grads): RESULT `updated` and `state_before` (lane w1250)
+comptime Q_STEP_FUNCTIONAL = 21   # step_functional(params_and_grads): RESULT `updated` and `state_before` (lane w1250)
 # lane w662 (task O, hunk "rates"): a schedule's read / write of its optimizer's groups' lr and momentum words (the
 # protocol of training/optim_rates.mojo; no schema method: the schedule member calls this member's entry directly)
 comptime Q_RATES = OPTIM_RATES_QUERY
@@ -6268,7 +6268,7 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
 
 
 def _step_functional(slot: _SlotPtr, call: _CallPtr) raises:
-    """`step_functional(params, grads)` (lane w1250): `step` as a function, whose derivative a Session's rule states
+    """`step_functional(params_and_grads)` (lane w1250): `step` as a function, whose derivative a Session's rule states
     (training/rules_optimizer_steps.mojo): the caller's arrays are read and never written, the step is `step`'s own body over
     copies of them, and the RESULT holds the copies (`updated`, or updated.<i>) and the state the step started from
     (`state_before`: the step's number, NAdam's product of the schedule before it, the buffers before it, `_state_before`).
@@ -6283,7 +6283,7 @@ def _step_functional(slot: _SlotPtr, call: _CallPtr) raises:
     var J = _param_count(slot)
     if arr.count != 2 * J:
         raise Error("ValueError: " + name + ": " + String(arr.count) + " arrays for " + String(J)
-            + " parameters; give params and grads, one gradient a parameter")
+            + " parameters; params_and_grads holds the parameters, then one gradient for each")
     var words = List[List[Float32]](capacity=2 * J)
     var at = List[Int](capacity=2 * J)
     for i in range(2 * J):  # driver-loop: over the parameter and gradient tensors (a copy each)

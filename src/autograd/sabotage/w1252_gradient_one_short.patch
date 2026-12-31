@@ -1,9 +1,9 @@
 diff --git a/autograd/program_slots.mojo b/autograd/program_slots.mojo
 --- a/autograd/program_slots.mojo
 +++ b/autograd/program_slots.mojo
-@@ -262,4 +262,4 @@
+@@ -327,4 +327,4 @@
              connected = False
          if connected:
 -            _slot_copy(s.ex, dst, gradient, n)
 +            _slot_copy(s.ex, dst, gradient, n - 1)  # SABOTAGE (w1252-gradient-one-short): the gradient's last word is not written
-             _slot_publish(s.ex, at, n)
+             if negated:

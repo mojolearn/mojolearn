@@ -1,0 +1,8 @@
+diff --git a/odr/packed.mojo b/odr/packed.mojo
+--- a/odr/packed.mojo
++++ b/odr/packed.mojo
+@@ -153,3 +153,3 @@
+         words[MO_READY] = UInt32(self.ready)
+-        words[MO_IMPLICIT] = UInt32(1 if self.implicit else 0)
++        words[MO_IMPLICIT] = UInt32(0)  # SABOTAGE w1266-model-not-implicit
+         words[MO_POWERS] = UInt32(len(self.powers))

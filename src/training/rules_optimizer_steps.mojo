@@ -37,13 +37,39 @@ comptime _MACHINE = 1.1920928955078125e-07
 comptime REAL_SETTINGS: StaticString = "lr,momentum,dampening,weight_decay,betas,eps,alpha,lr_decay,initial_accumulator_value,rho,momentum_decay,beta2_decay,d,max_grad_norm"
 
 
-def _tensors(call: RuleCall, key: String) -> List[Int]:
-    """The inputs of list argument `key`, in order."""
+#: step_functional's one list: the parameters, then a gradient for each
+comptime _GIVEN: StaticString = "params_and_grads"
+
+
+def _tensors(call: RuleCall) -> List[Int]:
+    """The inputs of step_functional's list, in order."""
     var found = List[Int]()
+    var key = String(_GIVEN)
     for k in range(len(call.array_keys)):  # small-loop(the call's arrays)
         if call.array_keys[k] == key:
             found.append(call.array_inputs[k])
     return found^
+
+
+def _half(listed: List[Int], which: Int) -> List[Int]:
+    """The parameters (`which` 0) or the gradients (1) of the list."""
+    var count = len(listed) // 2
+    var found = List[Int](capacity=count)
+    for k in range(count):  # small-loop(the parameters)
+        found.append(listed[which * count + k])
+    return found^
+
+
+def _gradient_asked(s: RuleStatement, count: Int) -> Bool:
+    """A gradient is asked in one of the `count` gradients of the list, its second half."""
+    var seen = 0
+    var key = String(_GIVEN)
+    for k in range(len(s.array_keys)):  # small-loop(the node's array arguments, once per binding)
+        if s.array_keys[k] == key:
+            if seen >= count and s.needs[k]:
+                return True
+            seen += 1
+    return False
 
 
 def _which(call: RuleCall, count: Int) -> Int:
@@ -72,8 +98,9 @@ def _factors(call: RuleCall, i: Int) -> Tuple[Int, Int]:
 
 def steps_reads(call: RuleCall, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
     """The output `state_before`; False: no rule for these arguments."""
-    var ps = _tensors(call, String("params"))
-    if len(ps) == 0 or len(_tensors(call, String("grads"))) != len(ps) or _which(call, len(ps)) < 0:
+    var listed = _tensors(call)
+    var ps = _half(listed, 0)
+    if len(ps) == 0 or len(listed) != 2 * len(ps) or _which(call, len(ps)) < 0:
         return False
     var words = 2
     for j in range(len(ps)):  # small-loop(the parameters)
@@ -125,13 +152,10 @@ def _square(mut s: RuleStatement, beta: Int, before: Int, g: Int) raises -> Int:
 
 
 def _served(call: RuleCall) -> List[String]:
-    """The arguments a step moves with smoothly: the parameters, the gradients and the settings that are real numbers. Lion's step takes
-    the sign of its average, a step function of the gradients and of the betas."""
-    var lion = _is(call, "Lion")
-    var names: List[String] = [String("params")]
-    if not lion:
-        names.append(String("grads"))
-    var settings = rule_cut(String("lr,weight_decay") if lion else String(REAL_SETTINGS), ord(","))
+    """The arguments a step moves with smoothly: the parameters and the gradients, and the settings that are real numbers. Lion's step
+    takes the sign of its average, a step function of the gradients (`_gradient_asked`) and of the betas."""
+    var names: List[String] = [String(_GIVEN)]
+    var settings = rule_cut(String("lr,weight_decay") if _is(call, "Lion") else String(REAL_SETTINGS), ord(","))
     for k in range(len(settings)):  # small-loop(the settings' names, once per binding)
         names.append(String(MEMBER_SETTING) + settings[k])
     return names^
@@ -139,10 +163,11 @@ def _served(call: RuleCall) -> List[String]:
 
 # ================================================================================================ the step
 def steps_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    var ps = s.items(String("params"))
-    var gs = s.items(String("grads"))
+    var listed = s.items(String(_GIVEN))
+    var ps = _half(listed, 0)
+    var gs = _half(listed, 1)
     var j = _which(call, len(ps))
-    if not wants_only(s, _served(call)):
+    if not wants_only(s, _served(call)) or (_is(call, "Lion") and _gradient_asked(s, len(ps))):
         return -1
     var before = s.others[0]  # (the output state_before)
     var t = s.p.narrow(before, 0, 0, 1)
@@ -314,7 +339,7 @@ def _adafactor(call: RuleCall, mut s: RuleStatement, ps: List[Int], p: Int, g: I
     else:
         least = s.constant(_MACHINE)
         floor = s.constant(1e-3)
-    var inputs = _tensors(call, String("params"))
+    var inputs = _tensors(call)  # (the parameters first)
     var first = 2
     for i in range(j):  # small-loop(the parameters before this one)
         var both = _factors(call, inputs[i])
