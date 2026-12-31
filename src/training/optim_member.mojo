@@ -263,6 +263,7 @@ comptime Q_PARAM_GROUPS = 18      # the `param_groups` property: each group's op
 # lane w667 (task O, hunk "groups"): torch's Optimizer.add_param_group and the write of one group's option
 comptime Q_ADD_PARAM_GROUP = 19   # add_param_group(param_group, params): held params then the new group's (INOUT)
 comptime Q_SET_GROUP_OPTION = 20  # set_group_option(group, name, value): finals [0] group [1] name [2] value
+comptime Q_STEP_FUNCTIONAL = 21   # step_functional(params, grads): RESULT `updated` and `read` (lane w1250)
 # lane w662 (task O, hunk "rates"): a schedule's read / write of its optimizer's groups' lr and momentum words (the
 # protocol of training/optim_rates.mojo; no schema method: the schedule member calls this member's entry directly)
 comptime Q_RATES = OPTIM_RATES_QUERY
@@ -6243,6 +6244,8 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
             _distributed(slot, call, query)
         elif query == Q_STEP:
             _step_other(slot, call)
+        elif query == Q_STEP_FUNCTIONAL:
+            _step_functional(slot, call)
         else:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(kind) + " has no method query " + String(query))
         return
@@ -6258,8 +6261,104 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
         _distributed(slot, call, query)
     elif query == Q_STEP:
         _step_other(slot, call)
+    elif query == Q_STEP_FUNCTIONAL:
+        _step_functional(slot, call)
     else:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(kind) + " has no method query " + String(query))
+
+
+def _step_functional(slot: _SlotPtr, call: _CallPtr) raises:
+    """`step_functional(params, grads)` (lane w1250): `step` as a function, whose derivative a Session's rule states
+    (training/rules_optimizer_steps.mojo): the caller's arrays are read and never written, the step is `step`'s own body over
+    copies of them, and the RESULT holds the copies (`updated`, or updated.<i>) and what the step read of the state (`read`:
+    the step's number, NAdam's product of the schedule before it, the buffers before it, `_step_reads`). The optimizer's
+    state advances as by `step`. Reached by this query alone, after every other's test."""
+    _need_bound(slot)
+    var name = "mojolearn." + optim_kind_name(slot[].kind) + ".step_functional"
+    if slot[].live.handle != 0 or slot[].grouped or len(slot[].seq_groups) > 0 or _params_resident(slot):
+        raise Error("ValueError: " + name + " takes an optimizer over arrays with one group of parameters, whose parameters "
+            + "are not resident (params_to_device): step writes a model's or a resident copy in place")
+    var arr = _Arrays(call)
+    var J = _param_count(slot)
+    if arr.count != 2 * J:
+        raise Error("ValueError: " + name + ": " + String(arr.count) + " arrays for " + String(J)
+            + " parameters; give params and grads, one gradient a parameter")
+    var words = List[List[Float32]](capacity=2 * J)
+    var at = List[Int](capacity=2 * J)
+    for i in range(2 * J):  # driver-loop: over the parameter and gradient tensors (a copy each)
+        var one = List[Float32](length=arr.elements(i), fill=Float32(0))
+        _cast_f32_into(arr, i, arr.elements(i), "gradient" if i >= J else "parameter", one)
+        at.append(Int(one.unsafe_ptr()))
+        words.append(one^)
+    var codes = List[Int64](length=2 * J, fill=Int64(MEMBER_F32))
+    var read = _step_reads(slot)
+    var given = call[].arrays
+    var dtypes = call[].array_dtypes
+    call[].arrays = Int(at.unsafe_ptr())
+    call[].array_dtypes = Int(codes.unsafe_ptr())
+    try:
+        if _torch(slot[].kind):
+            _step_torch(slot, call, Q_STEP)
+        else:
+            _seq_step(slot, call)
+    finally:
+        call[].arrays = given
+        call[].array_dtypes = dtypes
+    for i in range(J):  # driver-loop: over the parameter tensors (the stepped copies)
+        var shape = List[Int]()
+        for axis in range(arr.rank(i)):  # small-loop(a tensor's rank)
+            shape.append(arr.dim(i, axis))
+        _put_f32_shaped(call, String("updated") if J == 1 else "updated." + String(i), Int(words[i].unsafe_ptr()), shape)
+    _put_f32s(call, String("read"), Int(read.unsafe_ptr()), len(read))
+    _ = len(words)  # read and written through their addresses up to here (AGENTS.md part 6)
+    _ = len(codes)
+    _ = len(at)
+    _ = len(read)
+
+
+def _step_reads(slot: _SlotPtr) raises -> List[Float32]:
+    """What the next step reads of the state (`_step_functional`): [its number, NAdam's product of the schedule so far (1
+    for every other)], then three buffers of every parameter's values one after another, zeros for one the optimizer does
+    not keep, in the order SGD's momentum; exp_avg, exp_avg_sq, max_exp_avg_sq; a sequence optimizer's slots
+    (`_seq_state_names`), then a word a tensor, 1 where SGD's momentum was started. Adafactor's: its factors, two a
+    tensor, back to back. The state comes home once, as an attribute's reading brings it."""
+    var read = List[Float32]()
+    if _torch(slot[].kind):
+        _download_moments(slot, 0)
+        slot[].groups[0].pristine = False
+        ref g = slot[].groups[0]
+        read.append(Float32(g.t + 1))
+        read.append(Float32(1))
+        _append_padded(read, g.m, g.n_total)
+        _append_padded(read, g.v, g.n_total)
+        _append_padded(read, g.vmax, g.n_total)
+        for j in range(g.count):  # small-loop(the group's tensors)
+            read.append(Float32(Int(g.init[j])) if j < len(g.init) else Float32(0))
+        return read^
+    _seq_sync(slot)
+    var t = Int(slot[].words[0])
+    read.append(Float32(t + 1))
+    read.append(slot[].sc[2] if slot[].kind == OPTIM_NADAM and t > 0 else Float32(1))
+    if slot[].kind == OPTIM_ADAFACTOR:
+        for k in range(len(slot[].slots)):  # driver-loop: over the tensors' factors
+            _append_f32(read, slot[].slots[k])
+        return read^
+    for k in range(3):  # small-loop(the state slots)
+        if k < len(slot[].slots):
+            _append_padded(read, slot[].slots[k], slot[].n_total)
+        else:
+            _append_padded(read, List[Float32](), slot[].n_total)
+    for _ in range(len(slot[].sizes)):  # small-loop(the tensors)
+        read.append(Float32(1))
+    return read^
+
+
+def _append_padded(mut words: List[Float32], buffer: List[Float32], n: Int):
+    """`buffer`, or n zeros where the state holds none yet."""
+    if len(buffer) == n:
+        _append_f32(words, buffer)
+        return
+    words.resize(len(words) + n, Float32(0))
 
 
 def _optim_member(operation: Int, address: Int) raises -> Int:
