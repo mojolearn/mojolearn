@@ -19,6 +19,7 @@ A PART is a class with
   owns(member)              whether a wheel's member is this part's
   files(pack)               {member: bytes} for the package's wheel; {} when this pack was given none
   problems(files, version)  what is wrong with its members ({} when the wheel holds none)
+  native(files)             optional: {member: bytes} for the native archive, from the wheel's, where the two differ
 `pack` (tools/ops/capi_wheel.py pack): platform; stage, a directory to write in; options {NAME: PATH}; place(name, path),
 {member: bytes} of a program of lib/ relocated as a library is; not_carried(bytes), the libraries an image needs that are
 neither the system's nor in this package's lib/.
@@ -28,6 +29,7 @@ Serial by nature: a few files; a part that makes many splits its own work.
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -121,27 +123,48 @@ class Catalog:
     NAME = "catalog"
     REQUIRED = True
     PLACE = IMPORT + "/catalog/"
-    #: what writes it, in this order, each called with `--out <the catalog's directory>`: a later one reads what an earlier
-    #: one wrote, and each splits its own work over the cores
-    TOOLS = ("tools/ops/gen_catalog.py",)
+    #: what writes the languages' views of it and what can be moved between them
+    VIEWS = "tools/ops/gen_catalog_languages.py"
+    #: what writes the wheel's, in this order, each called with `--out <the catalog's directory>` and the words beside it: a later
+    #: one reads what an earlier one wrote, and each splits its own work over the cores. A language's own package carries its own
+    #: views alone (about 1 MB; `native` for the archive)
+    TOOLS = (("tools/ops/gen_catalog.py", ()), (VIEWS, ("--language", "python")))
     #: the files without which it is none
-    NEEDS = ("index.tsv", "facets.tsv", "installed.json")
+    NEEDS = ("index.tsv", "facets.tsv", "installed.json", "languages.tsv", "portability.tsv", "languages/python/language.json")
 
     def owns(self, member):
         return member.startswith(self.PLACE)
 
+    @staticmethod
+    def write(tool, made, *words):
+        if subprocess.run([sys.executable, str(ROOT / tool), "--out", str(made), *words]).returncode:
+            raise SystemExit("package_parts: the catalog was not written (%s --out %s)" % (tool, " ".join((str(made), *words))))
+
+    def held(self, made):
+        return {self.PLACE + p.relative_to(made).as_posix(): p.read_bytes() for p in sorted(made.rglob("*")) if p.is_file()}
+
     def files(self, pack):
         given = pack.options.get(self.NAME)
         made = Path(given) if given else Path(pack.stage) / "catalog"
-        for tool in () if given else self.TOOLS:
-            if subprocess.run([sys.executable, str(ROOT / tool), "--out", str(made)]).returncode:
-                raise SystemExit("package_parts: the catalog was not written (%s --out %s)" % (tool, made))
-        return {self.PLACE + p.relative_to(made).as_posix(): p.read_bytes() for p in sorted(made.rglob("*")) if p.is_file()}
+        for tool, words in () if given else self.TOOLS:
+            self.write(tool, made, *words)
+        return self.held(made)
+
+    def native(self, files):
+        """The wheel's catalog with EVERY language's views: the native archive is what the other languages' packages install."""
+        with tempfile.TemporaryDirectory(prefix="catalog-") as stage:
+            made = Path(stage)
+            for member, data in files.items():
+                path = made / member[len(self.PLACE):]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+            self.write(self.VIEWS, made)
+            return self.held(made)
 
     def problems(self, files, version):
         absent = [n for n in self.NEEDS if self.PLACE + n not in files]
         if absent:
-            return ["the catalog has no %s (tools/ops/gen_catalog.py)" % ", ".join(absent)]
+            return ["the catalog has no %s (%s)" % (", ".join(absent), ", ".join(tool for tool, _words in self.TOOLS))]
         says = json.loads(files[self.PLACE + "installed.json"]).get("package_version")
         return [] if says == version else ["the catalog is of version %s" % says]
 
@@ -178,6 +201,16 @@ def files(pack):
 def beside_lib(member):
     """Whether a wheel's member is a part's file outside lib/: the native archive carries it at the same place."""
     return not member.endswith("/") and not member.startswith(LIBDIR + "/") and any(p.owns(member) for p in PARTS)
+
+
+def native_files(payload):
+    """{member: bytes} of the parts' files outside lib/ as the native archive carries them, from the wheel's `payload` {member:
+    bytes} of them: a part with a `native(files)` answers its own there, any other's are the wheel's."""
+    made = {}
+    for part in PARTS:
+        mine = {n: data for n, data in payload.items() if part.owns(n)}
+        made.update(part.native(mine) if mine and hasattr(part, "native") else mine)
+    return made
 
 
 def problems(package, payload, version, require=()):

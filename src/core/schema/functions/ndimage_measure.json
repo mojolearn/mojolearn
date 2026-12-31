@@ -38,21 +38,21 @@
       "outputs": [
         {"name": "minimums", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The smallest elements, float64, of the index's shape."},
         {"name": "maximums", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The largest elements, float64, of the index's shape."},
-        {"name": "min_positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "The position of the smallest element (the first of equals), a tuple of ints; for a sequence of labels a list of them."},
-        {"name": "max_positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "The position of the largest element (the first of equals), a tuple of ints; for a sequence of labels a list of them."}
+        {"name": "min_positions", "kind": "data", "positions": true, "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "The position of the smallest element (the first of equals), a tuple of ints; for a sequence of labels a list of them."},
+        {"name": "max_positions", "kind": "data", "positions": true, "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "The position of the largest element (the first of equals), a tuple of ints; for a sequence of labels a list of them."}
       ]
     },
     {
       "name": "minimum_position",
       "doc": "Position of the smallest element of each label, the first of equals (scipy.ndimage.minimum_position).",
       "entry": {"operation": 53},
-      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the position on each axis; for a sequence of labels a list of them."}]
+      "outputs": [{"name": "out", "kind": "data", "positions": true, "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the position on each axis; for a sequence of labels a list of them."}]
     },
     {
       "name": "maximum_position",
       "doc": "Position of the largest element of each label, the first of equals (scipy.ndimage.maximum_position).",
       "entry": {"operation": 54},
-      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the position on each axis; for a sequence of labels a list of them."}]
+      "outputs": [{"name": "out", "kind": "data", "positions": true, "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the position on each axis; for a sequence of labels a list of them."}]
     },
     {"name": "median", "doc": "Median of the elements of each label (scipy.ndimage.median).", "entry": {"operation": 55}},
     {

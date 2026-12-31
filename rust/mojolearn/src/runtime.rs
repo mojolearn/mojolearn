@@ -3570,6 +3570,29 @@ impl Warning {
     pub fn text(&self) -> &str {
         &self.text
     }
+
+    /// What the warning is, for a program: the fields a refusal has ([`Error::field`]) as (name, value), `"error"` the
+    /// core's stable identifier (`"NOT_CONVERGED"`; empty for a warning about none of their conditions), `"operation"`,
+    /// `"argument"`, `"reason"`, `"supported"` and `"see"`. `operation` is what was called (`"Lasso"`), empty to read it from
+    /// the words. Worked out when asked.
+    pub fn details(&self, operation: &str) -> Result<Vec<(String, String)>> {
+        let text = c_string(&self.text, "a warning's text")?;
+        let called = c_string(operation, "an operation's name")?;
+        let called = if operation.is_empty() { ptr::null() } else { called.as_ptr() };
+        let mut handle = 0i64;
+        // SAFETY: `text` NUL-ended and alive through the call, `handle` a live local; `called` is shadowed below its owner.
+        check("notice_details", unsafe { sys::mojolearn_notice_details(text.as_ptr(), called, &mut handle) })?;
+        let result = ResultHandle(handle); // freed when it goes
+        let read = ResultRead::new(result.0)?;
+        Ok(read
+            .public_names()
+            .into_iter()
+            .map(|name| {
+                let value = read.text_word(&name).flatten().unwrap_or_default();
+                (name, value)
+            })
+            .collect())
+    }
 }
 
 impl fmt::Display for Warning {

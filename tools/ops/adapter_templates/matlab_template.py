@@ -1376,6 +1376,10 @@ def function_file(f):
                   "varargin{:});" % (m_str(f["path"]), m_str(structure)),
                   "end", "end"]
         return "\n".join(lines) + "\n"
+    for p in f["public_params"]:
+        if plan.own_language(p, LANG):
+            lines += ["if ~any(cellfun(@(a) (ischar(a) || isstring(a)) && isequal(char(a), %s), varargin))" % m_str(p["name"]),
+                      "    varargin = [varargin, {%s, %s}];" % (m_str(p["name"]), m_str(plan.own_language(p, LANG))), "end"]
     lines += ["[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, entry.spec, varargin{:});" % m_str(
                   f["path"]),
               "end"]
@@ -2156,8 +2160,9 @@ VIEW = {
                 "model.predict(X, 'return_std', true); one not given takes the default",
     "answers": "one output is an array, a number or a text; several come back in order: [a, b] = ...",
     "errors": "a MATLAB error whose identifier is mojolearn:<class> (mojolearn:ValueError, mojolearn:TypeError, ...) and "
-              "whose message is the library's; in MATLAB, not in Octave, err.Code is the stable code (INVALID_ARGUMENT, "
-              "NOT_FITTED, ...) and err.Fields.argument the argument it is about",
+              "whose message is the library's; err.Code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and "
+              "err.Fields.argument the argument it is about; Octave reads both in the catch from "
+              "mojolearn.Model.error_details(); mojolearn.Model.notice_details(lastwarn()) says what a warning is",
     "lifetime": "a model is a handle object: delete(model) frees its native memory now, or its last reference going does; "
                 "input arrays are read during the call only",
     "function_lifetime": "nothing to free: the answers are MATLAB values",

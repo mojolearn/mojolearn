@@ -3830,7 +3830,8 @@ VIEW = {
                "get(\"name\")",
     "errors": "a raised Error whose text is the library's, beginning with its class (ValueError, TypeError, ...); "
               "error_details() of mojo_api.capi_pack, read in the except of the refused call, holds the stable code as "
-              "\"error\" (INVALID_ARGUMENT, NOT_FITTED, ...) and the argument it is about as \"argument\"",
+              "\"error\" (INVALID_ARGUMENT, NOT_FITTED, ...) and the argument it is about as \"argument\"; "
+              "notice_details() says the same of a warning's words",
     "lifetime": "the struct owns the model and frees its native memory when it is destroyed; input lists are borrowed for "
                 "the call only",
     "function_lifetime": "the arrays are borrowed for the call; the answer owns its memory",
@@ -4761,7 +4762,7 @@ EXTERN_OUT = "src/mojo_api/capi_extern.mojo"
 #: verify and the tests), in the order written. Each must be declared by the headers, or generation stops.
 EXTERN_CALLS = (
     "mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mojolearn_core_column", "mojolearn_core_last_error",
-    "mojolearn_core_last_error_result",
+    "mojolearn_core_last_error_result", "mojolearn_notice_details",
     "mojolearn_member_new", "mojolearn_member_free", "mojolearn_member_held", "mojolearn_member_call_named",
     "mojolearn_member_call_form", "mojolearn_member_outputs", "mojolearn_member_list_counts", "mojolearn_member_export",
     "mojolearn_member_shape", "mojolearn_member_digest", "mojolearn_member_training_digest", "mojolearn_member_used",

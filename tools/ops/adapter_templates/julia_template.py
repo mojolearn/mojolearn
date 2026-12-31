@@ -1672,6 +1672,7 @@ def function_signature(f):
     defaulting to `Mojolearn._UNSET` (not given: the core's default; `nothing` sends None), a required value without
     a default (plan "signature_forms"). Qualified: the wrappers live in the public modules' submodules."""
     positional, keywords = [], []
+    own = {p["name"]: jl_string(plan.own_language(p, LANG)) for p in f["params"] if plan.own_language(p, LANG)}
     for name, form in f["signature_forms"]:
         # (an ARRAY LIST is one argument: a Vector, or a Dict / NamedTuple of arrays for a named one; an out= value the
         # caller's array, written in place and returned)
@@ -1682,7 +1683,7 @@ def function_signature(f):
         elif form == "required":
             keywords.append(keyword(name))
         else:
-            keywords.append("%s = Mojolearn._UNSET" % keyword(name))
+            keywords.append("%s = %s" % (keyword(name), own.get(name, "Mojolearn._UNSET")))
     return positional, keywords + ["kwargs..."]
 
 
@@ -2557,7 +2558,8 @@ VIEW = {
                 "one not given takes the default",
     "answers": "one output is an array or a number; several are a NamedTuple",
     "errors": "a thrown MojolearnError whose message is the library's, beginning with its class (ValueError, TypeError, ...); "
-              "e.code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e.argument the argument it is about",
+              "e.code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e.argument the argument it is about; "
+              "warnings are log records of level Warn, with a code (NOT_CONVERGED) too",
     "lifetime": "the model frees its native memory when it is collected, or now by close(model); an array given to a "
                 "constructor is kept, not copied, until then",
     "function_lifetime": "nothing to free: the answers are Julia values",

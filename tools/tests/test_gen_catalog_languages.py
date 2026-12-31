@@ -216,6 +216,15 @@ def test_no_catalog_is_refused(tmp_path):
         gcl.read_index(tmp_path)
 
 
+def test_a_catalog_of_another_build_is_refused(tmp_path):
+    here = {"package_version": "9.8.7", "schema_hash": 7}
+    gcl.same_build(tmp_path, here)  # (one that says nothing of its build is taken as it is)
+    (tmp_path / "installed.json").write_text('{"package_version": "9.8.7", "schema_hash": 7}')
+    gcl.same_build(tmp_path, here)
+    with pytest.raises(gcl.CatalogError, match="schema_hash 7, not 8"):
+        gcl.same_build(tmp_path, dict(here, schema_hash=8))
+
+
 def test_the_languages_file():
     head, *lines = gcl.languages_file("9.8.7").decode().splitlines()
     assert head.split("\t")[0] == "name" and [line.split("\t")[0] for line in lines] == NAMES

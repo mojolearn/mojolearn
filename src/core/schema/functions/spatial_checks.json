@@ -27,7 +27,7 @@
       "entry": {"operation": 3},
       "arrays": [{"like": "first", "name": "u", "doc": "Points, (M, N)."}, {"name": "v", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 44}, "doc": "Points, (O, N)."}],
       "params": [{"name": "rng", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "SciPy shuffles the points to stop sooner; the answer does not depend on it, and nothing is shuffled here."}, "device"],
-      "outputs": [{"name": "d", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The distance."}, {"name": "index_1", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The row of u."}, {"name": "index_2", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The row of v."}]
+      "outputs": [{"name": "d", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The distance."}, {"name": "index_1", "kind": "data", "positions": true, "dtype": "I64", "shape": "[]", "entry": true, "doc": "The row of u."}, {"name": "index_2", "kind": "data", "positions": true, "dtype": "I64", "shape": "[]", "entry": true, "doc": "The row of v."}]
     },
     {
       "name": "is_valid_dm",

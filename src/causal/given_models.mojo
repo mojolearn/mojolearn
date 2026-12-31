@@ -83,7 +83,7 @@ struct GivenModel(Copyable, ImplicitlyCopyable, Movable):
     def reads_slots(self) -> Bool:
         return member_device_x(self.mask, MEMBER_OP_FIT) and member_device_x(self.mask, self.ask)
 
-    def fits_there(self, weighted: Bool) -> Bool:
+    def fits_there(self, weighted: Bool) raises -> Bool:
         """Whether its fit reads its targets, and `weighted` its sample weights, in slots beside its rows, by the nested fit's own
         answer (core/nested_start.mojo `nested_start_slots`: a search, a stack too). A propensity classifier's targets are the
         arms, numbers of the call, so its rows and weights are asked alone."""

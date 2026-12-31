@@ -26,13 +26,23 @@ from adapter_templates import plan  # noqa: E402
 _FACTS = {}
 
 
+def error_identifiers():
+    """The core's table of what a refusal is, by the generator's own reader of it (it is what the manifest is written with)."""
+    import gen_member_schema  # (ten thousand lines: read only by a test process whose manifest is from before the fact)
+    return gen_member_schema.error_identifier_rows()
+
+
+#: a fact younger than the checkout's generated manifest may be: the generator's function that makes it
+MADE_BY = {"error_identifiers": error_identifiers}
+
+
 def facts():
     """{fact: value} of every plan.MANIFEST_FACTS and plan.VERIFY_FACTS key, as the generated manifest states it (read
     once per test process; a copy each call, so no test changes another's)."""
     if not _FACTS:
         real = json.loads(MANIFEST.read_text())
         for key in list(plan.MANIFEST_FACTS) + list(plan.VERIFY_FACTS):
-            _FACTS[key] = real[key]
+            _FACTS[key] = MADE_BY[key]() if key not in real and key in MADE_BY else real[key]
     return copy.deepcopy(_FACTS)
 
 

@@ -198,8 +198,8 @@
       "arrays": [
         {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "device_read": "given", "dtype_pack": {"int": 64}, "doc": "The first graph's matrix, (n, n)."},
         {"name": "B", "role": "data", "device_read": "given", "dtype_pack": {"int": 65}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The second's, (n, n)."},
-        {"name": "partial_match", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "Nodes matched beforehand, (k, 2) rows (a node of A, its node of B)."},
-        {"name": "partial_guess", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "'2opt': matches the search starts from and may change, (k, 2) rows."},
+        {"name": "partial_match", "role": "start", "dtypes": ["I64"], "cast": "I64", "cast_from": ["F32", "F64", "I32"], "positions": true, "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "Nodes matched beforehand, (k, 2) rows (a node of A, its node of B)."},
+        {"name": "partial_guess", "role": "start", "dtypes": ["I64"], "cast": "I64", "cast_from": ["F32", "F64", "I32"], "positions": true, "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "'2opt': matches the search starts from and may change, (k, 2) rows."},
         {"name": "P0", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "'faq': the first doubly stochastic matrix, (n - k, n - k)."}
       ],
       "params": [
@@ -209,7 +209,7 @@
         "rng", "numeric_mode", "device"
       ],
       "outputs": [
-        {"name": "col_ind", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The node of B matched to each node of A, (n,)."},
+        {"name": "col_ind", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The node of B matched to each node of A, (n,)."},
         {"name": "fun", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The objective there."},
         {"name": "nit", "kind": "data", "entry": true, "dtype": "I32", "shape": "[]", "doc": "'faq': its steps; '2opt': the pairs tried."}
       ],

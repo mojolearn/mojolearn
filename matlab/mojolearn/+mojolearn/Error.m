@@ -6,9 +6,10 @@ classdef Error < MException
 %   graph order).
 %   Code is what the refusal is, for a program: the core's stable identifier ('INVALID_ARGUMENT', 'NOT_FITTED', ...);
 %   Fields.operation, Fields.argument, Fields.reason, Fields.supported and Fields.see say more, '' where the refusal
-%   states none. An input the gateway itself refuses is a plain MException 'mojolearn:adapter'.
+%   states none. An input the gateway itself refuses has the identifier 'mojolearn:adapter' and a Code, no other Fields.
 %   MATLAB only: GNU Octave has no MException class to extend, so under Octave this class is never made and a refusal
-%   keeps its values as the message's "@<name>: <value>" lines after the core's words, with the same identifier.
+%   keeps its values as the message's "@<name>: <value>" lines after the core's words, with the same identifier; what it
+%   is, mojolearn.Model.error_details() answers there.
 %
 %   try
 %       m = mojolearn.importers.import_onnx('model.onnx');

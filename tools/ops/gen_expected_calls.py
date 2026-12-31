@@ -73,7 +73,7 @@ SESSION_IDS = {"made": 11, "fitted": 12, "transform": 13, "fit_transform": 14, "
                "statistic": 21, "pvalue": 22, "df": 23}
 #: a setting with one of these marks is not a plain value (a list, a tree, positions, an out= destination, ..)
 SETTING_MARKS = ("dst_of", "structured", "list", "bytes", "tree", "positions", "json_text", "named_value", "bools_mask",
-                 "array_block", "adapter_filled", "delivered_by", "python_dict_lift", "held")
+                 "adapter_language", "array_block", "adapter_filled", "delivered_by", "python_dict_lift", "held")
 #: an array with one of these marks is not a plain array
 ARRAY_MARKS = ("list", "named", "sparse_dtype", "held", "held_by", "part_of", "adapter_filled", "variadic")
 #: an output with one of these marks is not a plain output

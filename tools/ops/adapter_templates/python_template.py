@@ -3191,8 +3191,9 @@ def function_signature(f):
         else:
             p = params[name]
             required = bool(p.get("required")) or forced
-            if required:
-                text = name
+            own = plan.own_language(p, LANG)
+            if required or own:  # (always sent)
+                text = name if required else "%s=%r" % (name, own)
                 val_exprs.append((name, name, "_REQUIRED"))
             else:
                 text = "%s=_FD%s[%d]" % (name, slot, k)
@@ -3397,7 +3398,7 @@ def function_lines(f, def_name=None, private=False):
     by_name = {p["name"]: p for p in f["params"]}
     forced = set(f.get("python_required") or ())
     defaults = [default_literal(by_name[n]) for n in order
-                if not by_name[n].get("required") and n not in forced]
+                if not by_name[n].get("required") and n not in forced and not plan.own_language(by_name[n], LANG)]
     # S-DST-OF (audit-p3-f3a): a parameter with "dst_of" names an output whose dst it is (matmul's `out`): the
     # caller's array is written in place and returned, never sent as a named value
     outs = [(by_name[n]["dst_of"], n) for n in order if by_name[n].get("dst_of")]
@@ -3989,6 +3990,7 @@ def object_lines(functions, def_names):
         words = (["    _stands_for = %r" % o["stands_for"]["array"],
                   "    _stands_with = %r" % (tuple(o["stands_for"]["with"].items()),)] if o.get("stands_for") else [])
         words += ["    __array_ufunc__ = None"] if any(m.get("operators") for m in o["kind"]["methods"]) else []
+        words += ["    %s = None" % n for n in plan.object_may_lack(rows, o)]  # (lane w1222: aslinearoperator holds no args)
         if words:
             at = len(out) - (len(body) + 3)  # (above the constructor: a blank line, its def, its body, the hold)
             out[at:at] = [""] + words
@@ -4282,7 +4284,7 @@ def main_py(plans):
     (a param of the value "bool|None") is `--name` or `--no-name`; a function whose answer is one plain text (its output
     is "text": "utf8", the catalog's) has it printed as it is, and its refusal on the error stream with exit 2."""
     by_path = {f["path"]: f for f in _plans_of(plans)["functions"]}
-    specs, texts = {}, []
+    specs, texts, own_language = {}, [], {}
     for _cmd, path in CLI_COMMANDS + tuple((s[1], s[1]) for s in CLI_SELECTORS) + (("verify", "verification.lanes"),):
         f = by_path.get(path)
         if f is None and by_path:
@@ -4300,6 +4302,7 @@ def main_py(plans):
             params.append((p["name"], value if value == "bool|None" else kind, p["name"] in positional))
         params.sort(key=lambda q: positional.index(q[0]) if q[2] else len(positional))
         specs[path] = params
+        own_language.update((path, p["name"]) for p in f.get("params", []) if plan.own_language(p, LANG))
         if [o.get("text") for o in f.get("outputs") or []] == ["utf8"]:
             texts.append(path)
     commands = [(c, p) for c, p in CLI_COMMANDS if p in specs]
@@ -4326,6 +4329,8 @@ def main_py(plans):
            "SPECS = %s" % py_value(specs), "COMMANDS = %s" % py_value(dict(commands)),
            "SELECTORS = %s" % py_value(tuple(selectors)), "FLAGS = %s" % py_value(CLI_FLAGS),
            "#: the functions whose answer is one plain text", "TEXTS = %s" % py_value(tuple(sorted(texts))),
+           "#: the option that is Python's own name where a Python caller gives none: a command line speaks no language, and asks",
+           "#: for none unless told", "OWN_LANGUAGE = %s" % py_value(own_language),
            "", "",
            "def _parse(prog, path, argv):",
            "    parser = argparse.ArgumentParser(prog=prog)",
@@ -4457,9 +4462,12 @@ def main_py(plans):
            # lane w513: a path names its module ("verification.lanes"; "" the package's own, conformance_export): the
            # function is FUNCTIONS[module][name], whatever its def is called in _generated_functions.py
            "    module, _dot, name = path.rpartition('.')",
+           "    if path in OWN_LANGUAGE:",
+           "        given.setdefault(OWN_LANGUAGE[path], None)",
            "    if path in TEXTS:",
            "        try:",
-           "            print(_F.FUNCTIONS[module][name](*first, **given))",
+           "            text = _F.FUNCTIONS[module][name](*first, **given)",
+           "            print(text, end='' if text.endswith('\\n') else '\\n')",
            "        except (ValueError, TypeError, RuntimeError, OSError) as refused:",
            "            if '--json' in argv:",
            "                raise  # (main answers it as an object, as every command's)",
@@ -5014,7 +5022,7 @@ VIEW = {
     "answers": "one output is an array or a number; several are a tuple whose items are attributes too",
     "errors": "a Python exception of the class the library names (ValueError, TypeError, NotFittedError, ...) with the "
               "library's message; e.code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e.details[\"argument\"] "
-              "the argument it is about; warnings are Python warnings",
+              "the argument it is about; warnings are Python warnings, with a code (NOT_CONVERGED, or None) and details too",
     "lifetime": "an estimator's native memory is freed when it is collected, or now by close() or a with block; an array "
                 "given to a constructor is kept, not copied, until then",
     "function_lifetime": "nothing to free: the answers are Python and NumPy objects",

@@ -2041,7 +2041,7 @@ static void restore_case(void) {
 #include "smoke_p3gp.h"
 /* lane M-MLPSEQ: MLP / recurrent partial_fit, classes=, the training records */
 #include "smoke_p3mlpseq.h"
-/* lane P3-S1: model files saved by the Python package, loaded, re-saved byte for byte */
+/* lane P3-S1: the model file of a KMeans fitted here, saved, loaded, re-saved byte for byte */
 #include "smoke_p3save.h"
 /* lane M-PREP: the label transformers, MultiLabelBinarizer, Scrublet */
 #include "smoke_p3prep.h"

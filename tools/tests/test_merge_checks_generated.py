@@ -119,6 +119,30 @@ def test_a_header_word_the_header_lacks_is_refused(tmp_path):
     assert "a H_BAR used, not defined or imported" in r.stdout
 
 
+def switch_tree(tmp_path, field, root):
+    """A split form that reads `record.<field>`, the switch that declares `door`, and `root`, the C library's root."""
+    return tree(tmp_path, {
+        "tools/ops/abi_split_apply.py": 'EDITS = ["    var door: EntryRef\\n"]\n',
+        "src/core/member_schema_state.mojo": "struct MemberSchemaRecord:\n    var index: Int\n",
+        "src/capi/split/front/core/host_door_api.mojo":
+            "from core.member_schema_state import MemberSchemaRecord\n\n\n"
+            "def _door(record: MemberSchemaRecord) -> Int:\n    return record.%s\n" % field,
+        "src/capi/mojolearn_core_capi.mojo": root})
+
+
+def members(t):
+    return subprocess.run([sys.executable, str(NAMES), str(t), "--kinds", "f", "--jobs", "2"], capture_output=True, text=True)
+
+
+def test_a_field_the_switch_declares_waits_for_it_only_in_a_file_no_build_compiles(tmp_path):
+    r = members(switch_tree(tmp_path / "waits", "door", ""))
+    assert r.returncode == 0 and "switch: 1 uses" in r.stdout and "MemberSchemaRecord.door" in r.stdout, r.stdout
+    r = members(switch_tree(tmp_path / "other", "gate", ""))
+    assert r.returncode == 1 and "has no member gate" in r.stdout, r.stdout
+    r = members(switch_tree(tmp_path / "compiled", "door", "from capi.split.front.core.host_door_api import _door\n"))
+    assert r.returncode == 1 and "has no member door" in r.stdout, r.stdout
+
+
 def linked_tree(tmp_path, helper_import):
     """A linked check (it imports mojo_api) whose helper in the package `native` imports `helper_import`; the include
     root's core leaves are read from tools/ops/native_testsuite.sh's TS_LINK_CORE line, as link_prepare sets them."""

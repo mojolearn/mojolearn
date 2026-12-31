@@ -56,14 +56,12 @@ import gen_import_formats  # noqa: E402  (the reader of the names kept out of th
 import gen_member_schema  # noqa: E402  (SEED_PARAMS: the names a seed is given by)
 import gen_verify_table  # noqa: E402  (which verify tests run on the CPU by their own setting)
 import rule_readers  # noqa: E402
-from adapter_templates import plan, python_template as PT  # noqa: E402
+from adapter_templates import plan, python_template as PT, views  # noqa: E402
 from adapter_templates.summary import summary as sentence  # noqa: E402  (the one rule of a doc's first sentence)
 
 #: the catalog's own format number, raised when a reader of the one before would misread it (a new column, member, facet or file is
 #: none): the core refuses another than its own (src/catalog/kept.mojo CATALOG_FORMAT)
 FORMAT = 1
-#: the domain of the names that are the package's own (mojolearn.KMeans)
-TOP = "mojolearn"
 #: what this file owns in the catalog's directory; everything else there is another generator's
 OWN = ("index.tsv", "facets.tsv", "recipes.tsv", "installed.json")
 OWN_DIRS = ("shards", "recipes")
@@ -492,7 +490,7 @@ class Source:
             if path in out:
                 raise CatalogError("two operations have the path %s" % path)
             # (a class's own function, "BatchSource.seal", stays with the package's own names)
-            out[path] = (path, TOP if "." not in path or path[0].isupper() else path.split(".")[0], make, given)
+            out[path] = (path, views.domain(path), make, given)
         for f in self.functions:
             if f["path"] not in self.bodies:  # (a class's method body has its class's name alone)
                 add(f["path"], self.of_function, f)

@@ -11,7 +11,7 @@
       "arrays": ["input", "distances", "indices"],
       "outputs": [
         {"name": "distance_transform", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The distances, of the input's shape (return_distances)."},
-        {"name": "feature_transform", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The position of the nearest 0 of each element, int32, one array of the input's shape for each axis (return_indices). Of several nearest zeros distance_transform_edt gives the first along the last axis, then along the axis before it, and so on; distance_transform_bf the last in row-major order; distance_transform_cdt the one its two passes reach first."}
+        {"name": "feature_transform", "kind": "data", "positions": true, "dtype": "I32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The position of the nearest 0 of each element, int32, one array of the input's shape for each axis (return_indices). Of several nearest zeros distance_transform_edt gives the first along the last axis, then along the axis before it, and so on; distance_transform_bf the last in row-major order; distance_transform_cdt the one its two passes reach first."}
       ],
       "conformance": {"refusal": {"param": "return_distances", "kind": "None", "value": null, "text": "TypeError: mojolearn.ndimage: return_distances must be True or False, got NoneType"}}
     },

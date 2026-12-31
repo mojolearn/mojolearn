@@ -72,7 +72,8 @@ def test_a_part_word_is_a_known_name_and_a_path(tmp_path):
 
 def test_what_writes_the_catalog_is_there_and_in_no_key():
     keyed = set(capi_split.KEY_BUILD) | set(capi_split.KEY_TOOLCHAIN)
-    assert not keyed & set(PP.Catalog.TOOLS) and all((ROOT / tool).is_file() for tool in PP.Catalog.TOOLS)
+    tools = {tool for tool, _words in PP.Catalog.TOOLS}
+    assert not keyed & tools and all((ROOT / tool).is_file() for tool in tools) and PP.Catalog.VIEWS in tools
     assert any(isinstance(part, PP.Catalog) for part in PP.PARTS) and PP.beside_lib("mojolearn/catalog/index.tsv")
 
 
@@ -81,7 +82,7 @@ def test_the_catalog_is_written_for_the_pack_or_given_to_it(tmp_path, monkeypatc
     tool.write_text("import pathlib, sys\nout = pathlib.Path(sys.argv[2]) / 'shards'\nout.mkdir(parents=True)\n"
                     "(out / 'fft.jsonl').write_text('{}')\n")
     monkeypatch.setattr(PP, "ROOT", tmp_path)
-    monkeypatch.setattr(PP.Catalog, "TOOLS", ("tool.py",))
+    monkeypatch.setattr(PP.Catalog, "TOOLS", (("tool.py", ()),))
     monkeypatch.setattr(PP, "PARTS", (PP.Catalog(),))
 
     def pack(words, stage):
@@ -93,6 +94,18 @@ def test_the_catalog_is_written_for_the_pack_or_given_to_it(tmp_path, monkeypatc
         pack([], tmp_path / "other")
     assert pack(["catalog=%s" % (tmp_path / "stage" / "catalog")], tmp_path / "third") == {
         "mojolearn/catalog/shards/fft.jsonl": b"{}"}
+
+
+def test_the_archive_s_catalog_is_the_wheel_s_with_every_language_s_views(tmp_path, monkeypatch):
+    tool = tmp_path / "views.py"
+    tool.write_text("import pathlib, sys\nassert len(sys.argv) == 3\nout = pathlib.Path(sys.argv[2])\n"
+                    "(out / 'languages/go').mkdir(parents=True)\n"
+                    "(out / 'languages/go/index.tsv').write_text((out / 'index.tsv').read_text())\n")
+    monkeypatch.setattr(PP, "ROOT", tmp_path)
+    monkeypatch.setattr(PP.Catalog, "VIEWS", "views.py")
+    held = {"mojolearn/catalog/index.tsv": b"i", "mojolearn/catalog/languages/python/index.tsv": b"p"}
+    assert PP.native_files(held) == dict(held, **{"mojolearn/catalog/languages/go/index.tsv": b"i"})
+    assert PP.native_files({}) == {}  # (a vendor's wheel has none, and nothing is run for it)
 
 
 class Notes:

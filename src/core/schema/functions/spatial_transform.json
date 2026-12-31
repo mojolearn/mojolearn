@@ -181,8 +181,8 @@
       "params": [{"name": "return_indices", "type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer which of left and of right were taken, of those given."}, "device"],
       "outputs": [
         {"name": "quat", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The reduced rotations."},
-        {"name": "left_best", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "shape": "[...]", "doc": "The number of the left rotation taken, with return_indices and left."},
-        {"name": "right_best", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "shape": "[...]", "doc": "The number of the right one."}
+        {"name": "left_best", "kind": "data", "positions": true, "entry": true, "entry_omits": true, "dtype": "I64", "shape": "[...]", "doc": "The number of the left rotation taken, with return_indices and left."},
+        {"name": "right_best", "kind": "data", "positions": true, "entry": true, "entry_omits": true, "dtype": "I64", "shape": "[...]", "doc": "The number of the right one."}
       ]
     },
     {

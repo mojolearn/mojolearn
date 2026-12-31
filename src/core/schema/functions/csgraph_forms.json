@@ -13,10 +13,10 @@
     "arrays": {
       "csgraph": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a sparse matrix (its stored entries are the edges)."},
       "dense": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 0}, "doc": "The N x N graph, dense."},
-      "table": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r,c]", "pack": {"address": 1}, "device_read": ["I32"], "dtype_pack": {"int": 12}, "doc": "The predecessors, N x N, a row a source: the node before each node on its path, negative for none."}
+      "table": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "positions": true, "positions_none": true, "shape": "[r,c]", "pack": {"address": 1}, "device_read": ["I32"], "dtype_pack": {"int": 12}, "doc": "The predecessors, N x N, a row a source: the node before each node on its path, negative for none."}
     },
     "params": {
-      "i_start": {"type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse.csgraph: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node to start from."},
+      "i_start": {"type": "number", "required": true, "default": null, "positions": true, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse.csgraph: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node to start from."},
       "directed": {"type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Follow csgraph[i, j] from i to j only; False: either way, with the smaller weight."},
       "null_value": {"type": "number", "default": 0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.sparse.csgraph: null_value must be a number, got {repr}", "TypeError: mojolearn.sparse.csgraph: null_value must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The number that stands for no edge, compared exactly (SciPy also takes numbers within 1e-8 or so of it). A NaN sets nan_null and an infinite one infinity_null."},
       "nan_null": {"type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A NaN is no edge."},
@@ -45,7 +45,7 @@
       "signature": ["csgraph", "predecessors", "directed", "*", "device"],
       "entry": {"operation": 36}, "fixed": [{"int": 11, "value": 1}],
       "dims": {"n": {"int": 1}, "m": {"int": 2}, "r": {"int": 10}},
-      "arrays": ["csgraph", {"name": "predecessors", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r]", "pack": {"address": 1}, "doc": "The node before each node, (N,); negative for none."}],
+      "arrays": ["csgraph", {"name": "predecessors", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "positions": true, "positions_none": true, "shape": "[r]", "pack": {"address": 1}, "doc": "The node before each node, (N,); negative for none."}],
       "params": ["directed", "device"],
       "outputs": [{"name": "cstree", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[n,n]", "doc": "The tree, N x N (CSR)."}]
     },
@@ -104,7 +104,7 @@
       "signature": ["graph", "perm_type", "*", "device"],
       "entry": {"operation": 43}, "arrays": [{"like": "csgraph", "name": "graph", "doc": "The biadjacency matrix, any shape: a nonzero entry of a dense one, or a stored entry of a sparse one (a stored 0 included), joins its row and column."}],
       "params": [{"name": "perm_type", "type": "enum", "default": "row", "pack": {"int": 4}, "spellings": {"row": 0, "column": 1}, "enum_text": "ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}", "kind_texts": ["ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}", "ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}", "ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}", "", "ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}"], "stage": "construct", "value": "str", "doc": "'row': one entry a column; 'column': one entry a row."}, "device"],
-      "outputs": [{"name": "perm", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The partner of each column (or row), -1 for none."}]
+      "outputs": [{"name": "perm", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The partner of each column (or row), -1 for none."}]
     },
     {
       "name": "structural_rank",
@@ -121,12 +121,12 @@
       "params": [
         {"like": "i_start", "name": "source", "doc": "The first node."},
         {"like": "i_start", "name": "sink", "pack": {"int": 5}, "doc": "The last node."},
-        {"like": "i_start", "name": "K", "pack": {"int": 6}, "doc": "How many paths, at least 1."},
+        {"name": "K", "type": "number", "required": true, "default": null, "pack": {"int": 6}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse.csgraph: K must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "How many paths, at least 1."},
         "directed",
         {"name": "return_predecessors", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the predecessors."},
         {"name": "unweighted", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Count edges instead of adding weights."},
         "device"],
-      "outputs": [{"name": "dist_array", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The lengths of the paths."}, {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node, a row a path."}]
+      "outputs": [{"name": "dist_array", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The lengths of the paths."}, {"name": "predecessors", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node, a row a path."}]
     }
   ]
 }

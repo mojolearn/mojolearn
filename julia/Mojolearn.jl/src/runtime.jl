@@ -288,6 +288,7 @@ const _fp_estimator_get_params_read = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_core_last_error_result = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
 const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_notice_details = Ref{Ptr{Cvoid}}(C_NULL)
 # THE KEY SEGMENTS, decoded by the core for every adapter (`_key`)
 const _fp_result_key = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
@@ -352,6 +353,7 @@ const _ENTRIES = (
     :mojolearn_estimator_get_params_read => _fp_estimator_get_params_read,
     :mojolearn_core_last_error_result => _fp_core_last_error_result,
     :mojolearn_result_notice => _fp_result_notice,
+    :mojolearn_notice_details => _fp_notice_details,
     :mojolearn_result_key => _fp_result_key,
     :mojolearn_verify_run => _fp_verify_run,
     :mojolearn_verify_coverage => _fp_verify_coverage,
@@ -3098,11 +3100,32 @@ function _warn_refused(@nospecialize(m::Estimator))
     return nothing
 end
 
-# The warnings read (text, category word), raised as Julia warnings after the core calls (outside every lock).
+"""
+    Mojolearn.notice_details(text; operation = "")
+
+What a warning is, for a program: a `Dict` with the fields a refusal has, `"error"` the core's stable identifier
+(`"NOT_CONVERGED"` for a fit that stopped before it converged, `""` for a warning about none of the identifiers' conditions),
+`"operation"`, `"argument"`, `"reason"`, `"supported"` and `"see"`. `text` is the warning's words (a log record's message),
+`operation` what was called (`"Lasso"`), empty to read it from the words. A warning's record carries its identifier as `code`.
+"""
+function notice_details(text::AbstractString; operation::AbstractString = "")
+    words, called = String(text), String(operation)
+    r = Ref{Int64}(0)
+    GC.@preserve called _check("notice_details", ccall(_fp_notice_details[], Int64, (Cstring, Ptr{UInt8}, Ptr{Int64}), words,
+                                                      isempty(called) ? Ptr{UInt8}(C_NULL) : pointer(called), r))
+    try
+        return Dict{String,String}(String(k) => String(x) for (k, x) in pairs(_result_tree(_result_read(r[]))))
+    finally
+        ccall(_fp_result_free[], Int64, (Int64,), r[])
+    end
+end
+
+# The warnings read (text, category word), raised as Julia warnings after the core calls (outside every lock), each record with
+# its category and what it is (`code`).
 function _emit_notices(found::Vector{Tuple{String,Int64}})
     for (text, cat) in found
         category = 1 <= cat <= length(_NOTICE_CATEGORIES) ? _NOTICE_CATEGORIES[cat] : :Warning
-        @warn text category = category
+        @warn text category = category code = notice_details(text)["error"]
     end
     return nothing
 end

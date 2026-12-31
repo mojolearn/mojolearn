@@ -34,7 +34,8 @@ if not report["valid"]:
 | `host_crossings` | the operations that read values back or run on the CPU: `node`, `op`, `kind`, `why` |
 | `fusion` | for each optimization pass, the operations it would rewrite and when it is on |
 | `guarantees` | `identical`: whether the answer has the same bits on every device; `broken_by`: what prevents it |
-| `unverified` | the operations that no verify test covers |
+| `unverified` | the operations that no verify test covers, or `unknown` where the package's catalog is not there |
+| `peak_memory` | `unknown`: only a run says it |
 | `unknown` | what only a run can decide: `check`, `node`, `op`, `why` |
 
 A gradient's `status` is `yes`; `no`, a backward is refused; `zero`, the operation passes nothing back; `unused`, no output

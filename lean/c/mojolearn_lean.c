@@ -137,9 +137,14 @@ static lean_external_class *g_est_class = NULL;
 
 /* this thread's adapter refusal text (an entry formats it, then turns it into an IO error) */
 static __thread char t_err[ML_ERR_CAP];
+/* what this file's own last refusal is (an identifier of core/error_identifiers.mojo: the memory, the library, or the argument it was
+ * given), its words in t_err;
+ * NULL while the thread's last refusal is the core's (ml_core_text). Read by ml_lean_last_refusal */
+static __thread const char *t_own = NULL;
 
 static const char *ml_fail(const char *fmt, ...) {
     va_list ap;
+    t_own = strstr(fmt, "out of memory") != NULL ? "OUT_OF_MEMORY" : "INVALID_ARGUMENT";  /* (of this file's words, no value's) */
     size_t n = strlen(ML_ADAPTER);
     memcpy(t_err, ML_ADAPTER, n);
     va_start(ap, fmt);
@@ -159,6 +164,7 @@ static lean_obj_res ml_io_error_text(const char *text) {
  * overlapping source and destination, undefined behaviour that glibc answers with an empty text: the Lean runner's
  * "refused with got: (empty)" lines of 2026-12-11). */
 static const char *ml_core_text(const char *what, int64_t rc) {
+    t_own = NULL;
     int64_t len = ml_core_last_error(NULL, 0);
     if (len <= 0) {
         snprintf(t_err, sizeof t_err, "mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
@@ -489,7 +495,10 @@ static const char *ml_load(void) {
 #define ML_ENSURE()                                  \
     do {                                             \
         const char *ml_why_ = ml_load();             \
-        if (ml_why_ != NULL) return ml_io_error_text(ml_why_); \
+        if (ml_why_ != NULL) {                       \
+            t_own = "LIBRARY_NOT_FOUND";             \
+            return ml_io_error_text(ml_why_);        \
+        }                                            \
     } while (0)
 
 /* ---- lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): A DLPACK TENSOR'S OWNER
@@ -2426,7 +2435,7 @@ static int64_t *ml_result_ints(int64_t result, const char *name, int64_t *n) {
     if (w == NULL || rc != 0) {
         free(w);
         if (rc != 0) (void)ml_core_text("mojolearn_result_get", rc);
-        else snprintf(t_err, sizeof t_err, "out of memory");
+        else (void)ml_fail("out of memory");
         return NULL;
     }
     return w;
@@ -2461,7 +2470,7 @@ static int ml_nest_open(ml_nest *t, int64_t result, int nested) {
     if (buf == NULL || rc != 0) {
         free(buf);
         if (rc != 0) (void)ml_core_text("mojolearn_result_get", rc);
-        else snprintf(t_err, sizeof t_err, "out of memory");
+        else (void)ml_fail("out of memory");
         return (ml_nest_close(t), -1);
     }
     /* the paths: NUL-ended values (the root "" an empty one) */
@@ -3883,14 +3892,40 @@ LEAN_EXPORT lean_obj_res ml_lean_closed_words(b_lean_obj_arg cls, lean_obj_arg w
 
 /* What the calling thread's last refusal is, as the core answers it (mojolearn_core_last_error_result), read by the one
  * nested reader: `kind`, `message`, `text`, the refusal's named values, and `error`, `operation`, `argument`, `reason`,
- * `supported`, `see`; none when the thread holds no refusal. */
+ * `supported`, `see`; none when the thread holds no refusal. A refusal of this file's own (t_own) has the same fields, the
+ * ones it cannot say "". */
 LEAN_EXPORT lean_obj_res ml_lean_last_refusal(lean_obj_arg world) {
     (void)world;
+    if (t_own != NULL) {
+        const char *reason = strncmp(t_err, ML_ADAPTER, strlen(ML_ADAPTER)) == 0 ? t_err + strlen(ML_ADAPTER) : t_err;
+        const char *said[][2] = {{"kind", "Error"}, {"message", t_err}, {"text", t_err}, {"error", t_own}, {"operation", ""},
+                                 {"argument", ""}, {"reason", reason}, {"supported", ""}, {"see", ""}};
+        lean_object *fields = ml_empty_array();
+        for (size_t k = 0; k < sizeof said / sizeof said[0]; k++) {  /* small-loop(the fields) */
+            fields = lean_array_push(fields, ml_pair(lean_mk_string(said[k][0]), ml_v_obj(V_TEXT, lean_mk_string(said[k][1]))));
+        }
+        return lean_io_result_mk_ok(ml_v_obj(V_FIELDS, fields));
+    }
     ML_ENSURE();
     int64_t result = 0;
     int64_t rc = ml_core_last_error_result(&result);
     if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_core_last_error_result", rc));
     if (result == 0) return lean_io_result_mk_ok(ml_v_none());
+    lean_object *v = ml_result_value(result, 0);
+    ml_result_release(result);
+    if (v == NULL) return ml_io_error_text(t_err);
+    return lean_io_result_mk_ok(v);
+}
+
+/* What a warning is, for a program (mojolearn_notice_details): `text` its words, `operation` what was called, "" to read it from
+ * them; the six fields a refusal has, `error` to `see`. */
+LEAN_EXPORT lean_obj_res ml_lean_notice_details(b_lean_obj_arg text, b_lean_obj_arg operation, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    int64_t result = 0;
+    const char *called = lean_string_cstr(operation);
+    int64_t rc = ml_notice_details(lean_string_cstr(text), called[0] != '\0' ? called : NULL, &result);
+    if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_notice_details", rc));
     lean_object *v = ml_result_value(result, 0);
     ml_result_release(result);
     if (v == NULL) return ml_io_error_text(t_err);

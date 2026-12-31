@@ -1068,6 +1068,23 @@ def build_closure(root, parsed, known):
     return seen
 
 
+#: the switch that cuts the shared core files into topics (audit w1185a): it writes fields into core structs, and the split
+#: forms that read them are in the tree before it is run
+SWITCH = 'tools/ops/abi_split_apply.py'
+SWITCH_FIELDS = (('MemberSchemaRecord', 'door'),)
+
+
+def switch_members(root):
+    """Those of SWITCH_FIELDS the switch still declares, as "Struct.field". A file no build compiles may read one before the
+    switch is run; a file some build compiles may not. Empty without the tool."""
+    try:
+        with open(os.path.join(root, SWITCH), encoding='utf-8') as fh:
+            text = fh.read()
+    except OSError:
+        return set()
+    return {'%s.%s' % (struct, field) for struct, field in SWITCH_FIELDS if '"    var %s: ' % field in text}
+
+
 def list_files(root, only):
     if only:
         return sorted(only)
@@ -1153,11 +1170,17 @@ def main(argv=None):
     tot = dict(uses=0, shadow=0, calls_checked=0, star_off=0, attr_checked=0, member_checked=0)
     b_files = 0
     b_total = 0
+    waits = switch_members(root)
+    switched = 0
     for path, out, st in results:
         for k in tot:
             tot[k] += st.get(k, 0)
         for ln, kind, name, det in sorted(out):
             if kind not in a.kinds:
+                continue
+            # (det: `struct S (its file) has no member m`)
+            if kind == 'f' and path not in closure and '%s.%s' % (det.split(' ')[1], det.split(' ')[-1]) in waits:
+                switched += 1
                 continue
             line = '%s:%d: %s %s %s%s' % (shown(path), ln, kind, name, det,
                                           '' if path in closure or kind == 'b' else ' [no build compiles this file]')
@@ -1176,6 +1199,9 @@ def main(argv=None):
                   len(files), counts.get('a', 0), counts.get('c', 0), counts.get('d', 0), counts.get('e', 0),
                   counts.get('f', 0), new, b_total, b_files, tot['calls_checked'], tot['member_checked'])
     print(summary)
+    if switched:
+        print('switch: %d uses, in files no build compiles, of a field that %s declares when it is run (%s)' % (
+            switched, SWITCH, ', '.join(sorted(waits))))
     if a.stats:
         print('stats: uses %d, uses of a module name shadowed by a block-local of the same name %d, uses skipped '
               'by an unreadable * import %d, module-alias attributes checked %d' %

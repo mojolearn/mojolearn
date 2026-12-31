@@ -554,6 +554,26 @@ classdef Model < handle
             v = mojolearn.internal.mojolearn_mex('version');
         end
 
+        function s = error_details()
+            % What the last refusal of the core is, for a program: a struct with error, the stable identifier
+            % ('INVALID_ARGUMENT', 'NOT_FITTED', ...), operation, argument, reason, supported and see, '' where it states
+            % none; [] when nothing was refused. In MATLAB a caught error has them too (err.Code, err.Fields); GNU Octave
+            % reads them here, in the catch, before another call.
+            mojolearn.Model.ready();
+            s = mojolearn.internal.mojolearn_mex('details');
+        end
+
+        function s = notice_details(text, operation)
+            % What a warning is, for a program: the same struct for a warning's words, as lastwarn gives them (error is
+            % 'NOT_CONVERGED' for a fit that stopped early, '' for a warning about none of the identifiers' conditions).
+            % operation (optional) is what was called ('Lasso').
+            if nargin < 2
+                operation = '';
+            end
+            mojolearn.Model.ready();
+            s = mojolearn.internal.mojolearn_mex('details', text, operation);
+        end
+
         function [names, values] = verify_fields(coverage, flags, lane)
             % ABI 12 (lane CORE-VERIFY): THE CORE VERIFY's RESULT as two cell rows (field names, field values):
             % mojolearn_verify_run over lane `lane` (the generated verify.m's: the manifest's verify_all, or what

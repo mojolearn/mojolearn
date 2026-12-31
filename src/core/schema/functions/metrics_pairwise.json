@@ -107,7 +107,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "argmin", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Y[argmin[i], :] is the row in Y closest to X[i, :] (int64)."}
+        {"name": "argmin", "kind": "data", "positions": true, "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Y[argmin[i], :] is the row in Y closest to X[i, :] (int64)."}
       ],
       "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 2, "text": "ValueError: The 'axis' parameter of pairwise_distances_argmin must be an int among {0, 1}. Got 2 instead."}}
     },
@@ -137,7 +137,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "argmin", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Y[argmin[i], :] is the row in Y closest to X[i, :] (int64)."},
+        {"name": "argmin", "kind": "data", "positions": true, "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Y[argmin[i], :] is the row in Y closest to X[i, :] (int64)."},
         {"name": "distances", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The distance between X[i, :] and Y[argmin[i], :], float32."}
       ],
       "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "precomputed", "text": "ValueError: The 'metric' parameter of pairwise_distances_argmin_min must be a str among {'braycurtis', 'canberra', 'chebyshev', 'cityblock', 'correlation', 'cosine', 'dice', 'euclidean', 'hamming', 'haversine', 'jaccard', 'l1', 'l2', 'mahalanobis', 'manhattan', 'matching', 'minkowski', 'nan_euclidean', 'rogerstanimoto', 'russellrao', 'seuclidean', 'sokalsneath', 'sqeuclidean', 'yule'}. Got 'precomputed' instead."}}

@@ -25,6 +25,15 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 
 #: the core's "no position" word, the same in every language and base (module note)
 comptime INDEX_NONE = -1
+#: "no node" of the graph functions' predecessors, SciPy's word (scipy.sparse.csgraph): kept in every base as INDEX_NONE is, where
+#: they are answered and where reconstruct_path and construct_dist_matrix are given them back
+comptime INDEX_NONE_NODE = -9999
+
+
+@always_inline
+def index_base_none(v: Int64) -> Bool:
+    """Whether `v` is a word for no position (INDEX_NONE, INDEX_NONE_NODE)."""
+    return v == Int64(INDEX_NONE) or v == Int64(INDEX_NONE_NODE)
 
 
 @always_inline
@@ -66,7 +75,7 @@ def index_base_add(dst: Int, count: Int, dtype: Int, base: Int):
 @always_inline
 def index_base_given_ok(v: Int64, base: Int, none_kept: Bool) -> Bool:
     """Whether `v`, a position a caller of index base `base` GAVE, names a position of the core's: `v >= base`, or the
-    none word -1 where the value takes one (`none_kept`: a param whose None is -1, id_col's). The exact inverse of
+    none word where the value takes one (`none_kept`: a param whose None is -1, id_col's). The exact inverse of
     `index_base_position`: a 1-based caller's 0 or negative has no position (R's negative positions drop, Python's
     count from the end), so it is refused in words, never turned into -1 ("none") or the last row. Base 0 accepts
     every value (Python's negative positions are the reader's to read). The one rule of every given position: capi
@@ -74,7 +83,7 @@ def index_base_given_ok(v: Int64, base: Int, none_kept: Bool) -> Bool:
     (ColumnTransformer's columns)."""
     if base == 0:
         return True
-    return v >= Int64(base) or (none_kept and v == Int64(INDEX_NONE))
+    return v >= Int64(base) or (none_kept and index_base_none(v))
 
 
 def index_base_take(src: Int, dst: Int, count: Int, dtype: Int, base: Int, none_kept: Bool) -> Int:
@@ -106,7 +115,7 @@ def index_base_take(src: Int, dst: Int, count: Int, dtype: Int, base: Int, none_
                 var v = s.unsafe_load(k)
                 if bad < 0 and not index_base_given_ok(v, base, none_kept):
                     bad = k
-                d.unsafe_store(k, v if v == Int64(INDEX_NONE) else v - Int64(base))
+                d.unsafe_store(k, v if index_base_none(v) else v - Int64(base))
         else:
             var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)
             var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
@@ -114,7 +123,7 @@ def index_base_take(src: Int, dst: Int, count: Int, dtype: Int, base: Int, none_
                 var v = s.unsafe_load(k)
                 if bad < 0 and not index_base_given_ok(Int64(v), base, none_kept):
                     bad = k
-                d.unsafe_store(k, v if v == Int32(INDEX_NONE) else v - Int32(base))
+                d.unsafe_store(k, v if index_base_none(Int64(v)) else v - Int32(base))
         if bad >= 0:
             first_ptr.unsafe_store(t, bad)
 

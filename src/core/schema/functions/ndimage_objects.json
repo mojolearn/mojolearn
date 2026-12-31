@@ -44,7 +44,7 @@
         {"name": "ignore_value", "type": "number", "default": null, "none": 0, "none_flag_word": 58, "pack": {"int": 57}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", ""], "stage": "fit_x", "value": "int|None", "doc": "A value to leave out."},
         "device"
       ],
-      "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A mapping from each value to a tuple of one int64 array for each axis: the positions that hold it, in the array's order."}],
+      "outputs": [{"name": "indices", "kind": "data", "positions": true, "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A mapping from each value to a tuple of one int64 array for each axis: the positions that hold it, in the array's order."}],
       "conformance": {"refusal": {"param": "ignore_value", "kind": "float", "value": 1.5, "text": "TypeError: 'float' object cannot be interpreted as an integer"}}
     },
     {

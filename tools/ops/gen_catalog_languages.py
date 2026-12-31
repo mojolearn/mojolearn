@@ -197,6 +197,17 @@ def read_index(root):
     return [(r[0], r[2]) for r in rows]
 
 
+def same_build(root, manifest):
+    """Refuses a catalog in `root` that is of another version or schema than this checkout's `manifest` (a wheel's, unpacked beside
+    another commit): its views would name calls it has not."""
+    path = root / "installed.json"
+    says = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    apart = ["%s %s, not %s" % (k, says[k], manifest[k]) for k in ("package_version", "schema_hash")
+             if k in says and says[k] != manifest[k]]
+    if apart:
+        raise CatalogError("the catalog in %s is of another build than this checkout: %s" % (root, "; ".join(apart)))
+
+
 def view_files(made, index, version, languages=LANGUAGES):
     """({file: bytes} of languages/, [what is worth saying], {a language: its lines' average bytes}). A view of a path the index
     does not have (a name kept out of the public docs) is not written."""
@@ -564,6 +575,8 @@ def main(argv=None):
     try:
         index = None if paged else read_index(root)
         manifest = read_manifest()
+        if not paged:
+            same_build(root, manifest)
         made = language_views(manifest, languages)
         if paged:
             files, held = page_files(made, gen_import_formats.excluded_names(REPO)), pages_on_disk(root)

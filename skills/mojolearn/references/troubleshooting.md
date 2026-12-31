@@ -30,4 +30,5 @@ them; the command line prints them with `--json`. Decide by `error`. Run what `s
 - **The answer came from the CPU on a machine with a GPU.** `mojolearn env` says which library is loaded.
   `MOJOLEARN_LIB_NAME` names another.
 - **`describe` and the library disagree.** `mojolearn installed` shows `catalog_matches_library` false: reinstall the package.
-- **Warnings are not errors, and are not noise.** A fit that stopped at its iteration limit says so in a warning. Report it.
+- **Warnings are not errors, and are not noise.** A fit that stopped at its iteration limit says so in a warning,
+  whose identifier is `NOT_CONVERGED` (`w.code` in Python, `w.details` the fields). Report it.

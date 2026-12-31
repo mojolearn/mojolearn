@@ -245,7 +245,11 @@ static void ml_throw(const char *id, const char *text) {
     mexErrMsgIdAndTxt(id, "%s", text);
 }
 
-/* This gateway's own refusal (an argument MATLAB gave in a form no core call takes). */
+static mxArray *ml_call_matlab(mxArray *in[], int nin, const char *name);  /* below */
+
+/* This gateway's own refusal (an argument MATLAB gave in a form no core call takes; memory): a mojolearn.Error whose Code says
+ * which (an identifier of core/error_identifiers.mojo, told by this file's own words, never by a value's), as a refusal of the
+ * core has; under Octave, which has no such class, the message and the identifier alone. */
 static void ml_fail(const char *fmt, ...) {
     char text[1024];
     va_list ap;
@@ -253,13 +257,20 @@ static void ml_fail(const char *fmt, ...) {
     vsnprintf(text, sizeof text, fmt, ap);
     va_end(ap);
     ml_release_held();
+#ifndef ML_OCTAVE
+    static const char *f[] = {"error"};
+    mxArray *fields = mxCreateStructMatrix(1, 1, 1, f);
+    mxSetField(fields, 0, "error", mxCreateString(strstr(fmt, "out of memory") != NULL ? "OUT_OF_MEMORY" : "INVALID_ARGUMENT"));
+    mxArray *in[3] = {mxCreateString("mojolearn:adapter"), ml_str(text, strlen(text)), fields};
+    mxArray *e = ml_call_matlab(in, 3, "mojolearn.Error");
+    if (e != NULL) mexCallMATLAB(0, NULL, 1, &e, "throw");  /* (leaves the MEX with that error) */
+#endif
     ml_throw("mojolearn:adapter", text);
 }
 
 /* (lane behind-c-b, B8: `ml_error_id`, the class word parsed off the refusal text into "mojolearn:<word>", deleted: the
  * core answers it, the refusal RESULT's "kind" field, mojolearn_core_last_error_result) */
 
-static mxArray *ml_call_matlab(mxArray *in[], int nin, const char *name);  /* below */
 static void ml_result_notices(int64_t result, mxArray **texts, mxArray **cats);  /* below */
 
 /* A field name MATLAB takes (a letter, then letters, digits or '_'; at most 63) */
@@ -5063,6 +5074,30 @@ static void cmd_function_call(ML_ARGS) {
     }
 }
 
+/* 'details' -> what the last refusal of the core on this thread is, a struct of its named values (`error`, the stable identifier,
+ * `operation`, `argument`, `reason`, `supported`, `see`), [] for none: how Octave, whose errors carry no struct, reads it;
+ * 'details', text, operation -> the same six of a warning's words ('' reads the operation from them). */
+static void cmd_details(ML_ARGS) {
+    (void)nlhs;
+    ml_load();
+    int64_t result = 0;
+    if (nrhs >= 3) {
+        const char *text = ml_text(prhs[1], "text"), *operation = ml_text(prhs[2], "operation");
+        ML_CHECK("notice_details", ml_notice_details(text, operation[0] != '\0' ? operation : NULL, &result));
+    } else {
+        ML_CHECK("core_last_error_result", ml_core_last_error_result(&result));
+    }
+    mxArray *found = NULL;
+    if (result != 0) {
+        g_held_result = result;  /* (freed by the next command when an allocation below leaves the MEX) */
+        ml_rread rr;
+        ml_rread_of(result, &rr);
+        found = ml_refusal_struct(&rr);
+        ml_result_release(result);
+    }
+    plhs[0] = found != NULL ? found : mxCreateDoubleMatrix(0, 0, mxREAL);
+}
+
 /* 'version' -> the package version the library was generated with. */
 static void cmd_version(ML_ARGS) {
     (void)nlhs; (void)nrhs; (void)prhs;
@@ -5199,7 +5234,7 @@ static const ml_entry ml_commands[] = {
      * call_rich's 7th (the held arrays), function_call's 5th (the formed RESULT); the table said 6 / 6 / 4, so
      * mexFunction refused the call Model.m makes with that many outputs) */
     {"call_named", cmd_call_named, 7}, {"call_rich", cmd_call_rich, 7}, {"notices", cmd_notices, 2},
-    {"refused_notices", cmd_refused_notices, 2},
+    {"refused_notices", cmd_refused_notices, 2}, {"details", cmd_details, 1},
     {"attribute", cmd_attribute, 1},
     {"set_attribute", cmd_set_attribute, 0},
     {"class", cmd_class, 1}, {"clone", cmd_clone, 2},

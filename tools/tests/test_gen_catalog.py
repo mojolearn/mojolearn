@@ -316,8 +316,8 @@ def test_the_verify_tests_small_catalogs_are_in_the_generators_form(test):
 
 def test_a_catalog_past_its_budget_is_not_written(tree, tmp_path_factory, monkeypatch, capsys):
     out, source = tmp_path_factory.mktemp("catalog") / "new", C.Source
-    monkeypatch.setattr(C, "Source", lambda commit=None: source(tree, Rules, commit))
     files, _ = made(tree)
+    monkeypatch.setattr(C, "Source", lambda commit=None: source(tree, Rules, commit))
     assert C.over_budget(files) == [] and 0 < C.packed_size(files) < sum(map(len, files.values())) + 11 * len(files)
     monkeypatch.setattr(C, "INDEX_BUDGET", len(files["index.tsv"]) - 1)
     assert C.main(["--out", str(out)]) == 1 and not out.exists()

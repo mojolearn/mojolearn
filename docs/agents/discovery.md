@@ -49,8 +49,18 @@ The answer is one JSON object:
 | `example`, `recipes` | programs that use it |
 | `verify` | the tests that cover it and the command that runs them |
 
-With `--language` it has `language` and `view` too: the import, how the object is made, the calls with their types, how
-errors come back and who frees what in that language.
+With `--language` it has three members more:
+
+| Member | Content |
+|---|---|
+| `language` | the language asked for |
+| `view` | the operation there: the import, how the object is made, the calls with their types, `renamed` parameters, `limitations` |
+| `conventions` | what holds for every operation there: arrays, optional parameters, answers, errors, and who frees what |
+
+Where the language does not offer the operation, `view` is null and `note` says why.
+
+`catalog.describe` and `catalog.example` called without `language` answer for the language that calls them. The command answers
+for none unless you name one.
 
 A path that names no operation is refused with the nearest names.
 
@@ -61,4 +71,6 @@ mojolearn example learn_heat_diffusivity
 mojolearn example "option greeks" --language python
 ```
 
-Recipes are complete programs that make their own data, run in seconds and assert their result.
+Recipes are complete programs that make their own data, run in seconds and assert their result. An operation's path answers a
+short program of its calls. Where there is no program in the language asked for, the one there is comes after a first line that
+says so.

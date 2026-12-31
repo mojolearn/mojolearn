@@ -14,7 +14,7 @@ THE REQUEST (optimize/search_request.mojo): each function states its words."""
 from std.math import ceildiv
 from checks.numerics import _nd_add, _nd_inf, _nd_mul, _nd_nan, _nd_sub
 from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_marks, lent_words  # lane w922
-from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_lent, f5_mint, f5_singles, f5_text_field
+from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_ints, f5_lent, f5_mint, f5_singles, f5_text_field
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -571,11 +571,11 @@ def _matches(call: SearchCall, k: Int, n: Int, name: String, many: String, mut l
         raise Error("ValueError: `" + name + "` must have two columns")
     if len(shape) > 2:
         raise Error("ValueError: `" + name + "` must have exactly two dimensions")
-    var src = call.array(k)
+    var src = f5_ints(call.a[unsafe_offset=k])  # (int64, the schema's cast)
     var seen = List[Bool](length=2 * n, fill=False)
     for r in range(rows):  # admission: the pairs
         for side in range(2):  # small-loop(the two nodes)
-            var v = Int(src[2 * r + side])
+            var v = Int(src[unsafe_offset=2 * r + side])
             if v < 0:
                 raise Error("ValueError: `" + name + "` must contain only positive indices")
             if v >= n:

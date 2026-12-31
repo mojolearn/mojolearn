@@ -227,6 +227,11 @@ def test_index_base_take_given_positions() raises:
     require(index_base_take(Int(p32.unsafe_ptr()), Int(q32.unsafe_ptr()), 4, MEMBER_I32, 1, True) == -1,
             "int32 positions at base 1 refused")
     require(q32[0] == 2 and q32[1] == 0 and q32[2] == 1 and q32[3] == -1, "int32 given at base 1")
+    # (the graph functions' "no node", -9999, is kept as -1 is)
+    var walk: List[Int32] = [-9999, 1, 2]
+    require(index_base_take(Int(walk.unsafe_ptr()), Int(walk.unsafe_ptr()), 3, MEMBER_I32, 1, True) == -1,
+            "a predecessor of none refused")
+    require(walk[0] == -9999 and walk[1] == 0 and walk[2] == 1, "predecessors given at base 1")
     # refusals: the place of the first element with no position in base 1 (hand-derived: [2, 0, 5] -> place 1;
     # [2, 3, -1] without a none word -> place 2; [-4] -> place 0)
     var zero: List[Int64] = [2, 0, 5]

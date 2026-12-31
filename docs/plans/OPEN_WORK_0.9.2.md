@@ -2410,12 +2410,12 @@ Rules of the design (each lane's brief carries them):
 
 | Item | What | Lane | State |
 |---|---|---|---|
-| A, B | Catalog data + facets (generator); installed version, schema hash, counts; a development build's version string says so | w1210 | started Dec 31 |
-| A, B | Core unit `catalog`: `catalog.search`, `catalog.describe`, `catalog.installed`, `catalog.example`; command line `mojolearn search / describe / example / installed` (`--json`, filters) | w1211 | started Dec 31 |
-| C | Stable error identifiers beside the human text (invalid argument, unsupported operation, no device form, no gradient, not converged, out of memory, no verification evidence), with the fields an agent needs | w1212 | started Dec 31 |
-| D | `Program.validate(device=, mode=, training=)`: valid or not, gradients asked that have no rule, operations that cross to the host, eligible fusions, guarantees, unverified parts; peak memory when the step record lands | w1213 | started Dec 31 |
-| - | Python type stubs (`.pyi`, `py.typed`) from the adapter generator | w1214 | started Dec 31 |
-| E, F | Executable recipes (50 to 100, each small, run by the CPU round, found by `mojolearn example`); the agent skill (`skills/mojolearn/SKILL.md` + references); `llms.txt`; agent documentation in Markdown | w1215 | started Dec 31 |
+| A, B | Catalog data + facets (generator); installed version, schema hash, counts; a development build's version string says so | w1210 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| A, B | Core unit `catalog`: `catalog.search`, `catalog.describe`, `catalog.installed`, `catalog.example`; command line `mojolearn search / describe / example / installed` (`--json`, filters) | w1211 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| C | Stable error identifiers beside the human text (invalid argument, unsupported operation, no device form, no gradient, not converged, out of memory, no verification evidence), with the fields an agent needs | w1212 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| D | `Program.validate(device=, mode=, training=)`: valid or not, gradients asked that have no rule, operations that cross to the host, eligible fusions, guarantees, unverified parts; peak memory when the step record lands | w1213 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| - | Python type stubs (`.pyi`, `py.typed`) from the adapter generator | w1214 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| E, F | Executable recipes (50 to 100, each small, run by the CPU round, found by `mojolearn example`); the agent skill (`skills/mojolearn/SKILL.md` + references); `llms.txt`; agent documentation in Markdown | w1215 | WRITTEN, audited and joined (w1222); not compiled, not run |
 
 Each lane is followed by its audit-and-fix lane. Recipes are written by lanes and RUN by the orchestrator on the
 CPU box; a recipe that has not run is not shipped.
@@ -2429,11 +2429,11 @@ it the discovery that exists.
 
 | Item | What | Lane | State |
 |---|---|---|---|
-| Shared + per-language description | Each catalog entry holds the shared facts once (semantics, defaults, shapes, differentiable arguments, devices, modes, composition, verification). Each language's RENDERER in the adapter generator writes that language's view (import, constructor and call spelling, native types, return and error conventions, ownership / lifetime, install command, limitations) as data: `catalog/languages/<language>/<domain>.jsonl` | w1217 | started Dec 31 |
-| `describe --language`, `example --language` | The catalog unit picks the language's view; no language knowledge in the core | w1211 | started Dec 31 |
-| One command line, native | `mojolearn` as a native executable over the C interface, shipped with every language's package, needing no Python; the Python `python -m mojolearn` prints the same lines | w1216 | started Dec 31 |
-| One skill, every language | `skills/mojolearn/SKILL.md` + references; `languages/<language>.md` GENERATED from the same views, so a new language gets its page | w1215 (hand pages), w1217 (generated pages) | started Dec 31 |
-| Portability, machine-queryable | Which transitions of a saved model, program and training checkpoint are supported (language to language, device to device, vendor to vendor, version to version), as catalog data and `catalog.portability`, so an agent knows before trying | w1217 (data), w1211 (function) | started Dec 31 |
+| Shared + per-language description | Each catalog entry holds the shared facts once (semantics, defaults, shapes, differentiable arguments, devices, modes, composition, verification). Each language's RENDERER in the adapter generator writes that language's view (import, constructor and call spelling, native types, return and error conventions, ownership / lifetime, install command, limitations) as data: `catalog/languages/<language>/<domain>.jsonl` | w1217 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| `describe --language`, `example --language` | The catalog unit picks the language's view; no language knowledge in the core | w1211 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| One command line, native | `mojolearn` as a native executable over the C interface, shipped with every language's package, needing no Python; the Python `python -m mojolearn` prints the same lines | w1216 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| One skill, every language | `skills/mojolearn/SKILL.md` + references; `languages/<language>.md` GENERATED from the same views, so a new language gets its page | w1215 (hand pages), w1217 (generated pages) | WRITTEN, audited and joined (w1222); not compiled, not run |
+| Portability, machine-queryable | Which transitions of a saved model, program and training checkpoint are supported (language to language, device to device, vendor to vendor, version to version), as catalog data and `catalog.portability`, so an agent knows before trying | w1217 (data), w1211 (function) | WRITTEN, audited and joined (w1222); not compiled, not run |
 | A new language is five things | A small native runtime; a language description; a syntax renderer; a package description; adapter tests. Everything else generated. Factor what the nine templates (2,200 to 5,100 lines each) repeat into `plan.py`'s common form, incrementally | after w1211, w1214 and w1217 leave `gen_adapters.py` and the templates (they own those files now); w1217 lists the duplication it meets | owed, starts when those three are merged |
 
 Independence kept (each lane's brief carries it): adding a language touches its runtime, renderer, package and

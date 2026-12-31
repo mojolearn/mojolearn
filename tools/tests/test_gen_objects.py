@@ -155,6 +155,51 @@ def test_the_schema_s_check_refuses(rows, want):
     assert any(want in p for p in problems), (want, problems)
 
 
+#: lane w1222: an object whose methods take an array of its constructor's, and one made with the same methods that has none
+#: (SciPy's LinearOperator(.., args=) and aslinearoperator(A))
+LENT = [
+    {"name": "Lent", "doc": "Numbers.", "signature": ["x", "args", "*", "device"], "fit": "lend", "keeps": ["c"],
+     "methods": [{"name": "__call__", "function": "applied", "signature": ["t"]}]},
+    {"name": "Bare", "doc": "Numbers alone.", "makes": "Lent", "signature": ["x", "*", "device"], "fit": "lend", "keeps": ["c"]},
+]
+
+
+def lent(optional):
+    """(the problems, the functions) of LENT, where `applied` can do without its array `args` or cannot"""
+    gen, functions = Gen(), [
+        function("lend", ["x", "args", "*", "device"], [array("x"), array("args", optional=True)],
+                 [value("device", "str|None")], [("c", "F64")]),
+        function("applied", ["c", "t", "args", "*", "device"], [array("c"), array("t"), array("args", optional=optional)],
+                 [value("device", "str|None")], [("y", "F64")])]
+    fn.attach_objects(gen, functions, "m", copy.deepcopy(LENT), "w")
+    for f in functions:
+        only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
+        f["signature"] = [{"name": n, "keyword_only": only[n], "array": n in arrays}
+                          for n in f["_schema_signature"] if n != "*"]
+    return gen.problems, functions
+
+
+def test_an_object_made_without_an_array_its_methods_can_do_without():
+    problems, functions = lent(True)
+    assert problems == []
+    held, bare = plan.objects(functions)
+    assert held["holds"] == ["args", "device"] and bare["holds"] == ["device"]
+    assert plan.object_may_lack([held, bare], held) == ["args"] and plan.object_may_lack([held], held) == []
+    # Python's methods read what is held by its name: the class says there is none
+    text = python_text(functions)
+    whole, made = text[text.index("class m_Lent("):].split("class m_Bare(", 1)
+    assert "\n    args = None\n" in whole and "\n    args = None\n" not in made and "args=self.args" in whole
+    # Lean's structure has the field with its default, which the other constructor leaves
+    text = lean_template.objects_text(functions, ["Functions.Part00"])
+    assert "  args : Option NDArray := Option.none\n" in text
+    assert "args :=" not in text[text.index("def Bare.new"):].split("\n\n", 1)[0]
+
+
+def test_an_object_made_without_an_array_a_method_needs_is_refused():
+    problems, _ = lent(False)
+    assert any("w object Bare: its methods need ['args'], which it does not hold" in p for p in problems), problems
+
+
 def test_an_object_that_is_not_called_and_stands_for_its_array():
     rows = changed(0, stands_for={"array": "c", "with": {"flag": True}})[:1]
     rows[0]["methods"] = [dict(rows[0]["methods"][0], name="value"), dict(rows[0]["methods"][1], operators=["__neg__"])]

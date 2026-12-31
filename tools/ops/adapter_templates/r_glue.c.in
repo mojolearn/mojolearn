@@ -1647,6 +1647,19 @@ SEXP ml_refused_notices(SEXP state) {
     return (mask & MOJOLEARN_CALL_NOTICES) != 0 ? ml_notices(state) : R_NilValue;
 }
 
+/* What a warning is, for a program (mojolearn_notice_details): the RESULT of the six fields a refusal has, or NULL when the
+ * core answers none (a warning is never made an error by the question). Once per warning raised (R/frames.R `.ml_warn`). */
+SEXP ml_notice_details(SEXP text) {
+    ml_check_library();
+    int64_t result = 0;
+    if (mojolearn_notice_details(ml_string(text, "text"), NULL, &result) != 0 || result == 0) return R_NilValue;
+    SEXP held = ml_result_hold(result);
+    SEXP out = PROTECT(ml_result_list(result, 0));
+    ml_result_release(held);
+    UNPROTECT(2);
+    return out;
+}
+
 /* ---- ABI 9: the functions (mojolearn_function_*; R/model.R `.ml_function_call`) -------------------------- */
 
 /* The id of the function at `path` (the R runtime keeps it: once per path per session). */

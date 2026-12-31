@@ -1023,7 +1023,8 @@ def param_plan(p):
         "doc": p.get("doc", ""),
         "value": p.get("value", ""),
         "required": bool(p.get("required")),
-        "has_default_number": "default_number" in p,
+        # (a plan of a plan is that plan: a word that is None states no number)
+        "has_default_number": p.get("default_number") is not None,
         "default_number": p.get("default_number"),
         "default": p.get("default"),
         "reading": p.get("reading"),
@@ -1060,6 +1061,13 @@ def param_plan(p):
         # array as INTEGERS (exact), never the float64 ARRAY (the core reads which it is)
         "bools_mask": bool(p.get("bools_mask")),
     })
+
+
+def own_language(p, language):
+    """THE DEFAULT THAT IS THE CALLER'S OWN LANGUAGE (the schema's "adapter_language" on a parameter: `language` of
+    catalog.describe and catalog.example): `language`, the asking template's name in the catalog, for a value with the mark, else
+    None. The core has no such default (it knows no language): the wrapper shows this one and, where the caller gives none, sends it."""
+    return language if p.get("adapter_language") else None
 
 
 def _over(raw, planned):
@@ -1728,6 +1736,20 @@ def object_answers(functions):
     the name of its fit): a language writes the object's constructor under the function's name, in the place of the plain
     function, whose outputs are what the object holds."""
     return {o["fit"]["path"]: o for o in objects(functions) if o["same_name"]}
+
+
+def object_may_lack(rows, o):
+    """The arrays that some object with the methods of `o` (of `rows`, `objects`) is made without: a row that makes it holds
+    none (aslinearoperator's args), or a method of another class answers it without them (MultilevelSolver.aspreconditioner).
+    Each is optional in every method (gen_function_schema.py `object_kind`); a language whose methods read what is held by
+    its name says it is none."""
+    same = [r for r in rows if r["module"] == o["module"]]
+    made = [set(r["holds"]) | {k for k, _ in r["keeps"]} | {d["param"] for d in r["defaults"]}
+            for r in same if r["makes"] == o["name"]]
+    made += [set(r["holds"]) | {k for k, _ in r["keeps"] + m["keeps"]} for r in same if r["makes"] == r["name"] != o["name"]
+             for m in r["kind"]["methods"] if m["answers"] == o["name"]]
+    needed = {a["name"] for m in o["kind"]["methods"] for a in m["function"]["arrays"] if not a.get("optional")}
+    return [n for n in o["kind"]["arrays"] if n not in needed and any(n not in held for held in made)]
 
 
 def object_stands_for(o):

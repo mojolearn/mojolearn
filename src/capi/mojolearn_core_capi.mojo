@@ -8224,6 +8224,14 @@ def _function_add_base(function: Int, outs: List[FunctionView], result: Int, bas
             elif result != 0:
                 var kept = result_at(result)
                 var parts = specs[k].name + "."
+                # (an output that holds counts in this call, KDTree's return_length: the entry's empty form field
+                # "@values.<name>" says so, as MemberCall.positions_off does of a member's)
+                var valued = False
+                for f in range(len(kept[].arrays)):  # small-loop(the RESULT's fields)
+                    valued = valued or kept[].arrays[f].name == "@values." + specs[k].name
+                if valued:
+                    visible += 1
+                    continue
                 for f in range(len(kept[].arrays)):  # small-loop(the RESULT's fields)
                     # (lane capi-root2, thin7-core FOR 3: a listed output's parts "<name>.<i>" (butina's members) take
                     # the base too; "@" fields never match)
