@@ -302,6 +302,34 @@ especially if results would change between cpu and gpu vendors if not for our wo
   public name is "a meaningful, independently useful mathematical operation"; a public name carries documentation,
   error text, compatibility, a verify test and a fault arm from then on, so it is exposed deliberately.
 
+### Every operation says what it can do, and what is missing is listed (Andrew, 2026-01-01)
+
+- Every public operation is composable, has a gradient where one is defined, can stand in a saved Program and is declared to the graph
+  optimizer, or it is on the list of what is missing. The list is made by `tools/ops/capability_coverage.py` from the catalog and is
+  written to `docs/tests/latest/capability_coverage.md` and `.tsv`, whole, each time. Nobody keeps it by hand.
+- An operation without a gradient has a reason from the fixed list (whole numbers; a decision; an order; a random draw; text or an
+  object; no derivative is defined; it is itself a gradient) or its rule is owed. The reason comes from the operation's name or the schema's
+  kinds where they decide it, else from one line of `src/core/schema/gradient_reasons.tsv`. The test of a reason: if some answer moves,
+  between its jumps, with some real number the operation takes (data, a weight, a parameter of the model), the derivative is defined and
+  the rule is owed. A reason is never written to quiet the check.
+- The merge check `capable` fails on a new operation with neither, on a differentiable one the optimizer is told nothing of, on a rule
+  that names no argument, on a rule's number that two families hold, and on a rule's text it can not read. What is owed is in
+  `tools/ops/capability_baseline.tsv`, which `--write-baseline` writes and nobody edits: it drops what is done and adds only what the table
+  of reasons says is owed, with what the derivative is.
+- **GPU residency is a tracked capability (Andrew, 2026-01-01: "Expand GPU-residency testing: yes, aggressively before
+  0.9.2").** Every operation is one of: verified GPU-resident (a verify test counts no copy between host and device),
+  a documented host interaction (its schema row or docstring says which array comes to the host and why), inapplicable
+  (no array crosses), or missing verification. The class comes from those sources, never from a hand list. Tests are
+  generated wherever an operation has a default case (`tools/ops/gen_residency_tests.py`): the forward call, the call
+  repeated, the backward where a rule exists, and the call between two device operations; composed workflows (a
+  training step, a solver inside a step, a sparse solve through an operator, preprocessing into a predict) are tested
+  end to end; each domain has a fault arm proving its test detects an unwanted transfer. A new operation that is
+  `missing` fails the check (`tools/ops/residency_baseline.tsv`, tool-written, only shrinks). A count on the CPU
+  library proves nothing of residency: only a GPU run decides it.
+- **First-order and higher-order differentiation are counted apart (Andrew, 2026-01-01).** A gradient rule does not
+  establish that the function can be differentiated through that gradient: the report has `differentiable` and
+  `twice_differentiable`, each read from the rule itself.
+
 ### Identity and bits
 
 - **The contract (Andrew, 2026-10-13).** In `identical` mode the same bits come out on Apple, NVIDIA and AMD GPUs
