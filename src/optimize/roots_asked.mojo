@@ -27,16 +27,21 @@ from optimize.asked_run import AskedObjective, asked_objective_of
 from optimize.fn_shared import opt_with_args
 from optimize.roots_body import (
     RA_ASKED, RA_DIVERGED, RA_KIND, RA_LEN, RA_ROW, RA_STATUS, RQ_ASK_FLAGS, RQ_ASK_HEAD, RQ_ASK_HEAD_WORDS, RQ_ASK_LEN,
-    RQ_ASK_OWN, RQ_ASK_STRIDE, RQ_ASK_TAPE, asked_answer, asked_rows,
+    RQ_ASK_OWN, RQ_ASK_PUSHES, RQ_ASK_STRIDE, RQ_ASK_TAPE, asked_answer, asked_rows,
 )
 from optimize.search_request import SearchCall
 from optimize.search_run import SearchRun
 from usermodel.arith import word_int
 from usermodel.asked import ASK_VALUE, AT_HEAD, ask_row_at, ask_tape_begin, ask_tape_words
-from usermodel.asked_vector import ASK_JACOBIAN, ASK_PULL
+from usermodel.asked_vector import ASK_JACOBIAN, ASK_PULL, ASK_PUSH
 from usermodel.jacobian import ProgramDerivatives, pull_window, replayed_plan
 from usermodel.replay import Lent
 from usermodel.words import UH_WORDS
+
+
+#: lane w1261: what begins the error of a product J v the program's rules refuse (`RootAsks._answer`): the entry reads it
+#: once a call and solves again with the Jacobian asked whole (optimize/root_fn_entry.mojo)
+comptime PRODUCT_REFUSED = "the product J v is not served: "
 
 
 def asked_program(call: SearchCall, slot: Int, name: String, mut asked: AskedObjective) raises -> List[Float32]:
@@ -72,13 +77,17 @@ struct RootAsks(Movable):
     var own: Int
     var stride: Int
     var words: Int   # s, whole
+    var pushes: Int  # lane w1261: above 0: krylov's products are asked one by one
 
-    def __init__(out self, method: Int, search: Int, n: Int, count: Int, args: Int, answers: Int, scratch: Int):
-        """`answers`: the words of the starts' answers, which s begins with; `scratch`: one start's (`root_scratch`)."""
+    def __init__(out self, method: Int, search: Int, n: Int, count: Int, args: Int, answers: Int, scratch: Int,
+                 pushes: Int = 0):
+        """`answers`: the words of the starts' answers, which s begins with; `scratch`: one start's (`root_scratch`);
+        `pushes` (lane w1261): optimize/roots_body.mojo `asked_pushes` of the call, the products krylov asks one by one."""
         self.n = n
         self.count = count
-        self.answer = asked_answer(method, n)
-        self.rows = asked_rows(method, search)
+        self.pushes = pushes
+        self.answer = asked_answer(method, n, pushes)
+        self.rows = asked_rows(method, search, pushes)
         self.tape = ask_tape_words(n, self.answer, self.rows)
         self.flags = answers
         self.args = self.flags + count * RA_LEN
@@ -101,6 +110,7 @@ struct RootAsks(Movable):
         q[RQ_ASK_TAPE] = Int32(self.tape)
         q[RQ_ASK_HEAD] = Int32(self.head)
         q[RQ_ASK_HEAD_WORDS] = Int32(UH_WORDS + AT_HEAD)
+        q[RQ_ASK_PUSHES] = Int32(1 if self.pushes > 0 else 0)
 
     def run[OP: Int, DEVICE: Bool](self, r: SearchRun[DEVICE], asked: AskedObjective, where: String) raises:
         """The rounds, until every start has ended; its answers are then where a single launch leaves them."""
@@ -155,6 +165,13 @@ struct RootAsks(Movable):
             program.pull(point, Lent(base, at + 1 + n), Lent(base, self.spare), into)
         elif kind == ASK_JACOBIAN:
             program.jacobian(point, into, Lent(base, at + 1 + 3 * n), n)
+        elif kind == ASK_PUSH:
+            # lane w1261: J v, v the row's direction words; the values go where nobody reads them. A refusal (a rule of the
+            # program that is first order alone) is marked, so that the entry solves again with the matrix
+            try:
+                program.push(point, Lent(base, at + 1 + n), Lent(base, self.spare), into)
+            except refused:
+                raise Error(String(PRODUCT_REFUSED) + String(refused))
         else:
             raise Error("RuntimeError: " + where + ": start " + String(t) + " asked a kind of evaluation (" + String(kind)
                         + ") that the rounds do not answer")

@@ -44,7 +44,11 @@ finds what it left. The boundaries, and the evaluations between two of them:
     df-sane      before a pair of trials (2)
     fixed_point  before an iteration (at most 2)
 The ask's state stands at the front of `ws` (scr), the kept scalars behind it, krylov's Jacobian at `tan`: `asked_slots` makes
-their room. J's products are its rows'; wolfe's slope is 2 (J^T F) . dx, one pull, for a session has no push."""
+their room. J's products are its rows'; wolfe's slope is 2 (J^T F) . dx, one pull.
+LANE w1261: where the problem is large beside one inner solve (`asked_pushes`) krylov asks no matrix: each product of the
+inner solve is an ask (J v, the door's double pull), the products of one solve standing between the iteration's boundary and
+the one behind its direction; a run that meets a pending product leaves before the cycle's correction is kept
+(`_inner_pushed`)."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.dcsrch_body import OptPhiFn, opt_dcsrch
 from optimize.linalg_body import (
@@ -55,15 +59,16 @@ from spectral.krylov_nest import (
     KrylovNestLeaf, NEST_BICGSTAB, NEST_CGS, NEST_GMRES, NEST_LGMRES, NEST_MINRES, NEST_TFQMR, nest_end, nest_lay, nest_times,
 )
 from spectral.krylov_unit import (
-    KrylovMap, UNIT_BICGSTAB, UNIT_CGS, UNIT_MINRES, UNIT_TFQMR, unit_lgmres, unit_lgmres_scratch, unit_short,
-    unit_short_scratch,
+    KrylovMap, LgmresPlaces, UNIT_BICGSTAB, UNIT_CGS, UNIT_MINRES, UNIT_TFQMR, lgmres_close, lgmres_open, lgmres_take,
+    lgmres_vector, unit_lgmres, unit_lgmres_scratch, unit_short, unit_short_scratch,
 )
+from std.sys.compile import is_defined
 from usermodel.arith import int_word, word_int
 from usermodel.asked import (
     AS_KIND, AS_MARK, AS_ROW, ASK_PENDING, ASK_RUNNING, ask_boundary, ask_pending, ask_resumes, ask_run_begins,
     ask_state_words,
 )
-from usermodel.asked_vector import ask_jacobian, ask_outputs, ask_pull
+from usermodel.asked_vector import ask_jacobian, ask_outputs, ask_pull, ask_push
 from usermodel.eval import um_header, um_jacobian_column, um_jacobian_product, um_outputs
 from usermodel.words import UH_D
 
@@ -194,7 +199,8 @@ comptime RQ_ASK_STRIDE = 20  # ... from one start's to the next's
 comptime RQ_ASK_TAPE = 21    # the words of a tape
 comptime RQ_ASK_HEAD = 22    # a tape's first words, which every start's begins with
 comptime RQ_ASK_HEAD_WORDS = 23
-comptime RQ_ASK_LEN = 24
+comptime RQ_ASK_PUSHES = 24  # lane w1261: not 0: krylov asks its products one by one (`asked_pushes`, as the host settled it)
+comptime RQ_ASK_LEN = 25
 
 #: a start's flag words: where its solve stands, and of a pending one the ask's kind and row
 comptime RA_STATUS = 0
@@ -210,35 +216,62 @@ comptime RA_DIVERGED = 3
 comptime ROOT_KEEPS = 16
 
 
+#: lane w1261: where a problem is large beside one inner solve, krylov's asking instance asks J v at each product of the
+#: solve (usermodel/asked_vector.mojo `ask_push`: the door's double pull) and never the matrix. ON; the off switch is
+#: -D MOJOLEARN_ROOTS_KRYLOV_PUSHES_OFF=1 (docs/apple-fast/EXPERIMENTS.md: neither form has run yet)
+comptime ROOT_KRYLOV_PUSHES = not is_defined["MOJOLEARN_ROOTS_KRYLOV_PUSHES_OFF"]()
+
+
 @always_inline
-def asked_slots(method: Int, n: Int) -> Int:
+def asked_pushes(method: Int, inner: Int, n: Int, memory: Int, outer: Int, solved: Bool) -> Int:
+    """0: krylov's asking instance asks its Jacobian whole, once an iteration (n pulls on one replay, n n words a start).
+    Above 0: it asks J v at each product of its inner solve, and the answer is the most products of one solve (the rows
+    of its tape). WHICH, FROM COST (no shape of any problem): the matrix costs one round and n backwards; a solve's
+    products cost a round each, each the replay, the recorded pull and one backward, about four backwards' work with the
+    round's own launch: so the products are asked where n is above four times their most. The matrix also needs n n
+    words a start, which a large problem does not have. `solved`: the preconditioner is a chain of solves, whose
+    products are not counted here: the matrix. One decision a call, the host's (optimize/root_fn_entry.mojo), which the
+    kernel reads (RQ_ASK_PUSHES); a program whose rules refuse the product is solved again with the matrix."""
+    if not ROOT_KRYLOV_PUSHES or method != ROOT_KRYLOV or solved:
+        return 0
+    var most = 3 * memory + 2  # the short recurrences: at most three products an iteration and two before the first
+    if inner == RK_LGMRES:
+        most = memory + outer  # (`unit_lgmres`: one product a candidate, the kept corrections and then `memory` vectors)
+    elif inner == RK_GMRES:
+        most = memory
+    return most if most > 0 and n > 4 * most else 0
+
+
+@always_inline
+def asked_slots(method: Int, n: Int, pushes: Int = 0) -> Int:
     """What stands for the values' words in the asking instance's scratch (`root_scratch`'s first 3): the ask's state and
-    the kept scalars in the first two, krylov's Jacobian in the third."""
+    the kept scalars in the first two, krylov's Jacobian in the third (none where it asks products: `asked_pushes`)."""
     var own = (ask_state_words(n) + ROOT_KEEPS + 1) // 2
-    return max(own, n * n) if method == ROOT_KRYLOV else own
+    return max(own, n * n) if method == ROOT_KRYLOV and pushes == 0 else own
 
 
 @always_inline
-def asked_rows(method: Int, search: Int) -> Int:
-    """The most evaluations between two boundaries (the module note): the rows of a start's tape."""
+def asked_rows(method: Int, search: Int, pushes: Int = 0) -> Int:
+    """The most evaluations between two boundaries (the module note): the rows of a start's tape. `pushes`: krylov's
+    products of one inner solve, which stand between its iteration's boundary and the one behind its direction."""
     if method == ROOT_HYBR:
         return 1
     if method == ROOT_DFSANE or method == ROOT_DEL2 or method == ROOT_ITERATION:
         return 2
     if search == RS_NONE:
-        return 1
+        return max(1, pushes)
     # `_armijo`: a full step and at most 7 halvings to amin = 1e-2, the parabola's, then at most 7 halvings of a step of
     # at most half, and the full step it falls back on: 17
     if search != RS_WOLFE:
-        return 20
+        return max(20, pushes)
     # `_wolfe`: the slope at x, a value and a slope at each of dcsrch's 99 trials, and the full step it falls back on
-    return 200
+    return max(200, pushes)
 
 
 @always_inline
-def asked_answer(method: Int, n: Int) -> Int:
+def asked_answer(method: Int, n: Int, pushes: Int = 0) -> Int:
     """The words of a row's answer: the n values, and the Jacobian's where the method asks it."""
-    return n + n * n if method == ROOT_HYBR or method == ROOT_KRYLOV else n
+    return n + n * n if method == ROOT_HYBR or (method == ROOT_KRYLOV and pushes == 0) else n
 
 
 @always_inline
@@ -603,12 +636,20 @@ struct _JacobianMap[ASKS: Bool = False](Copyable, KrylovMap, Movable):
     var plan: _UPF
     var scr: _UPF
     var tan: _UPF
+    #: lane w1261, read with ASKS alone: the point, and whether a product is ASKED of the program (`asked_pushes`: the
+    #: tape answers J v, zeros while an ask is pending) where it was the stored matrix's rows
+    var x: _UPF
+    var pushes: Bool
 
     @always_inline
     def apply(self, v: PF, dst: PF):
         comptime if Self.ASKS:
-            var J = self.tan.unsafe_origin_cast[MutAnyOrigin]()
             var n = um_header(self.plan.unsafe_origin_cast[MutAnyOrigin](), UH_D)
+            if self.pushes:
+                ask_push(self.plan.unsafe_origin_cast[MutAnyOrigin](), self.scr.unsafe_origin_cast[MutAnyOrigin](),
+                         self.x.unsafe_origin_cast[MutAnyOrigin](), v, dst, n)
+                return
+            var J = self.tan.unsafe_origin_cast[MutAnyOrigin]()
             for i in range(n):  # small-loop(over the rows)
                 dst[unsafe_offset=i] = opt_dot(J.unsafe_offset(i * n), v, n)
         else:
@@ -633,6 +674,34 @@ def _inner_solve[INNER: Int, M: KrylovMap](J: M, F: PF, n: Int, maxiter: Int, ou
         unit_short[UNIT_MINRES](J, F, n, maxiter, rtol, dst, own)
     else:
         unit_short[UNIT_TFQMR](J, F, n, maxiter, rtol, dst, own)
+
+
+@always_inline
+def _inner_pushed[INNER: Int, M: KrylovMap](J: M, scr: PF, F: PF, n: Int, maxiter: Int, outer: Int, rtol: Float32, dst: PF,
+                                            own: PF, mut held: Int, mut slot: Int):
+    """`_inner_solve` of the asking instance whose products are ASKED (lane w1261). A run that meets a product its tape
+    has no answer for LEAVES BEFORE THE CYCLE IS CLOSED: `lgmres_close` writes the correction it carries to the next
+    Newton step into the ring at the end of `own`, and a run that is made again must find the ring as the iteration's
+    boundary left it. The cycle is `unit_lgmres`'s own parts in its own order (spectral/krylov_unit.mojo), so a run
+    that is never interrupted executes that function's statements. The short recurrences carry nothing: their scratch
+    and `dst` are made again by the next run, and the caller leaves on `_waits` before it reads them."""
+    comptime if INNER == RK_LGMRES or INNER == RK_GMRES:
+        var kept_outer = outer if INNER == RK_LGMRES else 0
+        var at = LgmresPlaces(n, maxiter, kept_outer)
+        var bound = Float32(0.0)
+        if not lgmres_open(at, F, n, rtol, dst, own, bound):
+            return
+        var columns = 0
+        var candidate = 0
+        while columns < at.steps and candidate < held + maxiter:  # small-loop(over the space's vectors, each from the last)
+            J.apply(lgmres_vector(at, n, own, held, columns, candidate), own.unsafe_offset(at.image))
+            if _waits(scr):
+                return
+            if not lgmres_take(at, n, own, held, bound, columns, candidate):
+                break
+        lgmres_close(at, n, kept_outer, own, dst, columns, held, slot)
+    else:
+        _inner_solve[INNER](J, F, n, maxiter, outer, rtol, dst, own, held, slot)
 
 
 @always_inline
@@ -1070,7 +1139,7 @@ def _armijo[ASKS: Bool = False](plan: PF, scr: PF, x: PF, dx: PF, phi0: Float32,
 @always_inline
 def _nonlin[METHOD: Int, INNER: Int, HELD: Int, ASKS: Bool = False](
         plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxiter: Int, memory: Int, search: Int, fixed: Int,
-        outer: Int, rank: Int, how: Int, retain: Int, given: Held, ws: PF):
+        outer: Int, rank: Int, how: Int, retain: Int, given: Held, ws: PF, products: Bool = False):
     """scipy's `nonlin_solve` from x (in place) with METHOD's Jacobian (krylov: INNER's solves; HELD: under the
     preconditioner `given`, an approximation of the inverse Jacobian kept beside them, thinned by `how`, `retain`): status 1 at the tolerances (the max-norms of F and of the step), 2 at maxiter, ROOT_NO_STEP."""
     var scr = ws
@@ -1208,20 +1277,46 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int, ASKS: Bool = False](
                 dx[unsafe_offset=j] = _nd_mul(v[unsafe_offset=j], f[unsafe_offset=j])
         elif METHOD == ROOT_KRYLOV:
             if not ASKS or not inside:  # (without ASKS a constant)
+                # lane w1261, ASKS alone: the products of the inner solve are asked one by one (`products`: the host's
+                # decision, which laid the tape's rows for it) or read off the matrix
+                var pushed = False
                 comptime if ASKS:
-                    ask_jacobian(plan, scr, x, tan, n)
-                    if _waits(scr):
-                        return
+                    pushed = products
+                    if not pushed:
+                        ask_jacobian(plan, scr, x, tan, n)
+                        if _waits(scr):
+                            return
                 var J = _JacobianMap[ASKS](plan.unsafe_origin_cast[MutUntrackedOrigin](),
                                            scr.unsafe_origin_cast[MutUntrackedOrigin](),
-                                           tan.unsafe_origin_cast[MutUntrackedOrigin]())
+                                           tan.unsafe_origin_cast[MutUntrackedOrigin](),
+                                           x.unsafe_origin_cast[MutUntrackedOrigin](), pushed)
                 comptime if HELD != HELD_NONE:  # J M y = F, then dx = -M y
                     var JM = _HeldMap[HELD, ASKS](J.copy(), aid.unsafe_origin_cast[MutUntrackedOrigin](),
                                                   df.unsafe_origin_cast[MutUntrackedOrigin](), n, given, held_alpha)
-                    _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept, head)
+                    comptime if ASKS:
+                        if pushed:
+                            _inner_pushed[INNER](JM, scr, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own,
+                                                 kept, head)
+                            if _waits(scr):
+                                return
+                        else:
+                            _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept,
+                                                head)
+                    else:
+                        _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept, head)
                     _held_times[HELD, ASKS](J, aid, n, given, held_alpha, u, dx)
                 else:
-                    _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
+                    comptime if ASKS:
+                        if pushed:
+                            _inner_pushed[INNER](J, scr, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own,
+                                                 kept, head)
+                            if _waits(scr):
+                                return
+                        else:
+                            _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept,
+                                                head)
+                    else:
+                        _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
                 for j in range(n):  # small-loop(over the variables)
                     dx[unsafe_offset=j] = -dx[unsafe_offset=j]
             comptime if ASKS:
@@ -1562,8 +1657,13 @@ def root_unit[METHOD: Int, INNER: Int = 0, HELD: Int = HELD_NONE, ASKS: Bool = F
     elif METHOD == ROOT_DEL2 or METHOD == ROOT_ITERATION:
         _fixed_point[METHOD == ROOT_DEL2, ASKS](plan, x, f, info, n, slots, a[unsafe_offset=RP_XTOL], limit, ws)
     else:
-        _nonlin[METHOD, INNER, HELD, ASKS](plan, x, f, info, n, slots, a, limit, memory, Int(q[unsafe_offset=RQ_SEARCH]), Int(q[unsafe_offset=RQ_ITER]),
-                                     Int(q[unsafe_offset=RQ_OUTER]), Int(q[unsafe_offset=RQ_RANK]), Int(q[unsafe_offset=RQ_REDUCE]), Int(q[unsafe_offset=RQ_RETAIN]),
-                                     Held(a, q), ws)
+        comptime if ASKS:
+            _nonlin[METHOD, INNER, HELD, ASKS](plan, x, f, info, n, slots, a, limit, memory, Int(q[unsafe_offset=RQ_SEARCH]), Int(q[unsafe_offset=RQ_ITER]),
+                                         Int(q[unsafe_offset=RQ_OUTER]), Int(q[unsafe_offset=RQ_RANK]), Int(q[unsafe_offset=RQ_REDUCE]), Int(q[unsafe_offset=RQ_RETAIN]),
+                                         Held(a, q), ws, Int(q[unsafe_offset=RQ_ASK_PUSHES]) != 0)
+        else:
+            _nonlin[METHOD, INNER, HELD, ASKS](plan, x, f, info, n, slots, a, limit, memory, Int(q[unsafe_offset=RQ_SEARCH]), Int(q[unsafe_offset=RQ_ITER]),
+                                         Int(q[unsafe_offset=RQ_OUTER]), Int(q[unsafe_offset=RQ_RANK]), Int(q[unsafe_offset=RQ_REDUCE]), Int(q[unsafe_offset=RQ_RETAIN]),
+                                         Held(a, q), ws)
     info[unsafe_offset=RI_METHOD] = Float32(METHOD)
     info[unsafe_offset=RI_INNER] = Float32(INNER)

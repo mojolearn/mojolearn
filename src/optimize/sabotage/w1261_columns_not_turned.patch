@@ -1,0 +1,9 @@
+diff --git a/optimize/lsq_asked.mojo b/optimize/lsq_asked.mojo
+--- a/optimize/lsq_asked.mojo
++++ b/optimize/lsq_asked.mojo
+@@ -156,4 +156,4 @@
+     var e = t // n
+     var j = t - e * n
+-    rows[unsafe_offset=e * wide + j] = cols[unsafe_offset=j * m + e]
++    rows[unsafe_offset=e * wide + j] = cols[unsafe_offset=e * n + j]  # SABOTAGE (w1261-columns-not-turned): J's transpose read as J
+

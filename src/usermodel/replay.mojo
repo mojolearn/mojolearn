@@ -26,6 +26,11 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
                                    pull p reads its `outputs` words at cotangent.at + p * step (the cotangents may
                                    overlap; `step` may be negative or 0) and writes its n words at gradient.at + p *
                                    stride; the value is written once. One recorded replay and `pulls` backwards on it
+    push_slots(point, args, value, direction, answer, step, stride, pushes)     lane w1261: `pushes` products with J in
+                                   ONE call: push p reads its direction (the variables' n words) at direction.at + p *
+                                   step and writes its `outputs` words at answer.at + p * stride. A pull of the pull
+                                   (autograd/program_slots_push.mojo), served where the program's nodes and the rules of
+                                   the functions it calls can be differentiated a second time, refused in words elsewhere
     crossed()                      once a solve, after its last evaluation: what the function nodes of EVERY replay of
                                    the solve moved between the host and the device (0 where every one read its arrays
                                    where they lay)
@@ -35,11 +40,34 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
     else: no RESULT, no host array. No gradient of an arg is computed, so a function that has no rule in an arg is no
     refusal. H v is not a door of its own: a family forms it from two gradient asks (optimize/difference_body.mojo), as
     a session that loads a program does not record a second order.
-  MANY POINTS: one call a point. `ProgramReplay(path, where, points)` with points above 0 asks for one replay of all
-    points and is REFUSED, for every program, in words a user reads: that replay is right only for a program every
-    node of which is elementwise in the points, every program that comes here holds a function node, and no public
-    function declares that property (autograd/op_declared.mojo has none for a function node: a guess would answer
-    another point's number). When functions declare it, the rewrite to P points stands behind this one argument.
+  MANY POINTS (lane w1261): one call a point, or `ProgramReplay(path, where, points)` with points above 0: ONE replay
+    of all points. That replay is right only for a program every node of which is elementwise in its arrays, which the
+    session says of the program (its `io_layout`'s word `elementwise`: autograd/program_calls.mojo
+    `program_elementwise`: the session's own maps and pairs, and a call whose function's schema row declares
+    "elementwise": true); nothing is inferred for a function whose row says nothing. Such a replay takes a program
+    whose inputs and answer are ONE number a point: input i is then lent the points' i-th numbers (`points` words, one
+    input behind another), the value takes `points` words, and a gradient asked with a seed of `points` ones takes
+    `points` words an input (d value_t / d input_i,t: a point's answer depends on its own numbers alone). THE SAME BITS
+    FOR A POINT WHATEVER THE OTHERS ARE (autograd/program_slots.mojo MANY POINTS has the proof from the declaration's
+    meaning), so a family may fill a launch up with any numbers. Refused in words otherwise; the caller then replays a
+    point a call.
+  THE DERIVED FORMS (lane w1261: GRADIENTS THROUGH A SOLVE). A solver's derivative rule asks the library about the SAME
+    saved program in another role, by a derived form of it (usermodel/lower.mojo `um_derived_record`: [form, path]):
+    the implicit-function rules ask the gradient and the Hessian of 'dot' (sum(u * output)) and the Jacobian of 'rot'
+    (the first input last); the continuous adjoint integrates 'adjoint' / 'costate' ((t, [y | a | q], args) ->
+    [f | -(df/dy)^T a | -(df/dargs)^T a]). The lowering writes those forms node by node, which a function node has no
+    form for. Here a form is NOT a second program: `ProgramReplay(replay_place(form, path), where)` loads the saved
+    program itself and answers the form from the program's own replay and pulls, which is all the mathematics needs:
+      'rot'              the program with its inputs named in the form's order: every entry above
+      'dot', 'rot+dot'   `evaluate_slots`: the value sum(u * output), ONE word, and with `want_grad` its gradient
+                         J^T u in the variables: one recorded replay, the contraction two recorded operations of the
+                         session, one backward. u is the form's last input, given in args. H v of it is two gradient
+                         asks, as of any program
+      'adjoint' (':y'), 'costate' (':y')   `evaluate_slots` without `want_grad`: f at (t, y, args) and ONE pull with
+                         the cotangent a, the gradients written negated behind f in the value's words
+    REFUSED in words: a pull or a product of 'dot' or of the adjoint forms, and the adjoint form's own gradient (a
+    second derivative of the function: an implicit method of the backward integration). A family passes the place it
+    was handed and names the form's inputs and outputs as the lowering's form has them; it changes nothing else.
   THE WIDTH: FLOAT32, always. A session's tensors are float32 words, so a replay reads float32 points and answers
     float32 values and gradients; the door cannot answer in float64 (there is no float64 run of a program; the point
     evaluator's 64-bit form, usermodel/lower.mojo `um_widen_plan`, is of a plan, which such a program has not). A
@@ -104,7 +132,48 @@ comptime _ARRAY_INOUT = 512
 #: autograd/session_op_admit.mojo OWN_REPEATS and the three words it reads, restated: in the seed's record, "this slot
 #: is taken `pulls` times" (module note, pulls)
 comptime _OWN_REPEATS = 64
+#: autograd/session_op_admit.mojo OWN_PUSHES, restated: in the seed's record, "products with J, not with J^T" (lane w1261)
+comptime _OWN_PUSHES = 128
+#: autograd/session_op_admit.mojo OWN_CONTRACT and OWN_NEGATED, restated (lane w1261, THE DERIVED FORMS): in the seed's
+#: record, "the value is ONE word, sum(seed * output), and the gradients are that number's" and "the gradients are written
+#: negated"
+comptime _OWN_CONTRACT = 256
+comptime _OWN_NEGATED = 512
 comptime _OWN_FLAGS = 5
+
+#: THE DERIVED FORMS of a saved program (usermodel/lower.mojo `um_derived_record`'s words), as bits
+comptime FORM_ROT = 1          # the first input is the last
+comptime FORM_DOT = 2          # one more input u behind the others; the answer is sum(u * output)
+comptime FORM_ADJOINT = 4      # (t, z = [y | a | q], args) -> [f | -(df/dy)^T a | -(df/dargs)^T a]
+comptime FORM_COSTATE = 8      # the adjoint form without q: z = [y | a]
+comptime FORM_STATE_FIRST = 16  # the saved program takes the state first and the time second ('adjoint:y', 'costate:y')
+#: what stands between a form's word and the path in a program's PLACE (`replay_place`): a character no form's word holds
+comptime _PLACE_MARK = "\t"
+
+
+def replay_form(word: String) -> Int:
+    """The bits of the derived form `word`; -1 for a word that names none."""
+    if word == "rot":
+        return FORM_ROT
+    if word == "dot":
+        return FORM_DOT
+    if word == "rot+dot":
+        return FORM_ROT | FORM_DOT
+    if word == "adjoint":
+        return FORM_ADJOINT
+    if word == "adjoint:y":
+        return FORM_ADJOINT | FORM_STATE_FIRST
+    if word == "costate":
+        return FORM_ADJOINT | FORM_COSTATE
+    if word == "costate:y":
+        return FORM_ADJOINT | FORM_COSTATE | FORM_STATE_FIRST
+    return -1
+
+
+def replay_place(form: String, path: String) -> String:
+    """The PLACE of a derived form of the program saved at `path`: what a family hands `ProgramReplay` where it handed a
+    path (optimize/asked_run.mojo `asked_objective_of` makes it). A path stands for itself."""
+    return form + String(_PLACE_MARK) + path
 comptime _OWN_STRIDE = 19
 comptime _OWN_PULLS = 20
 comptime _OWN_STEP = 21
@@ -191,11 +260,57 @@ struct ProgramReplay(Movable):
     var vjp_dtypes: List[Int64]
     var vjp_keys: List[String]
     var vjp_values: List[SchemaValue]
+    #: lane w1261, MANY POINTS: the points of one replay (0: the program as it was captured), and whether the session
+    #: says that every node of the program is elementwise in its arrays
+    var points: Int
+    var elementwise: Bool
+    #: lane w1261, THE DERIVED FORMS (module note): the form's bits (0: the program itself); the words of the saved
+    #: program's own output (`outputs` is the form's); the form's inputs in ITS order: each one's words and the saved
+    #: program's input it is (-1: the contraction's u; -2: the adjoint's z, whose first words are the state); the state's
+    #: input and its words; where the last call's u and z were lent; and for the contraction the call that asks no
+    #: gradient (its gradients' records are one record of no element)
+    var form: Int
+    var own_outputs: Int
+    var d_sizes: List[Int]
+    var d_from: List[Int]
+    var state: Int
+    var state_words: Int
+    var at_u: Lent
+    var at_z: Lent
+    var one_word: List[Int64]
+    #: by input of the saved program: whether its gradient is asked of the session (`variables_are`)
+    var asks: List[Bool]
+    var val_datas: List[Int]
+    var val_ranks: List[Int64]
+    var val_shapes: List[Int]
+    var val_dtypes: List[Int64]
 
-    def __init__(out self, path: String, where: String, points: Int = 0) raises:
-        """The program saved at `path`, loaded once. `where` names the public function in a refusal. `points` 0: the
-        program as it was captured, one point a call. `points` above 0 asks for the program over that many points in
-        one replay, which is refused in words (module note, MANY POINTS): the caller then replays a point a call."""
+    def __init__(out self, place: String, where: String, points: Int = 0) raises:
+        """The program saved at the path `place`, or the derived form `place` names (`replay_place`), loaded once.
+        `where` names the public function in a refusal. `points` 0: the
+        program as it was captured, one point a call. `points` above 0: the program over that many points in ONE
+        replay, served where the session says the program is elementwise and its inputs and its answer are one number
+        a point, refused in words otherwise (module note, MANY POINTS): the caller then replays a point a call."""
+        self.form = 0
+        self.own_outputs = 0
+        self.d_sizes = List[Int]()
+        self.d_from = List[Int]()
+        self.state = -1
+        self.state_words = 0
+        self.at_u = Lent(0, 0)
+        self.at_z = Lent(0, 0)
+        self.one_word = List[Int64](length=1, fill=Int64(1))
+        self.asks = List[Bool]()
+        self.val_datas = List[Int]()
+        self.val_ranks = List[Int64]()
+        self.val_shapes = List[Int]()
+        self.val_dtypes = List[Int64]()
+        var path = place.copy()
+        var mark = place.find(String(_PLACE_MARK))
+        if mark >= 0:
+            # (a form's word, the mark, the path: `replay_place`; once a solve)
+            self.form = replay_form(String(place[byte=0:mark]))
+            path = String(place[byte=mark + 1:])
         self.family = 0
         self.session = 0
         self.program_family = 0
@@ -227,12 +342,8 @@ struct ProgramReplay(Movable):
         self.vjp_dtypes = List[Int64]()
         self.vjp_keys = List[String]()
         self.vjp_values = List[SchemaValue]()
-        if points > 0:
-            # (every field is made, and nothing is open yet: `close` is not owed)
-            raise Error("ValueError: " + where + ": the program saved at '" + path + "' calls functions of the library, "
-                        + "and no function declares that it treats each element of its arrays by itself, so one "
-                        + "replay over " + String(points) + " points at once is not known to answer each point's own "
-                        + "value; the program is replayed one point a call")
+        self.points = points
+        self.elementwise = False
         var none = List[Int]()
         var no_ranks = List[Int64]()
         var keys = List[String]()
@@ -263,6 +374,11 @@ struct ProgramReplay(Movable):
             if self.program == 0:
                 raise Error("RuntimeError: " + where + ": the session answered no program for '" + path + "'")
             self._layout()
+            if points > 0:
+                if self.form != 0:
+                    raise Error("ValueError: " + where + ": a derived form of a program is replayed one point a call")
+                self._over_points(path)
+            self._derive(path)
         except problem:
             verify_c_result_free(loaded)
             self.close()
@@ -310,50 +426,155 @@ struct ProgramReplay(Movable):
             for axis in range(Int(out_words[0])):  # small-loop(the output's axes: at most 8)
                 self.output_extents[axis] = out_words[1 + axis]
                 self.outputs *= Int(out_words[1 + axis])
+            # lane w1261 (audit w1251a's part B): whether every node of the program is elementwise in its arrays, as the
+            # session says it of the program (one int64 word; a session that answers no such field says nothing: False)
+            var each = _field(handle, String("elementwise"))
+            if each >= 0:
+                ref word = kept[].arrays[each]
+                self.elementwise = (word.dtype == MEMBER_I64 and word.count() >= 1
+                                    and Int(f5_lent[DType.int64](Int(word.data.unsafe_ptr()), 1)[0]) == 1)
         except problem:
             verify_c_result_free(handle)
             raise problem^
         verify_c_result_free(handle)
 
-    def words(self) -> Int:
-        """The words of every input together."""
-        var total = 0
+    def _over_points(mut self, path: String) raises:
+        """The layout of the program replayed over `points` points in one run (module note, MANY POINTS): refused in
+        words where the session does not say the program is elementwise, or an input or the output is more than one
+        number a point; else every input and the output hold `points` numbers, the captured shape with `points` for its
+        first extent (a number without an axis: one axis). Once a session."""
+        if not self.elementwise:
+            raise Error("ValueError: " + self.where + ": the program saved at '" + path + "' holds an operation, or "
+                        + "calls a function of the library, that does not declare that it treats each element of its "
+                        + "arrays by itself, so one replay over " + String(self.points) + " points at once is not "
+                        + "known to answer each point's own value; the program is replayed one point a call")
+        var single = self.outputs == 1
         for k in range(len(self.sizes)):  # small-loop(the program's inputs)
-            total += self.sizes[k]
+            single = single and self.sizes[k] == 1
+        if not single:
+            raise Error("ValueError: " + self.where + ": one replay over " + String(self.points) + " points takes a "
+                        + "program whose inputs and whose answer are one number a point; the program saved at '" + path
+                        + "' holds more, and is replayed one point a call")
+        for k in range(len(self.sizes)):  # small-loop(the program's inputs)
+            self.sizes[k] = self.points
+            self.extents[self.extents_at[k]] = Int64(self.points)  # (a rank of 0 has a word there: `_layout`)
+            if Int(self.ranks[k]) == 0:
+                self.ranks[k] = Int64(1)
+        self.outputs = self.points
+        self.output_extents[0] = Int64(self.points)
+        if self.output_rank == 0:
+            self.output_rank = 1
+
+    def _derive(mut self, path: String) raises:
+        """The form's own inputs and output from the saved program's (module note, THE DERIVED FORMS). Once a session.
+        A program that is no form is its own: the same inputs in the same order."""
+        var count = len(self.sizes)
+        self.own_outputs = self.outputs
+        if self.form < 0:
+            raise Error("ValueError: " + self.where + ": '" + path + "' is named with a form of a saved program that is "
+                        + "none of 'rot', 'dot', 'rot+dot', 'adjoint', 'adjoint:y', 'costate' and 'costate:y'")
+        if (self.form & FORM_ADJOINT) != 0:
+            if count < 2:
+                raise Error("ValueError: " + self.where + ": the program has " + String(count) + " inputs; a right-hand "
+                            + "side takes the time, the state and then args' numbers")
+            var time = 1 if (self.form & FORM_STATE_FIRST) != 0 else 0
+            self.state = 1 - time
+            self.state_words = self.sizes[self.state]
+            if self.sizes[time] != 1 or self.own_outputs != self.state_words:
+                raise Error("ValueError: " + self.where + ": the time is one value and a right-hand side answers one "
+                            + "value a component of the state; the program saved at '" + path + "' takes "
+                            + String(self.sizes[time]) + " and answers " + String(self.own_outputs) + " for a state of "
+                            + String(self.state_words))
+            var carried = 0
+            if (self.form & FORM_COSTATE) == 0:
+                for k in range(2, count):  # small-loop(args' inputs)
+                    carried += self.sizes[k]
+            self.d_from.append(time)
+            self.d_sizes.append(1)
+            self.d_from.append(-2)
+            self.d_sizes.append(2 * self.state_words + carried)
+            for k in range(2, count):  # small-loop(args' inputs)
+                self.d_from.append(k)
+                self.d_sizes.append(self.sizes[k])
+            self.outputs = 2 * self.state_words + carried
+            return
+        var turned = (self.form & FORM_ROT) != 0
+        if turned and count < 2:
+            raise Error("ValueError: " + self.where + ": the program has " + String(count) + " inputs; it needs the data "
+                        + "as its first input and the parameters as the others")
+        for j in range(count):  # small-loop(the program's inputs, in the form's order)
+            var k = (j + 1) % count if turned else j
+            self.d_from.append(k)
+            self.d_sizes.append(self.sizes[k])
+        if (self.form & FORM_DOT) != 0:
+            self.d_from.append(-1)
+            self.d_sizes.append(self.own_outputs)
+            self.outputs = 1
+
+    def words(self) -> Int:
+        """The words of every input together (of a derived form: of the form's inputs)."""
+        var total = 0
+        for k in range(len(self.d_sizes)):  # small-loop(the program's inputs)
+            total += self.d_sizes[k]
         return total
+
+    def _asked(self, k: Int) -> Bool:
+        """Whether the gradient in the saved program's input k is asked of the session: a variable (`variables_are`);
+        of the adjoint form the state, and args' inputs where their part is carried."""
+        if (self.form & FORM_ADJOINT) != 0:
+            return k == self.state or (k >= 2 and (self.form & FORM_COSTATE) == 0)
+        for j in range(self.data, self.held):  # small-loop(the variables' inputs)
+            if self.d_from[j] == k:
+                return True
+        return False
 
     def variables_are(mut self, n: Int, data: Int = 0) raises:
         """The solve's `n` variables are the program's inputs behind the first `data` inputs, whole (its args the
         others): which inputs' gradient a gradient ask answers. Makes the records and the blocks of both calls. Once a
         solve, before an evaluation."""
         var count = len(self.sizes)
-        if data < 0 or data > count:
-            raise Error("ValueError: " + self.where + ": the program has " + String(count) + " inputs; " + String(data)
+        var own = len(self.d_sizes)  # (the form's inputs: the program's own where it is no form)
+        if data < 0 or data > own:
+            raise Error("ValueError: " + self.where + ": the program has " + String(own) + " inputs; " + String(data)
                         + " cannot stand before its variables")
         var left = n
         self.data = data
         self.held = data
-        while left > 0 and self.held < count:  # small-loop(the inputs that hold the variables)
-            if self.sizes[self.held] > left:
+        while left > 0 and self.held < own:  # small-loop(the inputs that hold the variables)
+            if self.d_sizes[self.held] > left:
                 raise Error("ValueError: " + self.where + ": the variables end inside input " + String(self.held)
                             + " of the program; its variables are whole inputs, one behind another, and args the others")
-            left -= self.sizes[self.held]
+            left -= self.d_sizes[self.held]
             self.held += 1
         if left != 0:
             raise Error("ValueError: " + self.where + ": the solve has " + String(n) + " variables; the program's "
                         + "inputs hold " + String(self.words()) + " values")
         self.variables = n
+        self.asks.clear()
+        for k in range(count):  # small-loop(the program's inputs: whose gradient the session is asked)
+            self.asks.append(self._asked(k))
+        var contracted = (self.form & FORM_DOT) != 0
+        if contracted:
+            for j in range(self.data, self.held):  # small-loop(the variables' inputs)
+                if self.d_from[j] == -1:
+                    raise Error("ValueError: " + self.where + ": the 'dot' form of a program that calls the library "
+                                + "answers its value and its gradient in the program's own inputs; its last input, the "
+                                + "weights of the sum, is given in args and is no variable")
         self.records.clear()
-        self.records.reserve(DEVICE_ARRAY_WORDS * (2 * count + 2))  # (the records' words do not move after this)
+        self.records.reserve(DEVICE_ARRAY_WORDS * (2 * count + 3))  # (the records' words do not move after this)
         for k in range(count):  # small-loop(the program's inputs)
             _record(self.records, Int(self.ranks[k]), self.extents, self.extents_at[k])
         _record(self.records, self.output_rank, self.output_extents, 0)  # the seed
-        _record(self.records, self.output_rank, self.output_extents, 0)  # the value
+        if contracted:
+            _record(self.records, 1, self.one_word, 0)  # the value of the 'dot' form: one word
+        else:
+            _record(self.records, self.output_rank, self.output_extents, 0)  # the value
         for k in range(count):  # small-loop(the program's inputs: each one's gradient, of no element where not asked)
-            if k >= self.data and k < self.held:
+            if self.asks[k]:
                 _record(self.records, Int(self.ranks[k]), self.extents, self.extents_at[k])
             else:
                 _record(self.records, 1, self.none_asked, 0)
+        _record(self.records, 1, self.none_asked, 0)  # (lane w1261: the 'dot' form's value asked without a gradient)
         var lent = Int64(device_lend_word(MEMBER_F32))
         var written = Int64(device_lend_word(MEMBER_F32) | _ARRAY_INOUT)
         var at = Int(self.records.unsafe_ptr())
@@ -387,18 +608,39 @@ struct ProgramReplay(Movable):
         self.vjp_shapes.append(out_shape)
         self.vjp_dtypes.append(lent)
         self.vjp_datas.append(at + 8 * DEVICE_ARRAY_WORDS * (count + 1))
-        self.vjp_ranks.append(Int64(self.output_rank))
-        self.vjp_shapes.append(out_shape)
+        if contracted:
+            self.vjp_ranks.append(Int64(1))
+            self.vjp_shapes.append(Int(self.one_word.unsafe_ptr()))
+        else:
+            self.vjp_ranks.append(Int64(self.output_rank))
+            self.vjp_shapes.append(out_shape)
         self.vjp_dtypes.append(written)
         for k in range(count):  # small-loop(the program's inputs: their gradients' destinations)
             self.vjp_datas.append(at + 8 * DEVICE_ARRAY_WORDS * (count + 2 + k))
-            if k >= self.data and k < self.held:
+            if self.asks[k]:
                 self.vjp_ranks.append(self.ranks[k])
                 self.vjp_shapes.append(shapes_at + 8 * self.extents_at[k])
             else:
                 self.vjp_ranks.append(Int64(1))
                 self.vjp_shapes.append(Int(self.none_asked.unsafe_ptr()))
             self.vjp_dtypes.append(written)
+        if contracted:
+            # the same call with no gradient asked: the inputs, the seed and the value as above, then one record of no
+            # element for every input's gradient
+            self.val_datas.clear()
+            self.val_ranks.clear()
+            self.val_shapes.clear()
+            self.val_dtypes.clear()
+            for e in range(count + 2):  # small-loop(the inputs, the seed, the value)
+                self.val_datas.append(self.vjp_datas[e])
+                self.val_ranks.append(self.vjp_ranks[e])
+                self.val_shapes.append(self.vjp_shapes[e])
+                self.val_dtypes.append(self.vjp_dtypes[e])
+            for _ in range(count):  # small-loop(the program's inputs: no gradient)
+                self.val_datas.append(at + 8 * DEVICE_ARRAY_WORDS * (2 * count + 2))
+                self.val_ranks.append(Int64(1))
+                self.val_shapes.append(Int(self.none_asked.unsafe_ptr()))
+                self.val_dtypes.append(written)
         if len(self.vjp_keys) == 0:
             self.vjp_keys.append(String("condition"))
             self.vjp_keys.append(String("otherwise"))
@@ -420,6 +662,9 @@ struct ProgramReplay(Movable):
         if self.variables < 0:
             raise Error("RuntimeError: " + self.where + ": a program is replayed after `variables_are`")
         self._inputs(point, args)
+        if self.form > FORM_ROT:  # (lane w1261: one compare an evaluation; 'rot' alone goes on as the program itself)
+            self._formed(value, gradient, want_grad)
+            return
         if want_grad:
             self._pull(value, seed, gradient, 1, 0, 0)
             return
@@ -431,18 +676,109 @@ struct ProgramReplay(Movable):
         if self.run_moves < 0:
             self.run_moves = self._moved()
 
+    def _formed(mut self, value: Lent, gradient: Lent, want_grad: Bool) raises:
+        """An evaluation of the 'dot' form or of the adjoint form, the inputs placed already (module note, THE DERIVED
+        FORMS): ONE call of the library, the program's own recorded replay with what the form adds to it done by the
+        session where the words lie (autograd/program_slots.mojo: the contraction two recorded operations, the sign one
+        launch a gradient). The form's seed is 1."""
+        var count = len(self.sizes)
+        var seed_at = DEVICE_ARRAY_WORDS * count
+        self.records[seed_at + _OWN_STRIDE] = Int64(0)
+        self.records[seed_at + _OWN_PULLS] = Int64(0)
+        self.records[seed_at + _OWN_STEP] = Int64(0)
+        self._place(count + 1, value, 0)
+        var with_gradients = True
+        if (self.form & FORM_ADJOINT) != 0:
+            if want_grad:
+                raise Error("ValueError: " + self.where + ": the adjoint equations of a right-hand side that calls a "
+                            + "function of the library are answered as values (the right-hand side's own pulls); "
+                            + "their Jacobian is a second derivative of that function, which an implicit method of "
+                            + "the backward integration would need: integrate with an explicit method (RK45, RK23, "
+                            + "DOP853)")
+            # [ f | -(df/dy)^T a | -(df/dargs)^T a ]: the cotangent a is z's words behind the state's
+            var n = self.state_words
+            self._place(count, self.at_z, n)
+            self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_NEGATED)
+            var behind = 2 * n
+            for k in range(count):  # small-loop(the program's inputs: their gradients' places, two words each)
+                if k == self.state:
+                    self._place(count + 2 + k, value, n)
+                elif self.asks[k]:
+                    self._place(count + 2 + k, value, behind)
+                    behind += self.sizes[k]
+                else:
+                    self._place(count + 2 + k, value, 0)  # (not asked: a place the session never writes)
+        else:
+            # sum(u * output), and its gradient J^T u in the variables
+            self._place(count, self.at_u, 0)
+            self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_CONTRACT)
+            with_gradients = want_grad
+            if want_grad:
+                self._gradients_at(gradient, value)
+            else:
+                self._place(2 * count + 2, value, 0)  # (the one record of no element: a place the session never writes)
+        var handle = 0
+        if with_gradients:
+            handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
+                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        else:
+            handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.val_datas,
+                           self.val_ranks, self.val_shapes, self.val_dtypes)
+        verify_c_result_free(handle)
+        self.pulled += 1
+        if self.pull_moves < 0:
+            self.pull_moves = self._moved()
+
+    def _gradients_at(mut self, gradient: Lent, value: Lent):
+        """The places of the gradients: each variable's at `gradient`, one input behind another IN THE VARIABLES' ORDER
+        (a form's own); every other input's a place the session never writes. Two words an input."""
+        var count = len(self.sizes)
+        if self.form == 0:
+            var first = 0
+            for k in range(count):  # small-loop(the program's inputs: their gradients' places, two words each)
+                if k >= self.data and k < self.held:
+                    self._place(count + 2 + k, gradient, first)
+                    first += self.sizes[k]
+                else:
+                    self._place(count + 2 + k, value, 0)  # (not asked: no element, a place the session never writes)
+            return
+        for k in range(count):  # small-loop(the program's inputs)
+            self._place(count + 2 + k, value, 0)
+        var first = 0
+        for j in range(self.data, self.held):  # small-loop(the variables' inputs, in the form's order)
+            if self.d_from[j] >= 0:
+                self._place(count + 2 + self.d_from[j], gradient, first)
+            first += self.d_sizes[j]
+
     def _inputs(mut self, point: Lent, args: Lent):
         """The places of the program's inputs: the variables' words at `point`, the others' at `args`, each one behind
-        another in the program's order. Two words an input."""
+        another in the program's order (a form's own order, of its own inputs: `_derive`). Two words an input."""
         var own = 0
         var other = 0
-        for k in range(len(self.sizes)):  # small-loop(the program's inputs: two words each)
-            if k >= self.data and k < self.held:
-                self._place(k, point, own)
-                own += self.sizes[k]
+        if self.form == 0:
+            for k in range(len(self.sizes)):  # small-loop(the program's inputs: two words each)
+                if k >= self.data and k < self.held:
+                    self._place(k, point, own)
+                    own += self.sizes[k]
+                else:
+                    self._place(k, args, other)
+                    other += self.sizes[k]
+            return
+        for j in range(len(self.d_sizes)):  # small-loop(the form's inputs: two words each)
+            var there = Lent(args.base, args.at + other)
+            if j >= self.data and j < self.held:
+                there = Lent(point.base, point.at + own)
+                own += self.d_sizes[j]
             else:
-                self._place(k, args, other)
-                other += self.sizes[k]
+                other += self.d_sizes[j]
+            var k = self.d_from[j]
+            if k >= 0:
+                self._place(k, there, 0)
+            elif k == -1:
+                self.at_u = there
+            else:
+                self.at_z = there
+                self._place(self.state, there, 0)  # (the state is z's first words)
 
     def _pull(mut self, value: Lent, cotangent: Lent, gradient: Lent, pulls: Int, step: Int, stride: Int) raises:
         """`pulls` products J^T u, the inputs placed already: pull p reads u at `cotangent` + p * step words and writes
@@ -457,13 +793,7 @@ struct ProgramReplay(Movable):
         self.records[seed_at + _OWN_STRIDE] = Int64(stride if pulls != 1 else 0)
         self.records[seed_at + _OWN_PULLS] = Int64(pulls if pulls != 1 else 0)
         self.records[seed_at + _OWN_STEP] = Int64(step if pulls != 1 else 0)
-        var first = 0
-        for k in range(count):  # small-loop(the program's inputs: their gradients' places, two words each)
-            if k >= self.data and k < self.held:
-                self._place(count + 2 + k, gradient, first)
-                first += self.sizes[k]
-            else:
-                self._place(count + 2 + k, value, 0)  # (not asked: no element, a place the session never writes)
+        self._gradients_at(gradient, value)
         var handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
                            self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
         verify_c_result_free(handle)
@@ -484,12 +814,67 @@ struct ProgramReplay(Movable):
         if pulls < 1:
             raise Error("ValueError: " + self.where + ": a pull of a program is asked at least once, got "
                         + String(pulls))
+        if self.form > FORM_ROT:
+            raise Error("ValueError: " + self.where + ": the Jacobian of the 'dot' form or of the adjoint form of a "
+                        + "program that calls a function of the library is a second derivative of that function; "
+                        + "the form answers its value (and 'dot' its gradient)")
         self._inputs(point, args)
         if pulls == 1 or self.output_rank <= 5:
             self._pull(value, cotangent, gradient, pulls, step, stride)
             return
         for p in range(pulls):  # driver-loop: over the pulls of an output of rank 6 to 8 (one call of the library each)
             self._pull(value, Lent(cotangent.base, cotangent.at + p * step), Lent(gradient.base, gradient.at + p * stride),
+                       1, 0, 0)
+
+    def _push(mut self, value: Lent, direction: Lent, answer: Lent, pushes: Int, step: Int, stride: Int) raises:
+        """`pushes` products J v, the inputs placed already: ONE call of the library (one recorded replay, the pull
+        recorded once, a backward a direction: autograd/program_slots_push.mojo). The seed's record carries the first
+        direction and says the form; the first variable's gradient record carries the first answer."""
+        var count = len(self.sizes)
+        self._place(count + 1, value, 0)
+        self._place(count, direction, 0)
+        var seed_at = DEVICE_ARRAY_WORDS * count
+        self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_PUSHES | (_OWN_REPEATS if pushes != 1 else 0))
+        self.records[seed_at + _OWN_STRIDE] = Int64(stride if pushes != 1 else 0)
+        self.records[seed_at + _OWN_PULLS] = Int64(pushes if pushes != 1 else 0)
+        self.records[seed_at + _OWN_STEP] = Int64(step if pushes != 1 else 0)
+        for k in range(count):  # small-loop(the program's inputs: their gradients' places, two words each)
+            # (the session writes the answers from the FIRST variable's place on, the output's words each; the other
+            # records are places it never writes)
+            self._place(count + 2 + k, answer if k == self.data else value, 0)
+        # (a later pull writes the seed record's four words again: `_pull`)
+        var handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
+                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        verify_c_result_free(handle)
+        self.pulled += 1
+        if self.pull_moves < 0:
+            self.pull_moves = self._moved()
+
+    def push_slots(mut self, point: Lent, args: Lent, value: Lent, direction: Lent, answer: Lent, step: Int,
+                   stride: Int, pushes: Int) raises:
+        """`pushes` (>= 1) products with J at the variables lent at `point` (lane w1261; module note THE CONTRACT): the
+        output's words written at `value`; push p reads its direction, the n words of the variables one input behind
+        another, from word direction.at + p * step on and writes J of it, `outputs` words, from word answer.at + p *
+        stride on. The directions are only read and may overlap; the value and the answers overlap nothing. One call
+        of the library where the output's rank is 5 or less; a call a push for a rank of 6 to 8. REFUSED in the
+        session's words where a node of the program, or of a rule of a function it calls, has a first-order rule
+        alone: the caller then takes the Jacobian by rows (`pull_slots`)."""
+        if self.variables < 0:
+            raise Error("RuntimeError: " + self.where + ": a program is replayed after `variables_are`")
+        if pushes < 1:
+            raise Error("ValueError: " + self.where + ": a product with a program's Jacobian is asked at least once, got "
+                        + String(pushes))
+        if self.held <= self.data:
+            raise Error("ValueError: " + self.where + ": a product with a program's Jacobian needs a variable")
+        if self.form != 0:
+            raise Error("ValueError: " + self.where + ": a product J v is asked of a program as it was saved, not of a "
+                        + "derived form of it")
+        self._inputs(point, args)
+        if pushes == 1 or self.output_rank <= 5:
+            self._push(value, direction, answer, pushes, step, stride)
+            return
+        for p in range(pushes):  # driver-loop: over the pushes of an output of rank 6 to 8 (one call of the library each)
+            self._push(value, Lent(direction.base, direction.at + p * step), Lent(answer.base, answer.at + p * stride),
                        1, 0, 0)
 
     def crossed(self) -> Int:

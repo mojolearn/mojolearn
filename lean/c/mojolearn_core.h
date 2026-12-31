@@ -1712,6 +1712,12 @@ typedef struct mojolearn_table {
  * (nn.init's tensor, clip_grad_norm_'s gradients, an out=), so a language that tells a shared borrow from a mutable one
  * lends that call's arrays mutably. The same bit in mojolearn_function_array's *dtypes marks each array it writes. */
 #define MOJOLEARN_FUNCTION_WRITES_IN_PLACE 1073741824
+/* A bit of mojolearn_function_describe's *flags: two calls of the function with equal arguments, given no array to write,
+ * answer equal words and do nothing else. A function without the bit declares nothing. */
+#define MOJOLEARN_FUNCTION_REPEATABLE 134217728
+/* A bit of mojolearn_function_describe's *flags, never without MOJOLEARN_FUNCTION_REPEATABLE: each element of every answer
+ * depends on the same element of the array arguments alone (they broadcast) and on the values that are no arrays. */
+#define MOJOLEARN_FUNCTION_ELEMENTWISE 67108864
 
 /* ---- info ------------------------------------------------------------------------------------- */
 
@@ -2722,7 +2728,10 @@ int64_t mojolearn_function_find(const char *name, int64_t *function);
  * MOJOLEARN_GIL_FREE when calls of it may run on several threads at once ("THREADS"). No function is traced for that
  * yet: every function answers 0 today (one call of it at a time per process). *flags also carries
  * MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix), and
- * MOJOLEARN_FUNCTION_WRITES_IN_PLACE when it writes an array it is given (audit w682d). Every pointer may be NULL. */
+ * MOJOLEARN_FUNCTION_WRITES_IN_PLACE when it writes an array it is given (audit w682d). It carries
+ * MOJOLEARN_FUNCTION_REPEATABLE when two calls with equal arguments, given no array to write, answer equal words and do
+ * nothing else, and with it MOJOLEARN_FUNCTION_ELEMENTWISE when each element of its answers depends on the same element
+ * of its array arguments alone. Every pointer may be NULL. */
 int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
                                     int64_t *devices, int64_t *modes, int64_t *flags);
 
@@ -3202,6 +3211,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 689975522184683072LL
+#define MOJOLEARN_SCHEMA_HASH 532808771388236960LL
 
 #endif /* MOJOLEARN_CORE_H */

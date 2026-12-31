@@ -1,0 +1,9 @@
+diff --git a/autograd/program_slots.mojo b/autograd/program_slots.mojo
+--- a/autograd/program_slots.mojo
++++ b/autograd/program_slots.mojo
+@@ -208,4 +208,4 @@
+         over = True
+         var dims = List[Int](capacity=max(p.in_shapes[k].ndim, 1))
+-        dims.append(inputs[k].count)
++        dims.append(1)  # SABOTAGE (w1261-points-as-one): the points' input is read as the one number it was captured as
+         for axis in range(1, p.in_shapes[k].ndim):  # small-loop(a shape's axes: at most 8)

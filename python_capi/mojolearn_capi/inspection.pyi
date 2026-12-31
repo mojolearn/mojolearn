@@ -7,6 +7,7 @@ from typing import Any, Literal
 from ._typing import ArrayLike, Estimator, Float, Int, NDArray, NestedValue
 
 __all__ = [
+    'decision_boundary_grid',
     'partial_dependence',
     'permutation_importance',
 ]
@@ -20,6 +21,9 @@ class _permutation_importance_answer(tuple[NDArray, NDArray, NDArray]):
     importances_mean: NDArray
     importances_std: NDArray
     importances: NDArray
+
+def decision_boundary_grid(X: ArrayLike, *, grid_resolution: Int = ..., eps: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+    """The grid of points at which a decision boundary over two features is drawn, as sklearn.inspection.DecisionBoundaryDisplay makes it: from eps below each feature's least value to eps above its greatest, in grid_resolution even steps."""
 
 def partial_dependence(estimator: Estimator, X: ArrayLike, features: Int | str | Sequence[Any], *, sample_weight: ArrayLike | None = ..., categorical_features: Sequence[Any] | None = ..., feature_names: Sequence[str] | None = ..., response_method: Literal["auto", "predict_proba", "decision_function"] = ..., percentiles: tuple[Any, ...] = ..., grid_resolution: Int = ..., custom_values: Mapping[Any, Any] | None = ..., method: Literal["auto", "brute", "recursion"] = ..., kind: Literal["average", "individual", "both"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> _partial_dependence_answer:
     """Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion')."""
