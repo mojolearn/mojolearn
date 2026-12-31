@@ -300,7 +300,7 @@ comptime MODEL_CHAIN = CHAIN_KERNEL and not is_defined["MOJOLEARN_MODEL_CHAIN_FU
 # captured Program's chain records: autograd/chain_api.mojo `_chain_answer`), over its one operand, the value that
 # enters the group; its backward is one launch (autograd/chain_rule.mojo `chain_backward`: OP_CHN_VJP into that
 # operand), reached through the rule set a version-2 description's backward is handed: ModelRules answers every tag
-# it does not own with ImportRules, which holds the chain's rule (autograd/import_rules.mojo; 208 is no tag of
+# it does not own with ImportRules, which holds the chain's rule (autograd/import_rules.mojo; 212 is no tag of
 # ModelRules' own families: read against each `owns`). WHY THE GRADIENT IS THE LAYERS': the chain's backward walks the
 # steps last to first, g <- F(vjp_s(g, the forward's own words)), each step's VJP function the one the layer's own
 # backward launch calls, on the words it loads (~/mojolearn-evidence/w1199/proofs.md section 1: the rows of a tape map
