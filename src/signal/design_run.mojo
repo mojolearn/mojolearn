@@ -34,6 +34,7 @@ from signal.peak_cells import PK_FIRST, peak_cell
 from signal.pole_cells import PO_FIRST, PQ_FIRST, pole_cell, pole_sequence
 from signal.samples_run import wide_kernel
 from signal.system_cells import SC_FIRST, system_cell
+from signal.window_cells import WC_FIRST, window_cell
 from core.block_barrier import team_barrier as dev_barrier
 
 comptime _TPB = 256
@@ -44,7 +45,9 @@ def _cell_of[CELL: Int](e: Int, w: DW, a: StepArgs):
     """A design's step, or one of signal/line_cells.mojo's (lane w804), signal/peak_cells.mojo's or signal/pole_cells.mojo's
     (lane w842), or a filter's form's or a linear system's, signal/form_cells.mojo's and signal/system_cells.mojo's (lane w1281):
     chosen when the step is compiled."""
-    comptime if CELL >= SC_FIRST:
+    comptime if CELL >= WC_FIRST:  # (a short-time transform's window: signal/window_cells.mojo)
+        window_cell[CELL](e, w, a)
+    elif CELL >= SC_FIRST:
         system_cell[CELL](e, w, a)
     elif CELL >= FC_FIRST:
         form_cell[CELL](e, w, a)

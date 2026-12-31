@@ -326,8 +326,8 @@
       "signature": ["win", "hop", "desired_dual", "*", "scaled", "device"],
       "entry": {"operation": 26},
       "arrays": [
-        {"like": "first_number", "name": "win", "doc": "The window, 1-D, real or complex."},
-        {"like": "second_number", "name": "desired_dual", "optional": true, "doc": "The wished window, win's length; None is ones."}],
+        {"like": "first_number", "name": "win", "device_read": ["F64", "C128", "F32"], "doc": "The window, 1-D, real or complex."},
+        {"like": "second_number", "name": "desired_dual", "optional": true, "device_read": ["F64", "C128", "F32"], "doc": "The wished window, win's length; None is ones."}],
       "params": [
         {"name": "hop", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!"], "stage": "construct", "value": "int", "doc": "The samples between two windows."},
         {"name": "scaled", "type": "truthy", "default": true, "pack": {"int": 71}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Let the wished window be scaled."},
