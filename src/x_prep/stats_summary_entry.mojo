@@ -23,7 +23,7 @@ functions at the same places):
     (float64 elements), 3 axis's sequence (as the measures')
   ints (SU_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's rank, 10 .. 17 its extents, 18 axis's
     form, 19 axis, 20 the lower limit given, 21 nan_policy, 22 the upper limit given, 23 the lower limit inclusive, 24
-    the upper one, 25 keepdims, 26 bias, 27 fisher, 28 normalize, 29 moment's order form (1 a number, 2 an array), 30
+    the upper one, 25 keepdims, 26 bias (zmap: scored by itself), 27 fisher, 28 normalize, 29 moment's order form (1 a number, 2 an array), 30
     the orders' count, 31 moment's center given, 32 axis's sequence count, 33 kstat's n, 34 trim1's tail (0 right,
     1 left), 35 the scale's form (1 a number, 2 'normal'), 36 the centre (0 median, 1 mean)
   floats (SU_FN_FLOATS): 0 the lower limit (circular: low), 1 the upper (circular: high), 2 the power, proportiontocut or
@@ -110,6 +110,9 @@ comptime _Q_LOW_CLOSED = 23
 comptime _Q_HIGH_CLOSED = 24
 comptime _Q_KEEPDIMS = 25
 comptime _Q_BIAS = 26
+#: zmap's: the scores are compare's own values (x_prep/stats_masked_entry.mojo's zscore), whose rule for a deviation of rounding
+#: alone holds; 0 in stats.zmap's request, which has no such word
+comptime _Q_ITSELF = 26
 comptime _Q_FISHER = 27
 comptime _Q_NORMALIZE = 28
 comptime _Q_ORDER_FORM = 29
@@ -573,8 +576,6 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
     var own = operation == SU_FN_GZSCORE
     var sa = _first_array(a, q)
     var ca = _first_array(a, q) if own else _second_array(a, q)
-    # (lane w1241) an array scored by itself is zscore's own rule for a slice without a deviation (SciPy's zscore is zmap(a, a))
-    var itself = sa.address == ca.address
     var two = _two_plans(a, q, sa.dims, ca.dims, "operands could not be broadcast together", True)
     var ps = two.x.copy()
     var pc = two.y.copy()
@@ -611,7 +612,7 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
     var dst = r.prog.alloc(2 * total)
     var z = dst if identity else r.prog.work(2 * total)
     prep_program_stage(r.prog.program, SU_LOGSCORE if own else SU_SCORE, total, lines, ps.n, centre, std, z,
-                       1 if own or itself else 0)
+                       1 if own or q[unsafe_offset=_Q_ITSELF] != 0 else 0)
     if not identity:
         var back = r.prog.put_ints(_unlaid_lines(ps))
         prep_program_stage(r.prog.program, SP_ORDER_GATHER, 2 * total, z, back, dst)

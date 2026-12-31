@@ -31,7 +31,7 @@ from x_prep.stats_masked import (
     MA_COUNT, MA_FILL, MA_FILL_WIDE, MA_HELD, MA_KEY, MA_MEAN, MA_SPREAD, MA_TALLY, MA_UNKEY, MA_WEIGHT, MA_WORDS,
 )
 from x_prep.stats_measures_entry import _i64_tree, _laid, _read_d, _words
-from x_prep.stats_nulls import SN_MASKED, SN_QUANTILE
+from x_prep.stats_nulls import SN_MASKED, SN_QUANTILE, SNQ_LINEAR
 from x_prep.stats_nulls_run import line_sums, merged_with_places
 from x_prep.stats_ranks import SR_NARROW
 from x_prep.stats_shares_entry import _lines64
@@ -66,7 +66,7 @@ struct MaskedCall(Movable):
     var prog: EncProgram
     var owners: List[Int]
     var lent: FnProgLent
-    #: by filled array: its place in the arena, its 4-byte words, whether it is to be host words on every column
+    #: by filled array: its place in the arena, its 4-byte words
     var made: List[Int]
     #: by filled array: the address word the next function is given
     var words: List[Int]
@@ -117,10 +117,9 @@ struct MaskedCall(Movable):
         prep_program_stage(self.prog.program, SR_NARROW, x.count, x.x, o)
         return o
 
-    def filled(mut self, x: Masked, beside: Int, wide: Bool, home: Bool = False) -> Int:
+    def filled(mut self, x: Masked, beside: Int, wide: Bool) -> Int:
         """The array with NaN where it is masked, or where `beside` (the mask of the array it is paired with, value by value, or -1) is,
-        left for the next function: which of `words` it is. Its values are binary64 (`wide`) or float32. `home`: as host words on
-        every column, for a function whose table takes no other."""
+        left for the next function: which of `words` it is. Its values are binary64 (`wide`) or float32."""
         var values = x.x if x.wide == wide else self.narrowed(x)
         var words = x.count * (2 if wide else 1)
         var o = self.prog.alloc(words)
@@ -128,7 +127,6 @@ struct MaskedCall(Movable):
             prep_program_stage(self.prog.program, SN_MASKED + (MA_FILL_WIDE if wide else MA_FILL), x.count, values, x.mask, beside, o)
         self.made.append(o)
         self.made.append(words)
-        self.made.append(1 if home else 0)
         self.tallies.append(self.tally(x, beside))
         return len(self.tallies) - 1
 
@@ -145,19 +143,19 @@ struct MaskedCall(Movable):
     def run(mut self) raises:
         """The one run; `words` holds the filled arrays' addresses from here on."""
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            for k in range(len(self.made) // 3):  # small-loop(the call's arrays)
-                if self.made[3 * k + 2] != 0 or self.made[3 * k + 1] == 0:
+            for k in range(len(self.made) // 2):  # small-loop(the call's arrays)
+                if self.made[2 * k + 1] == 0:
                     continue
-                var room = self.lent.answers.room(self.made[3 * k + 1])
-                self.lent.kept.append(self.made[3 * k])
-                self.lent.kept.append(self.made[3 * k + 1])
-                self.lent.kept.append(self.lent.slots.slot(room, self.made[3 * k + 1]))
+                var room = self.lent.answers.room(self.made[2 * k + 1])
+                self.lent.kept.append(self.made[2 * k])
+                self.lent.kept.append(self.made[2 * k + 1])
+                self.lent.kept.append(self.lent.slots.slot(room, self.made[2 * k + 1]))
         self.ran.append(fn_prog_run_kept(fn_select_plan().route, self.prog, self.owners, self.lent.sources, self.lent.kept))
         var base = self.ran[0].address()
         var stays = 0
-        for k in range(len(self.made) // 3):  # small-loop(the call's arrays)
-            var word = base + 4 * self.made[3 * k]
-            if stays < len(self.lent.kept) // 3 and self.lent.kept[3 * stays] == self.made[3 * k] and self.made[3 * k + 1] > 0:
+        for k in range(len(self.made) // 2):  # small-loop(the call's arrays)
+            var word = base + 4 * self.made[2 * k]
+            if stays < len(self.lent.kept) // 3 and self.lent.kept[3 * stays] == self.made[2 * k] and self.made[2 * k + 1] > 0:
                 word = fold_x_word(self.lent.kept[3 * stays + 2])
                 stays += 1
             self.words.append(word)
@@ -230,10 +228,9 @@ def sorted_of(mut prog: EncProgram, x: Lines) -> Sorted:
     return sorted_keys(prog, keys, x.n, x.d)
 
 
-def quantiles_of(mut prog: EncProgram, s: Sorted, probs: Int, m: Int, method: Int, positions: Int, dst: Int):
-    """The m quantiles of every line at the probabilities `probs` (m binary64 words a line), by a definition of
-    x_prep/stats_nulls.mojo SN_QUANTILE."""
-    prep_program_stage(prog.program, SN_QUANTILE, s.d * m, s.values, s.n, s.valid, probs, m, method, -1, dst, positions)
+def medians_of(mut prog: EncProgram, s: Sorted, halves: Int, dst: Int):
+    """The median of every line (`halves`: 1/2 once a line), as x_prep/stats_nulls.mojo SN_QUANTILE's."""
+    prep_program_stage(prog.program, SN_QUANTILE, s.d, s.values, s.n, s.valid, halves, 1, SNQ_LINEAR, -1, dst)
 
 
 @fieldwise_init
