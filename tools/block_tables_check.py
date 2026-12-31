@@ -125,6 +125,11 @@ DELEGATES = (
         "block_param_sizes": "ngk_sizes", "block_param_names": "ngk_names",
         "block_init_bounds": "ngk_bounds", "block_tensor_dims": "ngk_dims",
         "block_shape": "ngk_shape", "block_forward": "ngk_forward"}),
+    # audit w1306 (2026-12-31): sparsemax (105); no parameters; its VJP is NnSparsemaxRules (ModelRules)
+    ("autograd/nn_sparsemax.mojo", "is_nn_sparsemax", {
+        "block_param_sizes": None, "block_param_names": None,
+        "block_init_bounds": None, "block_tensor_dims": None,
+        "block_shape": "nn_sparsemax_shape", "block_forward": "nn_sparsemax_forward"}),
     ("autograd/nn_conv_blocks.mojo", "is_nn_conv", {
         "block_param_sizes": "nnc_param_sizes", "block_param_names": "nnc_param_names",
         "block_init_bounds": "nnc_init_bounds", "block_tensor_dims": "nnc_tensor_dims",

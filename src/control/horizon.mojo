@@ -395,6 +395,8 @@ struct HorizonRun(Movable):
         self.run.run[HZ_LINEAR](B * controls, B * controls * T * n, StepInts(0, self.q_at, step))
         if rows > 0:
             self.run.run[HZ_SIDES](B * rows, B * rows, StepInts(0, self.low_at, self.high_at))
+        # (OSQP's method and not cvxlayers.quadratic_program's: a side may be infinite, or a lower and an upper one equal, as the caller's bounds are
+        # on the device, and that program's form, G x <= h with an inside, would need a count of rows read off those numbers on the host)
         var call = LibraryCall(String("optimize.solve_qp"))
         call.setting("eps_abs", SchemaValue(SCHEMA_VALUE_FLOAT, eps, String("")))
         call.setting("eps_rel", SchemaValue(SCHEMA_VALUE_FLOAT, eps, String("")))

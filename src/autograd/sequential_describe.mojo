@@ -33,6 +33,7 @@ from autograd.sequential_admit import (
     seq_decl_size_name, seq_decl_size_last_axis, seq_decl_form,
     # lane w719: the layers whose parameters and output follow from the input's width alone (`seq_width_layer`)
     SEQ_SILU, SEQ_RMS_NORM, SEQ_IDENTITY, SEQ_HARDSIGMOID, SEQ_LOG_SOFTMAX, SEQ_RELU6, SEQ_SOFTMIN, SEQ_GLU,
+    SEQ_SPARSEMAX,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -464,7 +465,7 @@ def _keeps_width(code: Int) -> Bool:
     answers the model's input or an earlier layer's output)."""
     return ((code >= SEQ_RELU and code <= SEQ_RESIDUAL) or code == SEQ_BRANCH
             or (code >= SEQ_SILU and code <= SEQ_RMS_NORM) or (code >= SEQ_IDENTITY and code <= SEQ_HARDSIGMOID)
-            or code == SEQ_LOG_SOFTMAX or (code >= SEQ_RELU6 and code <= SEQ_SOFTMIN))
+            or code == SEQ_LOG_SOFTMAX or (code >= SEQ_RELU6 and code <= SEQ_SOFTMIN) or code == SEQ_SPARSEMAX)
 
 
 def seq_width_layer(d: SeqDesc) -> Int:

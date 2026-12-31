@@ -218,7 +218,8 @@ In a recorded session these answers now carry gradients in the arrays they are m
   constraints. **`cvxlayers.quadratic_program`** is OptNet's layer, **`linear_program`** a linear program with a small quadratic term,
   **`constrained_least_squares`** and **`project_polytope`** two common programs by name. **`cvxlayers.cone_program_vjp`** is the
   gradient itself. A problem whose solution has no derivative says so in its answer and is refused in the backward.
-- **`cvxlayers.sparsemax`**, **`project_simplex`** and **`project_box`** are exact projections with gradients.
+- **`cvxlayers.sparsemax`** and **`project_simplex`** are exact projections with gradients, and **`nn.Sparsemax`**
+  (`Sequential.sparsemax`) is the layer.
 
 ### Orthogonal polynomials
 

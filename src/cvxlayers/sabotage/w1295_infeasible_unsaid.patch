@@ -1,7 +1,7 @@
 diff --git a/cvxlayers/cone_body.mojo b/cvxlayers/cone_body.mojo
 --- a/cvxlayers/cone_body.mojo
 +++ b/cvxlayers/cone_body.mojo
-@@ -607,3 +607,3 @@
+@@ -604,3 +604,3 @@
          if dlt(by, D64_ZERO) and dle(dmul(ws[L.sc + SC_BMAX], pulled), dmul(_CERTAIN, dneg(by))):
 -            status = ST_INFEASIBLE
 +            status = ST_NUMERICAL  # SABOTAGE (w1295-infeasible-unsaid)

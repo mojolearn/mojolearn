@@ -1,8 +1,8 @@
 {
   "module": "cvxlayers",
-  "declares": {"repeatable": ["cone_program", "quadratic_program", "linear_program", "constrained_least_squares", "project_polytope", "cone_program_vjp", "project_simplex", "sparsemax", "project_box"]},
+  "declares": {"repeatable": ["cone_program", "quadratic_program", "linear_program", "constrained_least_squares", "project_polytope", "cone_program_vjp", "project_simplex", "sparsemax"]},
   "source": "lane w1295 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01: differentiable convex optimization layers; reference CVXPYlayers). The library has no modelling language, so the canonical forms are the functions: the cone form with the names of SCS and diffcp (A, b, c, P and the cones z, l, q; the solution x, y, s), which CVXPYlayers itself solves and differentiates, and OptNet's quadratic program in the names of its paper (Q, q, A, b, G, h). Searched before adding: optimize.solve_qp is OSQP's ADMM in float32 with rows l <= Ax <= u, no second-order cone, and a rule for one polished problem; optimize.linprog serves one problem's vertex; no projection onto a simplex or a polytope and no sparsemax was in the library.",
-  "note": "cvxlayers/cvxlayers_fn_entry.mojo states the request. NEW NUMERICS: the interior-point method over a product of cones (cvxlayers/cone_body.mojo), the implicit rule at its solution (cvxlayers/adjoint_body.mojo), the threshold of a simplex (cvxlayers/nearest_cells.mojo). Everything is float32 at the boundary and 64-bit words inside.",
+  "note": "cvxlayers/cvxlayers_fn_entry.mojo states the request. NEW NUMERICS: the interior-point method over a product of cones (cvxlayers/cone_body.mojo), the implicit rule at its solution (cvxlayers/adjoint_body.mojo), the threshold of a simplex (core/simplex_line.mojo). Everything is float32 at the boundary and 64-bit words inside.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -111,7 +111,7 @@
     },
     {
       "name": "project_polytope",
-      "doc": "The point of a polytope {x: A x = b, G x <= h} nearest to v, as a layer: it minimizes 1/2 |x - v|^2. Differentiable in v and in the polytope. Batches, answers and the ProgramSolution are quadratic_program's; objective is half the squared distance. For a box and for a simplex project_box and project_simplex have formulas and solve no program. Example: project_polytope([2, 2], A=[[1, 1]], b=[1]) has x = (0.5, 0.5).",
+      "doc": "The point of a polytope {x: A x = b, G x <= h} nearest to v, as a layer: it minimizes 1/2 |x - v|^2. Differentiable in v and in the polytope. Batches, answers and the ProgramSolution are quadratic_program's; objective is half the squared distance. For a simplex project_simplex has a formula and solves no program; onto a box a point is moved by clamping it. Example: project_polytope([2, 2], A=[[1, 1]], b=[1]) has x = (0.5, 0.5).",
       "signature": ["v", "A", "b", "G", "h", "*", "eps", "max_iter", "device"],
       "entry": {"operation": 5},
       "result_class": {"name": "ProgramSolution", "fields": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"]},
@@ -159,7 +159,7 @@
     {
       "name": "sparsemax",
       "doc": "Sparsemax (Martins and Astudillo, 2016): probabilities along an axis, as softmax gives them, but with exact zeros. It is the point of the probability simplex nearest to the input. Differentiable; its gradient is that of the places above 0. Example: sparsemax([1.0, 0.5, -1.0]) is [0.75, 0.25, 0].",
-      "note": "A name of its own beside project_simplex: the reference of a network's activation, with torch.nn.functional.softmax's arguments; one body (cvxlayers/nearest_cells.mojo `simplex_line`).",
+      "note": "A name of its own beside project_simplex: the reference of a network's activation, with torch.nn.functional.softmax's arguments; one body (core/simplex_line.mojo), which Sequential's layer sparsemax runs too.",
       "signature": ["input", "dim", "*", "device"],
       "entry": {"operation": 7}, "fixed": [{"int": 137, "value": 1}, {"float": 2, "value": 1.0}],
       "arrays": [{"like": "P", "name": "input", "optional": false, "doc": "The scores, an array of one axis or more."}],
@@ -169,20 +169,6 @@
       ],
       "outputs": {"like": "project_simplex"},
       "conformance": {"refusal": {"param": "dim", "kind": "str", "value": "last", "text": "TypeError: mojolearn.cvxlayers: dim must be an int, got str"}}
-    },
-    {
-      "name": "project_box",
-      "doc": "The point of the box {x: lower <= x <= upper} nearest to v: each number moved to the bound it is past. Differentiable in v (between the bounds) and in the bounds (where v is at or past one). Each bound is one number, one for each place of v's last axis, or an array of v's shape. NaN stays NaN. Example: project_box([-2, 0.5, 3], 0, 1) is [0, 0.5, 1].",
-      "signature": ["v", "lower", "upper", "*", "device"],
-      "entry": {"operation": 8},
-      "arrays": [
-        {"like": "P", "name": "v", "optional": false, "doc": "The points, of any shape."},
-        {"like": "A", "name": "lower", "optional": false, "doc": "The lower bounds."},
-        {"like": "b", "name": "upper", "optional": false, "doc": "The upper bounds, none under its lower one."}
-      ],
-      "params": ["device"],
-      "outputs": {"like": "project_simplex"},
-      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
   ]
 }

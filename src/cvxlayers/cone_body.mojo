@@ -20,8 +20,8 @@ The predictor's q is -u; with alpha its step to the boundary and sigma = (1 - al
 
 THE START solves the same system with W = I for the least |s| (Andersen, Dahl and Vandenberghe's), then moves s and y into the cone.
 
-THE STOP, on the scaled problem: the measure is the greatest of |A x + s - b| / (1 + |b|), |P x + A'y + c| / (1 + |c|) (greatest entries) and
-s'y / max(1, |objective|). Below 2^-40 the run ends; it ends too where the measure no longer halves after it met `eps`. The best iterate is the
+THE STOP, on the scaled problem: the measure is the greatest of |A x + s - b| / (1 + |b|), |P x + A'y + c| / (1 + max(|c|, |P x|, |A'y|)) and
+s'y / max(1, |objective|), |.| the greatest entry. Below 2^-40 the run ends; it ends too where the measure no longer halves after it met `eps`. The best iterate is the
 answer. CV_STALLS iterations without a better iterate, or a number that is not finite: ended as numerical.
 
 THE CERTIFICATES, with d = 2^-24, looked for at every iterate before one meets `eps`; |b|, |c|, |P| the greatest entries.
@@ -60,9 +60,9 @@ from cvxlayers.system_cells import (
     sy_factor, sy_go, sy_solve,
 )
 from cvxlayers.words import (
-    CV_REFINE, CvLayout, CvShape, FORM_MATRIX, PW_FORM, PW_JOIN, PW_MAXIT, SC_ALPHA, SC_BEST, SC_BEST_MU, SC_BNORM, SC_CNORM, SC_KAPPA, SC_MU,
+    CV_REFINE, CvLayout, CvShape, FORM_MATRIX, PW_FORM, PW_JOIN, PW_MAXIT, SC_ALPHA, SC_BEST, SC_BEST_MU, SC_BMAX, SC_CMAX, SC_KAPPA, SC_MU,
     SC_NIT, SC_OBJ, SC_RUN, SC_SHIFT_S, SC_SHIFT_Y, SC_SMU, SC_STALLS, SC_STATUS, ST_INFEASIBLE, ST_LIMIT, ST_NOT_CONVEX, ST_NUMERICAL, ST_SOLVED,
-    SC_BMAX, SC_CMAX, SC_PMAX, ST_UNBOUNDED, cv_shape,
+    SC_PMAX, ST_UNBOUNDED, cv_shape,
 )
 from optimize.simplex_body import VF, VI, VW
 
@@ -285,8 +285,6 @@ def cone_cell[S: Int](L: CvLayout, g: CvShape, C: CvProgram, R: CvAnswer, pi: VI
         for i in range(m):  # native data loop (over the rows)
             ws[L.kept_y + i] = D64_ZERO
             ws[L.kept_s + i] = D64_ZERO
-        ws[L.sc + SC_BNORM] = dadd(D64_ONE, bnorm)
-        ws[L.sc + SC_CNORM] = dadd(D64_ONE, cnorm)
         ws[L.sc + SC_BMAX] = bnorm
         ws[L.sc + SC_CMAX] = cnorm
         ws[L.sc + SC_RUN] = UInt64(1) if curved else UInt64(0)
@@ -577,7 +575,8 @@ def _test(L: CvLayout, g: CvShape, pi: VI, ws: VW, eps: D64):
     var curve = dsub(dsub(along, across), cx)
     var objective = dadd(dmul(D64_HALF, curve), cx)
     var mu = ddiv(gap, dfrom_int(max(g.blocks(), 1)))
-    var measure = dmax(dmax(ddiv(left_p, ws[L.sc + SC_BNORM]), ddiv(left_x, ws[L.sc + SC_CNORM])),
+    var cmax = ws[L.sc + SC_CMAX]
+    var measure = dmax(dmax(ddiv(left_p, dadd(D64_ONE, ws[L.sc + SC_BMAX])), ddiv(left_x, dadd(D64_ONE, dmax(cmax, dmax(bent, pulled))))),
                        ddiv(dabs(gap), dmax(D64_ONE, dabs(objective))))
     var best = ws[L.sc + SC_BEST]
     var finite = dlt(dadd(sum, dadd(dabs(gap), dabs(objective))), D64_INF)
@@ -602,7 +601,6 @@ def _test(L: CvLayout, g: CvShape, pi: VI, ws: VW, eps: D64):
         status = ST_NUMERICAL
     elif not dle(ws[L.sc + SC_BEST], eps):
         var falls = dmul(_CERTAIN, dneg(cx))
-        var cmax = ws[L.sc + SC_CMAX]
         if dlt(by, D64_ZERO) and dle(dmul(ws[L.sc + SC_BMAX], pulled), dmul(_CERTAIN, dneg(by))):
             status = ST_INFEASIBLE
         elif dlt(cx, D64_ZERO) and dle(dmul(cmax, meets), falls) and dle(dmul(cmax, bent), dmul(ws[L.sc + SC_PMAX], falls)):
