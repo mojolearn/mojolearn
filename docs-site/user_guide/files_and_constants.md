@@ -7,9 +7,9 @@
 | Format | Names |
 |---|---|
 | Matrix Market | `io.mmread`, `io.mminfo`, `io.mmwrite` |
-| MATLAB, versions 5 to 7.2 | `io.loadmat`, `io.whosmat`, `io.savemat` |
+| MATLAB, versions 4 and 5 to 7.3 (written: 4 and 5) | `io.loadmat`, `io.whosmat`, `io.savemat` |
 | WAV sound | `io.wavfile.read`, `io.wavfile.write` |
-| ARFF | `io.arff.loadarff` |
+| ARFF | `io.arff.loadarff`, `io.arff.savearff` |
 | Harwell-Boeing | `io.hb_read`, `io.hb_write` |
 | netCDF, classic formats | `io.netcdf_file`, `io.netcdf_write` |
 
@@ -61,6 +61,6 @@ z = model.predict(grid).reshape(200, 200)
 ```
 
 `spatial.delaunay_plot_2d` and `spatial.convex_hull_plot_2d` do the same for a triangulation and a hull, and
-`cluster.hierarchy.dendrogram` for a linkage. The curves are `metrics.roc_curve`, `metrics.precision_recall_curve`,
+`cluster.hierarchy.dendrogram` for a linkage. The three functions of `spatial` and the grid have gradients in a session. The curves are `metrics.roc_curve`, `metrics.precision_recall_curve`,
 `metrics.det_curve`, `calibration.calibration_curve`, `inspection.partial_dependence`, `model_selection.learning_curve` and
 `model_selection.validation_curve`.

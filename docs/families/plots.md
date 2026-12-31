@@ -23,4 +23,15 @@ Where the computation of the other drawing functions is:
 | `LearningCurveDisplay`, `ValidationCurveDisplay` | `model_selection.learning_curve`, `validation_curve` |
 | `PredictionErrorDisplay` | nothing to compute: it draws the targets against the predictions, or their difference |
 
-The arithmetic is binary64 in a stated order on the host of every column: a picture's coordinates go to a plotting library.
+## Where each runs
+
+The grid of a decision boundary goes to an estimator, so it is made on the device (`grid.mojo`) and stays where X is. The three
+pictures' lines are laid out on the CPU on every column, and a GPU library says so in a notice: a triangulation's edges are put in
+order and counted before the answer has a size, a hull has a few sides that a plotting library reads on the host, and how many of a
+diagram's ridges end and how many do not follows from the values. The arithmetic is binary64 in a stated order on both.
+
+## Gradients (`rules_plots.mojo`)
+
+Each rule is the function's own formula. A segment moves with the points or vertices it joins, the limits with the points at the box's
+sides, an open ridge's far end with its vertex, its two points and the box, a point of the grid with the least and the greatest row.
+Which points are joined stands. An open ridge whose middle lies level with the points' mean has no derivative and is refused in words.
