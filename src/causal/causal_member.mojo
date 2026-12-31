@@ -1110,8 +1110,8 @@ def _ipw_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(held_x)
     _ = len(held_y)
     var kept = CausalBlock(Int(mask.unsafe_ptr()), MEMBER_U8, 1, n)
-    _ = len(mask)  # lane rt-seq: alive past CausalBlock's copy (the DRLearner fold fix's rule)
     _ipw_keep(slot, call, res, iterations, bounds, _f64_block(e), _f64_block(res.weights), kept^)
+    _ = len(mask)  # lane rt-seq: alive past CausalBlock's copy (the DRLearner fold fix's rule)
 
 
 def _ipw_fit_there(slot: _SlotPtr, call: _CallPtr, y: MemberLeft, t: _Vec, pin: _Vec, n: Int, d: Int) raises:
@@ -2621,6 +2621,7 @@ def _boot_fit(slot: _SlotPtr, call: _CallPtr, at: Int) raises:
                     var told = MemberLeft(member_handoff_floats(call[].route, slot_named(
                         call[].route, made.blocks[CAUSAL_B_DR_PSEUDO].at(), treatments * n, 1)))
                     var home = member_handoff_home(call[].route, told.slot.view())
+                    _ = told.slot.given()  # read by the download above
                     unsafe_memcpy(dest=f32_at(outcomes_at + 4 * r * treatments * n), src=ptr32(home), count=treatments * n)
                     _ = len(home)
                 elif staged:

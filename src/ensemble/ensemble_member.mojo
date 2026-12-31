@@ -15448,6 +15448,7 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var known = List[MemberLabels]()
         var more = List[MemberLabels]()
         var guess = MemberLeft(score_columns_there(call[].route, said.slot.view(), List[MemberLabels](), name, known, True))
+        _ = said.slot.given()  # read by the coding above
         var truth = MemberLeft(score_columns_there(call[].route, member_word_view(call[].y.data, n, t), known, name, more, True))
         if not guess.slot.given() or not truth.slot.given():
             raise Error("ValueError: Input contains NaN or infinity.")
