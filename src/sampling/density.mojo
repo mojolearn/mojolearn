@@ -16,6 +16,7 @@ CARE: once per call and per round; nothing per point on the host but the setup's
 from autograd.program_literals import ProgramLiterals
 from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO
 from core.device_write import DEVICE_ARRAY_BIT
+from core.member_dtypes import MEMBER_F64
 from core.dist_law_cells import DLC_EXP
 from core.dist_law_make import base_law
 from core.dist_law_run import GIVEN_LOWER, LawRun, Spread, law_density, law_quantile, law_tails
@@ -36,6 +37,8 @@ from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
 
 comptime ON_DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 comptime Run = StepRun[SamplingBody, ON_DEVICE]
+#: The dtype word of a run's own float64 words for LawRun.array (core/dist_law_run.mojo): on the device where the run is.
+comptime _RUN_WORD = (MEMBER_F64 | DEVICE_ARRAY_BIT) if ON_DEVICE else MEMBER_F64
 
 #: what is asked of a density
 comptime ASK_PDF = 0
@@ -254,8 +257,8 @@ struct Density(Movable):
             return
         var steps = LawRun()
         var law = self._parsed()
-        law.place = steps.array(place_of(run, self.law_at), law.words, ON_DEVICE)
-        var at = steps.array(place_of(run, x), count, ON_DEVICE)
+        law.place = steps.array(place_of(run, self.law_at), law.words, _RUN_WORD)
+        var at = steps.array(place_of(run, x), count, _RUN_WORD)
         var size: List[Int] = [count]
         var over = Spread(1, size^)
         var answer: Int
@@ -298,8 +301,8 @@ struct Density(Movable):
         """The law's own quantiles of the `count` probabilities from `p`, into the words from `x`."""
         var steps = LawRun()
         var law = self._parsed()
-        law.place = steps.array(place_of(run, self.law_at), law.words, ON_DEVICE)
-        var at = steps.array(place_of(run, p), count, ON_DEVICE)
+        law.place = steps.array(place_of(run, self.law_at), law.words, _RUN_WORD)
+        var at = steps.array(place_of(run, p), count, _RUN_WORD)
         var size: List[Int] = [count]
         var answer = law_quantile(steps, law, Spread(1, size^), at, GIVEN_LOWER)
         steps.answer(answer, place_of(run, x), count)
