@@ -63,7 +63,8 @@ from autograd.fold_ops import OP_AGS_LOSS_PART, ags_loss_term, ags_is_loss_part
 # chain replaces launches of the bodies above, and keeps their 16-byte loads and stores
 from autograd.import_ops import OP_IMP_CHAIN_FWD, op_imp_chain_fwd, op_imp_chain_fwd4
 # lane w1199: so does the chain's backward into an operand of the output's shape (autograd/chain_ops.mojo)
-from autograd.chain_ops import OP_CHN_VJP, op_chn_vjp, op_chn_vjp4
+from autograd.chain_ops import OP_CHN_VJP, op_chn_vjp, op_chn_vjp4, OP_CHN_FWD_FMA
+from checks.mode_policy import FAST_BUILD
 # lane w1199: the chain family's two fold leaves (a broadcast operand's gradient; a chain into a reduction) are staged
 # as the leaves they replace are: the same contiguous 64-term leaves, the term computed where those load it
 from autograd.chain_ops import (
@@ -212,6 +213,25 @@ def ag_fold_staged_kernel[OP: Int](
 
 
 # ---------------------------------------------------------------- E
+# `fast` ALONE (lane w1199): the chain's forward with fused multiply-adds (autograd/chain_ops_fast.mojo, a marked
+# fast-only module) takes the four-element route as the identical chain does. The dispatch only: no `identical` build
+# launches OP_CHN_FWD_FMA or compiles a statement of those bodies.
+@always_inline
+def _chn_fma4(t0: Int, a: Args):
+    comptime if FAST_BUILD:
+        from autograd.chain_ops_fast import op_chn_fwd_fma4
+        op_chn_fwd_fma4(t0, a)
+    return
+
+
+@always_inline
+def _chn_fma1(t: Int, a: Args):
+    comptime if FAST_BUILD:
+        from autograd.chain_ops_fast import op_chn_fwd_fma
+        op_chn_fwd_fma(t, a)
+    return
+
+
 def ag_vec4_kernel[OP: Int](
     p0: FP, p1: FP, p2: FP, p3: FP, p4: FP, p5: FP,
     p6: FP, p7: FP, p8: FP, p9: FP, p10: FP, p11: FP,
@@ -224,6 +244,7 @@ def ag_vec4_kernel[OP: Int](
     comptime IS_AG = OP >= OP_AG_FIRST and OP <= OP_AG_LAST
     comptime IS_CHAIN = OP == OP_IMP_CHAIN_FWD  # lane w1176
     comptime IS_CHAIN_VJP = OP == OP_CHN_VJP  # lane w1199
+    comptime IS_CHAIN_FMA = OP == OP_CHN_FWD_FMA  # lane w1199, `fast` alone
     var q = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var t0 = q * AG_VEC
     var count = Int(n)
@@ -240,6 +261,8 @@ def ag_vec4_kernel[OP: Int](
                 op_imp_chain_fwd4(t0, a)
             elif IS_CHAIN_VJP:
                 op_chn_vjp4(t0, a)
+            elif IS_CHAIN_FMA:
+                _chn_fma4(t0, a)
             else:
                 apply_autograd_data_vec4[OP](t0, a)
         else:
@@ -251,6 +274,8 @@ def ag_vec4_kernel[OP: Int](
                     op_imp_chain_fwd(t, a)
                 elif IS_CHAIN_VJP:
                     op_chn_vjp(t, a)
+                elif IS_CHAIN_FMA:
+                    _chn_fma1(t, a)
                 else:
                     apply_autograd_data[OP](t, a)
                 t += 1
@@ -307,7 +332,7 @@ def ag_pass6_op[OP: Int]() -> Bool:
         or (AG_ELEM_VEC4 and (OP == OP_AG_BIN_FWD or OP == OP_AG_BIN_VJP or OP == OP_AG_UNARY_FWD
                               or OP == OP_AG_UNARY_VJP or OP == OP_AG_REDUCE_VJP or OP == OP_AG_ACCUMULATE
                               or OP == OP_AG_DROPOUT_FWD or OP == OP_AG_DROPOUT_VJP or OP == OP_IMP_CHAIN_FWD
-                              or OP == OP_CHN_VJP))
+                              or OP == OP_CHN_VJP or OP == OP_CHN_FWD_FMA))
         or (AG_TRANSPOSE_TILE and OP == OP_AG_TRANSPOSE)
     )
 

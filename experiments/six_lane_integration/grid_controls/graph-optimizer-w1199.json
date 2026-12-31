@@ -68,6 +68,26 @@
       "status": "written, A/B owed",
       "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): pow of two tensors, minimum, maximum, the comparisons and logical and / or are steps of a chain of elementwise steps (autograd/import_ops.mojo THE CHAIN, bit 15 of a step word). It acts where chains are formed. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_PAIRS.",
       "grid": "exclude"
+    },
+    "graph_fast_fma_chain": {
+      "define": "MOJOLEARN_GRAPH_FAST_FMA_CHAIN",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION=1",
+          "MOJOLEARN_GRAPH_FAST_FMA_CHAIN=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/chain_ops_fast.mojo GRAPH_FAST_FMA_CHAIN"
+      ],
+      "binding": [],
+      "bits_change": true,
+      "status": "written, A/B owed",
+      "note": "fast only (an identical build refuses the define at compile time: autograd/chain_api.mojo _launch_forward): a multiply and the add after it inside a chain as one fused multiply-add. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_FMA_CHAIN.",
+      "grid": "exclude"
     }
   }
 }

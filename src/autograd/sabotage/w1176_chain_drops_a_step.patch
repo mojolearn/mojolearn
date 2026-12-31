@@ -1,7 +1,7 @@
 diff --git a/autograd/chain_api.mojo b/autograd/chain_api.mojo
 --- a/autograd/chain_api.mojo
 +++ b/autograd/chain_api.mojo
-@@ -596,5 +596,5 @@
+@@ -599,5 +599,5 @@
      # step that read it would have filled it) and bound to one slot
      var a = Args()
 -    a.i0 = steps

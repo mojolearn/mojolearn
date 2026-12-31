@@ -80,7 +80,9 @@ from autograd.op_declared import OPC_MINIMUM, OPC_MAXIMUM, OPC_COMPARE
 from autograd.ops import ADD, SUBTRACT, MULTIPLY, DIVIDE, LOG, SCALE, AXIS_ALL, AXIS_ROWS, AXIS_COLS, AG_FOLD_LEAF
 from autograd.chain_ops import (
     OP_CHN_VJP, OP_CHN_VJP_PART, OP_CHN_FOLD_PART, CHN_READS_OUTPUT, CHN_FOLD_SINGLE, CHN_FOLD_PASSES,
+    OP_CHN_FWD_FMA,
 )
+from checks.mode_policy import FAST_BUILD
 from autograd.fold import fold_extent, fold_outputs, fold_partials, fold_single_launch, blocked_fold_finish
 
 #: the session's codes of the steps (autograd/ops_api.mojo OPS_ADD .. OPS_SCALE, OPS_ERF, OPS_SOFTPLUS, OPS_SILU,
@@ -528,6 +530,7 @@ def chain_launch[E: Exec](
     The launch, and so the chain's kernel, is compiled only into a build made with -D MOJOLEARN_GRAPH_CHAIN_FUSION
     (CHAIN_KERNEL: the experiment that makes chains, default off). A build without it forms no chain, instantiates no
     kernel of OP_IMP_CHAIN_FWD on any column, and answers nothing here (a chain handed to it by hand runs its steps)."""
+    comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_FMA_CHAIN"](), "MOJOLEARN_GRAPH_FAST_FMA_CHAIN is a `fast` relaxation: an `identical` build does not take it"
     comptime if CHAIN_KERNEL:
         return _chain_launch(tape, ex, x, ints, fs)
     else:
@@ -692,7 +695,7 @@ def _chain_launch[E: Exec](
             return Optional[Tensor](_chain_fold(tape, ex, a, _fold_mean(ints, fold_at), fold_axis, shape, rows, cols))
     var output = tape.reserve(ex, n)
     a.p0 = output
-    ex.launch[OP_IMP_CHAIN_FWD](a, n)
+    _launch_forward(ex, a, n, wanted == 0)
     var answer = _chain_answer(tape, ex, x, a, output, shape, wanted, edge_slots, edge_places, rows, cols)
     if fold_at >= 0:
         var axis = _fold_axis(ints, fold_at)
@@ -700,6 +703,22 @@ def _chain_launch[E: Exec](
             return Optional[Tensor](tape.mean(ex, answer, axis))
         return Optional[Tensor](tape.sum(ex, answer, axis))
     return Optional[Tensor](answer)
+
+
+def _launch_forward[E: Exec](mut ex: E, a: Args, n: Int, free: Bool) raises:
+    """The chain's forward launch (OP_IMP_CHAIN_FWD). `fast` ALONE, behind its define (autograd/chain_ops_fast.mojo
+    GRAPH_FAST_FMA_CHAIN, lane w1199): where the chain records no gradient (`free`) and holds a multiply that the next
+    step's add or subtract takes, the launch is that module's, the pair one fused multiply-add. The dispatch only: no
+    `identical` build compiles a statement of it, and defining the switch there is a compile error (`chain_launch`)."""
+    comptime if FAST_BUILD:
+        from autograd.chain_ops_fast import GRAPH_FAST_FMA_CHAIN, chain_fma_mark
+        comptime if GRAPH_FAST_FMA_CHAIN:
+            if free:
+                var marked = a
+                if chain_fma_mark(marked):
+                    ex.launch[OP_CHN_FWD_FMA](marked, n)
+                    return
+    ex.launch[OP_IMP_CHAIN_FWD](a, n)
 
 
 def _chain_answer[E: Exec](

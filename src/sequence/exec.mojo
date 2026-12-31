@@ -37,7 +37,7 @@ from sequence.launch_profile import launch_profile_level, launch_profile_record
 from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART, OP_AGF_LEVEL, agk_colsum_args
 from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two after OP_RNV_DIRECT_DX
 from autograd.import_ops import OP_IMP_CHAIN_FWD  # the task weight of a chain of elementwise steps (lane w1176)
-from autograd.chain_ops import OP_CHN_VJP, OP_CHN_VJP_PART, OP_CHN_FOLD_PART  # the task weights of a chain's backward and of its reduction (lane w1199)
+from autograd.chain_ops import OP_CHN_VJP, OP_CHN_VJP_PART, OP_CHN_FOLD_PART, OP_CHN_FWD_FMA  # the task weights of a chain's backward and of its reduction (lane w1199)
 from autograd.ops import AG_FOLD_LEAF
 from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
 # audit-new-finance: the task weights
@@ -281,6 +281,9 @@ def _element_weight[OP: Int](a: Args) -> Int:
     # a leaf of a chain's own reduction: AG_FOLD_LEAF words of the chain
     elif OP == OP_CHN_FOLD_PART:
         return max(a.i0, 1) * _ELEMENT * AG_FOLD_LEAF
+    # (`fast` alone: the chain's forward with fused multiply-adds: a chain's element)
+    elif OP == OP_CHN_FWD_FMA:
+        return max(a.i0, 1) * _ELEMENT
     else:
         return _ELEMENT
 

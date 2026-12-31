@@ -450,6 +450,23 @@ def chn_fold_part_finish(t: Int, a: Args, s: Float32):
         st(a.p0, t, s)
 
 
+# `fast` ALONE (lane w1199): the chain's forward with a multiply and the add after it as one fused multiply-add
+# (autograd/chain_ops_fast.mojo, a marked fast-only module: OP_CHN_FWD_FMA). The dispatch only: no `identical` build
+# launches the code or compiles a statement of that body.
+from checks.mode_policy import FAST_BUILD
+
+comptime OP_CHN_FWD_FMA = 4623
+
+
+@always_inline
+def _apply_chain_fast(t: Int, a: Args):
+    """OP_CHN_FWD_FMA's body, in a `fast` build (nothing in any other)."""
+    comptime if FAST_BUILD:
+        from autograd.chain_ops_fast import op_chn_fwd_fma
+        op_chn_fwd_fma(t, a)
+    return
+
+
 @always_inline
 def apply_chain[OP: Int](t: Int, a: Args):
     """The OP_CHN_FIRST..OP_CHN_LAST family (sequence/dispatch.mojo)."""
@@ -459,3 +476,5 @@ def apply_chain[OP: Int](t: Int, a: Args):
         op_chn_vjp_part(t, a)
     elif OP == OP_CHN_FOLD_PART:
         op_chn_fold_part(t, a)
+    elif OP == OP_CHN_FWD_FMA:
+        _apply_chain_fast(t, a)

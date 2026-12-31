@@ -1,7 +1,7 @@
 diff --git a/autograd/chain_api.mojo b/autograd/chain_api.mojo
 --- a/autograd/chain_api.mojo
 +++ b/autograd/chain_api.mojo
-@@ -176,5 +176,5 @@
+@@ -178,5 +178,5 @@
          return IMP_POW
      if code == OPC_MINIMUM:
 -        return IMP_MINIMUM

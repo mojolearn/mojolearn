@@ -3239,3 +3239,7 @@ checks/native_tests/autograd_chain_fold.mojo	autograd/sabotage/w1199_chain_fold_
 # w1199-chain-pair-maximum-for-minimum: autograd/chain_api.mojo _pair_kind hands a minimum step maximum's kind (both
 # columns). autograd_chain_pairs case 0 FAILS ("the chain's answer or a gradient differs from its steps'")
 checks/native_tests/autograd_chain_pairs.mojo	autograd/sabotage/w1199_chain_pair_maximum_for_minimum.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_PAIRS=1
+# w1199-chain-fma-adds-twice: autograd/chain_ops_fast.mojo _fma_tail (`fast` alone) adds the absorbed sum's operand twice.
+# autograd_chain_fma_fast test_fma_body FAILS in EVERY build ("x w + b is not 2^-24"): the check calls the fast module's
+# own functions on host memory, so the arm needs no fast library and no define (both columns)
+checks/native_tests/autograd_chain_fma_fast.mojo	autograd/sabotage/w1199_chain_fma_adds_twice.patch
