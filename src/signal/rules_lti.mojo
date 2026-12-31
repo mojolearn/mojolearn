@@ -158,7 +158,7 @@ def _system(call: RuleCall, mut s: RuleStatement, discrete: Bool) raises -> _Sys
             if one < 0:
                 return made^
             made.parts.append(one)
-        if s.p.dim(made.parts[0], 0) > ROOTS_MOST:
+        if s.p.dim(made.parts[0], 0) > ROOTS_MOST and call.name != "signal.cont2discrete":
             return made^
     elif form == 3:
         made.z = pair_given(s, call, _item(0))

@@ -11,6 +11,8 @@ once a call; another length by Bluestein's convolution over them, its filter tra
 signal/design_cells.mojo's, run by signal/design_run.mojo: every column makes the same words. The numbers are a filter's own
 and never a signal's. No state."""
 from core.d64_words import D64_HALF, D64_ONE, dw, dv
+from core.device_lent import LentAnswers
+from core.fn_entry_kit import FnResult
 from signal.design_cells import (
     DC_CAUSAL, DC_CHIRP_FILTER, DC_CHIRP_IN, DC_CHIRP_OUT, DC_COPY, DC_EXP, DC_LIFT, DC_LOAD, DC_LOG, DC_MESH, DC_PRODUCT,
     DC_REAL, DC_SIZE, DC_SPECTRUM, DC_STAGE, DC_TAPS, DC_WAVE, StepArgs,
@@ -84,13 +86,6 @@ struct Dft64(ImplicitlyCopyable, Movable):
         to = self.other(at)
         run.run[DC_CHIRP_OUT](self.n, 50 * self.n, StepArgs(at, to, self.n, turned, d0=dw(1.0 / Float64(self.top))))
         return to
-
-
-def _numbers(words: List[UInt64]) -> List[Float64]:
-    var values = List[Float64](capacity=len(words))
-    for i in range(len(words)):  # small-loop(a copy of the taps)
-        values.append(dv(words[i]))
-    return values^
 
 
 def wavelet_central(psi: List[Float64]) raises -> Float64:
@@ -177,8 +172,8 @@ def minimum_phase_run[DEVICE: Bool](address: Int, n: Int, dtype: Int, there: Boo
 
 
 def sampled_taps[DEVICE: Bool](numtaps: Int, freq: List[Float64], gain: List[Float64], nyq: Float64, points: Int,
-                               window: List[Float64], antisymmetric: Bool) raises -> List[Float64]:
-    """firwin2's taps from its admitted points (freq rising, no two alike); `window` numtaps values, or none: the response at
+                               window: List[Float64], antisymmetric: Bool, mut fields: FnResult, mut stay: LentAnswers) raises:
+    """Into field 0: firwin2's taps from its admitted points (freq rising, no two alike); `window` numtaps values, or none: the response at
     points + 1 mesh frequencies, turned by the filter's delay, and the first taps of its inverse transform of 2 points
     values, times the window. (points log points operations and not a sum over the mesh a tap: lane w793.)"""
     var n = len(freq)
@@ -202,4 +197,4 @@ def sampled_taps[DEVICE: Bool](numtaps: Int, freq: List[Float64], gain: List[Flo
     var at = t.transform(run, t.p, True)
     run.run[DC_TAPS](numtaps, 4 * numtaps,
                      StepArgs(at, made, numtaps, odd, 2 * n if len(window) > 0 else -1, d0=dw(1.0 / Float64(length))))
-    return _numbers(run.take(made, numtaps))
+    run.vector(made, numtaps, fields, stay)

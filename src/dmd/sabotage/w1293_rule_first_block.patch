@@ -1,7 +1,7 @@
---- a/dmd/rules_dmd.mojo
-+++ b/dmd/rules_dmd.mojo
-@@ -444,3 +444,3 @@
-         for i in range(d):  # small-loop(the delays)
--            blocks.append(s.p.narrow(x, 1, i, n - d + 1))
-+            blocks.append(s.p.narrow(x, 1, 0 * i, n - d + 1))  # SABOTAGE w1293-rule-first-block: every block's gradient to the first
-         return s.p.join(blocks, 0)
+--- a/dmd/rule_parts.mojo
++++ b/dmd/rule_parts.mojo
+@@ -159,3 +159,3 @@
+     for i in range(d):  # small-loop(the delays)
+-        blocks.append(s.p.narrow(x, 1, i, n - d + 1))
++        blocks.append(s.p.narrow(x, 1, 0 * i, n - d + 1))  # SABOTAGE w1293-rule-first-block: every block's gradient to the first
+     return s.p.join(blocks, 0)

@@ -48,7 +48,7 @@ from signal.rules_system_input import (
     FN_RULE_SYSTEM_INPUT, fn_system_input_find, fn_system_input_rule, fn_system_input_words,
 )
 from signal.rules_systems import (
-    fn_systems_find, fn_systems_holds, fn_systems_outputs, fn_systems_state, fn_systems_traits, fn_systems_words,
+    fn_systems_find, fn_systems_holds, fn_systems_outputs, fn_systems_state, fn_systems_traits, fn_systems_words, SYSTEMS_FIRST,
 )
 from signal.rules_windows import fn_windows_find, fn_windows_state, fn_windows_words, FN_RULE_WINDOWS
 from x_fft.fft_rule import fft_adjoint_words
@@ -127,7 +127,9 @@ struct SignalRules(RuleFamily):
 
     @staticmethod
     def inlines(rule: Int) -> Bool:
-        return (rule >= FN_RULE_LINEAR_FIRST and rule <= FN_RULE_LINEAR_LAST) or fn_pack_holds(rule)
+        # (and what control's rules call: the arithmetic of systems, a system sampled)
+        return ((rule >= FN_RULE_LINEAR_FIRST and rule <= FN_RULE_LINEAR_LAST) or fn_pack_holds(rule) or rule == SYSTEMS_FIRST
+                or rule == FN_RULE_SAMPLED)
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:

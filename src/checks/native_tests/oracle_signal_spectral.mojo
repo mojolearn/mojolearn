@@ -75,14 +75,10 @@ def _dpss(c: OracleCase) raises -> List[List[Float64]]:
     r.q[2] = c.word("SYM", 1)
     r.q[3] = c.word("NORM", DPSS_WORD_NONE)
     r.q[4] = c.word("RATIOS", 0)
-    r.q[5] = len(win)
-    r.q[6] = len(rat)
     r.f[0] = c.real("NW", 0.0)
-    r.a[0] = _addr(win)
-    r.a[1] = _addr(rat)
     var d = spectral_dpss_decode(r.words())
-    dpss_host(d.m, d.nw, d.kmax, d.norm, d.sym, d.ratios, DW(unsafe_from_address=d.dst),
-              DW(unsafe_from_address=d.rdst if d.ratios else d.dst))
+    dpss_host(d.m, d.nw, d.kmax, d.norm, d.sym, d.ratios, DW(unsafe_from_address=_addr(win)),
+              DW(unsafe_from_address=_addr(rat)))
     # lane native-fix (2026-12-08): the request named after the decode reads its words by address (`r.words()` was
     # its last named use, so the decoders read freed spans: 'alloc failed: returned a null pointer', rc 132 at
     # de88929710); the same in _multitaper and _lomb

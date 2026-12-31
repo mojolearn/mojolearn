@@ -1,0 +1,8 @@
+diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
+--- a/control/linear_fn_entry.mojo
++++ b/control/linear_fn_entry.mojo
+@@ -381,3 +381,3 @@
+     var seen = c.run.answer_wide(handle, String("C"), p, n)
+-    if first > 0:
++    if first > 1000000:  # SABOTAGE (w1296-series-states)
+         a = c.run.reordered(c.run.reordered(a, first, False), first, True)

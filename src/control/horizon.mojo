@@ -9,12 +9,19 @@ one quadratic program in the controls, which optimize.solve_qp solves (control/l
 Q_ holds Q for the stages 1 .. T - 1 and P for the last. H and the rows of the constraints are the same at every step of the loop and for
 every state of a batch, so they are made once and only q and the sides change.
 
+HOW EXACT A PLAN IS. solve_qp's iteration stops at its tolerance eps, about 1e-5 of the controls. Where bounds are active its polish solves their
+equations; where none is it does nothing (OSQP's own rule), so the plan is made exact here: one step u <- u - H^-1 (H u + q), the slope H u + q
+in float64 from the plan's own states, H^-1 by the one Cholesky factor of H (linalg.cho_factor), made at the first plan that asks for it and
+kept for the loop. A program without a bound asks solve_qp nothing: two such steps from u = 0.
+
+SERIAL BY NATURE: a state follows from the one before it, a step of the loop from the step before. The states of a batch are one launch.
+
 `HorizonBody` is the arithmetic, float64 in 64-bit words, a thread an entry or a column; `HorizonRun` runs it on this library's column and hands
 the program over in float32, in device memory on a GPU. No state outside the call. UNSAFE MEMORY OPERATIONS: offsets inside the call's two
 arrays; the addresses of the caller's arrays, of the program's and of the answers."""
 from std.memory import bitcast, unsafe_memcpy
 from control.linear_run import LibraryCall, library_field
-from core.d64_words import D64, D64_ONE, D64_ZERO, dcanon, dfma, dfrom_f32, dgt, dlt, dsub, dto_f32
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, dfma, dfrom_f32, dgt, dlt, dneg, dsub, dto_f32
 from core.device_lent import LentAnswers, answer_land, answer_words, device_view, lent_words
 from core.fn_f5_shared import f5_words32
 from core.member_dtypes import MEMBER_F32
@@ -74,12 +81,27 @@ comptime HZ_SIDES = 8        # (problem, row): the lower side to int a1, the upp
 comptime HZ_CLIP = 9         # (problem, control): the plan from the float32 bits at int a1, inside its bounds
 comptime HZ_STATES = 10      # (problem, number of the T + 1 states)
 comptime HZ_KEEP = 11        # (problem): step a1 of the loop taken
+comptime HZ_REST = 12        # (problem, control): the plan at 0
+comptime HZ_SLOPE = 13       # (control, problem) of -(H u + q) at the plan, to int a1; a2 the loop's step
+comptime HZ_MOVE = 14        # (problem, control): the step at int a1, laid as HZ_SLOPE's, taken where int a2 + problem is not 0
 
 
 @always_inline
 def _row_of(step: Int, stage: Int, rows: Int) -> Int:
     var row = step + stage
     return row if row < rows else rows - 1
+
+
+@always_inline
+def _inside(v: D64, row: Int, i: MutPointer[Int32, MutAnyOrigin], u: MutPointer[UInt64, MutAnyOrigin]) -> D64:
+    """Control `row` of a plan inside its bounds."""
+    if Int(i[unsafe_offset=HI_BY_U]) == 0:
+        return v
+    var low = u[unsafe_offset=Int(i[unsafe_offset=HW_ULO]) + row]
+    var high = u[unsafe_offset=Int(i[unsafe_offset=HW_UHI]) + row]
+    if dlt(v, low):
+        return low
+    return high if dgt(v, high) else v
 
 
 struct HorizonBody(StepBody):
@@ -184,15 +206,35 @@ struct HorizonBody(StepBody):
             i[unsafe_offset=q.a2 + t] = bitcast[DType.int32](dto_f32(high))
         elif STEP == HZ_CLIP:
             var v = dfrom_f32(bitcast[DType.float32](i[unsafe_offset=q.a1 + t]))
-            if Int(i[unsafe_offset=HI_BY_U]) != 0:
-                var row = t % (T * m)
-                var low = u[unsafe_offset=Int(i[unsafe_offset=HW_ULO]) + row]
-                var high = u[unsafe_offset=Int(i[unsafe_offset=HW_UHI]) + row]
-                if dlt(v, low):
-                    v = low
-                if dgt(v, high):
-                    v = high
-            u[unsafe_offset=Int(i[unsafe_offset=HW_PLAN]) + t] = v
+            u[unsafe_offset=Int(i[unsafe_offset=HW_PLAN]) + t] = _inside(
+                v, t % (T * m), i.unsafe_origin_cast[MutAnyOrigin](), u.unsafe_origin_cast[MutAnyOrigin]())
+        elif STEP == HZ_REST:
+            u[unsafe_offset=Int(i[unsafe_offset=HW_PLAN]) + t] = D64_ZERO
+        elif STEP == HZ_SLOPE:
+            var B = Int(i[unsafe_offset=HI_B])
+            var column = t // B
+            var problem = t - column * B
+            var stage = column // m
+            var plan = Int(i[unsafe_offset=HW_PLAN]) + (problem * T + stage) * m
+            var states = Int(i[unsafe_offset=HW_X]) + (problem * (T + 1) + 1) * n
+            var total = D64_ZERO
+            for k in range(stage * n, T * n):  # the states behind the control
+                var time = _row_of(q.a2, k // n + 1, Int(i[unsafe_offset=HI_XR_ROWS]))
+                var off = dsub(u[unsafe_offset=states + k], u[unsafe_offset=Int(i[unsafe_offset=HW_XR]) + time * n + k % n])
+                total = dfma(u[unsafe_offset=weighed + k * width + n + column], off, total)
+            var wanted = Int(i[unsafe_offset=HW_UR]) + _row_of(q.a2, stage, Int(i[unsafe_offset=HI_UR_ROWS])) * m
+            for a in range(m):  # small-loop(the controls)
+                total = dfma(u[unsafe_offset=Int(i[unsafe_offset=HW_R]) + (column - stage * m) * m + a],
+                             dsub(u[unsafe_offset=plan + a], u[unsafe_offset=wanted + a]), total)
+            i[unsafe_offset=q.a1 + t] = bitcast[DType.int32](dto_f32(dcanon(dneg(total))))
+        elif STEP == HZ_MOVE:
+            var problem = t // (T * m)
+            var row = t - problem * T * m
+            if i[unsafe_offset=q.a2 + problem] != Int32(0):
+                var at = Int(i[unsafe_offset=HW_PLAN]) + t
+                var step = dfrom_f32(bitcast[DType.float32](i[unsafe_offset=q.a1 + row * Int(i[unsafe_offset=HI_B]) + problem]))
+                u[unsafe_offset=at] = _inside(dadd(u[unsafe_offset=at], step), row, i.unsafe_origin_cast[MutAnyOrigin](),
+                                              u.unsafe_origin_cast[MutAnyOrigin]())
         elif STEP == HZ_STATES:
             var problem = t // ((T + 1) * n)
             var row = t - problem * (T + 1) * n - n
@@ -257,6 +299,10 @@ struct HorizonRun(Movable):
     var q_at: Int
     var low_at: Int
     var high_at: Int
+    #: B words: 1 where a problem's plan is to be made exact, no bound of it being active
+    var idle_at: Int
+    #: the factor of H, a RESULT the entry frees: 0 not asked for yet, -1 there is none (H is not positive definite in float32)
+    var factor: Int
     var rooms: LentAnswers
     #: where the solver reads them; 0: not made yet
     var p_there: Int
@@ -289,7 +335,9 @@ struct HorizonRun(Movable):
         self.q_at = self.rows_at + rows * controls
         self.low_at = self.q_at + B * controls
         self.high_at = self.low_at + B * rows
-        var ints = self.high_at + B * rows
+        self.idle_at = self.high_at + B * rows
+        self.factor = 0
+        var ints = self.idle_at + B
         if words > _MOST or ints > _MOST or words < 0 or ints < 0:
             raise Error("ValueError: mojolearn.control.linear_mpc: a horizon of " + String(T) + " stages of " + String(n) + " states and " + String(m)
                         + " controls holds more numbers than one call's 32-bit places name; take a shorter horizon")
@@ -383,15 +431,26 @@ struct HorizonRun(Movable):
             self.rows_there = self._lent(self.rows_at, rows * controls, 0)
 
     def plan(mut self, step: Int, eps: Float64, turns: Int, duals: Int, duals_there: Bool, mut states: List[Int32],
-             mut polish: List[Int32]) raises:
+             mut polish: List[Int32], mut results: List[Int]) raises:
         """The plan of every problem from the state it stands at: the program made, solved (polished, so its active rows are the solver's own
-        record) and its controls and states; the multipliers of the constraints to `duals`, `states` and `polish` the solver's words."""
+        record) and its controls and states; the multipliers of the constraints to `duals`, `states` and `polish` the solver's words. `results`:
+        the call's RESULTS, which the entry frees."""
         var B = self.ask.problems
         var T = self.ask.horizon
         var n = self.ask.n
         var controls = T * self.ask.m
         var rows = self.ask.rows()
         self.run.run[HZ_FREE](B * T * n, B * T * n * n, StepInts())
+        if rows == 0 and self._factored(results):
+            self.run.run[HZ_REST](B * controls, B * controls, StepInts())
+            self._reached()
+            self._flagged(List[Int32](length=B, fill=Int32(1)))
+            for _ in range(2):  # small-loop(the step from 0, and what its rounding left)
+                self._exact(step)
+            for _ in range(B):  # PACK: the solver's words for a program it need not iterate on
+                states.append(Int32(1))
+                polish.append(Int32(2))
+            return
         self.run.run[HZ_LINEAR](B * controls, B * controls * T * n, StepInts(0, self.q_at, step))
         if rows > 0:
             self.run.run[HZ_SIDES](B * rows, B * rows, StepInts(0, self.low_at, self.high_at))
@@ -411,6 +470,8 @@ struct HorizonRun(Movable):
             call.array("A", self.rows_there, _DEVICE, [rows, controls])
             call.array("l", self.low_there, _DEVICE, [B, rows])
             call.array("u", self.high_there, _DEVICE, [B, rows])
+        var idle = List[Int32](capacity=B)
+        var some = False
         var handle = call.run()
         try:
             var made = result_at(handle)
@@ -426,10 +487,72 @@ struct HorizonRun(Movable):
             for b in range(B):  # PACK: the solver's words
                 states.append(codes[unsafe_offset=b])
                 polish.append(words[unsafe_offset=b])
+                var unbounded = codes[unsafe_offset=b] == Int32(1) and words[unsafe_offset=b] == Int32(2)
+                idle.append(Int32(1) if unbounded else Int32(0))
+                some = some or unbounded
         finally:
             verify_c_result_free(handle)
         self.run.run[HZ_CLIP](B * controls, B * controls, StepInts(0, self.gate))
-        self.run.run[HZ_STATES](B * (T + 1) * n, B * (T + 1) * n * controls, StepInts())
+        self._reached()
+        if some and self._factored(results):
+            self._flagged(idle)
+            self._exact(step)
+
+    def _reached(mut self) raises:
+        """The states of the plan."""
+        var numbers = self.ask.problems * (self.ask.horizon + 1) * self.ask.n
+        self.run.run[HZ_STATES](numbers, numbers * self.ask.horizon * self.ask.m, StepInts())
+
+    def _factored(mut self, mut results: List[Int]) raises -> Bool:
+        """Whether H has its Cholesky factor: made at the first question, kept for the loop (module note)."""
+        if self.factor == 0:
+            var controls = self.ask.horizon * self.ask.m
+            var call = LibraryCall(String("linalg.cho_factor"))
+            call.array("a", self.p_there, _DEVICE, [controls, controls])
+            try:
+                self.factor = call.run()
+                results.append(self.factor)
+            except:  # (H is not positive definite in float32: the solver's own plan stands)
+                self.factor = -1
+        return self.factor != -1
+
+    def _flagged(mut self, idle: List[Int32]) raises:
+        """Which problems' plans `_exact` moves, one int a problem."""
+        var count = len(idle)
+        comptime if _DEVICE:
+            var given = lent_words[DType.int32](self.run.ctx[0], Int(idle.unsafe_ptr()), count, False)
+            var own = self.run.on_i[0].create_sub_buffer[DType.int32](self.idle_at, count)
+            self.run.ctx[0].enqueue_copy(dst_buf=own, src_buf=given)
+            self.run.ctx[0].synchronize()
+            _ = given^  # read by the copy the wait ended, as the host's list
+            _ = own^
+        else:
+            unsafe_memcpy(dest=self.run.i.unsafe_ptr().unsafe_offset(self.idle_at), src=idle.unsafe_ptr(), count=count)
+        _ = len(idle)  # read through its address above
+
+    def _exact(mut self, step: Int) raises:
+        """One step of each flagged plan by the factor of H, and the states again (module note HOW EXACT A PLAN IS)."""
+        var B = self.ask.problems
+        var controls = self.ask.horizon * self.ask.m
+        self.run.run[HZ_SLOPE](B * controls, B * controls * self.ask.horizon * self.ask.n, StepInts(0, self.q_at, step))
+        self.q_there = self._lent(self.q_at, B * controls, self.q_there)
+        var held = result_at(self.factor)
+        var c = library_field(self.factor, String("c"))
+        var call = LibraryCall(String("linalg.cho_solve"))
+        call.setting("check_finite", SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))  # (a state that is no number stays one)
+        call.array("c", held[].arrays[c].device_word(0) if held[].arrays[c].on_device() else Int(held[].arrays[c].data.unsafe_ptr()),
+                   held[].arrays[c].on_device(), [controls, controls])
+        call.array("b", self.q_there, _DEVICE, [controls, B])
+        var handle = call.run()
+        try:
+            var made = result_at(handle)
+            var x = library_field(handle, String("x"))
+            self._taken(made[].arrays[x].on_device(), made[].arrays[x].device_word(0) if made[].arrays[x].on_device()
+                        else Int(made[].arrays[x].data.unsafe_ptr()), B * controls)
+        finally:
+            verify_c_result_free(handle)
+        self.run.run[HZ_MOVE](B * controls, B * controls, StepInts(0, self.gate, self.idle_at))
+        self._reached()
 
     def _taken(mut self, there: Bool, address: Int, count: Int) raises:
         """The solution's float32 words to the gate, where HZ_CLIP reads them."""
