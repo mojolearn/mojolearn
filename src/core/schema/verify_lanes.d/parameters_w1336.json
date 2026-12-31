@@ -33,5 +33,22 @@
    "expect_source": "By hand, as identity.w1336.ridge-sag-max-iter. Fault arm w1336-sag-cut-unsaid: no notice, WRONG on both columns.",
    "function": "linear_model.ridge_regression",
    "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "solver", "kind": "str", "text": "sag"}, {"key": "max_iter", "kind": "int", "integer": 1}],
-   "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}]}
+   "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}]},
+  {"lane": "identity.w1336.radius-brute", "old_case": "RadiusNeighborsRegressor(algorithm='brute')", "profile": "identity",
+   "note": "RadiusNeighborsRegressor(radius=1.5, algorithm='brute') on 0, 1, 7, 8 with the same targets, asked at 0.5 and 7.25; execution_ says that the brute-force search answered.",
+   "expect": {"values": [0.5, 7.5], "atol": 1e-6},
+   "expect_source": "By hand: within 1.5 of 0.5 lie 0 and 1, of 7.25 lie 7 and 8. Fault arm w1336-radius-brute-by-the-cover: a GPU library's ball cover answers and execution_ is 1, 1, 0, WRONG there.",
+   "expect_attributes": [{"of": "execution_", "values": [1, 0, 0], "tolerance": 0, "dtype": "I32", "shape": [3]}],
+   "estimator": "RadiusNeighborsRegressor", "construct": {"radius": 1.5, "algorithm": "brute"}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 7, 8]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 1, 7, 8]}]},
+             {"method": "predict", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.5, 7.25]}]}]},
+  {"lane": "identity.w1336.radius-auto", "old_case": "RadiusNeighborsRegressor()", "profile": "identity",
+   "note": "The rows of identity.w1336.radius-brute under the default algorithm; execution_ says what answered: the ball cover on a GPU library, every row compared on the CPU column.",
+   "expect": {"values": [0.5, 7.5], "atol": 1e-6},
+   "expect_source": "By hand, as identity.w1336.radius-brute. Fault arm w1289c-rbc-radius-said-brute: execution_ 1, 0, 0 on a GPU library, WRONG there.",
+   "expect_attributes": [{"of": "execution_", "values": [1, 0, 0], "tolerance": 0, "dtype": "I32", "shape": [3], "column": "cpu"},
+                         {"of": "execution_", "values": [1, 1, 0], "tolerance": 0, "dtype": "I32", "shape": [3], "column": "gpu"}],
+   "estimator": "RadiusNeighborsRegressor", "construct": {"radius": 1.5}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 7, 8]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 1, 7, 8]}]},
+             {"method": "predict", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.5, 7.25]}]}]}
  ]}

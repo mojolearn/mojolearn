@@ -200,6 +200,8 @@ from cluster.neighbor_search import (
     neighbor_leaf_export, neighbor_leaf_import,
     neighbor_auto_takes_tree, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_radius,
 )
+from cluster.tree_state import NEIGHBOR_EXEC_ROUTE
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_AUTO, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
     neighbor_algorithm_refuse, neighbor_tree_serves,
@@ -657,14 +659,40 @@ def _pair_metric(slot: _SlotPtr) -> Bool:
 
 @always_inline
 def _pair_scan(slot: _SlotPtr) -> Bool:
-    """Of `_pair_metric`'s, a search that reads every row: algorithm='brute', and yule, which no tree bounds."""
+    """Of the tree entry's searches, one that reads every row: algorithm='brute' (`_pair_metric`'s, and a GPU library's
+    radius search: `_radius_reads_all`), and yule, which no tree bounds."""
     return slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE or slot[].metric == NEIGHBOR_CODE_PAIR_LAST
 
 
 def _pair_said(slot: _SlotPtr):
-    """`execution_` after a tree-entry search that read every row for a state of `_pair_metric`: the brute-force search."""
-    if _pair_metric(slot) and _pair_scan(slot):
+    """`execution_` after a tree-entry search that read every row (`_pair_scan`): the brute-force search."""
+    if _pair_scan(slot):
         slot[].search.ran_other(0)
+
+
+@always_inline
+def _radius_reads_all(slot: _SlotPtr) -> Bool:
+    """algorithm='brute' within a radius on a GPU library (lane w1336): the radius search's own pass there is a random ball
+    cover, which 'rbc' names, so the tree entry answers from one leaf, every row read by the same comparison (the CPU
+    column's pass compares every row itself). For the four metrics of that pass; the others are refused as they were
+    (`_rbc_refuse`), and a scope's fold queries keep the pass, whose name `execution_` says."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    else:
+        if (slot[].search.algorithm != NEIGHBOR_ALGORITHM_BRUTE or slot[].rbc or slot[].fp
+                or slot[].query_fold.has_fold != 0):
+            return False
+        var code = slot[].rbc_metric
+        return (code == KNN_DIST_L2_SQRT_UNEXPANDED or code == KNN_DIST_L1 or code == KNN_DIST_LINF
+                or (code == KNN_DIST_LP and slot[].metric_arg >= 1.0))
+
+
+def _cover_said(slot: _SlotPtr):
+    """`execution_` after a search named 'rbc': the ball cover's (1), and on the CPU column, which computes the cover's
+    answer by comparing every row (neighbors/knn_host_predict.mojo), that every row was read (lane w1336)."""
+    slot[].search.ran_other(1)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        slot[].search.execution[NEIGHBOR_EXEC_ROUTE] = Int32(1)
 
 
 def _effective_metric_code(spelled: Int, p: Float64) -> Int:
@@ -877,7 +905,7 @@ def _search_fit(slot: _SlotPtr, call: _CallPtr, fit: Bool) raises:
     state's). One compare for a brute-force state."""
     slot[].searched = False
     if slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE:
-        if _pair_metric(slot):
+        if slot[].search.built:  # (`_pair_metric`'s, or a GPU library's radius search: one leaf over the last fit's rows)
             neighbor_search_drop(slot[].search)
         return
     neighbor_search_drop(slot[].search)  # (a GPU library's tree releases its device words: lane w748's audit)
@@ -916,6 +944,8 @@ def _radius_kind(slot: _SlotPtr, queries: Int) -> Int:
     metrics, and the pass can only refuse them (`_rbc_refuse`; lane w773: it refused them under a tree's own name too).
     The radius estimators the same (lane w1096: canberra, braycurtis and haversine, which they refused).
     A few compares a radius call; the answer is the tree module's exact one."""
+    if _radius_reads_all(slot):
+        return NEIGHBOR_ALGORITHM_BALL_TREE  # one leaf (`_pair_scan`): every row read, as 'brute' says
     var kind = _search_kind(slot, 1, queries)
     if kind != NEIGHBOR_ALGORITHM_BRUTE or slot[].search.algorithm != NEIGHBOR_ALGORITHM_AUTO:
         return kind
@@ -939,7 +969,7 @@ def _search_tree(slot: _SlotPtr, estimator: String, kind: Int) raises:
     var leaf = slot[].search.leaf_size
     try:
         if not (slot[].search.built and slot[].search.built_kind == kind):
-            if _pair_metric(slot) and _pair_scan(slot):
+            if _pair_scan(slot):
                 slot[].search.leaf_size = max(slot[].rows, 1)  # one leaf: every query reads every row (lane w1289c)
             if slot[].fold_base != 0:
                 _own_points(slot)
@@ -2928,7 +2958,10 @@ def _member_kneighbors_x(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             used = _kneighbors_run(slot, call, estimator, k, rbc, dist, slot[].query_tile,
                 (call[].flags & MEMBER_X_UNTESTED) != 0, distances, ids_at)
-            slot[].search.ran_other(1 if rbc else 0)
+            if rbc:
+                _cover_said(slot)
+            else:
+                slot[].search.ran_other(0)
     finally:
         call[].x = x
     slot[].searched = True
@@ -3111,7 +3144,7 @@ def _rbc_neighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, di
                                (call[].flags & MEMBER_X_UNTESTED) != 0, dist, idx)
     if idx >= 0:  # (numbers left in a slot were tested there: neighbors/estimator.mojo `rbc_knn_search`)
         neighbor_filled_admit(_lowest_i32(idx, call[].x.rows * k))
-    slot[].search.ran_other(1)
+    _cover_said(slot)
     slot[].searched = True
     slot[].report_candidates = used
 
@@ -3271,7 +3304,11 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     var no_dist = not want_dist and not sort and call[].route.vendor != 0
     dist = List[Float32](length=0 if no_dist else max(edges, 1), fill=Float32(0.0))
     _radius_fill_wide(call, request, edges, sort, Int(ids.unsafe_ptr()), 0 if no_dist else Int(dist.unsafe_ptr()))
-    slot[].search.ran_other(1 if slot[].rbc else 0)
+    # what ran (lane w1336): a GPU library's pass is the ball cover, whatever word asked for it ('auto' takes it); the CPU
+    # column's compares every row
+    slot[].search.ran_other(0)
+    if slot[].rbc or not MEMBER_ROUTE_COLUMN_HOST:
+        _cover_said(slot)
     slot[].searched = True
     _ = len(held)  # the moved queries, read by both passes through the request
     return edges
