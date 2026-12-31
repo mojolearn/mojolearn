@@ -1262,7 +1262,10 @@ def _rsf_grid_there(call: _CallPtr, y: MemberMatrix, times: Int, codes: Int) rai
         var ev = List[Float32](unsafe_uninit_length=n)
         var tm = List[Float32](unsafe_uninit_length=n)
         _rsf_split_columns(member_words_view(home, n, 2), ev, tm, n)
+        _ = len(home)  # read through its view above
         rsf_check_labels(Int(ev.unsafe_ptr()), Int(tm.unsafe_ptr()), n)
+        _ = len(ev)  # each read through its address above
+        _ = len(tm)
         raise Error("RuntimeError: mojolearn: internal error (please report it): the device refused a y the host takes")
     return said[0]
 

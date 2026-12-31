@@ -212,6 +212,19 @@ if [ "$NC_LINK_BUILD_LIB" = 0 ] && [ ! -f "${LIBDIR:-}/${LIBFRONT:-}" ]; then
     say "no ${LIBFRONT:-library} in ${LIBDIR:-?} (MOJOLEARN_LIB_DIR) and NC_LINK_BUILD_LIB=0 builds none: every linked check would be red"
     exit 2
 fi
+# THE LIBRARIES ARE FETCHED, NEVER COMPILED, ON A RENTED NVIDIA POD (NC_LIB_FETCH_ONLY, default 1 there; 0 builds as
+# before): the CPU box built them (tools/cpu_central.sh build <sha> --targets host,sm_89 --modes identical --no-pack) and R2
+# carries them by key. Before the keys and the programs, so a missing unit costs seconds
+case "${COLUMN}" in sm_*) fetch_only=${NC_LIB_FETCH_ONLY:-1} ;; *) fetch_only=${NC_LIB_FETCH_ONLY:-0} ;; esac
+if [ "$NC_LINK_BUILD_LIB" = 1 ] && [ "$fetch_only" = 1 ] && [ ! -f "$LIBDIR/$LIBFRONT" ]; then
+    for t in "$COLUMN" host; do
+        m=identical; [ "$t" = host ] || m=${NC_MODE:-identical}
+        MOJOLEARN_UNIT_STORE_FETCH_ONLY=1 $PY tools/ops/unit_store.py build --target "$t" --mode "$m" --out-dir "$LIBDIR" \
+            > "$RES/logs/fetch-library-$t.log" 2>&1 \
+            || { say "the $t $m library is not whole in the unit store: $(grep -a '^unit_store: .*REFUSING' "$RES/logs/fetch-library-$t.log" | tail -n 1 | cut -c1-400) (logs/fetch-library-$t.log)"; exit 2; }
+        say "$(grep -a "^unit_store: $t $m: libraries" "$RES/logs/fetch-library-$t.log" | tail -n 1 | cut -c1-240)"
+    done
+fi
 [ "${NC_MODE:-identical}" != fast ] || COLUMN=${COLUMN}_fast
 # (tools/ops/gpu_probe.sh, the one probe: tools/release_changed.py asks it for a verify column too)
 probe=$(bash tools/ops/gpu_probe.sh); probe=${probe:-unknown|unknown}; GPU_MODEL=${probe%%|*}; GPU_DRIVER=${probe#*|}

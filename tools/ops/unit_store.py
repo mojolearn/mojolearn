@@ -1689,6 +1689,11 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
     if hits:
         place_rows(out_dir, keys, hits)
     misses = [n for n in names if n not in hits]
+    if misses and env.get("MOJOLEARN_UNIT_STORE_FETCH_ONLY") == "1":
+        # a GPU box compiles no library: the CPU box builds it (tools/cpu_central.sh build), the store carries it
+        say("%s %s: REFUSING to compile (MOJOLEARN_UNIT_STORE_FETCH_ONLY=1): fetched %d, not in a store: %s" % (
+            target, mode, len(hits), ",".join(misses)))
+        return 7
     whole = not hits and set(names) == set(keys.names)
     t0 = time.time()
     early_ok = set()   # A FINISHED UNIT IS STORED AT ONCE: the libraries put as they finished (EarlyPut.settle)
