@@ -51,10 +51,10 @@ def dq_row(u: Int, plan: PF, prm: PW, spec: PI, x: PW, args: PW, df: PW, exact: 
         var slope = dfrom_f32(ws[unsafe_offset=slots + j])
         var other = df[unsafe_offset=e]
         var gap = dsub(slope, other)
-        exact[unsafe_offset=e] = slope
-        apart[unsafe_offset=e] = gap
         var room = dadd(prm[unsafe_offset=PR_AGREE_ATOL], dmul(prm[unsafe_offset=PR_AGREE_RTOL], dabs(other)))
         agrees[unsafe_offset=e] = UInt8(1) if dle(dabs(gap), room) else UInt8(0)  # (a NaN agrees with nothing)
+        exact[unsafe_offset=e] = slope
+        apart[unsafe_offset=e] = gap
 
 
 @always_inline
