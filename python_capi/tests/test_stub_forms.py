@@ -4260,6 +4260,32 @@ def test_train_test_split_answers_each_arrays_train_then_test():
     assert "number=0.2" in line(rec, "value test_size") and "kind=BOOL" in line(rec, "value shuffle")
     assert isinstance(parts, list) and len(parts) == 4
     assert [np.asarray(p).shape for p in parts] == [(3, 2), (1, 2), (3,), (1,)]
+    # a Python list goes as its row positions there (0 + ... + 9), and its rows come back as the caller's own objects
+    rows = [object() for _ in range(10)]
+    parts = train_test_split(Xs, rows, test_size=0.2, shuffle=False)
+    items = [text for text in last_call().splitlines() if text.startswith("array arrays")]
+    assert "dtype=I64" in items[1] and "sum=45" in items[1], items
+    assert parts[2] == rows[:3] and all(p is q for p, q in zip(parts[2], rows)) and parts[3] == [rows[3]]
+
+
+def test_args_a_function_computes_with_go_as_the_values_they_hold():
+    # lane w1214a: a list given to block_diag(*arrs) went as its row positions (sum 1 and 0) and the call answered None
+    made = ml.linalg.block_diag([10.0, 20.0], [5.0])
+    items = [text for text in last_call().splitlines() if text.startswith("array arrs")]
+    assert len(items) == 2 and "sum=30" in items[0] and "sum=5" in items[1], items
+    assert made is not None and not isinstance(made, (list, tuple))
+
+
+def test_a_function_of_several_results_answers_them_and_takes_out_as_one_tuple():
+    # lane w1214a: special.airy answered None, and out= was no argument of it (it was read as *out)
+    z = np.array([1.0, 2.0, 3.0])
+    answer = ml.special.airy(z)
+    assert isinstance(answer, tuple) and len(answer) == 4 and all(x is not None for x in answer)
+    assert "array out" not in last_call()
+    ml.special.airy(z, out=tuple(np.zeros(3) for _ in range(4)))
+    items = [text for text in last_call().splitlines() if text.startswith("array out")]
+    assert len(items) == 4 and all("shape=3" in text for text in items), items
+    assert str(inspect.signature(ml.special.airy)).startswith("(z, out=None, *, where=None")
 
 
 def test_a_method_spelled_as_a_module_function_is_the_same_call():

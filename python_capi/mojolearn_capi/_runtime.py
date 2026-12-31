@@ -9354,8 +9354,10 @@ class _Function:
         self.lists = dict(lists or {})
         self.list_outputs = dict(list_outputs or {})
         self.sparse_outputs = frozenset(sparse_outputs)
-        # the ARRAY LIST the Python function takes as *args (train_test_split(*arrays), resample(*arrays)): its
-        # per-item outputs are returned item by item, as scikit-learn returns them (None: no such list)
+        # the *args ARRAY LIST whose ROWS the function answers (train_test_split, resample, shuffle; the template's
+        # `star_rows`): a Python list among its items goes as its row positions, and its per-item outputs are returned
+        # item by item, as scikit-learn returns them. None for every other function, one that takes *args to compute
+        # with their values included (stats.f_oneway, linalg.block_diag)
         self.star = star
         # lane wire-gen: `result_class` (class name, fields or None, ((attribute, part class, ((python name, output),
         # ...)), ...)): the RESULT as that Python result class (the manifest's "result_class"); `texts` {output: "utf8" |

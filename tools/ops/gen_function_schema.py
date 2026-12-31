@@ -3424,7 +3424,8 @@ def signature_star(f):
     arrays = {a["name"]: a for a in f["arrays"]}
     names = f["signature"][:f["signature"].index("*")] if "*" in f["signature"] else f["signature"]
     a = arrays.get(names[-1]) if names else None
-    if a is None or not a.get("list") or a.get("part_of") or a.get("python_shards") or a.get("python_list"):
+    if a is None or not a.get("list") or any(a.get(k) for k in ("part_of", "python_shards", "python_list", "or_array",
+                                                               "inplace")):
         return None
     if a.get("named") and not any(o.get("per_item") == a["name"] and o.get("one_item_itself") for o in f["outputs"]):
         return None
@@ -3439,7 +3440,6 @@ def signature_text(f):
                n            a value                    @x   an array           @+x  a list of arrays
                @|x          one array or a tuple of them                       @&x  arrays by name (a mapping)
                @*x          every array left, positional (*arrays)             >x   the dst of an output (out=)
-               @*|x         the same, and given by name one array or a tuple of them (NdBSpline's xi)
                >@x, >@+x    an ARRAY, or a list of them, that the function writes in place (lane w998: torch.nn.init's
                             tensor, clip_grad_norm_'s gradients, an out= that is an array of the call)
                (b:@lo:@hi   one argument whose items are the C names after it; (?c:.. it may be its first item alone;
@@ -3498,7 +3498,7 @@ def signature_text(f):
         elif params.get(name, {}).get("dst_of"):
             out.append(">" + name)
         elif name == star:
-            out.append(("@*|" if arrays[name].get("or_array") else "@*") + name)
+            out.append("@*" + name)
         elif isinstance(shards, dict):
             out.append("%%%s:%s" % (name, shards["counts"]))
             placed.add(shards["counts"])

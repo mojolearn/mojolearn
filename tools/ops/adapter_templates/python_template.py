@@ -3229,11 +3229,22 @@ def star_list(f):
     if a.get("named") and not any(o.get("per_item") == last["name"] and o.get("one_item_itself")
                                   for o in f["outputs"]):
         return None
-    if a.get("python_list"):
-        # lane deleted-api-audit (the manifest's "python_list"): the old signature took this list as ONE positional
-        # argument (ordered_fold(gradients, *, ...)); as *args a caller's list became one 2-D item
+    if a.get("python_list") or a.get("or_array") or a.get("inplace"):
+        # ONE argument in the reference, never *args: lane deleted-api-audit, the manifest's "python_list"
+        # (ordered_fold(gradients, *, ...); as *args a caller's list became one 2-D item); lane w1214a: one array or a
+        # tuple of them (make_splprep's x, NdBSpline's xi, whose class passes it by name), and the arrays written in
+        # place (special.airy's out=(ai, aip, bi, bip))
         return None
     return last["name"]
+
+
+def star_rows(f):
+    """The *args list whose items come back as rows of what the caller gave (train_test_split, resample, shuffle: a
+    per-item output in its item's own dtype, "as_item"), or None: only there does a Python list go as its row positions
+    and come back as the caller's own objects (runtime `_positions`, `_given_form`). Every other *args list (f_oneway's
+    samples, block_diag's blocks) goes as the values it holds, and its answer is read as any function's (lane w1214a)."""
+    star = star_list(f)
+    return star if star and any(o.get("per_item") == star and o.get("dtype") == "as_item" for o in f["outputs"]) else None
 
 
 def result_class_spec(f):
@@ -3435,8 +3446,8 @@ def function_lines(f, def_name=None, private=False):
         extra.append("sizes_outputs=%s" % py_value(extra_sizes))
     if sparse_outputs:
         extra.append("sparse_outputs=%s" % py_value(sparse_outputs))
-    if star_list(f):
-        extra.append("star=%r" % star_list(f))
+    if star_rows(f):
+        extra.append("star=%r" % star)
     # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the result class (misc-b W5, misc-a W-OPT-1, causal W8),
     # decoded texts (lack-b W4), json_text params (misc-b W4), new-state outputs (nn2b D3, lm1 G3)
     rc = result_class_spec(f)
@@ -3503,9 +3514,9 @@ def function_lines(f, def_name=None, private=False):
             form = "array, or tuple of arrays"
         if a.get("python_shards"):
             form = "list of shards, each a list of arrays"  # lane old-python-core r2 F2
-        if a["name"] == star_list(f):
+        if a["name"] == star:
             form = "arrays, each a positional argument"
-        doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star_list(f) else "", a["name"], form,
+        doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star else "", a["name"], form,
                                             "/".join(a.get("dtypes", [])), ", optional" if a["optional"] else ""))
         doc += wrap(a.get("doc", ""), "        ")  # (lane w846) the array's own text
     filled = {a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
@@ -3517,8 +3528,8 @@ def function_lines(f, def_name=None, private=False):
     names = ", ".join(o["name"] for o in f["outputs"])
     if f.get("python_in_place"):
         returned = "None: %s is changed in place" % f["arrays"][0]["name"]  # lane w818
-    elif star_list(f):
-        per = [o for o in f["outputs"] if o.get("per_item") == star_list(f)]
+    elif star_rows(f):
+        per = [o for o in f["outputs"] if o.get("per_item") == star]
         # (lane last-py: "one array gives its result alone" is the core's answer, the manifest's "one_item_itself")
         returned = ("a list: for each array its %s, in order%s" % (
             ", ".join(o["name"] for o in per),

@@ -343,7 +343,7 @@ def test_a_named_list_answered_one_item_itself_is_star_args():
     # lane last-py (core11 item 3): resample(*arrays): a NAMED list whose per-item output answers ONE unnamed item as
     # itself ("one_item_itself") is Python's *args, sent as a plain list (each item keyed by the list's name)
     arrays = [{"name": "arrays", "optional": True, "list": True, "named": True, "dtypes": ["F32"]}]
-    out = {"name": "resampled", "kind": "data", "per_item": "arrays", "one_item_itself": True}
+    out = {"name": "resampled", "kind": "data", "dtype": "as_item", "per_item": "arrays", "one_item_itself": True}
     text = pt.functions_py(manifest(estimator(), functions=[function("r", arrays=arrays, outputs=[out],
                                                                      params=[param("replace", True)])]))
     compile(text, "_generated_functions.py", "exec")
@@ -354,6 +354,31 @@ def test_a_named_list_answered_one_item_itself_is_star_args():
     del out["one_item_itself"]
     text = pt.functions_py(manifest(estimator(), functions=[function("r", arrays=arrays, outputs=[out])]))
     assert "def r(*arrays" not in text and "lists={'arrays': 'named'}" in text
+
+
+def test_star_args_whose_values_are_computed_with_are_no_rows_to_hand_back():
+    # lane w1214a: only a per-item output in its item's own dtype ("as_item") is rows of what the caller gave, so only
+    # there the runtime is told `star=` (a list goes as its row positions). f_oneway(*samples), block_diag(*arrs) and
+    # obrientransform(*samples), whose output is a list of new arrays, send the values
+    samples = [{"name": "samples", "optional": False, "list": True, "dtypes": ["F64"]}]
+    one = {"name": "D", "kind": "data", "dtype": "F64"}
+    for out in (one, dict(one, list=True), dict(one, per_item="samples")):
+        text = pt.functions_py(manifest(estimator(), functions=[function("g", arrays=samples, outputs=[out])]))
+        compile(text, "_generated_functions.py", "exec")
+        assert "def g(*samples)" in text and "lists={'samples': 'list'}" in text
+        assert "star=" not in text and "a list: for each array its" not in text
+
+
+@pytest.mark.parametrize("key, default", [("or_array", ""), ("python_list", ""), ("inplace", "=None")])
+def test_a_list_the_reference_takes_as_one_argument_is_no_star_args(key, default):
+    # lane w1214a: make_splprep(x) and NdBSpline(...)(xi) (one array or a tuple of them), consensus_score(a, b) (the
+    # manifest's "python_list") and special.airy(z, out=(ai, aip, bi, bip)) (arrays written in place)
+    last = {"name": "b", "optional": bool(default), "list": True, "dtypes": ["F64"], key: True}
+    f = function("g", arrays=[{"name": "a", "optional": False, "dtypes": ["F64"]}, last],
+                 outputs=[{"name": "y", "kind": "data", "dtype": "F64"}], params=[param("k", 3)])
+    text = pt.functions_py(manifest(estimator(), functions=[f]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "def g(a, b%s, *, k=" % default in text and "star=" not in text
 
 
 def test_owed_py_forms_render_valid_python():
