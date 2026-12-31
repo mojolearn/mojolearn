@@ -80,7 +80,7 @@
         {"name": "max", "function": "array_max", "signature": ["axis"]},
         {"name": "min", "function": "array_min", "signature": ["axis"]},
         {"name": "diagonal", "function": "array_diagonal", "signature": ["k"]},
-        {"name": "trace", "function": "array_trace", "signature": ["k"]},
+        {"name": "trace", "function": "array_trace", "signature": ["offset"]},
         {"name": "eliminate_zeros", "function": "array_eliminate_zeros", "signature": [], "answers": "@own", "in_place": true},
         {"name": "sum_duplicates", "function": "array_sum_duplicates", "signature": [], "answers": "@own", "in_place": true},
         {"name": "sort_indices", "function": "array_sum_duplicates", "signature": [], "answers": "@own", "in_place": true}
@@ -413,10 +413,11 @@
     },
     {
       "name": "array_trace",
-      "doc": "The sum of the k-th diagonal. Example: of [[1, 2], [0, 3]] it is 4.",
-      "signature": ["data", "shape", "k", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "doc": "The sum of a diagonal, the main one or the one offset above it. Example: of [[1, 2], [0, 3]] it is 4, with offset = 1 it is 2.",
+      "signature": ["data", "shape", "offset", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 14},
-      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["k", "format", "device"],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"],
+      "params": [{"like": "k", "name": "offset", "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: offset must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"]}, "format", "device"],
       "outputs": [{"name": "trace", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The sum, a number."}]
     },
     {

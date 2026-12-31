@@ -429,9 +429,9 @@ def _moved(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: Str
     var dims = call.out_shape.dims()
     if short == "trace":  # (the sum of the diagonal, whose numbers are asked for)
         var shape = _extents(doc, root, String("shape"))
-        if len(shape) != 2 or call.array("k") >= 0:
+        if len(shape) != 2 or call.array("offset") >= 0:
             return False
-        var k = call.whole("k", 0)
+        var k = call.whole("offset", 0)
         name = String("sparse.array_diagonal")
         dims = [max(min(shape[0] + min(k, 0), shape[1] - max(k, 0)), 0)]
         if dims[0] == 0:
@@ -441,6 +441,8 @@ def _moved(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: Str
     for guard in range(2):  # small-loop(the backward, then the guard)
         var handed = _Handed()
         _taken(call, r, doc, root, String(_PLACES) + "," + _MORE, String(""), String(""), guard == 1, handed)
+        if short == "trace":  # (its diagonal is `offset`, array_diagonal's is `k`)
+            handed.put(String("k"), -1, String(call.whole("offset", 0)))
         if guard == 0:
             var d = r.keep_input(data_at) if zeros_out else -1
             var g = r.gradient()
