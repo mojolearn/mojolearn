@@ -58,10 +58,16 @@ The library does not call back into your language. Where a reference library tak
 | `integrate.solve_ivp` | the time, the state, then the numbers of `args` | the state's derivative |
 | `sde.sdeint` | the time, the state, then the numbers of `args` | the drift, and in a second program the diffusion |
 | `dde.solve_dde` | the time, the state, each delayed state, then `args` | the state's derivative |
+| `dae.solve_dae` with `mass` | the time, the state, then the numbers of `args` | the mass matrix times the state's derivative |
 | `sparse.linalg.LinearOperator` | a vector, then the numbers of `args` | the matrix times the vector |
 | `bayes.UserModel` (the program's path itself) | the parameters | the log density |
 
 Its derivatives are exact and need nothing from you.
+
+A solver runs such a program itself, for many points at once. It has one output, tensors of one or two dimensions, and these
+operations: `add`, `sub`, `mul`, `div`, `pow`, `minimum`, `maximum`, `scale`, `exp`, `log`, `sqrt`, `sigmoid`, `tanh`,
+`softplus`, `abs`, `sin`, `cos`, `reciprocal`, `relu`, `erf`, `sum`, `mean`, `matmul`, `transpose`, `reshape`, `full` and
+`detach`. A program you run, train or `scan` yourself takes every operation of a session.
 
 ## Gradients
 

@@ -12,7 +12,7 @@ these fields:
 | `supported` | what is taken instead: an argument's values, the arguments with a derivative, the device that runs it |
 | `see` | the command that says more |
 
-A field the error does not state is empty.
+A field the error does not state is empty (`None` in Python).
 
 ```python
 import mojolearn as ml
@@ -43,6 +43,7 @@ says how to read them. A refused command prints them as a JSON object with `--js
 | `IO_ERROR` | a file or a connection could not be opened, read or written | check the path and the permissions |
 | `WRONG_STATE` | the object is closed, in use, or an earlier call is missing | check the order of calls |
 | `VERIFICATION_FAILED` | a check ran and its results disagree | keep the evidence and report it |
+| `LIBRARY_NOT_FOUND` | the program could not find or load the library; `searched` says where it looked | install the package, or name the library's directory in `MOJOLEARN_LIB_DIR` |
 
 Warnings are separate. A fit that stopped at its iteration limit, or a value that was adjusted, is told as a warning of the
 language, and the call still answers. The iterative solvers of `sparse.linalg` return a status beside the solution: 0 is

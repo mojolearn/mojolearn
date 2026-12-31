@@ -37,7 +37,7 @@ The answer is one JSON object:
 
 | Member | Content |
 |---|---|
-| `path`, `kind`, `summary`, `doc` | what it is |
+| `path`, `kind`, `doc`, `since` | what it is, and the version that first had it |
 | `signature` | the call, with its defaults |
 | `parameters` | `name`, `kind`, `required`, `default`, `shape`, `dtype`, `doc`, and `choices` where only some values are taken |
 | `returns` | `name`, `kind`, `shape`, `dtype` of each output |

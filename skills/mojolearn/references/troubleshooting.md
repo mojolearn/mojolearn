@@ -17,12 +17,15 @@ them; the command line prints them with `--json`. Decide by `error`. Run what `s
 | `IO_ERROR` | a file or connection could not be opened, read or written | check the path and its permissions |
 | `NO_VERIFICATION_EVIDENCE` | no recorded reference to verify against | say that it is unverified |
 | `VERIFICATION_FAILED` | a check ran and its results disagree | report it with `mojolearn verify --json-out FILE`; do not retry until it passes |
+| `LIBRARY_NOT_FOUND` | the program found no Mojolearn library, or could not load it | look at `searched`, the places it tried; install the package, or name the directory in `MOJOLEARN_LIB_DIR` |
 | `INTERNAL` | a condition the library does not expect | make the smallest program that shows it and report it |
 
 ## Often seen
 
 - **A function was refused.** The library never calls back into your language. Capture the function as a `Program`; see
   [composition.md](composition.md).
+- **"is not in the user-model language".** A program given to a solver holds an operation the solver does not run. The words
+  list those it does; rewrite the program from them, see [composition.md](composition.md).
 - **A result is `(value, info)`.** The iterative solvers answer a status instead of an error. Test `info == 0`.
 - **The answer came from the CPU on a machine with a GPU.** `mojolearn env` says which library is loaded.
   `MOJOLEARN_LIB_NAME` names another.

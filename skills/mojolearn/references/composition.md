@@ -46,13 +46,19 @@ Solvers take a program where their reference library takes a function:
 ```python
 with ml.ops.Session(record=False) as c:
     x = c.full([2], 0.0)
-    c.capture(inputs=[x], outputs=[c.sum(c.square(x))]).save("bowl.program")
+    c.capture(inputs=[x], outputs=[c.sum(c.mul(x, x))]).save("bowl.program")
 
 result = ml.optimize.minimize(ml.optimize.UserObjective("bowl.program"), [3.0, 4.0])
 ```
 
 `describe` states the inputs each solver hands the program and what it must answer. Capture from a session that does not
 record. Numbers that change between calls are inputs, given through `args`, not constants.
+
+A solver runs such a program itself, many times at once, and takes these operations only, on tensors of one or two
+dimensions, with one output: `add`, `sub`, `mul`, `div`, `pow`, `minimum`, `maximum`, `scale`, `exp`, `log`, `sqrt`,
+`sigmoid`, `tanh`, `softplus`, `abs`, `sin`, `cos`, `reciprocal`, `relu`, `erf`, `sum`, `mean`, `matmul`, `transpose`,
+`reshape`, `full`, `detach`. Write `scale(x, -1.0)` for `neg`, `mul(x, x)` for `square`, and a product with a constant matrix
+of zeros and ones for a slice or a concatenation. Programs you run, train or `scan` yourself take every operation.
 
 ## Validate
 

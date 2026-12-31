@@ -30,6 +30,8 @@ ROOT = os.path.dirname(HERE)
 LANGUAGES = {"python": "py", "rust": "rs", "cpp": "cpp", "julia": "jl", "r": "R", "go": "go"}
 FIELDS = ("title", "keywords", "operations", "device", "expects", "languages")
 WORKER_MB = 1024
+#: one C++ compiler process over the package's headers (an estimate, to be replaced by a measurement)
+COMPILER_MB = 3072
 GO_PACKAGE = "github.com/mojolearn/mojolearn/go/mojolearn"
 
 
@@ -40,12 +42,12 @@ def cores():
         return os.cpu_count() or 1
 
 
-def workers():
+def workers(each_mb=WORKER_MB):
     try:
         free_mb = os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2 ** 20
     except (ValueError, OSError):
         free_mb = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2 ** 21   # half of what there is
-    return max(1, min(cores(), free_mb // WORKER_MB))
+    return max(1, min(cores(), free_mb // each_mb))
 
 
 def recipes():
@@ -98,8 +100,9 @@ def build(language, names, folder):
             text += ("add_executable(%s \"%s\")\ntarget_link_libraries(%s PRIVATE mojolearn::cpp)\n"
                      % (n, source(n, language), n))
         write(os.path.join(folder, "CMakeLists.txt"), text)
-        steps = [["cmake", "-S", folder, "-B", os.path.join(folder, "out")],
-                 ["cmake", "--build", os.path.join(folder, "out"), "-j", str(cores()), "--", "-k"]]
+        # (make's own -k: a recipe that does not compile leaves the others to be built)
+        steps = [["cmake", "-G", "Unix Makefiles", "-S", folder, "-B", os.path.join(folder, "out")],
+                 ["cmake", "--build", os.path.join(folder, "out"), "-j", str(workers(COMPILER_MB)), "--", "-k"]]
         commands = {n: [os.path.join(folder, "out", "bin", n)] for n in names}
     elif language == "rust":
         text = ("[package]\nname = \"recipes\"\nversion = \"0.0.0\"\nedition = \"2021\"\npublish = false\n\n[dependencies]\n"
@@ -184,6 +187,7 @@ def main():
 
     failed, count = 0, workers()
     print("%d recipes, %d workers on %d cores" % (len(jobs), count, cores()), flush=True)
+    began, before = time.monotonic(), os.times()
     with concurrent.futures.ThreadPoolExecutor(count) as pool:
         running = {pool.submit(run, command, options.timeout): key for key, command in jobs.items()}
         for done in concurrent.futures.as_completed(running):
@@ -197,6 +201,9 @@ def main():
             log = os.path.join(folder, language, name + ".log")
             write(log, text)
             print("FAIL   %-6s %-28s %6.1f s  exit %s: %s; see %s" % (language, name, seconds, code, last, log), flush=True)
+    after = os.times()
+    used = after.children_user + after.children_system - before.children_user - before.children_system
+    print("busy cores: %.1f of %d" % (used / max(time.monotonic() - began, 1e-9), cores()))
     print("%d passed, %d failed, %d waiting" % (len(jobs) - failed, failed, len(waiting)))
     return 1 if failed else 0
 
