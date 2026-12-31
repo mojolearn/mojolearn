@@ -2967,6 +2967,19 @@ dlpack_lend <- function(x) {
 }
 dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
 
+# lane w1232a (the schema's "mask_of", stats_mstats): the mask that goes with the array `x`: `mask` as given, else the places
+# of x's NA (a value that is missing, as scipy.stats.mstats' masked ones; a NaN is a value), none where it has none. Of a
+# list of samples, one each.
+.ml_missing <- function(x) is.na(x) & !is.nan(x)
+.ml_has_missing <- function(x) (is.numeric(x) || is.logical(x)) && anyNA(x) && any(.ml_missing(x))
+.ml_mask_given <- function(x, mask, name) {
+  if (is.data.frame(x)) x <- as.matrix(x)
+  each <- is.list(x)
+  if (!(if (each) any(vapply(x, .ml_has_missing, NA)) else .ml_has_missing(x))) return(mask)
+  if (!is.null(mask)) stop(sprintf("%s is given twice: the array has NA, which are its mask", name), call. = FALSE)
+  if (each) unname(lapply(x, function(v) .ml_missing(v) + 0)) else .ml_missing(x) + 0
+}
+
 .ml_function_array <- function(a, key = NULL) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
   # lane w813: an object where a function takes an array (minimize's hess_strategy = BFGS()) is the array of its class
@@ -3351,7 +3364,26 @@ check_result_object <- function(result, ...) {
   .ml_open_library()
   # the tidymodels engine and the generics::fit method (R/tidymodels.R): registered when parsnip / generics load
   .ml_tidymodels_onload(pkgname)
+  .ml_objects_ready(asNamespace(pkgname))
   invisible(NULL)
+}
+
+# lane w1232a (the schema's "ready"): an object that needs no argument is a value of its module, odr$unilinear, as the
+# reference's. The generated constructor under the name becomes a binding that calls it when it is first read (so loading
+# the package calls nothing, nor does installing it) and answers that object from then on.
+.ml_objects_ready <- function(ns) {
+  for (at in .ml_object_ready) .ml_object_binding(get(at[[1L]], envir = ns), at[[2L]])  # small-loop(a few names)
+}
+
+.ml_object_binding <- function(module, name) {
+  make <- get(name, envir = module, inherits = FALSE)
+  made <- NULL
+  rm(list = name, envir = module)
+  makeActiveBinding(name, function(value) {
+    if (!missing(value)) stop(sprintf("%s is not to be assigned", name), call. = FALSE)
+    if (is.null(made)) made <<- make()
+    made
+  }, module)
 }
 
 # ---- the column and the identity digest (ABI 7, lane CAPI-DEVICES) -------------------------------------------
@@ -3466,7 +3498,16 @@ mojolearn_restore_state <- function(saved) {
 
 # A method's call: its arguments by position or by name, one that is also held standing for the held one when given.
 .ml_object_call <- function(kind, held, name, args) {
-  m <- .ml_object_kinds[[kind]][[name]]
+  # (lane w1232a: p(q), another object where the points stand, is the method the schema names for "()")
+  if (name == "__call__" && length(args) == 1L && inherits(args[[1L]], "mojolearn_object")) {
+    row <- .ml_object_operators[[kind]]
+    lent <- .ml_object_lent(row, args[[1L]])
+    if (!is.null(row$forms[["()"]]) && !is.null(lent)) {
+      name <- row$forms[["()"]]$object
+      args <- lent
+    }
+  }
+  m <-.ml_object_kinds[[kind]][[name]]
   where <- if (name == "__call__") sub(".*\\.", "", kind) else name
   # (several arguments of a method that takes a list of coordinate arrays, s(X, Y), are that list's)
   if (isTRUE(m$varargs)) {
@@ -3512,21 +3553,37 @@ mojolearn_restore_state <- function(saved) {
 }
 
 # lane w813: the reference's operators of an object that has them (StateSpace's), each its method (.ml_object_operators).
+# What an operator of two objects gives the first one's method of the second, NULL where that one lacks it.
+.ml_object_lent <- function(row, object) {
+  other <- attr(object, "held", exact = TRUE)
+  names_held <- intersect(names(row$operand), names(other))
+  if (length(setdiff(names(row$operand), c(names_held, "dt"))) > 0L) return(NULL)
+  stats::setNames(other[names_held], unname(row$operand[names_held]))
+}
+
+# lane w1232a (numpy.poly1d's p[k]): the method the schema names for "[]", given k as it is: no place counted from 1.
+`[.mojolearn_object` <- function(x, i) {
+  kind <- attr(x, "kind", exact = TRUE)
+  method <- .ml_object_operators[[kind]]$forms[["[]"]]$value
+  if (is.null(method)) stop(sprintf("a %s has no x[i]", sub(".*\\.", "", kind)), call. = FALSE)
+  # (R's 2 is a double: a whole one is the integer it says)
+  if (is.double(i) && length(i) == 1L && is.finite(i) && i == trunc(i) && abs(i) <= .Machine$integer.max) i <- as.integer(i)
+  .ml_object_call(kind, attr(x, "held", exact = TRUE), method, list(i))
+}
+
 Ops.mojolearn_object <- function(e1, e2) {
   is_object <- function(x) inherits(x, "mojolearn_object")
   form <- if (missing(e2)) "alone" else if (is_object(e1) && is_object(e2)) "object" else if (is_object(e1)) "value" else "reflected"
   own <- if (form == "reflected") e2 else e1
   kind <- attr(own, "kind", exact = TRUE)
   row <- .ml_object_operators[[kind]]
-  method <- row$forms[[.Generic]][[form]]
-  args <- switch(form, alone = list(), value = list(e2), reflected = list(e1), object = {
-    other <- attr(e2, "held", exact = TRUE)
-    names_held <- intersect(names(row$operand), names(other))
-    if (length(setdiff(names(row$operand), c(names_held, "dt"))) > 0L) method <- NULL
-    stats::setNames(other[names_held], unname(row$operand[names_held]))
-  })
-  if (is.null(method)) stop(sprintf("no operator %s of a %s here", .Generic, sub(".*\\.", "", kind)), call. = FALSE)
-  .ml_object_call(kind, attr(own, "held", exact = TRUE), method, args)
+  method <- row$forms[[if (.Generic == "!=") "==" else .Generic]][[form]]
+  args <- switch(form, alone = list(), value = list(e2), reflected = list(e1), object = .ml_object_lent(row, e2))
+  if (is.null(method) || is.null(args)) {
+    stop(sprintf("no operator %s of a %s here", .Generic, sub(".*\\.", "", kind)), call. = FALSE)
+  }
+  out <- .ml_object_call(kind, attr(own, "held", exact = TRUE), method, args)
+  switch(.Generic, "==" = as.logical(out), "!=" = !as.logical(out), out)
 }
 
 print.mojolearn_object <- function(x, ...) {

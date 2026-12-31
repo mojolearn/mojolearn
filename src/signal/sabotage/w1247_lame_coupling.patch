@@ -1,0 +1,8 @@
+diff --git a/signal/rules_ellipsoidal.mojo b/signal/rules_ellipsoidal.mojo
+--- a/signal/rules_ellipsoidal.mojo
++++ b/signal/rules_ellipsoidal.mojo
+@@ -93,3 +93,3 @@
+     text += String(w.b + w.c) + "))+4*d*i*(i+" + String(w.a + w.b) + "),where(eq(abs(i-j),1),sqrt(4*q*d*(l+1)*(2*l+"
+-    text += String(2 * w.b + 1) + ")*(" + String(w.top) + "-l)*(2*l+" + String(2 * w.top + 2 * sum + 1) + ")),0))"
++    text += String(2 * w.b + 1) + ")*(" + String(w.top) + "-l)*(l+" + String(2 * w.top + 2 * sum) + ")),0))"
+     var wide_q = s.p.reshape(q, [m, 1, 1])

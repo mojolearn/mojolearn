@@ -28,6 +28,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Every error has a stable identifier** beside its words (`INVALID_ARGUMENT`, `NOT_FITTED`, `UNSUPPORTED_GRADIENT`, ...), with the
   operation, the argument and what is supported: `e.code` and `e.details` in Python, the same fields in every language. Warnings
   have them too: a fit that stopped early says `NOT_CONVERGED`.
+- **SciPy's own error classes keep their names**: `stats.sampling.UNURANError` (a density no sampler can be made of),
+  `odr.OdrError` (`restart` before `run`) and `stats.FitError`, which had reached its caller as a `ValueError`.
 - In Julia, R and MATLAB, which count from 1, the positions that graph, neighbour, assignment, sparse and image functions take and
   answer count from 1 too.
 
@@ -57,6 +59,25 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`spatial.delaunay_plot_2d`**, **`convex_hull_plot_2d`** and **`voronoi_plot_2d`** answer the lines SciPy draws, and
   **`inspection.decision_boundary_grid`** the grid of a decision boundary, as arrays for a plotting library.
 
+### Finite elements
+
+- **`mojolearn.fem`** assembles forms over meshes on the device, a cell a thread: `fem.assemble_matrix` (`'mass'`, `'stiffness'`,
+  `'advection'`, `'elasticity'`, `'robin'`) answers a csr matrix, `fem.assemble_vector` (`'source'`, `'neumann'`) a vector, and
+  `fem.assemble_operator` the same form as a `LinearOperator` with no matrix of the mesh made. Lagrange elements of degree 1 and
+  2 on intervals, triangles, quadrilaterals, tetrahedra and hexahedra; coefficients as one number, a number a cell or a vertex,
+  or a saved `mojolearn.ops` program of the place. The entries that meet in one place are added in one fixed order, so a matrix
+  is the same bits on the CPU and on every GPU.
+- Meshes are arrays: **`fem.create_interval`**, **`fem.create_rectangle`**, **`fem.create_box`** and **`fem.create_mesh`** answer
+  points, cells and the boundary's facets with their tags; **`fem.refine`** halves every edge; **`fem.function_space`** numbers the
+  nodes of an element; **`fem.locate_dofs`** finds the unknowns on tagged facets; **`fem.quadrature`** and **`fem.tabulate`** answer
+  a cell's Gauss rule and an element's functions.
+- **`fem.dirichlet_bc`** holds unknowns of an assembled system at values and keeps a symmetric matrix symmetric.
+- The points of a refined mesh, of a function space and of a generated grid carry gradients in the points they are made from, so a shape is
+  differentiated through its refinement.
+- In a recording Session an assembled matrix and vector carry gradients in the coefficients, the source, the mesh's points and a
+  program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
+  gradient of a solution through the solve.
+
 ### Orthogonal polynomials
 
 - **`special.legendre`**, `chebyt`, `chebyu`, `chebyc`, `chebys`, `jacobi`, `laguerre`, `genlaguerre`, `hermite`, `hermitenorm`,
@@ -84,6 +105,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `_matrix` spellings: conversion between every pair, `dot`, `matmul`, `add`, `multiply`, `select`, `sum`, `max`, `diagonal`, `reshape` and
   the other methods of SciPy's types, computed on the device with the same bits on every one. In Python the operators and `A[rows, columns]`
   are those methods. A matrix is taken wherever a sparse matrix is: an estimator's `X`, the solvers, the functions of `sparse`.
+- Comparisons, `argmax`, `argmin`, `nonzero`, `asformat` and the functions of each number (`sin` to `sqrt`) are methods too. The older
+  `_matrix` spellings read `*` as the matrix product and `**` as the matrix power, as SciPy's do.
+- Inside a session a sparse matrix' arrays stay on the device from one operation to the next: conversions, products, arithmetic, reductions,
+  slices, stacks and Kronecker products copy nothing to the host and back.
 - A `dia` or `bsr` matrix multiplies by its own kernel, and `sparse.linalg.aslinearoperator` of one keeps it inside a solver.
 - A recorded product, conversion, sum or choice of rows has its gradient in the stored numbers, the pattern fixed.
 
@@ -111,8 +136,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`odr`** fits a model of your own, given as a saved `mojolearn.ops` program, to data with errors in both variables, with SciPy's names:
   `Data`, `RealData`, `Model`, `ODR(...).run()` and its `Output`, the function `odr.odr`, and the ready models `unilinear`, `quadratic`,
   `exponential`, `multilinear` and `polynomial`. Explicit and implicit models, weights and covariances of both variables, parameters
-  and abscissas held fixed, ordinary least squares by `set_job(fit_type=2)`. The derivatives are exact. The fit is in float64 on
-  every device, and its work grows with the number of observations, not with its square.
+  and abscissas held fixed, ordinary least squares by `set_job(fit_type=2)`. The derivatives are exact, or by differences where `stpb`,
+  `stpd` or `ndigit` is given. A restart goes on from the last run's `work` to the word. The fit is in float64 on every device,
+  and its work grows with the number of observations, not with its square.
 - **`odr.odr_vjp`** answers the gradient of a fit in its data, its weights and the model's further numbers; a recorded `odr.odr` has it as
   its derivative.
 
@@ -610,11 +636,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Metrics, order statistics and scorecards
 
-- **`stats.mstats`: the statistics of masked arrays**, 68 functions with SciPy's names and argument order: means, moments and
+- **`stats.mstats`: the statistics of masked arrays**, 74 functions with SciPy's names and argument order: means, moments and
   scores, t tests, correlations and lines, goodness-of-fit and rank tests, trims, the quantiles of Harrell and Davis and of
   Maritz and Jarrett, seasonal trends. A masked array is the values and a mask beside them, in every language; Python takes and
   returns a `numpy.ma.MaskedArray`. Both may stay on the device, and the functions made of values have gradients.
-- **`stats.zmap(a, a)` with the same array twice** answers NaN for a slice whose values are all equal, as `stats.zscore` does.
 - **Multilabel targets**: accuracy, zero-one and Hamming loss, the multilabel confusion matrix, precision, recall, F and
   Jaccard, the area under the ROC curve and the average precision, with their averages, as metrics and as scorers.
 - **`silhouette_score` and `silhouette_samples` take a `metric`**, `'precomputed'` included, `sample_size` and

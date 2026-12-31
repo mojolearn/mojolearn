@@ -41,7 +41,10 @@ struct OperatorHost(OperatorColumn, Movable):
         var steps = List[OpStep]()
         swap(steps, self.plan.steps)
         try:
-            operator_run(self, steps, k, source, answer)
+            if self.plan.formed:  # (once a product, not a step)
+                operator_run[True](self, steps, k, source, answer)
+            else:
+                operator_run[False](self, steps, k, source, answer)
         finally:
             swap(steps, self.plan.steps)
 

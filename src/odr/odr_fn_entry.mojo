@@ -13,13 +13,13 @@
 
 A model is a UserObjective over a saved mojolearn.ops program, never a function of the caller's language.
 
-THE REQUEST (ODR_FN_ADDRESSES, _INTS, _FLOATS): odr/admit.mojo names every word. Arrays are float32 but work and polynomial's powers (float64) and the
+THE REQUEST (ODR_FN_ADDRESSES, _INTS, _FLOATS): odr/admit.mojo names every word. Arrays are float32 but work, the last run's work and polynomial's powers (float64) and the
 two packed objects (uint32). Array k: address k, its rank int k, its extents from int 16 + 8 k, its dtype word int 144 + k.
 
 The fit is in float64 on every column (odr/solve.mojo); the answers of the data's size are float32, and of a call that was lent an array they stay
 on the device. Python-free; no state; each function of this file once per call."""
-from core.d64_words import dsqrt64, dv
-from core.device_lent import LentAnswers, words_home
+from core.d64_words import dsqrt64, dv, dw
+from core.device_lent import LentAnswers
 from core.fn_entry_kit import field_f64, field_i64
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_text_field,
@@ -30,9 +30,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from odr.admit import (
-    A_ARGS, A_BETA0, A_DATA, A_GRAD_BETA, A_GRAD_DELTA, A_MODEL, A_SCLD, A_X, F_ORDER, I_FULL, I_ITER, I_JOB, I_JOB_GIVEN,
-    I_POWERS, I_POWERS_COUNT, I_READY, I_SET, I_WHICH, ODR_MORE, admit_data, admit_fix, admit_job, admit_model, admit_problem, admit_programs, odr_shape,
-    odr_there,
+    A_ARGS, A_BETA0, A_DATA, A_GRAD_BETA, A_GRAD_DELTA, A_MODEL, A_SCLD, A_X, F_ORDER, I_FULL, I_JOB, I_JOB_GIVEN, I_POWERS,
+    I_POWERS_COUNT, I_READY, I_SET, I_WHICH, admit_data, admit_fix, admit_job, admit_model, admit_problem, admit_programs, admit_restart,
+    odr_doubles, odr_shape, odr_there,
 )
 from odr.column import OdrColumn
 from odr.device import OdrDevice
@@ -41,7 +41,7 @@ from odr.packed import OdrData, OdrModel, data_of, model_of, ready_parameters
 from odr.solve import OdrProblem, OdrRun
 from odr.words import (
     OC_MATRIX, OC_WEIGHT, ODR_NOT_FULL_RANK, OH_F, OH_LE, OH_V, RM_POLYNOMIAL, RM_PROGRAM, WF_DIAGONAL, WF_DIAGONALS, WF_MATRICES, WF_MATRIX,
-    WF_NONE, WF_POINTS, weight_each, weight_words,
+    WF_NONE, WF_POINTS, WR_LEN, weight_each, weight_words,
 )
 from optimize.quad_words import QuadArgs
 
@@ -65,8 +65,6 @@ comptime ODR_FN_INTS = 181
 comptime ODR_FN_FLOATS = 4
 
 comptime _MOST_POWERS = 64
-#: the rounding unit of the programs' float64 values
-comptime _FCN_ERROR = Float64(2.220446049250313e-16)
 
 
 def _put(name: String, values: List[Float64], shape: List[Int]) raises -> ResultArray:
@@ -77,20 +75,6 @@ def _put(name: String, values: List[Float64], shape: List[Int]) raises -> Result
         singles.append(Float32(values[k]))
     f5_fill(field, singles)
     return field^
-
-
-def _parameters_of(a: F5IntPtr, q: F5IntPtr, k: Int, p: Int) raises -> List[Float64]:
-    """The p numbers of array k in float64: the driver's own, brought home where the array lies on the device (p words)."""
-    var values = List[Float64](capacity=p)
-    if odr_there(a, q, k):
-        var home = words_home(a[unsafe_offset=k], p)
-        for e in range(p):  # small-loop(the parameters)
-            values.append(Float64(home[e]))
-        return values^
-    var given = f5_singles(a[unsafe_offset=k])
-    for e in range(p):  # small-loop(the parameters)
-        values.append(Float64(given[unsafe_offset=e]))
-    return values^
 
 
 def _packed(name: String, words: List[UInt32]) raises -> ResultArray:
@@ -111,12 +95,13 @@ struct _Places(Movable):
         self.fields = List[ResultArray]()
         self.at = List[Int]()
 
-    def add(mut self, name: String, shape: List[Int], stays: Bool) raises:
+    def add(mut self, name: String, shape: List[Int], stays: Bool, dtype: Int = MEMBER_F32) raises:
         """One more, of a call whose answers stay on the device or not."""
         if stays:
-            self.at.append(self.made.make(name.copy(), MEMBER_F32, shape, 4 * f5_count(shape), len(self.fields)))
+            var bytes = (8 if dtype == MEMBER_F64 else 4) * f5_count(shape)
+            self.at.append(self.made.make(name.copy(), dtype, shape, bytes, len(self.fields)))
             return
-        var field = f5_field(name, MEMBER_F32, shape, False)
+        var field = f5_field(name, dtype, shape, False)
         self.at.append(f5_addr(field))
         self.fields.append(field^)
 
@@ -139,6 +124,8 @@ def _fit_on[C: OdrColumn](mut run: OdrRun, full: Bool, mut places: _Places, mut 
     swap(singles, run.g.singles)
     var c = C(plans^, singles^, run.total)
     run.open(c, where)
+    if full and run.g.fcn_error == 0.0:  # (no ndigit was given, and the answer says it)
+        run.measure(c)
     run.minimize(c, where)
     if run.g.variance != 2:
         variances = run.variances(c)
@@ -155,6 +142,14 @@ def _fit_on[C: OdrColumn](mut run: OdrRun, full: Bool, mut places: _Places, mut 
         c.give(run.eps, run.g.data.q, n, places.at[1], there)
         c.give(run.plus, m, n, places.at[2], there)
         c.give(run.plus + n * m, run.g.data.q, n, places.at[3], there)
+        # `work` (odr/words.mojo WR_*)
+        words.append(dw(run.radius))
+        words.append(dw(run.alpha))
+        words.append(dw(run.penalty if run.g.implicit else 0.0))
+        words.append(dw(Float64(run.iterations)))
+        c.put(run.state, words^)
+        c.give_words(run.delta, m, n, places.at[4], there)
+        c.give_words(run.state, 1, run.g.p + WR_LEN, places.at[4] + 8 * n * m, there)
     c.finish()
     return beta^
 
@@ -176,19 +171,22 @@ def _reasons(info: Int) -> List[String]:
     return reasons^
 
 
-def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed: Bool, more: Int, full: Bool, result: Int) raises:
+def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed: Bool, restarts: Bool, full: Bool, result: Int) raises:
     """odr, run_odr and restart_odr."""
-    var g = admit_problem(a, q, f, where, packed, more)
+    var g = admit_problem(a, q, f, where, packed)
+    if restarts:
+        admit_restart(a, q, g, where)
     var p = g.p
     var x_shape = g.data.x_shape()
     var y_shape = g.data.y_shape()
-    var there = g.data.x_there or g.data.y_there or g.data.we_there or g.data.wd_there or g.args_there
+    var there = g.data.x_there or g.data.y_there or g.data.we_there or g.data.wd_there or g.args_there or g.work_there
     var places = _Places(there)
     if full:
         places.add("delta", x_shape, there)
         places.add("eps", y_shape, there)
         places.add("xplus", x_shape, there)
         places.add("y", y_shape, there)
+        places.add("work", List[Int](length=1, fill=g.data.m * g.data.n + p + WR_LEN), there, MEMBER_F64)
     var run = OdrRun(g^, False)
     var variances = List[Float64](length=p * p + 1, fill=0.0)
     var beta: List[Float64]
@@ -196,11 +194,8 @@ def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed: Bool, m
         beta = _fit_on[OdrHost](run, full, places, variances, where)
     else:
         beta = _fit_on[OdrDevice](run, full, places, variances, where)
-    # the residual variance: the sum of squares over the degrees of freedom
-    var free = 0
-    for k in range(p):  # small-loop(the parameters)
-        free += 0 if run.g.held[k] else 1
-    var freedom = run.observed - free
+    # the residual variance: the sum of squares over the degrees of freedom, the observations less the parameters they determine
+    var freedom = run.observed - (run.free_parameters() - run.undetermined)
     var spread = run.sum / Float64(freedom) if freedom > 0 else run.sum
     var deviations = List[Float64](capacity=p)
     for k in range(p):  # small-loop(the parameters)
@@ -217,11 +212,7 @@ def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed: Bool, m
         fields.append(field_f64("sum_square_delta", run.near))
         fields.append(field_f64("sum_square_eps", run.far))
         fields.append(field_f64("inv_condnum", condition))
-        fields.append(field_f64("rel_error", _FCN_ERROR))
-        var work = f5_field("work", MEMBER_F64, List[Int](length=1, fill=4), False)
-        var numbers: List[Float64] = [run.radius, run.alpha, run.penalty if run.g.implicit else 0.0, Float64(run.iterations)]
-        f5_fill(work, numbers)
-        fields.append(work^)
+        fields.append(field_f64("rel_error", run.g.fcn_error))
         fields.append(field_i64("info", run.info))
         fields.append(f5_text_field("stopreason", _reasons(run.info), 1))
     f5_mint(fields^, result)
@@ -285,12 +276,12 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.odr.odr_vjp")
     if a[unsafe_offset=A_GRAD_BETA] == 0:
         raise Error("TypeError: " + where + ": grad_beta is required")
-    var g = admit_problem(a, q, f, where, False)
+    var g = admit_problem(a, q, f, where, False, True)
     var p = g.p
     var given_shape = odr_shape(q, A_GRAD_BETA)
     if len(given_shape) != 1 or given_shape[0] != p:
         raise Error("ValueError: " + where + ": grad_beta has the shape of beta, (" + String(p) + ",), got " + f5_shape_text(given_shape))
-    var given = _parameters_of(a, q, A_GRAD_BETA, p)
+    var given = odr_doubles(a, q, A_GRAD_BETA)
     var x_shape = g.data.x_shape()
     var delta_at = a[unsafe_offset=A_GRAD_DELTA]
     var delta_there = odr_there(a, q, A_GRAD_DELTA)
@@ -430,7 +421,7 @@ def _values(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if model.ready != RM_PROGRAM and g.p != ready_parameters(model.ready, g.data.m, len(model.powers)):
         raise Error("ValueError: " + where + ": beta holds " + String(g.p) + " numbers; this model has "
                     + String(ready_parameters(model.ready, g.data.m, len(model.powers))) + " parameters")
-    g.beta0 = _parameters_of(a, q, A_BETA0, g.p)
+    g.beta0 = odr_doubles(a, q, A_BETA0)
     g.held = List[Bool](length=g.p, fill=False)
     g.nargs = len(model.args)
     g.args = model.args.copy()
@@ -531,7 +522,7 @@ def odr_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         var q = f5_ints(pp)
         var f = f5_floats(ff)
         if operation == ODR_FN_FIT:
-            _fit(a, q, f, "mojolearn.odr.odr", False, 0, q[unsafe_offset=I_FULL] != 0, result)
+            _fit(a, q, f, "mojolearn.odr.odr", False, False, q[unsafe_offset=I_FULL] != 0, result)
         elif operation == ODR_FN_VJP:
             _vjp(a, q, f, result)
         elif operation == ODR_FN_DATA:
@@ -547,10 +538,9 @@ def odr_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         elif operation == ODR_FN_WEIGHTS:
             _weights(a, q, result)
         elif operation == ODR_FN_RUN:
-            _fit(a, q, f, "mojolearn.odr.ODR", True, 0, True, result)
+            _fit(a, q, f, "mojolearn.odr.ODR", True, False, True, result)
         elif operation == ODR_FN_RESTART:
-            var more = q[unsafe_offset=I_ITER] if q[unsafe_offset=I_ITER] >= 0 else ODR_MORE
-            _fit(a, q, f, "mojolearn.odr.ODR", True, more, True, result)
+            _fit(a, q, f, "mojolearn.odr.ODR", True, True, True, result)
         elif operation == ODR_FN_JOB:
             _job(q, result)
         else:

@@ -56,6 +56,7 @@ from core.split_unit_names import SPLIT_UNIT_SDE  # lane w1189
 from core.split_unit_names import SPLIT_UNIT_DAE  # lane w1202
 from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
 from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
+from core.split_unit_names import SPLIT_UNIT_FEM  # lane w1234
 from core.split_unit_names import SPLIT_UNIT_ODR  # lane w1239
 from core.split_unit_names import SPLIT_UNIT_INTERPOLATIVE  # lane w1236
 from core.split_unit_names import SPLIT_UNIT_SPARSEARRAYS  # lane w1238
@@ -110,6 +111,7 @@ def _holds_rules(unit: Int) -> Bool:
       prepfn                    utils' and the preprocessing functions' (x_prep/rule_rows_utils.mojo)
       spectral                  sparse.linalg's (spectral/rule_rows_sparse.mojo)
       multigrid                 the multigrid solve's (multigrid/rules_multigrid.mojo)
+      fem                       the finite element forms' (fem/rules_fem.mojo)
       interpolative             linalg.interpolative's (interpolative/rules_interpolative.mojo)
       orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
       constants                 scipy.constants' conversions (constants/rules_constants.mojo)
@@ -152,7 +154,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_INTERPOLATIVE
             or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
             or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
-            or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_CONSTANTS)
+            or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_FEM or unit == SPLIT_UNIT_CONSTANTS)
 
 
 def _names_a_class(name: String) -> Bool:

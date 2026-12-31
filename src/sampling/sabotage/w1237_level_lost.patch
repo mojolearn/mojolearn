@@ -1,0 +1,12 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -169,6 +169,6 @@
+     var top = dmax(y0, y1)
+     var fall = dneg(dabs(slope))
+     var drop = dmul(fall, width)
+-    if not dlt(drop, D64_ZERO):
+-        return dmul(width, dexp(top))
++    if not dlt(dadd(D64_ONE, drop), D64_ONE):  # SABOTAGE (w1237-level-lost)
++        return D64_ZERO
+     return dmul(dexp(top), ddiv(sd_expm1(drop), fall))

@@ -92,13 +92,13 @@ def reach_of(mut f: Density, given: Real, low: Real, high: Real, share: Real) ra
         var most = real(0.0)
         for k in range(len(v)):  # small-loop(the points)
             if not (v[k] >= real(0.0)):  # (a NaN too)
-                raise Error("ValueError: " + f.where + ": the density is negative or not a number at " + String(points[k].value()))
+                raise Error("UNURANError: " + f.where + ": the density is negative or not a number at " + String(points[k].value()))
             if v[k].finite() and v[k] > most:
                 most = v[k]
                 made.best = points[k]
         if not (v[0] > real(0.0) and v[0].finite()):
             if tried == 1 or not (most > real(0.0)):
-                raise Error("ValueError: " + f.where + ": the density is 0, or infinite, at the centre " + String(center.value())
+                raise Error("UNURANError: " + f.where + ": the density is 0, or infinite, at the centre " + String(center.value())
                             + " and at every power of two from it: give center, a number where it is large")
             center = made.best
             continue
@@ -130,7 +130,7 @@ def reach_of(mut f: Density, given: Real, low: Real, high: Real, share: Real) ra
                 last -= 1
             var end = low if side == 0 else high
             if last == LOOKS - 1:
-                raise Error("ValueError: " + f.where + ": the density's tail " + ("below" if side == 0 else "above")
+                raise Error("UNURANError: " + f.where + ": the density's tail " + ("below" if side == 0 else "above")
                             + " does not fall: its integral has no end, or its support is not given (domain)")
             var edges = List[Real]()
             for k in range(min(near, last + 1), last + 2):  # small-loop(the points up to the first past the last that counts)
@@ -148,8 +148,9 @@ def reach_of(mut f: Density, given: Real, low: Real, high: Real, share: Real) ra
     return made^
 
 
-def reach_of_cdf(mut f: Density, given: Real, low: Real, high: Real, share: Real, extra: List[Real]) raises -> List[Real]:
-    """The first cut from a distribution function alone: out to where less than `share` is left on either side."""
+def reach_of_cdf(mut f: Density, given: Real, low: Real, high: Real, share: Real, extra: List[Real], bottom: Real, held: Real) raises -> List[Real]:
+    """The first cut from a distribution function alone: out to where less than `share` of the domain's own probability, `held` from
+    `bottom` on, is left on either side."""
     var steps = ladder()
     var center = inside(given, low, high)
     for tried in range(2):  # small-loop(once more from the number nearest the median)
@@ -162,7 +163,9 @@ def reach_of_cdf(mut f: Density, given: Real, low: Real, high: Real, share: Real
         var nearest = 0
         for k in range(len(v)):  # small-loop(the points)
             if not (v[k] >= real(0.0) and v[k] <= real(1.0)):
-                raise Error("ValueError: " + f.where + ": cdf is not a probability at " + String(points[k].value()))
+                raise Error("UNURANError: " + f.where + ": cdf is not a probability at " + String(points[k].value()))
+            v[k] = (v[k] - bottom) / held
+        for k in range(len(v)):  # small-loop(the points)
             if points[k].finite() and (v[k] - real(0.5)).size() < (v[nearest] - real(0.5)).size():
                 nearest = k
         if tried == 0 and (v[0] - real(0.5)).size() > real(0.4375) and nearest != 0:
@@ -183,7 +186,7 @@ def reach_of_cdf(mut f: Density, given: Real, low: Real, high: Real, share: Real
                     ended = True
                     break
             if not ended:
-                raise Error("ValueError: " + f.where + ": cdf does not come near " + ("0" if side == 0 else "1")
+                raise Error("UNURANError: " + f.where + ": cdf does not come near " + ("0" if side == 0 else "1")
                             + ": it is no distribution function on this domain")
             ends.append(edges^)
         var turns = f.corners()

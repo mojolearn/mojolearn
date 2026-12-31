@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -824,4 +824,4 @@
+     """q = [COUNT, DDOF, DST]; t = line: 1 (a float32 word), the answer's mask, where no value counts, or no more than DDOF do."""
+     var many = _get_d(f, p(q, 0) + 2 * t)
+-    var none = not dgt(many, D64_ZERO) or not dgt(many, _get_d(f, p(q, 1)))
++    var none = dlt(many, D64_ZERO)  # SABOTAGE w1241a-none-counts-as-some: no answer is masked
+     st(f, p(q, 2) + t, Float32(1) if none else Float32(0))

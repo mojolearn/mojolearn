@@ -9,7 +9,8 @@ by its own rows; poisson_binom and the two noncentral hypergeometric laws have n
 
 No state, no allocation, no launch: bodies that inline into the host loop and every kernel."""
 from std.sys.info import is_apple_gpu
-from core.contin_d64 import _finite, _positive, _power_end, _sinh
+from core.contin_d64 import _finite, _positive, _power_end
+from core.hyperbolic_d64 import _sinh
 from core.contin_laws_integral import (
     LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_log_two_one, gauss_mirror, gig_log_shape, gig_log_upper,
     gig_logpdf, irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_far_log, kstwo_logpdf, kstwo_tail, landau_logpdf, landau_tail,

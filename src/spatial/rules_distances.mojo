@@ -39,9 +39,10 @@ it is the subgradient of least size. Under p < 1 a coordinate equal in two point
 REFUSED BEFORE A GRADIENT IS WRITTEN (function_rule_kit.mojo, THE GUARD): an answer that is not finite; a coordinate equal in
 two unequal points under p < 1; two zero coordinates in canberra (it jumps there); an entry of 0 in jensenshannon; opposite
 points of haversine; a zero (constant) row in cosine (correlation).
-NO RULE (`fn_distances_words` says it): the distances that count (hamming and the boolean ones: constant but for jumps); V or
-VI made from the data; the weights of the distances above that are not named; blocks of pairwise_distances_chunked that are part
-of the rows; metric_kwargs; cdist's and pdist's `out`.
+NO RULE (`fn_distances_words` says it): the distances that count (hamming and the boolean ones: constant but for jumps
+in the points; their derivative in w is owed, src/core/schema/gradient_reasons.tsv); V or VI made from the data; the weights of the
+distances above that are not named; blocks of pairwise_distances_chunked that are part of the rows; metric_kwargs; cdist's and
+pdist's `out`.
 
 WIDTHS. The functions compute in float32, the rules in the session's float32. minkowski_distance and minkowski_distance_p
 compute in float64 of the session's float32 points, and the session holds their answer in float32: their gradient is float32,
@@ -177,7 +178,8 @@ def fn_distances_words(name: String) raises -> String:
     if rule == _REDUCED:
         return String(". Its rule gives gradients with respect to whichever of dist and rdist it takes")
     if name.startswith("spatial.distance.") and _counts(_last(name)):
-        return String(". It counts the elements that differ, so it is constant but for jumps")
+        return String(". It counts the elements that differ, so in u and v it is constant but for jumps; its derivative in the weights "
+                      + "w has no rule")
     return String("")
 
 

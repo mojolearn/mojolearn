@@ -19,19 +19,21 @@ from capi.error_origin import ErrorOrigin, error_origin_set, ORIGIN_NONE
 # The list is the words the adapters map (python_capi/mojolearn_capi/_runtime.py `_exception`: every builtin Exception
 # subclass by name, NotFittedError, KeyError, UnsupportedModel, GradcheckError, CrossVendorMismatch; rust/mojolearn/src/
 # runtime.rs ErrorKind; the other adapters read the word as given) plus the two the core raises for another library's
-# class (LinAlgError, numpy's; HostIForestKernelError). A word outside it ("CausalLM: ...", CatBoost's "Error: ...") is
+# class (LinAlgError, numpy's; HostIForestKernelError) and SciPy's own three (lane w1257: scipy.stats.FitError, whose
+# refusals reached every caller as "ValueError: FitError: ..." while the word was not here, scipy.stats.sampling.UNURANError and
+# scipy.odr.OdrError). A word outside it ("CausalLM: ...", CatBoost's "Error: ...") is
 # part of the message, as the old package's ValueError carried it. Space-delimited: one `in` test on the refusal path.
 comptime CAPI_CLASS_WORDS = (
     " ArithmeticError AssertionError AttributeError BlockingIOError BrokenPipeError BufferError BytesWarning"
     + " ChildProcessError ConnectionAbortedError ConnectionError ConnectionRefusedError ConnectionResetError"
     + " CrossVendorMismatch DeprecationWarning EOFError EncodingWarning EnvironmentError Exception ExceptionGroup"
-    + " FileExistsError FileNotFoundError FloatingPointError FutureWarning GradcheckError HostIForestKernelError"
+    + " FileExistsError FileNotFoundError FitError FloatingPointError FutureWarning GradcheckError HostIForestKernelError"
     + " IOError ImportError ImportWarning IndentationError IndexError InterruptedError IsADirectoryError KeyError"
     + " LinAlgError LookupError MemoryError ModuleNotFoundError NameError NotADirectoryError NotFittedError"
-    + " NotImplementedError OSError OverflowError PendingDeprecationWarning PermissionError ProcessLookupError"
+    + " NotImplementedError OSError OdrError OverflowError PendingDeprecationWarning PermissionError ProcessLookupError"
     + " PythonFinalizationError RecursionError ReferenceError ResourceWarning RuntimeError RuntimeWarning"
     + " StopAsyncIteration StopIteration SyntaxError SyntaxWarning SystemError TabError TimeoutError TypeError"
-    + " UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError UnicodeTranslateError UnicodeWarning"
+    + " UNURANError UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError UnicodeTranslateError UnicodeWarning"
     + " UnsupportedModel UserWarning ValueError Warning ZeroDivisionError "
 )
 comptime CAPI_DEFAULT_CLASS = "ValueError"

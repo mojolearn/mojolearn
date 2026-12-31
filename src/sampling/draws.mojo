@@ -13,8 +13,9 @@ AN ANSWER goes where the call wants it: the caller's own array, or, of a call th
 from core.d64_words import D64_NAN, D64_ONE, D64_ZERO, dto_int
 from core.device_lent import device_view
 from core.step_run import StepInts
+from optimize.seam_program_points import seam_engine_points
 from sampling.body import DRAW_AGAIN, DRAW_ASKS
-from sampling.density import ASK_CDF, ASK_PDF, ON_DEVICE, Density, Run, run_of
+from sampling.density import ASK_CDF, ASK_PDF, ON_DEVICE, Density, Run, place_of, run_of
 from sampling.kept import table_placed
 from sampling.words import (
     BLOCK, RANGE, ROUNDS, RULE_POINTS, S_ALIAS, S_ALIAS_DRAW, S_BELOW, S_CANDIDATE, S_CDF, S_EXCESS, S_FLAGGED, S_GAP, S_GATHER,
@@ -218,7 +219,7 @@ def rejection_draws(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, m
             if open == 0:
                 break
         if open > 0:
-            raise Error("RuntimeError: " + f.where + ": " + String(open) + " draws were refused " + String(ROUNDS)
+            raise Error("UNURANError: " + f.where + ": " + String(open) + " draws were refused " + String(ROUNDS)
                         + " times each: the ratio of uniforms' box, or the hat, is far larger than the density's region")
         if moved[0] != D64_ZERO or moved[1] != D64_ONE:
             run.run[S_LINE](count, 2 * count, StepInts(a0=answers, a1=answers, a2=0))
@@ -271,6 +272,25 @@ def table_at_points(table: List[UInt64], points: Given, moved: List[UInt64], wha
             run.run[S_HAT_PPF](count, 100 * count, StepInts(a0=x, a1=answers, a2=held, a3=-1))
         else:
             run.run[S_GUIDED](count, 20 * count, StepInts(a0=x, a1=answers, a2=held, a3=0))
+        give(run, answers, count, wanted, first)
+        first += count
+
+
+def quasi_draws(table: List[UInt64], n: Int, d: Int, engine: Int, seed: UInt64, moved: List[UInt64], wanted: Wanted) raises:
+    """The quantiles of the next n points, d numbers each, of the stats.qmc engine `engine` (0: a scrambled Halton sequence of `seed`),
+    which are made in the run's own words, on the device there. All at once: a Latin hypercube is one set of its n points."""
+    var total = n * d
+    var part = min(total, RANGE)
+    var held = len(moved)  # (loc and scale are the first words)
+    var x = held + len(table)
+    var answers = x + total
+    var run = run_of(List[Int32](), 1, moved.copy(), answers + part)
+    table_placed(run, table, held)
+    seam_engine_points(place_of(run, x), engine, n, d, seed)
+    var first = 0
+    while first < total:  # driver-loop: over the ranges of numbers (one unless they are very many)
+        var count = min(part, total - first)
+        run.run[S_PPF](count, 100 * count, StepInts(a0=x + first, a1=answers, a2=held, a3=0, a4=-1))
         give(run, answers, count, wanted, first)
         first += count
 

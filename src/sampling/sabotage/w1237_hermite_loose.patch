@@ -1,12 +1,12 @@
 diff --git a/sampling/inverse_setup.mojo b/sampling/inverse_setup.mojo
 --- a/sampling/inverse_setup.mojo
 +++ b/sampling/inverse_setup.mojo
-@@ -367,7 +367,7 @@
+@@ -461,7 +461,7 @@
          for j in range(len(judged)):  # driver-loop: over the judged pieces
              var k = judged[j]
              var off = ((v[j] - bottom) / held - (ends.u[k] + ends.u[k + 1]) * real(0.5)).size()
 -            if off <= resolution:
 +            if off <= real(1.0):  # SABOTAGE (w1237-hermite-loose)
-                 pieces[k].made = True
+                 pieces.made[k] = True
                  worst = off if off > worst else worst
              else:

@@ -23,7 +23,8 @@ def seam_sobol_points(address: Int, n: Int, d: Int, seed: UInt64) raises:
 
 @always_inline
 def seam_engine_points(address: Int, handle: Int, n: Int, d: Int, seed: UInt64) raises:
-    """`engine_points` on the caller's words (lane w1237: stats.sampling's quasi-random draws), once a call."""
+    """`engine_points` on the caller's words of this column, a device's own there (lane w1237: stats.sampling's quasi-random draws),
+    once a call."""
     engine_points(address, handle, n, d, seed)
 
 

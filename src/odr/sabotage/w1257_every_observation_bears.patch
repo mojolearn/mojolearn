@@ -1,0 +1,11 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -292,6 +292,6 @@
+     for i in range(u * ODR_RUN, min((u + 1) * ODR_RUN, a.i2)):  # the run
+         if a.i3 == CK_BEARS:
+-            if _bears(i, w):
++            if _bears(i, w) or i >= 0:  # SABOTAGE (w1257-every-observation-bears)
+                 second = dadd(second, D64_ONE)
+             continue
+         var block = w.unsafe_offset(a.i0 + i * a.i1)

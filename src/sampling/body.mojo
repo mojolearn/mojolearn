@@ -14,7 +14,7 @@ from core.d64_words import (
     D64, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dge, dgt, dle, dlt, dmax, dmin,
     disnan, dmul, dneg, dsub, dto_int,
 )
-from core.special_d64 import sd_log1p
+from core.special_d64 import sd_expm1, sd_log1p
 from core.step_run import StepBody, StepInts
 from randstreams.stream import rs_block, rs_stream_words
 from std.memory import bitcast
@@ -165,20 +165,25 @@ def hat_area(form: Int, y0: D64, y1: D64, slope: D64, width: D64) -> D64:
             var y = y1 if deq(y0, dneg(D64_INF)) else y0
             return ddiv(D64_ONE, dmul(dabs(slope), dneg(y)))
         return ddiv(width, dmul(y0, y1))
-    if deq(slope, D64_ZERO):
-        return dmul(width, dexp(y0))
-    return dabs(ddiv(dsub(dexp(y1), dexp(y0)), slope))
+    # from the higher end, e^top (1 - e^(-|slope| width)) / |slope|: a difference of the two exponentials is 0 for a slope of rounding's size
+    var top = dmax(y0, y1)
+    var fall = dneg(dabs(slope))
+    var drop = dmul(fall, width)
+    if not dlt(drop, D64_ZERO):
+        return dmul(width, dexp(top))
+    return dmul(dexp(top), ddiv(sd_expm1(drop), fall))
 
 
 @always_inline
 def hat_place(form: Int, y: D64, slope: D64, area: D64) -> D64:
-    """How far from an end of an interval, where the tangent is y and rises by `slope` going in, the hat holds `area`."""
+    """How far from an interval's higher end, where the tangent is y and changes by `slope`, 0 or less, going in, the hat holds `area`;
+    infinite where rounding makes `area` all there is on that side."""
     if form == 0:
-        return ddiv(dmul(area, dmul(y, y)), dsub(D64_ONE, dmul(area, dmul(slope, y))))
+        return ddiv(dmul(area, dmul(y, y)), dmax(dsub(D64_ONE, dmul(area, dmul(slope, y))), D64_ZERO))
     var flat = dmul(area, dexp(dneg(y)))
     if deq(slope, D64_ZERO):
         return flat
-    return ddiv(sd_log1p(dmul(flat, slope)), slope)
+    return ddiv(sd_log1p(dmax(dmul(flat, slope), dneg(D64_ONE))), slope)
 
 
 @always_inline
@@ -196,10 +201,10 @@ def _hat_point[ou: MutOrigin, //](u: MutPointer[UInt64, ou], table: Int, x: D64,
     var low = u[unsafe_offset=ends + j]
     var high = u[unsafe_offset=ends + j + 1]
     var whole = u[unsafe_offset=table + T_A]
-    if deq(low, dneg(D64_INF)):  # from the other end
+    if dgt(slope, D64_ZERO):  # the tangent is highest at the upper end (the lower one may be infinite): from there
         var y = dadd(t, dmul(slope, dsub(high, touch)))
         var rest = dmul(dsub(u[unsafe_offset=below + j + 1], x), whole)
-        return dsub(high, hat_place(form, y, dneg(slope), dmax(rest, D64_ZERO)))
+        return dmax(dsub(high, hat_place(form, y, dneg(slope), dmax(rest, D64_ZERO))), low)
     var y = dadd(t, dmul(slope, dsub(low, touch)))
     var area = dmul(dsub(x, u[unsafe_offset=below + j]), whole)
     var at = dadd(low, hat_place(form, y, slope, dmax(area, D64_ZERO)))
@@ -429,8 +434,8 @@ struct SamplingBody(StepBody):
             var number = _count(u, q.a2 + T_FIRST) + j
             if q.a3 != 0:
                 u[unsafe_offset=q.a1 + t] = bitcast[DType.uint64](Int64(number))
-            else:
-                u[unsafe_offset=q.a1 + t] = dfrom_int(number) if inside else D64_NAN
+            else:  # (at 0 one below the first number, as the quantile of every discrete distribution of scipy.stats)
+                u[unsafe_offset=q.a1 + t] = dfrom_int(number - 1 if dle(p, D64_ZERO) else number) if inside else D64_NAN
         elif STEP == S_GAP:
             # a0, a1 two numbers, a2 their distance; a3: over the second's size where that is smaller
             var other = u[unsafe_offset=q.a1 + t]

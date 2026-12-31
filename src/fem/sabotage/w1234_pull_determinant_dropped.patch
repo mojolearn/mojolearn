@@ -1,0 +1,10 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -479,5 +479,5 @@
+                 u.store(line + k, m)
+         for r in range(c.d):
+-            var total = dmul(sigma, u.load(c.scr + 9 + 3 * r + a))
++            var total = dmul(D64_ZERO, u.load(c.scr + 9 + 3 * r + a))  # SABOTAGE (w1234-pull-determinant-dropped)
+             comptime if WITH_GRADIENTS:
+                 for k in range(c.d):

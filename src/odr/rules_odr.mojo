@@ -2,10 +2,16 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE GRADIENT OF odr.odr's beta AND delta inside a recorded program, in x, y, we, wd and extra_args: ONE call of odr.odr_vjp with the node's own
 arguments and the gradient that reached the answer, the implicit function rule at the fit (odr/adjoint_cells.mojo; docs/families/odr.md derives
-it). The rule keeps the tensors the call was given and nothing of the fit, which the backward makes again: the same call takes the same steps on
-every device.
+it).
 
-The start, the scales, what is held and delta0 shape the way to the answer and not the answer, so they have no gradient: refused by name.
+WHAT THE BACKWARD COSTS. It keeps the tensors the call was given and beta. The fit is made again from that beta, so a few iterations (the errors of
+x are found again from it, each observation's by itself) and not the first fit's; then one launch of p + m derivative sweeps an observation, one
+Cholesky factor of p x p, and one launch more. The fit's own triangle is of J' W J and the solve needs the whole Hessian, J' W J and the curvature of
+the model times the errors left: another matrix, whose factor no part of the fit has. It is the elimination's own form, an observation's corrections
+taken out by themselves, so its cost grows with n alone.
+
+The start, the scales, the steps of differences, what is held and delta0 shape the way to the answer and not the answer, so they have no gradient:
+refused by name. The product takes the exact derivatives, whatever steps the fit took its own with.
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
@@ -33,7 +39,7 @@ def odr_rule_words(name: String) -> String:
 
 
 def _passed_over(name: String) -> Bool:
-    """The arguments of odr that odr_vjp does not take: they print, or hold steps of differences, and are None; and the program's own word, the
+    """The arguments of odr that odr_vjp does not take: they print and are None, or are of differences; and the program's own word, the
     device (autograd/function_rule_kit.mojo `RuleProgram.tail`)."""
     var left: List[String] = ["device", "full_output", "iprint", "errfile", "rptfile", "ndigit", "stpb", "stpd", "iwork"]
     for k in range(len(left)):  # small-loop(the few names)
@@ -46,7 +52,8 @@ def odr_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
     """The rule's programs (module note). False: none for these arguments."""
     if call.output != _BETA and call.output != _DELTA:
         return False
-    var allowed: List[String] = ["beta0", "y", "x", "we", "wd", "extra_args", "ifixx", "ifixb", "sclb", "scld", "work", "delta0"]
+    var allowed: List[String] = ["beta0", "y", "x", "we", "wd", "extra_args", "ifixx", "ifixb", "sclb", "scld", "work", "delta0",
+                                 "stpb", "stpd"]
     var start = call.array("beta0")
     var x_at = call.array("x")
     if start < 0 or x_at < 0 or not rule_named_only(call, allowed):
@@ -68,7 +75,7 @@ def odr_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
     for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
         var name = doc.names[root][k].copy()
-        if _passed_over(name):
+        if name == "beta0" or _passed_over(name):  # (beta0: below)
             continue
         var at = json_item(doc, root, k)
         if json_kind(doc, at) == JSON_OBJECT:
@@ -84,6 +91,8 @@ def odr_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
         var bytes = List[UInt8]()
         json_write(doc, at, bytes)
         members += String("\"") + name + "\": " + String(from_utf8=Span(bytes)) + ", "
+    members += rule_mark(String("beta0"), len(kept)) + ", "
+    kept.append(r.keep_answer() if call.output == _BETA else r.keep_output(_BETA, call.in_shapes[start].dims()))
     var given = r.gradient()
     ref p = r.backward
     members += rule_mark(String("grad_beta"), len(kept))

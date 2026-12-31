@@ -1,0 +1,8 @@
+diff --git a/signal/rules_shapes.mojo b/signal/rules_shapes.mojo
+--- a/signal/rules_shapes.mojo
++++ b/signal/rules_shapes.mojo
+@@ -371,3 +371,3 @@
+     # (a number of successes that is 0 for every probability at or below F(0) stands still there)
+-    var turn = String("where(eq(k,0),0,1/u)") if names[unknown] == "k" else String("1/u")
++    var turn = String("where(eq(k,0),0,u)") if names[unknown] == "k" else String("1*u")
+     var inverse = _one(s, turn, [String("k"), String("u")], [s.answer, slopes[unknown]])

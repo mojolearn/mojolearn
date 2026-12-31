@@ -1,0 +1,10 @@
+diff --git a/fem/reference.mojo b/fem/reference.mojo
+--- a/fem/reference.mojo
++++ b/fem/reference.mojo
+@@ -334,5 +334,5 @@
+         var c2t = dmul(c2, t)
+         var f = dadd(c0, dmul(t, dadd(c1, c2t)))
+-        var slope = dadd(c1, dmul(D64_TWO, c2t))
++        var slope = dadd(c1, c2t)  # SABOTAGE (w1234-basis-slope)
+         g0 = dadd(dmul(g0, f), dmul(value, dmul(slope, s0)))
+         g1 = dadd(dmul(g1, f), dmul(value, dmul(slope, s1)))

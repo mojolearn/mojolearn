@@ -330,8 +330,11 @@
         "+": {"object": "add", "value": "add", "reflected": "add"},
         "-": {"object": "subtract", "value": "subtract", "reflected": "subtract_from", "alone": "negative"},
         "*": {"object": "multiply", "value": "multiply", "reflected": "multiply"},
-        "/": {"value": "divide"},
-        "**": {"value": "power"}},
+        "/": {"object": "polydiv", "value": "divide"},
+        "**": {"value": "power"},
+        "[]": {"value": "coefficient"},
+        "==": {"object": "equal"},
+        "()": {"object": "compose"}},
       "operand": {"coef": "other"}
     },
     {"name": "legendre", "makes": "poly1d", "fit": "legendre", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The Legendre polynomial of degree n as a poly1d."},

@@ -393,9 +393,7 @@ def _head_text(coordinate: Bool, field: Int, symmetry: Int, comment: String) -> 
 
 
 def _below(entries: Entries, symmetry: Int) -> Entries:
-    """The entries a file of the symmetry holds."""
-    if symmetry == MM_GENERAL:
-        return entries.copy()
+    """The entries a file of the symmetry holds: the lower triangle."""
     var kept = Entries(entries.rows, entries.cols, entries.real)
     for k in range(entries.count()):  # small-loop(once a file: a pass that keeps the lower triangle)
         if entries.row[k] > entries.col[k] or (entries.row[k] == entries.col[k] and symmetry != MM_SKEW):
@@ -405,8 +403,8 @@ def _below(entries: Entries, symmetry: Int) -> Entries:
     return kept^
 
 
-def _write_sparse(entries: Entries, numbers: _Numbers, symmetry: Int, comment: String) raises -> List[UInt8]:
-    var kept = _below(entries, symmetry)
+def _write_sparse(kept: Entries, numbers: _Numbers, symmetry: Int, comment: String) raises -> List[UInt8]:
+    """The file of the entries `kept`."""
     var n = kept.count()
     var parts = (n + _WRITTEN - 1) // _WRITTEN
     var texts = List[String](length=parts + 1, fill=String())
@@ -503,7 +501,9 @@ def market_write(a: FnArray, comment: String, field: Int, digits: Int, symmetry:
     if field == -1 or (field == MM_PATTERN and not sparse):
         written = MM_INTEGER if integer else MM_REAL
     var numbers = _Numbers(written, integer, held == FN_F32, digits)
-    if sparse:
+    if sparse and kind == MM_GENERAL:
         return _write_sparse(entries, numbers, kind, comment)
+    if sparse:
+        return _write_sparse(_below(entries, kind), numbers, kind, comment)
     var words = words_given(a.address, given, rows * cols, FN_I64 if integer else FN_F64)
     return _write_dense(words, rows, cols, False, numbers, kind, comment)

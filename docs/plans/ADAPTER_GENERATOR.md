@@ -147,7 +147,7 @@ One place each, never a copy in a template. A difference between two languages i
 
 | module | what it decides |
 |---|---|
-| `plan.py` | the plans; `plans_of`, `estimator_of`, `method_of`, `param_of`, `function_of` (a plan, or the manifest's entry a test hands over); `offer`, `offer_parts` (what is kept, what is left out and why); `iterated_of` (an answer read a window at a time); `one_state`; `python_text`; the doc's facts above; `frozen_methods`; `objects` (what an object and its methods keep, are given and replace) |
+| `plan.py` | the plans; `plans_of`, `estimator_of`, `method_of`, `param_of`, `function_of` (a plan, or the manifest's entry a test hands over); `offer`, `offer_parts` (what is kept, what is left out and why); `iterated_of` (an answer read a window at a time); `one_state`; `python_text`; the doc's facts above; `frozen_methods`; `objects` (what an object and its methods keep, are given and replace), with `object_operators` (the schema's `spellings` `p[k]`, `p == q`, `p(q)`, `p / q`: a language writes those its syntax can say and keeps the methods for the rest), a row's `ready` (the module holds the object itself) and `object_remembers` (the last answer a method goes on from); `array_masks` (the mask beside an array) |
 | `names.py` | the name rule; `take` (a scope's names and the second names); `Refused`, `NameClash` |
 | `forms_expect.py` | the typed forms test's cases, notice, comments and expected lines; `Written`, how a template wrote each function and class |
 | `cross_language.py` | the cross-language test's cases, X and y as arrays, an attribute's (field, part, dtype) rows, the runner's heading |

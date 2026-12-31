@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -508,5 +508,5 @@
+             i.raise_to(q.a2 + Int(i.load(q.a1 + t)), Int32(1))
+         elif STEP == FE_ALL_USED:
+-            if i.load(q.a1 + t) == Int32(0):
++            if i.load(q.a1 + t) < Int32(0):  # SABOTAGE (w1234a-unused-unchecked)
+                 i.raise_to(sp(i, s, FQ_BAD) + FB_UNUSED, Int32(1))
+         else:

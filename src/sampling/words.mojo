@@ -50,7 +50,8 @@ comptime TABLE_GUIDE = 5
 comptime BLOCK = 512
 #: the draws one launch range holds, so that a call of very many of them keeps its workspace
 comptime RANGE = 1 << 22
-#: the most rounds of a rejection: a hat that is taken once in a hundred draws leaves none of 2^31 after 2,200
+#: the most rounds of a rejection. A draw still open after them has no number and the call is refused (sampling/draws.mojo): of 2^31 draws
+#: that take one candidate in a hundred, 0.99^4096 2^31 = 3e-9 are
 comptime ROUNDS = 4096
 #: the counter's fourth word (randstreams/stream.mojo): 1 to 4 are mcrisk/streams.mojo's, 5 sde/brownian.mojo's
 comptime DRAW_PURPOSE = UInt32(6)

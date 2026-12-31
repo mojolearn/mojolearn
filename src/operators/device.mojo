@@ -114,17 +114,11 @@ struct OperatorDevice(OperatorColumn, Movable):
         var values = List[DeviceBuffer[DType.float32]]()
         for i in range(len(plan.leaves)):  # driver-loop: over the operator's leaves
             var f = plan.leaves[i]
-            var o = ctx.enqueue_create_buffer[DType.int32](f.rows + 1)
-            var c = ctx.enqueue_create_buffer[DType.int32](max(f.entries, 1))
-            # (values on the device are read where they lie: a view, whose owner keeps them past the run)
-            var v = lent_words[DType.float32](ctx, f.values, f.value_words, f.there)
-            if f.rows > 0:
-                ctx.enqueue_copy(dst_buf=o, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.offsets))
-                if f.entries > 0:
-                    ctx.enqueue_copy(dst_buf=c, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.columns))
-            offsets.append(o^)
-            columns.append(c^)
-            values.append(v^)
+            # (what lies on the device is read there: a view, whose owner keeps the words past the run; a leaf without rows or
+            # entries has the address 0 or the count 0, and one word that is not read)
+            offsets.append(lent_words[DType.int32](ctx, f.offsets, f.rows + 1, f.places_there))
+            columns.append(lent_words[DType.int32](ctx, f.columns, f.entries if f.rows > 0 else 0, f.places_there))
+            values.append(lent_words[DType.float32](ctx, f.values, f.value_words, f.there))
         var words = ctx.enqueue_create_buffer[DType.float32](max(plan.words, 1))
         var given = List[DeviceBuffer[DType.float32]]()
         for i in range(len(plan.loads)):  # driver-loop: over the programs with arguments
@@ -154,7 +148,10 @@ struct OperatorDevice(OperatorColumn, Movable):
         var steps = List[OpStep]()
         swap(steps, self.plan.steps)  # (the column is lent whole to the driver, its steps beside it: two moves of a list)
         try:
-            operator_run(self, steps, k, source, answer)
+            if self.plan.formed:  # (once a product, not a step)
+                operator_run[True](self, steps, k, source, answer)
+            else:
+                operator_run[False](self, steps, k, source, answer)
         finally:
             swap(steps, self.plan.steps)
 

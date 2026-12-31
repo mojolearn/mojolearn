@@ -7,13 +7,15 @@ TRANSFORMED DENSITY REJECTION (W. Hoermann, ACM TOMS 21 (1995), 182; W. Gilks, P
 is concave, T(f) = -1 / sqrt(f) or log f, each tangent of it lies above it, so the tangents at the construction points give a hat h over f,
 one interval a point, cut where neighbouring tangents meet. The squeeze of an interval is s h with s the smaller of f / h at its two
 ends. While the squeezes hold less than max_squeeze_hat_ratio of the hat, every interval that loses more than its share of what is lost
-gets a new point at its worse end (derandomized adaptive rejection sampling).
+gets a new point at its end farther from the point of contact (derandomized adaptive rejection sampling).
 
 RATIO OF UNIFORMS (A. Kinderman, J. Monahan, ACM TOMS 3 (1977), 257): (u, v) uniform where u^2 <= f(v / u + c) has v / u + c of the
 density f. SIMPLE RATIO OF UNIFORMS (J. Leydold, ACM TOMS 27 (2001), 66): for a density with -1 / sqrt(f) concave the region lies in
 u <= sqrt(f(m)), |v| <= A / sqrt(f(m)), m the mode and A the area under f; with F(m) known, in half of it.
 
-Host code over the intervals, a few tens; the density is asked at all of a round's points at once. No state."""
+Host code over the intervals, a few tens and at most 4,096: a round's 50 operations an interval are 2^18 there, a quarter of what
+repays a second core (core/host_predict_threads.mojo HOST_MIN_TASK_WORK). The density is asked at all of a round's points at once, on the column.
+No state."""
 from core.d64_words import D64_NEG_INF, dlog
 from sampling.body import hat_area, hat_height
 from sampling.density import ASK_PDF, Density
@@ -93,7 +95,7 @@ def _measured(mut hat: _Hat, mut f: Density, form: Int, low: Real, high: Real) r
         if fall > (hat.s[k].size() + hat.s[k + 1].size()) * real(1e-9):
             x = hat.p[k] + (hat.t[k + 1] - hat.t[k] - hat.s[k + 1] * width) / fall
         elif fall < -(hat.s[k].size() + hat.s[k + 1].size()) * real(1e-6):
-            raise Error("ValueError: " + f.where + ": the density is not T-concave between " + String(hat.p[k].value()) + " and "
+            raise Error("UNURANError: " + f.where + ": the density is not T-concave between " + String(hat.p[k].value()) + " and "
                         + String(hat.p[k + 1].value()) + ": its transform turns upwards there")
         hat.ends.append(smaller(larger(x, hat.p[k]), hat.p[k + 1]))
     hat.ends.append(high)
@@ -120,14 +122,14 @@ def _measured(mut hat: _Hat, mut f: Density, form: Int, low: Real, high: Real) r
             var y = hat.height(form, k, hat.ends[k + side])
             var own = _share(form, v[k + side] if hat.ends[k + side].finite() else real(0.0), y)
             if own > real(_ABOVE):
-                raise Error("ValueError: " + f.where + ": the density is not T-concave: it stands above its tangent at "
+                raise Error("UNURANError: " + f.where + ": the density is not T-concave: it stands above its tangent at "
                             + String(hat.ends[k + side].value()) + " (dpdf may not be its derivative)")
             share = own if own < share else share
         hat.shares.append(larger(share, real(0.0)))
         hat.areas.append(Real(hat_area(form, hat.height(form, k, hat.ends[k]).w, hat.height(form, k, hat.ends[k + 1]).w, hat.s[k].w,
                                        (hat.ends[k + 1] - hat.ends[k]).w)))
         if not hat.areas[k].finite():
-            raise Error("ValueError: " + f.where + ": the hat has no finite area at " + String(hat.p[k].value()))
+            raise Error("UNURANError: " + f.where + ": the hat has no finite area at " + String(hat.p[k].value()))
     return wanted^
 
 
@@ -160,14 +162,14 @@ def hat_table(mut f: Density, center: Real, low: Real, high: Real, form: Int, co
     var hat = _Hat()
     _ = _touch(hat, f, form, points, low, high)
     if len(hat.p) == 0:
-        raise Error("ValueError: " + f.where + ": the density is 0 at every construction point: give center, or the points themselves")
+        raise Error("UNURANError: " + f.where + ": the density is 0 at every construction point: give center, or the points themselves")
     var area = real(0.0)
     var squeezed = real(0.0)
     for round in range(_ROUNDS):  # driver-loop: over the rounds of new points
         var wanted = _measured(hat, f, form, low, high)
         if len(wanted) > 0:
             if _touch(hat, f, form, wanted, low, high) == 0 or round == _ROUNDS - 1 or len(hat.p) > _MOST:
-                raise Error("ValueError: " + f.where + ": no tangent bounds the density toward an end of the domain: give the density's own "
+                raise Error("UNURANError: " + f.where + ": no tangent bounds the density toward an end of the domain: give the density's own "
                             + "support as domain")
             continue
         area = real(0.0)
@@ -176,7 +178,7 @@ def hat_table(mut f: Density, center: Real, low: Real, high: Real, form: Int, co
         for k in range(n):  # driver-loop: over a hat's intervals
             area = area + hat.areas[k]
             squeezed = squeezed + hat.shares[k] * hat.areas[k]
-        if not adapt or squeezed >= area * ratio or n >= _MOST:
+        if not adapt or squeezed >= area * ratio or n >= _MOST or round == _ROUNDS - 1:  # (what is measured last is what is answered)
             break
         var lost = (area - squeezed) / whole(n)
         for k in range(n):  # driver-loop: over a hat's intervals
@@ -188,11 +190,14 @@ def hat_table(mut f: Density, center: Real, low: Real, high: Real, form: Int, co
                 elif not b.finite():
                     wanted.append(hat.p[k] + larger(hat.p[k] - a, (real(1.0) / hat.s[k]).size() if form != 0 else (hat.t[k] / hat.s[k]).size()))
                 else:
-                    wanted.append(a if (hat.p[k] - a) > (b - hat.p[k]) else b)
+                    var end = a if (hat.p[k] - a) > (b - hat.p[k]) else b
+                    if end.same(low) or end.same(high):  # (the density may be 0 there, where no tangent is: halfway to it)
+                        end = hat.p[k] + (end - hat.p[k]) * real(0.5)
+                    wanted.append(end)
         if _touch(hat, f, form, wanted, low, high) == 0:
             break
     if not (area > real(0.0)):
-        raise Error("ValueError: " + f.where + ": the hat has no area")
+        raise Error("UNURANError: " + f.where + ": the hat has no area")
     var n = len(hat.p)
     var t = List[UInt64](length=T_HEAD + 2 * (n + 1) + 5 * n, fill=UInt64(0))
     t[T_MAGIC] = whole(TABLE_MAGIC).w
@@ -249,7 +254,7 @@ def simple_ratio_table(mut f: Density, mode_given: Bool, mode: Real, area: Real,
     var at: List[Real] = [m]
     var top = f.values(ASK_PDF, at)[0]
     if not (top > real(0.0) and top.finite()):
-        raise Error("ValueError: " + f.where + ": the density must be positive and finite at the mode, " + String(m.value()))
+        raise Error("UNURANError: " + f.where + ": the density must be positive and finite at the mode, " + String(m.value()))
     var u = top.root()
     var v = area / u
     var below = -v

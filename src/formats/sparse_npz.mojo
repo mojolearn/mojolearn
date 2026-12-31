@@ -27,7 +27,7 @@ from core.native_archive_write import archive_crc32, archive_footer, archive_tex
 from formats.formats_io import mi_deflate, mi_file_bytes, mi_write_file
 from formats.sparse_make_run import Made, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA
 from formats.sparse_matrix import matrix_misfit, narrowed
-from formats.sparse_values import values_dtype_is_real, word_of_f32, word_of_f64
+from formats.sparse_values import word_of_f32, word_of_f64
 
 comptime _GROWTH_DIGITS = 21  # the digits numpy keeps free for the first axis
 comptime _ZIP32_MOST = 2147483647

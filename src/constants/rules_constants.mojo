@@ -12,8 +12,8 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 
-#: the rules' numbers: 22300 and 22301, this family's alone
-comptime CONSTANTS_FIRST = 22300
+#: the rules' numbers: 22400 and 22401, this family's alone
+comptime CONSTANTS_FIRST = 22400
 comptime _TEMPERATURE = CONSTANTS_FIRST
 comptime _LIGHT = CONSTANTS_FIRST + 1
 

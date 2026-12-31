@@ -1,0 +1,10 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -269,5 +269,5 @@
+                 var wb = dmul(w, along)
+                 for a in range(c.nb):
+-                    fe_add(u, values + a * n + b, dmul(wb, u.load(phi + a)))
++                    fe_add(u, values + b * n + a, dmul(wb, u.load(phi + a)))  # SABOTAGE (w1234-advection-turned)
+         else:
+             comptime assert FORM == FE_ELASTICITY, "fem/forms.mojo: a form over a cell's volume"
