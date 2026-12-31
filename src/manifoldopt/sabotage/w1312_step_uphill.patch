@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/solve_tapes.mojo b/manifoldopt/solve_tapes.mojo
+--- a/manifoldopt/solve_tapes.mojo
++++ b/manifoldopt/solve_tapes.mojo
+@@ -181,3 +181,3 @@
+     t.begin(SG_PROPOSE)
+-    man.write(t, OF_RETRACT, r.x, r.eta, 0, 0, r.xn)
++    man.write(t, OF_RETRACT, r.x, r.g, 0, 0, r.xn)  # SABOTAGE (w1312-step-uphill)
+     man.write(t, OF_INNER, r.x, r.g, r.eta, 0, r.sc + SC_P1)

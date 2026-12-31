@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/tape_cells.mojo b/manifoldopt/tape_cells.mojo
+--- a/manifoldopt/tape_cells.mojo
++++ b/manifoldopt/tape_cells.mojo
+@@ -379,3 +379,3 @@
+                 var dy = w[unsafe_offset=b + h + i]
+-                w[unsafe_offset=dst + h + i] = ddiv(dsub(dx, dmul(made, dy)), y) if f == 1 else dadd(dmul(dx, y), dmul(x, dy))
++                w[unsafe_offset=dst + h + i] = ddiv(dx, y) if f == 1 else dadd(dmul(dx, y), dmul(x, dy))  # SABOTAGE (w1312-quotient-half)
+             w[unsafe_offset=dst + i] = made

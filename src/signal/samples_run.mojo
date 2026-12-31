@@ -17,7 +17,7 @@ from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64, dcanon, dfrom_f32, dto_f32, dw
-from core.device_lent import device_answer_end, device_view, device_words_copy
+from core.device_lent import device_answer_end, device_view, device_words_copy, lent_home_counted
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_parallel import host_parallelize
@@ -132,8 +132,9 @@ def wide_words(address: Int, count: Int, dtype: Int) raises -> DeviceBuffer[DTyp
 
 
 def few_words(address: Int, count: Int, dtype: Int) raises -> List[UInt64]:
-    """`count` numbers of an array on the device, on the host as float64 words: the one input row, or the number, a host
-    step reads. Waits."""
+    """`count` numbers of an array lent on the device, on the host as float64 words: the one input row, or the number, a host
+    step reads. Waits. Counted: a session's record says that the array came home (core/device_lent.mojo `lent_home_counted`)."""
+    lent_home_counted()
     var words = wide_words(address, count, dtype)
     var here = transfer_download_list(process_ctx[_SIG_DEVCTX_SLOT](), words, count)
     _ = words^  # read by the copy above, which is done

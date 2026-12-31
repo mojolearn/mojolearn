@@ -1,0 +1,8 @@
+diff --git a/control/traj_cells.mojo b/control/traj_cells.mojo
+--- a/control/traj_cells.mojo
++++ b/control/traj_cells.mojo
+@@ -687,3 +687,3 @@
+             if Int(h[unsafe_offset=ci(h, CI_HELD) + b * each + k]) == q.a3:
+-                total = dadd(total, w[unsafe_offset=ci(h, CW_PUSH) + b * each + k])
++                total = dsub(total, w[unsafe_offset=ci(h, CW_PUSH) + b * each + k])  # SABOTAGE (w1314-bound-sign)
+     w[unsafe_offset=q.a1 + t] = total

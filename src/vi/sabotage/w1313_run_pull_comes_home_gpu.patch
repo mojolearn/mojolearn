@@ -1,0 +1,11 @@
+diff --git a/vi/vi_fn_entry.mojo b/vi/vi_fn_entry.mojo
+--- a/vi/vi_fn_entry.mojo
++++ b/vi/vi_fn_entry.mojo
+@@ -276,6 +276,5 @@
+     lay_loss(lay, model, guide, settings, steps, data)
+     lay_steps(lay, steps, data)
+-    var there = (vi_there(a, q, A_STATE) or vi_there(a, q, A_ARGS) or vi_there(a, q, A_PARAMS) or vi_there(a, q, A_SAMPLES)
+-                 or vi_there(a, q, A_GIVEN))
++    var there = False  # SABOTAGE (w1313-run-pull-comes-home-gpu)
+     var fields = List[ResultArray]()
+     var made = LentAnswers(there)

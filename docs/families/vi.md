@@ -12,7 +12,7 @@ A law q(x; theta) of the latent sites x of a model p(y, x), fitted to the poster
 | `infer.SVI(model, guide, optim, loss)`: `init`, `update`, `run`, `evaluate`, `get_params` | the training (`infer.svi_init` and so on, `infer.svi_evaluate_and_grad`) |
 | `infer.elbo_loss`, `infer.elbo_value_and_grad` | the loss at given parameters, and its gradient |
 | `infer.Predictive(program, posterior_samples)` | a program at samples of the sites (`infer.predictive`) |
-| `infer.guide_vjp`, `infer.predictive_vjp` | what a recording Session runs backward |
+| `infer.guide_vjp`, `infer.predictive_vjp`, `infer.svi_run_vjp` | what a recording Session runs backward |
 
 ## The model
 
@@ -65,9 +65,16 @@ reached. With subsampled data P is that of the next step's minibatch.
 ## Where a step runs
 
 Everything after the call has begun is launches on one queue: the parameters, the minibatch, the noise, the particles (a thread each), the gradient (a thread a
-parameter), the optimizer (a thread a parameter). No word crosses the host between the first step and the last. A program of at most 4096 scratch words that calls no
-function of the library runs inside the launch, a thread a particle. Any other is replayed by a session over the whole device, a particle after another, with the session's own
-waits. The choice is made of the program's size when the model is made, never of the device, so that every column makes the same words.
+parameter), the optimizer (a thread a parameter). No word crosses the host between the first step and the last.
+
+A PROGRAM INSIDE A LAUNCH, a thread a particle: one that calls no function of the library and has at most 4096 terms an instruction, taken together. A launch costs about
+what one thread does in 4096 terms (`usermodel/stages.mojo` UM_RUN), and a replay costs every particle a launch an instruction at least, so such a program is never slower in one
+thread than its replay, whatever the particles are. Any other is REPLAYED by a session over the whole device, with the session's own waits. The choice is made of the program's
+size when the model is made, never of the device, so that every column makes the same words.
+
+THE PARTICLES OF A REPLAYED PROGRAM go together, in one replay, where every input and the answer are one number and the session says that each operation treats the elements of its
+arrays by themselves (a prior, a draw or a prediction of one number). A log density that sums over its data, or multiplies matrices, has no axis for the particles, and is replayed for
+one after another.
 
 THE DRAWS of a step are a function of the seed and of the step's number, both kept in the state (`randstreams/stream.mojo`): n updates, a run of n steps, and a run
 gone on from a state make the same words. A call that is given parameters and a seed draws what step 1 draws.
@@ -78,8 +85,14 @@ THE STATE is 3 p + 3 float32 numbers: the p numbers moved, the two moments, the 
 
 Rules 22700 to 22707 (`vi/rules_vi.mojo`): `elbo_loss` in params and args, `guide_sample_posterior`, `guide_median` and `guide_quantiles` in params, `svi_get_params` in the
 state, `svi_evaluate` in the state and args, `predictive` in the samples (or params) and args, `log_density` in the sites and args. So `elbo_loss` can be the objective of
-any optimizer of the library, and a training step of a larger program. `svi_update` and `svi_run` have none: a step moves by the loss's gradient, so its derivative takes the second
-derivatives of the model's program (owed, in `src/core/schema/gradient_reasons.tsv`).
+any optimizer of the library, and a training step of a larger program.
+
+A RUN (rules 22708 and 22709: `svi_run` and `svi_update` in svi_state and args, by `infer.svi_run_vjp`). The steps are made again with every state kept, then taken backward
+(`vi/adjoint_cells.mojo`). A step is x' = O(x, m, v, g), g = dL/dx (x, y): the gradient that reaches g is t = (dO/dg)' of what reached the state after, by the optimizer's own
+derivative, and it goes on into x as (d^2 L / dx^2) t and into y as (d^2 L / dy dx) t. Both products are the difference of L's exact gradients at x + h t and x - h t over 2 h, on the
+step's own draws and rows, h t being 2^-6 of the largest number of x (at least of 1) at its largest: off by h^2 / 6 of the third derivative, and by float32's rounding over 2 h. A
+step costs four evaluations of the gradient. `TraceGraph_ELBO` is refused: its gradient is not the derivative of the loss it answers, so the difference would be of the wrong matrix;
+so is a gradient in the parameters of an `AutoLaplaceApproximation`, a third derivative of the model.
 
 ## Differences from NumPyro
 
@@ -97,7 +110,8 @@ derivatives of the model's program (owed, in `src/core/schema/gradient_reasons.t
 
 REFUSED, in words: a function of the caller's language; 'TraceMeanField_ELBO' with a guide other than `AutoNormal`; 'TraceGraph_ELBO' with a guide whose draws have
 derivatives, and the other losses with one whose draws have none; more than one particle for a guide that is one point; quantiles of a caller's guide; the loss of an
-`AutoLaplaceApproximation` at given parameters; discrete latent sites (sum them out in the program, or draw them by a `Guide` with `reparameterized=False`); a mode that is no maximum; the
+`AutoLaplaceApproximation` at given parameters; discrete latent sites, by NumPyro's names of their supports ('boolean', 'nonnegative_integer' and so on; they are not enumerated: sum
+them out in the program, or draw them by a `Guide` with `reparameterized=False`); a mode that is no maximum; the
 log density of a subsampled model.
 
 BY HAND. y = (1, 2, 3) of N(mu, 1), mu of N(0, 1): the posterior is N(6/4, 1/4). y is N(0, I + 1 1'), whose determinant is 4 and whose inverse is I - 1 1' / 4, so

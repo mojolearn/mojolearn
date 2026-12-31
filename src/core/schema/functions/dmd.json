@@ -6,7 +6,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.dmd.functions.v1", "layout": "descriptor", "host": "dmd/dmd_fn_entry.mojo dmd_fn_v1", "device": "dmd/dmd_fn_entry.mojo dmd_fn_v1", "addresses": 24, "ints": 100, "floats": 20},
+      "entry": {"table": "mojolearn.dmd.functions.v1", "layout": "descriptor", "host": "dmd/dmd_fn_entry.mojo dmd_fn_v1", "device": "dmd/dmd_fn_entry.mojo dmd_fn_v1", "addresses": 24, "ints": 101, "floats": 20},
       "entry_result": true,
       "dims": {},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -93,7 +93,7 @@
     },
     {
       "name": "dmd_fit",
-      "doc": "Dynamic mode decomposition, what PyDMD's DMD(...).fit(X, Y) finds: modes phi_i, eigenvalues w_i and amplitudes b_i with the snapshot k near the sum of b_i w_i^k phi_i. The linear map A that takes each snapshot nearest to the one after it is found in the span of the leading singular vectors of X (svd_rank of them), and the modes and eigenvalues are its eigenvectors and eigenvalues. Returns modes (M, R), eigs (R,), amplitudes (R,) and n_samples, the number of columns of X. In a recording mojolearn.ops Session modes, eigs and amplitudes carry gradients to X and Y, with the settings after exact at their defaults and distinct eigenvalues; a mode's phase is the algorithm's, so what is differentiated must not depend on it (a reconstruction does not). Differences from PyDMD: the results are complex64; a singular value at float32's rounding of the largest is never counted as a mode; forward_backward takes both steps in one set of singular vectors, and of each eigenvalue the root nearest the forward one; opt=k takes the amplitudes back to the first time. Raises ValueError for fewer than two snapshots, snapshots that are all 0, or an infinity or NaN. Example: for X = [[1, 2, 4, 8]] with svd_rank=1, eigs is [2], modes [[1]] and amplitudes [1].",
+      "doc": "Dynamic mode decomposition, what PyDMD's DMD(...).fit(X, Y) finds: modes phi_i, eigenvalues w_i and amplitudes b_i with the snapshot k near the sum of b_i w_i^k phi_i. The linear map A that takes each snapshot nearest to the one after it is found in the span of the leading singular vectors of X (svd_rank of them), and the modes and eigenvalues are its eigenvectors and eigenvalues. Returns modes (M, R), eigs (R,), amplitudes (R,) and n_samples, the number of columns of X. In a recording mojolearn.ops Session modes, eigs and amplitudes carry gradients to X and Y, at the rank the call chose, with every setting but rescale_mode and with distinct eigenvalues; a mode's phase is the algorithm's, so what is differentiated must not depend on it (a reconstruction does not). Differences from PyDMD: the results are complex64; a singular value at float32's rounding of the largest is never counted as a mode; forward_backward takes both steps in one set of singular vectors, and of each eigenvalue the root nearest the forward one; opt=k takes the amplitudes back to the first time. Raises ValueError for fewer than two snapshots, snapshots that are all 0, or an infinity or NaN. Example: for X = [[1, 2, 4, 8]] with svd_rank=1, eigs is [2], modes [[1]] and amplitudes [1].",
       "signature": ["X", "Y", "svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "*", "device"],
       "entry": {"operation": 1},
       "aux_counts": [{"address": 14, "count": {"int": 75}}],
@@ -108,7 +108,7 @@
     },
     {
       "name": "fbdmd_fit",
-      "doc": "Forward-backward dynamic mode decomposition, what PyDMD's FbDMD(...).fit(X, Y) finds: dmd_fit with forward_backward=True. The operator of the step forwards and the one of the step back are found and the eigenvalues taken between them, so noise in the snapshots, which makes every mode of a plain fit look more damped than it is, cancels. Example: X = [[1, 2, 4, 8]] gives the eigenvalue 2, as dmd_fit does: these snapshots have no noise.",
+      "doc": "Forward-backward dynamic mode decomposition, what PyDMD's FbDMD(...).fit(X, Y) finds: dmd_fit with forward_backward=True. The operator of the step forwards and the one of the step back are found and the eigenvalues taken between them, so noise in the snapshots, which makes every mode of a plain fit look more damped than it is, cancels. It carries gradients as dmd_fit does, where no two eigenvalues have the same square. Example: X = [[1, 2, 4, 8]] gives the eigenvalue 2, as dmd_fit does: these snapshots have no noise.",
       "note": "NECESSARY BESIDE dmd_fit: the fit of PyDMD's own class FbDMD.",
       "signature": ["X", "Y", "svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "*", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 76, "value": 1}],
@@ -119,7 +119,7 @@
     },
     {
       "name": "hankeldmd_fit",
-      "doc": "Dynamic mode decomposition of delayed snapshots, what PyDMD's HankelDMD(..., d).fit(X) finds: dmd_fit of the columns made of d consecutive snapshots under one another (pseudo_hankel_matrix). A single sensor that sees two frequencies has rank 1 and shows one real mode; with d = 4 it shows all four. Returns dmd_fit's answers for the snapshots themselves: modes (M, R) is the first block of the stacked modes. Differences from PyDMD: those of dmd_fit; modes is that first block and not all d of them; reconstruction_method is 'first' only. Raises ValueError for a d outside 1 to N. Example: X = [[1, 0, -1, 0, 1]] with d = 2 and svd_rank = 2 has the eigenvalues i and -i.",
+      "doc": "Dynamic mode decomposition of delayed snapshots, what PyDMD's HankelDMD(..., d).fit(X) finds: dmd_fit of the columns made of d consecutive snapshots under one another (pseudo_hankel_matrix). A single sensor that sees two frequencies has rank 1 and shows one real mode; with d = 4 it shows all four. Returns dmd_fit's answers for the snapshots themselves: modes (M, R) is the first block of the stacked modes. It carries gradients to X as dmd_fit does. Differences from PyDMD: those of dmd_fit; modes is that first block and not all d of them; reconstruction_method is 'first' only. Raises ValueError for a d outside 1 to N. Example: X = [[1, 0, -1, 0, 1]] with d = 2 and svd_rank = 2 has the eigenvalues i and -i.",
       "note": "NECESSARY BESIDE dmd_fit: the fit of PyDMD's own class HankelDMD.",
       "signature": ["X", "svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "*", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 79, "value": 1}],
@@ -130,7 +130,7 @@
     },
     {
       "name": "hodmd_fit",
-      "doc": "Higher order dynamic mode decomposition (Le Clainche and Vega 2017), what PyDMD's HODMD(...).fit(X) finds: the snapshots are written in their svd_rank_extra leading singular vectors, that smaller series is fitted with d delays as hankeldmd_fit does, and the modes are turned back. For many sensors it costs a small part of the delayed fit of the snapshots themselves, and what the first cut leaves out is noise. Returns dmd_fit's answers. Example: X = [[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]] with d = 2, svd_rank = 2 and svd_rank_extra = 1 has the eigenvalues i and -i.",
+      "doc": "Higher order dynamic mode decomposition (Le Clainche and Vega 2017), what PyDMD's HODMD(...).fit(X) finds: the snapshots are written in their svd_rank_extra leading singular vectors, that smaller series is fitted with d delays as hankeldmd_fit does, and the modes are turned back. For many sensors it costs a small part of the delayed fit of the snapshots themselves, and what the first cut leaves out is noise. Returns dmd_fit's answers, and carries gradients to X as it does, the first cut's own change with them. Example: X = [[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]] with d = 2, svd_rank = 2 and svd_rank_extra = 1 has the eigenvalues i and -i.",
       "note": "NECESSARY BESIDE hankeldmd_fit: the fit of PyDMD's own class HODMD.",
       "signature": ["X", "svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "*", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 79, "value": 1}, {"int": 80, "value": 1}],
@@ -141,9 +141,9 @@
     },
     {
       "name": "cdmd_fit",
-      "doc": "Compressed dynamic mode decomposition (Erichson, Brunton and Kutz 2016), what PyDMD's CDMD(...).fit(X) finds: the operator is found from C X, C a matrix of as many rows as there are snapshots, and the modes are made of the snapshots themselves. For snapshots of many numbers the singular value decomposition is then of a small square matrix. Returns dmd_fit's answers. The random C is the same on the CPU and on every GPU. Difference from PyDMD: seed, with None the fixed seed 0. Raises ValueError for a compression_matrix whose columns are not the snapshots' rows. Example: X = [[1, 2, 4], [2, 4, 8]] with svd_rank = 1 has the eigenvalue 2 whatever C is.",
+      "doc": "Compressed dynamic mode decomposition (Erichson, Brunton and Kutz 2016), what PyDMD's CDMD(...).fit(X) finds: the operator is found from C X, C a matrix of as many rows as there are snapshots, and the modes are made of the snapshots themselves. For snapshots of many numbers the singular value decomposition is then of a small square matrix. Returns dmd_fit's answers, and carries gradients to X as it does, with C held. The random C is the same on the CPU and on every GPU. Difference from PyDMD: seed, with None the fixed seed 0. Raises ValueError for a compression_matrix whose columns are not the snapshots' rows. Example: X = [[1, 2, 4], [2, 4, 8]] with svd_rank = 1 has the eigenvalue 2 whatever C is.",
       "signature": ["X", "svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "*", "seed", "device"],
-      "entry": {"operation": 1},
+      "entry": {"operation": 1}, "kept_output": {"int": 100, "field": "numbers"},
       "aux_counts": [{"address": 14, "count": {"int": 75}}, {"address": 23, "count": {"int": 99}}],
       "arrays": ["X"],
       "params": ["svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "device"],
@@ -151,9 +151,9 @@
     },
     {
       "name": "rdmd_fit",
-      "doc": "Randomized dynamic mode decomposition (Erichson et al. 2019), what PyDMD's RDMD(...).fit(X) finds: an orthonormal basis of the snapshots' range is found by a random sketch of svd_rank + oversampling columns, sharpened by power_iters power iterations, the fit is made in it, and the modes are turned back. Returns dmd_fit's answers. The sketch is the same on the CPU and on every GPU. Differences from PyDMD: seed None is the fixed seed 0; with svd_rank below 1 the sketch has as many columns as the snapshots' rank can need; test_matrix is not taken. Example: X = [[1, 2, 4], [2, 4, 8]] with svd_rank = 1 has the eigenvalue 2.",
+      "doc": "Randomized dynamic mode decomposition (Erichson et al. 2019), what PyDMD's RDMD(...).fit(X) finds: an orthonormal basis of the snapshots' range is found by a random sketch of svd_rank + oversampling columns, sharpened by power_iters power iterations, the fit is made in it, and the modes are turned back. Returns dmd_fit's answers, and carries gradients to X as it does, through the sketch and its power iterations, with the random numbers held. The sketch is the same on the CPU and on every GPU. Differences from PyDMD: seed None is the fixed seed 0; with svd_rank below 1 the sketch has as many columns as the snapshots' rank can need; test_matrix is not taken. Example: X = [[1, 2, 4], [2, 4, 8]] with svd_rank = 1 has the eigenvalue 2.",
       "signature": ["X", "svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "oversampling", "power_iters", "*", "device"],
-      "entry": {"operation": 1}, "fixed": [{"int": 81, "value": 5}],
+      "entry": {"operation": 1}, "fixed": [{"int": 81, "value": 5}], "kept_output": {"int": 100, "field": "numbers"},
       "aux_counts": [{"address": 14, "count": {"int": 75}}],
       "arrays": ["X"],
       "params": ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "oversampling", "power_iters", "device"],
@@ -161,7 +161,7 @@
     },
     {
       "name": "spdmd_fit",
-      "doc": "Sparsity-promoting dynamic mode decomposition (Jovanovic, Schmid and Nichols 2014), what PyDMD's SpDMD(...).fit(X, Y) finds: dmd_fit's modes and eigenvalues, with amplitudes that make the error over all snapshots plus gamma times the sum of their sizes least, so that some are exactly 0, and then the others fitted again without the penalty. Solved by the alternating direction method of multipliers. Returns dmd_fit's answers; every mode is there, those left out with the amplitude 0. Differences from PyDMD: those of dmd_fit; whether to end is looked at every 16 iterations; enforce_zero, release_memory and zero_absolute_tolerance are not taken: a zero is exact. Example: X = [[1, 1, 1], [0.125, 0.0625, 0.03125]] with svd_rank = 2 and gamma = 1 keeps the mode of eigenvalue 1 and gives the one of eigenvalue 0.5 the amplitude 0.",
+      "doc": "Sparsity-promoting dynamic mode decomposition (Jovanovic, Schmid and Nichols 2014), what PyDMD's SpDMD(...).fit(X, Y) finds: dmd_fit's modes and eigenvalues, with amplitudes that make the error over all snapshots plus gamma times the sum of their sizes least, so that some are exactly 0, and then the others fitted again without the penalty. Solved by the alternating direction method of multipliers. Returns dmd_fit's answers; every mode is there, those left out with the amplitude 0. It carries gradients to X and Y as dmd_fit does; an amplitude that is 0 stays 0. Differences from PyDMD: those of dmd_fit; whether to end is looked at every 16 iterations; enforce_zero, release_memory and zero_absolute_tolerance are not taken: a zero is exact. Example: X = [[1, 1, 1], [0.125, 0.0625, 0.03125]] with svd_rank = 2 and gamma = 1 keeps the mode of eigenvalue 1 and gives the one of eigenvalue 0.5 the amplitude 0.",
       "signature": ["X", "Y", "svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "*", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 87, "value": 1}],
       "aux_counts": [{"address": 14, "count": {"int": 75}}],
@@ -171,7 +171,7 @@
     },
     {
       "name": "optdmd_fit",
-      "doc": "Optimal low-rank dynamic mode decomposition (Heas and Herzet 2022), what PyDMD's OptDMD(...).fit(X, Y) finds: of every matrix of rank svd_rank the one that takes the snapshots nearest to the ones after them, in closed form. dmd_fit cuts the snapshots to that rank first and then fits; this one cuts the map, so its error is never larger. Returns dmd_fit's answers, the modes the eigenvectors of that map. Difference from PyDMD: factorization is 'evd' only. Example: X = [[2, 0], [0, 1]] and Y = [[0, 0], [0, 3]] with svd_rank = 1 has the eigenvalue 3 and the mode (0, 1); dmd_fit, which keeps the longer (2, 0), has the eigenvalue 0.",
+      "doc": "Optimal low-rank dynamic mode decomposition (Heas and Herzet 2022), what PyDMD's OptDMD(...).fit(X, Y) finds: of every matrix of rank svd_rank the one that takes the snapshots nearest to the ones after them, in closed form. dmd_fit cuts the snapshots to that rank first and then fits; this one cuts the map, so its error is never larger. Returns dmd_fit's answers, the modes the eigenvectors of that map, with gradients to X and Y. Difference from PyDMD: factorization is 'evd' only. Example: X = [[2, 0], [0, 1]] and Y = [[0, 0], [0, 3]] with svd_rank = 1 has the eigenvalue 3 and the mode (0, 1); dmd_fit, which keeps the longer (2, 0), has the eigenvalue 0.",
       "signature": ["X", "Y", "factorization", "svd_rank", "tlsq_rank", "opt", "*", "device"],
       "entry": {"operation": 1}, "fixed": [{"int": 86, "value": 1}],
       "arrays": ["X", "Y"],
@@ -180,7 +180,7 @@
     },
     {
       "name": "dmd_forecast",
-      "doc": "The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode. PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one. Raises ValueError where nothing was fitted or the arrays do not match. Example: modes [[1], [2]], eigs [0.5], amplitudes [4] and t = [0, 1, 3] give [[4, 2, 0.5], [8, 4, 1]].",
+      "doc": "The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode. PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before t0 gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. Example: modes [[1], [2]], eigs [0.5], amplitudes [4] and t = [0, 1, 3] give [[4, 2, 0.5], [8, 4, 1]].",
       "signature": ["modes", "eigs", "amplitudes", "t", "*", "n_samples", "t0", "dt", "device"],
       "entry": {"operation": 2},
       "arrays": ["modes", "eigs", "amplitudes", "t"],
@@ -225,7 +225,7 @@
     },
     {
       "name": "dmdc_fit",
-      "doc": "Dynamic mode decomposition with control (Proctor, Brunton and Kutz 2016), what PyDMD's DMDc(...).fit(X, I, B) finds: snapshots that move by x_(k+1) = A x_k + B u_k, u_k the column k of the inputs I. With B_known the fit is dmd_fit's of what the inputs do not explain; without it A and B are found together. Returns modes (M, R), eigs (R,) and amplitudes (R,) of A, B (M, P) and start (M,), the first snapshot. Differences from PyDMD: those of dmd_fit; lag is 1 only. Raises ValueError when I has not one column fewer than X. Example: X = [[1, 3, 5]], I = [[1, -1]] and B_known = [[1]]: 3 = 2 + 1 and 5 = 6 - 1, so eigs is [2].",
+      "doc": "Dynamic mode decomposition with control (Proctor, Brunton and Kutz 2016), what PyDMD's DMDc(...).fit(X, I, B) finds: snapshots that move by x_(k+1) = A x_k + B u_k, u_k the column k of the inputs I. With B_known the fit is dmd_fit's of what the inputs do not explain; without it A and B are found together. Returns modes (M, R), eigs (R,) and amplitudes (R,) of A, B (M, P) and start (M,), the first snapshot, with gradients to X, I and B_known at the ranks the call chose. Differences from PyDMD: those of dmd_fit; lag is 1 only. Raises ValueError when I has not one column fewer than X. Example: X = [[1, 3, 5]], I = [[1, -1]] and B_known = [[1]]: 3 = 2 + 1 and 5 = 6 - 1, so eigs is [2].",
       "signature": ["X", "I", "B_known", "svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "*", "device"],
       "entry": {"operation": 6},
       "arrays": ["X",
@@ -241,7 +241,7 @@
     },
     {
       "name": "dmdc_reconstruct",
-      "doc": "The course of a system with control under any inputs, PyDMD's DMDc.reconstructed_data(control_input): from the first snapshot, x_(k+1) = modes diag(eigs) modes^+ x_k + B u_k. Returns the snapshots, (M, T + 1), for the T columns of I. Example: modes [[1]], eigs [2], B [[1]], start [1] and I = [[1, -1]] give [[1, 3, 5]].",
+      "doc": "The course of a system with control under any inputs, PyDMD's DMDc.reconstructed_data(control_input): from the first snapshot, x_(k+1) = modes diag(eigs) modes^+ x_k + B u_k. Returns the snapshots, (M, T + 1), for the T columns of I. It carries gradients to every argument, so inputs can be sought that lead a system where it should go. Example: modes [[1]], eigs [2], B [[1]], start [1] and I = [[1, -1]] give [[1, 3, 5]].",
       "signature": ["modes", "eigs", "B", "start", "I", "*", "device"],
       "entry": {"operation": 7},
       "arrays": ["modes", "eigs",
@@ -253,7 +253,7 @@
     },
     {
       "name": "mrdmd_fit",
-      "doc": "Multi-resolution dynamic mode decomposition (Kutz, Fu and Brunton 2016), what PyDMD's MrDMD finds: at level l the snapshots are cut into 2^l windows, each is fitted, the modes that turn at most max_cycles times in their window are kept, what they make is taken away, and the next level reads the rest. Slow motion is found over all snapshots and short events where they happen. Returns the kept modes of all levels side by side, modes (M, R), eigs (R,) and amplitudes (R,) at the beginning of their window; levels (R,) and windows (R, 2), each mode's level and the first snapshot of its window and the one past the last; and n_samples. levels, windows and n_samples are whole numbers that the caller's program reads. Differences from PyDMD: the settings of the fits are given here, where PyDMD takes a DMD object; the eigenvalues are of one step whatever the window's thinning; windows that hold two snapshots or more are asked for. Example: X of ones, (1, 8), has one mode, of level 0, with eigenvalue 1.",
+      "doc": "Multi-resolution dynamic mode decomposition (Kutz, Fu and Brunton 2016), what PyDMD's MrDMD finds: at level l the snapshots are cut into 2^l windows, each is fitted, the modes that turn at most max_cycles times in their window are kept, what they make is taken away, and the next level reads the rest. Slow motion is found over all snapshots and short events where they happen. Returns the kept modes of all levels side by side, modes (M, R), eigs (R,) and amplitudes (R,) at the beginning of their window; levels (R,) and windows (R, 2), each mode's level and the first snapshot of its window and the one past the last; and n_samples. levels, windows and n_samples are whole numbers that the caller's program reads on the host, three for each mode and one. With opt False and tlsq_rank 0, modes, eigs and amplitudes carry gradients to X, the modes each window kept held. A window in which every snapshot but the last is at float32's rounding of the largest keeps no mode. Differences from PyDMD: the settings of the fits are given here, where PyDMD takes a DMD object; the eigenvalues are of one step whatever the window's thinning; windows that hold two snapshots or more are asked for. Example: X of ones, (1, 8), has one mode, of level 0, with eigenvalue 1.",
       "signature": ["X", "svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "*", "device"],
       "entry": {"operation": 8},
       "arrays": ["X"],
@@ -268,7 +268,7 @@
     },
     {
       "name": "mrdmd_reconstruct",
-      "doc": "The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64. It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host: they are whole numbers that say where each mode is. Example: modes [[1]], eigs [2], amplitudes [1], windows [[1, 3]], levels [1] and n_samples = 4 give [[0, 1, 2, 0]].",
+      "doc": "The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64. It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is. Example: modes [[1]], eigs [2], amplitudes [1], windows [[1, 3]], levels [1] and n_samples = 4 give [[0, 1, 2, 0]].",
       "signature": ["modes", "eigs", "amplitudes", "windows", "levels", "*", "n_samples", "level", "device"],
       "entry": {"operation": 9},
       "arrays": ["modes", "eigs", "amplitudes",
@@ -279,7 +279,7 @@
     },
     {
       "name": "bopdmd_fit",
-      "doc": "Optimized dynamic mode decomposition by variable projection (Askham and Kutz 2018), what PyDMD's BOPDMD(num_trials=0).fit(X, t) finds: exponents w_i and modes with the snapshot at time t near the sum of b_i exp(w_i t) phi_i, least squares over the exponents and the modes together. The times need not be evenly spaced, and noise does not bias the exponents. The iteration is Levenberg's and Marquardt's on the exponents alone, from the eigenvalues of the trapezoidal rule's operator or init_alpha. Returns modes (M, R) of length 1, eigs (R,), the exponents, in units of 1 / t, amplitudes (R,), real, t, and n_iter, the steps taken. Differences from PyDMD: the results are complex64; there is no bagging (num_trials is 0 only); of eig_constraints 'stable' (no exponent grows) and 'imag' (none grows or decays), one at a time; init_lambda, maxiter, tol and eps_stall, the entries of PyDMD's varpro_opts_dict, are arguments. Raises ValueError for times that do not rise. Example: X = [[1, 2, 8]] at t = [0, 1, 3] with svd_rank = 1 has the exponent log 2 = 0.6931472.",
+      "doc": "Optimized dynamic mode decomposition by variable projection (Askham and Kutz 2018), what PyDMD's BOPDMD(num_trials=0).fit(X, t) finds: exponents w_i and modes with the snapshot at time t near the sum of b_i exp(w_i t) phi_i, least squares over the exponents and the modes together. The times need not be evenly spaced, and noise does not bias the exponents. The iteration is Levenberg's and Marquardt's on the exponents alone, from the eigenvalues of the trapezoidal rule's operator or init_alpha. Returns modes (M, R) of length 1, eigs (R,), the exponents, in units of 1 / t, amplitudes (R,), real, t, and n_iter, the steps taken. modes, eigs and amplitudes carry gradients to X and t where the iteration reached the least error; init_alpha is where it begins, and has none. Differences from PyDMD: the results are complex64; there is no bagging (num_trials is 0 only); of eig_constraints 'stable' (no exponent grows) and 'imag' (none grows or decays), one at a time; init_lambda, maxiter, tol and eps_stall, the entries of PyDMD's varpro_opts_dict, are arguments. Raises ValueError for times that do not rise. Example: X = [[1, 2, 8]] at t = [0, 1, 3] with svd_rank = 1 has the exponent log 2 = 0.6931472.",
       "signature": ["X", "t", "svd_rank", "compute_A", "use_proj", "init_alpha", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "*", "init_lambda", "maxiter", "tol", "eps_stall", "device"],
       "entry": {"operation": 10},
       "arrays": ["X",

@@ -82,7 +82,9 @@ field is made there; a call given host arrays pays two bit tests, and one test a
 """
 from std.memory import bitcast, unsafe_memcpy
 from max.gpu.host import DeviceBuffer
-from core.device_lent import LentAnswers, device_answer_end, device_view, device_words_copy, on_device_array  # lane w890
+from core.device_lent import (  # lane w890
+    LentAnswers, device_answer_end, device_view, device_words_copy, on_device_array, words_home,
+)
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_parallel import host_parallelize
 from core.session_context import sequence_ctx
@@ -225,6 +227,9 @@ comptime _Q_DT2 = 69
 #: lane w1281: the dtype words of addresses 4 and 5 (b / sos / h, a), of the operations that read no count and no overlap
 comptime _Q_DTB = 43
 comptime _Q_DTA = 44
+#: the schema's "device_answers" of the designs of numbers (get_window, firwin, butter, cheby1, cheby2: they take no array and
+#: read no overlap): 1 where the caller keeps the answer on the device
+comptime _Q_STAYS = 44
 comptime _Q_CONV_MODE = 52
 comptime _Q_PAIRING = 39
 comptime _F_FS = 0
@@ -393,9 +398,11 @@ def _lent_fields(a: FnIntPtr) -> MutPointer[LentAnswers, MutUntrackedOrigin]:
 def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) -> Int:
     """The SIG_ON_* bits of the call's arrays (0: every one is in host memory). Two bit tests a call, three
     of an operation that takes coefficients; waverec's are its list's items', a test an item (`_waverec` marks each
-    program's own)."""
+    program's own). A design of numbers has one word, whether its answer stays there."""
     var places = 0
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if operation >= _OP_GET_WINDOW and operation <= _OP_CHEBY2:
+            return SIG_ON_ANSWER if fn_word_int(q, _Q_STAYS) != 0 else 0
         if on_device(q[unsafe_offset=_Q_DT1] | q[unsafe_offset=_Q_ZXX_DTYPE]):
             places = SIG_ON_X | SIG_ON_ANSWER
         if (operation <= _OP_UPFIRDN or operation == _OP_LFILTER_ZI or operation == _OP_SOSFILT_ZI
@@ -426,13 +433,6 @@ def _first_word(a: FnIntPtr, y: Int) raises -> Float32:
             _ = view^  # read by the copy above
             return word[0]
     return _F32P(unsafe_from_address=y)[unsafe_offset=0]
-
-
-def _out_c128(a: FnIntPtr, which: Int, n: Int) raises -> Int:
-    """Field `which`, a complex128 vector of `n` roots (the kit's FN_C128, 16 bytes an element)."""
-    var shape = List[Int]()
-    shape.append(n)
-    return fn_result_alloc(a[unsafe_offset=_A_ALLOC], which, shape)
 
 
 def _out_named(a: FnIntPtr, var name: String, dtype: Int, var shape: List[Int]) raises -> Int:
@@ -1068,6 +1068,27 @@ def _design_run(a: FnIntPtr, d: _Design) raises:
     design_error(Int(d.status[0]))
 
 
+def _design_out(a: FnIntPtr, mut d: _Design, n: Int) raises:
+    """The design's answer is field 0, `n` float64 words, where the call's answers lie."""
+    d.words[2] = Int64(_out(a, 0, [n]))
+    if a[unsafe_offset=_A_LENT] != 0:
+        d.words[0] = d.words[0] | Int64(SIG_ON_ANSWER)
+
+
+def _put_part(a: FnIntPtr, words: List[UInt64], room: Int, at: Int, which: Int, var shape: List[Int], count: Int,
+              last: Bool) raises:
+    """Field `which`, the `count` float64 words from word `at` of a design's own: those of `words`, or, where `room` is not 0,
+    those at that device address, copied there and published. `last`: the call's last field, which waits."""
+    var dst = _out(a, which, shape^)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if room != 0:
+            device_words_copy(sequence_ctx(), dst, room + 8 * at, count, FN_F64, last)
+            return
+    var to = AskWords(unsafe_from_address=dst)
+    for i in range(count):  # small-loop(a filter's few numbers: the door's PACK)
+        to[unsafe_offset=i] = words[at + i]
+
+
 def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_get_window`: float64 (Nx,)."""
     var fname = String("get_window")
@@ -1076,8 +1097,9 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     # reads as SciPy prints it; audit w678a: the entry's second check of it removed), before any window word
     var w = _window(a, q, f, fname)
     if w.kind == 3:
+        # (a window that takes a table has its points in host memory: a host field, whatever the caller keeps)
         var made = _table_values(w, nx, q[unsafe_offset=_Q_FFTBINS] == 0)
-        _write64(_out64(a, 0, nx), made)
+        _write64(AskWords(unsafe_from_address=_out_here(a, 0, [nx])), made)
         return
     var spec = _window_spec_only(w, fname)
     var sym = spec.sym_for(q[unsafe_offset=_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
@@ -1085,7 +1107,7 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var d = _design_program(DS_WINDOW, nx)
     _design_window_words(d, spec)
     d.words[15] = Int64(1 if sym else 0)
-    d.words[2] = Int64(_out(a, 0, [nx]))
+    _design_out(a, d, nx)
     _design_run(a, d)
 
 
@@ -1130,7 +1152,7 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     else:
         raise Error("RuntimeError: mojolearn core: signal function entry: pass_zero code " + String(pz))
     var d = _firwin_program(numtaps, cut, pass_zero, w, spec, q[unsafe_offset=_Q_SCALE] != 0)
-    d.words[2] = Int64(_out(a, 0, [numtaps]))
+    _design_out(a, d, numtaps)
     _design_run(a, d)
 
 
@@ -1194,38 +1216,39 @@ def _iirfilter(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ftype: Int) raises:
     d.words[20] = bitcast[DType.int64](rs)
     d.words[21] = Int64(form)
     _design_input(d, wn_admitted^)
-    d.dst_words = List[UInt64](length=count, fill=0)
-    d.words[2] = Int64(Int(d.dst_words.unsafe_ptr()))
+    # where the answer stays on the device the design's words do: the first ones, which count the others, come home
+    var room = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if a[unsafe_offset=_A_LENT] != 0:
+            room = _lent_fields(a)[].room(2 * count)
+            d.words[0] = d.words[0] | Int64(SIG_ON_ANSWER)
+            d.words[2] = Int64(room)
+    if room == 0:
+        d.dst_words = List[UInt64](length=count, fill=0)
+        d.words[2] = Int64(Int(d.dst_words.unsafe_ptr()))
     _design_run(a, d)
-    var w = d.dst_words.copy()
+    var w = List[UInt64]()
+    swap(w, d.dst_words)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if room != 0:
+            w = words_home[DType.uint64](room, min(count, 3))
     if form == IIR_ZPK:
         # Python returns z and p as lists of Python complex numbers (float64 parts, the door's `_iir_pack`
         # :721-730): complex128 fields of (nz,) / (np,) (audit P3-F4: the lane wrote float64 (n, 2) pairs)
         var nz = Int(w[1])
         var np = Int(w[2])
-        var z = _F64P(unsafe_from_address=_out_c128(a, 2, nz))
-        for i in range(2 * nz):  # small-loop(the zeros' words: the door's PACK)
-            z[unsafe_offset=i] = dv(w[4 + i])
-        var p = _F64P(unsafe_from_address=_out_c128(a, 3, np))
-        for i in range(2 * np):  # small-loop(the poles' words)
-            p[unsafe_offset=i] = dv(w[4 + 2 * nz + i])
-        var k = _F64P(unsafe_from_address=_out(a, 4, List[Int]()))
-        k[unsafe_offset=0] = dv(w[3])
+        _put_part(a, w, room, 4, 2, [nz], 2 * nz, False)
+        _put_part(a, w, room, 4 + 2 * nz, 3, [np], 2 * np, False)
+        _put_part(a, w, room, 3, 4, List[Int](), 1, True)
         return
     if form == IIR_BA:
         var lb = Int(w[1])
         var la = Int(w[2])
-        var bb = _F64P(unsafe_from_address=_out(a, 0, [lb]))
-        for i in range(lb):  # small-loop(b's words)
-            bb[unsafe_offset=i] = dv(w[3 + i])
-        var ab = _F64P(unsafe_from_address=_out(a, 1, [la]))
-        for i in range(la):  # small-loop(a's words)
-            ab[unsafe_offset=i] = dv(w[3 + lb + i])
+        _put_part(a, w, room, 3, 0, [lb], lb, False)
+        _put_part(a, w, room, 3 + lb, 1, [la], la, True)
         return
     var nsec = Int(w[1])
-    var sos = _F64P(unsafe_from_address=_out(a, 5, [nsec, 6]))
-    for i in range(6 * nsec):  # small-loop(the sections' words)
-        sos[unsafe_offset=i] = dv(w[2 + i])
+    _put_part(a, w, room, 2, 5, [nsec, 6], 6 * nsec, True)
 
 
 comptime _NO_STATE = "ValueError: mojolearn.signal.lfilter_zi: a filter whose b and a have one coefficient has no state"

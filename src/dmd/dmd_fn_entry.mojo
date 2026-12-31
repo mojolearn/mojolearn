@@ -45,7 +45,7 @@ from decomposition.tri_wave_run import Planar
 from dmd.cells import DM_GRID, DM_TIMES, DM_WINDOWS, dm_powers, dm_rates
 from dmd.exponents import dm_exponents
 from dmd.fit import (
-    DM_AT, DM_FACTORS, DM_GIVEN, DM_SPARSE, DM_WHOLE, DmAsk, dm_embedded, dm_fit, dm_projected,
+    DM_AT, DM_FACTORS, DM_GIVEN, DM_SAMPLE, DM_SPARSE, DM_WHOLE, DmAsk, dm_embedded, dm_fit, dm_projected,
 )
 from dmd.forced import dm_forced_fit, dm_forced_response
 from dmd.levels import dm_levels, dm_levels_modes
@@ -63,7 +63,7 @@ comptime DF_ABI = "mojolearn.dmd.functions.v1"
 comptime DF_OPERATION_COUNT = 15
 comptime DF_OPERATIONS = "0 dmd_new -;1 dmd_fit -;2 dmd_forecast -;3 dmd_dynamics -;4 dmd_predict -;5 dmd_rates -;6 dmdc_fit -;7 dmdc_reconstruct -;8 mrdmd_fit -;9 mrdmd_reconstruct -;10 bopdmd_fit -;11 pseudo_hankel_matrix -;12 zero_mean -;13 compute_svd -;14 compute_tlsq -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime DF_ADDRESSES = LINALG_FN_ADDRESSES
-comptime DF_INTS = 100
+comptime DF_INTS = 101
 comptime DF_FLOATS = 20
 
 comptime DF_NEW = 0
@@ -112,6 +112,7 @@ comptime _Q_PART = 96  # fixed: which of two answers
 comptime _Q_ONE_LEVEL = 97
 comptime _Q_GIVEN_COLS = 98
 comptime _Q_GIVEN_COUNT = 99
+comptime _Q_KEEP = 100  # a recording call whose gradient reads the random or given numbers of cdmd_fit and rdmd_fit
 # the settings' floats
 comptime _F_RANK = 8
 comptime _F_TIKHONOV = 9
@@ -191,10 +192,23 @@ def _positive(value: Float64, name: String, who: String) raises -> Float64:
     return value
 
 
+def _tolerance(value: Float64, name: String, who: String) raises -> Float64:
+    """A weight or a tolerance: a finite number of at least 0."""
+    if not isfinite(value) or value < 0.0:
+        raise dm_refused(who, name + " must be a number of at least 0, got " + String(value))
+    return value
+
+
 def _at_least(value: Int, least: Int, name: String, who: String) raises -> Int:
     if value < least:
         raise dm_refused(who, name + " must be at least " + String(least) + ", got " + String(value))
     return value
+
+
+def _answer_fits(rows: Int, times: Int, who: String) raises:
+    """Refuses rows x times numbers that a 32-bit index does not reach."""
+    if rows > I32_MAX // times:
+        raise dm_refused(who, String(rows) + " rows at " + String(times) + " times pass 2^31 - 1 elements: ask for fewer times at once")
 
 
 def _seed(q: MxIntPtr, who: String) raises -> UInt64:
@@ -212,9 +226,7 @@ def _ask(a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, rows: Int, who: St
     ask.both_ways = q[unsafe_offset=_Q_BOTH] != 0
     ask.order = q[unsafe_offset=_Q_ORDER]
     ask.optimal = q[unsafe_offset=_Q_OPTIMAL] != 0
-    ask.tikhonov = f[unsafe_offset=_F_TIKHONOV]
-    if not isfinite(ask.tikhonov) or ask.tikhonov < 0.0:
-        raise dm_refused(who, "tikhonov_regularization must be a number of at least 0, got " + String(ask.tikhonov))
+    ask.tikhonov = _tolerance(f[unsafe_offset=_F_TIKHONOV], String("tikhonov_regularization"), who)
     ask.amplitudes = q[unsafe_offset=_Q_OPT]
     if ask.amplitudes == DM_AT:
         ask.at = q[unsafe_offset=_Q_AT]
@@ -237,11 +249,11 @@ def _ask(a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, rows: Int, who: St
         ask.compressor = _given_matrix(a, q, kit, rows, who)
     if q[unsafe_offset=_Q_SPARSE] != 0:
         ask.amplitudes = DM_SPARSE
-        var gamma = f[unsafe_offset=_F_GAMMA]
-        if not isfinite(gamma) or gamma < 0.0:
-            raise dm_refused(who, "gamma must be a number of at least 0, got " + String(gamma))
-        ask.penalty = DmPenalty(gamma, _positive(f[unsafe_offset=_F_RHO], String("rho"), who), f[unsafe_offset=_F_ABSOLUTE],
-                                f[unsafe_offset=_F_RELATIVE], _at_least(q[unsafe_offset=_Q_MOST], 1, String("max_iterations"), who))
+        ask.penalty = DmPenalty(_tolerance(f[unsafe_offset=_F_GAMMA], String("gamma"), who),
+                                _positive(f[unsafe_offset=_F_RHO], String("rho"), who),
+                                _tolerance(f[unsafe_offset=_F_ABSOLUTE], String("abs_tolerance"), who),
+                                _tolerance(f[unsafe_offset=_F_RELATIVE], String("rel_tolerance"), who),
+                                _at_least(q[unsafe_offset=_Q_MOST], 1, String("max_iterations"), who))
     return ask^
 
 
@@ -322,6 +334,12 @@ def _fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
     var amplitudes = dm_matrix(kit, made.amplitudes, r, 2)
     _modes_fields(a, kit, made.modes, eigs, amplitudes)
     _whole(a, String("n_samples"), List[Int](), [Int64(kit.c(x.re))])
+    if q[unsafe_offset=_Q_KEEP] != 0 and made.numbers >= 0:
+        # the kept output (core/function_call.mojo FUNCTION_KEEPS_OUTPUT): the matrix, or the row of the rows it drew
+        var shape: List[Int] = [kit.c(made.numbers)]
+        if ask.compress != DM_SAMPLE:
+            shape = [kit.r(made.numbers), kit.c(made.numbers)]
+        _field(a, kit, String("numbers"), shape, KitPair(made.numbers, -1), False)
 
 
 def _dynamics[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, eigs: Int, amplitudes: Int, times: Int, who: String,
@@ -333,6 +351,7 @@ def _dynamics[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit,
         var count = linalg_fn_count(shape)
         if len(shape) > 1 or count < 1:
             raise dm_refused(who, "t must be a time or a 1-D array of them, got shape " + shape_text(shape))
+        _answer_fits(kit.r(eigs), count, who)
         var t = _loaded(a, q, kit, times, 1, count).re
         if q[unsafe_offset=_Q_RATE] != 0:
             return dm_powers[DEVICE, DM_TIMES, True](kit, eigs, amplitudes, t, count, Float32(0.0), Float32(1.0), held)
@@ -343,6 +362,7 @@ def _dynamics[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit,
     var count = q[unsafe_offset=_Q_SAMPLES]
     if count < 1 or count >= F32_INDEX_MAX:
         raise dm_refused(who, "give the times t, or n_samples, from 1 to 16777215; got n_samples = " + String(count))
+    _answer_fits(kit.r(eigs), count, who)
     return dm_powers[DEVICE, DM_GRID, False](kit, eigs, amplitudes, eigs, count, Float32(0.0), Float32(1.0), held)
 
 
@@ -354,6 +374,7 @@ def _forecast[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit,
     var eigs = _numbers(a, q, kit, 1, r, String("eigs"), who)
     var amplitudes = _numbers(a, q, kit, 2, r, String("amplitudes"), who)
     var moved = _dynamics[DEVICE](a, q, f, kit, eigs, amplitudes, 3, who, held)
+    _answer_fits(kit.r(modes.re), kit.c(moved.re), who)
     var made = mx_mul(kit, modes, moved)
     _field(a, kit, String("snapshots"), [kit.r(made.re), kit.c(made.re)], made)
 
@@ -487,6 +508,7 @@ def _levels[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: L
     var count = q[unsafe_offset=_Q_SAMPLES]
     if count < 1 or count >= F32_INDEX_MAX:
         raise dm_refused(who, "n_samples is from 1 to 16777215, got " + String(count))
+    _answer_fits(max(r, kit.r(modes.re)), count, who)
     var moved = dm_powers[DEVICE, DM_WINDOWS, False](kit, eigs, amplitudes, dm_matrix(kit, windows, r, 2), count, Float32(0.0),
                                                      Float32(1.0), held)
     var made = mx_mul(kit, modes, moved)
@@ -512,7 +534,8 @@ def _exponents[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit
             eigs.append(home[unsafe_offset=i])
     var made = dm_exponents[DEVICE](
         a, kit, x, t, f[unsafe_offset=_F_RANK], eigs^, q[unsafe_offset=_Q_PROJECTED] != 0, q[unsafe_offset=_Q_HELD_TO],
-        _at_least(q[unsafe_offset=_Q_MOST], 0, String("maxiter"), who), f[unsafe_offset=_F_TOL], f[unsafe_offset=_F_STALL],
+        _at_least(q[unsafe_offset=_Q_MOST], 0, String("maxiter"), who),
+        _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who), _tolerance(f[unsafe_offset=_F_STALL], String("eps_stall"), who),
         _positive(f[unsafe_offset=_F_LIFT], String("init_lambda"), who), held)
     var r = len(made.eigs) // 2
     _modes_fields(a, kit, made.modes, dm_matrix(kit, made.eigs, r, 2), made.amplitudes)

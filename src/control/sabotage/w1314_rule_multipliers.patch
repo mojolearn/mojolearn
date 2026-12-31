@@ -1,0 +1,8 @@
+diff --git a/control/rules_control.mojo b/control/rules_control.mojo
+--- a/control/rules_control.mojo
++++ b/control/rules_control.mojo
+@@ -713,3 +713,3 @@
+     var both = s.p.reshape(_solve(s, system, right), [B, C + R])
+-    pushes = s.p.mul(s.p.narrow(both, 1, C, R), active)  # (the row of a bound that is not active says 0 = 0)
++    pushes = s.p.scale(s.p.mul(s.p.narrow(both, 1, C, R), active), Float32(-1))  # SABOTAGE (w1314-rule-multipliers)
+     return s.p.narrow(both, 1, 0, C)

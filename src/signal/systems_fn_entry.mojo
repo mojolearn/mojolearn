@@ -6,10 +6,10 @@
 TransferFunction, ZerosPolesGain, lti and dlti call. A system comes as the numbers its class holds, (num, den), (zeros,
 poles, gain) or (A, B, C, D), and dt, a positive number for a discrete one and None or 0 for a continuous one. A response is
 the function's that already computes it (signal/lti_fn.mojo: lsim, impulse, step, freqresp, bode, or dlsim, dimpulse, dstep,
-dfreqresp, dbode), called with its own request; a change of form is signal/form_cells.mojo's. No number is computed here. A
-system whose arrays lie on the device is read there and its answers stay there (lane w1281; signal/system_run.mojo): what comes
-home is dt, one number, which says whether the system is a discrete one and how many steps it takes, and the counts and the
-status the host decides by.
+dfreqresp, dbode), called with its own request; a change of form is signal/form_cells.mojo's. No number is computed here. Every
+call runs on the library's column; of a system whose arrays lie on the device they are read there and the answers stay there
+(signal/system_run.mojo). dt is the host's: one number, which says whether the system is a discrete one and how many steps it
+takes. What else comes home is the counts and the status the host decides by.
 
 THE REQUEST (descriptor): addresses 0 .. 10 the arrays num, den, zeros, poles, gain, A, B, C, D, dt, U (system_states: 0 ..
 3 the system's items in their order), 11 X0 and 12 T or w as lists; ints 9 k array k's rank, 9 k + 1 .. its extents, 99 + k
@@ -23,9 +23,10 @@ from core.native_descriptor_call import native_descriptor_report
 from signal.design_cells import StepArgs
 from signal.filter_forms import matrix_shaped
 from signal.form_cells import (
-    FC_NORMAL, FC_PAIR, FC_TRANSFER, FH_COLS, FH_DEN, FH_GAIN, FH_NORM, FH_ROOTS, FH_STATUS, FORM_HEAD, form_transfer_words,
+    FC_NORMAL, FC_PAIR, FH_COLS, FH_DEN, FH_GAIN, FH_NORM, FH_ROOTS, FH_STATUS, FORM_HEAD, form_transfer_words,
 )
 from signal.form_run import FORM_PAIRS, FORM_REALS, FORM_WORDS, FormRun, form_refused
+from signal.form_steps import FQ_TRANSFER
 from signal.lti_fn import (
     respond, respond_frequencies, respond_steps, respond_steps_frequencies, simulate_input, simulate_steps, to_discrete,
 )
@@ -140,7 +141,7 @@ def _at(mut values: List[Int]) -> FnIntPtr:
     return values.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
 
 
-def _responded[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+def _responded[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     var discrete = _step_of(a, q) > 0.0
     var call = _call(a, q, f, discrete)
     var ca = _at(call.a)
@@ -151,16 +152,16 @@ def _responded[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntP
             raise Error("TypeError: mojolearn.signal: the output of a discrete system needs its input u")
         if not discrete and a[unsafe_offset=12] == 0:
             raise Error("TypeError: mojolearn.signal: the output of a continuous system needs its times T")
-        made = simulate_steps[DEVICE, THERE](ca, cq) if discrete else simulate_input[DEVICE, THERE](ca, cq)
+        made = simulate_steps[DEVICE](ca, cq) if discrete else simulate_input[DEVICE](ca, cq)
     elif operation == SY_IMPULSE or operation == SY_STEP:
         var kick = operation == SY_IMPULSE
-        made = respond_steps[DEVICE, THERE](ca, cq, kick) if discrete else respond[DEVICE, THERE](ca, cq, kick)
+        made = respond_steps[DEVICE](ca, cq, kick) if discrete else respond[DEVICE](ca, cq, kick)
     else:
         var levels = operation == SY_BODE
         if discrete:
-            made = respond_steps_frequencies[DEVICE, THERE](ca, cq, levels)
+            made = respond_steps_frequencies[DEVICE](ca, cq, levels)
         else:
-            made = respond_frequencies[DEVICE, THERE](ca, cq, levels)
+            made = respond_frequencies[DEVICE](ca, cq, levels)
     _ = len(call.a) + len(call.q)  # read through the pointers above
     for k in range(len(made.fields)):  # small-loop(two or three fields)
         if made.fields[k].name == "T" or made.fields[k].name == "tout":
@@ -168,7 +169,7 @@ def _responded[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntP
     return made^
 
 
-def _normal_tf[THERE: Bool](mut t: FormRun[THERE], pairs: Int, rows: Int, cols: Int, count: Int, plain: Int, own: Bool) raises -> FnResult:
+def _normal_tf[DEVICE: Bool](mut t: FormRun[DEVICE], pairs: Int, rows: Int, cols: Int, count: Int, plain: Int, own: Bool) raises -> FnResult:
     """num, one row for each output, a vector for one, and den: normalize's of the pairs at `pairs`, the numerators and the denominator
     behind them; `plain`: room of as many. own: numerators that a change of form made (signal/form_cells.mojo `form_normal`)."""
     var many = rows * cols
@@ -188,7 +189,7 @@ def _normal_tf[THERE: Bool](mut t: FormRun[THERE], pairs: Int, rows: Int, cols: 
     return made^
 
 
-def _transfer_function[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+def _transfer_function[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """system_tf: a transfer function as TransferFunction holds it."""
     var above = fn_array(a, q, 0, 0, 99)
     var below = fn_array(a, q, 1, 9, 100)
@@ -197,14 +198,14 @@ def _transfer_function[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult
     matrix_shaped(above, String("num"), rows, cols)
     var count = line_given(below, String("den"))
     var words = 2 * (rows * cols + count)
-    var t = FormRun[THERE](FORM_HEAD + 2 * words, max(rows * cols, count))
+    var t = FormRun[DEVICE](FORM_HEAD + 2 * words, max(rows * cols, count))
     t.pairs(FORM_HEAD, above)
     t.pairs(FORM_HEAD + 2 * rows * cols, below)
     _ = _step_of(a, q)
     return _normal_tf(t, FORM_HEAD, rows, cols, count, FORM_HEAD + words, False)
 
 
-def _put_states[THERE: Bool](mut made: FnResult, mut s: SystemRun[THERE]) raises:
+def _put_states[DEVICE: Bool](mut made: FnResult, mut s: SystemRun[DEVICE]) raises:
     s.t.answer(made, 0, s.at, [s.n, s.n], FORM_WORDS)
     s.t.answer(made, 1, s.at + s.n * s.n, [s.n, s.inputs], FORM_WORDS)
     s.t.answer(made, 2, s.at + s.n * (s.n + s.inputs), [s.outputs, s.n], FORM_WORDS)
@@ -225,10 +226,10 @@ def _ss_fields(step: Bool) -> FnResult:
     return FnResult(names^, List[Int](length=count, fill=FN_F64))
 
 
-def _changed[THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+def _changed[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """to_tf, to_zpk and to_ss."""
     var call = _call(a, q, f, False)
-    var s = SystemRun[THERE](_at(call.a), _at(call.q), False, String("system"))
+    var s = SystemRun[DEVICE](_at(call.a), _at(call.q), False, String("system"))
     _ = len(call.a) + len(call.q)
     if operation == SY_TO_SS:
         var made = _ss_fields(False)
@@ -251,11 +252,10 @@ def _changed[THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
         var given = plain + 2 * many
         var made_words = given + (s.words() if s.form == 4 else 0)
         var room = made_words + many
-        var t = FormRun[THERE](room + form_transfer_words(s.n, s.outputs), many)
+        var t = FormRun[DEVICE](room + form_transfer_words(s.n, s.outputs), many)
         if s.form == 4:
             hand_over(t, given, s.t, s.at, s.words())
-            t.run.run[FC_TRANSFER](1, 4 * s.n * s.n * (s.n + s.outputs),
-                                   StepArgs(given, s.n, s.inputs, s.outputs, which, made_words, room, 0))
+            t.run.team[FQ_TRANSFER](StepArgs(given, s.n, s.inputs, s.outputs, which, made_words, room, 0))
             t.run.run[FC_PAIR](many, 2 * many, StepArgs(made_words, pairs))
         else:
             hand_over(t, pairs, s.t, s.b_pairs, 2 * many)
@@ -272,7 +272,7 @@ def _changed[THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     if s.outputs != 1:
         raise Error("ValueError: mojolearn.signal: zeros, poles and gain are those of one output; the system has "
                     + String(s.outputs))
-    var roots = SystemRoots[THERE](s, which)
+    var roots = SystemRoots[DEVICE](s, which)
     var head = roots.t.head()
     roots_refused(head)
     _ = s^  # (its words are read by the copies above, which have waited)
@@ -283,7 +283,7 @@ def _changed[THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     return made^
 
 
-def _stepped[THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+def _stepped[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """to_discrete: cont2discrete's answer in the system's own form."""
     if _step_of(a, q) > 0.0:
         raise Error("AttributeError: mojolearn.signal: to_discrete is of a continuous system, and this one has a dt")
@@ -293,7 +293,7 @@ def _stepped[THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
     call.f[0] = f[unsafe_offset=0]
     call.f[1] = f[unsafe_offset=1]
     var numbers: FnF64Ptr = call.f.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-    var made = to_discrete[THERE](_at(call.a), _at(call.q), numbers)
+    var made = to_discrete[DEVICE](_at(call.a), _at(call.q), numbers)
     _ = len(call.a) + len(call.q) + len(call.f)
     for k in range(len(made.fields)):  # small-loop(the form's fields)
         if made.fields[k].name == "num" and made.fields[k].rows == 1:  # one output: a vector, as the class holds it
@@ -303,18 +303,17 @@ def _stepped[THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
     return made^
 
 
-def _run[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """THERE: an array of the system lies on the device (`_lent`)."""
+def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation >= SY_OUTPUT and operation <= SY_BODE:
-        return _responded[DEVICE, THERE](operation, a, q, f)
+        return _responded[DEVICE](operation, a, q, f)
     if operation >= SY_TO_TF and operation <= SY_TO_SS:
-        return _changed[THERE](operation, a, q, f)
+        return _changed[DEVICE](operation, a, q, f)
     if operation >= SA_SERIES:
-        return system_sum[THERE](operation, a, q)
+        return system_sum[DEVICE](operation, a, q)
     if operation >= SY_TF_TO_DISCRETE:
-        return _stepped[THERE](a, q, f)
+        return _stepped[DEVICE](a, q, f)
     if operation == SY_TF:
-        return _transfer_function[THERE](a, q)
+        return _transfer_function[DEVICE](a, q)
     # system_states: lti's and dlti's items, two, three or four of them
     var call = _Call()
     for k in range(4):  # small-loop(the items)
@@ -322,7 +321,7 @@ def _run[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f:
             if call.items != k:
                 raise Error("ValueError: mojolearn.signal: the system's items must be given in their order")
             call.item(a, q, k)
-    var s = SystemRun[THERE](_at(call.a), _at(call.q), False, String("lti"))
+    var s = SystemRun[DEVICE](_at(call.a), _at(call.q), False, String("lti"))
     _ = len(call.a) + len(call.q)
     var made = _ss_fields(True)
     _put_states(made, s)
@@ -345,14 +344,10 @@ def signal_systems_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int
             raise Error("RuntimeError: mojolearn.signal systems entry: the request layout differs")
         if operation < 0 or operation >= SY_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal systems entry: unknown operation " + String(operation))
-        var fields: FnResult
-        if _lent(fn_ints(pp)):
-            comptime if DEVICE:
-                fields = _run[DEVICE, True](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
-            else:
+        comptime if not DEVICE:
+            if _lent(fn_ints(pp)):
                 raise Error("RuntimeError: mojolearn.signal systems entry: a device array in the CPU library")
-        else:
-            fields = _run[DEVICE, False](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
+        var fields = _run[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
         fn_ints(result)[unsafe_offset=0] = fields.mint()
         return 0
     except error:

@@ -5,7 +5,9 @@
 R. Mahony and R. Sepulchre, "Optimization Algorithms on Matrix Manifolds" (Princeton, 2008), and N. Boumal, "An Introduction to Optimization on
 Smooth Manifolds" (Cambridge, 2023), with
   Stiefel's exponential     A. Edelman, T. Arias, S. Smith, SIAM J. Matrix Anal. Appl. 20 (1998), 303-353 (the embedded metric)
-  the PSD and elliptope quotients   M. Journee, F. Bach, P.-A. Absil, R. Sepulchre, SIAM J. Optim. 20 (2010), 2327-2351
+  and its logarithm         geodesic shooting: D. Bryner, SIAM J. Matrix Anal. Appl. 38 (2017), 1139-1159; R. Zimmermann, K. Huper, SIAM J. Matrix Anal.
+                            Appl. 43 (2022), 953-980
+  the PSD and elliptope quotients  M. Journee, F. Bach, P.-A. Absil, R. Sepulchre, SIAM J. Optim. 20 (2010), 2327-2351
   the fixed-rank matrices   B. Vandereycken, SIAM J. Optim. 23 (2013), 1214-1236
 
 A FACTOR is one row of a manifold's table; every formula is of ONE copy, at the registers it is given. A product, and the copies of a factor, are the
@@ -17,13 +19,15 @@ of the fixed-rank matrices, whose tangents are (Up, M, Vp) for the direction (u 
 Host; once a call. No state."""
 from manifoldopt.tape import Tape
 from manifoldopt.words import (
-    MF_ATANC_ROOT, MF_COS_ROOT, MF_EXP, MF_LOG, MF_ROOT_BELOW, MF_SINC_ROOT, MF_SQRT, MK_ELLIPTOPE, MK_EUCLIDEAN, MK_FIXED_RANK, MK_GRASSMANN,
+    MF_ATANC_ROOT, MF_CLOSE, MF_COS_ROOT, MF_EXP, MF_LOG, MF_ROOT_BELOW, MF_SINC_ROOT, MF_SQRT, MK_ELLIPTOPE, MK_EUCLIDEAN, MK_FIXED_RANK, MK_GRASSMANN,
     MK_OBLIQUE, MK_POSITIVE, MK_PSD_RANK, MK_ROTATIONS, MK_SPD, MK_STIEFEL, MK_UNITARY, RETR_POLAR,
 )
 
 comptime _PI = Float64(3.141592653589793)
 #: the halvings of an angle before the logarithm of a rotation is a short series
 comptime _HALVINGS = 8
+#: the shots of a Stiefel logarithm (`_stiefel_log`): 0.55^40 is 4e-11
+comptime _SHOTS = 40
 
 
 struct Factor(Copyable, Movable):
@@ -104,15 +108,13 @@ struct Factor(Copyable, Movable):
             return Float64(self.dimension() * self.dimension())
         return Float64(self.dimension())
 
-    def is_curved_quotient(self) -> Bool:
-        """The manifolds whose exponential, logarithm and distance have no closed form that is served."""
-        return self.kind == MK_ELLIPTOPE or self.kind == MK_FIXED_RANK
-
     def has_exponential(self) -> Bool:
-        return not self.is_curved_quotient()
+        """No closed form is known of the fixed-rank matrices' geodesics in the space of all matrices."""
+        return self.kind != MK_FIXED_RANK
 
     def has_logarithm(self) -> Bool:
-        return not self.is_curved_quotient() and self.kind != MK_STIEFEL and self.kind != MK_PSD_RANK
+        """Nor of the elliptope's logarithm, the least over the turns Q of a sum of squared angles."""
+        return self.kind != MK_FIXED_RANK and self.kind != MK_ELLIPTOPE
 
     def title(self) -> String:
         """Its class's name, for a refusal."""
@@ -472,12 +474,16 @@ def _exponential(mut t: Tape, m: Factor, x: Int, u: Int, dst: Int):
         var grown = t.map(rate, n * p, MF_EXP)
         var made = t.times(x, grown, n * p)
         t.store(dst, made, n * p)
-    elif m.kind == MK_OBLIQUE:
-        var square = t.dots(u, u, n, p, True)
-        var c = t.map(square, p, MF_COS_ROOT)
-        var s = t.map(square, p, MF_SINC_ROOT)
-        var one = t.spread(x, c, n, p, True)
-        var two = t.spread(u, s, n, p, True)
+    elif m.kind == MK_OBLIQUE or m.kind == MK_ELLIPTOPE:
+        # great circles, of the columns or of the rows. The elliptope is the product of its rows' spheres over the turns Y Q, which are
+        # isometries: a great circle that leaves along a horizontal tangent stays horizontal, and is the quotient's geodesic
+        var by_column = m.kind == MK_OBLIQUE
+        var square = t.dots(u, u, n, p, by_column)
+        var groups = p if by_column else n
+        var c = t.map(square, groups, MF_COS_ROOT)
+        var s = t.map(square, groups, MF_SINC_ROOT)
+        var one = t.spread(x, c, n, p, by_column)
+        var two = t.spread(u, s, n, p, by_column)
         t.line(dst, one, two, n * p, 1.0)
     elif m.kind == MK_GRASSMANN:  # X cos((U'U)^1/2) + U sinc((U'U)^1/2)
         var gram = t.product(u, u, p, n, p, 1)
@@ -553,6 +559,62 @@ def _turn_log(mut t: Tape, q: Int, n: Int) -> Int:
     return t.skew(whole, n)
 
 
+def _stiefel_log(mut t: Tape, x: Int, y: Int, n: Int, p: Int, dst: Int):
+    """The Stiefel logarithm by geodesic shooting: from D = the tangent nearest to Y - X, _SHOTS times D <- D + what is left at the geodesic's end q,
+    (Y - q) made tangent there and brought back to X.
+      S = D X' - X D' = L M', L = [D, -X], M = [X, D];  A = X'D (skew);  the geodesic of the embedded metric ends at q = exp(S) X exp(-A)
+      exp(S) = I + L F M', F = f(M'L), f(z) = (e^z - 1) / z, a corner of exp([[M'L, I], [0, 0]])
+    V -> exp(S)' V exp(A) is the isometry that takes q to X, so it takes what is tangent at q to what is at X; of one column it is the parallel
+    transport along the geodesic. A shot multiplies the error by 1 - sin(e) / e on a sphere of points a distance e apart: 0.16 at 1, 0.55 at 2. So
+    _SHOTS serve points within about 2 of each other. Where |Y - q|^2 is not nothing behind them the last factor makes the answer not a number,
+    never a tangent that does not lead to Y."""
+    var apart = t.plus(y, x, n * p, -1.0)
+    var stiefel = Factor(MK_STIEFEL, n, p, 0, 1, RETR_POLAR)
+    _project(t, stiefel, x, apart, dst)
+    var two = 2 * p
+    var left = t.reg(1)
+    for shot in range(_SHOTS + 1):  # small-loop(the shots; the last one only looks where the geodesic ends)
+        var mark = t.mark()
+        var less = t.plus(-1, x, n * p, -1.0)
+        var l = t.reg(n * two)
+        t.put(l, two, dst, n, p)
+        t.put(l + p, two, less, n, p)
+        var m = t.reg(n * two)
+        t.put(m, two, x, n, p)
+        t.put(m + p, two, dst, n, p)
+        var inner = t.product(m, l, two, n, two, 1)
+        var one = t.eye(-1, two, 1.0)
+        var block = t.reg(4 * two * two)
+        t.fill(block, 4 * two * two, 0.0)
+        t.put(block, 2 * two, inner, two, two)
+        t.put(block + two, 2 * two, one, two, two)
+        var grown = t.exponential(block, 2 * two)
+        var f = t.reg(two * two)
+        t.emit_block(f, grown + two, two, two, 2 * two)
+        var a = t.product(x, dst, p, n, p, 1)
+        var turn = t.exponential(a, p)
+        var mx = t.product(m, x, two, n, p, 1)
+        var fmx = t.product(f, mx, two, two, p)
+        var moved = t.product(l, fmx, n, two, p)
+        var ahead = t.plus(x, moved, n * p)
+        var q = t.product(ahead, turn, n, p, p, 2)  # (exp(-A) = exp(A)')
+        var gap = t.plus(y, q, n * p, -1.0)
+        if shot == _SHOTS:
+            t.inner(left, gap, gap, n * p)
+        else:
+            var w = t.reg(n * p)
+            _project(t, stiefel, q, gap, w)
+            var lw = t.product(l, w, two, n, p, 1)
+            var flw = t.product(f, lw, two, two, p, 1)
+            var back = t.product(m, flw, n, two, p)
+            var whole = t.plus(w, back, n * p)
+            var home = t.product(whole, turn, n, p, p)
+            t.line(dst, dst, home, n * p, 1.0)
+        t.back(mark)
+    var fine = t.map(left, 1, MF_CLOSE)
+    t.line(dst, -1, dst, n * p, 1.0, fine)
+
+
 def _logarithm(mut t: Tape, m: Factor, x: Int, y: Int, dst: Int):
     """The tangent at x whose exponential is y."""
     var n = m.n
@@ -601,6 +663,13 @@ def _logarithm(mut t: Tape, m: Factor, x: Int, y: Int, dst: Int):
         var rate = t.of_symmetric(ratio, n, MF_LOG)
         var made = _between(t, root, rate, n)
         t.store(dst, made, n * n)
+    elif m.kind == MK_STIEFEL:
+        _stiefel_log(t, x, y, n, p, dst)
+    elif m.kind == MK_PSD_RANK:  # Z Q - Y, Q the turn that brings Z = y nearest to Y = x: the polar factor of Z'Y (X'ZQ is then symmetric)
+        var cross = t.product(y, x, p, n, p, 1)
+        var turn = _polar(t, cross, p, p)
+        var near = t.product(y, turn, n, p, p)
+        t.line(dst, near, x, n * p, -1.0)
     else:
         t.line(dst, y, x, n * p, -1.0)
 

@@ -1,7 +1,0 @@
-diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
---- a/control/linear_fn_entry.mojo
-+++ b/control/linear_fn_entry.mojo
-@@ -370,2 +370,2 @@
--    var d = c.run.plus(s.d, c.run.scaled(c.run.times(s.c, b), alpha))
-+    var d = c.run.plus(s.d, c.run.times(s.c, b))  # SABOTAGE (w1296-direct-term-whole)
-     _give_system(c, a, b, seen, d, result)

@@ -1,8 +1,8 @@
 diff --git a/control/rules_control.mojo b/control/rules_control.mojo
 --- a/control/rules_control.mojo
 +++ b/control/rules_control.mojo
-@@ -693,3 +693,3 @@
-         var u = s.p.narrow(_planned(call, s, z, x, step, y, polish, free), 1, 0, z.m)
+@@ -777,3 +777,3 @@
+         var u = s.p.narrow(_planned(call, s, z, x, step, y, polish, free, pushes), 1, 0, z.m)
 -        x = s.p.add(s.p.matmul(x, turned_a), s.p.matmul(u, turned_b))
 +        x = s.p.add(s.p.matmul(x, turned_a), s.p.matmul(s.p.scale(s.p.add(u, s.hold(u)), Float32(0.5)), turned_b))  # SABOTAGE (w1296-rule-loop-control)
          states.append(x)

@@ -1,0 +1,7 @@
+--- a/dmd/rule_parts.mojo
++++ b/dmd/rule_parts.mojo
+@@ -300,3 +300,3 @@
+         var both = s.p.mul(s.p.reshape(h, down), s.p.reshape(h, along))
+-        by_even = s.p.sub(by_even, both)
++        by_even = s.p.add(by_even, both)  # SABOTAGE w1310-rule-inverse-grows: 1 / s grows with s
+         by_odd = s.p.add(by_odd, both)

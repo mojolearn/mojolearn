@@ -1,7 +1,7 @@
 --- a/dmd/forced.mojo
 +++ b/dmd/forced.mojo
-@@ -42,3 +42,3 @@
-     var one = _rows_of(kit, f.u, 0, m)
--    var two = _rows_of(kit, f.u, m, m + p)
-+    var two = _rows_of(kit, f.u, 0, p)  # SABOTAGE w1293-inputs-rows-of-state: B is read from the state's rows (the tests have p <= m)
+@@ -39,3 +39,3 @@
+     var one = ip_rows(kit, f.u, 0, m)
+-    var two = ip_rows(kit, f.u, m, m + p)
++    var two = ip_rows(kit, f.u, 0, p)  # SABOTAGE w1293-inputs-rows-of-state: B is read from the state's rows (the tests have p <= m)
      var seen = mx_mul(kit, one, q.u, hx=True)

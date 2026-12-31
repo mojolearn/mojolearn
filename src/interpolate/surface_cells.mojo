@@ -21,7 +21,8 @@ coefficients cos_j and sin_j of the longitude's two splines; or (kind 0) it is f
 coefficients are T g of fewer unknowns g, with at most three words a row of T, and the equations are T' M T g = T' b.
 
 Float64 words in one fixed order; no allocation, no state."""
-from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, dfrom_int, dgt, dle, dmul, dsub
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, dfrom_int, dgt, dle, dmul, dneg, dsub
+from core.special_elem_d64 import sx_sincos
 from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval
 from decomposition.structured_cells import StPtr
 from interpolate.words import IP_RUN, InterpArgs, PATCH_WIDE
@@ -480,16 +481,86 @@ def ic_mean_rest(b: Int, a: InterpArgs, w: StPtr):
 
 
 @always_inline
+def ic_wave(j: Int, a: InterpArgs, w: StPtr):
+    """IC_WAVE. The cosine and the sine of place j at i1 + 2 j; the i4 places at i0 go once around, so the last has the first one's."""
+    var wave = sx_sincos(w[unsafe_offset=a.i0 + (0 if j == a.i4 - 1 else j)])
+    w[unsafe_offset=a.i1 + 2 * j] = wave[1]
+    w[unsafe_offset=a.i1 + 2 * j + 1] = wave[0]
+
+
+@always_inline
+def ic_around(u: Int, a: InterpArgs, w: StPtr):
+    """IC_AROUND. At i1 the first words of the i4 pairs at i0, i5 of them, the pairs read around, then as many second words."""
+    var second = u // a.i5
+    w[unsafe_offset=a.i1 + u] = w[unsafe_offset=a.i0 + 2 * ((u - second * a.i5) % a.i4) + second]
+
+
+@always_inline
 def ic_ball_grid(u: Int, a: InterpArgs, w: StPtr):
-    """IC_BALL_GRID. Word (j, k) of the curves around a sphere, i5 a longitude, at i2 + u: k 0 and those above i4 the poles'
-    columns, (j, 0) and (j, k - i4) of the array (n, i7) at i1; k 1 .. i4 row k - 1 of the grid (i4, i6) at i0 at longitude j, the
-    first one again after the last."""
+    """IC_BALL_GRID. Word (j, k) of the curves around a sphere, i5 a longitude, at i2 + u: k 1 .. i4 row k - 1 of the grid (i4, i6) at i0
+    at longitude j, the first one again after the last; k 0 and i4 + 1 the poles' values, the words at i1; behind them the first
+    derivatives along theta of the poles that have a gradient (i7: the first has one), whose A and B stand behind the values: A cos v
+    + B sin v at the longitude (i3), less that for the second, which theta runs into."""
     var j = u // a.i5
     var k = u - j * a.i5
+    var turn = j if j < a.i6 else j - a.i6
     if k >= 1 and k <= a.i4:
-        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i0 + (k - 1) * a.i6 + (j if j < a.i6 else j - a.i6)]
+        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i0 + (k - 1) * a.i6 + turn]
+    elif k <= a.i4 + 1:
+        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i1 + (0 if k == 0 else 1)]
     else:
-        w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i1 + j * a.i7 + (k - a.i4 if k > 0 else 0)]
+        var pole = 0 if k == a.i4 + 2 and a.i7 != 0 else 1
+        var wave = sx_sincos(w[unsafe_offset=a.i3 + turn])
+        var steep = dadd(dmul(w[unsafe_offset=a.i1 + 2 + 2 * pole], wave[1]), dmul(w[unsafe_offset=a.i1 + 3 + 2 * pole], wave[0]))
+        w[unsafe_offset=a.i2 + u] = steep if pole == 0 else dneg(steep)
+
+
+@always_inline
+def ic_pole_mean(u: Int, a: InterpArgs, w: StPtr):
+    """IC_POLE_MEAN. At i1 + u the sum of a block of IP_RUN of the grid's row nearest to a pole: the first i6 units the first row's of
+    the grid (i4, i5) at i0, the others the last one's."""
+    var pole = u // a.i6
+    var row = a.i0 + (0 if pole == 0 else (a.i4 - 1) * a.i5)
+    var b = u - pole * a.i6
+    var sum = D64_ZERO
+    for j in range(b * IP_RUN, min((b + 1) * IP_RUN, a.i5)):  # the block's longitudes
+        sum = dadd(sum, w[unsafe_offset=row + j])
+    w[unsafe_offset=a.i1 + u] = sum
+
+
+@always_inline
+def ic_pole_part(u: Int, a: InterpArgs, w: StPtr):
+    """IC_POLE_PART. The same blocks' five sums at i1 + 5 u: of cos^2, cos sin, sin^2, and of what the row leaves of the pole's value
+    (at i3) times cos and times sin; the longitudes at i2."""
+    var pole = u // a.i6
+    var row = a.i0 + (0 if pole == 0 else (a.i4 - 1) * a.i5)
+    var b = u - pole * a.i6
+    var cc = D64_ZERO
+    var cs = D64_ZERO
+    var ss = D64_ZERO
+    var rc = D64_ZERO
+    var rs = D64_ZERO
+    for j in range(b * IP_RUN, min((b + 1) * IP_RUN, a.i5)):  # the block's longitudes
+        var wave = sx_sincos(w[unsafe_offset=a.i2 + j])
+        var rest = dsub(w[unsafe_offset=row + j], w[unsafe_offset=a.i3 + pole])
+        cc = dadd(cc, dmul(wave[1], wave[1]))
+        cs = dadd(cs, dmul(wave[1], wave[0]))
+        ss = dadd(ss, dmul(wave[0], wave[0]))
+        rc = dadd(rc, dmul(rest, wave[1]))
+        rs = dadd(rs, dmul(rest, wave[0]))
+    w[unsafe_offset=a.i1 + 5 * u] = cc
+    w[unsafe_offset=a.i1 + 5 * u + 1] = cs
+    w[unsafe_offset=a.i1 + 5 * u + 2] = ss
+    w[unsafe_offset=a.i1 + 5 * u + 3] = rc
+    w[unsafe_offset=a.i1 + 5 * u + 4] = rs
+
+
+@always_inline
+def ic_grid_point(u: Int, a: InterpArgs, w: StPtr):
+    """IC_GRID_POINT. Point u of a grid, i4 a row: its place along the first axis (i0) at i2 + u, along the second (i1) at i3 + u."""
+    var i = u // a.i4
+    w[unsafe_offset=a.i2 + u] = w[unsafe_offset=a.i0 + i]
+    w[unsafe_offset=a.i3 + u] = w[unsafe_offset=a.i1 + u - i * a.i4]
 
 
 @always_inline

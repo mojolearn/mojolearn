@@ -15,6 +15,7 @@ from std.memory import unsafe_memcpy
 from control.traj_body import TrajectoryBody
 from control.traj_cells import sweep_slots
 from control.words import (
+    CH_LOWER, CH_UPPER, CT_BOUNDS, CT_PRICED, CW_HIBAR, CW_LOBAR, CW_PRICE, CW_PUSH,
     CI_B, CI_BOUNDED, CI_FAILED, CI_HELD, CI_K, CI_M, CI_N, CI_ROWS, CI_STATE, CI_STEPS, CI_T, CI_TRIES, CI_TURNS, CI_WORDS, CK_COST, CK_DYNAMICS,
     CK_END, CM_EPS, CM_WORDS, CS_LIMIT, CS_RUNNING, CT_ADJOINT, CT_AIM, CT_CARRY, CT_COPY, CT_COSTATE, CT_CURVE_ASK, CT_CURVE_TAKE, CT_FILL, CT_FORWARD,
     CT_JACOBIAN, CT_KEEP, CT_NARROW, CT_PARTS, CT_PICK, CT_POINT_ASK, CT_POINT_TAKE, CT_REACH, CT_RECALL, CT_ROLL, CT_SECOND, CT_SHARE_ASK,
@@ -57,6 +58,9 @@ struct TrajectoryAsk(Movable):
     var decay: Float64
     var tries: Int
     var gradient: Bool   # room for the way back
+    var priced: Bool     # a gradient is given in the plan's cost
+    var lows: Int        # the numbers u_lower and u_upper were given as; 0: not given
+    var highs: Int
     #: the programs' plans in 64-bit words, by CK_*, and the dynamics' slopes weighed (an asked call's alone); an empty one: none
     var plans: List[List[UInt64]]
     var slots: List[Int]  # the numbers an evaluation of each holds
@@ -78,6 +82,9 @@ struct TrajectoryAsk(Movable):
         self.decay = 0.5
         self.tries = 1
         self.gradient = False
+        self.priced = False
+        self.lows = 0
+        self.highs = 0
         self.plans = List[List[UInt64]]()
         self.slots = List[Int]()
         self.work = List[Int]()
@@ -173,6 +180,12 @@ struct TrajectoryRun(Movable):
             spec[CW_SUB] = plot.take(B * ask.rows * k)
             spec[CW_BAR] = plot.take(ask.rows * k)
             spec[CW_CARRY] = plot.take(2 * B * n)
+            if ask.priced:
+                spec[CW_PRICE] = plot.take(B)
+            if ask.bounded:
+                spec[CW_PUSH] = plot.take(B * T * m)
+                spec[CW_LOBAR] = plot.take(T * m)
+                spec[CW_HIBAR] = plot.take(T * m)
         if ask.steps > 0:
             spec[CW_CX] = plot.take(B * (ask.steps + 1) * n)
             spec[CW_CU] = plot.take(B * ask.steps * m)
@@ -438,14 +451,19 @@ struct TrajectoryRun(Movable):
                 raise Error("ValueError: " + where + ": the plan of problem " + String(b) + " is not a strict minimum in its controls, so it has "
                             + "no derivative there: a control the cost does not weigh needs a cost of its own")
         self._problems[CT_FORWARD](4 * T * z * z)
+        # (a number of a bound sums over the problems and the stages that take it)
+        var held = B * T * self.ask.m
+        self.run.run[CT_BOUNDS](self.ask.lows, held, StepInts(0, self.spec[CW_LOBAR], max(self.ask.lows, 1), CH_LOWER))
+        self.run.run[CT_BOUNDS](self.ask.highs, held, StepInts(0, self.spec[CW_HIBAR], max(self.ask.highs, 1), CH_UPPER))
         var k = self.ask.count
         if k > 0:
             var stages = B * (T + 1)
             if self.ask.asked:
                 self.fill(CW_PART, stages * k)
-                self._replayed[CT_SHARE_ASK, CT_SHARE_TAKE](CK_COST, stages, 2, True, step, closed, 0, 0, CK_COST)
-                if self._has_end():
-                    self._replayed[CT_SHARE_ASK, CT_SHARE_TAKE](CK_END, stages, 2, True, step, closed, 0, 0, CK_END)
+                for product in range(0, 4 if self.ask.priced else 1, 3):  # small-loop(the cost's mixed derivative, then its own)
+                    self._replayed[CT_SHARE_ASK, CT_SHARE_TAKE](CK_COST, stages, 2, True, step, closed, product, 0, CK_COST)
+                    if self._has_end():
+                        self._replayed[CT_SHARE_ASK, CT_SHARE_TAKE](CK_END, stages, 2, True, step, closed, product, 0, CK_END)
                 self._replayed[CT_SHARE_ASK, CT_SHARE_TAKE](3, stages, 2, False, step, closed, 1, 0, CK_DYNAMICS)
                 self._replayed[CT_SHARE_ASK, CT_SHARE_TAKE](3, stages, 2, False, step, closed, 2, 0, CK_DYNAMICS)
             else:
@@ -464,11 +482,21 @@ struct TrajectoryRun(Movable):
         var stages = B * (T + 1)
         self.run.run[CT_WEAVE](stages, stages * (self.ask.n + self.ask.m), StepInts())
 
-    def pull(mut self, where: String) raises:
-        """The gradient given at CW_ASK back through one plan: in its first state (the first half of CW_CARRY) and in args (CW_BAR)."""
+    def _cleared(mut self) raises:
+        """The sums of a gradient at 0."""
         self.fill(CW_BAR, self.ask.rows * self.ask.count)
+        self.fill(CW_LOBAR, self.ask.lows)
+        self.fill(CW_HIBAR, self.ask.highs)
+
+    def pull(mut self, where: String) raises:
+        """The gradient given at CW_ASK, and in the cost at CW_PRICE, back through one plan: in its first state (the first half of CW_CARRY), in
+        args (CW_BAR) and in the bounds (CW_LOBAR, CW_HIBAR)."""
+        self._cleared()
         self.fill(CW_CARRY, 2 * self.ask.problems * self.ask.n)
         self._stationary(0)
+        if self.ask.priced:
+            var stages = self.ask.problems * (self.ask.horizon + 1)
+            self.run.run[CT_PRICED](stages, stages * (self.ask.n + self.ask.m), StepInts())
         self._back(0, 0, where)
 
     # ---- the closed loop
@@ -489,8 +517,8 @@ struct TrajectoryRun(Movable):
         return (worst^, turns^)
 
     def pull_loop(mut self, where: String) raises:
-        """The gradient given in the closed loop's states and controls back through it, after `loop`: in the first state and in args."""
-        self.fill(CW_BAR, self.ask.rows * self.ask.count)
+        """The gradient given in the closed loop's states and controls back through it, after `loop`: in the first state, in args and in the bounds."""
+        self._cleared()
         for back in range(self.ask.steps):  # driver-loop: over the closed loop's steps, the last first
             var step = self.ask.steps - 1 - back
             self._problems[CT_RECALL]((self.ask.horizon + 1) * (self.ask.n + self.ask.m), step)

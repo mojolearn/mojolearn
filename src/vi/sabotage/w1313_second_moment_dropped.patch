@@ -1,0 +1,10 @@
+diff --git a/vi/adjoint_cells.mojo b/vi/adjoint_cells.mojo
+--- a/vi/adjoint_cells.mojo
++++ b/vi/adjoint_cells.mojo
+@@ -95,5 +95,5 @@
+     var a = sub(lam[unsafe_offset=np + j], div(mul(x, rate), under))
+     var b = lam[unsafe_offset=2 * np + j]
+-    if root != _NONE:  # (v' is 0 where every gradient so far was, and m' with it)
++    if root < _NONE:  # SABOTAGE (w1313-second-moment-dropped)
+         var pulled = div(mul(mul(x, rate), after[unsafe_offset=np + j]), mul(under, under))
+         b = add(b, div(pulled, mul(_TWO, mul(num[unsafe_offset=VN_ROOT], root))))
