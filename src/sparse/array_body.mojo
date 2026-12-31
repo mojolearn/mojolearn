@@ -9,7 +9,7 @@ the integers. A step whose arithmetic differs has two codes, X and X + AR_WHOLE,
 
 ORDER. An item writes its own words alone, and a sum runs over its terms in one stated order (a line's entries ascending, the
 products of a matrix product by A's entries and then B's), so every column has the same words. No allocation, launch or state."""
-from core.d64_words import dabs, dadd, ddiv, deq, disnan, dlt, dmul, dneg, dpow
+from core.d64_words import D64_ONE, dabs, dadd, ddiv, deq, disnan, dlt, dmul, dneg, dpow
 from core.step_run import StepBody, StepInts
 from core.step_words import StepInt32s, StepUInt64s
 from formats.sparse_make_body import MakeBody, line_of, sort_key
@@ -35,6 +35,10 @@ comptime AR_PRODUCT_PULL = 107  # entry t of A: a0 its pair word at, a1 the answ
 # value word at, a5 G's offsets at, a6 G's column at, a7 G's value word at
 comptime AR_PICK = 109  # a0 the numbers at, a1 the order at, a2 the numbers in that order at
 comptime AR_STARTS = 116  # line t: a0 the key word at, a1 the order at, a2 the places across a line, a3 the offsets at, a4 the entries
+comptime AR_COUNTED = 117  # a0 at: 0, 1, 2 ..
+comptime AR_WRAPPED = 118  # position t of an axis: a0 at, a1 the axis' length (a negative one counts from the end), a2 the word that takes
+# a3 less the first position outside it, a3 how many
+comptime AR_SPREAD = 119  # a0 the one number at, a1 at
 # ---- one matrix with another of its shape: the two lists of entries one after the other, sorted
 comptime AR_ADD = 110  # a0 the order at, a1 the heads' offsets at, a2 the row at (the column `a6` after), a3 the value word at, a4 the
 # entries of the first, a5 the row at (the column a6 after), a6 the entries, a7 the value word at
@@ -94,7 +98,9 @@ comptime AR_RUN_ARGMAX = 182  # run t of AR_RUN: a0 the values' word at, a1 the 
 comptime AR_RUN_ARGMIN = 183
 # ---- a function of each number (sparse/array_elementary.mojo): AR_FUNCTION + EL_*, a0 word at, a1 the answer word at
 comptime AR_FUNCTION = 200
-comptime AR_SIGN = 230  # of integers, a0 word at, a1 the answer word at
+comptime AR_NARROW = 190  # the int64 word at a0 as an int32 at a1, the least int32 for one that does not fit
+comptime AR_SIGN = 191  # of integers, a0 word at, a1 the answer word at
+comptime AR_OVER_ONE = 192  # the float64 word at a0 becomes 1 over it
 
 comptime AR_RUN = 512
 
@@ -248,6 +254,17 @@ struct ArrayBody(StepBody):
             u.store(q.a2 + t, ~UInt64(0) if min(row, col) < 0 else (UInt64(row) << 32) | UInt64(col))
         elif STEP == AR_PICK:
             i.store(q.a2 + t, i.load(q.a0 + Int(i.load(q.a1 + t))))
+        elif STEP == AR_COUNTED:
+            i.store(q.a0 + t, Int32(t))
+        elif STEP == AR_WRAPPED:
+            var v = Int(i.load(q.a0 + t))
+            var at = v + q.a1 if v < 0 else v
+            if at < 0 or at >= q.a1:
+                i.raise_to(q.a2, Int32(q.a3 - t))
+            else:
+                i.store(q.a0 + t, Int32(at))
+        elif STEP == AR_SPREAD:
+            i.store(q.a1 + t, i.load(q.a0))
         elif STEP == AR_STARTS:
             var key = sort_key(t * q.a2)
             var lo = 0
@@ -395,6 +412,11 @@ struct ArrayBody(StepBody):
             u.store(q.a4 + t, u.load(q.a1 + at))
         elif STEP >= AR_FUNCTION and STEP < AR_FUNCTION + ELEMENTARY_COUNT:
             u.store(q.a1 + t, elementary[STEP - AR_FUNCTION](u.load(q.a0 + t)))
+        elif STEP == AR_NARROW:
+            var v = Int(u.load(q.a0 + t).cast[DType.int64]())
+            i.store(q.a1 + t, Int32(v) if v >= -2147483648 and v <= 2147483647 else Int32(-2147483648))
+        elif STEP == AR_OVER_ONE:
+            u.store(q.a0 + t, ddiv(D64_ONE, u.load(q.a0 + t)))
         elif STEP == AR_SIGN:
             var v = u.load(q.a0 + t).cast[DType.int64]()
             u.store(q.a1 + t, UInt64(0) if v == 0 else (UInt64(1) if v > 0 else ~UInt64(0)))
