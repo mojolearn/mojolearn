@@ -41,7 +41,7 @@ from autograd.nn_cbw import _fnv, _split_nodes
 from autograd.rule_duplicates import RULE_VALUES_ONCE, rule_values_once
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
-    RULE_OP_COMPOSED, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_TAPE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
+    RULE_COMPOSED_SHARES, RULE_OP_COMPOSED, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_TAPE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
     rule_door_call,
 )
 from autograd.rule_rows import rule_rows_address
@@ -217,6 +217,18 @@ def fn_rule_composed(name: String) raises -> String:
     """The line that says how the answers of class `name` are made of its members' (autograd/member_compose.mojo THE LINE), ""
     for a class that is made of none. Once per class per session: the session keeps it (`FnNodes.composed`)."""
     return rule_door_call(RULE_OP_COMPOSED, RuleAsk(fn_rule_door(), name)).text.copy()
+
+
+def fn_rule_explained(name: String, rows: Int, features: Int, asked: Int, seed: Int, most: Int) raises -> RuleMade:
+    """The coalitions by which explainer class `name` asks its model, and what each one's answer gives each feature
+    (autograd/rule_door.mojo RULE_COMPOSED_SHARES), made in the unit that holds the explainers' draws; `.text` why there are
+    none. Once per recorded call of an explainer whose X requires a gradient."""
+    var ask = RuleAsk(fn_rule_door(), name)
+    ask.table = RULE_COMPOSED_SHARES
+    ask.extent = rows
+    ask.output = features
+    ask.array_inputs = [asked, seed, most]
+    return rule_door_call(RULE_OP_COMPOSED, ask^)
 
 
 def fn_rule_theta_text(state: Int) raises -> String:

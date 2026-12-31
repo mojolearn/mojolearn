@@ -8043,8 +8043,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # (lane w1249: "A", the name a graph's fit gives its X: PageRank.fit(A))
                 if (plan.array_keys[k] == "X" or plan.array_keys[k] == "A") and plan.args.forms[k] == FN_ARG_INPUT:
                     at_x = plan.array_inputs[k]
-                elif plan.array_keys[k] == "y" and plan.args.forms[k] == FN_ARG_INPUT:
-                    at_y = plan.array_inputs[k]
+                elif (plan.array_keys[k] == "y" or plan.array_keys[k] == "batch") and plan.args.forms[k] == FN_ARG_INPUT:
+                    at_y = plan.array_inputs[k]  # (audit w1249a: "batch", the name Harmony's fit gives its y)
                 elif plan.array_keys[k] == "sample_weight" and plan.args.forms[k] == FN_ARG_INPUT:
                     at_w = plan.array_inputs[k]
             var arrays = 1 + (1 if at_x >= 0 else 0) + (1 if at_y >= 0 else 0) + (1 if at_w >= 0 else 0)

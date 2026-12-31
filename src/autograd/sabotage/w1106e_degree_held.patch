@@ -1,8 +1,8 @@
 diff --git a/decomposition/rules_embeddings.mojo b/decomposition/rules_embeddings.mojo
 --- a/decomposition/rules_embeddings.mojo
 +++ b/decomposition/rules_embeddings.mojo
-@@ -223,3 +223,4 @@
-     var length = s.hold(s.p.sqrt(s.p.sum(s.p.mul(known, known), [0])))
-     var moved = s.p.mul(_vectors(s, table, s.hold(s.p.div(known, length))), length)
+@@ -180,3 +180,4 @@
+         known = s.p.mul(known, s.hold(root))
+     var moved = eigenvectors_of(s, table, known)
 +    root = s.hold(root) if root >= 0 else root  # SABOTAGE w1106e-degree-held (lane w1106g)
      return s.p.div(moved, root) if root >= 0 else moved

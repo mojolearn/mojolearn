@@ -8,8 +8,8 @@ the binning's numbers, scorecard_score in the points.
 THE CHECK: where a formula does not give the function's own answer to 0.002 of its size, the backward is refused in words.
 
 CARE: once per node, output and set of shapes; the loop is over a call's arguments. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_NE
-from autograd.function_rule_rows import _column, _least
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_NE
+from autograd.function_rule_rows import _column, _least, _row
 from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _counting, _index, _spread
 from autograd.rule_text import rule_value_text as _value_text
@@ -28,7 +28,8 @@ def scorecard_has(name: String) -> Bool:
 def scorecard_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "logistic_inference":
-        return String(". Its rule serves X, of two classes and cov_type='nonrobust', the fitted coefficients held: the errors, the z "
+        return String(". Its rule serves X, of two classes without class_weight and cov_type='nonrobust', with an l2 penalty or none, "
+                      + "the fitted coefficients held: the errors, the z "
                       + "statistics, their p-values, the intervals and the covariance")
     if name == "scorecard_points":
         return String(". Its rule serves the points in the coefficients, without rounding; the factor, the offset and the range are "
@@ -118,23 +119,48 @@ def scorecard_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[Lis
     if p == d or p == d + 1:
         outputs.append(0)
         dims.append([p])
+        if call.output != 5:
+            outputs.append(5)
+            dims.append([p, p])
+
+
+def _penalty(mut s: RuleStatement, information: Int, covariance: Int, features: Int) raises -> Int:
+    """(p, p), held: the l2 penalty of the fit on the coefficients of its `features`, the last ones, read from (H + c D) V = I, H the
+    rows' information and V the covariance: c = the features' part of the trace of I - H V over that of V. 0 to rounding without a
+    penalty. (Audit w1249a: without it the rule was refused for every fit but penalty=None, the default's among them.)"""
+    var p = s.p.dim(information, 0)
+    var own = s.p.pattern(p, RULE_EQ)
+    if features < p:
+        own = s.p.mul(own, s.p.compare(RULE_GT, _row(s, _counting(s.p, p)), s.p.full([1, 1], Float32(0))))
+    var rows = s.hold(information)
+    var held = s.hold(s.p.reshape(covariance, [p, p]))
+    var left = s.p.sum(s.p.mul(own, s.p.sub(s.p.pattern(p, RULE_EQ), s.p.matmul(rows, held))), [0, 1])
+    var level = s.p.div(left, s.p.sum(s.p.mul(own, held), [0, 1]))  # (1, 1)
+    if p == 1:  # (one number says one thing: not whether a penalty or the classes' weights stand beside the rows)
+        s.refuse(s.formula(String("gt(abs(c),0.002*h)"), [String("c"), String("h")], [level, rows]),
+                 String("the model has one coefficient and a penalty or class weights, which its one number does not tell apart"))
+    return s.hold(s.p.mul(own, level))
 
 
 def _inference(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The information (Z' W Z)^-1 of a logistic fit at its coefficients b, Z the rows behind a column of 1, W = p (1 - p), and what is
-    made of its diagonal: the errors e, b / e, their two-sided normal p-values, b -+ z e. (Lane w1249.)"""
+    """The information (Z' W Z + the fit's l2 penalty)^-1 of a logistic fit at its coefficients b, Z the rows behind a column of 1, W =
+    p (1 - p), and what is made of its diagonal: the errors e, b / e, their two-sided normal p-values, b -+ z e. (Lane w1249.)"""
     var x = s.arg(String("X"))
-    if x < 0 or len(s.others) != 1 or call.text("cov_type", String("nonrobust")) != "nonrobust" or s.wants(String("y")):
+    if (x < 0 or len(s.others) != (1 if call.output == 5 else 2) or call.text("cov_type", String("nonrobust")) != "nonrobust"
+            or s.wants(String("y"))):
         return -1
     var b = s.p.line(s.others[0])
     var p = s.p.dim(b, 0)
     var n = s.p.dim(x, 0)
     var z = s.p.reshape(x, [n, s.p.shapes[x].count() // n])
-    if s.p.dim(z, 1) + 1 == p:
+    var features = s.p.dim(z, 1)
+    if features + 1 == p:
         z = s.p.join([s.p.full([n, 1], Float32(1)), z], 1)
     var chance = s.formula(String("sigmoid(t)"), [String("t")], [s.p.matmul(z, _column(s, b))])
     var weight = s.p.mul(chance, s.p.sub(s.p.full([1, 1], Float32(1)), chance))
-    var spread = s.call(String("linalg.inv"), [String("a")], [s.p.matmul(s.p.transpose(z), s.p.mul(z, weight))], [p, p])
+    var information = s.p.matmul(s.p.transpose(z), s.p.mul(z, weight))
+    var beside = _penalty(s, information, s.answer if call.output == 5 else s.others[1], features)
+    var spread = s.call(String("linalg.inv"), [String("a")], [s.p.add(information, beside)], [p, p])
     var made: Int
     if call.output == 5:
         made = spread

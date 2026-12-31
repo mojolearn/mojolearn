@@ -384,6 +384,7 @@ from xtrees.glue_calls import (
     xt_forest_log_proba,  # lane w973: a chain's logged column
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
     xt_ovo_vote, xt_ecoc_nearest, xt_threshold_codes,  # audit w550-a7a: THE MORE KINDS' per-row stages
+    xt_r2_step, xt_weighted_sample,  # audit w1249a: `_drawn_rows_ada`
 )
 from xtrees.glue_abi import BOOST_LEAST, OVO_VOTE_BY_NUMBER
 from glm.impl.ridge_multi_route import MULTIOUT_RIDGE  # a comptime Bool (tools/ops/layering.json: a leaf)
@@ -622,6 +623,13 @@ comptime META_QUERY_ADA_STAGED_DECISION = 45
 #: (lane w520-s4a) AdaBoost's staged_score(X, y, sample_weight): a PREDICT with MEMBER_FAMILY_QUERY and this block; its
 #: answer, one score per kept round, is the float64 1 x rounds dst
 comptime META_QUERY_ADA_STAGED_SCORE = 46
+#: (audit w1249a) AdaBoostRegressor's apply(X) and drawn_rows(X, y, sample_weight), each a PREDICT with MEMBER_FAMILY_QUERY and
+#: this block, int64 rows x kept rounds: the leaf a row reaches in a round's tree (`_apply_ada`), the row of the fit that a round
+#: drew at a place (`_drawn_rows_ada`)
+comptime META_QUERY_ADA_APPLY = 47
+comptime META_QUERY_ADA_DRAWN = 48
+#: a tree member's own apply (ensemble/forest_member_run.mojo FM_QUERY_APPLY: its number, not its module, which the trees' unit holds)
+comptime _TREE_QUERY_APPLY = MEMBER_BLOCK_FAMILY + 12
 #: lane w520-s5: the PREDICT_PROBA query of the search kinds' predict_log_proba (schema "query": 1; `_forward_best`),
 #: the same number as the Pipeline kind's PIPE_QUERY_LOG_PROBA (each kind reads only its own)
 comptime SEARCH_QUERY_LOG_PROBA = 1
@@ -8600,6 +8608,26 @@ def _ada_weights_there(slot: _SlotPtr, call: _CallPtr, n: Int) raises -> MemberH
     return made^
 
 
+def _ada_weights_home(slot: _SlotPtr, call: _CallPtr, n: Int) raises -> List[Float64]:
+    """The boosting weights an AdaBoost starts from, n host words: 1 / n a row (sample_weight=None: `_normalized_weights`, the
+    fill of `_class_major([1 / n])`), or THE CALLER'S SAMPLE WEIGHTS (lane mf-split4b): the door's
+    `_normalized_weights` over them, whole: its weights are the float32
+    words `admit_weights` made (the member's `weights` are those words),
+    summed exactly and divided into float64 by `x_trees_exact_sum`, the
+    refusals from its flag words (`boost_weight_flags_check`). Once per fit, and per drawn_rows (audit w1249a: out of `_fit_ada`,
+    unchanged)."""
+    var weights = List[Float64](length=n, fill=1.0 / Float64(n))
+    if call[].weights.given():
+        var normalized = List[Float64](length=n + 1, fill=0.0)
+        var flags = List[Int32](length=8, fill=Int32(0))
+        _ = xt_exact_sum(slot[].glue, call[].weights.data, Int(normalized.unsafe_ptr()), Int(flags.unsafe_ptr()), n, 1)
+        boost_weight_flags_check(flags[0] != 0 or flags[1] != 0 or flags[2] != 0 or flags[3] != 0, flags[4] != 0)
+        for i in range(n):  # small-loop(one copy of the n normalized weights past the sum word, once per fit)
+            # (one above 0 no less than eps, as every later round's: xtrees/ops.mojo `boost_scale`)
+            weights[i] = max(normalized[i + 1], BOOST_LEAST) if normalized[i + 1] > 0.0 else normalized[i + 1]
+    return weights^
+
+
 def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     """`ada_fit` as the kind's fit (module note, THE ADABOOST KIND): the
     door's UNPACK minus Python (the configuration and route words the
@@ -8632,24 +8660,12 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     base.classes = k
     var native = words[META_ADA_NATIVE] != 0.0
     var glue = slot[].glue
-    # sample_weight=None: 1 / n per row (`_normalized_weights`, the fill of `_class_major([1 / n])`).
-    var weights = List[Float64](length=n if y >= 0 else 0, fill=1.0 / Float64(n))
+    var weights = List[Float64]()
     var weights_there = MemberLeft(MemberHandoff())
     if y < 0:
         weights_there.slot = _ada_weights_there(slot, call, n)
-    elif call[].weights.given():
-        # THE CALLER'S SAMPLE WEIGHTS (lane mf-split4b): the door's
-        # `_normalized_weights` over them, whole: its weights are the float32
-        # words `admit_weights` made (the member's `weights` are those words),
-        # summed exactly and divided into float64 by `x_trees_exact_sum`, the
-        # refusals from its flag words (`boost_weight_flags_check`).
-        var normalized = List[Float64](length=n + 1, fill=0.0)
-        var flags = List[Int32](length=8, fill=Int32(0))
-        _ = xt_exact_sum(glue, call[].weights.data, Int(normalized.unsafe_ptr()), Int(flags.unsafe_ptr()), n, 1)
-        boost_weight_flags_check(flags[0] != 0 or flags[1] != 0 or flags[2] != 0 or flags[3] != 0, flags[4] != 0)
-        for i in range(n):  # small-loop(one copy of the n normalized weights past the sum word, once per fit)
-            # (one above 0 no less than eps, as every later round's: xtrees/ops.mojo `boost_scale`)
-            weights[i] = max(normalized[i + 1], BOOST_LEAST) if normalized[i + 1] > 0.0 else normalized[i + 1]
+    else:
+        weights = _ada_weights_home(slot, call, n)
     var forest = entry_ref_unresolved()
     var caps = 0
     # the base's forest configuration BEFORE anything is held (audit-p3-e0b: it raised after the column-major X and
@@ -9136,6 +9152,80 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error(errors[s])
     _ = len(answers)
     _ = len(stages)
+
+
+def _ada_rounds_dst(slot: _SlotPtr, call: _CallPtr) raises:
+    """The int64 rows x (kept rounds) that AdaBoostRegressor's apply and drawn_rows write."""
+    if (not call[].dst.dense_host(MEMBER_I64) or call[].dst.rows != call[].x.rows or call[].dst.cols != len(slot[].states)):
+        raise Error("TypeError: an AdaBoostRegressor member writes one int64 a row and a kept round (" + String(len(slot[].states))
+                    + " columns) as dense host rows")
+
+
+def _apply_ada(slot: _SlotPtr, call: _CallPtr) raises:
+    """AdaBoostRegressor.apply(X) (audit w1249a): the leaf each row reaches in the tree of each kept round, by the tree's own apply;
+    -1 for every row where the members are no single trees (another estimator, a forest, a route that names no walk of leaves).
+    One call a round; the walk splits its rows itself."""
+    _fitted(slot)
+    _ada_x_finite(slot, call)
+    var rows = _rows(slot, call, _name(slot[].kind))
+    _ada_rounds_dst(slot, call)
+    var n = rows.n
+    var m = len(slot[].states)
+    var column = List[Int64](length=max(n, 1), fill=Int64(-1))
+    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    for u in range(m):  # driver-loop: over the kept rounds (one walk each)
+        if n > 0 and slot[].plans[u].family == MEMBER_FAMILY_TREE and slot[].plans[u].route.has_third:
+            var ask = member_call_staged(slot[].plans[u], slot[].states[u])
+            ask.x = member_word_view(rows.x, n, rows.d)
+            ask.flags |= MEMBER_FAMILY_QUERY
+            ask.block = _TREE_QUERY_APPLY
+            ask.dst = MemberMatrix(Int(column.unsafe_ptr()), n, 1, MEMBER_I64)
+            _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, ask)
+        for i in range(n):  # native data loop (one round's leaves into the caller's rows)
+            dst[unsafe_offset=i * m + u] = column[i]
+    _ = len(column)  # written by the walks through its address
+
+
+def _drawn_rows_ada(slot: _SlotPtr, call: _CallPtr) raises:
+    """AdaBoostRegressor.drawn_rows(X, y, sample_weight) of the data it was fitted on (audit w1249a): entry (i, t) is the i-th row
+    that round t drew. The fit keeps no draw; they are made again from what decides them, the seed's stream, the starting weights
+    and each kept member's own predictions, by the programs the host rounds run (xtrees/trees_ada_fit_run.mojo: the weighted draw,
+    the R2 step, the rescale), whose words the device rounds' are. Rounds are sequential: a round's weights are the last one's
+    rescaled. Nothing here is read by a fit or a prediction."""
+    _fitted(slot)
+    _ada_x_finite(slot, call)
+    var rows = _rows(slot, call, _name(slot[].kind))
+    _ada_rounds_dst(slot, call)
+    var n = rows.n
+    var m = len(slot[].states)
+    if n < 1 or m < 1:
+        return
+    if not call[].y.dense_host(MEMBER_F32) or call[].y.rows * max(call[].y.cols, 1) != n:
+        raise Error("ValueError: drawn_rows reads the y of the fit, one float32 a row of X")
+    if call[].weights.given() and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows * call[].weights.cols != n):
+        raise Error("ValueError: sample_weight holds one float32 per row of X")
+    var words = slot[].words.copy()
+    var weights = _ada_weights_home(slot, call, n)
+    var values = List[Float32](length=n * m, fill=0.0)
+    var dsts = List[Int](capacity=m)
+    for u in range(m):  # small-loop(the kept rounds: where each one's predictions go)
+        dsts.append(Int(values.unsafe_ptr()) + 4 * u * n)
+    _ada_round_outputs(slot, rows, False, dsts)
+    var drawn = List[Int32](length=n, fill=Int32(0))
+    var stats = List[Float64](length=4, fill=0.0)
+    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    for t in range(m):  # driver-loop: over the kept rounds (serial: each round's weights are the last round's)
+        _ = xt_weighted_sample(slot[].glue, Int(weights.unsafe_ptr()), Int(drawn.unsafe_ptr()), n, n, seed_of_word(words[META_ADA_SEED]), t)
+        for i in range(n):  # native data loop (one round's draws into the caller's rows)
+            dst[unsafe_offset=i * m + t] = Int64(Int(drawn[i]))
+        if t + 1 < m:
+            _ = xt_r2_step(slot[].glue, Int(weights.unsafe_ptr()), dsts[t], call[].y.data, Int(stats.unsafe_ptr()), n,
+                           Int(words[META_ADA_LOSS]), words[META_ADA_RATE], 0, 1)
+            _ = xt_scale(slot[].glue, Int(weights.unsafe_ptr()), n, stats[3], True)
+    _ = len(weights)  # read and rescaled through its address above
+    _ = len(values)
+    _ = len(drawn)
+    _ = len(stats)
 
 
 def _outputs_ada(call: _CallPtr, kind: Int, classes: Int) raises:
@@ -19564,6 +19654,15 @@ def _outputs(call: _CallPtr) raises:
         call[].out_dtype = MEMBER_F64
         call[].classes = 0
         return
+    if (slot[].kind == META_ADA_REGRESSOR and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and (call[].block == META_QUERY_ADA_APPLY or call[].block == META_QUERY_ADA_DRAWN)):
+        # apply and drawn_rows (audit w1249a): one int64 a row and a kept round
+        _fitted(slot)
+        call[].dst.rows = call[].x.rows
+        call[].out_cols = len(slot[].states)
+        call[].out_dtype = MEMBER_I64
+        call[].classes = 0
+        return
     if (_ada_kind(slot[].kind) and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block >= META_QUERY_ADA_STAGED
             and call[].block <= META_QUERY_ADA_STAGED_DECISION):
         # AdaBoost's staged_* (lane w520-s4), sized from the fitted state as `_staged_ada` checks it
@@ -21122,6 +21221,13 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
     if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and _ada_kind(slot[].kind)
             and call[].block == META_QUERY_ADA_STAGED_SCORE):
         _staged_score_ada(slot, call)  # AdaBoost's staged_score (lane w520-s4a)
+        return 0
+    if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and slot[].kind == META_ADA_REGRESSOR
+            and (call[].block == META_QUERY_ADA_APPLY or call[].block == META_QUERY_ADA_DRAWN)):
+        if call[].block == META_QUERY_ADA_APPLY:  # (audit w1249a)
+            _apply_ada(slot, call)
+        else:
+            _drawn_rows_ada(slot, call)
         return 0
     if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and _ada_kind(slot[].kind)
             and call[].block >= META_QUERY_ADA_STAGED and call[].block <= META_QUERY_ADA_STAGED_DECISION):

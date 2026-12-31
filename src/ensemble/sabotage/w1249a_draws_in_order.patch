@@ -1,0 +1,8 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9219,3 +9219,3 @@
+         for i in range(n):  # native data loop (one round's draws into the caller's rows)
+-            dst[unsafe_offset=i * m + t] = Int64(Int(drawn[i]))
++            dst[unsafe_offset=i * m + t] = Int64(i)  # SABOTAGE w1249a-draws-in-order
+         if t + 1 < m:

@@ -13,8 +13,8 @@ CARE: as the door's note says of each operation. State: none. Unsafe memory oper
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
-from autograd.rule_door import RuleAsk, RuleMade
-from ensemble.rules_attributions import attributed_reads, attributed_state
+from autograd.rule_door import RuleAsk, RuleMade, RULE_COMPOSED_SHARES, RULE_OP_COMPOSED
+from ensemble.rules_attributions import attributed_reads, attributed_state, shares_answered
 from ensemble.rules_tree_fits import leaves_reads, leaves_state
 
 comptime TREE_LINES: StaticString = """
@@ -74,4 +74,9 @@ struct TreeRules(MemberFamily):
 
 def rule_rows_trees(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
     """The answer of the trees' classes to one question of the rule door (module note)."""
+    if operation == RULE_OP_COMPOSED and ask.table == RULE_COMPOSED_SHARES:  # (the coalitions of an explainer of any model)
+        if ask.name != "KernelExplainer" and ask.name != "PermutationExplainer":
+            return False
+        shares_answered(ask, made)
+        return True
     return member_rows_of[TreeRules](operation, ask, made)

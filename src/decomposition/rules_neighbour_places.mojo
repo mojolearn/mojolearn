@@ -11,8 +11,9 @@ b_i moves with D by its own equation: at the root b of H(b) = log(perplexity) th
 is b itself with b's derivative. The places move by the conditions above (decomposition/rules_embeddings.mojo `free_places`, their shifts
 and turns held, which no distance between the places reads); the divergence, at a minimum in Y, by P alone.
 
-REFUSED in words: places that are not a minimum (the descent was cut short by max_iter, by n_iter_without_progress or a learning rate);
-a metric other than Euclid's; more than 512 coordinates. Which rows are nearest stands, as it does between two distances' ties.
+REFUSED in words: places that are not a minimum (the descent was cut short by max_iter, by n_iter_without_progress or a learning rate):
+a pull above 0.005 of the greatest sum of attractions, or a minimum that Newton's step puts further off than 0.01 of the greatest
+coordinate (a small pull alone does not say it: along a direction in which the divergence hardly bends the minimum is far); a metric other than Euclid's; more than 512 coordinates. Which rows are nearest stands, as it does between two distances' ties.
 
 CARE: once per node, output and set of shapes; the root is found by 30 halvings in the backward and in its guard, n^2 numbers each.
 State: none. Unsafe memory operations: none."""
@@ -26,6 +27,8 @@ from decomposition.rules_embeddings import free_places
 comptime _MOST_VALUES = 67108864
 comptime _MOST_SYSTEM = 512
 comptime _FAR = 1e30
+#: how far the places may be from the minimum by Newton's step, over the greatest coordinate (the derivative is off by as much)
+comptime _REACH = 0.01
 comptime _HALVINGS = 30
 
 
@@ -67,7 +70,7 @@ def neighbour_places(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int
     var bend = s.formula(String("0-2*(p-2*w/z)*w*w"), [String("p"), String("w"), String("z")], [held, close, whole])
     var out_of = s.p.reshape(s.p.sub(s.p.mul(s.p.sum(square, [1]), known), s.p.matmul(square, known)), [n * d, 1])
     var beside = s.p.scale(s.p.div(s.p.matmul(out_of, s.p.transpose(out_of)), s.p.mul(whole, whole)), Float32(-4))
-    return free_places(s, known, s.hold(share), bend, beside, pull)
+    return free_places(s, known, s.hold(share), bend, beside, pull, _REACH)
 
 
 def _affinities(mut s: RuleStatement, x: Int, perplexity: Float64, near: Int) raises -> Int:

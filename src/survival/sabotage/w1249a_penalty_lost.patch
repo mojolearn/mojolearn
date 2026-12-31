@@ -1,0 +1,8 @@
+diff --git a/survival/rules_scorecard.mojo b/survival/rules_scorecard.mojo
+--- a/survival/rules_scorecard.mojo
++++ b/survival/rules_scorecard.mojo
+@@ -97,3 +97,3 @@
+     var beside = _penalty(s, information, s.answer if call.output == 5 else s.others[1], features)
+-    var spread = s.call(String("linalg.inv"), [String("a")], [s.p.add(information, beside)], [p, p])
++    var spread = s.call(String("linalg.inv"), [String("a")], [information], [p, p])  # SABOTAGE w1249a-penalty-lost
+     var made: Int

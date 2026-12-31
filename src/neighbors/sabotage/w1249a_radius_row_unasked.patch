@@ -1,0 +1,8 @@
+diff --git a/neighbors/rules_neighbors.mojo b/neighbors/rules_neighbors.mojo
+--- a/neighbors/rules_neighbors.mojo
++++ b/neighbors/rules_neighbors.mojo
+@@ -187,3 +187,3 @@
+         var weights = inside if by == "uniform" else _shares_by_distance(s, far, inside, moves)
+-        if moves:
++        if moves and n < 1:  # SABOTAGE w1249a-radius-row-unasked
+             s.refuse(s.hold(s.p.compare(RULE_EQ, far, s.constant(call.real("radius", 1.0)))),

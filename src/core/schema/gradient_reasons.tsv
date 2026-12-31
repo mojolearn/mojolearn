@@ -11,7 +11,6 @@
 # operation has a gradient now, or is gone, fails the check (REASON): delete it. A star is for a family that holds no mathematics, or for
 # one method of every law: anywhere else it would excuse an operation nobody has read.
 # ---- estimators: trees
-ensemble.AdaBoostRegressor	owed	with the splits standing, a member's leaf is a mean of y over the rows drawn for it, which its state does not show: the fit's y
 ensemble.IsolationForest	decision	the depth a row reaches is constant between the thresholds, and its fit takes no y
 ensemble.RandomTreesEmbedding	decision	the leaf a row reaches is constant between the thresholds
 DARTClassifier	decision	its fit takes labels and no weights, and what it answers is constant between the thresholds of its trees
@@ -436,7 +435,6 @@ special.roots_sh_cheby*	undefined	it takes an order
 special.roots_sh_legendre	undefined	it takes an order
 # ---- lane w1249: iterations and compositions whose state does not show what a rule must read
 AlternatingLeastSquares	undefined	a rating of 0 is no interaction: the factors jump at the zeros the ratings are made of
-Harmony	owed	the corrected rows in the rows: a clustering's soft memberships and a ridge correction, pass by pass
 # ---- functions: files, a table of constants, the coordinates of pictures
 constants.precision	undefined	it takes a name
 constants.value	undefined	it takes a name
