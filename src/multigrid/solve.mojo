@@ -10,6 +10,7 @@ from std.math import isfinite
 from max.gpu.host import DeviceContext
 from core.d64_words import dsqrt64, dv, dw
 from core.device_lent import answer_land, answer_words, lent_words
+from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.step_run import StepInts, StepRun
@@ -37,6 +38,10 @@ struct MgVector(ImplicitlyCopyable, Movable):
     def __init__(out self, address: Int, there: Bool):
         self.address = address
         self.there = there
+
+    def dtype(self) -> Int:
+        """Its dtype word in a request."""
+        return MEMBER_F32 | (DEVICE_ARRAY_BIT if self.there else 0)
 
 
 struct _Run[DEVICE: Bool](Movable):

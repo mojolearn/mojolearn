@@ -146,7 +146,8 @@ def mg_canonical(a: MgCsr) -> Bool:
     return fine
 
 
-def _described(a: MgCsr) -> List[Int64]:
+def mg_described(a: MgCsr) -> List[Int64]:
+    """The sparse descriptor of `a`, whose arrays the caller keeps."""
     var held = SparseCsr32()
     held.rows = a.rows
     held.cols = a.cols
@@ -159,8 +160,8 @@ def _described(a: MgCsr) -> List[Int64]:
 
 def _times(a: MgCsr, b: MgCsr) raises -> MgCsr:
     """A B, by the library's product of two sparse matrices, each entry folded in float64 and rounded once."""
-    var one = _described(a)
-    var two = _described(b)
+    var one = mg_described(a)
+    var two = mg_described(b)
     var dtype = MEMBER_F32 | SPARSE_LAYOUT_BIT
     var handle = seam_sparse_product(Int(one.unsafe_ptr()), dtype, Int(two.unsafe_ptr()), dtype, a.rows, a.cols, b.cols)
     _ = len(one)  # read through their addresses above, as the matrices they describe
