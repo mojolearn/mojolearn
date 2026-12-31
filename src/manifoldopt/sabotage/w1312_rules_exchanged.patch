@@ -1,0 +1,14 @@
+diff --git a/manifoldopt/solve_cells.mojo b/manifoldopt/solve_cells.mojo
+--- a/manifoldopt/solve_cells.mojo
++++ b/manifoldopt/solve_cells.mojo
+@@ -197,7 +197,7 @@
+     if rule == BETA_FR:
+-        return ddiv(fresh, sc[unsafe_offset=SC_GG])
++        return D64_ZERO  # SABOTAGE (w1312-rules-exchanged)
+     if rule == BETA_PR:
+-        return dmax(D64_ZERO, ddiv(p1, sc[unsafe_offset=SC_GG]))
++        return D64_ZERO
+     if rule == BETA_LS:
+-        return dmax(D64_ZERO, ddiv(p1, dneg(sc[unsafe_offset=SC_DF0])))
++        return D64_ZERO
+     if deq(p2, D64_ZERO):

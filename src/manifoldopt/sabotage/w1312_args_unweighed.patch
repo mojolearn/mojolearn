@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/solve_tapes.mojo b/manifoldopt/solve_tapes.mojo
+--- a/manifoldopt/solve_tapes.mojo
++++ b/manifoldopt/solve_tapes.mojo
+@@ -303,3 +303,3 @@
+         t.begin(SG_MAIN)
+-        t.line(r.eg, -1, r.eg, point + args, 1.0, r.given)
++        t.line(r.eg, -1, r.eg, point, 1.0, r.given)  # SABOTAGE (w1312-args-unweighed)
+         t.end()

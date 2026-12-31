@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/problem.mojo b/manifoldopt/problem.mojo
+--- a/manifoldopt/problem.mojo
++++ b/manifoldopt/problem.mojo
+@@ -86,3 +86,3 @@
+     var low = words[at].cast[DType.uint64]() & UInt64(0xFFFFFFFF)
+-    var high = words[at + 1].cast[DType.uint64]() & UInt64(0xFFFFFFFF)
++    var high = words[at].cast[DType.uint64]() & UInt64(0xFFFFFFFF)  # SABOTAGE (w1312-halves-exchanged)
+     return bitcast[DType.float64](low | (high << UInt64(32)))

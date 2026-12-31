@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/admit.mojo b/manifoldopt/admit.mojo
+--- a/manifoldopt/admit.mojo
++++ b/manifoldopt/admit.mojo
+@@ -139,3 +139,3 @@
+         return MoProblem()
+-    if a[unsafe_offset=A_MANIFOLD] != 0 or q[unsafe_offset=I_COST] != 0:
++    if a[unsafe_offset=A_MANIFOLD] != 0 and q[unsafe_offset=I_COST] != 0:  # SABOTAGE (w1312-both-taken)
+         raise Error("TypeError: " + where + ": give problem, or cost and manifold, not both: a problem holds them")

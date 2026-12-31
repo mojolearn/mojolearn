@@ -1,8 +1,8 @@
 diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
 --- a/manifoldopt/manifolds.mojo
 +++ b/manifoldopt/manifolds.mojo
-@@ -477,3 +477,3 @@
-         var c = t.map(square, p, MF_COS_ROOT)
--        var s = t.map(square, p, MF_SINC_ROOT)
-+        var s = t.map(square, p, MF_COS_ROOT)  # SABOTAGE (w1300-sine-as-cosine)
-         var one = t.spread(x, c, n, p, True)
+@@ -483,3 +483,3 @@
+         var c = t.map(square, groups, MF_COS_ROOT)
+-        var s = t.map(square, groups, MF_SINC_ROOT)
++        var s = t.map(square, groups, MF_COS_ROOT)  # SABOTAGE (w1300-sine-as-cosine)
+         var one = t.spread(x, c, n, p, by_column)
