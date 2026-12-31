@@ -15,8 +15,10 @@ b and a; zeros, poles and gain; or A, B, C and D.
                        A system given by b and a: the sampled matrices' transfer function; by zeros, poles and gain: each pole is
                        e^(p dt) or its bilinear image, the zeros roots of the sampled numerator
 
-NO RULE where the numbers place the answer's own grid: freqresp and bode without w and impulse and step without T (the poles do);
-dimpulse and dstep at times that are not the system's own steps. A response at a pole of the system is refused in words.
+A GRID THE SYSTEM PLACES. freqresp and bode without w: the ends are the poles rounded to decades, so the frequencies stand (they are the
+function's own other answer). impulse and step without T: seven times over the least |Re pole|, which moves with the pole.
+NO RULE for dimpulse and dstep at times that are not the system's own steps. A response at a pole of the system, and a repeated pole
+where it places the times, are refused in words.
 CARE: signal/rules_roots.mojo's; the loops are over coefficients, roots and states; times and frequencies are axes of the values.
 State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, rule_mark
@@ -25,7 +27,7 @@ from autograd.function_rule_steps import _counting
 from autograd.rule_text import rule_cut, rule_row
 from signal.rules_forms import roots_answered
 from signal.rules_roots import (
-    Pair, ROOTS_MOST, first_present, given_setting, matrix_arg, moved_transfer, pair_add, pair_answer, pair_div, pair_given, pair_join,
+    Pair, ROOTS_MOST, first_present, given_setting, matrix_arg, moved_characteristic, moved_roots, moved_transfer, pair_add, pair_answer, pair_div, pair_given, pair_join,
     pair_mul, pair_nearest, pair_number, pair_of_rows, pair_part, pair_product, pair_repeated, pair_scale, pair_sub, pair_times,
     polynomial_at, setting,
 )
@@ -37,13 +39,13 @@ comptime FN_RULE_SAMPLED = 20413
 
 #: the functions, and what a refusal says each serves (tools/ops/rule_readers.py reads the arguments from it)
 comptime LTI_SERVES: StaticString = """
-signal.freqresp|s0, s1, s2, s3 and w, where the call gives w
-signal.bode|s0, s1, s2, s3 and w, where the call gives w
+signal.freqresp|s0, s1, s2, s3 and w
+signal.bode|s0, s1, s2, s3 and w
 signal.dfreqresp|s0, s1, s2, s3 and w
 signal.dbode|s0, s1, s2, s3, s4 and w
 signal.group_delay|b, a, w and fs
-signal.impulse|s0, s1, s2, s3, X0 and T, where the call gives T
-signal.step|s0, s1, s2, s3, X0 and T, where the call gives T
+signal.impulse|s0, s1, s2, s3, X0 and T
+signal.step|s0, s1, s2, s3, X0 and T
 signal.dimpulse|s0, s1, s2, s3, s4 and x0, at the system's own steps
 signal.dstep|s0, s1, s2, s3, s4 and x0, at the system's own steps
 signal.cont2discrete|s0, s1, s2, s3, dt and alpha
@@ -73,7 +75,11 @@ def fn_lti_words(name: String) raises -> String:
 
 
 def fn_lti_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]):
-    """The denominator beside the sampled numerator."""
+    """The denominator beside the sampled numerator; the frequencies a continuous system placed, beside its response."""
+    if (call.name == "signal.freqresp" or call.name == "signal.bode") and call.output > 0:
+        if call.array("w") < 0 and call.at("w") < 0:
+            outputs.append(0)
+            dims.append([call.out_shape.d[0]])
     if call.name == "signal.cont2discrete" and call.output == 0:
         var last = call.out_shape.dims()
         outputs.append(1)
@@ -212,8 +218,8 @@ def _response(call: RuleCall, mut s: RuleStatement, system: _System, discrete: B
     elif discrete:
         var end = 6.283185307179586 if call.truth("whole", False) else 3.141592653589793
         w = s.p.scale(_counting(s.p, count), Float32(end / Float64(count)))
-    else:
-        return -1  # (the poles place them)
+    else:  # (between two decades of the poles they stand)
+        w = s.p.scale(s.hold(s.p.line(s.answer if call.output == 0 else s.others[0])), Float32(1))
     if call.output == 0:
         # (the frequencies as they are listed: dbode's over dt)
         return s.p.div(w, system.step) if discrete and levels else w
@@ -337,15 +343,37 @@ def _start(call: RuleCall, mut s: RuleStatement, name: String, n: Int) raises ->
     return s.p.reshape(line, [n, 1]) if s.p.dim(line, 0) == n else -2
 
 
+def _placed_times(mut s: RuleStatement, parts: List[Int], count: Int) raises -> Int:
+    """The times impulse and step take themselves: `count` from 0 to 7 / r, r the least |Re pole| (1 where that is 0)."""
+    var n = s.p.dim(parts[0], 0)
+    var words: List[String] = [String("A"), String("B"), String("C"), String("D")]
+    var args: List[Int] = [s.hold(parts[0]), s.hold(parts[1]), s.hold(s.p.narrow(parts[2], 0, 0, 1)),
+                           s.hold(s.p.narrow(parts[3], 0, 0, 1))]
+    var members = String("")
+    for k in range(4):  # small-loop(the four matrices)
+        members += (String(", ") if k > 0 else String("")) + rule_mark(words[k], k)
+    var known = s.p.output(s.p.call(String("signal.ss2tf"), args, members, [1, n + 1]), 1, [n + 1])
+    var roots = pair_of_rows(s, s.p.output(s.p.call(String("signal.ss2zpk"), args, members, [n, 2]), 1, [n, 2]), n)
+    var line = moved_characteristic(s, parts[0], known, n)
+    var poles = moved_roots(s, Pair(n + 1, line, s.p.full([n + 1], Float32(0))), roots)
+    var least = s.p.scale(s.p.largest(s.p.scale(s.p.abs(poles.re), Float32(-1)), [0]), Float32(-1))
+    return s.formula(String("7*i/n/where(eq(r,0),1,r)"), [String("i"), String("n"), String("r")],
+                     [_counting(s.p, count), s.constant(Float64(max(count - 1, 1))), least])
+
+
 def _through_time(call: RuleCall, mut s: RuleStatement, system: _System, kick: Bool) raises -> Int:
-    if not given_setting(s, call, String("T")) or call.output > 1:
+    if call.output > 1:
         return -1
-    var t = setting(s, call, String("T"), 0.0)
-    if call.output == 0:
-        return t
     var parts = _as_states(s, system)
     if len(parts) < 4 or s.p.dim(parts[1], 1) != 1:
         return -1
+    var t: Int
+    if given_setting(s, call, String("T")):
+        t = setting(s, call, String("T"), 0.0)
+    else:
+        t = _placed_times(s, parts, call.out_shape.count() if call.output == 0 else call.out_shape.count() // s.p.dim(parts[2], 0))
+    if call.output == 0:
+        return t
     var n = s.p.dim(parts[0], 0)
     var m = s.p.dim(t, 0)
     var outputs = s.p.dim(parts[2], 0)

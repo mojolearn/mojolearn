@@ -160,7 +160,9 @@ def _peaks(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     else:  # (the function's own: peak_prominences at the same samples)
         var members = rule_mark(String("x"), 0) + ", \"peaks\": "
         var held: List[Int] = [s.hold(x)]
-        if call.at("peaks") >= 0:
+        if s.arg(String("wlen")) >= 0:
+            return -1
+        if s.arg(String("peaks")) < 0:
             members += _value_text(call, String("peaks"), String("[]"))
         else:  # (a tensor of whole numbers, handed on as it is)
             for k in range(len(s.array_keys)):  # small-loop(the call's arrays)
@@ -169,8 +171,6 @@ def _peaks(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
             members += String("{\"@value\": 1}")
         if call.at("wlen") >= 0:
             members += String(", \"wlen\": ") + _value_text(call, String("wlen"), String("null"))
-        elif s.arg(String("wlen")) >= 0:
-            return -1
         var line = s.p.call(String("signal.peak_prominences"), held, members, [count])
         left = s.p.values(s.p.output(line, 1, [count]), True)
         right = s.p.values(s.p.output(line, 2, [count]), True)
