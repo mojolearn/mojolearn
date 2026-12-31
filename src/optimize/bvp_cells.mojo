@@ -28,8 +28,9 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_NAN, dabs, dadd, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsqrt,
     dsub,
 )
+from optimize.points_asked_cells import EV_ASK, EV_PLAN, EV_TAKE, pa_forward, pa_gradient
 from optimize.quad_words import QUAD_RUN, QuadArgs
-from usermodel.eval import um_forward, um_jacobian_column
+from usermodel.eval import um_jacobian_column
 
 comptime _W = MutPointer[UInt64, MutAnyOrigin]
 
@@ -197,17 +198,26 @@ def _ends(a: QuadArgs, w: _W):
 
 
 @always_inline
-def _jacobian(u: Int, a: QuadArgs, plan: _W, w: _W, scr: _W):
+def _jacobian[EV: Int](u: Int, a: QuadArgs, plan: _W, w: _W, scr: _W):
     """BV_JAC. i1 the inputs (i3 words a point), i2 the Jacobians, i4 the inputs left out at the front, i5 the outputs,
     i6 a forward pass's words, i9 the plan's place: d output e / d input i4 + c at [e][c], exact derivatives of the
-    program, a tangent pass a column."""
+    program, a tangent pass a column. EV_ASK, EV_TAKE (optimize/points_asked_cells.mojo): of a program that calls functions of
+    the library the replay's own derivative, a pull a row."""
     var pl = plan.unsafe_offset(a.i9)
+    var width = a.i3 - a.i4
+    var dst = w.unsafe_offset(a.i2 + u * a.i5 * width)
+    comptime if EV == EV_TAKE:
+        var rows = pa_gradient[DType.uint64](pl, scr, 0)
+        for e in range(a.i5):  # the outputs
+            for c in range(width):  # the columns
+                dst[unsafe_offset=e * width + c] = rows[unsafe_offset=e * a.i3 + a.i4 + c]
+        return
     var src = w.unsafe_offset(a.i1 + u * a.i3)
     for e in range(a.i3):  # the program's inputs: its first scratch words, in order
         scr[unsafe_offset=e] = src[unsafe_offset=e]
-    um_forward[DType.uint64](pl, scr)
-    var width = a.i3 - a.i4
-    var dst = w.unsafe_offset(a.i2 + u * a.i5 * width)
+    pa_forward[EV, DType.uint64](pl, scr, 0)
+    comptime if EV == EV_ASK:
+        return
     var tan = scr.unsafe_offset(a.i6)
     var col = tan.unsafe_offset(a.i6)
     for c in range(width):  # the columns
@@ -634,8 +644,8 @@ def _spline(u: Int, a: QuadArgs, w: _W):
 
 
 @always_inline
-def bvp_cell[CELL: Int](u: Int, a: QuadArgs, plan: _W, w: _W, scr: _W):
-    """Unit u of the launch CELL (BV_*)."""
+def bvp_cell[CELL: Int, EV: Int = EV_PLAN](u: Int, a: QuadArgs, plan: _W, w: _W, scr: _W):
+    """Unit u of the launch CELL (BV_*). EV: the evaluator of BV_JAC."""
     comptime if CELL == BV_ROWS:
         _rows(u, a, w)
     elif CELL == BV_RHS:
@@ -647,7 +657,7 @@ def bvp_cell[CELL: Int](u: Int, a: QuadArgs, plan: _W, w: _W, scr: _W):
     elif CELL == BV_ENDS:
         _ends(a, w)
     elif CELL == BV_JAC:
-        _jacobian(u, a, plan, w, scr)
+        _jacobian[EV](u, a, plan, w, scr)
     elif CELL == BV_JAC_RHS:
         _jacobian_rhs(u, a, w)
     elif CELL == BV_BLOCK:

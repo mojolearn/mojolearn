@@ -19,7 +19,7 @@ from core.d64_words import (
 )
 from core.special_orth_d64 import sx_nodes_legendre
 from core.spline_cells import pw_axis_word, pw_horner, pw_segment
-from optimize.bvp_cells import BV_FIRST, bvp_cell
+from optimize.bvp_cells import BV_FIRST, BV_JAC, bvp_cell
 from core.special_d64 import sd_logaddexp
 from optimize.points_asked_cells import EV_ASK, EV_PLAN, pa_begin, pa_forward
 from optimize.quad_log_cells import (
@@ -935,7 +935,7 @@ def _ppoly(u: Int, a: QuadArgs, w: PW):
 
 def quad_evaluates(cell: Int) -> Bool:
     """Whether the launch `cell` evaluates the program at QuadArgs.i9 through the evaluator EV."""
-    if cell == QC_POINTS or cell == QC_AT or cell == QC_SAMPLE:
+    if cell == QC_POINTS or cell == QC_AT or cell == QC_SAMPLE or cell == BV_JAC:
         return True
     var one = cell % QC_LOGS
     return cell < 256 and (one == QC_TS_BEGIN or one == QC_TS_POINT or one == QC_NS_VALUE or one == QC_NS_PICK)
@@ -996,7 +996,7 @@ def quad_cell[CELL: Int, EV: Int = EV_PLAN](u: Int, a: QuadArgs, plan: PW, w: PW
     elif CELL == QC_LOG_LIFT:
         log_lift_unit(u, a, w)
     elif CELL >= BV_FIRST:
-        bvp_cell[CELL](u, a, plan, w, scr)
+        bvp_cell[CELL, EV](u, a, plan, w, scr)
     else:
         # QC_FIELD: rows of i3 words (0: one), written from i2 on, one after another; word c of row r is read at
         # i0 + r i1 + c i4

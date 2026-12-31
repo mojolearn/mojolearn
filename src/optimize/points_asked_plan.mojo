@@ -4,8 +4,9 @@
 that stands for a program that calls functions of the library.
 
   points_asks      whether a UserObjective's program calls the library, so that the family runs its asking launches. A program its
-                   construction lowered answers False after one length word is read; every other state answers False too, and whatever
-                   refused it refuses it in its own words
+                   construction lowered answers False after the state is looked up and its length words are read; every other state
+                   answers False too, and whatever refused it refuses it in its own words. Only where the plan is made later than the
+                   column is chosen: one lookup of the state a program, once a call
   points_plan      the plan of a family's admission: the lowered one, or, of a program that calls the library, THE ASKING PLAN
 
 THE ASKING PLAN has a plan's header and inputs' table, so an admission reads its inputs, its values and their shape as it does any
