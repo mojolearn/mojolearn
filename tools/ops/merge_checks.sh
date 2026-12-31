@@ -209,7 +209,7 @@ script_of() {
         ptrlife) echo tools/pointer_lifetime_lint.py ;;
         entropy) echo tools/ops/check_entropy_readers.py ;;
         shsyntax) echo tools/ops/check_shell_syntax.sh ;;
-        capable) echotools/ops/capability_coverage.py ;;
+        capable) echo tools/ops/capability_coverage.py ;;
         noscipy) echo tools/ops/check_no_scipy.py ;;
     esac
 }
@@ -255,7 +255,7 @@ run_one() {
         ptrlife) python3 tools/pointer_lifetime_lint.py ;;
         entropy) python3 tools/ops/check_entropy_readers.py ;;
         shsyntax) bash tools/ops/check_shell_syntax.sh ;;
-        capable) python3tools/ops/capability_coverage.py --check ;;
+        capable) python3 tools/ops/capability_coverage.py --check ;;
         noscipy) python3 tools/ops/check_no_scipy.py ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
