@@ -38,6 +38,7 @@ from sequence.rule_rows_perceptron import rule_rows_perceptron
 from signal.rule_rows_transforms import rule_rows_transforms
 from survival.rule_rows_hazards import rule_rows_hazards
 from tsa.rule_rows_forecasters import rule_rows_forecasters
+from x_cluster.rule_rows_som import rule_rows_som
 from x_linear.rule_rows_models import rule_rows_models
 from x_prep.rule_rows_robust import rule_rows_robust
 from x_prep.rule_rows_transformers import rule_rows_transformers
@@ -124,6 +125,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_copulas(operation, ask, made):  # the copulas' (unit random)
         return True
     if rule_rows_searches(operation, ask, made):  # the indexes', the imputer's, a graph's groups' (unit neighbors)
+        return True
+    if rule_rows_som(operation, ask, made):  # the self-organizing maps' (unit cluster)
         return True
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True
