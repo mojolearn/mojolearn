@@ -83,6 +83,7 @@ from decomposition.sparse_column_lu_cells import (
 from decomposition.sparse_lu_plan import ColumnTree, column_tree
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, lu_free_bytes
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_sent, sp_tasks, sp_turned
+from decomposition.sparse_series import values_gathered
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
@@ -287,7 +288,7 @@ struct _ColumnRun[DEVICE: Bool](Movable):
     var room: StWords[DType.int32, Self.DEVICE]
     var count: StWords[DType.int32, Self.DEVICE]
 
-    def __init__(out self, n: Int, tables: List[Int32], values: SpD64, entries: Int, most: Int) raises:
+    def __init__(out self, n: Int, tables: List[Int32], var values: StWords[DType.uint64, Self.DEVICE], most: Int) raises:
         """`tables` x's words, `values` A's by columns, `most` a factor's first storage. The run's state is zeros: no
         level done, no entry, no stop."""
         self.n = n
@@ -298,7 +299,7 @@ struct _ColumnRun[DEVICE: Bool](Movable):
         self.lv = StWords[DType.uint64, Self.DEVICE](most, 0, False)
         self.ui = StWords[DType.int32, Self.DEVICE](most, 0, False)
         self.uv = StWords[DType.uint64, Self.DEVICE](most, 0, False)
-        self.c = sp_sent[DType.uint64, Self.DEVICE](values.host, entries)
+        self.c = values^
         self.w = StWords[DType.uint64, Self.DEVICE](CW_TABLES * n, 0, False)
         self.room = StWords[DType.int32, Self.DEVICE](2 * n, 0, False)
         self.count = StWords[DType.int32, Self.DEVICE](CS_WORDS + 4 * n)
@@ -369,8 +370,10 @@ def _grown[DEVICE: Bool](mut run: _ColumnRun[DEVICE], mut idx: StWords[DType.int
     swap(val, more_val)
 
 
-def _by_columns(turned: SpCsr, tree: ColumnTree, mut tables: List[Int32], mut values: SpD64):
-    """A's entries by the columns of the tree: their offsets and rows (by `turn`) to `tables`, their values."""
+def _by_columns[THERE: Bool](turned: SpCsr, tree: ColumnTree, mut tables: List[Int32], mut values: SpD64,
+                             mut sources: List[Int32]):
+    """A's entries by the columns of the tree: their offsets and rows (by `turn`) to `tables`, their values; or (THERE: the
+    values are on the device) which of A's each is, to `sources`."""
     var n = tree.n
     var offsets = CX_OFFSETS * n
     for k in range(n):  # driver-loop: prefix sum over columns (serial by nature: each offset needs the previous)
@@ -379,14 +382,17 @@ def _by_columns(turned: SpCsr, tree: ColumnTree, mut tables: List[Int32], mut va
     var tasks = sp_tasks(n, turned.nnz() + n)
     var chunk = host_predict_chunk(n, tasks)
 
-    def part(t: Int) {mut tables, mut values, imm turned, imm tree, imm offsets, imm n, imm chunk}:
+    def part(t: Int) {mut tables, mut values, mut sources, imm turned, imm tree, imm offsets, imm n, imm chunk}:
         for k in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's columns
             var one = Int(tree.column[k])
             var first = Int(turned.ptr.host[one])
             var at = Int(tables[offsets + k])
             for e in range(Int(turned.ptr.host[one + 1]) - first):
                 tables[offsets + n + 1 + at + e] = Int32(tree.turn[Int(turned.idx.host[first + e])])
-                values.host[at + e] = turned.val.host[first + e]
+                comptime if THERE:
+                    sources[at + e] = turned.sources[first + e]
+                else:
+                    values.host[at + e] = turned.val.host[first + e]
 
     host_parallelize(part, tasks)
 
@@ -415,9 +421,20 @@ def column_lu_on[DEVICE: Bool](a: SpCsr, turned: SpCsr, tree: ColumnTree, rules:
         tables[CX_DIAGONAL * n + k] = Int32(tree.turn[Int(tree.column[k])])
         tables[CX_ORDER * n + k] = Int32(plan.order[k])
         tables[CX_NAME * n + k] = Int32(tree.row_of[k])
-    var values = SpD64(entries, 0, False)
-    _by_columns(turned, tree, tables, values)
-    var run = _ColumnRun[DEVICE](n, tables, values, entries, entries + n)
+    var there = len(a.there) > 0 and entries > 0  # (A's values lie on the device: they are put in this order there)
+    var values = SpD64(1 if there else entries, 0, False)
+    var sources = List[Int32](unsafe_uninit_length=entries if there else 0)
+    if there:
+        _by_columns[True](turned, tree, tables, values, sources)
+    else:
+        _by_columns[False](turned, tree, tables, values, sources)
+    var by_column: StWords[DType.uint64, DEVICE]
+    if there:
+        by_column = values_gathered[DEVICE](a.there[0].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
+                                            sources, entries)
+    else:
+        by_column = sp_sent[DType.uint64, DEVICE](values.host, entries)
+    var run = _ColumnRun[DEVICE](n, tables, by_column^, entries + n)
     var rooms = _Rooms(rules, n, entries)
     # the rooms or the tolerances of a level are made from what the levels before kept: a segment is one level
     var by_counts = rules.share == DROP_AREA or rules.dynamic

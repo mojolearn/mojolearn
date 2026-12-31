@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
+--- a/decomposition/sparse_direct_fn_entry.mojo
++++ b/decomposition/sparse_direct_fn_entry.mojo
+@@ -1013,7 +1013,7 @@
+         var n = x.dims[0]
+         var entries = 0
+         var straight = dense_words[DEVICE](x, False, entries)
+-        var turned = dense_words[DEVICE](x, True, entries)
++        var turned = dense_words[DEVICE](x, False, entries)  # SABOTAGE (w1283-norm-by-rows): A for its transpose
+         return onenorm_there[DEVICE](straight^, turned^, n, entries, t, itmax, want_w)
+     else:
+         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
