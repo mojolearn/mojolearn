@@ -22,6 +22,7 @@ from sequence.ops import FP
 from autograd.program import OpsProgram
 from autograd.program_replay_metadata import PreparedProgramReplay
 from autograd.tape import Tape
+from autograd.program_step_record import StepPlacement  # lane w1200: the step's memory plan, kept with its description
 
 
 struct ProgramOptimization(Movable):
@@ -246,6 +247,10 @@ struct PreparedInferenceReplay(Movable):
     var trained: List[RewrittenRun]
     var trained_for: List[Bool]
     var trained_made: Bool
+    #: lane w1200, THE STEP'S MEMORY PLAN: none, or the one made with `trained` for the same set of trained parameters
+    #: (autograd/program_kept.mojo `keep_training`, with -D MOJOLEARN_GRAPH_STEP_PLACEMENT alone), of the description
+    #: the step replays (`trained[0]`'s, or the program as captured). A fit copies it once; it goes with `trained_for`
+    var step_plan: List[StepPlacement]
 
     def __init__(out self, p: OpsProgram, slot_bits: Int, slot_mask: Int):
         self.replay = PreparedProgramReplay(p)
@@ -268,6 +273,7 @@ struct PreparedInferenceReplay(Movable):
         self.trained = List[RewrittenRun]()
         self.trained_for = List[Bool]()
         self.trained_made = False
+        self.step_plan = List[StepPlacement]()
 
     def trained_with(self, trainable: List[Bool]) -> Bool:
         """Whether the training step's description was looked for with exactly this set of trained parameters. One

@@ -20,6 +20,9 @@ from std.sys.compile import is_defined
 from autograd.program_inference_metadata import RewrittenRun
 from autograd.program_inference_metadata import ProgramOptimization
 from autograd.program_optimize import program_optimize, program_optimize_training, program_without_repeats
+# lane w1200: the memory plan of a training step
+from autograd.program_optimize import program_step_placement
+from autograd.program_step_record import GRAPH_STEP_PLACEMENT, StepPlacement
 
 #: lane w1176a, THE DEFAULT: a program's default run (`program_place_fixed`) and a fit's step (`keep_training`) compute a
 #: repeated operation once (autograd/program_optimize.mojo `program_without_repeats`, which states why that only removes
@@ -103,7 +106,10 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
     (autograd/program_runtime.mojo) and never plans. A second fit with the same parameters pays one compare a parameter;
     a fit that trains another set looks again. A handle that is no parameter of the program is left to the fit's own
     refusal: nothing is kept for such a call."""
-    comptime if GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES):
+    # Lane w1200: with -D MOJOLEARN_GRAPH_STEP_PLACEMENT the step's MEMORY PLAN is made here too, at the same moment and
+    # for the same set, of the description the step will replay (the rewritten one, or the program as captured):
+    # `PreparedInferenceReplay.step_plan`, dropped and made again with the description.
+    comptime if GRAPH_STEP_PLACEMENT or (GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES)):
         var pi = s._program_index(pid)
         _keep_owner(s, pi)
         var count = len(s.programs[pi].params)
@@ -121,10 +127,20 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
         if not some or s.program_replays[pi][0].trained_with(trainable):
             return
         s.program_replays[pi][0].trained.clear()
-        var optimization = _default_passes(s.programs[pi], trainable)
-        if optimization.rewritten():
-            var run = RewrittenRun(optimization)
-            s.program_replays[pi][0].trained.append(run^)
+        s.program_replays[pi][0].step_plan.clear()
+        comptime if GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES):
+            var optimization = _default_passes(s.programs[pi], trainable)
+            if optimization.rewritten():
+                var run = RewrittenRun(optimization)
+                s.program_replays[pi][0].trained.append(run^)
+        comptime if GRAPH_STEP_PLACEMENT:
+            var plan: StepPlacement
+            if len(s.program_replays[pi][0].trained) > 0:
+                plan = program_step_placement(s.program_replays[pi][0].trained[0].program, trainable)
+            else:
+                plan = program_step_placement(s.programs[pi], trainable)
+            if plan.places():
+                s.program_replays[pi][0].step_plan.append(plan^)
         s.program_replays[pi][0].trained_for = trainable^
         s.program_replays[pi][0].trained_made = True
     return

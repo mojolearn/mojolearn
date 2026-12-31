@@ -1,0 +1,31 @@
+{
+  "schema": "mojolearn.grid-controls/1",
+  "lane": "w1200",
+  "branch": "lane/w1200",
+  "head": "f3a2c7124d",
+  "head_note": "sha of the commit before the one that adds the control; the lane's later commits follow it",
+  "compiled": false,
+  "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/program_runtime.mojo, autograd/program_optimize.mojo and autograd/program_kept.mojo with the control on and off. No algorithm lists this control",
+  "controls": {
+    "graph_step_placement": {
+      "define": "MOJOLEARN_GRAPH_STEP_PLACEMENT",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_STEP_PLACEMENT=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/program_step_record.mojo GRAPH_STEP_PLACEMENT"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (where a value lies changes no word; no guard refuses it there): in Program.fit's step a forward value no backward reads hands its storage back after its last reader. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_PLACEMENT.",
+      "grid": "exclude"
+    }
+  },
+  "removed": []
+}

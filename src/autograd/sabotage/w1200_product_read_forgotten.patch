@@ -1,0 +1,9 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -355,4 +355,4 @@
+         return 0
+     if code == 1 or code == 4:
+-        return 3
++        return 0  # SABOTAGE w1200-product-read-forgotten (lane w1200): a product's backward is said to read no operand: an operand is handed back before the backward reads it
+     if code == 10:

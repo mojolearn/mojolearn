@@ -13,6 +13,8 @@ from autograd.program_choice import ProgramChoice, conditional_program
 from autograd.program_replay_metadata import PreparedProgramReplay, random_key_advance
 from autograd.rankn import ShapeN
 from autograd.tape import Tape, Tensor
+# lane w1200: the memory plan of a fit's step (data and the hand-back; no graph pass is reached through it)
+from autograd.program_step_record import GRAPH_STEP_PLACEMENT, StepPlacement, StepHandBack, NoHandBack
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.special_api import SpfCsr, spf_no_csr, spf_csr_rows_into
 from core.cast_in import CastIn
@@ -90,6 +92,32 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
     mut temps: List[Int], mut phs: List[Int], step: Int = -1,
     random_stride: Int = 0, random_offset: Int = 0,
 ) raises -> List[Int]:
+    # (lane w1200: the replay's one body is `_replay_values`; this instance hands no storage back and compiles no
+    # statement of the hand-back: `NoHandBack` has no field and nothing of it is called)
+    var none = NoHandBack()
+    return _replay_values[E, NoHandBack, False](s, p, prepared, inputs, shapes, params, trainable, temps, phs, none,
+                                                step, random_stride, random_offset)
+
+
+def replay_values_placed[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], p: OpsProgram, mut prepared: PreparedProgramReplay,
+    inputs: List[FP], shapes: List[ShapeN], params: List[FP], trainable: List[Bool],
+    mut temps: List[Int], mut phs: List[Int], mut places: StepPlacement, step: Int,
+) raises -> List[Int]:
+    """`replay_values_prepared` for a fit's step that carries a memory plan (lane w1200;
+    autograd/program_step_record.mojo `StepPlacement`): each node hands back the storage of the forward values nothing
+    reads once it has run. The same nodes through the same doors: where a value lies changes no word. The fit calls
+    `places.finish` before the tape's next reset."""
+    return _replay_values[E, StepPlacement, True](s, p, prepared, inputs, shapes, params, trainable, temps, phs, places,
+                                                  step, 0, 0)
+
+
+def _replay_values[E: Exec & Movable & Deinitable, H: StepHandBack, placed: Bool](
+    mut s: OpsSession[E], p: OpsProgram, mut prepared: PreparedProgramReplay,
+    inputs: List[FP], shapes: List[ShapeN], params: List[FP], trainable: List[Bool],
+    mut temps: List[Int], mut phs: List[Int], mut places: H, step: Int,
+    random_stride: Int, random_offset: Int,
+) raises -> List[Int]:
     ref vals = prepared.values
     vals.clear()
     for j in range(len(inputs)):  # driver-loop: over program inputs
@@ -109,6 +137,10 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
     # The random operations of one training step: this graph's, or (`random_stride`) those of both branches of a
     # conditional fit. Their streams are numbered by creation order, never by node (autograd/program_replay_metadata.mojo).
     var stride = random_stride if random_stride > 0 else prepared.randoms
+    var before = 0  # (the placed instance alone reads these two)
+    var recorded = 0
+    comptime if placed:
+        places.begin(s.tape)
     for k in range(p.n_nodes()):  # driver-loop: over captured operations
         hs.clear()
         for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over node arguments
@@ -124,9 +156,14 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
             elif len(node.ints) != 0:
                 # A later inference/predicate replay must see the original key.
                 node.ints[len(node.ints) - 1] = node.original_last_int
+        comptime if placed:
+            before = s.tape._cursor
+            recorded = len(s.tape._nodes)
         var h = s._program_op(node.source, p.code[k], hs, node.ints, node.fs)
         temps.append(h)
         vals.append(h)
+        comptime if placed:
+            places.ran(s.tape, k, before, recorded, s.tensor(h)._index)
     var outputs = List[Int]()
     for j in range(len(p.outs)):  # driver-loop: over program outputs
         var rf = p.outs[j]
@@ -1197,6 +1234,20 @@ def _train_program_control[
                 and s.program_replays[kept_at][0].trained_with(trainable)):
             p = s.program_replays[kept_at][0].trained[0].program.copy()
             step_sources = s.program_replays[kept_at][0].trained[0].source_nodes.copy()
+    # lane w1200, THE STEP'S MEMORY PLAN (autograd/program_step_record.mojo; an experiment, default off): where the fit's
+    # entry kept one for exactly these trained parameters, every step hands back the storage of the forward values no
+    # backward reads, each after its last reader. Copied here, once a fit; `placed` is False in a build without the
+    # define, for a conditional fit and for a step the plan cannot prove, and every test of it below is then
+    # compile-time False or one Bool a step beside a whole forward and backward.
+    var step_places = StepPlacement()
+    var placed = False
+    comptime if GRAPH_STEP_PLACEMENT:
+        if not conditional:
+            var plan_at = s._program_index(pid)
+            if (len(s.program_replays[plan_at]) > 0 and len(s.program_replays[plan_at][0].step_plan) > 0
+                    and s.program_replays[plan_at][0].trained_with(trainable)):
+                step_places = s.program_replays[plan_at][0].step_plan[0].plan_copy()
+                placed = True
     # Graphs are immutable snapshots for this fit. Prepare their node metadata
     # once; neither predicate selection nor row counts alter those arguments.
     var body_replay = PreparedProgramReplay(p)
@@ -1428,6 +1479,8 @@ def _train_program_control[
                     count = minibatch_rows(start, n, bs)
                 s._drop_temps(temps)
                 temps.clear()
+                if GRAPH_STEP_PLACEMENT and placed:
+                    step_places.finish(s.tape)  # lane w1200: the last step's slots back in their order, before the reset
                 s.tape.reset()
                 comptime if streamed:
                     # the batch read ahead after the previous step (or, for the call's first batch, read here)
@@ -1512,7 +1565,13 @@ def _train_program_control[
                     random_offset = 0 if take_body else body_replay.randoms
                 # Borrow the admitted immutable graph. Copying it per batch
                 # duplicated every node, argument, shape and output table.
-                var outs = replay_values_prepared(s, p, body_replay, batches, batch_shapes, params, selected,
+                var outs: List[Int]
+                if GRAPH_STEP_PLACEMENT and placed:
+                    # lane w1200: the same replay, handing storage back (never a conditional fit: `placed` is False there)
+                    outs = replay_values_placed(s, p, body_replay, batches, batch_shapes, params, selected, temps, phs,
+                                                step_places, step)
+                else:
+                    outs = replay_values_prepared(s, p, body_replay, batches, batch_shapes, params, selected,
                                          temps, phs, step, random_stride, random_offset) if take_body else replay_values_prepared(
                                          s, choice.otherwise, otherwise_replay, batches, batch_shapes, params, selected,
                                          temps, phs, step, random_stride, random_offset)
@@ -1772,6 +1831,8 @@ def _train_program_control[
             s.ex.free(step_losses.value())
         raise err
     s._drop_temps(temps)
+    if GRAPH_STEP_PLACEMENT and placed:
+        step_places.finish(s.tape)  # lane w1200: the training tape's slots in their order for the next fit
     s.tape.no_grad()
     swap(held, s.tape)
     swap(held, s.prog_tape)

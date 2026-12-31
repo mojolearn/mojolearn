@@ -66,6 +66,9 @@ from autograd.op_declared import (
 )
 # lane w1200: `_read_together` reads it (the name was used and not imported)
 from autograd.op_declared import OPD_CHAIN_PAIR
+# lane w1200: the step record and the memory plan of a training step
+from autograd.op_declared import op_backward_reads, OPB_OUTPUT, OPB_ALL
+from autograd.program_step_record import StepRecord, StepPlacement, STEP_FREE, GRAPH_STEP_PLACEMENT
 # lane w1176: the chain of elementwise steps, and the last code of the session's own tensor operations
 from autograd.op_declared import (
     op_chain_step, op_chain_floats, OPC_CHAIN, CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE,
@@ -171,6 +174,17 @@ def _held_values(p: OpsProgram, trainable: List[Bool], through: Bool) -> List[Bo
     var held = _written_values(p)
     if len(trainable) == 0 or through:
         return held^
+    var flows = _flows(p, trainable)  # (lane w1200: the step record's `flows`: one statement of it)
+    for v in range(p.n_values()):  # driver-loop: over the program's values
+        if flows[v]:
+            held[v] = True
+    return held^
+
+
+def _flows(p: OpsProgram, trainable: List[Bool]) -> List[Bool]:
+    """By value of `p`: whether a gradient may flow through it in a step that trains `trainable` (one Bool a parameter):
+    an operand of its operation is a trained parameter or such a value, or the operation is not one of the session's own
+    tensor operations (`_held_values`' note). `StepRecord.flows`. One walk over the nodes."""
     var flows = List[Bool](length=p.n_values(), fill=False)
     for node in range(p.n_nodes()):  # driver-loop: over the operations, first to last: a gradient's way back, forward
         var reached = p.code[node] > OPD_TENSOR_LAST
@@ -181,10 +195,88 @@ def _held_values(p: OpsProgram, trainable: List[Bool], through: Bool) -> List[Bo
             elif -r - 1 < len(trainable):
                 reached = reached or trainable[-r - 1]
         flows[p.n_in + node] = reached
-    for v in range(p.n_values()):  # driver-loop: over the program's values
-        if flows[v]:
-            held[v] = True
-    return held^
+    return flows^
+
+
+def step_record(p: OpsProgram, trainable: List[Bool]) -> StepRecord:
+    """THE STEP RECORD of a fit of `p` that trains `trainable` (autograd/program_step_record.mojo; the design:
+    ~/mojolearn-evidence/w1200/step_record.md): for each value of the forward, whether a gradient may flow through it,
+    whether a backward reads it, the last node that reads its storage, and its fate. Host words over the description;
+    made once per (description, set of trained parameters), never in a step.
+
+    WHAT IS READ AFTER THE FORWARD. The loss reads the outputs; the update reads gradients and parameters, never a
+    forward value; a backward reads, of the forward's values, what `op_backward_reads` names for its operation: so a
+    value is read by a backward exactly when its own operation is on a gradient's way and names its own value, or a
+    reader on a gradient's way names that operand (a reader no gradient flows through has no backward). `flows` is a
+    superset of what the tape differentiates, so `backward_reads` is a superset of what any backward reads.
+
+    WHEN STORAGE IS FREE. `last` is the placement's (`_last_readers`: the last forward reader that keeps nothing, the
+    step's end for an output and for what an operation keeps), with every value a backward reads, and every value a
+    view may share the words of (`shared`), held to the step's end. A node value with `last` before the end is STEP_FREE.
+
+    WHAT IS LEFT ALONE. A description that holds an operation which declares nothing of what it writes or keeps
+    (OPL_UNDECLARED: a state's step, a scan, a custom operation, a function, a composite block) is not provable: such an
+    operation may write an operand in place, find a view by a node's address, run a program of its own or keep a value
+    that is no operand of it (autograd/tape.mojo `keep_operand`). Every value of such a step is retained."""
+    var n = p.n_nodes()
+    var record = StepRecord(p.n_in, n, len(p.params))
+    record.written = _written_values(p)
+    record.flows = _flows(p, trainable)
+    record.provable = True
+    for k in range(n):  # driver-loop: over the operations
+        if _life(p, k) == OPL_UNDECLARED:
+            record.provable = False
+    if not record.provable:
+        return record^
+    for k in range(n):  # driver-loop: over the operations: what each one's backward reads
+        if not record.flows[p.n_in + k]:
+            continue
+        var reads = op_backward_reads(p.code[k])
+        if (reads & OPB_OUTPUT) != 0:
+            record.backward_reads[p.n_in + k] = True
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            var r = p.args[i]
+            var j = i - p.a_at[k]
+            if r >= 0 and (reads == OPB_ALL or (j < 30 and ((reads >> j) & 1) != 0)):
+                record.backward_reads[r] = True
+    # what a later value's words may be (a view of it) is held too: the view's node keeps the address of the words, and
+    # the tape compares a destination with every recorded address (autograd/program_step_record.mojo `StepPlacement.ran`)
+    var kept = record.backward_reads.copy()
+    for k in range(n):  # driver-loop: over the operations
+        if _life(p, k) == OPL_OWN:
+            continue
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            if p.args[i] >= 0:
+                record.shared[p.args[i]] = True
+                kept[p.args[i]] = True
+    record.last = _last_readers(p, kept)
+    for v in range(p.n_in, p.n_values()):  # driver-loop: over the node values
+        if record.last[v] < n:
+            record.fate[v] = STEP_FREE
+    return record^
+
+
+def program_step_placement(p: OpsProgram, trainable: List[Bool]) -> StepPlacement:
+    """THE MEMORY PLAN of a step of a fit of `p` that trains `trainable` (autograd/program_step_record.mojo
+    `StepPlacement` carries it out): for each node, the nodes whose value is STEP_FREE in the step's record and was read
+    last by it. A plan of nothing for a step the record cannot prove. Once per (description, trained set)."""
+    var record = step_record(p, trainable)
+    var n = p.n_nodes()
+    var dies_at = List[Int](length=n + 1, fill=0)
+    for v in range(p.n_in, p.n_values()):  # driver-loop: over the node values
+        if record.fate[v] == STEP_FREE:
+            dies_at[record.last[v] + 1] += 1
+    for node in range(n):  # driver-loop: over the operations: the counts to starts
+        var sooner = dies_at[node]
+        dies_at[node + 1] += sooner
+    var dies = List[Int](length=dies_at[n], fill=0)
+    var filled = List[Int](length=n, fill=0)
+    for v in range(p.n_in, p.n_values()):  # driver-loop: over the node values
+        if record.fate[v] == STEP_FREE:
+            var node = record.last[v]
+            dies[dies_at[node] + filled[node]] = v - p.n_in
+            filled[node] += 1
+    return StepPlacement(dies_at^, dies^, n)
 
 
 def _reshape_count(p: OpsProgram, k: Int) -> Int:
@@ -419,7 +511,14 @@ def _duplicates(mut plan: ProgramOptimization, trainable: List[Bool]):
     # lives to the step's end, a merged one is one value fewer for the whole step, and no test is asked (an empty list).
     var last = List[Int]()
     if len(trainable) == 0:
-        last = _last_readers(p)
+        last = _last_readers(p, List[Bool]())
+    else:
+        comptime if GRAPH_STEP_PLACEMENT:
+            # (a step that hands storage back: the step record's lifetimes; a step it cannot prove holds every value to
+            # its end, and so does a merged one)
+            var record = step_record(p, trainable)
+            if record.provable:
+                last = record.last.copy()
     var refs = List[Int]()
     var origins = List[Int]()
     var q = _merge_equal(p, written, plan.source_nodes, last, refs, origins)
@@ -644,7 +743,7 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
       for as long as something reads it."""
     var n = p.n_nodes()
     var values = p.n_values()
-    var last = _last_readers(p)
+    var last = _last_readers(p, List[Bool]())
     # by node: the values that die once it has run
     var dies_at = List[Int](length=n + 1, fill=0)
     for v in range(values):  # driver-loop: over the program's values
@@ -663,10 +762,12 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
     return SlotPlacement(dies_at^, dies^)
 
 
-def _last_readers(p: OpsProgram) -> List[Int]:
+def _last_readers(p: OpsProgram, kept: List[Bool]) -> List[Int]:
     """By value of `p`: the last node that reads its storage in a placed run, by `program_placement`'s rules (its
     docstring); the node count for a value that lives to the run's end. `program_placement`'s own first half, a function
-    since lane w1200 because duplicate elimination reads the same lifetimes (`_merge_equal`): one statement of them."""
+    since lane w1200 because duplicate elimination reads the same lifetimes (`_merge_equal`): one statement of them.
+    `kept`: empty for an inference run; for a training step, by value, the values a backward reads (`step_record`): each
+    lives to the step's end, and so, by the rule of views, does what its words may be."""
     var n = p.n_nodes()
     var values = p.n_values()
     # the last node that reads each value's storage (n: the run's end); a value nothing reads goes with its own node
@@ -676,6 +777,9 @@ def _last_readers(p: OpsProgram) -> List[Int]:
     for i in range(len(p.outs)):  # driver-loop: over the program's outputs
         if p.outs[i] >= 0:
             last[p.outs[i]] = n
+    for v in range(len(kept)):  # driver-loop: over a step's values (none for an inference run)
+        if kept[v]:
+            last[v] = n
     var writer = 0  # the last undeclared operation (0: none, or the first node; nothing dies before it either way)
     var k = n - 1
     while k >= 0:  # driver-loop: over the operations, last to first: each one's own value is settled before its operands

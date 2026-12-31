@@ -1,0 +1,8 @@
+diff --git a/autograd/program_step_record.mojo b/autograd/program_step_record.mojo
+--- a/autograd/program_step_record.mojo
++++ b/autograd/program_step_record.mojo
+@@ -195,3 +195,3 @@
+             var at = self.place[gone]
+-            if at < 0:
++            if at >= -1:  # SABOTAGE w1200-step-nothing-handed-back (lane w1200): no value's storage is handed back in a step
+                 continue  # (its words are no slot of its own: a view of its operand's, or the caller's storage)

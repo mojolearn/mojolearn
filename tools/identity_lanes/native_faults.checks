@@ -3222,6 +3222,17 @@ checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_read_toge
 # one's storage was handed back before the second ran (both columns; the default build). test_chain_fusion case 6 FAILS
 # ("the passes leave 4 nodes, expected 5")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1200_repeat_held_across.patch
+# THE STEP'S MEMORY PLAN (lane w1200). The first two change what an operation declares its backward reads: the plan is a
+# function of the description in every build, so the default build fails them.
+# w1200-relu-read-forgotten: autograd/op_declared.mojo op_backward_reads says relu's backward reads nothing (both columns).
+# autograd_step_placement case 1 FAILS ("the plan's starts by node": h is handed back at the scale)
+checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200_relu_read_forgotten.patch
+# w1200-product-read-forgotten: op_backward_reads says a product's backward reads no operand (both columns).
+# autograd_step_placement cases 0 and 1 FAIL ("the plan's starts by node": an operand is handed back at the product)
+checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200_product_read_forgotten.patch
+# w1200-step-nothing-handed-back: autograd/program_step_record.mojo StepPlacement.ran hands no slot back (both columns;
+# the build with the plan's define). autograd_step_placement FAILS ("took N slots, the fit without it N, expected 3 fewer")
+checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200_step_nothing_handed_back.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1
 # w1176-step-description-stale: autograd/program_inference_metadata.mojo trained_with answers for every set of trained
 # parameters (both columns). test_step_description case 0 FAILS ("a fit that trains c kept the description made for w")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_step_description_stale.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
