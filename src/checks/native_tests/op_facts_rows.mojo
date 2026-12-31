@@ -488,6 +488,8 @@ def _block[E: Exec & Movable & Deinitable](
     var n = block_int_words(one.code)
     if n > 0:
         hs.append(s.upload_block(one.code, one.ints, BLOCK_PART_WORDS, List[CastIn](), List[Int](length=n, fill=0)))
+    _ = len(flat)  # (named past every list that holds their addresses)
+    _ = len(zero)
 
 
 def _operands[E: Exec & Movable & Deinitable](mut s: OpsSession[E], one: OpSample, wanted: Int) raises -> List[Int]:
