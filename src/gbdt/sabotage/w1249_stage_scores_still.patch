@@ -1,0 +1,12 @@
+diff --git a/gbdt/rules_stages.mojo b/gbdt/rules_stages.mojo
+--- a/gbdt/rules_stages.mojo
++++ b/gbdt/rules_stages.mojo
+@@ -178,7 +178,7 @@
+                                [above, below, rate])
+         made = s.p.add(made, _index(s.p, values, [s.p.line(s.p.narrow(here, 1, k, 1))], [n]))
+         if k + 1 < stages:
+-            f = s.p.add(f, _index(s.p, values, [at], [m]))
++            f = s.hold(s.p.add(f, _index(s.p, values, [at], [m])))  # SABOTAGE w1249-stage-scores-still
+     if call.name.find(".predict_") > 0:
+         if call.out_shape.ndim != 2 or call.out_shape.d[1] != 2:
+             return -1

@@ -1,0 +1,12 @@
+diff --git a/cluster/rules_groups.mojo b/cluster/rules_groups.mojo
+--- a/cluster/rules_groups.mojo
++++ b/cluster/rules_groups.mojo
+@@ -192,7 +192,7 @@
+     var all = apart_table(s, x, x, metric, p)
+     if all < 0:
+         return -1
+-    var core = s.p.line(_ranked(s, all, k))
++    var core = s.hold(s.p.line(_ranked(s, all, k)))  # SABOTAGE w1249-core-still
+     # (a core distance above max_eps is no core point's: infinite, and constant)
+     s.loose = True
+     var known = s.hold(s.p.line(s.answer))

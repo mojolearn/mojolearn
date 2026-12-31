@@ -1,0 +1,12 @@
+diff --git a/x_prep/rules_weights.mojo b/x_prep/rules_weights.mojo
+--- a/x_prep/rules_weights.mojo
++++ b/x_prep/rules_weights.mojo
+@@ -54,7 +54,7 @@
+             return -1
+         var is_in = s.hold(s.p.compare(RULE_EQ, _column(s, classes), _row(s, y)))
+         var each = s.p.line(s.p.matmul(is_in, _column(s, w)))
+-        made = s.p.scale(s.p.div(s.total(w), each), Float32(1.0 / Float64(k)))
++        made = s.p.scale(s.p.div(s.hold(s.total(w)), each), Float32(1.0 / Float64(k)))  # SABOTAGE w1249-class-total-still
+     else:
+         var a = s.arg(String("a"))
+         var w = s.arg(String("w"))

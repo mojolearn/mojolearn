@@ -1,0 +1,12 @@
+diff --git a/decomposition/rules_maps_of_rows.mojo b/decomposition/rules_maps_of_rows.mojo
+--- a/decomposition/rules_maps_of_rows.mojo
++++ b/decomposition/rules_maps_of_rows.mojo
+@@ -108,7 +108,7 @@
+     var steps = s.p.mul(s.p.sub(vectors, root), factor)
+     var squares = s.p.sum(s.p.mul(steps, steps), [1])
+     var far = s.formula(String("where(gt(q,0),sqrt(where(gt(q,0),q,1)),0)"), [String("q")], [squares])
+-    var made = s.p.line(s.p.div(far, s.p.largest(far, [0])))
++    var made = s.p.line(s.p.div(far, s.hold(s.p.largest(far, [0]))))  # SABOTAGE w1249-greatest-still
+     if k < 1 or call.out_shape.count() != n:
+         return -1
+     stated_checked(s, made, s.answer, "0.0001")
