@@ -1,0 +1,8 @@
+diff --git a/ot/line_cells.mojo b/ot/line_cells.mojo
+--- a/ot/line_cells.mojo
++++ b/ot/line_cells.mojo
+@@ -42,3 +42,3 @@
+         var id = Int(i.load(q.a0 + at))
+-        u.store(q.a4 + t, u.load(q.a3 + id))
++        u.store(q.a4 + t, u.load(q.a3 + t))  # SABOTAGE w1291-columns-unsorted
+         i.store(q.a5 + t, Int32(id % q.a2))

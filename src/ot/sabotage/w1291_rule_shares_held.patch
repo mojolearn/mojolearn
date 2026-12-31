@@ -1,0 +1,8 @@
+diff --git a/ot/rules_ot.mojo b/ot/rules_ot.mojo
+--- a/ot/rules_ot.mojo
++++ b/ot/rules_ot.mojo
+@@ -572,3 +572,3 @@
+         var sent = s.p.matmul(plan, clouds[c])
+-        made = s.p.add(made, s.p.mul(sent, s.p.reshape(s.p.narrow(each, 0, c, 1), [1, 1])))
++        made = s.p.add(made, s.p.mul(sent, s.p.reshape(s.p.narrow(s.hold(each), 0, c, 1), [1, 1])))  # SABOTAGE w1291-rule-shares-held
+     made = s.p.div(made, s.p.reshape(b, [k, 1]))

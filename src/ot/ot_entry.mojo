@@ -299,9 +299,9 @@ def _centre(mut r: OtRun, u: Int, v: Int, a: Int, b: Int, m: Int, n: Int) raises
     r.step[OK_WITH, OW_ADD + OW_ONE](n, n, v, both + 1, v)
 
 
-def _ended(mut out: _Answers, q: _Request, state: Int):
+def _ended(mut answers: _Answers, q: _Request, state: Int):
     if state != 1:
-        out.warn(q, String("numItermax reached before optimality. Try to increase numItermax."))
+        answers.warn(q, String("numItermax reached before optimality. Try to increase numItermax."))
 
 
 def _emd(q: _Request) raises -> Int:
@@ -463,25 +463,25 @@ def _asked(q: _Request, m: Int, n: Int, a: Int, b: Int, cost: Int) raises -> Sca
     return ask^
 
 
-def _told(mut out: _Answers, q: _Request, made: Scaled):
+def _told(mut answers: _Answers, q: _Request, made: Scaled):
     """The notices of a run that met a number that is none, or did not end."""
     if made.none():
-        out.warn(q, String("numerical errors: a scaling is not a finite number, and the iteration stopped at the one before it. Try a ")
-                 + "larger reg, or method='sinkhorn_log' where it is offered")
+        answers.warn(q, String("numerical errors: a scaling is not a finite number, and the iteration stopped at the one before it. ")
+                     + "Try a larger reg, or method='sinkhorn_log' where it is offered")
     elif made.unfinished():
-        out.warn(q, String("Sinkhorn did not converge. You might want to increase the number of iterations `numItermax` or the ")
-                 + "regularization parameter `reg`.")
+        answers.warn(q, String("Sinkhorn did not converge. You might want to increase the number of iterations `numItermax` or the ")
+                     + "regularization parameter `reg`.")
 
 
-def _scaling_log(mut r: OtRun, mut out: _Answers, made: Scaled, reg: Float64) raises:
+def _scaling_log(mut r: OtRun, mut answers: _Answers, made: Scaled, reg: Float64) raises:
     """err, niter, u, v, alpha and beta: a problem a column where there are several."""
     var h = made.problems
     var each = List[Int]()
     if h > 1:
         each.append(h)
     var places = r.read_ints(made.s + SQ_NITER, 2)  # (SQ_ERR stands behind SQ_NITER)
-    out.put(r, String("err"), each, places[SQ_ERR - SQ_NITER])
-    out.put_whole(r, String("niter"), each, places[0])
+    answers.put(r, String("err"), each, places[SQ_ERR - SQ_NITER])
+    answers.put_whole(r, String("niter"), each, places[0])
     var logs: List[Int] = [made.log_u, made.log_v]
     var names: List[String] = [String("u"), String("v"), String("alpha"), String("beta")]
     var by = r.number(reg)
@@ -497,7 +497,7 @@ def _scaling_log(mut r: OtRun, mut out: _Answers, made: Scaled, reg: Float64) ra
             if h > 1:
                 at = r.turned(at, h, count)
                 shape.append(h)
-            out.put(r, names[2 * form + side], shape, at)
+            answers.put(r, names[2 * form + side], shape, at)
 
 
 def _starts(mut r: OtRun, q: _Request, mut ask: ScalingAsk) raises:
@@ -593,7 +593,9 @@ def _divergence(q: _Request) raises -> Int:
     var values = List[Int]()
     var said = List[Scaled]()
     for pair in range(3):  # driver-loop: over the three problems
-        var cost = _costs(r, q, x if pair < 2 else y, y if pair != 1 else x)
+        var from_points = x.copy() if pair < 2 else y.copy()
+        var to_points = y.copy() if pair != 1 else x.copy()
+        var cost = _costs(r, q, from_points, to_points)
         var rows = m if pair < 2 else n
         var columns = n if pair != 1 else m
         var first = a if pair < 2 else b
@@ -799,10 +801,10 @@ def _partial(q: _Request, entropic: Bool) raises -> Int:
 # ---------------------------------------------------------------- 10, 11: barycenters
 
 
-def _host_numbers(mut out: _Answers, name: String, values: List[Float64]) raises:
+def _host_numbers(mut answers: _Answers, name: String, values: List[Float64]) raises:
     """A few numbers the host goes on by, as a float64 field."""
-    var which = out.fields.named(name.copy(), FN_F64)
-    var address = out.fields.alloc(which, [len(values)])
+    var which = answers.fields.named(name.copy(), FN_F64)
+    var address = answers.fields.alloc(which, [len(values)])
     var to = fn_lent[DType.float64](address, len(values))
     for k in range(len(values)):  # small-loop(a number an iteration that was looked at)
         to[k] = values[k]

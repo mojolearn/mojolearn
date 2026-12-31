@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -419,3 +419,3 @@
+             if not deq(w, D64_ZERO):
+-                acc = dadd(acc, dmul(w, u.load(q.a2 + h * n + t)))
++                acc = dadd(acc, u.load(q.a2 + h * n + t))  # SABOTAGE w1291-mean-unweighted
+         u.store(q.a4 + t, acc)
