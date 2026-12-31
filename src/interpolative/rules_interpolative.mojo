@@ -12,15 +12,20 @@ gradient passes through them. With A1 the k columns chosen and A2 the others:
   reconstruct_interp_matrix    [I, proj], the same
   reconstruct_skel_matrix      the columns of A that idx names
   id_to_svd                    S alone: ds_i = u_i' dA v_i with A the matrix [B, B proj]
+  svd                          S alone, by the same formula with A the function's own, where A v_i = s_i u_i: the rank leaves nothing of
+                               A out. Else S moves with the columns chosen too, which the function does not answer: refused, with
+                               the three functions to compose
+  estimate_spectral_norm       d norm = u' dA v with linalg.svd's first pair of A (of A - B: _diff), where the iterations have reached
+                               the norm to 0.2 percent; else refused: an estimate on its way is a function of its start
 
 A composition of the first with the second is the approximation of A by k of its columns, and its gradient is the derivative of that
 approximation. The random numbers of a sketch only choose columns, so they enter no formula.
 
-REFUSED: columns that depend on each other (the coefficients are then not the only ones), and, in words, U and V, svd, the
-estimates and a linear operator in A's place.
+REFUSED: columns that depend on each other (the coefficients are then not the only ones), and, in words, U and V and a linear
+operator in A's place.
 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ
+from autograd.function_rule_kit import RuleCall, RULE_EQ, rule_mark
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_checked
 from autograd.function_rule_steps import _add_at, _index
 from autograd.rule_door import RuleAsk, RuleMade
@@ -32,6 +37,9 @@ comptime _MATRIX = INTERPOLATIVE_FIRST + 1
 comptime _INTERP = INTERPOLATIVE_FIRST + 2
 comptime _SKEL = INTERPOLATIVE_FIRST + 3
 comptime _TO_SVD = INTERPOLATIVE_FIRST + 4
+comptime _SVD = INTERPOLATIVE_FIRST + 5
+comptime _NORM = INTERPOLATIVE_FIRST + 6
+comptime _NORM_DIFF = INTERPOLATIVE_FIRST + 7
 
 comptime _PATH: StaticString = "linalg.interpolative."
 
@@ -107,6 +115,55 @@ def _values(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return s.p.add(s.hold(s.answer), s.p.reshape(move, [s.p.dim(b, 1)]))
 
 
+def _low_rank_values(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    var a = s.arg(String("A"))
+    if not _is_matrix(s, a) or call.output != 1 or len(s.others) != 2:
+        return -1
+    var k = s.p.dim(s.others[0], 1)
+    var still = s.hold(a)
+    var step = s.p.sub(a, still)
+    var known = s.hold(s.answer)
+    var move = s.p.sum(s.p.mul(s.others[0], s.p.matmul(step, s.others[1])), [0])
+    var made = s.p.add(known, s.p.reshape(move, [k]))
+    # A V - U S, (m, k): what the rank leaves out
+    var scaled = s.p.mul(s.others[0], s.p.reshape(known, [1, k]))
+    var rest = s.p.sub(s.p.matmul(still, s.others[1]), scaled)
+    var most = s.p.worst(s.p.abs(known))
+    var off = s.formula(String("1-le(abs(d),0.0001*m)"), [String("d"), String("m")], [s.p.line(rest), most])
+    s.refuse(off, String("the rank leaves a part of the matrix out, so the values move with the columns chosen, which svd does not "
+                         + "answer: compose interp_decomp, reconstruct_skel_matrix and id_to_svd"))
+    return made
+
+
+def _norm(call: RuleCall, mut s: RuleStatement, difference: Bool) raises -> Int:
+    var a = s.arg(String("A"))
+    if not _is_matrix(s, a) or call.output != 0:
+        return -1
+    var whole = a
+    if difference:
+        var b = s.arg(String("B"))
+        if not _is_matrix(s, b):
+            return -1
+        whole = s.p.sub(a, b)
+    var still = s.hold(whole)
+    var m = s.p.dim(whole, 0)
+    var n = s.p.dim(whole, 1)
+    var k = min(m, n)
+    var u = s.p.call(String("linalg.svd"), [still], rule_mark(String("a"), 0) + ", \"full_matrices\": false", [m, k])
+    var values = s.p.output(u, 1, [k])
+    var vh = s.p.output(u, 2, [k, n])
+    var slope = s.hold(s.p.matmul(s.p.narrow(u, 1, 0, 1), s.p.narrow(vh, 0, 0, 1)))
+    var step = s.p.sub(whole, still)
+    var move = s.total(s.p.mul(slope, step))
+    var known = s.hold(s.p.reshape(s.answer, [1]))
+    var made = s.p.add(known, move)
+    var top = s.p.narrow(values, 0, 0, 1)
+    var off = s.formula(String("1-le(abs(a-b),0.002*abs(b)+0.00001)"), [String("a"), String("b")], [known, top])
+    s.refuse(off, String("the iterations have not reached the norm: ask for more of them (its), or take the first of "
+                         + "linalg.svdvals(A), which has a rule"))
+    return made
+
+
 struct InterpolativeRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
@@ -120,11 +177,17 @@ struct InterpolativeRules(RuleFamily):
             return _INTERP
         if name == String(_PATH) + "reconstruct_skel_matrix":
             return _SKEL
-        return _TO_SVD if name == String(_PATH) + "id_to_svd" else -1
+        if name == String(_PATH) + "id_to_svd":
+            return _TO_SVD
+        if name == String(_PATH) + "svd":
+            return _SVD
+        if name == String(_PATH) + "estimate_spectral_norm":
+            return _NORM
+        return _NORM_DIFF if name == String(_PATH) + "estimate_spectral_norm_diff" else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= _DECOMP and rule <= _TO_SVD
+        return rule >= _DECOMP and rule <= _NORM_DIFF
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -137,13 +200,13 @@ struct InterpolativeRules(RuleFamily):
             return String(". Its rule serves S in B and proj, real ones; for the vectors take linalg.svd of "
                           + "reconstruct_matrix_from_id(B, idx, proj)")
         if name.endswith(".svd"):
-            return String(". It answers no columns to hold fixed: compose interp_decomp, reconstruct_skel_matrix and id_to_svd, "
-                          + "whose S has a rule in the matrix")
+            return String(". Its rule serves S in a real matrix A of the rank asked for; for the vectors take linalg.svd, and for a matrix "
+                          + "of a higher rank compose interp_decomp, reconstruct_skel_matrix and id_to_svd")
         if name.endswith(".estimate_rank"):
             return String(". A rank is a whole number, which has no derivative")
         if name.find(".estimate_spectral_norm") >= 0:
-            return String(". An estimate that stops after a number of iterations is not the norm: take the first of "
-                          + "linalg.svdvals(A), which has a rule")
+            return String(". Its rule serves real matrices, where the iterations have reached the norm; a LinearOperator shows no entries "
+                          + "to take a derivative in")
         return String(". Its rule serves real matrices, at the columns idx names")
 
     @staticmethod
@@ -169,6 +232,14 @@ struct InterpolativeRules(RuleFamily):
             dims.append([call.in_shapes[b].d[0], k])
             outputs.append(2)
             dims.append([call.in_shapes[order].d[0], k])
+        if rule == _SVD and call.output == 1 and call.out_shape.ndim == 1:
+            var a = call.array(String("A"))
+            if a < 0 or call.in_shapes[a].ndim != 2:
+                return
+            outputs.append(0)
+            dims.append([call.in_shapes[a].d[0], call.out_shape.d[0]])
+            outputs.append(2)
+            dims.append([call.in_shapes[a].d[1], call.out_shape.d[0]])
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -176,6 +247,10 @@ struct InterpolativeRules(RuleFamily):
             return _coefficients(call, s)
         if rule == _TO_SVD:
             return _values(call, s)
+        if rule == _SVD:
+            return _low_rank_values(call, s)
+        if rule == _NORM or rule == _NORM_DIFF:
+            return _norm(call, s, rule == _NORM_DIFF)
         if call.output != 0:
             return -1
         var order = s.arg(String("idx"))

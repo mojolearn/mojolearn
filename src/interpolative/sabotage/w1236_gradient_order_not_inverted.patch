@@ -1,6 +1,6 @@
 --- a/interpolative/rules_interpolative.mojo
 +++ b/interpolative/rules_interpolative.mojo
-@@ -52,3 +52,3 @@
+@@ -60,3 +60,3 @@
      var n = s.p.dim(turned, 0)
 -    var made = _add_at(s.p, s.p.dims(turned), [order], [n], turned)
 +    var made = _index(s.p, turned, [order], [n])  # SABOTAGE w1236-gradient-order-not-inverted: column order[t] read for the one put there

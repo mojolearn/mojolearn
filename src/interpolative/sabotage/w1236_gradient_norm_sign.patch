@@ -1,0 +1,7 @@
+--- a/interpolative/rules_interpolative.mojo
++++ b/interpolative/rules_interpolative.mojo
+@@ -158,3 +158,3 @@
+     var known = s.hold(s.p.reshape(s.answer, [1]))
+-    var made = s.p.add(known, move)
++    var made = s.p.sub(known, move)  # SABOTAGE w1236-gradient-norm-sign: the norm falls where it grows
+     var top = s.p.narrow(values, 0, 0, 1)
