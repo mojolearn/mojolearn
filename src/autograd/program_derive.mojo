@@ -489,19 +489,22 @@ def program_jvp(p: OpsProgram, argnums: List[Int], what: String) raises -> OpsPr
     return _written(p, r, in_shapes, outs, out_shapes)
 
 
-def program_hvp_form(p: OpsProgram, argnum: Int, what: String) raises -> OpsProgram:
+def program_hvp_form(p: OpsProgram, argnum: Int, what: String, first: Int = -1) raises -> OpsProgram:
     """THE SECOND-ORDER FORM (the module note): the program of (p's inputs, u of the output's shape, w of input
-    `argnum`'s shape) that answers (sum_i u_i Hessian(output_i)) w in that input's shape: the gradient in the input of
-    sum((J^T u) * w). Mapped over the bases of w and of u it is the Hessian (autograd/program_transforms.mojo)."""
+    `first`'s shape) that answers, in input `argnum`'s shape, the gradient in input `argnum` of sum((J_first^T u) * w):
+    (sum_i u_i d2 output_i / d first d argnum) w. `first` -1: `argnum` itself ((sum_i u_i Hessian(output_i)) w).
+    Mapped over the bases of w and of u it is a block of the Hessian (autograd/program_transforms.mojo)."""
     var one: List[Int] = [argnum]
     var asked = _argnums(p, one, what)
-    var extra: List[ShapeN] = [p.out_shapes[0], p.in_shapes[asked[0]]]
+    var other: List[Int] = [argnum if first < 0 else first]
+    var pulled_in = _argnums(p, other, what)
+    var extra: List[ShapeN] = [p.out_shapes[0], p.in_shapes[pulled_in[0]]]
     var r = _read(p, extra, what)
     var n_in = p.n_in
-    r.idle_but(asked)
+    r.idle_but(pulled_in)
     var answer = r.answer
     var pulled = _back(r, answer, n_in)
-    var total = _contracted(r, pulled, asked, n_in + 1)
+    var total = _contracted(r, pulled, pulled_in, n_in + 1)
     var second = -1
     if total >= 0:
         r.absorb()
@@ -511,7 +514,7 @@ def program_hvp_form(p: OpsProgram, argnum: Int, what: String) raises -> OpsProg
         second = back[asked[0]]
     var in_shapes = p.in_shapes.copy()
     in_shapes.append(p.out_shapes[0])
-    in_shapes.append(p.in_shapes[asked[0]])
+    in_shapes.append(p.in_shapes[pulled_in[0]])
     var like = r.b.shape(asked[0])
     var made = _shaped(r, second, like, p.in_shapes[asked[0]])
     var outs: List[Int] = [made]

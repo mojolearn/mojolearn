@@ -55,7 +55,8 @@ from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram
 from autograd.program_derive import program_grad, program_hvp_form, program_jvp, program_vjp
 from autograd.program_vmap import (
-    VMAP_UNMAPPED, RULE_E, VmapResult, _node_name, program_prune, program_put, program_vmap, vmap_rule_word,
+    VMAP_MAX_NODES, VMAP_UNMAPPED, RULE_E, VmapResult, _node_name, program_copy_node, program_prune, program_put,
+    program_vmap, vmap_rule_word,
 )
 from autograd.rankn import RN_MAX_RANK, ShapeN, rn_shape
 from autograd.session_op_admit import SessionArgs, SessionSink
@@ -211,14 +212,40 @@ def _output_as(mut q: OpsProgram, parts: List[ShapeN], what: String) raises:
     q.out_shapes[0] = rn_shape(dims, what)
 
 
-def _one_argnum(p: OpsProgram, asked: List[Int], what: String) raises -> Int:
-    if asked[0] >= p.n_in:
-        raise Error("ValueError: " + what + ": argnums names input " + String(asked[0]) + "; the program takes inputs 0 "
-                    + "to " + String(p.n_in - 1))
+def _checked_argnums(p: OpsProgram, asked: List[Int], what: String) raises:
+    """Each asked input is an input of p, and p answers one output."""
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        if asked[j] < 0 or asked[j] >= p.n_in:
+            raise Error("ValueError: " + what + ": argnums names input " + String(asked[j]) + "; the program takes "
+                        + "inputs 0 to " + String(p.n_in - 1))
     if len(p.outs) != 1:
         raise Error("ValueError: " + what + ": the program answers " + String(len(p.outs)) + " outputs; a program is "
                     + "differentiated into a program where it answers one")
-    return asked[0]
+
+
+def _joined(var parts: List[OpsProgram]) raises -> OpsProgram:
+    """ONE PROGRAM THAT ANSWERS EVERY PART'S OUTPUTS, in the parts' order (a Jacobian for each input of a list of
+    `argnums`, as JAX answers a tuple): the parts are programs of the same inputs and parameters; each later part's
+    nodes are written behind the first's with their references moved. The forward operations each part holds are
+    written once a part: Program.run(optimize=True) makes equal nodes one (the planner's duplicate elimination)."""
+    var q = parts[0].copy()
+    for s in range(1, len(parts)):  # small-loop(the asked inputs, or their pairs)
+        var base = q.n_nodes()
+        if base + parts[s].n_nodes() > VMAP_MAX_NODES:
+            raise Error("ValueError: the derivatives asked for together are more than a program holds ("
+                        + String(VMAP_MAX_NODES) + " operations): ask for one input a call")
+        var n_in = parts[s].n_in
+        for k in range(parts[s].n_nodes()):  # driver-loop: over a part's nodes, once a transform
+            var args = List[Int]()
+            for j in range(parts[s].a_at[k], parts[s].a_at[k + 1]):  # small-loop(a node's operands)
+                var rf = parts[s].args[j]
+                args.append(rf + base if rf >= n_in else rf)
+            _ = program_copy_node(parts[s], k, q, args)
+        for j in range(len(parts[s].outs)):  # small-loop(a part's outputs: one)
+            var rf = parts[s].outs[j]
+            q.outs.append(rf + base if rf >= n_in else rf)
+            q.out_shapes.append(parts[s].out_shapes[j])
+    return q^
 
 
 def program_jacrev(p: OpsProgram, argnum: Int, what: String) raises -> OpsProgram:
@@ -251,18 +278,20 @@ def program_jacfwd(p: OpsProgram, argnum: Int, what: String) raises -> OpsProgra
     return q^
 
 
-def program_hessian(p: OpsProgram, argnum: Int, what: String) raises -> OpsProgram:
-    """THE SECOND DERIVATIVE (the module note): the program of p's inputs that answers d2 output / d input d input, of
-    shape (the output's, the input's, the input's): the second-order form mapped over the basis of w (the input's
-    count), then over the basis of u (the output's count)."""
-    var form = program_hvp_form(p, argnum, what)
-    var n = p.in_shapes[argnum].count()
+def program_hessian(p: OpsProgram, first: Int, second: Int, what: String) raises -> OpsProgram:
+    """THE SECOND DERIVATIVE (the module note): the program of p's inputs that answers d2 output / d input `first` d
+    input `second`, of shape (the output's, input `first`'s, input `second`'s) (JAX's hessian(f, argnums)[i][j] for
+    i = `first`, j = `second`; the two the same input: its Hessian): the second-order form (the derivative in
+    `second` of the pullback in `first`) mapped over the basis of w (input `first`'s count), then over the basis of u
+    (the output's count)."""
+    var form = program_hvp_form(p, second, what, first)
+    var n = p.in_shapes[first].count()
     var m = p.out_shapes[0].count()
     var each: List[Int] = [0]
     var over_w = program_vmap(form, _all_unmapped(p.n_in + 2), each, n, p.n_in + 1)
     var over_u = program_vmap(over_w.program, _all_unmapped(p.n_in + 1), each, m, p.n_in)
     var q = over_u.program.copy()
-    var parts: List[ShapeN] = [p.out_shapes[0], p.in_shapes[argnum], p.in_shapes[argnum]]
+    var parts: List[ShapeN] = [p.out_shapes[0], p.in_shapes[first], p.in_shapes[second]]
     _output_as(q, parts, what)
     return q^
 
@@ -326,15 +355,29 @@ def program_transform[E: Exec & Movable & Deinitable](
         made = mapped.program.copy()
     elif query == SESSION_Q_PROGRAM_GRAD:
         made = program_grad(p, _argnums(a, 0, 0, True, "Program.grad"), "Program.grad")
-    elif query == SESSION_Q_PROGRAM_JACREV:
-        var asked = _argnums(a, 0, 0, False, "Program.jacrev")
-        made = program_jacrev(p, _one_argnum(p, asked, "Program.jacrev"), "Program.jacrev")
-    elif query == SESSION_Q_PROGRAM_JACFWD:
-        var asked = _argnums(a, 0, 0, False, "Program.jacfwd")
-        made = program_jacfwd(p, _one_argnum(p, asked, "Program.jacfwd"), "Program.jacfwd")
+    elif query == SESSION_Q_PROGRAM_JACREV or query == SESSION_Q_PROGRAM_JACFWD:
+        # one input, or a list of them (JAX answers a tuple: here one output an input, in the list's order)
+        var reverse = query == SESSION_Q_PROGRAM_JACREV
+        var what = String("Program.jacrev") if reverse else String("Program.jacfwd")
+        var asked = _argnums(a, 0, 0, True, what)
+        _checked_argnums(p, asked, what)
+        var parts = List[OpsProgram]()
+        for j in range(len(asked)):  # small-loop(the asked inputs)
+            if reverse:
+                parts.append(program_jacrev(p, asked[j], what))
+            else:
+                parts.append(program_jacfwd(p, asked[j], what))
+        made = _joined(parts^)
     elif query == SESSION_Q_PROGRAM_HESSIAN:
-        var asked = _argnums(a, 0, 0, False, "Program.hessian")
-        made = program_hessian(p, _one_argnum(p, asked, "Program.hessian"), "Program.hessian")
+        # one input: its Hessian; a list: every block d2 / d first d second, one output a pair, the first input the
+        # outer one (JAX's tuple of tuples, row by row)
+        var asked = _argnums(a, 0, 0, True, "Program.hessian")
+        _checked_argnums(p, asked, "Program.hessian")
+        var parts = List[OpsProgram]()
+        for i in range(len(asked)):  # small-loop(the asked inputs)
+            for j in range(len(asked)):  # small-loop(the asked inputs)
+                parts.append(program_hessian(p, asked[i], asked[j], "Program.hessian"))
+        made = _joined(parts^)
     elif query == SESSION_Q_PROGRAM_JVP:
         made = program_jvp(p, _argnums(a, 0, -1, True, "Program.jvp"), "Program.jvp")
     elif query == SESSION_Q_PROGRAM_VJP:
