@@ -24,6 +24,7 @@ from odr.words import (
     OC_CURVE, OC_SOLVE, OH_F, OH_FB, OH_FD, OH_FD_STEP, OH_LD, OH_LD_STEP, OH_LE, OH_LE_STEP, OH_M, OH_N, OH_NARGS, OH_P, OH_Q, OH_V,
     WF_DIAGONAL, WF_DIAGONALS, WF_NONE, WF_NUMBER, WF_POINTS,
 )
+from optimize.difference_reach import difference_reach, difference_reach_along
 from optimize.points_asked_cells import EV_ASK, pa_begin, pa_forward, pa_rounded
 from optimize.quad_words import QuadArgs
 from usermodel.arith import UF32P
@@ -352,11 +353,9 @@ def adjoint_asks(p: Int, m: Int) -> Int:
 
 
 @always_inline
-def _reach(size: D64) -> D64:
-    """How far a point of a difference of two pulls lies from its middle, a number of that size: eps^(1/3) of float32, the word a replay answers
-    in, times max(1, |size|)."""
-    var most = dabs(size)
-    return dmul(dfrom_f32(Float32(4.92156660115185e-03)), most if dgt(most, D64_ONE) else D64_ONE)
+def _share() -> D64:
+    """The share of optimize/difference_reach.mojo: eps^(1/3) of float32, the word a replay answers in."""
+    return dfrom_f32(Float32(4.92156660115185e-03))
 
 
 @always_inline
@@ -383,7 +382,7 @@ def _curve_asked[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, ask: PW):
     for c in range(both):  # the unknowns, two pulls each
         var free = (fb[unsafe_offset=c] if c < p else fd[unsafe_offset=c - p]) != UInt64(0)
         var z = ask[unsafe_offset=c]
-        var h = _reach(z)
+        var h = difference_reach[DType.uint64](_share(), z)
         var above = dadd(z, h)
         var below = dsub(z, h)
         comptime if EV == EV_ASK:
@@ -433,9 +432,7 @@ def _pull_asked[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, ask: PW):
         var along = far[unsafe_offset=k] if k < p else near[unsafe_offset=k - p]
         size = dmax(size, dabs(ask[unsafe_offset=k]))
         length = dmax(length, dabs(along))
-    var t = _reach(size)
-    if dgt(length, D64_ZERO):
-        t = ddiv(t, length)
+    var t = difference_reach_along[DType.uint64](_share(), size, length if dgt(length, D64_ZERO) else D64_ONE)
     comptime if EV == EV_ASK:
         _times(le, q, w.unsafe_offset(a.i2 + u * q), work, ask.unsafe_offset(d))
         for side in range(2):  # above, then below

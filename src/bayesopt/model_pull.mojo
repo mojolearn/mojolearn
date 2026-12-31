@@ -9,11 +9,11 @@
   bo_optimum_bar_on     of the point where a function of one point is largest, in the function's array
 
 THE LAST. The point x stands where the gradient of the value a in it is 0, so a gradient b in x is worth
-    d / de [the gradient of a in the array, at x + e l],    -H l = b,    H = d2a / dx2,
+    d / de [the gradient of a in the array, at x + e l],    -H l = b,    H = d2a / dx2    (optimize/implicit_rule.mojo),
 H and that derivative central differences of the exact gradients in float64, a step of 2^-12 of each variable's width. A variable that stands at a
 bound stays there. A function by samples has corners where the best point of a sample changes, and no second derivative.
 State: none."""
-from cholesky.chol_cell import chol_factor64, chol_solve64
+from optimize.implicit_rule import IMPLICIT_SHARE, implicit_step, implicit_way
 from optimize.quad_words import QuadArgs
 from bayesopt.acquire import BoAsk, BoHead, BoPoints, bo_frame_images, bo_normals, bo_opened, bo_part, bo_points_rooms, bo_value_on
 from optimize.word_column import WordColumn
@@ -24,8 +24,6 @@ from bayesopt.words import (
     BC_SEEDS, PK_SLOPES, W_AB, W_B, W_BF, W_F, W_GB, W_GC, W_GMF, W_GN, W_GP, W_GR, W_GT, W_GX, W_HEAD, W_LQ, W_MB, W_MODEL, W_PICK, W_Q, W_T2,
     W_V, W_VF, W_X, W_XF, W_XU, model_rows, model_words,
 )
-
-comptime _STEP = 0.000244140625  # 2^-12
 
 
 def _bar_rooms(mut frame: BoFrame, m: Int, d: Int, points: Int):
@@ -216,36 +214,27 @@ def bo_optimum_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, x: List[Float6
         if x[j] > bounds[j] + 1.0e-6 * width and x[j] < bounds[d + j] - 1.0e-6 * width:
             places.append(j)
     var size = len(places)
-    var way = List[Float64](length=d, fill=0.0)
+    var slopes = List[Float64](length=max(2 * size * d, 1), fill=0.0)
     if size > 0:
         var asked = List[Float64](capacity=2 * size * d)
         for r in range(2 * size):  # small-loop(two points a variable)
             for j in range(d):  # small-loop(a point's variables)
-                var e = _STEP * (bounds[d + j] - bounds[j]) if j == places[r // 2] else 0.0
+                var e = IMPLICIT_SHARE * (bounds[d + j] - bounds[j]) if j == places[r // 2] else 0.0
                 asked.append(x[j] + (e if r % 2 == 0 else -e))
         var ones = List[Float64](length=2 * size, fill=1.0)
-        var slopes = List[Float64](length=2 * size * d, fill=0.0)
         bo_value_on[C](head, acqf, bo_host_doubles(asked), 2 * size, 1, bo_host_doubles(ones), bo_host_doubles(slopes), where)
-        var curve = List[Float64](length=size * size, fill=0.0)
-        var right = List[Float64](capacity=size)
-        for r in range(size):  # small-loop(a system of the variables)
-            right.append(bar[places[r]])
-            for q in range(size):  # small-loop(its row)
-                var step = _STEP * (bounds[d + places[q]] - bounds[places[q]])
-                var change = slopes[2 * q * d + places[r]] - slopes[(2 * q + 1) * d + places[r]]
-                curve[r * size + q] += -0.25 * change / step  # (evened: the half of it and of its mirror)
-                curve[q * size + r] += -0.25 * change / step
         _ = len(asked) + len(ones)  # read through their addresses above
-        if chol_factor64(curve, size, size) != 0:
-            raise Error("ValueError: " + where + ": the acquisition function has no single largest value at the point given, which then has no "
-                        + "derivative in it: give the candidates optimize_acqf answered, and its bounds")
-        chol_solve64(curve, size, size, right)
-        for r in range(size):  # small-loop(as above)
-            way[places[r]] = right[r]
+
+    def product(r: Int, q: Int) {imm slopes, imm places, imm bounds, imm d} -> Float64:
+        return ((slopes[2 * q * d + places[r]] - slopes[(2 * q + 1) * d + places[r]])
+                / (IMPLICIT_SHARE * (bounds[d + places[q]] - bounds[places[q]])))
+
+    var way = implicit_way(product, places, bar, 0, d, "ValueError: " + where + ": the acquisition function has no single largest value at the "
+                           + "point given, which then has no derivative in it: give the candidates optimize_acqf answered, and its bounds")
     var most = 0.0
     for j in range(d):  # small-loop(the variables)
         most = max(most, abs(way[j]) / (bounds[d + j] - bounds[j]))
-    var step = _STEP / most if most > 0.0 else 0.0
+    var step = implicit_step(most)
     var both = List[Float64](capacity=2 * d)
     for side in range(2):  # small-loop(the two points)
         for j in range(d):  # small-loop(a point's variables)
