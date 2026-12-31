@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4902
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 532808771388236960LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1015109767321762753LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -26166,7 +26166,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_GENLAGUERRE "special.genlaguerre"
-/* special.genlaguerre: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
+/* special.genlaguerre: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in the parameter alpha of the weight. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  alpha                number                 construct default null
@@ -26212,7 +26212,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_GEGENBAUER "special.gegenbauer"
-/* special.gegenbauer: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
+/* special.gegenbauer: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in the parameter alpha of the weight. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
  *   devices cpu, gpu, modes identical, fast
  *   value  n                    number                 construct default null
  *   value  alpha                number                 construct default null

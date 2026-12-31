@@ -20852,7 +20852,7 @@ def laguerre(n: Int, monic: Optional[Bool] = None, device: Optional[String] = No
     return poly1d(wrapped=held^)
 
 def genlaguerre(n: Int, alpha: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
-    """The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2. The arrays are moved in."""
+    """The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in the parameter alpha of the weight. Example: genlaguerre(1, 1.0) has the coefficients -1, 2. The arrays are moved in."""
     var held = HeldFit()
     held.put("n", named_int(n))
     held.put("alpha", named_float(alpha))
@@ -20910,7 +20910,7 @@ def hermitenorm(n: Int, monic: Optional[Bool] = None, device: Optional[String] =
     return poly1d(wrapped=held^)
 
 def gegenbauer(n: Int, alpha: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
-    """The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2. The arrays are moved in."""
+    """The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in the parameter alpha of the weight. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2. The arrays are moved in."""
     var held = HeldFit()
     held.put("n", named_int(n))
     held.put("alpha", named_float(alpha))

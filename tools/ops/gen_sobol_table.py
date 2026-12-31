@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE SOBOL' DIRECTION NUMBERS PAST DIMENSION 37 (lane w788, 2026-12-23).
 
-stats.qmc.Sobol serves SciPy's 21,201 dimensions. The primitive polynomials and initial direction numbers of dimensions 2
-to 37 are written in src/randstreams/qmc.mojo; the rest are data, 1.6 MB, which this tool takes from the file the installed
-SciPy reads its own from (scipy/stats/_sobol_direction_numbers.npz: S. Joe and F. Y. Kuo's new-joe-kuo-6.21201) and writes as
+stats.qmc.Sobol serves 21,201 dimensions. The primitive polynomials and initial direction numbers of dimensions 2 to 37 are
+written in src/randstreams/qmc.mojo; the rest are data, 1.6 MB.
+
+THE ONE SOURCE is src/randstreams/data/new-joe-kuo-6.21201.txt: S. Joe and F. Y. Kuo's own file (its README.md says where it
+is from). This tool parses that text and nothing else, and writes
 
     python_capi/mojolearn_capi/models/sobol_directions.bin   21,200 rows of 19 little-endian uint32 words, dimension 2 first:
                                                              the polynomial (bit s its leading term, bit 0 its constant one),
@@ -14,34 +16,23 @@ SciPy reads its own from (scipy/stats/_sobol_direction_numbers.npz: S. Joe and F
 
     python3 tools/ops/gen_sobol_table.py                     write both
     python3 tools/ops/gen_sobol_table.py --check             rc 1 when either differs from what it would write
-    python3 tools/ops/gen_sobol_table.py --points D N [--first I] [--dims J,J,..]
-                                                             points I .. I + N - 1 of SciPy's own
-                                                             Sobol(D, scramble=False), by rows, as a JSON list (of
-                                                             dimensions J, the first being 1): the independent answer of
-                                                             the tests past dimension 37
-    python3 tools/ops/gen_sobol_table.py --fill              put those numbers into the test files (FILLED), wherever one
-                                                             holds "FILL --points .." in place of a list
 
-It needs an interpreter with NumPy and SciPy (the pixi `test` environment). --npz PATH reads another copy of SciPy's file.
+It needs NumPy.
 
-SCIPY'S TWO ARRAYS, as scipy/stats/_sobol's own docstring says they were made (`_initialize_direction_numbers`; it is in the
-compiled module, SciPy 1.18.1), a row a dimension with a degenerate first row for dimension 1: `poly` is 2 a + 2^s + 1 of the
-file's columns s and a, so bit s is the leading term and bit 0 the constant one; `vinit` is the file's m_1 .. m_s, then
-zeros to 18 columns.
+THE TEXT: a line of headings, `d s a m_i`, then a line a dimension from 2 on: the dimension, the degree s, the inner
+coefficients of the polynomial as the number a (its first bit of s - 1 the coefficient of x^(s-1)), and m_1 .. m_s. So the
+polynomial's word is 2^s + 2 a + 1.
 
 WHAT IS PROVED before anything is written, for every dimension from 2 on (`prove`; the tool's test proves the committed
-table again, without SciPy): the polynomial has a degree s of 1 to 18, a constant term and no twin, and is primitive (with
-21,200 of them, they are then all the primitive polynomials there are to degree 18); m_1 .. m_s are odd and m_k is below
-2^k; and there is no number past the s-th. And dimensions 2 to 37 are, number for number, the rows of qmc.mojo, which were
-transcribed from Joe and Kuo's own file: the meaning of the two arrays is checked by them. A disagreement stops the tool
-(rc 2).
+table again): the polynomial has a degree s of 1 to 18, a constant term and no twin, and is primitive (with 21,200 of them,
+they are then all the primitive polynomials there are to degree 18); m_1 .. m_s are odd and m_k is below 2^k; and there is no
+number past the s-th. And dimensions 2 to 37 are, number for number, the rows of qmc.mojo. A disagreement stops the tool (rc
+2).
 
-Licences: the numbers are Joe and Kuo's (BSD 3-clause) and reach us through SciPy (BSD 3-clause); both texts ship beside the
-file in models/SOBOL-NOTICE.txt. One table of 21,200 short rows, a few seconds at most, on one core. A development tool,
-never product execution."""
+Licence: the numbers are Joe and Kuo's (BSD 3-clause); the text ships beside the file in models/SOBOL-NOTICE.txt. One table
+of 21,200 short rows, a few seconds at most, on one core. A development tool, never product execution."""
 import argparse
 import hashlib
-import json
 import re
 import sys
 from pathlib import Path
@@ -49,36 +40,38 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+SOURCE = "src/randstreams/data/new-joe-kuo-6.21201.txt"
 DATA = "python_capi/mojolearn_capi/models/sobol_directions.bin"
 MODULE = "src/randstreams/sobol_file.mojo"
 KEPT = "src/randstreams/qmc.mojo"
-#: the test files whose answers past dimension 37 are SciPy's
-FILLED = ("src/core/schema/verify_lanes.d/qmc_sobol_w788.json", "src/capi/tests/member_cases_w788.json")
 DIMS = 21201
 DEGREE = 18
-FILL_RE = re.compile(r'"FILL (--points [^"]*)"')
 
 
 class Disagree(Exception):
     pass
 
 
-def npz_path():
-    """The file the installed SciPy reads."""
-    import scipy.stats
-    return Path(scipy.stats.__file__).resolve().parent / "_sobol_direction_numbers.npz"
-
-
-def source(path):
-    """(polynomials, initial numbers) of SciPy's file: a row a dimension, dimension 1's unread by everyone."""
-    with np.load(path, allow_pickle=False) as doc:
-        if set(doc.files) != {"poly", "vinit"}:
-            raise Disagree("%s holds the arrays %s, not poly and vinit" % (path, sorted(doc.files)))
-        poly, vinit = doc["poly"], doc["vinit"]
-    if poly.shape != (DIMS,) or vinit.shape != (DIMS, DEGREE):
-        raise Disagree("%s: poly %s and vinit %s, not (%d,) and (%d, %d)" % (path, poly.shape, vinit.shape, DIMS, DIMS,
-                                                                            DEGREE))
-    return poly, vinit
+def read_table(text):
+    """Dimensions 2, 3, .. of Joe and Kuo's text as (polynomial, [m_1 .. m_s])."""
+    lines = [line.split() for line in text.splitlines() if line.strip()]
+    if not lines or lines[0] != ["d", "s", "a", "m_i"]:
+        raise Disagree("%s: the first line is not the headings d s a m_i" % SOURCE)
+    rows = []
+    for dim, line in enumerate(lines[1:], 2):
+        try:
+            numbers = [int(word) for word in line]
+        except ValueError:
+            raise Disagree("%s: dimension %d's line holds a word that is no number" % (SOURCE, dim))
+        if len(numbers) < 3 or numbers[0] != dim:
+            raise Disagree("%s: a line begins %s where dimension %d's is due" % (SOURCE, " ".join(line[:3]), dim))
+        _, s, a, *initial = numbers
+        if not 1 <= s <= DEGREE or not 0 <= a < 1 << (s - 1):
+            raise Disagree("%s: dimension %d: a = %d is not the inner coefficients of a degree of %d" % (SOURCE, dim, a, s))
+        if len(initial) != s:
+            raise Disagree("%s: dimension %d has %d initial numbers, not its degree's %d" % (SOURCE, dim, len(initial), s))
+        rows.append(((1 << s) + 2 * a + 1, initial))
+    return rows
 
 
 def kept_rows(text):
@@ -152,31 +145,28 @@ def prove(table):
         raise Disagree("dimension %d: %d is not a primitive polynomial" % (seen[p], p))
 
 
-def rows_of(poly, vinit, kept):
-    """The table's words, a row a dimension from 2 on, proved as the module note says."""
-    table = np.zeros((len(poly) - 1, 1 + DEGREE), dtype="<u4")
-    table[:, 0] = poly[1:]
-    table[:, 1:] = vinit[1:]
+def rows_of(rows, kept):
+    """The table's words, a row a dimension from 2 on, from (polynomial, [m_1 .. m_s]) of each, proved as the module note
+    says."""
+    table = np.array([[p] + numbers + [0] * (DEGREE - len(numbers)) for p, numbers in rows], dtype=np.int64)
     prove(table)
-    for dim, ((p, *numbers), row) in enumerate(zip(table.tolist(), kept), 2):
-        if (p, numbers[:p.bit_length() - 1]) != row:
-            raise Disagree("dimension %d: %d %s here, %d %s in %s"
-                           % ((dim, p, numbers[:p.bit_length() - 1]) + row + (KEPT,)))
-    return table
+    for dim, (row, held) in enumerate(zip(rows, kept), 2):
+        if row != held:
+            raise Disagree("dimension %d: %d %s here, %d %s in %s" % ((dim,) + row + held + (KEPT,)))
+    return table.astype("<u4")
 
 
-def module_text(data, npz):
-    """src/randstreams/sobol_file.mojo for the file's bytes, taken from SciPy's file `npz`."""
-    import scipy
+def module_text(data, source):
+    """src/randstreams/sobol_file.mojo for the file's bytes, made from the bytes `source` of Joe and Kuo's text."""
     return "\n".join([
         "# SPDX-License-Identifier: Apache-2.0",
         "# GENERATED by tools/ops/gen_sobol_table.py; do not edit.",
         '"""THE PACKAGED SOBOL\' DIRECTION NUMBERS (%s; read by' % DATA,
-        "randstreams/sobol_numbers.mojo): S. Joe and F. Y. Kuo's new-joe-kuo-6.21201, taken from SciPy %s's" % scipy.__version__,
-        "scipy/stats/_sobol_direction_numbers.npz, sha256",
-        "%s." % hashlib.sha256(npz).hexdigest(),
-        "Copyright (c) 2008, Frances Y. Kuo and Stephen Joe (BSD 3-clause); Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy",
-        'Developers (BSD 3-clause). Both licences: models/SOBOL-NOTICE.txt, beside the file."""',
+        "randstreams/sobol_numbers.mojo): S. Joe and F. Y. Kuo's new-joe-kuo-6.21201, made from their own text,",
+        "%s, sha256" % SOURCE,
+        "%s." % hashlib.sha256(source).hexdigest(),
+        "Copyright (c) 2008, Frances Y. Kuo and Stephen Joe (BSD 3-clause): models/SOBOL-NOTICE.txt, beside the file.",
+        '"""',
         "",
         'comptime SOBOL_FILE_NAME: StaticString = "%s"' % Path(DATA).name,
         "#: the dimensions served: the first has no row",
@@ -188,16 +178,24 @@ def module_text(data, npz):
         ""])
 
 
-def files(root, npz):
+def files(root):
     """{path below root: bytes} of what the tool writes."""
-    poly, vinit = source(npz)
-    data = rows_of(poly, vinit, kept_rows((root / KEPT).read_text())).tobytes()
-    return {DATA: data, MODULE: module_text(data, Path(npz).read_bytes()).encode()}
+    if not (root / SOURCE).is_file():
+        raise Disagree("%s is not there: the README.md beside it says where it is from" % SOURCE)
+    source = (root / SOURCE).read_bytes()
+    try:
+        rows = read_table(source.decode("ascii"))
+    except UnicodeDecodeError:
+        raise Disagree("%s is not plain text" % SOURCE)
+    if len(rows) != DIMS - 1:
+        raise Disagree("%s ends at dimension %d, not %d" % (SOURCE, len(rows) + 1, DIMS))
+    data = rows_of(rows, kept_rows((root / KEPT).read_text())).tobytes()
+    return {DATA: data, MODULE: module_text(data, source).encode()}
 
 
 def stated(root):
-    """What is wrong between the committed table and the module that names it, or in the table itself, or "" (no SciPy
-    needed)."""
+    """What is wrong between the committed table and the module that names it, or in the table itself, or "" (the source is
+    not read)."""
     data, text = (root / DATA).read_bytes(), (root / MODULE).read_text()
     for name, want in (("SOBOL_FILE_BYTES", str(len(data))), ("SOBOL_FILE_DIMS", str(DIMS)),
                        ("SOBOL_FILE_ROW", str(1 + DEGREE)), ("SOBOL_FILE_NAME", '"%s"' % Path(DATA).name),
@@ -214,56 +212,13 @@ def stated(root):
     return ""
 
 
-def points(d, n, first=0, dims=None):
-    """SciPy's own points first .. first + n - 1, each cut to the 24 bits a float32 keeps, by rows."""
-    import warnings
-    from scipy.stats import qmc
-    engine = qmc.Sobol(d, scramble=False)
-    if first:
-        engine.fast_forward(first)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # (a count that is no power of 2)
-        sample = np.floor(engine.random(n) * 2.0 ** 24) / 2.0 ** 24
-    if dims is not None:
-        sample = sample[:, [j - 1 for j in dims]]
-    return [float(x) for x in sample.ravel()]
-
-
-def parser():
+def main(argv=None):
     ap = argparse.ArgumentParser(description="the Sobol' direction numbers past dimension 37")
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--points", nargs=2, type=int, metavar=("D", "N"))
-    ap.add_argument("--first", type=int, default=0)
-    ap.add_argument("--dims", type=lambda text: [int(j) for j in text.split(",")])
-    ap.add_argument("--fill", action="store_true")
-    ap.add_argument("--npz", type=Path)
     ap.add_argument("--root", type=Path, default=ROOT)
-    return ap
-
-
-def filled(text, answer=points):
-    """A test file's text with every "FILL --points .." replaced by its numbers."""
-    def numbers(found):
-        a = parser().parse_args(found.group(1).split())
-        return json.dumps(answer(a.points[0], a.points[1], a.first, a.dims))
-    return FILL_RE.sub(numbers, text)
-
-
-def main(argv=None):
-    a = parser().parse_args(argv)
-    if a.points:
-        print(json.dumps(points(a.points[0], a.points[1], a.first, a.dims)))
-        return 0
-    if a.fill:
-        for rel in FILLED:
-            text = (a.root / rel).read_text()
-            count = len(FILL_RE.findall(text))
-            if count:
-                (a.root / rel).write_text(filled(text))
-            print("gen_sobol_table: %d answers filled in %s" % (count, rel))
-        return 0
+    a = ap.parse_args(argv)
     try:
-        made = files(a.root, a.npz or npz_path())
+        made = files(a.root)
     except Disagree as e:
         print("gen_sobol_table: DISAGREE: %s" % e, file=sys.stderr)
         return 2

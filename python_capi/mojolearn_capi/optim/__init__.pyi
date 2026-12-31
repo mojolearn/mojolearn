@@ -59,6 +59,8 @@ class Adadelta(_Estimator):
         """Set the `lr` property: the learning rate the next steps use."""
     def set_t(self, value: Int) -> None:
         """Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def set_state(self, state_dict: Mapping[str, ArrayLike], which: Int = ...) -> None:
         """Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size."""
     def step_all_reduce(self, replica_grads: Sequence[Sequence[ArrayLike]], max_norm: None = ..., world_size: Int | None = ...) -> Self:
@@ -115,6 +117,8 @@ class Adafactor(_Estimator):
         """Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order)."""
     def set_group_option(self, group: Int, name: str, value: Float | bool | tuple[Any, ...]) -> None:
         """Set one option of a parameter group, as PyTorch's `optimizer.param_groups[group][name] = value`: the next steps use it."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def step_all_reduce(self, replica_grads: Sequence[Sequence[ArrayLike]], max_norm: None = ..., world_size: Int | None = ...) -> Self:
         """Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average."""
     def join(self, address: str, ranks: Sequence[Any] | Int, world_size: Int, name: str | None = ..., connect_timeout: Float = ..., timeout: Float = ...) -> Self:
@@ -169,6 +173,8 @@ class Adagrad(_Estimator):
         """Set the `lr` property: the learning rate the next steps use."""
     def set_t(self, value: Int) -> None:
         """Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def set_state(self, state_dict: Mapping[str, ArrayLike], which: Int = ...) -> None:
         """Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size."""
     def step_all_reduce(self, replica_grads: Sequence[Sequence[ArrayLike]], max_norm: None = ..., world_size: Int | None = ...) -> Self:
@@ -215,6 +221,8 @@ class Adam(_Estimator):
     def __init__(self, params: ArrayLike | Iterable[Any] | None = ..., lr: Float = ..., betas: tuple[Any, ...] = ..., eps: Float = ..., weight_decay: Float = ..., amsgrad: bool = ..., *, foreach: bool | None = ..., maximize: bool = ..., capturable: bool = ..., differentiable: bool = ..., fused: bool | None = ..., decoupled_weight_decay: bool = ..., accumulation_steps: Int = ..., resident: bool | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., module: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None] | None = ..., groups: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None] | None = ...) -> None: ...
     def step(self, grads: Sequence[ArrayLike], max_norm: Float | None = ..., *, closure: None = ...) -> float | Varies:
         """Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def step_accumulated(self, microbatch_grads: Sequence[Sequence[ArrayLike]], tokens: Int | None, max_norm: Float | None = ...) -> float | Varies:
         """One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter."""
     def zero_grad(self, grads: Sequence[ArrayLike], *, set_to_none: bool = ...) -> None:
@@ -306,6 +314,8 @@ class AdamW(_Estimator):
     def __init__(self, params: ArrayLike | Iterable[Any] | None = ..., lr: Float = ..., betas: tuple[Any, ...] = ..., eps: Float = ..., weight_decay: Float = ..., amsgrad: bool = ..., *, maximize: bool = ..., foreach: bool | None = ..., capturable: bool = ..., differentiable: bool = ..., fused: bool | None = ..., accumulation_steps: Int = ..., resident: bool | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., module: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None] | None = ..., groups: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None] | None = ...) -> None: ...
     def step(self, grads: Sequence[ArrayLike], max_norm: Float | None = ..., *, closure: None = ...) -> float | Varies:
         """Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def step_accumulated(self, microbatch_grads: Sequence[Sequence[ArrayLike]], tokens: Int | None, max_norm: Float | None = ...) -> float | Varies:
         """One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter."""
     def zero_grad(self, grads: Sequence[ArrayLike], *, set_to_none: bool = ...) -> None:
@@ -409,6 +419,8 @@ class Adamax(_Estimator):
         """Set the `lr` property: the learning rate the next steps use."""
     def set_t(self, value: Int) -> None:
         """Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def set_state(self, state_dict: Mapping[str, ArrayLike], which: Int = ...) -> None:
         """Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size."""
     def step_all_reduce(self, replica_grads: Sequence[Sequence[ArrayLike]], max_norm: None = ..., world_size: Int | None = ...) -> Self:
@@ -469,6 +481,8 @@ class LAMB(_Estimator):
         """Set the `lr` property: the learning rate the next steps use."""
     def set_t(self, value: Int) -> None:
         """Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def set_flags(self, value: Int) -> None:
         """Set the `flags` property: the optimizer's state flags word, as the `flags` attribute reads it."""
     def set_state(self, state_dict: Mapping[str, ArrayLike], which: Int = ...) -> None:
@@ -523,6 +537,8 @@ class Lion(_Estimator):
         """Set the `lr` property: the learning rate the next steps use."""
     def set_t(self, value: Int) -> None:
         """Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def set_state(self, state_dict: Mapping[str, ArrayLike], which: Int = ...) -> None:
         """Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size."""
     def step_all_reduce(self, replica_grads: Sequence[Sequence[ArrayLike]], max_norm: None = ..., world_size: Int | None = ...) -> Self:
@@ -582,6 +598,8 @@ class NAdam(_Estimator):
         """Set the `lr` property: the learning rate the next steps use."""
     def set_t(self, value: Int) -> None:
         """Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def set_state(self, state_dict: Mapping[str, ArrayLike], which: Int = ...) -> None:
         """Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size."""
     def step_all_reduce(self, replica_grads: Sequence[Sequence[ArrayLike]], max_norm: None = ..., world_size: Int | None = ...) -> Self:
@@ -638,6 +656,8 @@ class RAdam(_Estimator):
         """Set the `lr` property: the learning rate the next steps use."""
     def set_t(self, value: Int) -> None:
         """Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def set_state(self, state_dict: Mapping[str, ArrayLike], which: Int = ...) -> None:
         """Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size."""
     def step_all_reduce(self, replica_grads: Sequence[Sequence[ArrayLike]], max_norm: None = ..., world_size: Int | None = ...) -> Self:
@@ -695,6 +715,8 @@ class RMSprop(_Estimator):
         """Set the `lr` property: the learning rate the next steps use."""
     def set_t(self, value: Int) -> None:
         """Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def set_state(self, state_dict: Mapping[str, ArrayLike], which: Int = ...) -> None:
         """Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size."""
     def step_all_reduce(self, replica_grads: Sequence[Sequence[ArrayLike]], max_norm: None = ..., world_size: Int | None = ...) -> Self:
@@ -741,6 +763,8 @@ class SGD(_Estimator):
     def __init__(self, params: ArrayLike | Iterable[Any] | None = ..., lr: Float = ..., momentum: Float = ..., dampening: Float = ..., weight_decay: Float = ..., nesterov: bool = ..., *, maximize: bool = ..., foreach: bool | None = ..., differentiable: bool = ..., fused: bool | None = ..., accumulation_steps: Int = ..., resident: bool | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., module: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None] | None = ..., groups: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None] | None = ...) -> None: ...
     def step(self, grads: Sequence[ArrayLike], max_norm: Float | None = ..., *, closure: None = ...) -> float | Varies:
         """Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances."""
+    def step_functional(self, params_and_grads: Sequence[ArrayLike]) -> tuple[dict[str, NDArray], NDArray]:
+        """Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were."""
     def step_accumulated(self, microbatch_grads: Sequence[Sequence[ArrayLike]], tokens: Int | None, max_norm: Float | None = ...) -> float | Varies:
         """One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter."""
     def zero_grad(self, grads: Sequence[ArrayLike], *, set_to_none: bool = ...) -> None:

@@ -10132,6 +10132,7 @@ _DOC_LINES = (
     'euilqa7f    state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps',
     'eujgxlrp    filled : bool, default=False',
     'euk6zgty    nnz : entry',
+    'eul3aenw    coefficients 12, 0, -2.',
     'eul4uqe4        from it.',
     'eulw3uu5    correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and',
     'euo3ihmu        the other answers, factors, scales), is not here.',
@@ -14033,6 +14034,7 @@ _DOC_LINES = (
     'j24gbbq4        The data, (len(u), len(v)).',
     'j27x6hcv    beside it. An index whose jackknife does not vary has the interval NaN and gives a DegenerateDataWarning. A',
     'j2a6sp2s    mask : array (F32), optional',
+    'j2akpzxd    session coef has a gradient in the parameter alpha of the weight. Example: gegenbauer(2, 2.0) has the',
     'j2c2ku3m    minus the sum of logpdf(x, c, d, loc, scale), float64, summed in one fixed order; inf where a value is outside',
     "j2e4antp    p = w diag(s) w^T for side='left' (a = p u). a is (M, N), or a stack (..., M, N) decomposed matrix by matrix; u",
     'j2gmh3qk        The JSON text of the answer (a JSON string).',
@@ -21662,6 +21664,7 @@ _DOC_LINES = (
     'qyqatds5        The Monte Carlo p-value.',
     'qys7r63y    table : array (F64)',
     'qyt3auph    algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1',
+    'qytw5ahu    coefficients -1, 2.',
     'qyu57mdd        fp / test beats.',
     'qywdtgb6        The ratio between two points, one number; None is exp(-2j pi / m).',
     "qyy5h2ey        SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of",
@@ -22024,7 +22027,6 @@ _DOC_LINES = (
     'rg2cg5k7    scale=1).',
     'rg2djd7q    discard_C : bool, default=False',
     'rg2juqh2    scipy.stats.exponnorm.rvs(K, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th',
-    'rg33f25s    In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.',
     'rg3pkp65    one pair at a time in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from',
     'rg5spnki        The number of taps.',
     'rgah4436    args : array (F32), optional',
@@ -24987,6 +24989,7 @@ _DOC_LINES = (
     "ujsnqc4t    MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' +",
     'ujtecforSurvival function (1 - cdf) of the logistic distribution, as scipy.stats.logistic.sf(x, loc=0, scale=1),',
     "ujtms5y7A state-space system less a gain, SciPy's sys - K: D - K.",
+    'ujupuuwe    In a session coef has a gradient in the parameter alpha of the weight. Example: genlaguerre(1, 1.0) has the',
     'ujy7b4pg        The probabilities of the quantiles, each in [0, 1]; one number is a sequence of one.',
     'ujy7svgt    (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id',
     'uk3h44qd        One boolean a split of user_splits (a group of categories: the split after it): True keeps the split in the',
@@ -29053,7 +29056,6 @@ _DOC_LINES = (
     'yvml2ms2    float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64',
     'yvmmpqqr    s_pos : F32',
     'yvmt4zzz    min_batch_size : int, default=0',
-    'yvpn746s    session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.',
     'yvps43sm    - 1 degrees of freedom (Thomson and Chave). Needs at least two tapers. Returns psd, the variance, the lower and',
     'yvq46h4o        Shape parameter h, any finite number (array_like).',
     "yvqz5eb5        before that event. With method 'RK45' and with the linear models' exponential the values are the exact",
@@ -45176,7 +45178,7 @@ _F_special_genlaguerre = _Function('special.genlaguerre', {})
 _FD_F_special_genlaguerre = (False, None)
 
 
-@_documented('zezybjwe dbt2ddgo rg33f25s 4oymiquy 7xsph6zn 6r2dzv7n d426hsjl z6cqwbkc upgelwms arygrty5 l7fueq3d d4upwlcf lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mthw3bn2 w5pvknbf cpyx352n d2reyief y337wacv ownqcmcc go5nfbju aovdf3le mspcrmig ningqrkw yea45bq2 fl7popsh ukjz6bke jvodrykk jojdxiid vgp7x4kv 24tuu6cu kmche7cw bdswijtj')
+@_documented('zezybjwe dbt2ddgo ujupuuwe qytw5ahu 4oymiquy 7xsph6zn 6r2dzv7n d426hsjl z6cqwbkc upgelwms arygrty5 l7fueq3d d4upwlcf lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mthw3bn2 w5pvknbf cpyx352n d2reyief y337wacv ownqcmcc go5nfbju aovdf3le mspcrmig ningqrkw yea45bq2 fl7popsh ukjz6bke jvodrykk jojdxiid vgp7x4kv 24tuu6cu kmche7cw bdswijtj')
 def genlaguerre(n, alpha, monic=_FD_F_special_genlaguerre[0], *, device=_FD_F_special_genlaguerre[1]):
     return _function_call(_F_special_genlaguerre, (), (('n', n, _REQUIRED), ('alpha', alpha, _REQUIRED), ('monic', monic, _FD_F_special_genlaguerre[0]), ('device', device, _FD_F_special_genlaguerre[1])))
 
@@ -45200,7 +45202,7 @@ _F_special_gegenbauer = _Function('special.gegenbauer', {})
 _FD_F_special_gegenbauer = (False, None)
 
 
-@_documented('kbxe24w2 u7suqkwu r6jbpc6v yvpn746s 4oymiquy 7xsph6zn 6r2dzv7n d426hsjl z6cqwbkc upgelwms itg26oi5 l7fueq3d d4upwlcf lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mthw3bn2 w5pvknbf cpyx352n d2reyief y337wacv ownqcmcc go5nfbju aovdf3le mspcrmig ningqrkw yea45bq2 fl7popsh ukjz6bke jvodrykk jojdxiid vgp7x4kv 24tuu6cu kmche7cw bdswijtj')
+@_documented('kbxe24w2 u7suqkwu r6jbpc6v j2akpzxd eul3aenw 4oymiquy 7xsph6zn 6r2dzv7n d426hsjl z6cqwbkc upgelwms itg26oi5 l7fueq3d d4upwlcf lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mthw3bn2 w5pvknbf cpyx352n d2reyief y337wacv ownqcmcc go5nfbju aovdf3le mspcrmig ningqrkw yea45bq2 fl7popsh ukjz6bke jvodrykk jojdxiid vgp7x4kv 24tuu6cu kmche7cw bdswijtj')
 def gegenbauer(n, alpha, monic=_FD_F_special_gegenbauer[0], *, device=_FD_F_special_gegenbauer[1]):
     return _function_call(_F_special_gegenbauer, (), (('n', n, _REQUIRED), ('alpha', alpha, _REQUIRED), ('monic', monic, _FD_F_special_gegenbauer[0]), ('device', device, _FD_F_special_gegenbauer[1])))
 

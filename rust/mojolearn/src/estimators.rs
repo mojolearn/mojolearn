@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 532808771388236960;
+pub const SCHEMA_HASH: i64 = 1015109767321762753;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -265,6 +265,7 @@ impl IVFRaBitQIndex {
         #[doc = " Start of each list in `list_indices_` and `codes_` (n_lists + 1 values) (`[l]`, I32)."] ro list_offsets_() -> Matrix<i32> = attribute_matrix(c"list_offsets_");
         #[doc = " Original row ids, grouped by list (`[n]`, I32)."] ro list_indices_() -> Matrix<i32> = attribute_matrix(c"list_indices_");
         #[doc = " Each row's one-bit codes, packed 32 to a word (`[n,w]`, I32)."] ro codes_() -> Matrix<i32> = attribute_matrix(c"codes_");
+        #[doc = " `codes_` as bytes, eight codes to a byte, the first in the lowest bit (`[n,b]`, U8)."] ro _code_bytes() -> Vec<u8> = attribute_bytes(c"_code_bytes");
         #[doc = " Each row's residual norm (`[n]`, F32)."] ro norms_() -> Matrix<f32> = attribute_matrix(c"norms_");
         #[doc = " Each row's inner-product correction factor (`[n]`, F32)."] ro ip_factors_() -> Matrix<f32> = attribute_matrix(c"ip_factors_");
         #[doc = " Set by `search`: how many indexed rows each query scanned (`[n]`, I32)."] ro n_candidates_() -> Matrix<i32> = attribute_matrix(c"n_candidates_");
@@ -3505,7 +3506,7 @@ impl AdaBoostClassifier {
 crate::runtime::estimator_type! {
     /// An AdaBoost regressor (AdaBoost.R2).
     ///
-    /// The X of `fit`, `predict`, `staged_predict`, `staged_score`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `staged_predict`, `apply`, `drawn_rows`, `staged_score`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     AdaBoostRegressor,
     /// The builder of [`AdaBoostRegressor`]: one setter per parameter of the Python class `AdaBoostRegressor`.
     AdaBoostRegressorBuilder, c"AdaBoostRegressor", plain
@@ -3527,6 +3528,8 @@ impl AdaBoostRegressorBuilder {
 static M_ADABOOSTREGRESSOR__FIT: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"fit");
 static M_ADABOOSTREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"predict");
 static M_ADABOOSTREGRESSOR__STAGED_PREDICT: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"staged_predict");
+static M_ADABOOSTREGRESSOR__APPLY: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"apply");
+static M_ADABOOSTREGRESSOR__DRAWN_ROWS: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"drawn_rows");
 static M_ADABOOSTREGRESSOR__STAGED_SCORE: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"staged_score");
 static M_ADABOOSTREGRESSOR__SCORE: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"score");
 
@@ -3538,6 +3541,10 @@ impl AdaBoostRegressor {
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ADABOOSTREGRESSOR__PREDICT.get()?, x.into(), dst, None);
         #[doc = " The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises NotFittedError before fit.\n `staged_predict` of the Python class: `X` -> `F32[n,t]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ADABOOSTREGRESSOR__STAGED_PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ADABOOSTREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The leaf each row of X reaches in the tree of each kept boosting round: int64 of shape (n_samples, rounds kept), each value the leaf's node index within its tree, as a forest's apply (a position: counted from 1 where positions count from 1); -1 everywhere when the members are not single trees. Raises NotFittedError before fit.\n `apply` of the Python class: `X` -> `I64[n,t]`."] ro apply['a](x: impl Into<View<'a>>) -> Matrix<i64> = call_rows(M_ADABOOSTREGRESSOR__APPLY.get()?, x.into(), None);
+        #[doc = " [`Self::apply`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro apply_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ADABOOSTREGRESSOR__APPLY.get()?, x.into(), dst, None);
+        #[doc = " The rows each kept boosting round drew, given the X, y and sample_weight the ensemble was fitted on: int64 of shape (n_samples, rounds kept), column t the rows round t was fitted on in the order they were drawn, repeats included (positions: counted from 1 where positions count from 1). Nothing is kept by fit: the draws are made again from random_state, the weights and the members' predictions. Raises NotFittedError before fit.\n `drawn_rows` of the Python class: `X`, `y`, `sample_weight` (optional) -> `I64[n,t]`."] ro drawn_rows['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = call_result(M_ADABOOSTREGRESSOR__DRAWN_ROWS.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::drawn_rows`] with [`Options`]: the sample weights."] ro drawn_rows_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = call_result(M_ADABOOSTREGRESSOR__DRAWN_ROWS.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit.\n `staged_score` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F64[t]`."] ro staged_score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = call_result(M_ADABOOSTREGRESSOR__STAGED_SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::staged_score`] with [`Options`]: the sample weights."] ro staged_score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = call_result(M_ADABOOSTREGRESSOR__STAGED_SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_ADABOOSTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
@@ -6889,7 +6896,7 @@ impl GradientBoostingRegressor {
 crate::runtime::estimator_type! {
     /// Histogram gradient-boosted tree classifier with scikit-learn's parameters: best-first trees on binned features.
     ///
-    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `staged_predict`, `staged_predict_proba`, `staged_decision_function`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `predict_proba`, `decision_function`, `leaf_nodes`, `staged_predict`, `staged_predict_proba`, `staged_decision_function`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     HistGradientBoostingClassifier,
     /// The builder of [`HistGradientBoostingClassifier`]: one setter per parameter of the Python class `HistGradientBoostingClassifier`.
     HistGradientBoostingClassifierBuilder, c"HistGradientBoostingClassifier", plain
@@ -6928,6 +6935,7 @@ static M_HISTGRADIENTBOOSTINGCLASSIFIER__FIT: MethodCell = MethodCell::new(c"His
 static M_HISTGRADIENTBOOSTINGCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"HistGradientBoostingClassifier", c"predict");
 static M_HISTGRADIENTBOOSTINGCLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"HistGradientBoostingClassifier", c"predict_proba");
 static M_HISTGRADIENTBOOSTINGCLASSIFIER__DECISION_FUNCTION: MethodCell = MethodCell::new(c"HistGradientBoostingClassifier", c"decision_function");
+static M_HISTGRADIENTBOOSTINGCLASSIFIER__LEAF_NODES: MethodCell = MethodCell::new(c"HistGradientBoostingClassifier", c"leaf_nodes");
 static M_HISTGRADIENTBOOSTINGCLASSIFIER__STAGED_PREDICT: MethodCell = MethodCell::new(c"HistGradientBoostingClassifier", c"staged_predict");
 static M_HISTGRADIENTBOOSTINGCLASSIFIER__STAGED_PREDICT_PROBA: MethodCell = MethodCell::new(c"HistGradientBoostingClassifier", c"staged_predict_proba");
 static M_HISTGRADIENTBOOSTINGCLASSIFIER__STAGED_DECISION_FUNCTION: MethodCell = MethodCell::new(c"HistGradientBoostingClassifier", c"staged_decision_function");
@@ -6942,6 +6950,8 @@ impl HistGradientBoostingClassifier {
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HISTGRADIENTBOOSTINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
         #[doc = " The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_\\[1\\]; with more classes one column per class in the order of classes_, scikit-learn's raw scores: each class starts at the log of its frequency less the mean of those logs and takes the trees fitted for it. Raises NotFittedError before fit.\n `decision_function` of the Python class: `X` -> `F32[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HISTGRADIENTBOOSTINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HISTGRADIENTBOOSTINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None);
+        #[doc = " The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level.\n `leaf_nodes` of the Python class: `X` -> `F64[n,k]`."] ro leaf_nodes['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HISTGRADIENTBOOSTINGCLASSIFIER__LEAF_NODES.get()?, x.into(), None);
+        #[doc = " [`Self::leaf_nodes`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro leaf_nodes_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HISTGRADIENTBOOSTINGCLASSIFIER__LEAF_NODES.get()?, x.into(), dst, None);
         #[doc = " The predicted class of each row of X after each iteration, of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit.\n\n Its outputs:\n - `staged`: The predicted class after each iteration, rows x iterations.\n\n `staged_predict` of the Python class: `X` -> `I32[n,t*o]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_HISTGRADIENTBOOSTINGCLASSIFIER__STAGED_PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HISTGRADIENTBOOSTINGCLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None);
         #[doc = " The class probabilities of each row of X after each iteration, float32 of shape (n_samples, max_iter, n_classes). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit.\n\n Its outputs:\n - `staged`: The probabilities after each iteration.\n\n `staged_predict_proba` of the Python class: `X` -> `F32[n,t*o]`."] ro staged_predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HISTGRADIENTBOOSTINGCLASSIFIER__STAGED_PREDICT_PROBA.get()?, x.into(), None);
@@ -6972,7 +6982,7 @@ impl HistGradientBoostingClassifier {
 crate::runtime::estimator_type! {
     /// Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features.
     ///
-    /// The X of `fit`, `predict`, `staged_predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `leaf_nodes`, `staged_predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     HistGradientBoostingRegressor,
     /// The builder of [`HistGradientBoostingRegressor`]: one setter per parameter of the Python class `HistGradientBoostingRegressor`.
     HistGradientBoostingRegressorBuilder, c"HistGradientBoostingRegressor", plain
@@ -7009,6 +7019,7 @@ impl HistGradientBoostingRegressorBuilder {
 
 static M_HISTGRADIENTBOOSTINGREGRESSOR__FIT: MethodCell = MethodCell::new(c"HistGradientBoostingRegressor", c"fit");
 static M_HISTGRADIENTBOOSTINGREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"HistGradientBoostingRegressor", c"predict");
+static M_HISTGRADIENTBOOSTINGREGRESSOR__LEAF_NODES: MethodCell = MethodCell::new(c"HistGradientBoostingRegressor", c"leaf_nodes");
 static M_HISTGRADIENTBOOSTINGREGRESSOR__STAGED_PREDICT: MethodCell = MethodCell::new(c"HistGradientBoostingRegressor", c"staged_predict");
 static M_HISTGRADIENTBOOSTINGREGRESSOR__SCORE: MethodCell = MethodCell::new(c"HistGradientBoostingRegressor", c"score");
 
@@ -7018,6 +7029,8 @@ impl HistGradientBoostingRegressor {
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `X_val` (array|None, default `None`): Held-out rows for early stopping, in place of the validation_fraction split; validation_score_ holds their scores. Given with y_val; early_stopping=False with them raises ValueError.\n - `y_val` (array|None, default `None`): The targets of X_val.\n - `sample_weight_val` (array|None, default `None`): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_HISTGRADIENTBOOSTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HISTGRADIENTBOOSTINGREGRESSOR__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HISTGRADIENTBOOSTINGREGRESSOR__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level.\n `leaf_nodes` of the Python class: `X` -> `F64[n,k]`."] ro leaf_nodes['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_HISTGRADIENTBOOSTINGREGRESSOR__LEAF_NODES.get()?, x.into(), None);
+        #[doc = " [`Self::leaf_nodes`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro leaf_nodes_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HISTGRADIENTBOOSTINGREGRESSOR__LEAF_NODES.get()?, x.into(), dst, None);
         #[doc = " The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit.\n\n Its outputs:\n - `staged`: The prediction after each iteration, rows x iterations.\n\n `staged_predict` of the Python class: `X` -> `F32[n,t*o]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HISTGRADIENTBOOSTINGREGRESSOR__STAGED_PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HISTGRADIENTBOOSTINGREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_HISTGRADIENTBOOSTINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
@@ -16901,6 +16914,7 @@ impl SGDBuilder {
 
 static M_SGD__BIND_PARAMS: MethodCell = MethodCell::new(c"SGD", c"bind_params");
 static M_SGD__STEP: MethodCell = MethodCell::new(c"SGD", c"step");
+static M_SGD__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"SGD", c"step_functional");
 static M_SGD__STEP_ACCUMULATED: MethodCell = MethodCell::new(c"SGD", c"step_accumulated");
 static M_SGD__ZERO_GRAD: MethodCell = MethodCell::new(c"SGD", c"zero_grad");
 static M_SGD__STATE_DICT: MethodCell = MethodCell::new(c"SGD", c"state_dict");
@@ -16965,6 +16979,24 @@ impl<'p> SGD<'p> {
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_SGD__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_SGD__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
     }
 
     /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
@@ -17424,6 +17456,7 @@ impl AdamBuilder {
 
 static M_ADAM__BIND_PARAMS: MethodCell = MethodCell::new(c"Adam", c"bind_params");
 static M_ADAM__STEP: MethodCell = MethodCell::new(c"Adam", c"step");
+static M_ADAM__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"Adam", c"step_functional");
 static M_ADAM__STEP_ACCUMULATED: MethodCell = MethodCell::new(c"Adam", c"step_accumulated");
 static M_ADAM__ZERO_GRAD: MethodCell = MethodCell::new(c"Adam", c"zero_grad");
 static M_ADAM__STATE_DICT: MethodCell = MethodCell::new(c"Adam", c"state_dict");
@@ -17488,6 +17521,24 @@ impl<'p> Adam<'p> {
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_ADAM__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_ADAM__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
     }
 
     /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
@@ -17945,6 +17996,7 @@ impl AdamWBuilder {
 
 static M_ADAMW__BIND_PARAMS: MethodCell = MethodCell::new(c"AdamW", c"bind_params");
 static M_ADAMW__STEP: MethodCell = MethodCell::new(c"AdamW", c"step");
+static M_ADAMW__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"AdamW", c"step_functional");
 static M_ADAMW__STEP_ACCUMULATED: MethodCell = MethodCell::new(c"AdamW", c"step_accumulated");
 static M_ADAMW__ZERO_GRAD: MethodCell = MethodCell::new(c"AdamW", c"zero_grad");
 static M_ADAMW__STATE_DICT: MethodCell = MethodCell::new(c"AdamW", c"state_dict");
@@ -18009,6 +18061,24 @@ impl<'p> AdamW<'p> {
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_ADAMW__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_ADAMW__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
     }
 
     /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
@@ -18472,6 +18542,7 @@ static M_RMSPROP__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"RMSprop", c"ad
 static M_RMSPROP__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"RMSprop", c"set_group_option");
 static M_RMSPROP__SET_LR: MethodCell = MethodCell::new(c"RMSprop", c"set_lr");
 static M_RMSPROP__SET_T: MethodCell = MethodCell::new(c"RMSprop", c"set_t");
+static M_RMSPROP__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"RMSprop", c"step_functional");
 static M_RMSPROP__SET_STATE: MethodCell = MethodCell::new(c"RMSprop", c"set_state");
 static M_RMSPROP__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"RMSprop", c"step_all_reduce");
 static M_RMSPROP__JOIN: MethodCell = MethodCell::new(c"RMSprop", c"join");
@@ -18641,6 +18712,24 @@ impl<'p> RMSprop<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_RMSPROP__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_RMSPROP__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
     }
 
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
@@ -18815,6 +18904,7 @@ static M_ADAGRAD__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Adagrad", c"ad
 static M_ADAGRAD__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Adagrad", c"set_group_option");
 static M_ADAGRAD__SET_LR: MethodCell = MethodCell::new(c"Adagrad", c"set_lr");
 static M_ADAGRAD__SET_T: MethodCell = MethodCell::new(c"Adagrad", c"set_t");
+static M_ADAGRAD__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"Adagrad", c"step_functional");
 static M_ADAGRAD__SET_STATE: MethodCell = MethodCell::new(c"Adagrad", c"set_state");
 static M_ADAGRAD__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adagrad", c"step_all_reduce");
 static M_ADAGRAD__JOIN: MethodCell = MethodCell::new(c"Adagrad", c"join");
@@ -18986,6 +19076,24 @@ impl<'p> Adagrad<'p> {
         Ok(())
     }
 
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_ADAGRAD__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
+    }
+
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
     ///
     /// Its outputs:
@@ -19151,6 +19259,7 @@ static M_LION__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Lion", c"add_para
 static M_LION__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Lion", c"set_group_option");
 static M_LION__SET_LR: MethodCell = MethodCell::new(c"Lion", c"set_lr");
 static M_LION__SET_T: MethodCell = MethodCell::new(c"Lion", c"set_t");
+static M_LION__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"Lion", c"step_functional");
 static M_LION__SET_STATE: MethodCell = MethodCell::new(c"Lion", c"set_state");
 static M_LION__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Lion", c"step_all_reduce");
 static M_LION__JOIN: MethodCell = MethodCell::new(c"Lion", c"join");
@@ -19320,6 +19429,24 @@ impl<'p> Lion<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_LION__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_LION__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
     }
 
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
@@ -19492,6 +19619,7 @@ static M_ADAFACTOR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Adafactor", 
 static M_ADAFACTOR__PARAM_GROUPS: MethodCell = MethodCell::new(c"Adafactor", c"param_groups");
 static M_ADAFACTOR__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Adafactor", c"add_param_group");
 static M_ADAFACTOR__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Adafactor", c"set_group_option");
+static M_ADAFACTOR__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"Adafactor", c"step_functional");
 static M_ADAFACTOR__STATE_ITEMS: MethodCell = MethodCell::new(c"Adafactor", c"state_items");
 static M_ADAFACTOR__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adafactor", c"step_all_reduce");
 static M_ADAFACTOR__JOIN: MethodCell = MethodCell::new(c"Adafactor", c"join");
@@ -19677,6 +19805,24 @@ impl<'p> Adafactor<'p> {
         Ok(())
     }
 
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, weight_decay, ...). Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, a 1, then the factors of the parameters' second moments.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_ADAFACTOR__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
+    }
+
     /// The factored second-moment state per parameter, as the `state` attribute reads it: `\<i>.row_var` and `\<i>.col_var` for a matrix parameter, `\<i>.variance` for any other.
     ///
     /// Its outputs:
@@ -19851,6 +19997,7 @@ static M_LAMB__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"LAMB", c"add_para
 static M_LAMB__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"LAMB", c"set_group_option");
 static M_LAMB__SET_LR: MethodCell = MethodCell::new(c"LAMB", c"set_lr");
 static M_LAMB__SET_T: MethodCell = MethodCell::new(c"LAMB", c"set_t");
+static M_LAMB__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"LAMB", c"step_functional");
 static M_LAMB__SET_FLAGS: MethodCell = MethodCell::new(c"LAMB", c"set_flags");
 static M_LAMB__SET_STATE: MethodCell = MethodCell::new(c"LAMB", c"set_state");
 static M_LAMB__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"LAMB", c"step_all_reduce");
@@ -20021,6 +20168,24 @@ impl<'p> LAMB<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_LAMB__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...). Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_LAMB__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
     }
 
     /// Set the `flags` property: the optimizer's state flags word, as the `flags` attribute reads it.
@@ -20207,6 +20372,7 @@ static M_ADAMAX__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Adamax", c"add_
 static M_ADAMAX__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Adamax", c"set_group_option");
 static M_ADAMAX__SET_LR: MethodCell = MethodCell::new(c"Adamax", c"set_lr");
 static M_ADAMAX__SET_T: MethodCell = MethodCell::new(c"Adamax", c"set_t");
+static M_ADAMAX__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"Adamax", c"step_functional");
 static M_ADAMAX__SET_STATE: MethodCell = MethodCell::new(c"Adamax", c"set_state");
 static M_ADAMAX__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adamax", c"step_all_reduce");
 static M_ADAMAX__JOIN: MethodCell = MethodCell::new(c"Adamax", c"join");
@@ -20376,6 +20542,24 @@ impl<'p> Adamax<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADAMAX__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_ADAMAX__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
     }
 
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
@@ -20549,6 +20733,7 @@ static M_NADAM__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"NAdam", c"add_pa
 static M_NADAM__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"NAdam", c"set_group_option");
 static M_NADAM__SET_LR: MethodCell = MethodCell::new(c"NAdam", c"set_lr");
 static M_NADAM__SET_T: MethodCell = MethodCell::new(c"NAdam", c"set_t");
+static M_NADAM__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"NAdam", c"step_functional");
 static M_NADAM__SET_STATE: MethodCell = MethodCell::new(c"NAdam", c"set_state");
 static M_NADAM__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"NAdam", c"step_all_reduce");
 static M_NADAM__JOIN: MethodCell = MethodCell::new(c"NAdam", c"join");
@@ -20718,6 +20903,24 @@ impl<'p> NAdam<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_NADAM__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_NADAM__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
     }
 
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
@@ -36961,6 +37164,7 @@ static M_RADAM__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"RAdam", c"add_pa
 static M_RADAM__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"RAdam", c"set_group_option");
 static M_RADAM__SET_LR: MethodCell = MethodCell::new(c"RAdam", c"set_lr");
 static M_RADAM__SET_T: MethodCell = MethodCell::new(c"RAdam", c"set_t");
+static M_RADAM__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"RAdam", c"step_functional");
 static M_RADAM__SET_STATE: MethodCell = MethodCell::new(c"RAdam", c"set_state");
 static M_RADAM__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"RAdam", c"step_all_reduce");
 static M_RADAM__JOIN: MethodCell = MethodCell::new(c"RAdam", c"join");
@@ -37132,6 +37336,24 @@ impl<'p> RAdam<'p> {
         Ok(())
     }
 
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_RADAM__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
+    }
+
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
     ///
     /// Its outputs:
@@ -37301,6 +37523,7 @@ static M_ADADELTA__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Adadelta", c"
 static M_ADADELTA__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Adadelta", c"set_group_option");
 static M_ADADELTA__SET_LR: MethodCell = MethodCell::new(c"Adadelta", c"set_lr");
 static M_ADADELTA__SET_T: MethodCell = MethodCell::new(c"Adadelta", c"set_t");
+static M_ADADELTA__STEP_FUNCTIONAL: MethodCell = MethodCell::new(c"Adadelta", c"step_functional");
 static M_ADADELTA__SET_STATE: MethodCell = MethodCell::new(c"Adadelta", c"set_state");
 static M_ADADELTA__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adadelta", c"step_all_reduce");
 static M_ADADELTA__JOIN: MethodCell = MethodCell::new(c"Adadelta", c"join");
@@ -37470,6 +37693,24 @@ impl<'p> Adadelta<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADADELTA__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params_and_grads`: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    ///
+    /// Its outputs:
+    /// - `updated`: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - `state_before`: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    ///
+    /// `step_functional` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_functional(&self, params_and_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params_and_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_ADADELTA__STEP_FUNCTIONAL.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
     }
 
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
@@ -42749,6 +42990,10 @@ impl crate::runtime::SessionEstimator<'_> {
     pub fn drain_events<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
         self.call("drain_events", args, &Options::new())
     }
+    /// `drawn_rows`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn drawn_rows<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("drawn_rows", args, &Options::new())
+    }
     /// `dropout`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn dropout<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
         self.call("dropout", args, &Options::new())
@@ -43220,6 +43465,10 @@ impl crate::runtime::SessionEstimator<'_> {
     /// `layers`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn layers<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
         self.call("layers", args, &Options::new())
+    }
+    /// `leaf_nodes`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn leaf_nodes<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("leaf_nodes", args, &Options::new())
     }
     /// `leaky_relu`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn leaky_relu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
@@ -44028,6 +44277,10 @@ impl crate::runtime::SessionEstimator<'_> {
     /// `step_device`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn step_device<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
         self.call("step_device", args, &Options::new())
+    }
+    /// `step_functional`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn step_functional<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("step_functional", args, &Options::new())
     }
     /// `stream`, its arguments by position; [`Self::call`] takes keywords too.
     pub fn stream<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {

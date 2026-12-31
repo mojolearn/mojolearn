@@ -42,6 +42,7 @@ hist_gradient_boosting_regressor(loss = "squared_error", ..., quantile = NULL,
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Arguments: \code{X_val}: Held-out rows for early stopping, in place of the validation_fraction split; validation_score_ holds their scores. Given with y_val; early_stopping=False with them raises ValueError (default NULL). \code{y_val}: The targets of X_val (default NULL). \code{sample_weight_val}: The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError (default NULL).}
+\item{\code{leaf_nodes()}}{The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level.}
 \item{\code{staged_predict()}}{The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Returns: \code{staged}: The prediction after each iteration, rows x iterations.}
 }
 }
