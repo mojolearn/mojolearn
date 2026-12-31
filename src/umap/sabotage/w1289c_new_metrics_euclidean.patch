@@ -1,0 +1,7 @@
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -644,3 +644,3 @@
+     var cfg = UmapConfigWords(umap_neighbors_kept(_exact(slot, 0), n), Int(w[2]), _exact(slot, 1), w[4], w[5], w[6],
+-        w[7], _exact(slot, 2), w[9], w[10], Int(w[11]), Int(w[12]), w[13], w[14], w[15])
++        w[7], _exact(slot, 2), w[9], w[10], Int(w[11]), -1 if w[12] == 8.0 or w[12] > 9.0 else Int(w[12]), w[13], w[14], w[15])  # SABOTAGE w1289c-umap-new-metrics-euclidean
+     if w[MF_OUTPUT_METRIC_WORD] != 0.0:

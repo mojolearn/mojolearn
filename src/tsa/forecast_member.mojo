@@ -158,7 +158,7 @@ from arima.tsa_arima_run import _penalties
 from arima.tsa_arima_resident_run import arima_resident_words
 from arima.impl.css_body import ARIMA_FIT_STARTS, ARIMA_METHOD_MLE
 from core.arima_trend_word import (
-    ARIMA_ASKS_VARIANCE, arima_keeps_differences, arima_trend_check, arima_trend_count, arima_trend_intercept,
+    ARIMA_ASKS_VARIANCE, ARIMA_WORD_END, arima_keeps_differences, arima_trend_check, arima_trend_count, arima_trend_intercept,
 )
 from tsa.exog_rows import forecast_exog_rows
 from tsa.forecast_admit import forecast_admit_series
@@ -1236,7 +1236,7 @@ def _new(call: _CallP) raises:
             raise Error("mojolearn: the numbers of ARIMA's order and seasonal_order are non-negative")
     var words = List[Float64](length=_WORDS, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=_WORDS)
-    if not (words[8] >= 0.0 and words[8] < 4294967296.0) or words[9] < 0.0 or words[10] < 0.0:
+    if not (words[8] >= 0.0 and words[8] < Float64(ARIMA_WORD_END)) or words[9] < 0.0 or words[10] < 0.0:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ARIMA member's trend, method or maxiter word is out of range")
     arima_trend_check(Int(words[8]), Int(words[2]), Int(words[5]))
     call[].state = _mint(words^)

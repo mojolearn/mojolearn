@@ -2,7 +2,7 @@
 # native-check: cpu gpu
 # fast-check: compile only: its device words must be the host column's, bit for bit
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE REDUCED OPERAND FORMATS BESIDE FP8 (lane w970, 2026-12-27): bfloat16, float16, fp4, int8 and int15 in a matrix
+"""THE REDUCED OPERAND FORMATS BESIDE FP8 (lane w970, 2026-12-27): bfloat16, float16, fp4, int8, int15 and int4 in a matrix
 product and in the multi-layer perceptron's layer products (gemm/operand_cells.mojo has each format's rule;
 sequence/operand_mlp_step.mojo THE FORMATS, THE SCALING RULE and THE CONTRACT; FP8 is
 checks/native_tests/fp8_gemm_check.mojo and fp8_mlp_check.mojo).
@@ -25,6 +25,8 @@ checks/native_tests/fp8_gemm_check.mojo and fp8_mlp_check.mojo).
                            and the family's own float32 followers
   a fit by hand            one input 1, one target, one weight and one intercept (the request of fp8_mlp_check.mojo
                            `test_fit_by_hand`): each format's own rounding of the gradient decides the weights
+  int4's step by hand      a 2-2-1 network's forward, gradients, parameters after one optimizer step and next forward, a
+                           saturated weight among them; the losses of five epochs on a separable set, each below the last
   a device is the host     on a GPU column: the products, the forward, the gradients and a short fit of every format
                            give the host executor's words
   the formats' table       core/operand_formats.mojo's rows and core/operand_kinds.mojo's, written out here by hand (lane
@@ -76,6 +78,7 @@ comptime OPERAND_FORMAT_FP4 = 4
 comptime OPERAND_FORMAT_INT8 = 5
 comptime OPERAND_FORMAT_INT15 = 6
 comptime OPERAND_FORMAT_F64 = 7
+comptime OPERAND_FORMAT_INT4 = 8
 from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, OP_SOFTMAX, dummy_ptr
 from sequence.ops_impl import mlp_fit_impl_step
 
@@ -661,6 +664,7 @@ def test_layer_contract() raises:
     _layer_contract[OPERAND_FORMAT_FP4]()
     _layer_contract[OPERAND_FORMAT_INT8]()
     _layer_contract[OPERAND_FORMAT_INT15]()
+    _layer_contract[OPERAND_FORMAT_INT4]()
 
 
 # ---- a fit by hand
@@ -702,6 +706,9 @@ def _fit_by_hand[E: Exec](mut ex: E) raises:
                  is at 1280): w = 1536, b = 1379.5
       int8 (the code round(m * 64) at the exponent 4), target 1380: 1379.25 / 16 = 86.2, code 86: w = 1376, b = 1379.5
       int15 (the code at the exponent -3), target 1380: 1379.25 * 8 = 11034, exact: w = 1379.25, b = 1379.5.
+      int4 (the code round(m * 4) at the exponent 8), target 1380: 1379.25 / 256 = 5.4, code 5: w = 1280, b = 1379.5.
+      int4, a code past the largest: target 2000: g = -1999.25, 1999.25 / 256 = 7.8, which rounds to 8 and is held to 7:
+                 w = 1792, b = 1999.5.
     Every number above is a float32 exactly."""
     var bf16 = MLPStepOperands[OPERAND_FORMAT_BF16]()
     var a = _fit_one_row(ex, bf16, Float32(1380.0), 1)
@@ -723,6 +730,15 @@ def _fit_by_hand[E: Exec](mut ex: E) raises:
     var e = _fit_one_row(ex, int15, Float32(1380.0), 1)
     require(e.params[0] == Float32(1379.25) and e.params[1] == Float32(1379.5),
             "the int15 fit ends at " + String(e.params[0]) + " and " + String(e.params[1]) + ", by hand 1379.25 and 1379.5")
+    var int4 = MLPStepOperands[OPERAND_FORMAT_INT4]()
+    var f = _fit_one_row(ex, int4, Float32(1380.0), 1)
+    require(f.params[0] == Float32(1280.0) and f.params[1] == Float32(1379.5),
+            "the int4 fit ends at " + String(f.params[0]) + " and " + String(f.params[1]) + ", by hand 1280 and 1379.5")
+    var int4_top = MLPStepOperands[OPERAND_FORMAT_INT4]()
+    var g = _fit_one_row(ex, int4_top, Float32(2000.0), 1)
+    require(g.params[0] == Float32(1792.0) and g.params[1] == Float32(1999.5),
+            "the int4 fit to 2000 ends at " + String(g.params[0]) + " and " + String(g.params[1])
+            + ", by hand 1792 and 1999.5")
 
 
 def test_fit_by_hand() raises:
@@ -731,6 +747,108 @@ def test_fit_by_hand() raises:
     comptime if not CPU_COLUMN_BUILD:
         var device = DeviceExec()
         _fit_by_hand(device)
+
+
+def _int4_step_by_hand[E: Exec](mut ex: E) raises:
+    """BY HAND, with none of the library's code: one optimizer step of a 2-2-1 network in 4-bit integers. Two inputs, two
+    relu units, one identity output; the rows x = (1, 0), (0, 1); alpha 1/2, SGD at rate 1 without momentum, one batch.
+    A tensor's exponent is e = floor(log2 of its largest magnitude) - 2, a code round(value / 2^e), ties to even, held
+    to -7 .. 7.
+      W1 = ((1.5, 0.3125), (0.6875, 1)): e = -2, the codes 6, 1 (1.25), 3 (2.75), 4. b1 = (0.25, 0.25).
+      A1 = x: e = -2, the codes 4, 0, 0, 4. A1 W1 = (24, 4; 12, 16) / 16 = (1.5, 0.25; 0.75, 1).
+      A2 = relu(A1 W1 + b1) = (1.75, 0.5; 1, 1.25): e = -2, the codes 7, 2, 4, 5.
+      W2 = (1.90625, -0.40625): e = -2: 7.625 rounds to 8 and is held to 7 (A SATURATING WEIGHT), -1.625 is -2.
+      A2 W2 = (49 - 4; 28 - 10) / 16 = (2.8125; 1.125), and with b2 = 0.1875 the predictions are 3 and 1.3125.
+      The targets 2 and 1.90625 make the gradient G2 = (1, -0.59375): e = -2, the codes 4, -2 (-2.375).
+      dW2 = (A2' G2 + W2 / 2) / 2: A2' G2 = (28 - 8; 8 - 10) / 16 = (1.25; -0.125); (1.25 + 0.953125) / 2 = 1.1015625 and
+        (-0.125 - 0.203125) / 2 = -0.1640625. The saturated weight has its gradient as every other has.
+      db2 = (1 - 0.59375) / 2 = 0.203125, the float32 gradient's mean.
+      G1 = G2 W2' (each unit is above 0) = (28, -8; -14, 4) / 16 = (1.75, -0.5; -0.875, 0.25): e = -2, the codes 7, -2, -4
+        (-3.5 is a tie, to the even -4), 1.
+      dW1 = (A1' G1 + W1 / 2) / 2, A1' G1 = (1.75, -0.5; -1, 0.25): 1.25, -0.171875, -0.328125, 0.375.
+      db1 = the means of G1 before its rounding: 0.4375, -0.125.
+      The step takes each off its float32 number: W1 = (0.25, 0.484375; 1.015625, 0.625), b1 = (-0.1875, 0.375),
+        W2 = (0.8046875, -0.2421875), b2 = -0.015625.
+    The next forward packs the new weights, with new exponents:
+      W1: e = -2, the codes 1, 2 (1.9375), 4 (4.0625), 2 (2.5 is a tie, to 2): A1 W1 + b1 = (0.0625, 0.875; 0.8125, 0.875).
+      A2: e = -3, the codes 0 (0.5 is a tie, to 0), 7, 6 (6.5 is a tie, to 6), 7. W2: e = -3, the codes 6 (6.4375), -2.
+      A2 W2 = (-14; 36 - 14) / 64 = (-0.21875; 0.34375): the predictions -0.234375 and 0.328125.
+    Every number above is a float32 exactly."""
+    var x: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    var y: List[Float32] = [2.0, 1.90625]
+    var start: List[Float32] = [1.5, 0.3125, 0.6875, 1.0, 0.25, 0.25, 1.90625, -0.40625, 0.1875]
+    var sizes: List[Int] = [2, 2, 1]
+    var net = MLPNet(sizes^, 3, ACT_IDENTITY)
+    var delta: List[Float32] = [1.0, -0.59375]
+    var acts_want: List[Float32] = [1.75, 0.5, 1.0, 1.25, 3.0, 1.3125]
+    var gradients_want: List[Float32] = [1.25, -0.171875, -0.328125, 0.375, 0.4375, -0.125, 1.1015625, -0.1640625,
+                                         0.203125]
+    var after_want: List[Float32] = [0.25, 0.484375, 1.015625, 0.625, -0.1875, 0.375, 0.8046875, -0.2421875, -0.015625]
+    var next_want: List[Float32] = [0.0625, 0.875, 0.8125, 0.875, -0.234375, 0.328125]
+    _same("the int4 forward of a 2-2-1 network", _step_forward[OPERAND_FORMAT_INT4](ex, net, x, start, 2), acts_want)
+    _same("the int4 gradients of a 2-2-1 network",
+          _step_gradients[OPERAND_FORMAT_INT4](ex, net, x, start, delta, 2, Float32(0.5)), gradients_want)
+    # the same step through the family's own fit: its loss, its backward and its optimizer
+    var params = start.copy()
+    var curve = List[Float32](length=1, fill=Float32(0.0))
+    var ip: List[Int] = [2, 2, 1, 3, 0, 0, 1, 0, 0, 2, 1, 0, 0, 64, 1, 2]
+    var fp: List[Float64] = [1.0, 0.9, 0.999, 1e-8, 0.0, 0.5, 0.5, 0.0]
+    var addrs: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(params.unsafe_ptr()),
+                            Int(curve.unsafe_ptr())]
+    var step = MLPStepOperands[OPERAND_FORMAT_INT4]()
+    _ = mlp_fit_impl_step(ex, step, addrs, ip, fp)
+    _ = len(y)  # read and written through their addresses above
+    _ = len(curve)
+    _same("the parameters after one int4 step of a 2-2-1 network", params, after_want)
+    _same("the int4 forward after the step", _step_forward[OPERAND_FORMAT_INT4](ex, net, x, params, 2), next_want)
+    _ = len(x)
+
+
+def _int4_loss_goes_down[E: Exec](mut ex: E) raises:
+    """BY HAND: a separable set of two rows, x = 1 of class 1 and x = -1 of class 0; one weight and one intercept from 0, a
+    logistic output, SGD at rate 1, alpha 0, one batch, five epochs. With q the 4-bit value of the weight and
+    s(z) = 1 / (1 + exp(-z)), the output's gradient is -s(-q) and s(-q), so the intercept stays at 0 (within float32's
+    rounding, far from every tie below) and the weight grows by the 4-bit value of s(-q); the epoch's loss is
+    log(1 + exp(-q)).
+      q = 0:     the loss 0.6931472; s = 0.5, code 4 of 1/8: 0.5;            W = 0.5
+      q = 0.5:   the loss 0.4740770; s = 0.3775407 = 6.04 / 16: 6 / 16;      W = 0.875
+      q = 0.875: the loss 0.3484446; s = 0.2942150 = 4.71 / 16: 5 / 16;      W = 1.1875 = 4.75 / 4, code 5
+      q = 1.25:  the loss 0.2519291; s = 0.2227001 = 7.13 / 32: 7 / 32;      W = 1.40625 = 5.625 / 4, code 6
+      q = 1.5:   the loss 0.2014133; s = 0.1824255 = 5.84 / 32: 6 / 32;      W = 1.59375"""
+    var x: List[Float32] = [1.0, -1.0]
+    var y: List[Float32] = [1.0, 0.0]
+    var params: List[Float32] = [0.0, 0.0]
+    var curve = List[Float32](length=5, fill=Float32(0.0))
+    var ip: List[Int] = [2, 1, 1, 0, 1, 1, 1, 0, 0, 2, 5, 0, 0, 64, 0]
+    var fp: List[Float64] = [1.0, 0.9, 0.999, 1e-8, 0.0, 0.5, 0.0, 0.0]
+    var addrs: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(params.unsafe_ptr()),
+                            Int(curve.unsafe_ptr())]
+    var step = MLPStepOperands[OPERAND_FORMAT_INT4]()
+    var n_iter = mlp_fit_impl_step(ex, step, addrs, ip, fp)
+    _ = len(x)  # read and written through their addresses above
+    _ = len(y)
+    var want: List[Float32] = [0.6931472, 0.4740770, 0.3484446, 0.2519291, 0.2014133]
+    require(n_iter == 5, "the int4 fit of a separable set ran " + String(n_iter) + " epochs, asked 5")
+    for i in range(5):  # small-loop(the epochs)
+        require(abs(curve[i] - want[i]) < Float32(1.0e-5),
+                "epoch " + String(i) + " of the int4 fit has the loss " + String(curve[i]) + ", by hand " + String(want[i]))
+        if i > 0:
+            require(curve[i] < curve[i - 1], "the int4 fit's loss goes down at epoch " + String(i))
+    require(params[0] == Float32(1.59375) and abs(params[1]) < Float32(1.0e-5),
+            "the int4 fit of a separable set ends at " + String(params[0]) + " and " + String(params[1])
+            + ", by hand 1.59375 and 0")
+
+
+def test_int4_training_by_hand() raises:
+    """One step of a 2-2-1 network and a loss that goes down, in 4-bit integers, on the host and, built for a GPU column,
+    on the device."""
+    var host = HostExec()
+    _int4_step_by_hand(host)
+    _int4_loss_goes_down(host)
+    comptime if not CPU_COLUMN_BUILD:
+        var device = DeviceExec()
+        _int4_step_by_hand(device)
+        _int4_loss_goes_down(device)
 
 
 # ---- a device is the host
@@ -792,6 +910,7 @@ def test_device_is_the_host() raises:
     _device_is_the_host[OPERAND_FORMAT_FP4]()
     _device_is_the_host[OPERAND_FORMAT_INT8]()
     _device_is_the_host[OPERAND_FORMAT_INT15]()
+    _device_is_the_host[OPERAND_FORMAT_INT4]()
 
 
 # ---- the refusals
@@ -817,7 +936,7 @@ def test_the_formats_table() raises:
     w972), written out here a second time, by hand: every word's spelling, unit and kinds, every kind's facts, the last
     word and the refusal's text. A row that moves, a spelling that changes or a format added without its line here
     fails; the product reads the table and names no format."""
-    var spellings: List[String] = ["float32", "fp8", "bfloat16", "float16", "fp4", "int8", "int15", "float64"]
+    var spellings: List[String] = ["float32", "fp8", "bfloat16", "float16", "fp4", "int8", "int15", "float64", "int4"]
     require(OPERAND_FORMAT_LAST == len(spellings) - 1,
             "the table's last word is " + String(OPERAND_FORMAT_LAST) + ", by hand " + String(len(spellings) - 1))
     for word in range(len(spellings)):  # small-loop(the formats)
@@ -826,7 +945,9 @@ def test_the_formats_table() raises:
                 + "'")
     require(operand_format_name(len(spellings)) == "", "a word past the table has no spelling")
     require(operand_format_unit(0) == OPERAND_UNIT_NONE, "'float32' is the route's own table: no unit")
-    for word in range(1, 7):  # small-loop(the reduced formats)
+    for word in range(1, 9):  # small-loop(the reduced formats: every word from 1 but 7, 'float64')
+        if word == 7:
+            continue
         require(operand_format_unit(word) == OPERAND_UNIT_REDUCED and not operand_format_wide(word),
                 "'" + spellings[word] + "' is a reduced format: unit operandsnn, float32 masters")
     require(operand_format_unit(7) == OPERAND_UNIT_DOUBLES and operand_format_wide(7) and not operand_format_wide(0),
@@ -834,7 +955,7 @@ def test_the_formats_table() raises:
     # the kinds: 'fp8' alone has two (E4M3 forward, E5M2 for the gradient)
     require(operand_format_forward(1) == MX_E4M3 and operand_format_gradient(1) == MX_E5M2, "'fp8' is E4M3 and E5M2")
     var kinds: List[Int] = [OPERAND_KIND_F32, MX_E4M3, OPERAND_BF16, MX_F16, MX_E2M1, OPERAND_I8, OPERAND_I15,
-                            OPERAND_KIND_F64]
+                            OPERAND_KIND_F64, OPERAND_I4]
     for word in range(len(spellings)):  # small-loop(the formats)
         require(operand_format_forward(word) == kinds[word],
                 "'" + spellings[word] + "' has the forward kind " + String(operand_format_forward(word)) + ", by hand "
@@ -856,7 +977,7 @@ def test_the_formats_table() raises:
                 "kind " + String(kind) + "'s row is not the one written here")
     require(operand_kind_bits(10) == 0, "a number that is no kind has the row of no code")
     require(operand_format_refusal() == "ValueError: operand_format must be one of ['float32', 'fp8', 'bfloat16', "
-            + "'float16', 'fp4', 'int8', 'int15', 'float64']",
+            + "'float16', 'fp4', 'int8', 'int15', 'float64', 'int4']",
             "the refusal of an unknown word is the schema's own text: " + operand_format_refusal())
 
 
@@ -864,6 +985,7 @@ def test_refusals() raises:
     # a sum over more inputs than the format's exact bound is refused before any buffer is taken or read
     _too_wide[OPERAND_FORMAT_INT8](131073, "131072")
     _too_wide[OPERAND_FORMAT_INT15](65537, "65536")
+    _too_wide[OPERAND_FORMAT_INT4](33554431, "33554430")
     var refused = False
     try:
         var a: List[Float32] = [1.0]
@@ -887,6 +1009,7 @@ def main() raises:
     suite.test[test_the_ends_of_the_integer_formats]()
     suite.test[test_layer_contract]()
     suite.test[test_fit_by_hand]()
+    suite.test[test_int4_training_by_hand]()
     suite.test[test_the_formats_table]()
     suite.test[test_refusals]()
     comptime if not CPU_COLUMN_BUILD:

@@ -51,7 +51,7 @@ def agglo_metric_walks(metric: Int) -> Bool:
     """The metrics whose full single linkage without a connectivity graph is scikit-learn's spanning tree walk: every one
     but 'cosine', 'precomputed', 'sqeuclidean', 'correlation' and 'yule' (x_cluster/entries.mojo `single_walk`,
     x_cluster/bodies.mojo `metric_pair_walked`; the codes are core/schema/hierarchy.json's)."""
-    return metric < 4 or (metric > 38 and metric < 50)
+    return metric < 4 or (metric > 38 and metric < 50) or metric == 51  # (51: 'haversine')
 
 
 @fieldwise_init

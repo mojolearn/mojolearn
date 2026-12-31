@@ -40,9 +40,10 @@
      {"make": {"estimator": "Ridge", "construct": [{"param": "solver", "kind": "str", "value": "lsqr"}, {"param": "positive", "kind": "bool", "value": true}]}, "as": "$both"},
      {"method": "fit", "on": "$both", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 1.0]}],
       "refusal": {"contains": "solver='lsqr' does not support positive fitting. Please set the solver to 'auto' or 'lbfgs', or set `positive=False`"}},
-     {"make": {"estimator": "Ridge", "construct": [{"param": "solver", "kind": "str", "value": "saga"}]}, "as": "$saga"},
-     {"method": "fit", "on": "$saga", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 1.0]}],
-      "refusal": {"contains": "mojolearn Ridge: solver='saga' is not implemented"}}
+     {"make": {"estimator": "Ridge", "construct": [{"param": "solver", "kind": "str", "value": "saga"}, {"param": "tol", "kind": "float", "value": 1e-7}]}, "as": "$saga"},
+     {"method": "fit", "on": "$saga", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 1.0, -1.0, -1.0, 1.0, 0.0, -1.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [3.5, 3.5, 2.5, -1.5, 5.0, 2.0, 1.0, 0.0]}]},
+     {"attribute": "coef_", "on": "$saga", "expect": [{"values": [1.1818182, -0.4545455, 1.0, 1.0], "tolerance": 1e-4}]},
+     {"attribute": "solver_", "on": "$saga", "expect": [{"text": "saga"}]}
    ]},
   {"name": "w768_fast_ica_whiten_solver_words",
    "fixture": "one feature [1, 2, 3, 4] centered [-1.5, -0.5, 0.5, 1.5]: the whitening K = 1 / ||Xc|| = 1 / sqrt 5 = 0.4472136 (u's sign made positive), by the eigenvalue 5 of Xc^T Xc under 'eigh' (the default word) and by the singular value sqrt 5 of Xc under 'svd'. Two rows of three features [0, 0, 0], [2, 0, 0] with one component (fewer samples than features): Xc = [-1, 0, 0], [1, 0, 0], one singular value sqrt 2 along the first feature, K = [1 / sqrt 2, 0, 0] under 'svd'. Any other text is refused in scikit-learn's words",

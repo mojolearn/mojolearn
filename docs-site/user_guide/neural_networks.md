@@ -95,8 +95,30 @@ model.fit(X, y)
 model.predict(X_new)
 ```
 
-`operand_format='float32'`, the default, is the float32 fit. `partial_fit`, `early_stopping`, both solvers and every
-activation work with either value.
+`operand_format='float32'`, the default, is the float32 fit. `partial_fit`, `early_stopping`, the solvers `'adam'` and
+`'sgd'` and every activation work with either value.
+
+### Train an MLP with 4-bit integers
+
+`operand_format='int4'` rounds the same three arrays of a layer, its inputs, its weights and the gradient that reaches it,
+to integers from -7 to 7 times one power of two for each array, and adds their products exactly. The float32 weights are
+kept and updated by the optimizer, and are rounded again after every step:
+
+```python
+from mojolearn import MLPClassifier
+
+model = MLPClassifier(hidden_layer_sizes=(64,), operand_format='int4', random_state=0)
+model.fit(X, y)
+model.predict_proba(X_new)
+```
+
+* The power of two follows each array's largest magnitude, so that the largest value becomes 4, 5, 6 or 7. A value that would
+  round to 8 becomes 7; its weight still receives its gradient and goes on moving.
+* A value much smaller than the largest one of its array is rounded to 0. Scaling the columns of `X` to a similar size
+  keeps small columns from vanishing.
+* `solver='lbfgs'` raises ValueError with `'int4'`, as with `'fp8'` and `'fp4'`: the rounded gradients are too coarse for it.
+
+`'int8'` and `'int15'` are the same fit with integers from -127 to 127 and from -16383 to 16383.
 
 ## Weights come from you
 

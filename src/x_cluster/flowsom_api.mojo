@@ -26,6 +26,7 @@ comptime FLOWSOM_NF = 4
 comptime FLOWSOM_INIT_SAMPLE = 0
 comptime FLOWSOM_INIT_PCA = 1
 comptime FLOWSOM_INIT_GIVEN = 2
+comptime FLOWSOM_INIT_SPREAD = 3  # well-spread rows (R's Initialize_KWSP; lane w1289c)
 
 
 @fieldwise_init

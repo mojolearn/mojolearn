@@ -107,6 +107,20 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   the gradient of `embedding_`. Rows between which the kernel is negative are refused.
 - **`RandomSurvivalForest`** takes `min_weight_fraction_leaf`, `warm_start` and `low_memory`, with scikit-survival's meaning.
 - **`HighlyVariableGenes`** takes `flavor='seurat_v3_paper'`, and **`CSP`** `restr_type='whitening'`.
+- **`RandomForestClassifier`** and **`ExtraTreesClassifier`** take `class_weight='balanced_subsample'` for one output.
+- **`Ridge`**, **`RidgeClassifier`** and **`linear_model.ridge_regression`** take `solver='sag'` and `'saga'`, stochastic average gradient steps in
+  an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes cuML's `solver='cd'`, and `devices`
+  beside every solver.
+- **`DBSCAN`** and **`cluster.dbscan`** take every metric of `pairwise_distances` (`'chebyshev'`, `'canberra'`, `'hamming'`, `'haversine'` and
+  the rest), with its keywords in `metric_params`; `fit` only, without `prediction_data`.
+- **`AgglomerativeClustering`** and **`FeatureAgglomeration`** take cuML's `connectivity='knn'`, and `metric='seuclidean'`, `'mahalanobis'`,
+  `'haversine'`, `'nan_euclidean'` and `'sokalmichener'`. Their metrics from `'sqeuclidean'` to `'yule'`, which every fit refused, fit now.
+- **`NearestNeighbors`**, the `KNeighbors*` and the `RadiusNeighbors*` estimators take `metric='hamming'`, `'dice'`, `'rogerstanimoto'`,
+  `'russellrao'`, `'sokalsneath'` and `'yule'`, and every one of them cuML's `algorithm='rbc'`.
+- **`GradientBoosting`** takes CatBoost's `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` with `use_pointwise_searcher=True`.
+- **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
+- **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation.
+- **`UMAP`** takes umap-learn's `transform_seed` (default 42), which seeds `transform` in the place of `random_state`: a transform's answer changes; and `metric='canberra'`, `'correlation'`, `'haversine'` and `'braycurtis'`.
 
 ### Resampling with a statistic of your own, and sparse utilities
 
@@ -2630,6 +2644,9 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`linalg.quantize_int4`, `dequantize_int4` and `matmul_int4`.** A float32 matrix as signed 4-bit integers, two a byte,
   with one power-of-two exponent for each row, and the product `a @ b.T` of two such matrices, or of float32 matrices the
   call rounds. The sums are exact integers, so in `identical` mode the bits are the same on the CPU and on every GPU.
+- **`MLPRegressor` and `MLPClassifier` take `operand_format='int4'`.** Each layer's inputs, weights and gradient are rounded to
+  integers from -7 to 7 with one power-of-two scale an array, and their products are added exactly; the stored weights stay
+  float32 and are rounded again after every step. `solver='lbfgs'` refuses it, as it refuses `'fp8'` and `'fp4'`.
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='fp8'`.** The matrix products of every layer then multiply
   8-bit floating-point values: a layer's inputs and weights rounded to `'e4m3'` codes, the gradient reaching it rounded
   to `'e5m2'` codes, each array with one power-of-two scale (the codes `linalg.to_fp8` gives). The sums, the stored

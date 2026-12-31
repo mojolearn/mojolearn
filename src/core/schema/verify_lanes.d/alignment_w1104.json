@@ -125,7 +125,6 @@
    "expect": [{"values": [1.0, 21.0], "atol": 1e-4}],
    "estimator": "LinearRegression", "construct": {}, "fit": false,
    "calls": [{"make": "UMAP", "refusal": "UMAP: unique=True is refused", "values": [{"key": "unique", "kind": "bool", "integer": 1}]},
-             {"make": "UMAP", "refusal": "UMAP: transform_seed is refused", "values": [{"key": "transform_seed", "kind": "int", "integer": 7}]},
              {"make": "ARIMA", "refusal": "enforce_stationarity=False is refused", "values": [{"key": "enforce_stationarity", "kind": "bool", "integer": 0}]},
              {"make": "ARIMA", "refusal": "missing must be 'none'", "values": [{"key": "missing", "kind": "str", "text": "drop"}]},
              {"make": "DRLearner", "refusal": "DRLearner: trimming_threshold= is refused", "values": [{"key": "trimming_threshold", "kind": "float", "number": 0.1}]},

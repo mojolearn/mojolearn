@@ -291,7 +291,7 @@ def test_the_real_entry_and_the_real_tests_of_operand_format():
     # the rows of the formats' one table (src/core/operand_formats.mojo), and 'float64' is the binary64 unit's
     assert [e for e in O.entries(m) if e[0] == "operandsnn"] == [
         ("operandsnn", "sequence/seam_operand_model.mojo", "operand_format", value)
-        for value in ("fp8", "bfloat16", "float16", "fp4", "int8", "int15")]
+        for value in ("fp8", "bfloat16", "float16", "fp4", "int8", "int15", "int4")]
     assert [e for e in O.entries(m) if e[0] == "doublesnn"] == [
         ("doublesnn", "sequence/seam_operand_model.mojo", "operand_format", "float64")]
     assert O.table_values(ROOT / "src/core/operand_formats.mojo", "OPERAND_UNIT_NONE") == ["float32"]

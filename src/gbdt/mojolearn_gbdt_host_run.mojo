@@ -120,6 +120,7 @@ from gbdt.host.gbdt_oracle_stages import gbdt_host_fit_stages  # lane w707
 from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_warm
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission, stage_options_of_text
 from gbdt.options.catboost_options import (
+    is_pointwise_only_score_function,
     check_tree_limits,
     pointwise_policy_check,
     querywise_pointwise_leaf_check,
@@ -592,10 +593,8 @@ def _gbdt_fit_pointwise_arm(
             "the pointwise searcher's one-output arm takes Logloss, RMSE,"
             " CrossEntropy and the pointwise losses; got loss_function='" + loss + "'"
         )
-    # lane gbdt-rest-3 (2026-11-23): the four score functions the public
-    # API admits (SolarL2, LOOL2 and SatL2 are refused by the public API
-    # itself, bindings/mojolearn/ensemble.py `_UNSUPPORTED_SCORE_FUNCTIONS`),
-    # Gradient leaves, every bootstrap the device's pointwise arm draws and
+    # lane gbdt-rest-3 (2026-11-23): the score functions the public
+    # API admits, Gradient leaves, every bootstrap the device's pointwise arm draws and
     # any random_strength (gbdt_oracle_pointwise.mojo)
     var pw_second_order = (
         score_function == GBDT_HOST_SCORE_NEWTON_L2
@@ -605,7 +604,11 @@ def _gbdt_fit_pointwise_arm(
         score_function == GBDT_HOST_SCORE_COSINE
         or score_function == GBDT_HOST_SCORE_NEWTON_COSINE
     )
-    if score_function != GBDT_HOST_SCORE_L2 and not pw_second_order and not pw_cosine:
+    # (lane w1289c) SolarL2, LOOL2 and SatL2 score here as on the device
+    var pw_plain_score = GBDT_HOST_SCORE_L2
+    if is_pointwise_only_score_function(score_function):
+        pw_plain_score = score_function
+    elif score_function != GBDT_HOST_SCORE_L2 and not pw_second_order and not pw_cosine:
         # lane gbdt-cpu-rest-4 (2026-11-23): the device kernel's words, both columns
         raise Error(
             "score_function has no calcer here; only Cosine, NewtonCosine,"
@@ -834,6 +837,7 @@ def _gbdt_fit_pointwise_arm(
             random_strength, feature_fraction, max_ctr_complexity,
             pw_draw[0].rsm, pw_draw[0].draw_seed,
             pw_draw[0].size_reg if pw_draw[0].sized else 0.0, pw_draw,
+            plain_score=pw_plain_score,
         )
         return _fit_outcome(
             mono_fit.text.copy(), mono_fit.best_iteration, mono_fit.stopped_early,
@@ -851,6 +855,7 @@ def _gbdt_fit_pointwise_arm(
                 permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
                 random_strength, feature_fraction, max_ctr_complexity,
                 pw_draw[0].rsm, pw_draw[0].draw_seed, pw_draw[0].size_reg,
+                plain_score=pw_plain_score,
             )
             return _fit_outcome(
                 sized_drawn.text.copy(), sized_drawn.best_iteration, sized_drawn.stopped_early,
@@ -860,7 +865,7 @@ def _gbdt_fit_pointwise_arm(
             x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
             permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
             random_strength, feature_fraction, max_ctr_complexity,
-            model_size_reg=pw_draw[0].size_reg,
+            model_size_reg=pw_draw[0].size_reg, plain_score=pw_plain_score,
         )
         return _fit_outcome(
             sized_fit.text.copy(), sized_fit.best_iteration, sized_fit.stopped_early,
@@ -871,7 +876,7 @@ def _gbdt_fit_pointwise_arm(
             x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
             permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
             random_strength, feature_fraction, max_ctr_complexity,
-            pw_draw[0].rsm, pw_draw[0].draw_seed,
+            pw_draw[0].rsm, pw_draw[0].draw_seed, plain_score=pw_plain_score,
         )
         var drawn_text = drawn_fit.text.copy()
         var drawn_losses = drawn_fit.losses.copy()
@@ -884,6 +889,7 @@ def _gbdt_fit_pointwise_arm(
         x, y, w, n_rows, n_features, p, pw_loss, ev, start, flags,
         permutation_count, ctr_permutation_id, pw_second_order, pw_cosine,
         random_strength, feature_fraction, max_ctr_complexity,
+        plain_score=pw_plain_score,
     )
     var text = fit.text.copy()
     var losses = fit.losses.copy()

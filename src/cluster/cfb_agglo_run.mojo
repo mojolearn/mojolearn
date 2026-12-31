@@ -22,6 +22,11 @@ comptime AGGLO_METRIC_UNKNOWN = -2
 comptime AGGLO_METRIC_EUCLIDEAN = -1
 comptime AGGLO_METRIC_COSINE = 4
 comptime AGGLO_METRIC_PRECOMPUTED = 5
+# x_cluster/bodies.mojo METRIC_PAIR (32) + the PD_* code, as core/schema/hierarchy.json packs them: the two whose distances
+# need the variances or the covariance of the rows, and the one of rows of two values
+comptime AGGLO_METRIC_SEUCLIDEAN = 42
+comptime AGGLO_METRIC_MAHALANOBIS = 43
+comptime AGGLO_METRIC_HAVERSINE = 51
 comptime AGGLO_LINKAGE_WARD = 0
 #: The solver ABI uses cuML's sqrt-Euclidean code 1; the reference ABI uses
 #: code 0.

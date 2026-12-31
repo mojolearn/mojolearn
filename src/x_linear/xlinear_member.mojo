@@ -208,7 +208,7 @@ from core.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE, XP_DEV_READ
 from glm.linear_fit_types import LinearFitRequest
 from glm.ridge_named_route import ridge_named_route
 from glm.ridge_named_run import (
-    RIDGE_SOLVER_LSQR, RIDGE_SOLVER_SVD, ridge_named_run, ridge_named_there, ridge_solver_named,
+    RIDGE_SOLVER_LSQR, RIDGE_SOLVER_SAG, RIDGE_SOLVER_SAGA, RIDGE_SOLVER_SVD, ridge_named_run, ridge_named_there, ridge_solver_named,
 )
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.entry_table import entry_ref_unresolved, EntryRef
@@ -3522,6 +3522,21 @@ comptime _CLS_SOLVER_LBFGS = 1.0
 comptime _CLS_SOLVER_SVD = 2.0
 comptime _CLS_SOLVER_LSQR = 3.0
 comptime _CLS_SOLVER_SPARSE_CG = 4.0
+comptime _CLS_SOLVER_SAG = 5.0
+comptime _CLS_SOLVER_SAGA = 6.0
+#: its random_state (0: None), the row order of 'sag' and 'saga'
+comptime _FIT_OPTION_CLS_SEED = 4
+
+
+def _cls_solver_word(solver: Int) -> Float64:
+    """solver_'s code of a named solver (glm/ridge_named_run.mojo RIDGE_SOLVER_*). Once a fit."""
+    if solver == RIDGE_SOLVER_SVD:
+        return _CLS_SOLVER_SVD
+    if solver == RIDGE_SOLVER_LSQR:
+        return _CLS_SOLVER_LSQR
+    if solver == RIDGE_SOLVER_SAG:
+        return _CLS_SOLVER_SAG
+    return _CLS_SOLVER_SAGA if solver == RIDGE_SOLVER_SAGA else _CLS_SOLVER_SPARSE_CG
 
 
 def _coded_there(route: DeviceRoute, codes: MemberMatrix, n: Int, k: Int, outputs: Int,
@@ -3617,7 +3632,7 @@ def _cls_named(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     var singular = List[Float32]()  # 'svd''s own singular values, which a RidgeClassifier does not serve
     ridge_named_run(solver, route, request, outputs, Int(intercepts.unsafe_ptr()),
                     Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0, fit_option(call, _FIT_OPTION_TOL),
-                    iterations, singular)
+                    iterations, singular, Int(fit_option(call, _FIT_OPTION_CLS_SEED)))
     _ = len(x_rows)  # read through their addresses above
     _ = len(coded)
     _ = len(weights)
@@ -3629,9 +3644,8 @@ def _cls_named(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     for t in range(outputs):  # small-loop(the classes' intercepts)
         record[outputs * d + t] = Float32(intercepts[t])
     _keep_classes(slot, record^, outputs, d, k)
-    # solver_, then lsqr's iterations of each target (n_iter_)
-    slot[].scalars = [_CLS_SOLVER_SVD if solver == RIDGE_SOLVER_SVD else (
-        _CLS_SOLVER_LSQR if solver == RIDGE_SOLVER_LSQR else _CLS_SOLVER_SPARSE_CG)]
+    # solver_, then the iterations of each target by 'lsqr', 'sag' and 'saga' (n_iter_)
+    slot[].scalars = [_cls_solver_word(solver)]
     for t in range(len(iterations)):  # small-loop(the targets' iterations)
         slot[].scalars.append(iterations[t])
     slot[].trained = True
