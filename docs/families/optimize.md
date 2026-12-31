@@ -296,7 +296,9 @@ one runs as it did; which it is, is decided once, at admission.
 - **The walks** (`src/optimize/hops_body.mojo` HOP_ASKED, `asked_walk.mojo`): `basinhopping` and `dual_annealing` run in rounds, each from
   the last hop or visit. A local search is one ask of the walk, answered by `minimize` from the points of all the walks that wait, so
   every local method is served. The draws are the ones of any other function: a draw is a function of the seed, the start and the
-  draw's number, which a saved step holds.
+  draw's number, which a saved step holds. On a GPU the points the local searches start from and what they find (the point, the
+  gradient, the value) stay on the device: `minimize` is lent the starts where they lie and its answer is copied device to device into
+  the walks' rows; three whole numbers a walk (success, nfev, njev) are read on the host, as a round's flags are.
 - **`line_search`** runs in rounds; a round reads the earlier trials again (at most `maxiter` + 21).
 - **`check_grad`**'s own gradient is the program's backward, through the rules of the functions it calls; `approx_fprime` answers the
   differences it is named for.

@@ -1,0 +1,9 @@
+diff --git a/optimize/asked_walk.mojo b/optimize/asked_walk.mojo
+--- a/optimize/asked_walk.mojo
++++ b/optimize/asked_walk.mojo
+@@ -182,4 +182,4 @@
+         _vector_there(ctx, solve, inner, String("fun"), 1, WL_FUN, kept, moved)
+-        _vector_there(ctx, solve, inner, String("x"), n, WL_LEN, kept, moved)
++        _vector_there(ctx, solve, inner, String("x"), n, WL_LEN + n, kept, moved)  # SABOTAGE w1267-search-point-misplaced-gpu (lane w1267): the point a local search found is copied into the gradient's words
+         var gradient = String("grad") if search.method == MIN_TRUST_CONSTR else String("jac")
+         if search.method != MIN_POWELL and inner.has(gradient):
