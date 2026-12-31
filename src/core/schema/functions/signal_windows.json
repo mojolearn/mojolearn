@@ -14,8 +14,7 @@
                 "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
                 "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
                 "layout": "descriptor", "addresses": 7, "ints": 16, "floats": 4},
-      "dims": {"m": null, "k": null},
-      "dim_params": {"m": {"int": 0, "fallback": null}, "k": {"int": 1, "fallback": null}},
+      "dims": {}, "entry_result": true, "device_answers": {"int": 7},
       "arrays": [],
       "params": [
         {"name": "M", "type": "number", "truncate": true, "default": null, "required": true, "pack": {"int": 0},
@@ -41,12 +40,12 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "window", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 5},
-         "when": {"int": 1, "equals": -9223372036854775808}, "doc": "The taper (Kmax None)."},
-        {"name": "windows", "kind": "array", "dtype": "F64", "shape": "[k,m]", "pack": {"address": 0}, "capacity": {"int": 5},
-         "when": {"int": 1, "not": -9223372036854775808}, "doc": "The Kmax tapers, one per row, most concentrated first."},
-        {"name": "ratios", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 1}, "capacity": {"int": 6},
-         "when": {"int": 4, "equals": 1}, "doc": "The concentration ratios (return_ratios=True)."}
+        {"name": "window", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true,
+         "when": {"int": 1, "equals": -9223372036854775808}, "doc": "The taper, (M,) (Kmax None)."},
+        {"name": "windows", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true,
+         "when": {"int": 1, "not": -9223372036854775808}, "doc": "The Kmax tapers, (Kmax, M), one per row, most concentrated first."},
+        {"name": "ratios", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true,
+         "when": {"int": 4, "equals": 1}, "doc": "The concentration ratios, (Kmax,) (return_ratios=True)."}
       ],
       "conformance": {"refusal": {"param": "NW", "kind": "float", "value": 300.0, "text": "ValueError: NW must be less than M/2."}}
     }
