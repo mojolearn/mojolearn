@@ -57,7 +57,8 @@ def _half[W: DType]() -> Scalar[W]:
 def _section[W: DType]() -> Scalar[W]:
     """2 - (1 + sqrt(5)) / 2: the smaller share of a golden section."""
     comptime if W == DType.uint64:
-        return rebind[Scalar[W]](bitcast[DType.uint64](Float64(0.3819660112501051)))
+        comptime word = bitcast[DType.uint64](Float64(0.3819660112501051))  # (made at compile time: a Metal kernel holds no float64)
+        return rebind[Scalar[W]](word)
     else:
         return rebind[Scalar[W]](Float32(0.3819660112501051))
 

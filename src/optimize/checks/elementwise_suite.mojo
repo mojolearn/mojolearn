@@ -11,7 +11,8 @@ numbers come out of the minimizer, in the brackets that the bracket search grows
     roots        every status is 0 and |E - e sin(E) - M| is at rounding
     alone        element k run alone, and the elements run in the opposite order, give the words of the batch
     minima       the brackets hold, and the minima are the roots to the square root of the precision
-    gradients    dE/dM = 1 / (1 - e cos(E)), dE/de = sin(E) / (1 - e cos(E)), of the roots and of the minima"""
+    gradients    dE/dM = 1 / (1 - e cos(E)), dE/de = sin(E) / (1 - e cos(E)), of the roots and of the minima;
+                 in float64 also beside a central difference of the search"""
 from std.math import cos, sin, sqrt
 from checks.native_tests.testsuite_cases import require
 from autograd.program_literals import ProgramLiterals
@@ -246,6 +247,25 @@ def _check[T: DType, W: DType](name: String, eps: Float64) raises:
             var apart = 1000.0 * eps
             _near(Float64(pulled[k]), sin(x) / slope, apart, name + ", problem " + String(k) + ", the gradient in e")
             _near(Float64(pulled[COUNT + k]), 1.0 / slope, apart, name + ", problem " + String(k) + ", the gradient in M")
+        comptime if T == DType.float64:
+            _difference[T, W](name, equation, ends, e, m, pulled)
+
+
+def _difference[T: DType, W: DType](name: String, equation: List[Float32], ends: List[Scalar[T]], e: List[Scalar[T]],
+                                    m: List[Scalar[T]], pulled: List[Scalar[T]]) raises:
+    """The gradient in M beside a central difference of the search itself, M moved by h = 1e-5: it errs by h^2 / 6 times E''',
+    which is under 3 / (1 - e cos(E))^5 <= 3e5, 5e-6, and by the roots' rounding over h, 1e-9."""
+    var h = 1e-5
+    var above = List[Scalar[T]](capacity=COUNT)
+    var below = List[Scalar[T]](capacity=COUNT)
+    for k in range(COUNT):  # small-loop(the problems)
+        above.append(m[k] + Scalar[T](h))
+        below.append(m[k] - Scalar[T](h))
+    var up = _searched[T, W](EW_ROOT, equation, ends, e, above, 0, COUNT, COUNT)
+    var down = _searched[T, W](EW_ROOT, equation, ends, e, below, 0, COUNT, COUNT)
+    for k in range(COUNT):  # small-loop(the problems)
+        _near(Float64(pulled[COUNT + k]), (Float64(up.x[k]) - Float64(down.x[k])) / (2.0 * h), 1e-5,
+              name + ", problem " + String(k) + ", the gradient in M beside a difference")
 
 
 def run_checks() raises:
