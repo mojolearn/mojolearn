@@ -63,14 +63,15 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     (stats.*: SciPy 1.18's legacy rng); 4 statistic / integrand code; 5 n_resamples / n_samples
     (mc); 6 rng / random_state; 7 method; 8 alternative; 9 r_first / i_first; 10 paired; 11 permutation_type
     (0 independent, 1 samples, 2 pairings); 12 13 lower / upper counts; 14 n (resample_indices); 15 n_samples (None: RS_FN_NONE);
-    16 replace, 17 .. 23 the capacities of outputs 0 .. 6 (bootstrap: 16 .. 24 bootstrap_result's rank and extents); 25 rng given (0: None); 26 axis;
+    16 replace, 17 whether the indices stay on the device and 18 whether they are sample_without_replacement's (operation 3), 17
+    .. 23 the capacities of outputs 0 .. 6 of the others (bootstrap: 16 .. 24 bootstrap_result's rank and extents); 25 rng given (0: None); 26 axis;
     27 batch (stats.*; lane w602a); 28 batch given (0: None); 29 the count of `devices` (0: None)
   floats (RS_FN_FLOATS): 0 confidence_level, 1 q_or_prop
-  outputs: monte_carlo_integrate integral, mean, volume, closed_form; resample_indices the indices (int32); resample:
+  outputs: monte_carlo_integrate integral, mean, volume, closed_form; resample:
   each item's rows in its own output (the list table) and the rows drawn (out 2, hidden: 0 for the empty outputs).
 THE RESULT: the handle of the RESULT that bootstrap and permutation_test mint (confidence_interval (.., low and high),
 bootstrap_distribution (float32, bootstrap_result's values then n_resamples), standard_error, point_estimate,
-sorted_distribution, order_low, order_high; statistic, pvalue, null_distribution (float32), count_less, count_greater); 0
+sorted_distribution, order_low, order_high; statistic, pvalue, null_distribution (float32), count_less, count_greater) and operation 3 (its indices, int32); 0
 from the others. A refusal is the native error sink's text: the door's words, or the table's own (the same table).
 
 CARE: once per call: the operation choice, ONE table call (resample: every array of the list in one operation 8, as the
@@ -184,7 +185,8 @@ comptime _I_UPPER = 13
 comptime _I_N = 14
 comptime _I_COUNT = 15
 comptime _I_REPLACE = 16
-comptime _I_CAP = 17
+comptime _I_KEEP = 17  # lane w1327: operation 3: 1 for a caller that keeps the indices on the device (the schema's device_answers)
+comptime _I_POPULATION = 18  # operation 3: 1 for sample_without_replacement, whose field is named "out"
 comptime _I_SEED_GIVEN = 25  # lane w602: rng's absent-value flag (none_flag_word; 0: None)
 comptime _I_AXIS = 26  # lane w602: axis (0 or -1)
 comptime _I_LEGACY_SEED = 3  # lane w602a: random_state, SciPy 1.18's legacy name of rng (`_transition_to_rng`)
@@ -1274,15 +1276,20 @@ def _monte_carlo(a: WP, q: WP) raises:
     _ = len(scalars)
 
 
-def _indices(a: WP, q: WP) raises:
-    """The door's `rs_indices`: n, n_samples (None: n), replace, the seed; table operation 4 into the output."""
+def _indices(a: WP, q: WP) raises -> Int:
+    """The door's `rs_indices`: n, n_samples (None: n), replace, the seed; table operation 4 into the RESULT's one field, which
+    is device memory for a session on a device that keeps its answers (int _I_KEEP; lane w1327). resample_indices and
+    utils.random.sample_without_replacement: the one field's name is the operation's (int _I_POPULATION)."""
     var n = q[unsafe_offset=_I_N]
     var count = n if q[unsafe_offset=_I_COUNT] == RS_FN_NONE else q[unsafe_offset=_I_COUNT]
-    if q[unsafe_offset=_I_CAP] < max(count, 0):
-        raise Error("RuntimeError: resample function entry: the indices buffer holds " + String(q[unsafe_offset=_I_CAP])
-                    + " words, " + String(count) + " are needed")
     var ints: List[Int] = [n, count, 1 if q[unsafe_offset=_I_REPLACE] != 0 else 0, q[unsafe_offset=_I_SEED]]
-    _ = _table(a, _OP_RESAMPLE_INDICES, [_out(a, 0)], ints, List[Float64]())
+    var res = FnResult([String("out") if q[unsafe_offset=_I_POPULATION] != 0 else String("indices")], [MEMBER_I32])
+    var there = LentAnswers(q[unsafe_offset=_I_KEEP] != 0)
+    if there.there:
+        ints.append(1)  # the output's address is device memory, on the session's queue
+    _ = _table(a, _OP_RESAMPLE_INDICES, [there.alloc(res, 0, [max(count, 0)])], ints, List[Float64]())
+    there.give(res)
+    return res.mint()
 
 
 def _element_bytes(dtype: Int) raises -> Int:
@@ -1540,7 +1547,7 @@ def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             elif operation == RS_FN_MONTE_CARLO:
                 _monte_carlo(a, q)
             elif operation == RS_FN_INDICES:
-                _indices(a, q)
+                word = _indices(a, q)
             else:
                 word = _resample(a, q)
         finally:

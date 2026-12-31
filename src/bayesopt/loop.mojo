@@ -13,7 +13,7 @@ after another, the ones before pending, so that they spread. The same record giv
 
 THE CLOSED LOOP asks and tells itself, its objective a saved program (usermodel/replay.mojo) that is run where the library runs. State: none."""
 from core.d64_words import dv, dw
-from core.device_lent import words_home
+from core.device_lent import lent_home
 from core.fn_f5_shared import f5_lent
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -28,6 +28,7 @@ from optimize.word_column import WordColumn
 from bayesopt.fit import BoFit, BoGiven, bo_fit_on
 from bayesopt.fit_pull import bo_fit_pull_on
 from bayesopt.model_pull import bo_front_bar_on, bo_host_doubles, bo_optimum_bar_on
+from bayesopt.search import bo_came_home
 from bayesopt.words import (
     AH_BEST, AH_BETA, AH_D, AH_F, AH_FB, AH_KIND, AH_LIMITED, AH_S, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB,
     BC_INCUMBENT, BC_RAW, STATE_MAGIC, W_D, W_LEN, model_words,
@@ -159,6 +160,7 @@ def bo_incumbent_on[C: WordColumn](record: BoRecord) raises -> List[Float64]:
     c.load(W_LEN, record.given(record.outcomes_at()).address, n * m, True, False)
     c.load(limits, record.given(record.limits_at()).address, 2 * m, True, False)
     c.run[BC_INCUMBENT](1, 0, 0, 8 * n * m, QuadArgs(W_LEN, n, m, limits, sign, to))
+    bo_came_home()
     var words = c.take(to, 3)
     var found: List[Float64] = [dv(words[0]), dv(words[1]), dv(words[2])]
     return found^
@@ -208,6 +210,7 @@ def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiv
     var moved = C(d, 1)
     for k in range(q):  # driver-loop: over the points, each of which needs the ones before it
         var values = List[Float32](length=count, fill=Float32(0))
+        bo_came_home()  # (the choices' values)
         bo_value_on[C](head, held, choices, count, 1, BoGiven(), BoGiven(Int(values.unsafe_ptr())), where)
         var best = -1
         for e in range(count):  # small-loop(the choices' values, which the driver decides by)
@@ -345,6 +348,7 @@ def bo_suggest_bar_on[C: WordColumn](record: BoRecord, x: List[Float64], bar: Li
     bo_fit_pull_on[C](fit, True, at, there, bo_host_doubles(in_points), bo_host_doubles(in_outcomes), BoGiven(), BoGiven(), 0, where)
     var c = C(1, 1)
     c.load(0, here.past(AH_BEST).address, 1, here.wide, here.there)
+    bo_came_home()
     var words = c.take(0, 1)
     var in_best = dv(words[0])
     _ = len(model.host) + len(model.there) + len(room.host) + len(room.there)  # read by the launches above
@@ -447,7 +451,7 @@ struct _Objective(Movable):
             ctx.synchronize()
             self.replay.evaluate_slots(Lent(Int(self.there[0].unsafe_ptr()), 0), Lent(0, 0), Lent(Int(self.there[1].unsafe_ptr()), 0), Lent(0, 0),
                                        Lent(0, 0), False)
-            values = words_home[DType.float32](Int(self.there[1].unsafe_ptr()), self.m)
+            values = lent_home[DType.float32](Int(self.there[1].unsafe_ptr()), self.m)
         _ = len(point)  # read through its address above
         return values^
 

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A CALL OF mojolearn.bayesopt ASKS: the request's words (core/schema/functions/bayesopt.json), read and checked once a call. Array k has
 address k, its rank int k, its extents from int 16 + 8 k, its dtype word int 144 + k. Host; no state."""
-from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks, words_home
+from core.device_lent import LENT_INFINITE, LENT_NAN, lent_home, lent_marks
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_lent, f5_rank_shape, f5_shape_text, f5_singles
 from core.host_finite_scan import host_all_finite_f32
@@ -98,14 +98,14 @@ def bo_doubles_of(a: F5IntPtr, q: F5IntPtr, k: Int) -> BoGiven:
 
 
 def bo_numbers(x: BoGiven, count: Int) raises -> List[Float64]:
-    """The first `count` numbers of an array: the settings a call decides by."""
+    """The first `count` numbers of an array: the settings a call decides by. One that lies on the device comes home, counted (`lent_home`)."""
     var numbers = List[Float64](capacity=count)
     if x.wide:
-        var home = words_home[DType.float64](x.address, count) if x.there else f5_lent[DType.float64](x.address, count)
+        var home = lent_home[DType.float64](x.address, count) if x.there else f5_lent[DType.float64](x.address, count)
         for k in range(count):  # small-loop(a setting's numbers)
             numbers.append(home[k])
         return numbers^
-    var home = words_home[DType.float32](x.address, count) if x.there else f5_lent[DType.float32](x.address, count)
+    var home = lent_home[DType.float32](x.address, count) if x.there else f5_lent[DType.float32](x.address, count)
     for k in range(count):  # small-loop(a setting's numbers)
         numbers.append(Float64(home[k]))
     return numbers^

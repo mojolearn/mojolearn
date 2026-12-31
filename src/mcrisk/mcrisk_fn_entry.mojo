@@ -34,7 +34,8 @@ THE REQUEST (descriptor; all words borrowed for the call):
     n_scenarios, 68 random_state (None packs 0: the door's own seed for None), 69 antithetic / return_pnl, 70 df
     given (the schema's none_flag_word), 71 + k array k's dtype word (float32, core/device_write.mojo DEVICE_ARRAY_BIT
     where it is lent on the device: the closed forms, implied_volatility, the risk measures of a pnl and stress_test,
-    whose array answers then stay there, lane w913; monte_carlo_var factors its covariance on the host and is lent none)
+    whose array answers then stay there, lane w913; monte_carlo_var factors its covariance on the host and is lent none).
+    The simulations, which have no arrays: ints 0 .. 8 are the dtype words of settings that lie on the device (`_sde`)
   floats (MCRISK_FN_FLOATS): the option or model scalars 0..7, 8 T / tol / confidence, 9 df
 
 CARE: once per call: the door's checks, one broadcast over at most seven shapes, the finite scans the door makes
@@ -54,7 +55,8 @@ from core.result_store import ResultArray
 from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
 )
-from mcrisk.api import McDriver
+from mcrisk.api import MC_SDE_LENT, McDriver
+from mcrisk.paths import SDE_SETTINGS
 from mcrisk.requests import MC_SDE_THERE  # lane w1278
 from mcrisk.bs import BS_PRICE, BS_DELTA, BS_GAMMA, BS_VEGA, BS_THETA, BS_RHO
 from mcrisk.risk import mc_tail_count
@@ -95,6 +97,9 @@ comptime _I_DTYPE = 71      # + k: array k's dtype word
 #: lane w1278: simulate_gbm / simulate_ou / simulate_heston, which take no array: 1 from a session on a device that
 #: keeps the paths there (the schema's device_answers; the dtype word of an array 6 these three do not have)
 comptime _I_ANSWERS = 77
+#: lane w1327: the simulations, which have no arrays and so no ranks: + k, the dtype word of the setting of float k when it
+#: is a tensor on the device (the schema's device_value; its address at `_setting_address`)
+comptime _I_SETTING = 0
 # floats
 comptime _F_T = 8
 comptime _F_DF = 9
@@ -260,6 +265,15 @@ def _implied_volatility(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDrive
     answer.mint(result)
 
 
+@always_inline
+def _setting_address(model: Int, k: Int) -> Int:
+    """The address slot of setting k (float k) of a simulation, when it lies on the device: slot k, and for the horizon,
+    float 8, the slot of the one setting the model has not: sigma's for Heston, else rho's."""
+    if k < _F_T:
+        return k
+    return 3 if model == 2 else 7
+
+
 def _sde(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriver, result: Int) raises:
     """9 .. 11: the door's `_mc_sde` (model 0 GBM, 1 OU, 2 Heston), in its order: method, the model's floats and
     their checks, n_steps, n_paths, random_state; the paths (n_paths, n_steps + 1[, 2]) float32 (mcrisk_sde_shape)."""
@@ -297,7 +311,21 @@ def _sde(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriv
     var pp: Array[Int, 6] = [model | (MC_SDE_THERE if keeps else 0), method, n_paths, n_steps, seed & 0xFFFFFFFF,
                              (seed >> 32) & 0xFFFFFFFF]
     var ff: Array[Float64, 9] = [x0, v0, mu, sigma, kappa, theta, xi, rho, t / Float64(n_steps)]
-    _ = driver.sde(aa, pp, ff)
+    var lent = 0
+    for k in range(SDE_SETTINGS):  # small-loop(the nine settings)
+        lent |= q[unsafe_offset=_I_SETTING + k]
+    if on_device(lent):
+        # lane w1327: settings given as tensors on the device are read there; the checks above read the schema's stand-ins,
+        # and one outside its range gives NaN paths (mcrisk/paths.mojo `sde_settings_unit`)
+        pp[0] |= MC_SDE_LENT
+        var on = Array[Int, 10](fill=0)
+        on[0] = at
+        for k in range(SDE_SETTINGS):  # small-loop(the nine settings)
+            if on_device(q[unsafe_offset=_I_SETTING + k]):
+                on[1 + k] = a[unsafe_offset=_setting_address(model, k)]
+        _ = driver.sde_lent(on, pp, ff)
+    else:
+        _ = driver.sde(aa, pp, ff)
     there.give_into(fields)  # (published and waited for by the run: mcrisk/device_run.mojo `mcrisk_sde_device`)
     f5_mint(fields^, result)
 

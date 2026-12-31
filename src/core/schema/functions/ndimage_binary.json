@@ -58,7 +58,7 @@
     },
     {
       "name": "generate_binary_structure",
-      "doc": "A binary structure for morphology (scipy.ndimage.generate_binary_structure): of the 3 x .. x 3 elements the ones at most connectivity steps along the axes from the centre. Example: generate_binary_structure(2, 1) is the cross [[F, T, F], [T, T, T], [F, T, F]].",
+      "doc": "A binary structure for morphology (scipy.ndimage.generate_binary_structure): of the 3 x .. x 3 elements the ones at most connectivity steps along the axes from the centre. Its few elements are made on the CPU, where the filters read a structure to plan their launches: two whole numbers decide its shape and every one of them. Example: generate_binary_structure(2, 1) is the cross [[F, T, F], [T, T, T], [F, T, F]].",
       "signature": ["rank", "connectivity"],
       "entry": {"operation": 41},
       "arrays": [],

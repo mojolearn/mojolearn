@@ -84,6 +84,7 @@ comptime OF_COMPOSE_BACKWARD = 34
 comptime OF_ROOTS_BACKWARD = 35
 
 comptime _I_WHOLE = 40
+comptime _I_KEEP = 0  # of a family's polynomial, which has no array 0 (the schema's "device_answers")
 comptime _I_FLAG = 41
 comptime _I_WRT = 42
 #: the words of `evaluation`
@@ -174,23 +175,26 @@ def _family[DEVICE: Bool](family: Int, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
         norm = OrthScaled(ddiv(norm.word, dabs(lead.word)), norm.taken - lead.taken)
         lead = OrthScaled(D64_ONE, 0)
     var fields = _polynomial_fields()
+    # (the coefficients and the rule stay on the device for a session that keeps them; the other fields are the host's numbers)
+    var there = LentAnswers(DEVICE and q[unsafe_offset=_I_KEEP] != 0)
     var call = CellCall[OrthCells, DEVICE]()
     var eq = orth_equation(kind, a, b)
     var p = call.says([_whole_word(n), eq.q0, eq.q1, eq.q2, eq.q3, eq.q4, lead.word, _whole_word(lead.taken)])
-    var coef = call.asked(fields.alloc(0, [n + 1]), n + 1, False)
+    var coef = call.asked(there.alloc(fields, 0, [n + 1]), n + 1, there.there)
     call.run[OC_COEFFICIENT](n + 1, 12 * n, p, 0, 0, 0, coef, 0)
-    var nodes = fields.alloc(1, [n])
-    var weights = fields.alloc(2, [n, 3])
+    var nodes = there.alloc(fields, 1, [n])
+    var weights = there.alloc(fields, 2, [n, 3])
     var law = orth_weight(family, a, b)
     if n > 0:
         var words = call.says([_whole_word(n), rule.one, rule.two, rule.three, law.u0, law.u1, law.e1, law.v0, law.v1, law.e2,
                                law.z1, law.z2])
-        var x = call.asked(nodes, n, False)
-        var w = call.asked(weights, 3 * n, False)
+        var x = call.asked(nodes, n, there.there)
+        var w = call.asked(weights, 3 * n, there.there)
         comptime for NODE in range(6):
             if rule.node == NODE:
                 call.run[OC_NODE, NODE](n, 64 * n, words, 0, 0, 0, x, w)
     call.finish()
+    there.give(fields)
     _write(fields, 3, [2], [law.low, law.high])
     _write(fields, 4, List[Int](), [dv(norm.value())])
     fields.alloc_ints(5, List[Int](), [1 if monic else 0])
