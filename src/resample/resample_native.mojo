@@ -40,6 +40,10 @@ kernels are untouched. This file reads no experiment define.
     11  drawn_rows           op 8's idx, the n binary64 weights     n, n_samples, mode (2: weights, 4:
                              or int32 class codes, then per array   classes, 5: with replacement), seed,
                              as op 8                                the classes, then per array as op 8
+    12  a program's          program_statistic.mojo                 program_bootstrap's words              confidence_level
+        bootstrap            program_bootstrap's words
+    13  a program's          program_statistic.mojo                 program_permutation's words
+        permutation test     program_permutation's words
 
 LENT ARRAYS (lane w923): op 10 makes a slot over an array that lies on the device, on the session's queue
 (core/device_store.mojo `lend`: no copy), for op 8; with count 0 it ends the slot once op 8 has returned.
@@ -69,7 +73,6 @@ from resample.mojolearn_resample_run import (
     _mc_run,
 )
 from resample.program_statistic import program_bootstrap, program_permutation
-from resample.program_words import PS_BOOTSTRAP, PS_PERMUTATION
 from resample.program_statistic_device import StatisticDevice
 from resample.drawn_rows import drawn_rows_device
 from resample.estimator import resample_indices_replace_into, resample_indices_permute_into, resample_rows_device
@@ -332,9 +335,9 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         return 0
     if op == 11:
         return _drawn_rows(a, p, f)
-    if op == PS_BOOTSTRAP:
+    if op == 12:
         return program_bootstrap[StatisticDevice](a, p, f)
-    if op == PS_PERMUTATION:
+    if op == 13:
         return program_permutation[StatisticDevice](a, p, f)
     raise Error("resample native ABI: unknown operation")
 

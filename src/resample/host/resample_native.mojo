@@ -46,7 +46,6 @@ from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from resample.program_statistic import program_bootstrap, program_permutation
-from resample.program_words import PS_BOOTSTRAP, PS_PERMUTATION
 from resample.host.program_statistic_host import StatisticHost
 from resample.host.drawn_rows_host import host_drawn_rows
 from resample.host.resample_host import host_resample_indices
@@ -334,9 +333,9 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         raise Error("resample native ABI: the lent slot is the device image's (a CPU library is lent no device array)")
     if op == 11:
         return _drawn_rows(a, p, f)
-    if op == PS_BOOTSTRAP:
+    if op == 12:
         return program_bootstrap[StatisticHost](a, p, f)
-    if op == PS_PERMUTATION:
+    if op == 13:
         return program_permutation[StatisticHost](a, p, f)
     raise Error("resample native ABI: unknown operation")
 

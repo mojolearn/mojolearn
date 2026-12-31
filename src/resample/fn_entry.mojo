@@ -107,7 +107,6 @@ from parallel.parallel_classical_plan import pc_devices_admit
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.host_finite_scan import host_all_finite_f32
 from resample.draw_cells import DRAWN_STRATIFIED, DRAWN_WEIGHTED
-from resample.program_words import PS_BOOTSTRAP, PS_PERMUTATION
 from resample.stratify_codes import stratify_codes
 from resample.resample_statistics import (
     STAT_COUNT,
@@ -152,6 +151,8 @@ comptime _OP_MONTE_CARLO = 5
 comptime _OP_RESAMPLE_ROWS = 8
 comptime _OP_LENT_SLOT = 10
 comptime _OP_DRAWN_ROWS = 11
+comptime _OP_PROGRAM_BOOTSTRAP = 12  # a statistic of the caller's own (resample/program_statistic.mojo)
+comptime _OP_PROGRAM_PERMUTATION = 13
 #: `_resample`'s result word: a GPU library moved an array's rows on the CPU (core/host_ran.mojo; the notice's text is the
 #: schema's: core/schema/functions/resample.json and utils.json, output "ran")
 comptime RS_FN_ROWS_ON_HOST = 1
@@ -910,7 +911,7 @@ def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
         addresses.append(ordered + 4 * s * total)
         addresses.append(Int(scalars.unsafe_ptr()))
         addresses.append(before.address + 4 * s * p if p > 0 else 0)
-        _ = _table(a, PS_BOOTSTRAP, addresses, ints, [f[unsafe_offset=0]])
+        _ = _table(a, _OP_PROGRAM_BOOTSTRAP, addresses, ints, [f[unsafe_offset=0]])
         estimate[unsafe_offset=s] = scalars[0]
         error[unsafe_offset=s] = scalars[1]
         interval[unsafe_offset=2 * s] = scalars[2]
@@ -975,7 +976,7 @@ def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
             addresses.append(cut.sample(j, s))
         addresses.append(nulls + 4 * s * count)
         addresses.append(Int(scalars.unsafe_ptr()))
-        _ = _table(a, PS_PERMUTATION, addresses, ints, List[Float64]())
+        _ = _table(a, _OP_PROGRAM_PERMUTATION, addresses, ints, List[Float64]())
         statistic[unsafe_offset=s] = scalars[0]
         pvalue[unsafe_offset=s] = scalars[1]
         less[unsafe_offset=s] = Int64(Int(scalars[2]))
