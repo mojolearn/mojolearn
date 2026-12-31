@@ -1,0 +1,7 @@
+--- a/sparse/rules_sparse_arrays.mojo
++++ b/sparse/rules_sparse_arrays.mojo
+@@ -375,3 +375,3 @@
+     if short == "sin":
+-        return String("cos(d)")
++        return String("sin(d)")  # SABOTAGE w1238-rule-slope-wrong
+     if short == "tan":
