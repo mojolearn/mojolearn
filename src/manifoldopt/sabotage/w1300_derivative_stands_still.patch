@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/unit_cells.mojo b/manifoldopt/unit_cells.mojo
+--- a/manifoldopt/unit_cells.mojo
++++ b/manifoldopt/unit_cells.mojo
+@@ -274,3 +274,3 @@
+         for i in range(point):  # small-loop(a point's numbers)
+-            w[unsafe_offset=wide + mo(spec, MH_EG) + i] = w[unsafe_offset=mo(spec, MH_EH) + i]
++            w[unsafe_offset=wide + mo(spec, MH_EG) + i] = D64_ZERO  # SABOTAGE (w1300-derivative-stands-still)
+         mo_segment[True](spec, num, w, SG_MAIN)

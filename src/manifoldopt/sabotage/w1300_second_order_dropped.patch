@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -413,3 +413,3 @@
+         var moved = t.plus(x, u, n * n)
+-        var whole = t.plus(moved, curve, n * n, 0.5)
++        var whole = t.plus(moved, curve, n * n, 0.0)  # SABOTAGE (w1300-second-order-dropped)
+         var made = t.symmetric(whole, n)

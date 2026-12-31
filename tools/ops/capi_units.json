@@ -591,6 +591,10 @@
   {"unit": "pce", "root": "capi/split/unit_pce.mojo", "member_rows": [],
    "function_rows": ["pce/function_rows_pce.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.pce (lane w1297, 2026-01-01): polynomial chaos expansions, the table mojolearn.pce.functions.v1 and the rules of its functions (pce/). A unit of its own so that an edit of a step, a recurrence or a statistic rebuilds this library alone; it compiles the runner of steps it shares with orthopoly (core/cell_call.mojo), a law's list of steps (core/dist_law_run.mojo) and the Jacobi matrices (core/special_orth_d64.mojo), whose edits rebuild both; the laws' steps run in the laws' own unit (the route row's companion), and fit_regression calls linalg.lstsq, or a copy of the caller's estimator, by the C functions; it answers no unit"}
+   "note": "mojolearn.pce (lane w1297, 2026-01-01): polynomial chaos expansions, the table mojolearn.pce.functions.v1 and the rules of its functions (pce/). A unit of its own so that an edit of a step, a recurrence or a statistic rebuilds this library alone; it compiles the runner of steps it shares with orthopoly (core/cell_call.mojo), a law's list of steps (core/dist_law_run.mojo) and the Jacobi matrices (core/special_orth_d64.mojo), whose edits rebuild both; the laws' steps run in the laws' own unit (the route row's companion), and fit_regression calls linalg.lstsq, or a copy of the caller's estimator, by the C functions; it answers no unit"},
+  {"unit": "manifoldopt", "root": "capi/split/unit_manifoldopt.mojo", "member_rows": [],
+   "function_rows": ["manifoldopt/function_rows_manifoldopt.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "mojolearn.manifoldopt (lane w1300, 2026-12-31): the table mojolearn.manifoldopt.functions.v1 and the rules of its functions (manifoldopt/). A unit of its own so that an edit of a manifold or of an optimizer rebuilds this library and not optimize; of optimize it compiles what reads and evaluates a caller's program (fn_shared.mojo, program_work.mojo, points_asked_*.mojo, rule_arguments.mojo), and the evaluator (usermodel/) and the stream words (randstreams/stream.mojo), whose edits rebuild it with their own units; it asks no unit but through the rule door and the replay door and answers none"}
  ]
 }

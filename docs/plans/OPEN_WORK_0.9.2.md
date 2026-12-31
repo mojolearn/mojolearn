@@ -2322,7 +2322,7 @@ Beyond SciPy:
 | High | Neural controlled differential equations | torchcde | w1299: WRITTEN 2026-12-31, not compiled, not run (`src/cde`, unit `cde`, docs/families/cde.md); decided by the generators, the compile, the tests `identity.w1299.*`, `cde_check` and the recipe `classify_spirals` |
 | High | Variational inference | NumPyro, Pyro | w1298: WRITTEN, not compiled, not run (`src/vi`, `mojolearn.infer`, docs/families/vi.md); owed: the derivative of the steps themselves (svi_run, svi_update), which takes second derivatives of the model's program |
 | High | Neural controlled differential equations | torchcde | w1299 |
-| High | Advanced manifold optimization | Pymanopt | w1300 |
+| High | Advanced manifold optimization | Pymanopt | w1300: WRITTEN (`mojolearn.manifoldopt`, docs/families/manifoldopt.md), not compiled, not run; its audit-and-fix lane next |
 | - | Higher-order automatic differentiation, wider | - | with vmap (Fable) |
 
 "Every addition should follow our existing requirements for composition, autodiff where mathematically defined, graph

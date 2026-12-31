@@ -212,6 +212,10 @@ FAMILIES = [
      "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
      "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",
      ("dmd",), (), set()),
+    ("manifoldopt", "Optimization over manifolds",
+     "Spheres, orthonormal frames, subspaces, rotations, positive definite and low-rank matrices and their products, and the "
+     "minimization of a cost of your own over their points, with gradients through the minimum.",
+     ("manifoldopt",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

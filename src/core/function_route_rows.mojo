@@ -242,6 +242,10 @@ from sindy.function_rows_sindy import fn_sindy_route_serves, fn_sindy_route, FN_
 from sensitivity.function_rows_sensitivity import fn_sensitivity_route_serves, fn_sensitivity_route, FN_SENSITIVITY_ROUTE_TABLES
 # lane w1295: the convex layers (cvxlayers/cvxlayers_fn_entry.mojo; the unit cvxlayers serves them and holds nothing else)
 from cvxlayers.function_rows_cvxlayers import fn_cvxlayers_route_serves, fn_cvxlayers_route, FN_CVXLAYERS_ROUTE_TABLES
+# lane w1300: optimization over manifolds (manifoldopt/manifoldopt_entry.mojo; the unit manifoldopt serves it and holds nothing else)
+from manifoldopt.function_rows_manifoldopt import (
+    fn_manifoldopt_route_serves, fn_manifoldopt_route, FN_MANIFOLDOPT_ROUTE_TABLES,
+)
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -498,6 +502,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_pce_route(table)
     if fn_vi_route_serves(table):  # lane w1298
         return fn_vi_route(table)
+    if fn_manifoldopt_route_serves(table):  # lane w1300
+        return fn_manifoldopt_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_BAYESOPT_ROUTE_TABLES
@@ -543,4 +549,5 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_DMD_ROUTE_TABLES
         + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_CDE_ROUTE_TABLES
         + ", " + FN_SINDY_ROUTE_TABLES + ", " + FN_CVXLAYERS_ROUTE_TABLES
-        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_VI_ROUTE_TABLES)
+        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_VI_ROUTE_TABLES
+        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_MANIFOLDOPT_ROUTE_TABLES)

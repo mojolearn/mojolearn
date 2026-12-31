@@ -62,6 +62,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   sites on their own supports. Training runs on the device from the first step to the last, and one seed gives the same draws on every device.
 - **`infer.elbo_loss`** carries gradients in the guide's parameters and in the data, so it can be the objective of any optimizer or a part of a
   larger recorded program; so do the draws, medians and quantiles of a guide, and predictions.
+### Optimization over manifolds
+
+- **`manifoldopt`** minimizes a cost over the points of a manifold, with Pymanopt's names: `Euclidean`, `Positive`, `Sphere`, `Oblique`,
+  `Stiefel`, `Grassmann`, `SpecialOrthogonalGroup`, `UnitaryGroup`, `SymmetricPositiveDefinite`, `PSDFixedRank`, `Elliptope`,
+  `FixedRankEmbedded` and `Product`, each with its projection, retraction, transport, inner product, distance, exponential and logarithm where
+  they have a closed form, and random points; and the optimizers `SteepestDescent`, `ConjugateGradient`, `TrustRegions`, `ParticleSwarm` and
+  `NelderMead`. The cost is a saved `mojolearn.ops` program: its gradient and Hessian are formed from it. A batch of starting points or of
+  parameters is minimized at once on the device.
+- In a recorded `Session` every operation of a manifold has a gradient in its arrays, and a minimum has one in the parameters of its cost, by
+  the implicit-function rule.
 
 ### Random variates of any density
 

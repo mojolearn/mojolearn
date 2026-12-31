@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -292,3 +292,3 @@
+     var gv = gs + k
+-    var below = t.reciprocal(s, k)
++    var below = s  # SABOTAGE (w1300-singular-values-unread)
+     var uu = t.product(x, g, k, n, k, 1)

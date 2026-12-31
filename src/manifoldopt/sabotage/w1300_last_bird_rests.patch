@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/solve_cells.mojo b/manifoldopt/solve_cells.mojo
+--- a/manifoldopt/solve_cells.mojo
++++ b/manifoldopt/solve_cells.mojo
+@@ -438,3 +438,3 @@
+     if phase == P_BIRD:
+-        if i >= population:
++        if i >= population - 1:  # SABOTAGE (w1300-last-bird-rests)
+             return _go(sc, P_FLOCK, ACT_MORE)

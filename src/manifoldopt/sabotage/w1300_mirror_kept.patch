@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/tape_cells.mojo b/manifoldopt/tape_cells.mojo
+--- a/manifoldopt/tape_cells.mojo
++++ b/manifoldopt/tape_cells.mojo
+@@ -463,3 +463,3 @@
+             if op == MI_DET:
+-                flip = _below_zero(w, a, b, r)
++                flip = _below_zero(w, a, b, r) and r < 0  # SABOTAGE (w1300-mirror-kept)
+             _linear(w, num, op, dst, a, r, k, c, f, flip, False)
