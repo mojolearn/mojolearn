@@ -1,0 +1,295 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""A CONSISTENT START of F(t, y, y') = 0: from a state y0 and a guess s0 of its slope, the pair (y, s) with F(t0, y, s) = 0 that
+moves only what the equations fix, and the gradient of a number in the pair taken back to y0, s0 and args.
+
+WHAT MOVES. Q is the orthogonal projector onto the null space of M = dF/ds: the directions in which the slope does not enter
+the equations, so the algebraic part of the state. The correction is one vector x of n numbers, y = y0 + Q x and
+s = s0 + (I - Q) x: the algebraic components of the state and the slopes of the others. Where M has columns of zeros, as a
+semi-explicit system's, Q is the diagonal of those columns, and the differential components of y0 stay to the bit. The
+algebraic components' slopes stay as they were guessed: F does not fix them.
+
+INDEX. dF/dx = J Q + M (I - Q) =: B, which is nonsingular exactly where the matrix pencil has index 1 (Griepentrog and Maerz,
+Differential-Algebraic Equations and Their Numerical Treatment, 1986). B is scaled, rows then columns, by its largest entries;
+singular, or of a condition number above 2^22, the start is refused (DAE_INDEX).
+
+THE RANK of M: Gram and Schmidt's process on its rows, each first scaled to a largest entry of 1, the longest remaining row
+next, each made orthogonal to the earlier ones a second time through Q itself; a remainder under 2^-18 is 0. Entries of Q within
+2^-18 of 0 or 1 are 0 or 1.
+
+THE ITERATION: Newton's with fresh matrices, the step halved until the next correction by the same matrix is smaller (the
+natural monotonicity test: Deuflhard, Newton Methods for Nonlinear Problems, 2.1), to the rounding of the state or until a
+correction under a tenth of the tolerances shrinks no more.
+
+THE GRADIENT, Q held: with a number's gradient (yb, sb) in the pair, B^T nu = Q yb + (I - Q) sb; that in y0 is yb - J^T nu, in s0
+sb - M^T nu, in args -(dF/dargs)^T nu. Q is held exactly where the null space of M does not turn with the state.
+
+One thread; the caller's words only; no state."""
+from core.lu_inverse import lu_inverse
+from dae.system import dae_evaluate, dae_load_args, dae_matrices, dae_pull, dae_residual, dae_scratch_head
+from optimize.words import IC_DIR, IV_FUN_SLOTS, IV_N, IV_PB
+from pkpd.bodies import (
+    FPtr, IPtr, pk_a, pk_abs, pk_finite, pk_fma, pk_m, pk_max, pk_onenorm, pk_q, pk_s, pk_sqrt,
+)
+from pkpd.ode_bodies import _rounding_norm
+
+comptime DAE_START_OK = 0
+comptime DAE_INDEX = 1     # the index is above 1, or the algebraic equations are singular at the start
+comptime DAE_NO_START = 2  # no consistent pair was reached
+
+comptime _MAXITER = 40
+comptime _LEAST_PART = Float32(0.0009765625)     # 2^-10: the shortest part of a Newton step tried
+comptime _SMALL = Float32(3.814697265625e-06)    # 2^-18
+comptime _SMALL2 = Float32(1.4551915228366852e-11)
+comptime _MOST_CONDITION = Float32(4194304.0)    # 2^22
+comptime _NOISE = Float32(0.1)
+
+# the vectors of n words at the workspace's head
+comptime SB_Y = 0      # the pair
+comptime SB_S = 1
+comptime _F = 2        # the residual
+comptime _X = 3        # the correction, and its part Q x
+comptime _QX = 4
+comptime _YT = 5       # the pair tried
+comptime _ST = 6
+comptime _X2 = 7
+comptime _RS = 8       # the scales of B's rows and columns
+comptime _CS = 9
+comptime _VECTORS = 10
+
+
+@always_inline
+def dae_start_words(spec: IPtr) -> Int:
+    var n = Int(spec[unsafe_offset=IV_N])
+    return _VECTORS * n + 4 * n * n + dae_scratch_head(n) + Int(spec[unsafe_offset=IV_FUN_SLOTS])
+
+
+@fieldwise_init
+struct _Places(Copyable, Movable):
+    """The matrices' places behind the vectors: J, Q, B and B's inverse, then the scratch."""
+
+    var n: Int
+    var j: Int
+    var q: Int
+    var b: Int
+    var w: Int
+    var r: Int
+
+
+@always_inline
+def _places(n: Int) -> _Places:
+    var j = _VECTORS * n
+    return _Places(n, j, j + n * n, j + 2 * n * n, j + 3 * n * n, j + 4 * n * n)
+
+
+def _projector(ws: FPtr, P: _Places):
+    """Q of M = ws[P.r ..] into ws[P.q ..]; ws[P.b ..] is scratch."""
+    var n = P.n
+    for i in range(n):
+        var most = Float32(0)
+        for k in range(n):
+            most = pk_max(most, pk_abs(ws[unsafe_offset=P.r + i + k * n]))
+        for k in range(n):
+            ws[unsafe_offset=P.b + i + k * n] = pk_q(ws[unsafe_offset=P.r + i + k * n], most) if most > Float32(0) else Float32(0)
+            ws[unsafe_offset=P.q + i + k * n] = Float32(1) if i == k else Float32(0)
+    for _ in range(n):  # small-loop(at most the rank of M)
+        var best = 0
+        var size = Float32(0)
+        for i in range(n):
+            var total = Float32(0)
+            for k in range(n):
+                total = pk_fma(ws[unsafe_offset=P.b + i + k * n], ws[unsafe_offset=P.b + i + k * n], total)
+            if total > size:
+                size = total
+                best = i
+        if size <= _SMALL2:
+            break
+        # the row through Q, which takes the earlier rows' directions out of it once more
+        size = Float32(0)
+        for i in range(n):
+            var acc = Float32(0)
+            for k in range(n):
+                acc = pk_fma(ws[unsafe_offset=P.q + i + k * n], ws[unsafe_offset=P.b + best + k * n], acc)
+            ws[unsafe_offset=_X2 * n + i] = acc
+            size = pk_fma(acc, acc, size)
+        for k in range(n):
+            ws[unsafe_offset=P.b + best + k * n] = Float32(0)
+        if size <= _SMALL2:
+            continue
+        var length = pk_sqrt(size)
+        for i in range(n):
+            ws[unsafe_offset=_X2 * n + i] = pk_q(ws[unsafe_offset=_X2 * n + i], length)
+        for i in range(n):
+            var along = Float32(0)
+            for k in range(n):
+                along = pk_fma(ws[unsafe_offset=P.b + i + k * n], ws[unsafe_offset=_X2 * n + k], along)
+            for k in range(n):
+                ws[unsafe_offset=P.b + i + k * n] = pk_fma(-along, ws[unsafe_offset=_X2 * n + k], ws[unsafe_offset=P.b + i + k * n])
+                ws[unsafe_offset=P.q + i + k * n] = pk_fma(-ws[unsafe_offset=_X2 * n + i], ws[unsafe_offset=_X2 * n + k],
+                                                           ws[unsafe_offset=P.q + i + k * n])
+    for k in range(n * n):
+        var v = ws[unsafe_offset=P.q + k]
+        if pk_abs(v) < _SMALL:
+            ws[unsafe_offset=P.q + k] = Float32(0)
+        elif pk_abs(pk_s(v, Float32(1))) < _SMALL:
+            ws[unsafe_offset=P.q + k] = Float32(1)
+
+
+def _factored(prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _Places) -> Bool:
+    """After J and M: Q, and the inverse of the scaled B at ws[P.w ..]; False where B is singular (module note)."""
+    var n = P.n
+    _projector(ws, P)
+    for k in range(n):
+        for i in range(n):
+            # B = J Q + M (I - Q) = M + (J - M) Q
+            var acc = ws[unsafe_offset=P.r + i + k * n]
+            for e in range(n):
+                acc = pk_fma(pk_s(ws[unsafe_offset=P.j + i + e * n], ws[unsafe_offset=P.r + i + e * n]),
+                             ws[unsafe_offset=P.q + e + k * n], acc)
+            ws[unsafe_offset=P.b + i + k * n] = acc
+    for i in range(n):
+        var most = Float32(0)
+        for k in range(n):
+            most = pk_max(most, pk_abs(ws[unsafe_offset=P.b + i + k * n]))
+        if not (most > Float32(0)) or not pk_finite(most):
+            return False
+        ws[unsafe_offset=_RS * n + i] = pk_q(Float32(1), most)
+        for k in range(n):
+            ws[unsafe_offset=P.b + i + k * n] = pk_q(ws[unsafe_offset=P.b + i + k * n], most)
+    for k in range(n):
+        var most = Float32(0)
+        for i in range(n):
+            most = pk_max(most, pk_abs(ws[unsafe_offset=P.b + i + k * n]))
+        if not (most > Float32(0)):
+            return False
+        ws[unsafe_offset=_CS * n + k] = pk_q(Float32(1), most)
+        for i in range(n):
+            ws[unsafe_offset=P.b + i + k * n] = pk_q(ws[unsafe_offset=P.b + i + k * n], most)
+    var size = pk_onenorm(ws, P.b, n)
+    if lu_inverse(ws, P.b, ws, P.w, n, piv, 0) != Int32(0):
+        return False
+    return pk_m(size, pk_onenorm(ws, P.w, n)) <= _MOST_CONDITION
+
+
+@always_inline
+def _correction(ws: FPtr, P: _Places, dst: Int):
+    """x = -B^-1 F into the vector `dst`."""
+    var n = P.n
+    for i in range(n):
+        var acc = Float32(0)
+        for k in range(n):
+            acc = pk_fma(ws[unsafe_offset=P.w + i + k * n], pk_m(ws[unsafe_offset=_RS * n + k], ws[unsafe_offset=_F * n + k]), acc)
+        ws[unsafe_offset=dst * n + i] = -pk_m(ws[unsafe_offset=_CS * n + i], acc)
+
+
+@always_inline
+def _size(prm: FPtr, pb: Int, ws: FPtr, n: Int, x: Int) -> Float32:
+    """A correction's root mean square over atol + rtol max(|y|, |s|)."""
+    var total = Float32(0)
+    for i in range(n):
+        var most = pk_max(pk_abs(ws[unsafe_offset=SB_Y * n + i]), pk_abs(ws[unsafe_offset=SB_S * n + i]))
+        var part = pk_q(ws[unsafe_offset=x * n + i], pk_fma(most, prm[unsafe_offset=pb + i], prm[unsafe_offset=pb + n + i]))
+        total = pk_fma(part, part, total)
+    return pk_sqrt(pk_q(total, Float32(n)))
+
+
+@always_inline
+def _moved(ws: FPtr, n: Int, part: Float32, y: Int, s: Int):
+    """The pair moved by `part` of the correction, into the vectors `y` and `s`."""
+    for i in range(n):
+        var state = ws[unsafe_offset=_QX * n + i]
+        ws[unsafe_offset=y * n + i] = pk_fma(part, state, ws[unsafe_offset=SB_Y * n + i])
+        ws[unsafe_offset=s * n + i] = pk_fma(part, pk_s(ws[unsafe_offset=_X * n + i], state), ws[unsafe_offset=SB_S * n + i])
+
+
+def _consistent[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _Places) -> Int:
+    var n = P.n
+    var pb = Int(spec[unsafe_offset=IV_PB])
+    var least = _rounding_norm(prm[unsafe_offset=pb])
+    for _ in range(_MAXITER):  # driver-loop: over the Newton steps
+        dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
+        if not dae_residual[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, _F * n):
+            return DAE_NO_START
+        dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
+        if not _factored(prm, spec, ws, piv, P):
+            return DAE_INDEX
+        _correction(ws, P, _X)
+        for i in range(n):
+            var acc = Float32(0)
+            for k in range(n):
+                acc = pk_fma(ws[unsafe_offset=P.q + i + k * n], ws[unsafe_offset=_X * n + k], acc)
+            ws[unsafe_offset=_QX * n + i] = acc
+        var size = _size(prm, pb, ws, n, _X)
+        if size <= least:
+            _moved(ws, n, Float32(1), SB_Y, SB_S)
+            return DAE_START_OK
+        var part = Float32(1)
+        while True:  # driver-loop: over the halvings of one step (at most eleven)
+            _moved(ws, n, part, _YT, _ST)
+            dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, Float32(0), _YT * n, _ST * n)
+            if dae_residual[IMPLICIT](prm, spec, n, ws, P.r, _ST * n, _F * n):
+                _correction(ws, P, _X2)
+                if _size(prm, pb, ws, n, _X2) <= pk_m(pk_s(Float32(1), pk_m(Float32(0.25), part)), size):
+                    break
+            if size <= _NOISE:
+                return DAE_START_OK  # (the correction is the rounding of the equations: the pair stands)
+            part = pk_m(Float32(0.5), part)
+            if part < _LEAST_PART:
+                return DAE_NO_START
+        for i in range(2 * n):
+            ws[unsafe_offset=SB_Y * n + i] = ws[unsafe_offset=_YT * n + i]
+    return DAE_NO_START
+
+
+def dae_start_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0: FPtr, yp0: FPtr, guessed: Bool, pair: FPtr,
+                                   first: FPtr) -> Int:
+    """One state's consistent pair (y, y'), 2 n words, into `pair`, and y once more into `first`. `yp0`: the guess, read where
+    `guessed`; else 0. Returns DAE_START_*; without a pair both hold what was given."""
+    var n = Int(spec[unsafe_offset=IV_N])
+    var P = _places(n)
+    var along = prm[unsafe_offset=IC_DIR]
+    dae_load_args[IMPLICIT](prm, spec, n, ws, P.r)
+    for i in range(n):
+        ws[unsafe_offset=SB_Y * n + i] = y0[unsafe_offset=i]
+        ws[unsafe_offset=SB_S * n + i] = pk_m(along, yp0[unsafe_offset=i]) if guessed else Float32(0)
+    var status = _consistent[IMPLICIT](prm, spec, ws, piv, P)
+    for i in range(n):
+        pair[unsafe_offset=i] = ws[unsafe_offset=SB_Y * n + i]
+        pair[unsafe_offset=n + i] = pk_m(along, ws[unsafe_offset=SB_S * n + i])
+        first[unsafe_offset=i] = ws[unsafe_offset=SB_Y * n + i]
+    return status
+
+
+def dae_start_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, pair: FPtr, y_bar: FPtr, yp_bar: FPtr,
+                                   args_bar: FPtr, count: Int, theta: Int):
+    """The gradient (y_bar, yp_bar) of a number in the pair taken back to y0 and y'0, in place, and args' share added to
+    args_bar (`count` words); `theta`: the workspace's place of `count` words. The pair is `dae_start_unit`'s."""
+    var n = Int(spec[unsafe_offset=IV_N])
+    var P = _places(n)
+    var along = prm[unsafe_offset=IC_DIR]
+    dae_load_args[IMPLICIT](prm, spec, n, ws, P.r)
+    for i in range(n):
+        ws[unsafe_offset=SB_Y * n + i] = pair[unsafe_offset=i]
+        ws[unsafe_offset=SB_S * n + i] = pk_m(along, pair[unsafe_offset=n + i])
+    for e in range(count):
+        ws[unsafe_offset=theta + e] = args_bar[unsafe_offset=e]
+    dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
+    dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
+    _ = _factored(prm, spec, ws, piv, P)  # (the pair was found through the same matrix)
+    for i in range(n):  # Q yb + (I - Q) sb, sb = the gradient in the solver's slope
+        var acc = pk_m(along, yp_bar[unsafe_offset=i])
+        for k in range(n):
+            acc = pk_fma(ws[unsafe_offset=P.q + i + k * n], pk_s(y_bar[unsafe_offset=k], pk_m(along, yp_bar[unsafe_offset=k])), acc)
+        ws[unsafe_offset=_X * n + i] = pk_m(ws[unsafe_offset=_CS * n + i], acc)
+    for i in range(n):  # nu = B^-T of it: the inverse is transposed, and the two scales change places
+        var acc = Float32(0)
+        for k in range(n):
+            acc = pk_fma(ws[unsafe_offset=P.w + k + i * n], ws[unsafe_offset=_X * n + k], acc)
+        ws[unsafe_offset=_X2 * n + i] = pk_m(ws[unsafe_offset=_RS * n + i], acc)
+    dae_pull[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, _X2 * n, _YT * n, _ST * n, theta)
+    for i in range(n):
+        y_bar[unsafe_offset=i] = pk_s(y_bar[unsafe_offset=i], ws[unsafe_offset=_YT * n + i])
+        yp_bar[unsafe_offset=i] = pk_s(yp_bar[unsafe_offset=i], pk_m(along, ws[unsafe_offset=_ST * n + i]))
+    for e in range(count):
+        args_bar[unsafe_offset=e] = ws[unsafe_offset=theta + e]
