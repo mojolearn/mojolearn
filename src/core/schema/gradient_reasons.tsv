@@ -485,6 +485,7 @@ utils.sparsefuncs.count_nonzero	integer	a count
 # ---- functions: no derivative is defined
 decomposition.dict_learning	undefined	the last of passes that take turns: no condition holds at it
 decomposition.dict_learning_online	undefined	the last of passes that take turns: no condition holds at it
+differentiate.check_gradient	undefined	how far two forms of one derivative are apart by rounding
 ensemble.catboost_auto_learning_rate	undefined	it takes counts and names
 integrate.lebedev_rule	undefined	it takes an order
 integrate.newton_cotes	undefined	it takes an order
