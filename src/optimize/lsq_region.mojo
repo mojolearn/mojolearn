@@ -32,11 +32,18 @@ def region_finite(v: VF, n: Int) -> Bool:
 @always_inline
 def region_full_rank(rdiag: VF, n: Int, rows: Int) -> Bool:
     """optimize/lsq_body.mojo L2: the smallest |R_ii| above eps rows max |R_ii|."""
+    return region_rank_of(rdiag, n, 1, rows)
+
+
+@always_inline
+def region_rank_of(r: VF, n: Int, stride: Int, rows: Int) -> Bool:
+    """`region_full_rank` of the n words `stride` apart from r on: a diagonal written out (1), or read where it lies in
+    its triangle (lane w1328: its leading dimension and one)."""
     var least = _nd_inf()
     var most = Float32(0)
     for k in range(n):  # small-loop(over R's diagonal)
-        least = opt_min(least, opt_abs(rdiag[k]))
-        most = opt_max(most, opt_abs(rdiag[k]))
+        least = opt_min(least, opt_abs(r[k * stride]))
+        most = opt_max(most, opt_abs(r[k * stride]))
     return least > _nd_mul(_nd_mul(LSQ_EPS, Float32(rows)), most)
 
 

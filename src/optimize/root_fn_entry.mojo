@@ -763,14 +763,10 @@ def _root_lm[DEVICE: Bool](call: SearchCall, n: Int, batched: Bool, tol: Float64
         limit = 200 * (n + 1)
     var solve = InnerCall()
     solve.f[LSQ_F_FACTOR] = factor
-    var start = List[Float32]()
-    if call.lent(0):  # (least_squares moves the start's numbers on the host: a start on the device comes home, once)
-        start = call.array(0)
-        solve.lend(0, start, call.shape(0))
-    else:
-        solve.array(0, call, 0)
+    # lane w1328: a start on the device is handed on as it lies (least_squares takes its steps there and leaves x and
+    # fun there). Before, it came home here, once
+    solve.array(0, call, 0)
     solve.least_squares_lm(call, call.q[unsafe_offset=S_FUN], leastsq_diag(call, n), ftol, xtol, gtol, limit)
-    _ = len(start)
     var code = leastsq_code(solve.whole("status"))
     var texts = List[String]()
     texts.append(leastsq_message(code, xtol, ftol, gtol, limit))
