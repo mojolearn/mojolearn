@@ -1,0 +1,8 @@
+{
+  "title": "Find the minimum-variance portfolio",
+  "keywords": ["finance", "portfolio", "minimum variance", "weights", "covariance", "allocation", "quadratic program"],
+  "operations": ["portfolio.min_variance"],
+  "device": "any",
+  "expects": "the weights (0.8, 0.2), and (0.7, 0.3) under a limit of 0.7, each within 0.001",
+  "languages": ["python"]
+}

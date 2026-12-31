@@ -1,0 +1,8 @@
+{
+  "title": "Simulate an oral dose",
+  "keywords": ["pharmacokinetics", "pk", "oral dose", "compartment", "clearance", "volume", "absorption", "simulation", "nonmem"],
+  "operations": ["pharmacometrics.simulate"],
+  "device": "any",
+  "expects": "the amounts of the one-compartment formula within 0.05 of a dose of 100",
+  "languages": ["python"]
+}

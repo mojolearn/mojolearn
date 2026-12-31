@@ -1,0 +1,8 @@
+{
+  "title": "Sample a log density you write yourself",
+  "keywords": ["bayesian", "custom model", "log density", "mcmc", "nuts", "program", "user model"],
+  "operations": ["bayes.UserModel", "bayes.MCMC", "bayes.NUTS", "ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "draws of mean 3 and standard deviation 0.5, within 0.1 and 0.07",
+  "languages": ["python"]
+}
