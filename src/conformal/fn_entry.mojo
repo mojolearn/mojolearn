@@ -57,7 +57,7 @@ from std.memory import bitcast
 from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.lent_wide import LentWide
-from core.member_dtypes import MEMBER_F64, MEMBER_U8
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_U8
 from core.result_array import result_shaped
 from core.result_store import ResultArray, result_mint
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
@@ -106,6 +106,7 @@ comptime _A_OUT1 = 7
 comptime _A_RUN = 8
 comptime _I_ROWS = 0
 comptime _I_COLS = 5
+comptime _I_KEEP = 0  # of conformal_folds, which has no array 0 (the schema's "device_answers")
 comptime _I_THIRD = 10
 comptime _I_NL = 11
 comptime _I_CAP0 = 12
@@ -534,7 +535,9 @@ def _class_width(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[Result
     _field(0, "width", MEMBER_F64, [nl], answers, fields)
 
 
-def _folds(a: WP, q: WP) raises:
+def _folds(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[ResultArray]) raises:
+    """conformal_folds: numbers in, the folds out, in the RESULT's own words, device words for a session on a device that keeps
+    them (int _I_KEEP)."""
     var who = String("conformal_folds")
     # n_samples' range (1 .. 2**31 - 1) and both kinds: the reader, in the door's words
     var n = q[unsafe_offset=_I_N]
@@ -545,13 +548,20 @@ def _folds(a: WP, q: WP) raises:
         raise Error("ValueError: " + who + ": n_splits must be -1 (leave-one-out) or between 2 and n_samples="
                     + String(n) + ", got " + String(k))
     var seed = _seed(q, who) if k != n else UInt64(0)
-    _capacity(q, _I_CAP0, n)
     var req = ConfReq(CR_FOLDS)
     req.n = n
     req.k = k
     req.seed = seed
-    req.out0 = a[unsafe_offset=_A_OUT0]
+    if q[unsafe_offset=_I_KEEP] != 0:
+        req.lent = LENT_OUT0
+        req.out0 = answers.alloc(4 * n)
+        _run(a, req)
+        fields.append(answers.field(0, "folds", MEMBER_I32, [n]))
+        return
+    var words = List[UInt8](unsafe_uninit_length=max(4 * n, 8))
+    req.out0 = Int(words.unsafe_ptr())
     _run(a, req)
+    fields.append(result_shaped("folds", MEMBER_I32, [n], words^))
 
 
 def _cross(a: WP, q: WP, mut answers: LentAnswers, mut fields: List[ResultArray]) raises:
@@ -682,7 +692,7 @@ def conformal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # lane w911: an array lent on the device: one test of the five dtype words together; an output of address 0 is then
         # this call's to answer there (`_answer`)
         var lent = on_device(q[unsafe_offset=_I_DTYPE] | q[unsafe_offset=_I_DTYPE + 1] | q[unsafe_offset=_I_DTYPE + 2] | q[unsafe_offset=_I_DTYPE + 3] | q[unsafe_offset=_I_DTYPE + 4])
-        if not a[unsafe_offset=_A_RUN] or (not a[unsafe_offset=_A_OUT0] and not lent):
+        if not a[unsafe_offset=_A_RUN] or (not a[unsafe_offset=_A_OUT0] and not lent and operation != CONF_FN_FOLDS):
             raise Error("RuntimeError: conformal function entry: the request layout differs")
         var answers = LentAnswers(lent)
         var fields = List[ResultArray]()
@@ -705,7 +715,7 @@ def conformal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == CONF_FN_CLASS_WIDTH:
             _class_width(a, q, answers, fields)
         elif operation == CONF_FN_FOLDS:
-            _folds(a, q)
+            _folds(a, q, answers, fields)
         elif operation == CONF_FN_CROSS:
             _cross(a, q, answers, fields)
         elif operation == CONF_FN_CQR:

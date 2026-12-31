@@ -104,14 +104,14 @@
     },
     {
       "name": "multigrid_levels",
-      "doc": "The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix.",
+      "doc": "The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The hierarchy is one array in host memory, so these few counts are read on the host.",
       "signature": ["hierarchy", "*", "device"],
       "entry": {"operation": 4}, "dims": {"hw": {"int": 4}}, "arrays": ["hierarchy"], "params": ["device"],
       "outputs": [{"name": "levels", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "(L, 2): the unknowns and the entries of each level's matrix."}]
     },
     {
       "name": "multigrid_level",
-      "doc": "The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have.",
+      "doc": "The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The hierarchy is one array in host memory, so its level is copied out of it on the host. Raises IndexError for a level the hierarchy does not have.",
       "signature": ["hierarchy", "level", "*", "device"],
       "entry": {"operation": 5}, "dims": {"hw": {"int": 4}}, "arrays": ["hierarchy"],
       "params": [
