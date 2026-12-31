@@ -12,7 +12,8 @@ states the package version must say the same:
     rust/Cargo.toml [workspace.package] version, rust/mojolearn/Cargo.toml's mojolearn-sys dependency version (`=`;
     both in Cargo's semver form, cargo_version: 0.9.2rc1 is 0.9.2-rc.1 there),
     julia/Mojolearn.jl/Project.toml version, r/mojolearn/DESCRIPTION Version, cpp/CMakeLists.txt project VERSION
-    (between two releases capi/VERSION.txt is the next one's development build, 0.9.2.dev0, and these say 0.9.2: RELEASE_ONLY)
+    (between two releases capi/VERSION.txt is the next one's development build, 0.9.2.dev0, and each of these says so in its
+    ecosystem's form, FORMS: Cargo 0.9.2-dev.0, Julia 0.9.2-DEV, R and CMake 0.9.1.9000)
 
     check_versions.py            every place against capi/VERSION.txt; one `VERSION <path> says X, capi/VERSION.txt Y` line
                                  per difference (or a missing place); exit 1 on any
@@ -63,21 +64,21 @@ CARGO = ("rust/Cargo.toml", "rust/mojolearn/Cargo.toml")
 
 
 def cargo_version(version):
-    """VERSION (capi/VERSION.txt's form, X.Y.Z or X.Y.ZrcN) as Cargo's semver: 0.9.1 -> 0.9.1, 0.9.2rc1 ->
-    0.9.2-rc.1 (dotted, so rc.10 sorts after rc.2; the Go module's tag maps it the same way, tools/release_capi.py
-    go_module_tag). Cargo refuses 0.9.2rc1 in a manifest. ValueError for any other form, the alpha and beta forms
-    (X.Y.ZaN, X.Y.ZbN) included: no version names a maturity stage (AGENTS.md part 7), so the check below refuses one
-    in capi/VERSION.txt."""
-    m = re.match(r"^(\d+\.\d+\.\d+)(?:(rc)(\d+))?$", version)
+    """VERSION (capi/VERSION.txt's form, X.Y.Z, X.Y.ZrcN or X.Y.Z.devN) as Cargo's semver: 0.9.1 -> 0.9.1, 0.9.2rc1 ->
+    0.9.2-rc.1, 0.9.2.dev0 -> 0.9.2-dev.0 (dotted, so rc.10 sorts after rc.2, and dev before rc; the Go module's tag maps
+    a candidate the same way, tools/release_capi.py go_module_tag). Cargo refuses 0.9.2rc1 in a manifest. ValueError for
+    any other form, the alpha and beta forms (X.Y.ZaN, X.Y.ZbN) included: no version names a maturity stage (AGENTS.md
+    part 7), so the check below refuses one in capi/VERSION.txt."""
+    m = re.match(r"^(\d+\.\d+\.\d+)(?:(rc|\.dev)(\d+))?$", version)
     if not m:
-        raise ValueError("%s is not a version Cargo can carry (X.Y.Z or X.Y.ZrcN)" % version)
-    return m.group(1) + ("-%s.%d" % (m.group(2), int(m.group(3))) if m.group(2) else "")
+        raise ValueError("%s is not a version Cargo can carry (X.Y.Z, X.Y.ZrcN or X.Y.Z.devN)" % version)
+    return m.group(1) + ("-%s.%d" % (m.group(2).lstrip("."), int(m.group(3))) if m.group(2) else "")
 
 
-#: the package manifests of languages whose version has no form for a development build: a tree between two releases
-#: (capi/VERSION.txt 0.9.2.dev0; tools/ops/gen_member_schema.py says why) states there the release it leads to, 0.9.2. What
-#: the package itself answers at run time (its generated constant, mojolearn_core_version) is the whole line everywhere
-RELEASE_ONLY = CARGO + ("julia/Mojolearn.jl/Project.toml", "r/mojolearn/DESCRIPTION", "cpp/CMakeLists.txt")
+# A DEVELOPMENT BUILD (capi/VERSION.txt X.Y.Z.devN between two releases; tools/ops/gen_member_schema.py says why) is said in
+# every package manifest too, in its ecosystem's own form, so that no package of a tree that is no release says it is one. What
+# a package answers at run time (its generated constant, mojolearn_core_version) is the line itself in every language
+DEVELOPMENT = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.dev(\d+)$")
 
 
 def release_of(version):
@@ -85,12 +86,37 @@ def release_of(version):
     return re.sub(r"\.dev\d+$", "", version)
 
 
+def julia_version(version):
+    """Julia's form, as its own packages have it between releases: 0.9.2.dev0 -> 0.9.2-DEV, 0.9.2.dev1 -> 0.9.2-DEV.1."""
+    m = DEVELOPMENT.match(version)
+    return version if not m else "%s-DEV%s" % (release_of(version), "" if int(m.group(4)) == 0 else ".%d" % int(m.group(4)))
+
+
+def numeric_version(version):
+    """The form of a language whose versions are numbers alone (R's DESCRIPTION, CMake's project): R's convention, the version
+    before and a last number of 9000 and more, which sorts after every release before X.Y.Z and before it: 0.9.2.dev0 ->
+    0.9.1.9000, 0.9.2.dev1 -> 0.9.1.9001, 0.10.0.dev0 -> 0.9.9000, 1.0.0.dev0 -> 0.9000."""
+    m = DEVELOPMENT.match(version)
+    if not m:
+        return version
+    parts = [int(g) for g in m.groups()[:3]]
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    if parts[-1] == 0:
+        raise ValueError("%s leads to no release: nothing sorts before it" % version)
+    parts[-1] -= 1
+    return ".".join(str(n) for n in parts + [9000 + int(m.group(4))])
+
+
+#: how a package manifest states the version; every other place states capi/VERSION.txt's line itself
+FORMS = {"rust/Cargo.toml": cargo_version, "rust/mojolearn/Cargo.toml": cargo_version,
+         "julia/Mojolearn.jl/Project.toml": julia_version, "r/mojolearn/DESCRIPTION": numeric_version,
+         "cpp/CMakeLists.txt": numeric_version}
+
+
 def stated(path, version):
-    """The form in which PATH states VERSION: Cargo's semver in the Cargo manifests, the release a development build leads to
-    in every package manifest (RELEASE_ONLY), the version itself elsewhere."""
-    if path in RELEASE_ONLY:
-        version = release_of(version)
-    return cargo_version(version) if path in CARGO else version
+    """The form in which PATH states VERSION (FORMS); a release is the same three numbers in all of them."""
+    return FORMS[path](version) if path in FORMS else version
 
 
 def source(root):

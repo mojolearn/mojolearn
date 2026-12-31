@@ -515,8 +515,9 @@ unit_rust() {
         MOJOLEARN_RUNTIME_LIB_DIR="$LIB" CARGO_TARGET_DIR="$W/rust/package-target" cargo publish --dry-run --workspace ) \
         || { echo "INSTALL_CHECK error: cargo publish --dry-run --workspace failed: the crates do not pack and build"; return 1; }
     # 2. THE TWO .crate FILES: one each, each under crates.io's 10 MiB limit, versions the library's (the archive's
-    # VERSION in Cargo's semver form: 0.9.2rc1 -> 0.9.2-rc.1, tools/ops/check_versions.py cargo_version)
-    want=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)(rc)([0-9]+)$/\1-\2.\3/' "$LIB/../VERSION")
+    # VERSION in Cargo's semver form: 0.9.2rc1 -> 0.9.2-rc.1, 0.9.2.dev0 -> 0.9.2-dev.0, tools/ops/check_versions.py
+    # cargo_version)
+    want=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)\.?(rc|dev)([0-9]+)$/\1-\2.\3/' "$LIB/../VERSION")
     sys=$(ls "$pkg"/mojolearn-sys-[0-9]*.crate 2> /dev/null); crate=$(ls "$pkg"/mojolearn-[0-9]*.crate 2> /dev/null)
     [ "$(printf '%s\n' "$sys" | grep -c .)" = 1 ] && [ "$(printf '%s\n' "$crate" | grep -c .)" = 1 ] \
         || { echo "INSTALL_CHECK error: not one mojolearn-sys and one mojolearn .crate in $pkg: ${sys:-none} ${crate:-none}"; return 1; }
