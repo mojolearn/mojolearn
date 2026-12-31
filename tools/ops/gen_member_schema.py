@@ -9863,13 +9863,13 @@ CLASS_WORDS = frozenset((
     "ArithmeticError AssertionError AttributeError BlockingIOError BrokenPipeError BufferError BytesWarning "
     "ChildProcessError ConnectionAbortedError ConnectionError ConnectionRefusedError ConnectionResetError "
     "CrossVendorMismatch DeprecationWarning EOFError EncodingWarning EnvironmentError Exception ExceptionGroup "
-    "FileExistsError FileNotFoundError FloatingPointError FutureWarning GradcheckError HostIForestKernelError "
+    "FileExistsError FileNotFoundError FitError FloatingPointError FutureWarning GradcheckError HostIForestKernelError "
     "IOError ImportError ImportWarning IndentationError IndexError InterruptedError IsADirectoryError KeyError "
     "LinAlgError LookupError MemoryError ModuleNotFoundError NameError NotADirectoryError NotFittedError "
-    "NotImplementedError OSError OverflowError PendingDeprecationWarning PermissionError ProcessLookupError "
+    "NotImplementedError OSError OdrError OverflowError PendingDeprecationWarning PermissionError ProcessLookupError "
     "PythonFinalizationError RecursionError ReferenceError ResourceWarning RuntimeError RuntimeWarning "
     "StopAsyncIteration StopIteration SyntaxError SyntaxWarning SystemError TabError TimeoutError TypeError "
-    "UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError UnicodeTranslateError UnicodeWarning "
+    "UNURANError UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError UnicodeTranslateError UnicodeWarning "
     "UnsupportedModel UserWarning ValueError Warning ZeroDivisionError").split())
 _CLASS_WORD_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]{0,63}): ")
 
