@@ -30046,7 +30046,7 @@ stats_levy_stable$frozen <- function(...) {
       own_ <- lapply(as.list(match.call())[-1L], eval, at_)
       do.call(stats_levy_stable$rvs, c(held_, own_))
     },
-    law = list(name = "levy_stable", names = c("alpha", "beta", "loc", "scale", "parameterization", "device"), targets = c("shape1", "shape2", "loc", "scale", "shape3", "device")),
+    law = list(name = "levy_stable", names = c("alpha", "beta", "loc", "scale", "parameterization", "device"), targets = c("shape1", "shape2", "loc", "scale", "parameterization", "device")),
     args = held_), class = "mojolearn_frozen")
 }
 
@@ -32893,6 +32893,7 @@ stats_zipfian$frozen <- function(...) {
   "sparse.linalg.LinearOperator" = list(operand = c(operator = "other"), forms = list("*" = list(object = "multiply", reflected = "scaled", value = "scaled"), "+" = list(object = "add"), "-" = list(alone = "negated", object = "subtract")))
 )
 .ml_object_given <- list("optimize.BFGS" = "strategy", "optimize.SR1" = "strategy", "sparse.linalg.LinearOperator" = "operator", "sparse.linalg.MultilevelSolver" = "hierarchy", "spatial.cKDTree" = "data", "spatial.Rectangle" = "bounds", "spatial.transform.Rotation" = "quat", "spatial.transform.RigidTransform" = "matrix")
+.ml_object_ready <- list()
 
 # A selector of a data frame's columns by dtype or name, for ColumnTransformer (scikit-learn's make_column_selector). It holds the rule and is called with a data frame, or with the columns' names and dtypes: numeric = make_column_selector(dtype_include='number'); ColumnTransformer([('scale', StandardScaler(), numeric(df))]). Methods: called with (columns, dtypes).
 compose$make_column_selector <- function(pattern = NULL, ..., dtype_include = NULL, dtype_exclude = NULL) .ml_object_new("compose.make_column_selector", list(pattern = pattern, dtype_include = dtype_include, dtype_exclude = dtype_exclude)[c(!missing(pattern), !missing(dtype_include), !missing(dtype_exclude))], ...)

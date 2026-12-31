@@ -242,7 +242,10 @@ struct _Call(Movable):
 
     def moved(self) raises -> List[UInt64]:
         """loc and scale, 0 and 1 where they were not given."""
-        var made: List[UInt64] = [D64_ZERO, D64_ONE]
+        return self.moved_else([D64_ZERO, D64_ONE])
+
+    def moved_else(self, var made: List[UInt64]) raises -> List[UInt64]:
+        """loc and scale, those of `made` where they were not given."""
         for k in range(2):  # small-loop(loc, scale)
             if self.given(_A_LOC + k):
                 var own = self.numbers(_A_LOC + k)
@@ -347,7 +350,7 @@ def _setup(op: Int, mut c: _Call) raises:
             if not f.is_law():
                 raise Error("ValueError: " + c.where + ": dist must be a distribution of mojolearn.stats; of a density of your own use "
                             + "NumericalInversePolynomial")
-            var moved = c.moved()
+            var moved = c.moved_else(f.standard())
             c.array("table", _polynomial(c, f, 5, real(1e-10)))
             c.number("loc", Real(moved[0]))
             c.number("scale", Real(moved[1]))
@@ -542,7 +545,9 @@ def _errors(op: Int, mut c: _Call) raises:
     var of_x = op == OP_ERROR and c.q[unsafe_offset=_I_X_ERROR] != 0
     if of_x and not f.is_law():
         raise Error("ValueError: " + c.where + ": x_error needs a distribution of mojolearn.stats, whose own quantiles are the reference")
-    var e = errors_of(f, t, n, c.seed(), c.moved(), of_x)
+    # (FastGeneratorInversion's table is of the distribution without its loc and scale, as `_setup` made it)
+    var moved = c.moved_else(f.standard()) if op == OP_ERROR else c.moved()
+    var e = errors_of(f, t, n, c.seed(), moved, of_x)
     if op == OP_ERROR:
         c.number("u_error", real(e[0]))
         c.number("x_error", real(e[2]))

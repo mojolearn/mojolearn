@@ -1,7 +1,7 @@
 --- a/sparse/array_product.mojo
 +++ b/sparse/array_product.mojo
-@@ -236,3 +236,3 @@
+@@ -248,3 +248,3 @@
      m.run.run[AR_DOT_PULL](e.count, 2 * e.count * k,
 -                           StepInts(e.row, e.col, g_at if turned else x_at, x_at if turned else g_at, k, into))
 +                           StepInts(e.row, e.col, x_at, g_at, k, into))  # SABOTAGE w1238-wide-pull-unturned
-     return m.run.words(into, e.count)
+     return numbers_of(m, into, e.count, dtype)

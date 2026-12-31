@@ -7,7 +7,7 @@ from os import PathLike
 from typing import Any, Literal, overload
 from typing_extensions import Self
 from .._runtime import _Estimator, _IncompatibleKeys, _SavedEstimator
-from .._typing import ArrayLike, Estimator, Float, Int, NDArray, NestedValue, Varies
+from .._typing import ArrayLike, Estimator, Float, Int, NDArray, NestedValue, TensorLike, Varies
 from . import functional as functional
 from . import init as init
 from ..embedding import Embedding as Embedding
@@ -151,18 +151,30 @@ class AdaptiveAvgPool2d(_Estimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     def __init__(self, output_size: Int | tuple[Any, ...] = ..., *, input_shape: tuple[Any, ...] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
         """Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     indices_: None
     """None: an average pool keeps no winners."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -192,20 +204,32 @@ class AdaptiveMaxPool2d(_Estimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     def __init__(self, output_size: Int | tuple[Any, ...] = ..., return_indices: bool = ..., *, input_shape: tuple[Any, ...] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
         """Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained."""
     def set_indices(self, value: ArrayLike) -> None:
         """Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     indices_: NDArray
     """The winners' positions of the last forward; None before one."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -218,14 +242,22 @@ class AvgPool1d(_Estimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     def __init__(self, kernel_size: Int | tuple[Any, ...], stride: Int | tuple[Any, ...] | None = ..., padding: Int | tuple[Any, ...] = ..., ceil_mode: bool = ..., count_include_pad: bool = ..., *, input_shape: tuple[Any, ...] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
         """Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     kernel_size: tuple[int, ...]
@@ -236,6 +268,10 @@ class AvgPool1d(_Estimator):
     """The padding as the pair (0, length)."""
     dilation: tuple[int, ...]
     """The spacing between window taps as a pair (1, 1)."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -249,14 +285,22 @@ class AvgPool2d(_Estimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     def __init__(self, kernel_size: Int | tuple[Any, ...], stride: Int | tuple[Any, ...] | None = ..., padding: Int | tuple[Any, ...] = ..., ceil_mode: bool = ..., count_include_pad: bool = ..., divisor_override: Int | None = ..., *, input_shape: tuple[Any, ...] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
         """Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     kernel_size: tuple[int, ...]
@@ -267,6 +311,10 @@ class AvgPool2d(_Estimator):
     """The padding as a pair."""
     dilation: tuple[int, ...]
     """The spacing between window taps as a pair (1, 1)."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -323,10 +371,6 @@ class BatchNorm1d(_Estimator):
         """Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through."""
     def eval(self) -> Self:
         """Set evaluation mode, as `train(False)`."""
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
@@ -343,6 +387,18 @@ class BatchNorm1d(_Estimator):
         """Set the layer's arrays to those of a new one, as PyTorch's: the weight to ones and the bias to zeros (with affine=True), and the running statistics as `reset_running_stats` does."""
     def reset_running_stats(self) -> None:
         """Set the running mean to zeros, the running variance to ones and num_batches_tracked to 0, as PyTorch's; with track_running_stats=False there are none and nothing happens."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     weight_: NDArray
@@ -363,6 +419,10 @@ class BatchNorm1d(_Estimator):
     """Training batches counted into the running statistics."""
     training: float
     """1 in training mode, 0 after eval()."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -383,10 +443,6 @@ class BatchNorm2d(_Estimator):
         """Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through."""
     def eval(self) -> Self:
         """Set evaluation mode, as `train(False)`."""
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
@@ -403,6 +459,18 @@ class BatchNorm2d(_Estimator):
         """Set the layer's arrays to those of a new one, as PyTorch's: the weight to ones and the bias to zeros (with affine=True), and the running statistics as `reset_running_stats` does."""
     def reset_running_stats(self) -> None:
         """Set the running mean to zeros, the running variance to ones and num_batches_tracked to 0, as PyTorch's; with track_running_stats=False there are none and nothing happens."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     weight_: NDArray
@@ -423,6 +491,10 @@ class BatchNorm2d(_Estimator):
     """Training batches counted into the running statistics."""
     training: float
     """1 in training mode, 0 after eval()."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -488,10 +560,6 @@ class Conv1d(_Estimator):
     input_shape: tuple[Any, ...] | None
     numeric_mode: Literal["fast", "identical"] | None
     def __init__(self, in_channels: Int, out_channels: Int, kernel_size: Int | tuple[Any, ...], stride: Int | tuple[Any, ...] = ..., padding: Int | tuple[Any, ...] | str = ..., dilation: Int | tuple[Any, ...] = ..., groups: Int = ..., bias: bool = ..., padding_mode: str = ..., *, device: Literal["gpu", "cpu"] | None = ..., dtype: str | None = ..., random_state: Int | Estimator | None = ..., input_shape: tuple[Any, ...] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike, x: ArrayLike | None = ...) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
@@ -512,6 +580,18 @@ class Conv1d(_Estimator):
         """Keep the convolution's weights resident on the GPU across calls, uploading them now; on the CPU it does nothing."""
     def unpin_weights(self) -> Self:
         """Drop the pin of `pin_weights`; the next call on the GPU uploads and pins the weights again."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, x: TensorLike | None = ..., *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike, x: ArrayLike | None = ...) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     weight_: NDArray
@@ -542,6 +622,10 @@ class Conv1d(_Estimator):
     """Whether the layer adds a learned bias."""
     n_features_in_: float
     """Features of the rows fit saw."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -555,10 +639,6 @@ class Conv2d(_Estimator):
     input_shape: tuple[Any, ...] | None
     numeric_mode: Literal["fast", "identical"] | None
     def __init__(self, in_channels: Int, out_channels: Int, kernel_size: Int | tuple[Any, ...], stride: Int | tuple[Any, ...] = ..., padding: Int | tuple[Any, ...] | str = ..., dilation: Int | tuple[Any, ...] = ..., groups: Int = ..., bias: bool = ..., padding_mode: str = ..., *, device: Literal["gpu", "cpu"] | None = ..., dtype: str | None = ..., random_state: Int | Estimator | None = ..., input_shape: tuple[Any, ...] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike, x: ArrayLike | None = ...) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
@@ -579,6 +659,18 @@ class Conv2d(_Estimator):
         """Keep the convolution's weights resident on the GPU across calls, uploading them now; on the CPU it does nothing."""
     def unpin_weights(self) -> Self:
         """Drop the pin of `pin_weights`; the next call on the GPU uploads and pins the weights again."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, x: TensorLike | None = ..., *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike, x: ArrayLike | None = ...) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     weight_: NDArray
@@ -607,6 +699,10 @@ class Conv2d(_Estimator):
     """Whether the layer adds a learned bias."""
     n_features_in_: float
     """Features of the rows fit saw."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -736,14 +832,22 @@ class Dropout2d(_Estimator):
         """Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through."""
     def eval(self) -> Self:
         """Set evaluation mode, as `train(False)`."""
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
         """Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     mask_: NDArray
@@ -754,6 +858,10 @@ class Dropout2d(_Estimator):
     """Training forwards so far (the mask stream's counter)."""
     training: float
     """1 in training mode, 0 after eval()."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -845,6 +953,8 @@ class GradScaler(_Estimator):
         """Set the growth interval to `new_interval` steps."""
     def state_dict(self) -> NestedValue:
         """The scaler's state as a dict: scale, growth_factor, backoff_factor, growth_interval and _growth_tracker; empty when the scaler is disabled."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the scale, the growth and backoff factors, the growth interval and the growth tracker."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
@@ -1019,8 +1129,6 @@ class LayerNorm(_Estimator):
     device: Literal["gpu", "cpu"] | None
     dtype: str | None
     def __init__(self, normalized_shape: Int | bool | tuple[Any, ...] | Sequence[Any] | str, eps: Float = ..., elementwise_affine: bool = ..., bias: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ..., dtype: str | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Layer normalization over the last dimensions of `x` (shape (..., *normalized_shape)): each row is centred by its mean, divided by sqrt(variance + eps), then scaled by the weight and shifted by the bias when the layer has them."""
     def __call__(self, x: ArrayLike) -> NDArray:
         """Calling the layer, `layer(x)`, is `forward(x)`."""
     def backward(self, dy: ArrayLike) -> NDArray:
@@ -1029,6 +1137,12 @@ class LayerNorm(_Estimator):
         """Set the weight to ones and the bias to zeros, as PyTorch's; a layer without them is left as it is."""
     def to_device(self, a: ArrayLike, *, session: Estimator | None = ...) -> int:
         """Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for a forward or backward on the device; on a CPU installation the tensor holds the values on the host."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session` of shape (..., *normalized_shape), and the output is a new tensor of that session."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Layer normalization over the last dimensions of `x` (shape (..., *normalized_shape)): each row is centred by its mean, divided by sqrt(variance + eps), then scaled by the weight and shifted by the bias when the layer has them."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     weight: NDArray
@@ -1213,16 +1327,24 @@ class MaxPool1d(_Estimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     def __init__(self, kernel_size: Int | tuple[Any, ...], stride: Int | tuple[Any, ...] | None = ..., padding: Int | tuple[Any, ...] = ..., dilation: Int | tuple[Any, ...] = ..., return_indices: bool = ..., ceil_mode: bool = ..., *, input_shape: tuple[Any, ...] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
         """Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained."""
     def set_indices(self, value: ArrayLike) -> None:
         """Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     indices_: NDArray
@@ -1235,6 +1357,10 @@ class MaxPool1d(_Estimator):
     """The padding as the pair (0, length)."""
     dilation: tuple[int, ...]
     """The spacing between window taps as the pair (1, spacing)."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -1247,16 +1373,24 @@ class MaxPool2d(_Estimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     def __init__(self, kernel_size: Int | tuple[Any, ...], stride: Int | tuple[Any, ...] | None = ..., padding: Int | tuple[Any, ...] = ..., dilation: Int | tuple[Any, ...] = ..., return_indices: bool = ..., ceil_mode: bool = ..., *, input_shape: tuple[Any, ...] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def transform(self, X: ArrayLike) -> NDArray:
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
         """Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained."""
     def set_indices(self, value: ArrayLike) -> None:
         """Replace the winners of the last forward (indices_ = value): int32 of indices_'s shape; the backward routes the gradient through them."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     indices_: NDArray
@@ -1269,6 +1403,10 @@ class MaxPool2d(_Estimator):
     """The padding as a pair."""
     dilation: tuple[int, ...]
     """The spacing between window taps as a pair."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -1508,7 +1646,6 @@ class SELU(_Estimator):
 class Sequential(_SavedEstimator):
     """A feed-forward model, as PyTorch's nn.Sequential: give its layers in order (`Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10))`, the layers of `mojolearn.nn`), or append them with the layer methods (`Sequential().linear(128).relu().linear(10)`); both build the same model."""
 
-    layers: Sequence[Estimator | tuple[Any, ...] | str] | None
     numeric_mode: Literal["fast", "identical"] | None
     input_shape: tuple[Any, ...] | Sequence[Any] | Int | Float | bool | str | None
     device: Literal["gpu", "cpu"] | None
@@ -1789,6 +1926,9 @@ class Sequential(_SavedEstimator):
     """Names of the features seen during fit (a DataFrame's string column names)."""
     def model_sha256(self) -> str:
         """The SHA-256 digest of the fitted model's file."""
+    @property
+    def layers(self) -> NestedValue:
+        """The model's layers in order, as a list with one tuple per layer: (name, arg0, arg1, float_arg) or (name, arguments, float_arg)."""
     params_: NDArray
     """All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or float16)."""
     loss_curve_: NDArray

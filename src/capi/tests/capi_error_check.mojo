@@ -24,6 +24,13 @@ def test_class_word_kept() raises:
     assert_equal(capi_error_classed(String("UnsupportedModel: a.onnx")), String("UnsupportedModel: a.onnx"),
                  "UnsupportedModel is a class word")
     assert_equal(capi_class_word(String("KeyError: 'a'")), String("KeyError"), "the word read")
+    # SciPy's own classes, which a caller catches by name
+    assert_equal(capi_error_classed(String("FitError: no parameters")), String("FitError: no parameters"),
+                 "scipy.stats' FitError is a class word")
+    assert_equal(capi_error_classed(String("UNURANError: not T-concave")), String("UNURANError: not T-concave"),
+                 "scipy.stats.sampling's UNURANError is a class word")
+    assert_equal(capi_error_classed(String("OdrError: cannot restart")), String("OdrError: cannot restart"),
+                 "scipy.odr's OdrError is a class word")
 
 
 def test_default_class_added() raises:

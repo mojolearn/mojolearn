@@ -9,7 +9,7 @@ launches both over the same two buffers, a thread an item on a GPU and the items
 
 A CALL: the description and the element's tables go up once with the arena; the caller's arrays are copied in where they lie
 (a lent device array by a device copy); the steps are queued; the host reads the counts it needs to size what follows (the
-distinct edges, the stored entries), eight flags, and at the end the answer, or leaves it in device words where the call was
+distinct edges, the stored entries), the flags, and at the end the answer, or leaves it in device words where the call was
 lent an array (core/device_lent.mojo).
 
 THE ORDER OF EVERY SUM IS FIXED: a cell adds its points in the rule's order; the entries that meet in one place of a matrix
@@ -20,7 +20,6 @@ host and on every GPU.
 CARE: once per call. Host loops here are over the rounds of a fold, the arguments of a program and the element's small tables.
 LIFETIMES: the arena owns every buffer a launch reads; a view made for a copy or a launch is named after the wait that ends
 it. No state: a second binary compiling this file holds nothing."""
-from max.gpu.host import DeviceContext
 from core.device_lent import answer_land, answer_words, device_view
 from core.fn_entry_kit import fn_lent
 from core.host_column import host_items
@@ -37,16 +36,16 @@ from fem.words import (
     FB_COUNT, FE_BC_MARK, FE_BC_MATRIX, FE_BC_VECTOR, FE_CELL_FACET_KEY, FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_CHILD,
     FE_CHILD_FACET, FE_DOFMAP, FE_EDGE_KEY, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP, FE_GIVEN_FACET_KEY,
     FE_HITS,
-    FE_MARK_DOFS, FE_MOST, FE_NARROW, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX,
+    FE_ALL_USED, FE_MARK_DOFS, FE_MARK_USED, FE_NARROW, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX,
     FE_PROGRAM_PLACE, FE_QPOINTS, FE_RANK, FE_RUN, FE_SINGLE, FE_SPREAD, FE_TAKE_DOFS, FE_TAKE_FACET, FE_TPB, FE_WIDE_SUM,
     FE_ZERO_INTS, FE_ZERO_WORDS, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BAD, FQ_BS, FQ_CBAR, FQ_CELLS, FQ_CELLS_N, FQ_COEF,
     FQ_COEF_COMPS, FQ_COEF_MODE, FQ_COLS, FQ_D, FQ_DEGREE, FQ_DOFMAP, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX,
     FQ_ERANK, FQ_EUNIQUE, FQ_FACES, FQ_FACETS, FQ_FACETS_N, FQ_FCOUNT, FQ_FDOFS, FQ_FKEY, FQ_FORDER, FQ_FPREFIX, FQ_FRANK,
-    FQ_FTABLE, FQ_FUNIQUE, FQ_FVERTS, FQ_GEOTAB, FQ_GRAD, FQ_INNER, FQ_KIND, FQ_LAM, FQ_LAM_MODE, FQ_LBAR, FQ_NB, FQ_NE,
+    FQ_FTABLE, FQ_FUNIQUE, FQ_FVERTS, FQ_GEOTAB, FQ_GRAD, FQ_INNER, FQ_KIND, FQ_LAM_MODE, FQ_LBAR, FQ_NB, FQ_NE,
     FQ_NF, FQ_NFC, FQ_NFD, FQ_NFQ, FQ_NFV, FQ_NODES_N, FQ_NODETAB, FQ_NQ, FQ_NV, FQ_PBAR, FQ_PGRAD, FQ_PLACE, FQ_POINTS,
     FQ_PROGRAM, FQ_PROWS, FQ_PVAL, FQ_ROW, FQ_ROWS, FQ_SCRATCH, FQ_SCRATCH_WORDS, FQ_TABLE, FQ_TAG, FQ_TAG_ANY, FQ_TAGS,
-    FQ_TCOUNT, FQ_THITS, FQ_TKEY, FQ_TKEY1, FQ_TORDER, FQ_TORDER1, FQ_TPREFIX1, FQ_VALUES, FQ_VBAR, FQ_VEL, FQ_VEL_MODE,
-    FQ_VERTS_N, FQ_WORDS, FQ_XBAR, FQ_XQ, fem_is_matrix_form, fem_scratch_words,
+    FQ_TCOUNT, FQ_THITS, FQ_TKEY, FQ_TKEY1, FQ_TORDER, FQ_TORDER1, FQ_TPREFIX1, FQ_VALUES, FQ_VBAR, FQ_VEL_MODE,
+    FQ_VERTS_N, FQ_WORDS, FQ_XBAR, FQ_XQ, fem_scratch_words,
 )
 from usermodel.arith import ufp, word_int
 from usermodel.words import UH_SLOTS
@@ -101,8 +100,6 @@ struct FemRun(Movable):
     var scratch_at: Int
     var args_at: Int
     var args_count: Int
-    #: where the greatest count of an unknown's constraints stands (`constrained`)
-    var most_at: Int
     #: an array of the call was lent where it lies on the device: the answers stay there
     var lent: Bool
 
@@ -156,7 +153,6 @@ struct FemRun(Movable):
         self.scratch_at = 0
         self.args_at = 0
         self.args_count = 0
-        self.most_at = 0
         self.lent = False
         self.spec = spec^
         self.stale = False
@@ -172,10 +168,15 @@ struct FemRun(Movable):
         return self.spec[k]
 
     def flush(mut self) raises:
-        """The host's description to the column, where a step reads it. Waits: the words sent are this call's own list."""
+        """The host's description to the column, where a step reads it. Waits: the words sent are this call's own list. Every
+        place in it is an int32 word: a call whose arena has grown past them is refused here, before a step reads one."""
         if not self.stale:
             return
         self.stale = False
+        for k in range(FQ_WORDS):  # small-loop(the description's numbers)
+            if self.spec[k] > _MOST + 1:
+                raise Error("ValueError: mojolearn.fem: the entries of this mesh, with the keys that sort them, are more than one "
+                            + "call's 32-bit places hold; cut the mesh in parts")
         comptime if _DEVICE:
             var words = List[Int32](capacity=FQ_WORDS)
             for k in range(FQ_WORDS):  # small-loop(the description's numbers)
@@ -317,6 +318,14 @@ struct FemRun(Movable):
         var nv = self.spec[FQ_NV]
         self.step[FE_CHECK_INDEX](count, 2 * count * nv, cells, nv, vertices)
         self.step[FE_CHECK_NUMBERS](vertices * d, vertices * d, points)
+
+    def all_used(mut self) raises:
+        """A point that is no cell's vertex raises a flag."""
+        var vertices = self.spec[FQ_VERTS_N]
+        var count = self.spec[FQ_CELLS_N] * self.spec[FQ_NV]
+        var marks = self.zeros(vertices)
+        self.step[FE_MARK_USED](count, 2 * count, self.spec[FQ_CELLS], marks)
+        self.step[FE_ALL_USED](vertices, vertices, marks)
 
     def number(mut self) raises:
         """The numbers of the mesh's edges and, where the element has a node on them, its faces: the sorted keys, each
@@ -707,9 +716,6 @@ struct FemRun(Movable):
         var marks = self.zeros(a.n)
         var table = self.zeros(a.n)
         self.step[FE_BC_MARK](dofs.count, 4 * dofs.count, dofs.at, values, given, marks, table, a.n)
-        var most = self.zeros(1)
-        self.step[FE_MOST](a.n, a.n, marks, most)
-        self.most_at = most
         var b_to = self.m.take_ints(a.n)
         var data_to = self.m.take_ints(a.nnz)
         self.step[FE_BC_VECTOR](a.n, 4 * (a.nnz + a.n), a.indptr, a.indices, a.data, b, marks, table, b_to)

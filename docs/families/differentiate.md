@@ -60,7 +60,8 @@ quadrature functions do), on Apple's GPUs by integer arithmetic. In float32 a di
 
 ## Differences from SciPy
 
-* f is a program, not a Python function; `callback` takes only None.
+* f is a program, not a Python function; `callback` takes only None, and so does `derivative`'s `kwargs`, since a program's inputs have no
+  names.
 * A Hessian's `nfev` is that of the pair i >= j, which is computed once: SciPy computes both orders and counts each.
 * `preserve_shape=True`: a program of one x that answers several values (as `integrate.tanhsinh` takes one), or a program that takes
   all of x and answers as many.

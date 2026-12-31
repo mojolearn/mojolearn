@@ -1,0 +1,8 @@
+diff --git a/signal/rules_special_written.mojo b/signal/rules_special_written.mojo
+--- a/signal/rules_special_written.mojo
++++ b/signal/rules_special_written.mojo
+@@ -167,3 +167,3 @@
+         if r.wants(inputs[k]):
+-            r.give(inputs[k], p.reshape(p.narrow(product, 1, k, 1), dims))
++            r.give(inputs[k], p.reshape(p.narrow(product, 1, 0, 1), dims))
+     return True

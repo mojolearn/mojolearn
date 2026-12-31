@@ -124,6 +124,8 @@ def _fit_on[C: OdrColumn](mut run: OdrRun, full: Bool, mut places: _Places, mut 
     swap(singles, run.g.singles)
     var c = C(plans^, singles^, run.total)
     run.open(c, where)
+    if full and run.g.fcn_error == 0.0:  # (no ndigit was given, and the answer says it)
+        run.measure(c)
     run.minimize(c, where)
     if run.g.variance != 2:
         variances = run.variances(c)
@@ -192,11 +194,8 @@ def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed: Bool, r
         beta = _fit_on[OdrHost](run, full, places, variances, where)
     else:
         beta = _fit_on[OdrDevice](run, full, places, variances, where)
-    # the residual variance: the sum of squares over the degrees of freedom
-    var free = 0
-    for k in range(p):  # small-loop(the parameters)
-        free += 0 if run.g.held[k] else 1
-    var freedom = run.observed - free
+    # the residual variance: the sum of squares over the degrees of freedom, the observations less the parameters they determine
+    var freedom = run.observed - (run.free_parameters() - run.undetermined)
     var spread = run.sum / Float64(freedom) if freedom > 0 else run.sum
     var deviations = List[Float64](capacity=p)
     for k in range(p):  # small-loop(the parameters)

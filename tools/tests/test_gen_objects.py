@@ -4,6 +4,7 @@
 over a small module of three functions: what the schema's check takes and refuses, what adapter_templates/plan.py
 `objects` hands to every language, and what the templates whose classes are written out make of it. That a made object's
 call is its function's call is each adapter's own forms test."""
+import ast
 import copy
 import importlib.util
 import sys
@@ -451,13 +452,13 @@ JOINED = [{"name": "Curve", "doc": "A curve.", "signature": ["x", "y", "word", "
                        {"name": "negated", "function": "negated", "signature": [], "answers": "Curve"}]}]
 
 
-def joined(**values):
+def joined(extra=(), **values):
     """(the problems, the functions) of `module` with three functions of a curve that answer one, and the row JOINED."""
     outputs = [("c", "F64"), ("rows", "I64"), ("k", "I64")]
-    extra = [function(name, own + ["*", "c", "rows", "k", "device"], [array(n) for n in own + ["c", "rows"]],
+    three = [function(name, own + ["*", "c", "rows", "k", "device"], [array(n) for n in own + ["c", "rows"]],
                       [value("k", "int", required=True), value("device", "str|None")], outputs)
              for name, own in (("joined", ["d"]), ("scaled", ["factor"]), ("negated", []))]
-    gen, functions = Gen(), module() + extra
+    gen, functions = Gen(), module() + three + list(extra)
     fn.attach_objects(gen, functions, "m", [dict(copy.deepcopy(JOINED[0]), **values)], "w")
     for f in functions:
         only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
@@ -505,6 +506,93 @@ def test_the_two_operators_of_python_alone():
     assert set(curve["kind"]["python_operators"]) == {"@", "**"}
     text = "\n".join(python_template.object_operators_py(curve))
     assert "def __matmul__(self, other):" in text and "def __pow__(self, other):" in text and "def __neg__(self):" in text
+
+
+#: lane w1232a: the same curve with numpy.poly1d's spellings: c[at], c == d, c(d) and c / d, a quotient and a remainder
+SPELLED = {"operators": {"-": {"alone": "negated"}, "/": {"object": "parted", "value": "scaled"}, "[]": {"value": "part"},
+                         "==": {"object": "same"}, "()": {"object": "joined"}},
+           "methods": JOINED[0]["methods"] + [
+               {"name": "parted", "function": "parted", "signature": ["d"]},
+               {"name": "part", "function": "part", "signature": ["at"]},
+               {"name": "same", "function": "same", "signature": ["d"]}]}
+
+
+def spelled(**values):
+    """(the problems, the functions) of `joined` with the row SPELLED and the three functions it adds."""
+    held, device = [array("c"), array("rows")], value("device", "str|None")
+    whole = value("k", "int", required=True)
+    extra = [function("parted", ["d", "*", "c", "rows", "k", "device"], [array("d")] + held, [whole, device],
+                      [("quotient", "F64"), ("remainder", "F64")]),
+             function("part", ["at", "*", "c", "rows", "k", "device"], held, [value("at", "int", required=True), whole, device],
+                      [("value", "F64")]),
+             function("same", ["d", "*", "c", "rows", "k", "device"], [array("d")] + held, [whole, device], [("equal", "U8")])]
+    extra[2]["outputs"][0]["text"] = "bool"
+    return joined(extra=extra, **dict(copy.deepcopy(SPELLED), **values))
+
+
+@pytest.mark.parametrize("values, want", [
+    ({"operators": {"[]": {"object": "part"}}}, "operators is"),
+    ({"operators": {"==": {"value": "same"}}}, "operators is"),
+    ({"operators": {"[]": {"value": "scaled"}}}, "operator []: scaled is no method for its 'value' form"),  # (of an array)
+    ({"operators": {"==": {"object": "parted"}}}, "operator ==: parted is no method for its 'object' form"),  # (no bool)
+    ({"operators": {"()": {"object": "parted"}}}, "operator (): parted is no method for its 'object' form"),  # (no curve)
+    ({"operators": {"*": {"object": "parted"}}}, "operator *: parted is no method for its 'object' form"),  # (only "/" may)
+])
+def test_the_schema_s_check_refuses_a_spelling(values, want):
+    problems, _ = spelled(**values)
+    assert any(want in p for p in problems), (want, problems)
+
+
+def test_the_spellings_of_an_object_in_every_language_that_has_them():
+    problems, functions = spelled()
+    assert problems == []
+    curve, = plan.objects(functions)
+    assert curve["kind"]["operators"] == {"-": {"alone": "negated"}, "/": {"value": "scaled"}}
+    assert curve["kind"]["spellings"] == {"/": {"object": "parted"}, "[]": {"value": "part"}, "==": {"object": "same"},
+                                          "()": {"object": "joined"}}
+    text = "\n".join(python_template.object_operators_py(curve))
+    assert "    def __truediv__(self, other):\n        return self._operate(other, 'parted', 'scaled', {'c': 'd'})" in text
+    assert "    def __getitem__(self, k):\n        return self.part(k)" in text and "    __hash__ = None" in text
+    assert "    def __eq__(self, other):\n        made = self._operate(other, 'same', None, {'c': 'd'})" in text
+    whole = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert ("        if isinstance(x, _FittedObject):\n            made = self._operate(x, 'joined', None, {'c': 'd'})\n"
+            "            if made is not NotImplemented:\n                return made\n") in whole
+    text = "\n".join(cpp_template.object_lines(curve, {}, {}))
+    assert '    AnyArray operator[](std::int64_t k) const { return part({{"at", k}}); }' in text
+    assert ('    bool operator==(const Curve &other) const { return *static_cast<const unsigned char *>('
+            'same(other.lent("c")).raw()) != 0; }') in text
+    assert "    bool operator!=(const Curve &other) const { return !(*this == other); }" in text
+    assert '    Curve operator()(const Curve &other) const { return joined(other.lent("c")); }' in text
+    assert '    Outputs operator/(const Curve &other) const { return parted(other.lent("c")); }' in text
+    text = mojo_template.objects_text({"words": {}, "functions": functions})
+    assert "    def __getitem__(mut self, k: " in text and "        return self.part(k)\n" in text
+    assert "    def __eq__(mut self, other: Self) raises -> Bool:" in text and '        return got.flag("equal")\n' in text
+    assert "    def __call__(mut self, other: Self) raises -> Self:" in text
+    assert "    def __truediv__(mut self, other: Self) raises -> FunctionOutputs:" in text
+    text = lean_template.objects_text(functions, ["Functions.Part00"])
+    assert "instance : GetElem Curve Nat (IO Value) (fun _ _ => True) where\n  getElem p k _ := p.part " in text
+    assert "instance : HDiv Curve Curve (IO Value) where\n  hDiv a b := a.parted (d := b.c)" in text
+    text = "\n".join(rust_template.object_operators_rs(curve, "Curve", "", "m"))
+    assert "impl<'a> std::ops::Div<&'a Curve<'a>> for &'a Curve<'a> {\n    type Output = crate::runtime::Result<Outputs>;" in text
+    assert "impl<'a> std::ops::Div<ArrayRef<'a>> for &'a Curve<'a> {\n    type Output = crate::runtime::Result<Curve<'a>>;" in text
+    text = "\n".join(julia_template.object_operators_jl([curve]))
+    for symbol, form, method in (("[]", "value", "part"), ("==", "object", "same"), ("()", "object", "joined"),
+                                 ("/", "object", "parted"), ("/", "value", "scaled")):
+        assert '    ("m.Curve", Symbol("%s"), :%s) => "%s",' % (symbol, form, method) in text
+    text = "\n".join(r_template.object_operators_r([curve]))
+    assert '"[]" = list(value = "part")' in text and '"/" = list(object = "parted", value = "scaled")' in text
+    assert '"()" = list(object = "joined")' in text and '"==" = list(object = "same")' in text
+
+
+def test_the_runtimes_read_the_spellings():
+    # (R's and Julia's operators are the runtime's, over the tables above)
+    runtime = (ROOT / "r/mojolearn/R/model.R").read_text(encoding="utf-8")
+    for part in ('forms[["[]"]]$value', 'forms[["()"]]$object', '"==" = as.logical(out)'):
+        assert part in runtime, part
+    runtime = (ROOT / "julia/Mojolearn.jl/src/runtime.jl").read_text(encoding="utf-8")
+    for part in ("Base.getindex(o::FittedObject, k)", "(o::FittedObject)(q::FittedObject; keywords...)",
+                 "Base.:(==)(a::FittedObject, b::FittedObject)", "Base.hash(o::FittedObject, h::UInt)"):
+        assert part in runtime, part
 
 
 def test_an_object_given_as_an_array_its_constructor_takes():
@@ -774,6 +862,96 @@ def test_the_schema_s_check_refuses_another_python_beside(beside):
     rows[0]["methods"][0]["python_beside"] = beside
     problems, _ = turns(rows)
     assert any("python_beside of least is" in p for p in problems), problems
+
+
+#: lane w1232a (scipy.odr): a method that goes on from the last answer (ODR.restart), and an object that is ready (odr.unilinear)
+WALKING = [dict(ROWS[0], methods=ROWS[0]["methods"] + [
+               {"name": "walk", "function": "walk", "signature": ["order", "before"], "remembers": {"before": "work"}}]),
+           {"name": "ready", "doc": "A curve that is ready.", "makes": "Curve", "ready": True, "signature": ["*", "device"],
+            "fit": "started", "keeps": ["c", "rows", "k"], "defaults": [{"param": "word", "value": "around"}]}]
+
+
+def walking(rows):
+    gen, functions = Gen(), module() + [
+        function("walk", ["c", "rows", "k", "order", "*", "before", "device"],
+                 [array("c"), array("rows"), array("before", optional=True)],
+                 [value("k", "int", required=True), value("order", "int", default=1), value("device", "str|None")],
+                 [("y", "F64"), ("work", "F64")]),
+        function("started", ["*", "device"], [], [value("device", "str|None")], [("c", "F64"), ("rows", "I64"), ("k", "I64")])]
+    fn.attach_objects(gen, functions, "m", copy.deepcopy(rows), "w")
+    for f in functions:
+        only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
+        f["signature"] = [{"name": n, "keyword_only": only[n], "array": n in arrays}
+                          for n in f["_schema_signature"] if n != "*"]
+    return gen.problems, functions
+
+
+@pytest.mark.parametrize("change, want", [
+    (lambda rows: rows[0]["methods"][2].update(remembers={"nothing": "work"}), "method walk: remembers is"),
+    (lambda rows: rows[0]["methods"][2].update(remembers={"before": "nothing"}), "method walk: remembers is"),
+    (lambda rows: rows[0]["methods"][1].update(remembers={"before": "c"}), "method slope: remembers is"),  # (it answers one)
+    (lambda rows: rows[1].update(ready=1), "ready is true"),
+    (lambda rows: rows[1].update(signature=["x", "y", "*", "device"], fit="fit"), "ready is true"),  # (a fit that needs x)
+    (lambda rows: rows[0].update(ready=True), "ready is true"),  # (a class of its own)
+])
+def test_the_schema_s_check_refuses_another_ready_or_remembers(change, want):
+    rows = copy.deepcopy(WALKING)
+    change(rows)
+    problems, _ = walking(rows)
+    assert any(want in p for p in problems), (want, problems)
+
+
+def test_a_method_that_goes_on_from_the_last_answer():
+    problems, functions = walking(WALKING)
+    assert problems == []
+    curve = plan.objects(functions)[0]
+    assert plan.object_remembers(curve) == ["before"] and curve["kind"]["methods"][2]["held"] == ["c", "rows", "k", "device"]
+    text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert "    output = None\n    before = None\n" in text
+    assert "    def walk(self, order=1, before=None):" in text and "self.before if before is None else before" in text
+    assert "        return self._remember({'before': 'work'}, " in text
+    # (every other language's method takes it)
+    assert "self.walk" not in text and "before" in "\n".join(cpp_template.object_lines(curve, {}, {}))
+    assert "before : Option NDArray := Option.none" in lean_template.objects_text(functions, ["Functions.Part00"])
+    assert "var before: Optional[FunctionArray] = None" in mojo_template.objects_text({"words": {}, "functions": functions})
+
+
+def test_an_object_that_is_ready():
+    _, functions = walking(WALKING)
+    ready = plan.objects(functions)[1]
+    assert ready["ready"] is True
+    text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert text.count("    _ready = True\n") == 1 and "class m_ready(m_Curve):" in text
+    text = "\n".join(julia_template.object_text(ready))
+    assert 'const ready = Mojolearn._ReadyObject("m.ready")' in text and "_object_new" not in text
+    text = "\n".join(r_template.objects_text(functions))
+    assert '.ml_object_ready <- list(c("m", "ready"))' in text and "m$ready <- function(" in text
+    assert ".ml_objects_ready(asNamespace(pkgname))" in (ROOT / "r/mojolearn/R/model.R").read_text(encoding="utf-8")
+
+
+def test_the_python_object_that_is_ready_is_made_when_it_is_read():
+    # (the runtime's own function, taken out of the file: the module needs the library)
+    text = (ROOT / "python_capi/mojolearn_capi/_runtime.py").read_text(encoding="utf-8")
+    node, = [n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == "_ready_object"]
+    names = {}
+    exec(compile(ast.Module([node], []), "_runtime.py", "exec"), names)  # noqa: S102
+    made = []
+
+    class Model:
+        def __init__(self):
+            made.append(self)
+            self._holds = ("model",)
+            self.model = 7
+
+    class unilinear(Model):
+        pass
+    one = names["_ready_object"](unilinear)
+    assert made == [] and isinstance(one, Model)
+    assert copy.copy(one).model == 7 and one.model == 7 and len(made) == 1
+    with pytest.raises(AttributeError, match="nothing"):
+        one.nothing
+    with pytest.raises(AttributeError, match="nothing"):
+        unilinear().nothing
 
 
 #: a constructor whose first argument is a list of arrays, which Python takes by position (SciPy's Rbf(x, y, d))

@@ -89,7 +89,7 @@ comptime FQ_NZ = 71
 comptime FQ_BOX = 72         # word at: the low corner (3), the high one (3)
 comptime FQ_SHAPE = 73       # at: the cells of one box
 comptime FQ_PER = 74
-comptime FQ_CHILD = 75       # at
+comptime FQ_CHILD = 75       # at; of tetrahedra the inner four for each of the octahedron's other two diagonals follow the eight
 comptime FQ_NCHILD = 76
 comptime FQ_FCHILD = 77      # at
 comptime FQ_NFCHILD = 78
@@ -120,15 +120,18 @@ comptime FB_FACET_TWICE = 4  # a tagged facet that two cells have, or that is gi
 comptime FB_FACET_NONE = 5   # a tagged facet no cell has
 comptime FB_DIAGONAL = 6     # a constrained row without its diagonal entry
 comptime FB_REPEATED = 7     # an unknown constrained twice
-comptime FB_COUNT = 8
+comptime FB_UNUSED = 8       # a point that is no cell's vertex
+comptime FB_COUNT = 9
 
 # ---------------------------------------------------------------- the steps
 #: A launch names a finite element step by FE_FIRST + its number below; under FE_FIRST the steps are the sparse constructors'
 #: own (formats/sparse_make_body.mojo MK_*), which the arena's sort, scan and merge run over the same words.
 comptime FE_FIRST = 1000
-comptime FE_CHECK_INDEX = 0    # a1 at, a2 the numbers an item, a3 the bound
+comptime FE_CHECK_INDEX = 0    # a1 at, a2 the numbers an item, a3 the bound: a number outside it is flagged and becomes 0, so no
+# step after this one reads or writes outside the arena before the host has read the flags
 comptime FE_CHECK_NUMBERS = 1  # a1 at
-comptime FE_ORIENT = 2         # a1 the cells at: a simplex of negative volume has its last two vertices exchanged
+comptime FE_ORIENT = 2         # a1 the cells at: a simplex of negative volume has its last two vertices exchanged; a quadrilateral or
+# hexahedron whose map turns over at one of its corners is flagged
 comptime FE_GRID_POINTS = 3
 comptime FE_GRID_CELLS = 4
 comptime FE_EDGE_KEY = 5
@@ -178,6 +181,8 @@ comptime FE_TABULATE = 48      # a1 the points at, a2 the values out at, a3 the 
 comptime FE_GATHER_MAP = 49    # a1 out at: the unknown of every local one
 comptime FE_OPEN_MATRIX = 50   # the rows and columns of a cell's entries, their values 0
 comptime FE_WIDE_SUM = 51      # a1 at (float32), a2 the rows a cell, a3 the numbers a row, a4 the sums' word at: a cell's sums
+comptime FE_MARK_USED = 52     # a1 the indices at, a2 the marks at
+comptime FE_ALL_USED = 53      # a1 the marks at
 
 #: the terms one thread adds (FE_FOLD)
 comptime FE_RUN = 256
@@ -204,12 +209,7 @@ def put32(i: StepInt32s, at: Int, x: D64):
 
 
 @always_inline
-def fem_is_matrix_form(step: Int) -> Bool:
-    return step == FE_MASS or step == FE_STIFFNESS or step == FE_ADVECTION or step == FE_ELASTICITY or step == FE_ROBIN
-
-
-@always_inline
 def fem_scratch_words(nb: Int) -> Int:
-    """A cell's own 64-bit words: J, its inverse (9 each), the gradients of its functions (3 each), what reached them
-    (3 each), what reached J (9)."""
-    return 27 + 6 * nb
+    """A cell's own 64-bit words: J, its inverse (9 each), the gradients of its functions (3 each), what reached them (3 each;
+    of a form over facets the images of a facet's two tangents), the velocity at the point (3), a row of three numbers."""
+    return 24 + 6 * nb

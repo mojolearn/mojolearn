@@ -8035,8 +8035,8 @@ pub mod sparse {
                 }
 
                 /// Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. With what the object holds, its own `tol`, `maxiter`, `cycle`, `accel` by name: run it with `.call()`.
-                pub fn solve(&self, b: impl Into<ArrayRef<'a>>, x0: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                    MethodCall::new(&M_MULTILEVELSOLVER_SOLVE, &self.0).lend(c"b", b.into()).lend(c"x0", x0.into())
+                pub fn solve(&self, b: impl Into<ArrayRef<'a>>, x0: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_MULTILEVELSOLVER_SOLVE, &self.0).lend(c"b", b.into()).lend_given(c"x0", x0)
                 }
 
                 /// One cycle of a hierarchy as a linear operator, what MultilevelSolver.aspreconditioner(cycle) answers: an approximate inverse of the matrix that every solver of sparse.linalg takes as M, run on the device inside the solve. It is symmetric for a symmetric matrix, the same presmoother and postsmoother and cycle 'V' or 'W'; cg and minres, which need that, refuse another one. With what the object holds, its own `cycle` by name; it answers another [`LinearOperator`]: run it with `.call()`.
@@ -11719,8 +11719,8 @@ pub mod integrate {
             }
 
             /// A state and its time as an ode holds them, what set_initial_value(y, t) sets. With what the object holds; it answers another [`Ode`], the changed one: this one stays as it is: run it with `.call()`.
-            pub fn set_initial_value(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Ode<'a>> {
-                MethodCall::new(&M_ODE_SET_INITIAL_VALUE, &self.0).lend(c"y", y.into()).lend(c"t0", t.into())
+            pub fn set_initial_value(&self, y: impl Into<ArrayRef<'a>>, t: Option<ArrayRef<'a>>) -> MethodCall<'a, Ode<'a>> {
+                MethodCall::new(&M_ODE_SET_INITIAL_VALUE, &self.0).lend(c"y", y.into()).lend_given(c"t0", t)
             }
 
             /// The numbers of f's inputs after t and y, what set_f_params(...) sets. With what the object holds; it answers another [`Ode`], the changed one: this one stays as it is: run it with `.call()`.
@@ -11799,8 +11799,8 @@ pub mod integrate {
             }
 
             /// A state and its time as an ode holds them, what set_initial_value(y, t) sets. With what the object holds; it answers another [`ComplexOde`], the changed one: this one stays as it is: run it with `.call()`.
-            pub fn set_initial_value(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> MethodCall<'a, ComplexOde<'a>> {
-                MethodCall::new(&M_COMPLEX_ODE_SET_INITIAL_VALUE, &self.0).lend(c"y", y.into()).lend(c"t0", t.into())
+            pub fn set_initial_value(&self, y: impl Into<ArrayRef<'a>>, t: Option<ArrayRef<'a>>) -> MethodCall<'a, ComplexOde<'a>> {
+                MethodCall::new(&M_COMPLEX_ODE_SET_INITIAL_VALUE, &self.0).lend(c"y", y.into()).lend_given(c"t0", t)
             }
 
             /// The numbers of f's inputs after t and y, what set_f_params(...) sets. With what the object holds; it answers another [`ComplexOde`], the changed one: this one stays as it is: run it with `.call()`.
@@ -13355,8 +13355,8 @@ pub mod interpolate {
             }
 
             /// Evaluate a tensor-product spline in several dimensions, or a partial derivative of it, SciPy's NdBSpline(t, c, k)(xi, nu=, extrapolate=) in one call: the sum of c[i1, ..., iD] B(x1; i1, t1) ... B(xD; iD, tD), nu the order of the derivative along each axis. A point outside an axis's [t[k], t[n]] goes on with the end pieces, or with extrapolate=False is NaN. float64, one thread a point on the GPU, the same bits on every device. With what the object holds, its own `extrapolate` by name: run it with `.call()`.
-            pub fn at(&self, xi: impl crate::objects::Points<'a>, nu: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_NDBSPLINE_AT, &self.0).lend_all(c"xi", xi.points()).lend(c"nu", nu.into())
+            pub fn at(&self, xi: impl crate::objects::Points<'a>, nu: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_NDBSPLINE_AT, &self.0).lend_all(c"xi", xi.points()).lend_given(c"nu", nu)
             }
 
             /// The partial derivative of a tensor-product spline as another one, SciPy's NdBSpline.derivative(nu): along each axis the coefficients' differences as splder takes them. An axis differentiated more often than its degree makes the spline 0, of degree 0 on that axis's knots. With what the object holds; it answers another [`NdBSpline`]: run it with `.call()`.
@@ -13424,8 +13424,8 @@ pub mod interpolate {
             }
 
             /// Evaluate a piecewise tensor-product polynomial, or a partial derivative of it, SciPy's NdPPoly(c, x)(xnew, nu, extrapolate) in one call. In the piece that holds the point the value is the sum of c[j1, ..., i1, ...] times the products of (x - x[i])^(k - 1 - j) of the axes. A piece is half open, the last one closed; beyond the breakpoints the end pieces go on, or with extrapolate=False the value is NaN. float64, one thread a point on the GPU, the same bits on every device. With what the object holds, its own `extrapolate` by name: run it with `.call()`.
-            pub fn at(&self, x: impl crate::objects::Points<'a>, nu: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_NDPPOLY_AT, &self.0).lend_all(c"xnew", x.points()).lend(c"nu", nu.into())
+            pub fn at(&self, x: impl crate::objects::Points<'a>, nu: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_NDPPOLY_AT, &self.0).lend_all(c"xnew", x.points()).lend_given(c"nu", nu)
             }
 
             /// The partial derivative of a piecewise tensor-product polynomial as another one, SciPy's NdPPoly.derivative(nu); a negative order is an antiderivative. With what the object holds; it answers another [`NdPPoly`]: run it with `.call()`.
@@ -19836,8 +19836,8 @@ pub mod metrics {
             }
 
             /// Compute the distance matrix from a vector array X and optional Y (scikit-learn's pairwise_distances): the (n_samples_X, n_samples_Y) float32 matrix of the distance between each row of X and each row of Y, or of X with itself when Y is None (then symmetric with a zero diagonal, as scikit-learn computes squareform(pdist(X)) for SciPy's metrics). metric: scikit-learn's own 'cityblock', 'cosine', 'euclidean', 'haversine', 'l1', 'l2', 'manhattan', 'nan_euclidean', the SciPy metrics 'braycurtis', 'canberra', 'chebyshev', 'correlation', 'dice', 'hamming', 'jaccard', 'mahalanobis', 'matching', 'minkowski', 'rogerstanimoto', 'russellrao', 'seuclidean', 'sokalsneath', 'sqeuclidean', 'yule', or 'precomputed' (X is a distance matrix, returned after checking it is non-negative). Keyword arguments are the metric's: p (minkowski), w (weights), V (seuclidean; by default the variance of X's columns, ddof 1, and required when Y is given) and VI (mahalanobis; by default the inverse covariance of X, required when Y is given). cosine gives a zero row distance 1 (scikit-learn's), the SciPy metrics their own undefined values (NaN). With what the object holds: run it with `.call()`.
-            pub fn pairwise(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_DISTANCEMETRIC_PAIRWISE, &self.0).lend(c"X", x.into()).lend(c"Y", y.into())
+            pub fn pairwise(&self, x: impl Into<ArrayRef<'a>>, y: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_DISTANCEMETRIC_PAIRWISE, &self.0).lend(c"X", x.into()).lend_given(c"Y", y)
             }
 
             /// Distances as the metric's reduced distances, element by element (scikit-learn's DistanceMetric.dist_to_rdist): the square for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th power for 'minkowski', sin(d / 2)^2 for 'haversine', the distance itself for the others. float32. With what the object holds: run it with `.call()`.
@@ -31127,8 +31127,8 @@ pub mod signal {
             }
 
             /// The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way. With what the object holds, its own `detr`, `p0`, `p1`, `k_offset`, `padding`, `axis` by name: run it with `.call()`.
-            pub fn spectrogram(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_SHORTTIMEFFT_SPECTROGRAM, &self.0).lend(c"x", x.into()).lend(c"y", y.into())
+            pub fn spectrogram(&self, x: impl Into<ArrayRef<'a>>, y: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_SHORTTIMEFFT_SPECTROGRAM, &self.0).lend(c"x", x.into()).lend_given(c"y", y)
             }
 
             /// The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S. With what the object holds, its own `k0`, `k1`, `f_axis`, `t_axis` by name: run it with `.call()`.
@@ -31214,8 +31214,8 @@ pub mod signal {
             }
 
             /// The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. With what the object holds, its own `T`, `X0` by name: run it with `.call()`.
-            pub fn output(&self, u: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_STATESPACE_OUTPUT, &self.0).lend(c"U", u.into())
+            pub fn output(&self, u: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_STATESPACE_OUTPUT, &self.0).lend_given(c"U", u)
             }
 
             /// The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). With what the object holds, its own `X0`, `T`, `N` by name: run it with `.call()`.
@@ -31259,18 +31259,18 @@ pub mod signal {
             }
 
             /// Two state-space systems one after the other, first the other and then this one, SciPy's product of two StateSpace: the transfer functions multiply. With what the object holds; it answers another [`StateSpace`]: run it with `.call()`.
-            pub fn series(&self, other_a: impl Into<ArrayRef<'a>>, other_b: impl Into<ArrayRef<'a>>, other_c: impl Into<ArrayRef<'a>>, other_d: impl Into<ArrayRef<'a>>, other_dt: impl Into<ArrayRef<'a>>) -> MethodCall<'a, StateSpace<'a>> {
-                MethodCall::new(&M_STATESPACE_SERIES, &self.0).lend(c"other_A", other_a.into()).lend(c"other_B", other_b.into()).lend(c"other_C", other_c.into()).lend(c"other_D", other_d.into()).lend(c"other_dt", other_dt.into())
+            pub fn series(&self, other_a: impl Into<ArrayRef<'a>>, other_b: impl Into<ArrayRef<'a>>, other_c: impl Into<ArrayRef<'a>>, other_d: impl Into<ArrayRef<'a>>, other_dt: Option<ArrayRef<'a>>) -> MethodCall<'a, StateSpace<'a>> {
+                MethodCall::new(&M_STATESPACE_SERIES, &self.0).lend(c"other_A", other_a.into()).lend(c"other_B", other_b.into()).lend(c"other_C", other_c.into()).lend(c"other_D", other_d.into()).lend_given(c"other_dt", other_dt)
             }
 
             /// Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace: the transfer functions add. With what the object holds; it answers another [`StateSpace`]: run it with `.call()`.
-            pub fn parallel(&self, other_a: impl Into<ArrayRef<'a>>, other_b: impl Into<ArrayRef<'a>>, other_c: impl Into<ArrayRef<'a>>, other_d: impl Into<ArrayRef<'a>>, other_dt: impl Into<ArrayRef<'a>>) -> MethodCall<'a, StateSpace<'a>> {
-                MethodCall::new(&M_STATESPACE_PARALLEL, &self.0).lend(c"other_A", other_a.into()).lend(c"other_B", other_b.into()).lend(c"other_C", other_c.into()).lend(c"other_D", other_d.into()).lend(c"other_dt", other_dt.into())
+            pub fn parallel(&self, other_a: impl Into<ArrayRef<'a>>, other_b: impl Into<ArrayRef<'a>>, other_c: impl Into<ArrayRef<'a>>, other_d: impl Into<ArrayRef<'a>>, other_dt: Option<ArrayRef<'a>>) -> MethodCall<'a, StateSpace<'a>> {
+                MethodCall::new(&M_STATESPACE_PARALLEL, &self.0).lend(c"other_A", other_a.into()).lend(c"other_B", other_b.into()).lend(c"other_C", other_c.into()).lend(c"other_D", other_d.into()).lend_given(c"other_dt", other_dt)
             }
 
             /// Two state-space systems of the same input side by side, the other's output taken away, SciPy's difference of two StateSpace. With what the object holds; it answers another [`StateSpace`]: run it with `.call()`.
-            pub fn difference(&self, other_a: impl Into<ArrayRef<'a>>, other_b: impl Into<ArrayRef<'a>>, other_c: impl Into<ArrayRef<'a>>, other_d: impl Into<ArrayRef<'a>>, other_dt: impl Into<ArrayRef<'a>>) -> MethodCall<'a, StateSpace<'a>> {
-                MethodCall::new(&M_STATESPACE_DIFFERENCE, &self.0).lend(c"other_A", other_a.into()).lend(c"other_B", other_b.into()).lend(c"other_C", other_c.into()).lend(c"other_D", other_d.into()).lend(c"other_dt", other_dt.into())
+            pub fn difference(&self, other_a: impl Into<ArrayRef<'a>>, other_b: impl Into<ArrayRef<'a>>, other_c: impl Into<ArrayRef<'a>>, other_d: impl Into<ArrayRef<'a>>, other_dt: Option<ArrayRef<'a>>) -> MethodCall<'a, StateSpace<'a>> {
+                MethodCall::new(&M_STATESPACE_DIFFERENCE, &self.0).lend(c"other_A", other_a.into()).lend(c"other_B", other_b.into()).lend(c"other_C", other_c.into()).lend(c"other_D", other_d.into()).lend_given(c"other_dt", other_dt)
             }
 
             /// A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r). With what the object holds; it answers another [`StateSpace`]: run it with `.call()`.
@@ -31448,8 +31448,8 @@ pub mod signal {
             }
 
             /// The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. With what the object holds, its own `T`, `X0` by name: run it with `.call()`.
-            pub fn output(&self, u: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_TRANSFERFUNCTION_OUTPUT, &self.0).lend(c"U", u.into())
+            pub fn output(&self, u: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_TRANSFERFUNCTION_OUTPUT, &self.0).lend_given(c"U", u)
             }
 
             /// The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). With what the object holds, its own `X0`, `T`, `N` by name: run it with `.call()`.
@@ -31520,8 +31520,8 @@ pub mod signal {
             }
 
             /// The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. With what the object holds, its own `T`, `X0` by name: run it with `.call()`.
-            pub fn output(&self, u: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_ZEROSPOLESGAIN_OUTPUT, &self.0).lend(c"U", u.into())
+            pub fn output(&self, u: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_ZEROSPOLESGAIN_OUTPUT, &self.0).lend_given(c"U", u)
             }
 
             /// The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). With what the object holds, its own `X0`, `T`, `N` by name: run it with `.call()`.
@@ -32300,8 +32300,8 @@ pub mod spatial {
             }
 
             /// The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. With weights a pair counts as the product of its two points' weights and the answer is float64: Python's weights is the pair (weights, other_weights), either of them None for 1 each, or one array for both trees, which are then the same one; other languages give weights and other_weights. A weighted count lists the pairs within the greatest radius first, then adds up their products in one fixed order. Built and searched on the library's device, in float32: a pair whose distance is a radius but for float32's rounding may be counted on its other side. With what the object holds, its own `p`, `cumulative` by name: run it with `.call()`.
-            pub fn count_neighbors(&self, other: impl Into<ArrayRef<'a>>, r: impl Into<ArrayRef<'a>>, weights: impl Into<ArrayRef<'a>>, other_weights: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_CKDTREE_COUNT_NEIGHBORS, &self.0).lend(c"other", other.into()).lend(c"r", r.into()).lend(c"weights", weights.into()).lend(c"other_weights", other_weights.into())
+            pub fn count_neighbors(&self, other: impl Into<ArrayRef<'a>>, r: impl Into<ArrayRef<'a>>, weights: Option<ArrayRef<'a>>, other_weights: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_CKDTREE_COUNT_NEIGHBORS, &self.0).lend(c"other", other.into()).lend(c"r", r.into()).lend_given(c"weights", weights).lend_given(c"other_weights", other_weights)
             }
 
             /// The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is the other tree, or its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. With what the object holds, its own `max_distance`, `p`, `output_type` by name: run it with `.call()`.
@@ -33498,13 +33498,13 @@ pub mod spatial {
                 }
 
                 /// The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least in sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's). With what the object holds; it answers another [`Rotation`]: run it with `.call()`.
-                pub fn mean(&self, weights: impl Into<ArrayRef<'a>>, axis: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Rotation<'a>> {
-                    MethodCall::new(&M_ROTATION_MEAN, &self.0).lend(c"weights", weights.into()).lend(c"axis", axis.into())
+                pub fn mean(&self, weights: Option<ArrayRef<'a>>, axis: Option<ArrayRef<'a>>) -> MethodCall<'a, Rotation<'a>> {
+                    MethodCall::new(&M_ROTATION_MEAN, &self.0).lend_given(c"weights", weights).lend_given(c"axis", axis)
                 }
 
                 /// Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right, the one of the least angle, the first on a tie. With what the object holds; it answers another [`Rotation`]: run it with `.call()`.
-                pub fn reduce(&self, left: impl Into<ArrayRef<'a>>, right: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Rotation<'a>> {
-                    MethodCall::new(&M_ROTATION_REDUCE, &self.0).lend(c"left", left.into()).lend(c"right", right.into())
+                pub fn reduce(&self, left: Option<ArrayRef<'a>>, right: Option<ArrayRef<'a>>) -> MethodCall<'a, Rotation<'a>> {
+                    MethodCall::new(&M_ROTATION_REDUCE, &self.0).lend_given(c"left", left).lend_given(c"right", right)
                 }
             }
             static M_ROTATION_AS_QUAT: ObjectMethod = ObjectMethod { name: "as_quat", cell: &super::F_ROTATION_AS_QUAT, arrays: &[c"quat"], values: &[c"canonical", c"scalar_first_answer", c"device"], own: &[OwnValue { name: c"canonical", target: c"canonical", falls: false }, OwnValue { name: c"scalar_first", target: c"scalar_first_answer", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
@@ -33622,8 +33622,8 @@ pub mod spatial {
                 }
 
                 /// The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their translations. With what the object holds; it answers another [`RigidTransform`]: run it with `.call()`.
-                pub fn mean(&self, weights: impl Into<ArrayRef<'a>>, axis: impl Into<ArrayRef<'a>>) -> MethodCall<'a, RigidTransform<'a>> {
-                    MethodCall::new(&M_RIGIDTRANSFORM_MEAN, &self.0).lend(c"weights", weights.into()).lend(c"axis", axis.into())
+                pub fn mean(&self, weights: Option<ArrayRef<'a>>, axis: Option<ArrayRef<'a>>) -> MethodCall<'a, RigidTransform<'a>> {
+                    MethodCall::new(&M_RIGIDTRANSFORM_MEAN, &self.0).lend_given(c"weights", weights).lend_given(c"axis", axis)
                 }
             }
             static M_RIGIDTRANSFORM_AS_EXP_COORDS: ObjectMethod = ObjectMethod { name: "as_exp_coords", cell: &super::F_RIGID_TRANSFORM_AS_EXP_COORDS, arrays: &[c"matrix"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
@@ -44585,98 +44585,98 @@ pub mod stats {
             }
 
             /// The density of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.pdf), float64: the program at (x - loc) / scale over scale, 0 outside the support. The program is evaluated in 64-bit arithmetic, on the GPU one thread a point, and gives the same bits on every device. With what the object holds: run it with `.call()`.
-            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_PDF, &self.0).lend(c"x", x.into()).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_PDF, &self.0).lend(c"x", x.into()).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The logarithm of the density (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support. With what the object holds: run it with `.call()`.
-            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_LOGPDF, &self.0).lend(c"x", x.into()).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_LOGPDF, &self.0).lend(c"x", x.into()).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The cumulative distribution function of a distribution given by its density (scipy.stats.rv_continuous.cdf), float64: the integral of the density from the lower end of the support to each point, by integrate.tanhsinh's rule to a relative error of about 2e-12, all points at once. A UserWarning says when an integral did not reach that. With what the object holds: run it with `.call()`.
-            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_CDF, &self.0).lend(c"x", x.into()).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_CDF, &self.0).lend(c"x", x.into()).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The logarithm of the distribution function cdf (scipy.stats.rv_continuous.logcdf), float64. With what the object holds: run it with `.call()`.
-            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_LOGCDF, &self.0).lend(c"x", x.into()).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_LOGCDF, &self.0).lend(c"x", x.into()).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The survival function of a distribution given by its density (scipy.stats.rv_continuous.sf), float64: the integral of the density from each point to the upper end of the support, so a small one keeps its digits. With what the object holds: run it with `.call()`.
-            pub fn sf(&self, x: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_SF, &self.0).lend(c"x", x.into()).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn sf(&self, x: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_SF, &self.0).lend(c"x", x.into()).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The logarithm of the survival function sf (scipy.stats.rv_continuous.logsf), float64. With what the object holds: run it with `.call()`.
-            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_LOGSF, &self.0).lend(c"x", x.into()).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_LOGSF, &self.0).lend(c"x", x.into()).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN outside. With what the object holds: run it with `.call()`.
-            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_PPF, &self.0).lend(c"q", q.into()).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_PPF, &self.0).lend(c"q", q.into()).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The points beyond which a distribution given by its density has the given probabilities (scipy.stats.rv_continuous.isf), float64: found as ppf's, but as roots of sf, so a small probability keeps its digits. With what the object holds: run it with `.call()`.
-            pub fn isf(&self, q: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_ISF, &self.0).lend(c"q", q.into()).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn isf(&self, q: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_ISF, &self.0).lend(c"q", q.into()).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: ppf at 1/2. With what the object holds: run it with `.call()`.
-            pub fn median(&self, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_MEDIAN, &self.0).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn median(&self, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_MEDIAN, &self.0).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The mean of a distribution given by its density (scipy.stats.rv_continuous.mean), float64. With what the object holds: run it with `.call()`.
-            pub fn mean(&self, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_MEAN, &self.0).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn mean(&self, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_MEAN, &self.0).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The variance of a distribution given by its density (scipy.stats.rv_continuous.var), float64: the integral of the squared distance from the mean. With what the object holds: run it with `.call()`.
-            pub fn var(&self, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_VAR, &self.0).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn var(&self, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_VAR, &self.0).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the root of the variance. With what the object holds: run it with `.call()`.
-            pub fn std(&self, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_STD, &self.0).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn std(&self, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_STD, &self.0).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// Moments by letter of a distribution given by its density (scipy.stats.rv_continuous.stats), float64: 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order. With what the object holds, its own `moments` by name: run it with `.call()`.
-            pub fn stats(&self, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_STATS, &self.0).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn stats(&self, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_STATS, &self.0).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// A moment about 0 of a distribution given by its density (scipy.stats.rv_continuous.moment), float64: the integral of x to the order times the density. With what the object holds, its own `order` by name: run it with `.call()`.
-            pub fn moment(&self, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_MOMENT, &self.0).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn moment(&self, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_MOMENT, &self.0).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The differential entropy of a distribution given by its density (scipy.stats.rv_continuous.entropy), float64: minus the integral of the density times its logarithm. With what the object holds: run it with `.call()`.
-            pub fn entropy(&self, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_ENTROPY, &self.0).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn entropy(&self, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_ENTROPY, &self.0).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The ends of the support of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.support), float64. With what the object holds: run it with `.call()`.
-            pub fn support(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_SUPPORT, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn support(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_SUPPORT, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The interval with equal areas on both sides that holds the given probability, of a distribution given by its density (scipy.stats.rv_continuous.interval), float64. With what the object holds: run it with `.call()`.
-            pub fn interval(&self, confidence: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_INTERVAL, &self.0).lend(c"confidence", confidence.into()).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn interval(&self, confidence: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_INTERVAL, &self.0).lend(c"confidence", confidence.into()).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The mean of a function of a distribution given by its density over a range (scipy.stats.rv_continuous.expect), float64: the integral of func(x) times the density from lb to ub. func is None (x itself) or a mojolearn.optimize.UserObjective whose program takes x, then args' numbers. With what the object holds, its own `func`, `conditional` by name: run it with `.call()`.
-            pub fn expect(&self, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>, lb: impl Into<ArrayRef<'a>>, ub: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_EXPECT, &self.0).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into()).lend(c"lb", lb.into()).lend(c"ub", ub.into())
+            pub fn expect(&self, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>, lb: Option<ArrayRef<'a>>, ub: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_EXPECT, &self.0).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale).lend_given(c"lb", lb).lend_given(c"ub", ub)
             }
 
             /// Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). With what the object holds, its own `size`, `random_state` by name: run it with `.call()`.
-            pub fn rvs(&self, args: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_RVS, &self.0).lend(c"args", args.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn rvs(&self, args: Option<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_RVS, &self.0).lend_given(c"args", args).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The negative log likelihood of a sample under a distribution given by its density (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of logpdf, in one fixed order; infinite where a value is outside the support or the scale is not above 0. With what the object holds: run it with `.call()`.
@@ -44685,8 +44685,8 @@ pub mod stats {
             }
 
             /// The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). With what the object holds, its own `f0`, `f1`, `f2`, `floc`, `fscale`, `loc`, `scale`, `method` by name: run it with `.call()`.
-            pub fn fit(&self, data: impl Into<ArrayRef<'a>>, args: impl Into<ArrayRef<'a>>, fargs: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_CONTINUOUS_FIT, &self.0).lend(c"data", data.into()).lend(c"args", args.into()).lend(c"fargs", fargs.into())
+            pub fn fit(&self, data: impl Into<ArrayRef<'a>>, args: Option<ArrayRef<'a>>, fargs: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_CONTINUOUS_FIT, &self.0).lend(c"data", data.into()).lend_given(c"args", args).lend_given(c"fargs", fargs)
             }
         }
         static M_RV_CONTINUOUS_PDF: ObjectMethod = ObjectMethod { name: "pdf", cell: &super::F_DENSITY_PDF, arrays: &[c"x", c"args", c"loc", c"scale"], values: &[c"density", c"a", c"b", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
@@ -44858,23 +44858,23 @@ pub mod stats {
             }
 
             /// Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds, its own `method` by name: run it with `.call()`.
-            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_UNIVARIATEDISTRIBUTION_CDF, &self.0).lend(c"x", x.into()).lend(c"y", y.into())
+            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>, y: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATEDISTRIBUTION_CDF, &self.0).lend(c"x", x.into()).lend_given(c"y", y)
             }
 
             /// Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds, its own `method` by name: run it with `.call()`.
-            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_UNIVARIATEDISTRIBUTION_LOGCDF, &self.0).lend(c"x", x.into()).lend(c"y", y.into())
+            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>, y: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATEDISTRIBUTION_LOGCDF, &self.0).lend(c"x", x.into()).lend_given(c"y", y)
             }
 
             /// Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds, its own `method` by name: run it with `.call()`.
-            pub fn ccdf(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_UNIVARIATEDISTRIBUTION_CCDF, &self.0).lend(c"x", x.into()).lend(c"y", y.into())
+            pub fn ccdf(&self, x: impl Into<ArrayRef<'a>>, y: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATEDISTRIBUTION_CCDF, &self.0).lend(c"x", x.into()).lend_given(c"y", y)
             }
 
             /// Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds, its own `method` by name: run it with `.call()`.
-            pub fn logccdf(&self, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_UNIVARIATEDISTRIBUTION_LOGCCDF, &self.0).lend(c"x", x.into()).lend(c"y", y.into())
+            pub fn logccdf(&self, x: impl Into<ArrayRef<'a>>, y: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATEDISTRIBUTION_LOGCCDF, &self.0).lend(c"x", x.into()).lend_given(c"y", y)
             }
 
             /// Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds, its own `method` by name: run it with `.call()`.
@@ -45154,98 +45154,98 @@ pub mod stats {
             }
 
             /// Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. With what the object holds: run it with `.call()`.
-            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_PDF, &self.0).lend(c"x", x.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_PDF, &self.0).lend(c"x", x.into()).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. With what the object holds: run it with `.call()`.
-            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_LOGPDF, &self.0).lend(c"x", x.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_LOGPDF, &self.0).lend(c"x", x.into()).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds: run it with `.call()`.
-            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_CDF, &self.0).lend(c"x", x.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_CDF, &self.0).lend(c"x", x.into()).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds: run it with `.call()`.
-            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_LOGCDF, &self.0).lend(c"x", x.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_LOGCDF, &self.0).lend(c"x", x.into()).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds: run it with `.call()`.
-            pub fn sf(&self, x: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_SF, &self.0).lend(c"x", x.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn sf(&self, x: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_SF, &self.0).lend(c"x", x.into()).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds: run it with `.call()`.
-            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_LOGSF, &self.0).lend(c"x", x.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_LOGSF, &self.0).lend(c"x", x.into()).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds: run it with `.call()`.
-            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_PPF, &self.0).lend(c"p", q.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_PPF, &self.0).lend(c"p", q.into()).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds: run it with `.call()`.
-            pub fn isf(&self, q: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_ISF, &self.0).lend(c"p", q.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn isf(&self, q: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_ISF, &self.0).lend(c"p", q.into()).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds: run it with `.call()`.
-            pub fn median(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_MEDIAN, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn median(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_MEDIAN, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds: run it with `.call()`.
-            pub fn mean(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_MEAN, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn mean(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_MEAN, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds: run it with `.call()`.
-            pub fn var(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_VAR, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn var(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_VAR, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds: run it with `.call()`.
-            pub fn std(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_STD, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn std(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_STD, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// Moments by letter of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order. With what the object holds, its own `moments` by name: run it with `.call()`.
-            pub fn stats(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_STATS, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn stats(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_STATS, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds, its own `order` by name: run it with `.call()`.
-            pub fn moment(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_MOMENT, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn moment(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_MOMENT, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds: run it with `.call()`.
-            pub fn entropy(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_ENTROPY, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn entropy(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_ENTROPY, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds: run it with `.call()`.
-            pub fn support(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_SUPPORT, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn support(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_SUPPORT, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The interval with equal areas on both sides that holds the given probability, of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64. With what the object holds: run it with `.call()`.
-            pub fn interval(&self, confidence: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_INTERVAL, &self.0).lend(c"confidence", confidence.into()).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn interval(&self, confidence: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_INTERVAL, &self.0).lend(c"confidence", confidence.into()).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
 
             /// The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point by point. With what the object holds, its own `func`, `conditional` by name: run it with `.call()`.
-            pub fn expect(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>, lb: impl Into<ArrayRef<'a>>, ub: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_EXPECT, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into()).lend(c"lb", lb.into()).lend(c"ub", ub.into())
+            pub fn expect(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>, lb: Option<ArrayRef<'a>>, ub: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_EXPECT, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale).lend_given(c"lb", lb).lend_given(c"ub", ub)
             }
 
             /// Random draws from a histogram's distribution or from a discrete one given by its values, with the classic arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws of sample, `size` being the whole shape. With what the object holds, its own `size`, `random_state` by name: run it with `.call()`.
-            pub fn rvs(&self, loc: impl Into<ArrayRef<'a>>, scale: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_HISTOGRAM_RVS, &self.0).lend(c"loc", loc.into()).lend(c"scale", scale.into())
+            pub fn rvs(&self, loc: Option<ArrayRef<'a>>, scale: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_HISTOGRAM_RVS, &self.0).lend_given(c"loc", loc).lend_given(c"scale", scale)
             }
         }
         static M_RV_HISTOGRAM_PDF: ObjectMethod = ObjectMethod { name: "pdf", cell: &super::F_DISTRIBUTION_PDF, arrays: &[c"law", c"x", c"loc", c"scale"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
@@ -45284,98 +45284,98 @@ pub mod stats {
             }
 
             /// Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. With what the object holds: run it with `.call()`.
-            pub fn pmf(&self, k: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_PMF, &self.0).lend(c"x", k.into()).lend(c"loc", loc.into())
+            pub fn pmf(&self, k: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_PMF, &self.0).lend(c"x", k.into()).lend_given(c"loc", loc)
             }
 
             /// Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one. With what the object holds: run it with `.call()`.
-            pub fn logpmf(&self, k: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_LOGPMF, &self.0).lend(c"x", k.into()).lend(c"loc", loc.into())
+            pub fn logpmf(&self, k: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_LOGPMF, &self.0).lend(c"x", k.into()).lend_given(c"loc", loc)
             }
 
             /// Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. With what the object holds: run it with `.call()`.
-            pub fn cdf(&self, k: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_CDF, &self.0).lend(c"x", k.into()).lend(c"loc", loc.into())
+            pub fn cdf(&self, k: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_CDF, &self.0).lend(c"x", k.into()).lend_given(c"loc", loc)
             }
 
             /// Logarithm of the distribution function cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number). With what the object holds: run it with `.call()`.
-            pub fn logcdf(&self, k: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_LOGCDF, &self.0).lend(c"x", k.into()).lend(c"loc", loc.into())
+            pub fn logcdf(&self, k: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_LOGCDF, &self.0).lend(c"x", k.into()).lend_given(c"loc", loc)
             }
 
             /// Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. With what the object holds: run it with `.call()`.
-            pub fn sf(&self, k: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_SF, &self.0).lend(c"x", k.into()).lend(c"loc", loc.into())
+            pub fn sf(&self, k: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_SF, &self.0).lend(c"x", k.into()).lend_given(c"loc", loc)
             }
 
             /// Logarithm of the complement ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails. With what the object holds: run it with `.call()`.
-            pub fn logsf(&self, k: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_LOGSF, &self.0).lend(c"x", k.into()).lend(c"loc", loc.into())
+            pub fn logsf(&self, k: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_LOGSF, &self.0).lend(c"x", k.into()).lend_given(c"loc", loc)
             }
 
             /// Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. With what the object holds: run it with `.call()`.
-            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_PPF, &self.0).lend(c"p", q.into()).lend(c"loc", loc.into())
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_PPF, &self.0).lend(c"p", q.into()).lend_given(c"loc", loc)
             }
 
             /// Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. With what the object holds: run it with `.call()`.
-            pub fn isf(&self, q: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_ISF, &self.0).lend(c"p", q.into()).lend(c"loc", loc.into())
+            pub fn isf(&self, q: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_ISF, &self.0).lend(c"p", q.into()).lend_given(c"loc", loc)
             }
 
             /// The median of a distribution made here (scipy.stats' X.median()), float64: icdf at one half. With what the object holds: run it with `.call()`.
-            pub fn median(&self, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_MEDIAN, &self.0).lend(c"loc", loc.into())
+            pub fn median(&self, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_MEDIAN, &self.0).lend_given(c"loc", loc)
             }
 
             /// The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. With what the object holds: run it with `.call()`.
-            pub fn mean(&self, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_MEAN, &self.0).lend(c"loc", loc.into())
+            pub fn mean(&self, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_MEAN, &self.0).lend_given(c"loc", loc)
             }
 
             /// The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as the mean is. With what the object holds: run it with `.call()`.
-            pub fn var(&self, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_VAR, &self.0).lend(c"loc", loc.into())
+            pub fn var(&self, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_VAR, &self.0).lend_given(c"loc", loc)
             }
 
             /// The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of the variance. With what the object holds: run it with `.call()`.
-            pub fn std(&self, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_STD, &self.0).lend(c"loc", loc.into())
+            pub fn std(&self, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_STD, &self.0).lend_given(c"loc", loc)
             }
 
             /// Moments by letter of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order. With what the object holds, its own `moments` by name: run it with `.call()`.
-            pub fn stats(&self, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_STATS, &self.0).lend(c"loc", loc.into())
+            pub fn stats(&self, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_STATS, &self.0).lend_given(c"loc", loc)
             }
 
             /// A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as the mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. With what the object holds, its own `order` by name: run it with `.call()`.
-            pub fn moment(&self, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_MOMENT, &self.0).lend(c"loc", loc.into())
+            pub fn moment(&self, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_MOMENT, &self.0).lend_given(c"loc", loc)
             }
 
             /// The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. With what the object holds: run it with `.call()`.
-            pub fn entropy(&self, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_ENTROPY, &self.0).lend(c"loc", loc.into())
+            pub fn entropy(&self, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_ENTROPY, &self.0).lend_given(c"loc", loc)
             }
 
             /// The ends of the support of a distribution made here (scipy.stats' X.support()), float64. With what the object holds: run it with `.call()`.
-            pub fn support(&self, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_SUPPORT, &self.0).lend(c"loc", loc.into())
+            pub fn support(&self, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_SUPPORT, &self.0).lend_given(c"loc", loc)
             }
 
             /// The interval with equal areas on both sides that holds the given probability, of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64. With what the object holds: run it with `.call()`.
-            pub fn interval(&self, confidence: impl Into<ArrayRef<'a>>, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_INTERVAL, &self.0).lend(c"confidence", confidence.into()).lend(c"loc", loc.into())
+            pub fn interval(&self, confidence: impl Into<ArrayRef<'a>>, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_INTERVAL, &self.0).lend(c"confidence", confidence.into()).lend_given(c"loc", loc)
             }
 
             /// The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point by point. With what the object holds, its own `func`, `conditional` by name: run it with `.call()`.
-            pub fn expect(&self, loc: impl Into<ArrayRef<'a>>, lb: impl Into<ArrayRef<'a>>, ub: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_EXPECT, &self.0).lend(c"loc", loc.into()).lend(c"lb", lb.into()).lend(c"ub", ub.into())
+            pub fn expect(&self, loc: Option<ArrayRef<'a>>, lb: Option<ArrayRef<'a>>, ub: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_EXPECT, &self.0).lend_given(c"loc", loc).lend_given(c"lb", lb).lend_given(c"ub", ub)
             }
 
             /// Random draws from a histogram's distribution or from a discrete one given by its values, with the classic arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws of sample, `size` being the whole shape. With what the object holds, its own `size`, `random_state` by name: run it with `.call()`.
-            pub fn rvs(&self, loc: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
-                MethodCall::new(&M_RV_DISCRETE_RVS, &self.0).lend(c"loc", loc.into())
+            pub fn rvs(&self, loc: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RV_DISCRETE_RVS, &self.0).lend_given(c"loc", loc)
             }
         }
         static M_RV_DISCRETE_PMF: ObjectMethod = ObjectMethod { name: "pmf", cell: &super::F_DISTRIBUTION_PMF, arrays: &[c"law", c"x", c"loc"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
@@ -81895,7 +81895,83 @@ pub mod stats {
         }
         static F_NNLF: FunctionCell = FunctionCell::new(c"stats.levy_stable.nnlf");
 
-        // LEFT: the frozen form of stats.levy_stable: stats.levy_stable: make_distribution takes other arguments
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.levy_stable` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            alpha: ArrayRef<'a>,
+            beta: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.levy_stable`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(alpha: impl Into<ArrayRef<'a>>, beta: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { alpha: alpha.into(), beta: beta.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            held_setters! {
+                /// the array `loc` (F64/F32).
+                loc: impl Into<ArrayRef<'a>> = array(c"loc", loc.into());
+                /// the array `scale` (F64/F32).
+                scale: impl Into<ArrayRef<'a>> = array(c"scale", scale.into());
+                /// Nolan's parameterization: 'S1', SciPy's default, or 'S0', which is continuous in alpha and beta together. SciPy states it as the attribute levy_stable.parameterization; here it is an argument of each call (default `'S1'`).
+                parameterization: &str = value(c"parameterization", Value::Text(parameterization.to_owned()));
+                /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+                device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            }
+            held_methods! {
+                /// [`pdf`] (`stats.levy_stable.pdf`) with the held arguments: run it with `.call()`.
+                pdf(x: impl Into<ArrayRef<'a>>) -> Pdf<'a>, [alpha, beta];
+                /// [`logpdf`] (`stats.levy_stable.logpdf`) with the held arguments: run it with `.call()`.
+                logpdf(x: impl Into<ArrayRef<'a>>) -> Logpdf<'a>, [alpha, beta];
+                /// [`cdf`] (`stats.levy_stable.cdf`) with the held arguments: run it with `.call()`.
+                cdf(x: impl Into<ArrayRef<'a>>) -> Cdf<'a>, [alpha, beta];
+                /// [`logcdf`] (`stats.levy_stable.logcdf`) with the held arguments: run it with `.call()`.
+                logcdf(x: impl Into<ArrayRef<'a>>) -> Logcdf<'a>, [alpha, beta];
+                /// [`sf`] (`stats.levy_stable.sf`) with the held arguments: run it with `.call()`.
+                sf(x: impl Into<ArrayRef<'a>>) -> Sf<'a>, [alpha, beta];
+                /// [`logsf`] (`stats.levy_stable.logsf`) with the held arguments: run it with `.call()`.
+                logsf(x: impl Into<ArrayRef<'a>>) -> Logsf<'a>, [alpha, beta];
+                /// [`ppf`] (`stats.levy_stable.ppf`) with the held arguments: run it with `.call()`.
+                ppf(q: impl Into<ArrayRef<'a>>) -> Ppf<'a>, [alpha, beta];
+                /// [`isf`] (`stats.levy_stable.isf`) with the held arguments: run it with `.call()`.
+                isf(q: impl Into<ArrayRef<'a>>) -> Isf<'a>, [alpha, beta];
+                /// [`mean`] (`stats.levy_stable.mean`) with the held arguments: run it with `.call()`.
+                mean() -> Mean<'a>, [alpha, beta];
+                /// [`var`] (`stats.levy_stable.var`) with the held arguments: run it with `.call()`.
+                var() -> Var<'a>, [alpha, beta];
+                /// [`std`] (`stats.levy_stable.std`) with the held arguments: run it with `.call()`.
+                std() -> Std<'a>, [alpha, beta];
+                /// [`median`] (`stats.levy_stable.median`) with the held arguments: run it with `.call()`.
+                median() -> Median<'a>, [alpha, beta];
+                /// [`support`] (`stats.levy_stable.support`) with the held arguments: run it with `.call()`.
+                support() -> Support<'a>, [alpha, beta];
+                /// [`interval`] (`stats.levy_stable.interval`) with the held arguments: run it with `.call()`.
+                interval(confidence: impl Into<ArrayRef<'a>>) -> Interval<'a>, [alpha, beta];
+                /// [`stats`] (`stats.levy_stable.stats`) with the held arguments: run it with `.call()`.
+                stats() -> Stats<'a>, [alpha, beta];
+                /// [`moment`] (`stats.levy_stable.moment`) with the held arguments: run it with `.call()`.
+                moment(order: impl Into<ArrayRef<'a>>) -> Moment<'a>, [alpha, beta];
+                /// [`entropy`] (`stats.levy_stable.entropy`) with the held arguments: run it with `.call()`.
+                entropy() -> Entropy<'a>, [alpha, beta];
+                /// [`expect`] (`stats.levy_stable.expect`) with the held arguments: run it with `.call()`.
+                expect() -> Expect<'a>, [alpha, beta];
+                /// [`rvs`] (`stats.levy_stable.rvs`) with the held arguments: run it with `.call()`.
+                rvs() -> Rvs<'a>, [alpha, beta];
+            }
+            /// [`super::make_distribution`] of this distribution: run it with `.call()`.
+            pub fn law(&self) -> super::MakeDistribution<'a> {
+                let mut builder = super::make_distribution("levy_stable");
+                builder.call.array(c"shape1", self.alpha);
+                builder.call.array(c"shape2", self.beta);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
 
     }
 
@@ -85344,7 +85420,40 @@ pub mod stats {
         }
         static F_ENTROPY: FunctionCell = FunctionCell::new(c"stats.matrix_normal.entropy");
 
-        // LEFT: the frozen form of stats.matrix_normal: stats.matrix_normal: its functions do not take the same held arguments
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.matrix_normal` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.matrix_normal`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>() -> Frozen<'a> {
+            Frozen { held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            held_setters! {
+                /// the array `rowcov` (F64).
+                rowcov: impl Into<ArrayRef<'a>> = array(c"rowcov", rowcov.into());
+                /// the array `colcov` (F64).
+                colcov: impl Into<ArrayRef<'a>> = array(c"colcov", colcov.into());
+                /// Where the computation runs: None uses this library's device (default `None`).
+                device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            }
+            held_methods! {
+                /// [`pdf`] (`stats.matrix_normal.pdf`) with the held arguments: run it with `.call()`.
+                pdf(x: impl Into<ArrayRef<'a>>) -> Pdf<'a>, [];
+                /// [`logpdf`] (`stats.matrix_normal.logpdf`) with the held arguments: run it with `.call()`.
+                logpdf(x: impl Into<ArrayRef<'a>>) -> Logpdf<'a>, [];
+                /// [`rvs`] (`stats.matrix_normal.rvs`) with the held arguments: run it with `.call()`.
+                rvs() -> Rvs<'a>, [];
+                /// [`entropy`] (`stats.matrix_normal.entropy`) with the held arguments: run it with `.call()`.
+                entropy() -> Entropy<'a>, [];
+            }
+        }
 
     }
 

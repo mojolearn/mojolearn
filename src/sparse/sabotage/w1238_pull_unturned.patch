@@ -1,16 +1,17 @@
 --- a/sparse/array_product.mojo
 +++ b/sparse/array_product.mojo
-@@ -161,4 +161,4 @@
+@@ -171,4 +171,4 @@
          # (of A' X the number at (r, c) meets G's row c and X's row r: the two blocks change places)
 -        var over = ufp(Int(g_words.unsafe_ptr()) if turned else Int(x_words.unsafe_ptr()))
 -        var by = ufp(Int(x_words.unsafe_ptr()) if turned else Int(g_words.unsafe_ptr()))
 +        var over = ufp(Int(x_words.unsafe_ptr()))  # SABOTAGE w1238-pull-unturned
 +        var by = ufp(Int(g_words.unsafe_ptr()))
          ctx.enqueue_function[array_pull_kernel](
-@@ -174,4 +174,4 @@
+@@ -181,5 +181,5 @@
+     else:
          var d = ufp(y)
 -        var over = ufp(g if turned else x)
 -        var by = ufp(x if turned else g)
 +        var over = ufp(x)  # SABOTAGE w1238-pull-unturned
 +        var by = ufp(g)
-         var rp = _I32P(unsafe_from_address=Int(row.unsafe_ptr()))
+

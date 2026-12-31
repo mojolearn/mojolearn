@@ -1,0 +1,8 @@
+diff --git a/signal/rules_characteristic.mojo b/signal/rules_characteristic.mojo
+--- a/signal/rules_characteristic.mojo
++++ b/signal/rules_characteristic.mojo
+@@ -144,3 +144,3 @@
+     var part = shape_summed(s, parts[1], 1)
+-    var side = String("-2") if oblate else String("2")
++    var side = String("2") if oblate else String("2")
+     return _formula(s.p, side + "*c*h/g", [String("c"), String("h"), String("g")], [c, part, whole], List[String]())[0]

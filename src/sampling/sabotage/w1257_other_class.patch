@@ -1,0 +1,12 @@
+diff --git a/sampling/hat_setup.mojo b/sampling/hat_setup.mojo
+--- a/sampling/hat_setup.mojo
++++ b/sampling/hat_setup.mojo
+@@ -95,7 +95,7 @@
+         if fall > (hat.s[k].size() + hat.s[k + 1].size()) * real(1e-9):
+             x = hat.p[k] + (hat.t[k + 1] - hat.t[k] - hat.s[k + 1] * width) / fall
+         elif fall < -(hat.s[k].size() + hat.s[k + 1].size()) * real(1e-6):
+-            raise Error("UNURANError: " + f.where + ": the density is not T-concave between " + String(hat.p[k].value()) + " and "
++            raise Error("ValueError: " + f.where + ": the density is not T-concave between " + String(hat.p[k].value()) + " and "  # SABOTAGE (w1257-other-class)
+                         + String(hat.p[k + 1].value()) + ": its transform turns upwards there")
+         hat.ends.append(smaller(larger(x, hat.p[k]), hat.p[k + 1]))
+     hat.ends.append(high)

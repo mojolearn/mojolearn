@@ -72,3 +72,5 @@ stack_method	which of the estimators' outputs is stacked
 strategy	the rule a baseline or an imputer applies, which changes the result
 model	the model form that is fitted
 estimator	the estimator that is wrapped
+cell_type	the shape of a finite element mesh's cells: it says what the arrays hold, and every cell runs the one body
+coefficient_on	whether a coefficient's numbers belong to the cells or to the vertices: how the array is read
