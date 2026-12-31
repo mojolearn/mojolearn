@@ -2001,22 +2001,14 @@ def cross_language_m(plans, estimators, functions):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no %s" % c["estimator"]))
                 continue
-            rows, cols, xdata = c["x"]
             args = []
             for n, kind, v in c["values"]:
                 args += [m_str(n), _m_value(kind, v)]
             part = "state" if c["fit"] else c["method"]
-            steps = c.get("x_steps", 0)
-            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
-            body = ["        X = %s;" % _m_array("F32", xshape, xdata),
+            body = ["        X = %s;" % _m_array(*c["x_array"]),
                     "        m = mojolearn.%s(%s);" % (c["estimator"], ", ".join(args))]
             if c["fit"]:
-                if c["y"] is None:
-                    body.append("        m.fit(X);")
-                else:
-                    form, data = c["y"]
-                    body.append("        m.fit(X, %s);" % _m_array("I32" if form == "labels" else "F32", (len(data),),
-                                                                   data))
+                body.append("        m.fit(X, %s);" % _m_array(*c["y_array"]) if c["y_array"] else "        m.fit(X);")
                 body.append("        fprintf('XLANG\\t%%s\\tstate\\t%%s\\n', %s, char(m.fitted_digest()));" % m_str(c["case"]))
             if c["method"]:
                 body.append("        part = %s;" % m_str(c["method"]))
@@ -2025,10 +2017,10 @@ def cross_language_m(plans, estimators, functions):
                 # lane w646b (the attribute kind): the attribute read by name (the class's accessor, the core's one
                 # attribute answer), a composed one's fields by their Python names, each digested
                 attr = c["attribute"]
-                body.append("        part = %s;" % m_str(cross_language.attribute_part(attr, c["attribute_fields"][0])))
+                body.append("        part = %s;" % m_str(c["attribute_rows"][0][1]))
                 body.append("        V = m.%s;" % attr)
-                for f in c["attribute_fields"]:
-                    body.append("        part = %s;" % m_str(cross_language.attribute_part(attr, f)))
+                for f, read, _dtype in c["attribute_rows"]:
+                    body.append("        part = %s;" % m_str(read))
                     body += digest_line(c["case"], "V" if f == attr else "V.%s" % f)
         else:
             f = by_path.get(c["path"])

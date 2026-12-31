@@ -2867,10 +2867,7 @@ def cross_language_r(plans):
     offered = {e["name"]: constructor_name(e) for e in r_offered(plans)[0]}
     by_path = {f["path"]: f for f in r_functions(plans)[0]}
     methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
-    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD.rstrip("\n"), "#"] + cross_language.notice("#") + [
-        "#", "# The R case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
-        "# every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
-        "# Serial by nature: one case after another over one library load.",
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD.rstrip("\n"), "#"] + cross_language.heading("#", "R") + [
         "library(mojolearn)", "",
         "as_text <- function(v) {",
         "  if (is.character(v)) return(paste(v, collapse = \"\"))",
@@ -2954,31 +2951,22 @@ def cross_language_r(plans):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the R adapter offers no %s" % c["estimator"]))
                 continue
-            rows, cols, xdata = c["x"]
             args = ", ".join("%s = %s" % (r_sym(n), _r_value(kind, v)) for n, kind, v in c["values"])
-            y = "NULL"
-            if c["y"] is not None:
-                form, data = c["y"]
-                y = _r_array("I32" if form == "labels" else "F32", (len(data),), data)
+            x, y = _r_array(*c["x_array"]), _r_array(*c["y_array"]) if c["y_array"] else "NULL"
             if c["method"]:
                 # (unqualified: predict and transform are R's own generics, the package's methods dispatched by class)
                 call = "function(m, X) %s(m, X)" % r_method(methods[c["estimator"]][c["method"]]["public"])
             else:
                 call = "NULL"
-            steps = c.get("x_steps", 0)
-            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): `attribute_case` above
-                vec = lambda items: "c(%s)" % ", ".join(_r_text(i) for i in items)  # noqa: E731
-                out.append("  attribute_case(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
-                    _r_text(c["case"]), offered[c["estimator"]], args, _r_array("F32", xshape, xdata), y,
-                    _r_text(c["attribute"]), vec(c["attribute_fields"]),
-                    vec([cross_language.attribute_part(c["attribute"], f) for f in c["attribute_fields"]]),
-                    vec(c["attribute_dtypes"])))
+                out.append("  attribute_case(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s)" % (
+                    _r_text(c["case"]), offered[c["estimator"]], args, x, y, _r_text(c["attribute"]), ", ".join(
+                        "c(%s)" % ", ".join(map(_r_text, words)) for words in zip(*c["attribute_rows"]))))
                 continue
             out.append("  estimator(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
                 _r_text(c["case"]), offered[c["estimator"]], args, "TRUE" if c["fit"] else "FALSE",
-                _r_array("F32", xshape, xdata), y, _r_text(c["method"]) if c["method"] else "NULL", call,
+                x, y, _r_text(c["method"]) if c["method"] else "NULL", call,
                 _r_text(c["method_dtype"]) if c["method_dtype"] else "NULL"))
             continue
         f = by_path.get(c["path"])

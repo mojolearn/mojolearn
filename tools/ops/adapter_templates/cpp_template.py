@@ -4113,10 +4113,7 @@ def cross_language_cpp(plans):
     archive's package. Estimators by name (mojolearn::Estimator, fit, call<T>), functions by path (the generated
     wrappers' own FunctionTable call); every digest is the core's (fitted_digest, mojolearn::digest)."""
     cases = cross_language.cases(plans)
-    out = ["// SPDX-License-Identifier: Apache-2.0", HEAD, "//"] + cross_language.notice("//") + [
-        "//", "// The C++ case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
-        "// every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
-        "// Serial by nature: one case after another over one library load."]
+    out = ["// SPDX-License-Identifier: Apache-2.0", HEAD, "//"] + cross_language.heading("//", "C++")
     out += CROSS_LANGUAGE_CPP.split("\n")
     for c in cases:
         values = "mojolearn::Keywords{%s}" % ", ".join("{%s, %s}" % (cstr(n), _cpp_value(kind, v))
@@ -4126,20 +4123,17 @@ def cross_language_cpp(plans):
             rows, cols, xdata = c["x"]
             out.append("        const std::vector<float> x = {%s};" % _cpp_numbers("F32", xdata))
             y = "mojolearn::Input()"
-            if c["y"] is not None:
-                form, data = c["y"]
-                dtype = "I32" if form == "labels" else "F32"
+            if c["y_array"] is not None:
+                dtype, _shape, data = c["y_array"]
                 out.append("        const std::vector<%s> y = {%s};" % (CPP_ELEM[dtype], _cpp_numbers(dtype, data)))
                 y = "mojolearn::Input(y)"  # a 1-D y, its element type as given (int32 labels: the core encodes them)
             elem = CPP_ELEM[c["method_dtype"]] if c["method"] else "float"
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): fitted, then the attribute read by name (`attribute` above)
-                fields = c["attribute_fields"]
-                out.append("        attribute(%s, %s, %s, x, %d, %d, %d, %s, %s, {%s}, {%s}, {%s});" % (
+                out.append("        attribute(%s, %s, %s, x, %d, %d, %d, %s, %s, %s);" % (
                     cstr(c["case"]), cstr(c["estimator"]), values, rows, cols, c.get("x_steps", 0), y,
-                    cstr(c["attribute"]), ", ".join(cstr(f) for f in fields),
-                    ", ".join(cstr(cross_language.attribute_part(c["attribute"], f)) for f in fields),
-                    ", ".join(cstr(d) for d in c["attribute_dtypes"])))
+                    cstr(c["attribute"]), ", ".join(
+                        "{%s}" % ", ".join(map(cstr, words)) for words in zip(*c["attribute_rows"]))))
                 out.append("    }")
                 continue
             out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %d, %s, %s);" % (

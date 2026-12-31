@@ -23,7 +23,8 @@ A normalized case:
     (float32, row-major, every value exact in float32), "x_steps": 0 for a matrix X, else t > 0: X is of RANK 3, rows
     x t x (cols / t), the same row-major values (lane w620c: CSP's epochs; every runner hands it as its language's
     rank-3 array or descriptor, the C runner with MOJOLEARN_X_STEPS(t)), "y": None | ("labels", [ints]) (int32, handed AS GIVEN) |
-    ("targets", [floats]) (float32, 1-D), "method": name or None, "method_dtype", "method_rank" (1 or 2: the answer's
+    ("targets", [floats]) (float32, 1-D), "x_array" and "y_array" (None without a y): the same two as (dtype, shape,
+    [values]), a rank-3 X in its three extents, "method": name or None, "method_dtype", "method_rank" (1 or 2: the answer's
     declared shape "[n]" or "[n,k]"), "parts": the parts printed, in order ("state" when fitted, then the method)}
   function: {"case", "kind": "function", "path", "module", "name", "values": [(key, kind, value)], "arrays": [(key,
     dtype, shape, [values], positional)] (positional arrays first, in the signature's order), "output" (its one
@@ -126,6 +127,15 @@ def notice(mark):
     """The notice as comment lines of a language whose line comment is `mark`."""
     rule = mark + " " + "=" * 108
     return [rule] + ["%s %s" % (mark, line) for line in NOTICE] + [rule]
+
+
+def heading(mark, language, package="package"):
+    """The notice, then what the case runner of `language` is, as comment lines; `package`: what the language installs."""
+    return notice(mark) + [
+        mark, "%s The %s case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):" % (
+            mark, language),
+        "%s every case of tools/ops/cross_language_cases.txt through the installed %s; one line per digest." % (mark, package),
+        "%s Serial by nature: one case after another over one library load." % mark]
 
 
 def read_list(path=CASES_FILE):
@@ -317,8 +327,12 @@ def _estimator_case(name, target, method, plans):
     parts = (["state"] if fit else []) + ([method] if method else [])
     if not parts:
         return None, "nothing to digest (no fit and no method)"
+    xdata = [float(v) for v in xdata]
     return {"case": name, "kind": "estimator", "family": plan.get("family", ""), "estimator": target,
-            "values": values, "fit": fit, "x": (rows, cols, [float(v) for v in xdata]), "x_steps": x_steps, "y": y,
+            "values": values, "fit": fit, "x": (rows, cols, xdata), "x_steps": x_steps, "y": y,
+            # X and y as arrays, (dtype, shape, data) as a function case's (y None: none given)
+            "x_array": ("F32", (rows, x_steps, cols // x_steps) if x_steps else (rows, cols), xdata),
+            "y_array": ("I32" if y[0] == "labels" else "F32", (len(y[1]),), y[1]) if y is not None else None,
             "method": method, "method_dtype": mdtype, "method_rank": mrank, "parts": parts}, None
 
 
@@ -328,8 +342,8 @@ def _attribute_case(name, target, attribute, plans):
     The model is made and fitted as an estimator case with no method (`_estimator_case`), then the attribute is read by
     name through the core's ONE ATTRIBUTE ANSWER (mojolearn_estimator_present: an array its value under the attribute's
     own name; a composed RESULT one field per Python field name) and each FIELD digested as an answer is (rank 2, the
-    language's own array). `attribute_fields` lists the fields read, decided here once: [attribute] for a dense
-    attribute, else the composed attribute's dense numeric fields (by their source attributes' dtypes, in the manifest's
+    language's own array). `attribute_rows` lists the fields read, (field, part, dtype), decided here once:
+    [attribute] for a dense attribute, else the composed attribute's dense numeric fields (by their source attributes' dtypes, in the manifest's
     order); a part is "<attribute>" for the attribute's own field and "<attribute>.<field>" for a composed one's."""
     case, why = _estimator_case(name, target, None, plans)
     if case is None:
@@ -364,16 +378,10 @@ def _attribute_case(name, target, attribute, plans):
     else:
         return None, "attribute %s is not one dense array or a composed RESULT" % attribute
     # (the entry's own call, a verify lane's method, is not made: the case reads the attribute only).
-    # `attribute_dtypes`: each field's declared dtype (F32 / F64 / I32 / I64), which a runner whose API holds numbers
+    # The dtype: the field's declared one (F32 / F64 / I32 / I64), which a runner whose API holds numbers
     # as float64 (Mojo's NamedOutputs.f64) converts back to exactly, as a function output's (output_array)
     return dict(case, kind="attribute", method=None, method_dtype=None, method_rank=None, attribute=attribute,
-                attribute_fields=names, attribute_dtypes=dtypes, parts=["state"] + parts), None
-
-
-def attribute_part(attribute, field):
-    """The printed part of one field of an attribute case (`_attribute_case`): the attribute's own field is the
-    attribute, a composed one's "<attribute>.<field>"."""
-    return attribute if field == attribute else "%s.%s" % (attribute, field)
+                attribute_rows=list(zip(names, parts, dtypes)), parts=["state"] + parts), None
 
 
 def _function_case(name, target, plans):
@@ -1363,11 +1371,10 @@ def _c_estimator(case, k):
             y_dtype, classes = "MOJOLEARN_DTYPE_F32", "MOJOLEARN_CLASSES_GIVEN"
         y = "y%d" % k
     # (lane w646b: an attribute case reads the attribute by name after the fit, its listed fields and their parts)
-    attribute, fields = case.get("attribute"), case.get("attribute_fields") or []
+    attribute, fields = case.get("attribute"), case.get("attribute_rows") or []
     if attribute:
-        out.append("    static const char *const f%d[] = {%s};" % (k, ", ".join(c_str(f) for f in fields)))
-        out.append("    static const char *const p%d[] = {%s};" % (
-            k, ", ".join(c_str(attribute_part(attribute, f)) for f in fields)))
+        out.append("    static const char *const f%d[] = {%s};" % (k, ", ".join(c_str(f) for f, _part, _dtype in fields)))
+        out.append("    static const char *const p%d[] = {%s};" % (k, ", ".join(c_str(part) for _f, part, _dtype in fields)))
     out.append("    estimator_case(%s, %s, v%d_n, v%d_keys, v%d_kinds, v%d_numbers, v%d_integers, v%d_texts, %d, x%d, %d, "
                "%d, %d, %s, %s, %s, %s, %s, %d, %s, %s);" % (
                    c_str(case["case"]), c_str(case["estimator"]), k, k, k, k, k, k, 1 if case["fit"] else 0, k, rows,

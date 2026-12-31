@@ -752,11 +752,10 @@ def test_an_attribute_case_reads_a_dense_attribute_or_a_composed_ones_float_fiel
         {"name": "best_", "state": True, "dtype": "I64", "rank": 0}]
     case, why = cl._attribute_case("a", "S", "coef_", plans)
     assert why is None and case["kind"] == "attribute" and case["method"] is None
-    assert case["attribute_fields"] == ["coef_"] and case["parts"] == ["state", "coef_"]
-    assert case["attribute_dtypes"] == ["F32"]
+    assert case["attribute_rows"] == [("coef_", "coef_", "F32")] and case["parts"] == ["state", "coef_"]
     case, why = cl._attribute_case("m", "S", "monitor_", plans)
-    assert why is None and case["attribute_fields"] == ["history"] and case["parts"] == ["state", "monitor_.history"]
-    assert cl.attribute_part("monitor_", "history") == "monitor_.history" and cl.attribute_part("coef_", "coef_") == "coef_"
+    assert why is None and case["attribute_rows"] == [("history", "monitor_.history", "F64")]
+    assert case["parts"] == ["state", "monitor_.history"]
     assert "not one dense array" in cl._attribute_case("b", "S", "best_", plans)[1]
     assert "no attribute" in cl._attribute_case("n", "S", "nothing_", plans)[1]
 

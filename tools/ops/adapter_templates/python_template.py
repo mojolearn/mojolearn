@@ -4809,10 +4809,7 @@ def cross_language_py(plans):
     for c in cases:
         if c["kind"] != "estimator":
             continue
-        rows, cols, xdata = c["x"]
-        # (lane w620c) a rank-3 X (x_steps t): rows x t x (cols / t), the same row-major values
-        steps = c.get("x_steps", 0)
-        shape = (rows, cols) if not steps else (rows, steps, cols // steps)
+        _dtype, shape, xdata = c["x_array"]
         form, ydata = c["y"] if c["y"] else (None, None)
         out.append("    (%r, %r, %r, %r, %r, %r, %r, %r, %r, %r)," % (
             c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, c["fit"], shape, xdata, form,
@@ -4824,13 +4821,11 @@ def cross_language_py(plans):
     for c in cases:
         if c["kind"] != "attribute":
             continue
-        rows, cols, xdata = c["x"]
-        steps = c.get("x_steps", 0)
-        shape = (rows, cols) if not steps else (rows, steps, cols // steps)
+        _dtype, shape, xdata = c["x_array"]
         form, ydata = c["y"] if c["y"] else (None, None)
         out.append("    (%r, %r, %r, %r, %r, %r, %r, %r, %r)," % (
             c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, shape, xdata, form, ydata,
-            c["attribute"], [(f, cross_language.attribute_part(c["attribute"], f)) for f in c["attribute_fields"]]))
+            c["attribute"], [(f, part) for f, part, _dtype in c["attribute_rows"]]))
     out += ["]", "", "#: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])",
             "FUNCTION_CASES = ["]
     for c in cases:

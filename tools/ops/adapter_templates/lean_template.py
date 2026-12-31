@@ -2775,26 +2775,20 @@ def cross_language_lean(plans):
         out.append("  -- %s" % c["case"])
         kwargs = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), _lean_kwarg(kind, v)) for n, kind, v in c["values"])
         if c["kind"] in ("estimator", "attribute"):
-            rows, cols, xdata = c["x"]
-            y = "Option.none"
-            if c["y"] is not None:
-                form, data = c["y"]
-                y = "(Option.some %s)" % _lean_bytes("I32" if form == "labels" else "F32", (len(data),), data)
             # (lane w620c) a rank-3 X: an NDArray of shape #[rows, steps, features] (the runtime passes it as one
             # rank-3 strided descriptor)
-            steps = c.get("x_steps", 0)
-            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            x = _lean_bytes(*c["x_array"])
+            y = "(Option.some %s)" % _lean_bytes(*c["y_array"]) if c["y_array"] else "Option.none"
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): `attributeCase` above, (field, part) per listed field
-                fields = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(f), lean_string(cross_language.attribute_part(
-                    c["attribute"], f))) for f in c["attribute_fields"])
+                fields = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(f), lean_string(part))
+                                             for f, part, _dtype in c["attribute_rows"])
                 out.append("  attributeCase ran %s %s %s %s %s %s %s" % (
-                    lean_string(c["case"]), lean_string(c["estimator"]), kwargs, _lean_bytes("F32", xshape, xdata),
-                    y, lean_string(c["attribute"]), fields))
+                    lean_string(c["case"]), lean_string(c["estimator"]), kwargs, x, y, lean_string(c["attribute"]), fields))
                 continue
             out.append("  estimatorCase ran %s %s %s %s %s %s %s" % (
                 lean_string(c["case"]), lean_string(c["estimator"]), kwargs, "true" if c["fit"] else "false",
-                _lean_bytes("F32", xshape, xdata), y,
+                x, y,
                 "(Option.some %s)" % lean_string(c["method"]) if c["method"] else "Option.none"))
         elif c.get("dlpack"):
             # lane w691 (the CPU DLPack element): `dlpackFunctionCase` above, the same arrays lent as tensors

@@ -3945,10 +3945,7 @@ def cross_language_rs(plans):
     cases = cross_language.cases(plans)
     # lane w682b: the arrays each function writes (the manifest's "inplace"), lent mutably below
     written = {f["path"]: {a["name"] for a in f["arrays"] if a.get("inplace")} for f in plan.plans_of(plans)["functions"]}
-    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//"] + cross_language.notice("//") + [
-        "//", "// The Rust case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
-        "// every case of tools/ops/cross_language_cases.txt through the installed crates; one line per digest.",
-        "// Serial by nature: one case after another over one library load."]
+    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//"] + cross_language.heading("//", "Rust", "crates")
     out += CROSS_LANGUAGE_RS.split("\n")
     for k, c in enumerate(cases):
         if c["kind"] in ("estimator", "attribute"):
@@ -3957,16 +3954,14 @@ def cross_language_rs(plans):
             body += ["        p.set(%s, %s);" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
             body.append("        let x: [f32; %d] = [%s];" % (len(xdata), ", ".join(_rs_number(v, "F32") for v in xdata)))
             labels, targets = "None", "None"
-            if c["y"] is not None:
-                form, data = c["y"]
-                dtype = "I32" if form == "labels" else "F32"
+            if c["y_array"] is not None:
+                dtype, _shape, data = c["y_array"]
                 body.append("        let y: [%s; %d] = [%s];" % (RS_ELEM[dtype], len(data),
                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
-                labels, targets = ("Some(&y[..])", "None") if form == "labels" else ("None", "Some(&y[..])")
+                labels, targets = ("Some(&y[..])", "None") if dtype == "I32" else ("None", "Some(&y[..])")
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): `attribute` above, (field, part, declared dtype) per field
-                fields = ", ".join("(%s, %s, %s)" % (rust_str(f), rust_str(cross_language.attribute_part(
-                    c["attribute"], f)), rust_str(d)) for f, d in zip(c["attribute_fields"], c["attribute_dtypes"]))
+                fields = ", ".join("(%s)" % ", ".join(map(rust_str, row)) for row in c["attribute_rows"])
                 body.append("        attribute(&mut run, %s, %s, p, &x, %d, %d, %d, %s, %s, %s, &[%s]);" % (
                     rust_str(c["case"]), rust_str(c["estimator"]), rows, cols, c.get("x_steps", 0), labels, targets,
                     rust_str(c["attribute"]), fields))

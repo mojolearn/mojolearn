@@ -2362,10 +2362,7 @@ def cross_language_jl(plans):
     offered = {e["name"]: e for e in julia_offered(plans)[0]}
     by_path = {f["path"]: f for f in julia_functions(plans)[0]}
     methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
-    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, "#"] + cross_language.notice("#") + [
-        "#", "# The Julia case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
-        "# every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
-        "# Serial by nature: one case after another over one library load.",
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, "#"] + cross_language.heading("#", "Julia") + [
         "using Mojolearn", "const ML = Mojolearn", "",
         "# the JSON text of a function's answer (one TEXT value, texts or bytes: the same text)",
         "as_text(v) = v isa AbstractString ? String(v) : v isa AbstractVector{<:AbstractString} ? join(v) :",
@@ -2433,29 +2430,20 @@ def cross_language_jl(plans):
                 # by `ctor(::Type{C}; ...)`): not a type of its own to call, so a gap, never `ML.None(...)`
                 cross_language.GAPS.append((c["case"], "the Julia adapter offers no %s type" % c["estimator"]))
                 continue
-            rows, cols, xdata = c["x"]
             kws = ", ".join("%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"])
             make = "() -> ML.%s(%s)" % (e["julia_name"], "; " + kws if kws else "")
-            y = "nothing"
-            if c["y"] is not None:
-                form, data = c["y"]
-                y = _jl_array("I32" if form == "labels" else "F32", (len(data),), data)
+            x, y = _jl_array(*c["x_array"]), _jl_array(*c["y_array"]) if c["y_array"] else "nothing"
             method = "nothing"
             if c["method"]:
                 method = "(%s, ML.%s)" % (jl_string(c["method"]), method_name(methods[c["estimator"]][c["method"]]))
-            steps = c.get("x_steps", 0)
-            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): `attribute_case` above, (field, part) per listed field
-                fields = ", ".join("(%s, %s)" % (jl_string(f), jl_string(cross_language.attribute_part(
-                    c["attribute"], f))) for f in c["attribute_fields"])
+                fields = ", ".join("(%s, %s)" % (jl_string(f), jl_string(part)) for f, part, _dtype in c["attribute_rows"])
                 out.append("    attribute_case(%s, %s, %s, %s, %s, [%s])" % (
-                    jl_string(c["case"]), make, _jl_array("F32", xshape, xdata), y, jl_string(c["attribute"]),
-                    fields))
+                    jl_string(c["case"]), make, x, y, jl_string(c["attribute"]), fields))
                 continue
             out.append("    estimator(%s, %s, %s, %s, %s, %s)" % (
-                jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", xshape, xdata), y,
-                method))
+                jl_string(c["case"]), make, "true" if c["fit"] else "false", x, y, method))
             continue
         f = by_path.get(c["path"])
         if f is None:

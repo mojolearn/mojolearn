@@ -4507,10 +4507,9 @@ def cross_language_mojo(plans, estimators):
                 cross_language.GAPS.append((c["case"], "the Mojo adapter offers no %s%s" % (
                     c["estimator"], "" if e is None else "." + str(c["method"]))))
                 continue
-            rows, cols, xdata = c["x"]
+            rows, _cols, xdata = c["x"]
             # (lane w620c) a rank-3 X: the generated forms' rows, steps, features (steps_variant)
-            steps = c.get("x_steps", 0)
-            shape = "%d, %d" % (rows, cols) if not steps else "%d, %d, %d" % (rows, steps, cols // steps)
+            shape = ", ".join(map(str, c["x_array"][1]))
             body += ["    var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in xdata),
                      "    var model = %s(wrapped=Member(String(%s), keys^, values^))" % (
                          mojo_name(c["estimator"], "estimator"), json.dumps(c["estimator"]))]
@@ -4540,12 +4539,12 @@ def cross_language_mojo(plans, estimators):
                 # lane w646b (the attribute kind): the attribute read by name, ONE Member.present (the core's one
                 # attribute answer), each listed field digested in its declared dtype (field_array)
                 # (a refusal after the state line is printed under the attribute's first part, never a second state)
-                first_part = cross_language.attribute_part(c["attribute"], c["attribute_fields"][0])
+                first_part = c["attribute_rows"][0][1]
                 body += ["    try:",
                          "        var attribute = model.member.present(String(%s))" % json.dumps(c["attribute"])]
-                for f, dt in zip(c["attribute_fields"], c["attribute_dtypes"]):
+                for f, part, dt in c["attribute_rows"]:
                     body.append("        digest_line(%s, %s, field_array(attribute, String(%s), %s), %s, \"\")" % (
-                        json.dumps(c["case"]), json.dumps(cross_language.attribute_part(c["attribute"], f)),
+                        json.dumps(c["case"]), json.dumps(part),
                         json.dumps(f), json.dumps(dt), json.dumps(dt)))
                 body += ["    except error:",
                          "        refused(%s, %s, String(error))" % (json.dumps(c["case"]), json.dumps(first_part))]
