@@ -1,7 +1,7 @@
 diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
 --- a/sensitivity/cells.mojo
 +++ b/sensitivity/cells.mojo
-@@ -408,3 +408,3 @@
+@@ -399,3 +399,3 @@
      var total = v >= groups and v < 2 * groups
 -    var made = sobol_index(own[unsafe_offset=0], own[unsafe_offset=1], own[unsafe_offset=2 + v], n, total)
 +    var made = sobol_index(own[unsafe_offset=0], own[unsafe_offset=1], own[unsafe_offset=2 + v], n, False)  # SABOTAGE w1294-total-whole
