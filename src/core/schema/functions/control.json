@@ -250,7 +250,7 @@
         {"name": "u0", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The first control, (m,), or (batch, m)."},
         {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The controls of the plan, (horizon, m) behind the batch."},
         {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its states with x0 first, (horizon + 1, n) behind the batch."},
-        {"name": "multipliers", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The multipliers of the bounds, the controls' and then the states', each stage by stage: 0 where a bound is not active, below 0 at a lower and above 0 at an upper one."},
+        {"name": "multipliers", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The multipliers of the bounds for half the cost, the controls' and then the states', each stage by stage: 0 where a bound is not active, below 0 at a lower and above 0 at an upper one."},
         {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "How each program ended, as optimize.solve_qp's status_val: 1 solved, -2 max_iter was reached, -3 no control keeps the bounds."},
         {"name": "polish", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Its status_polish: 1 refined on the active bounds, 2 no bound is active, -1 not refined, which a gradient refuses."}
       ],

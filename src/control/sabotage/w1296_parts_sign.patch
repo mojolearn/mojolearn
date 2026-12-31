@@ -1,0 +1,8 @@
+diff --git a/control/traj_cells.mojo b/control/traj_cells.mojo
+--- a/control/traj_cells.mojo
++++ b/control/traj_cells.mojo
+@@ -512,3 +512,3 @@
+         for e in range(count):
+-            w[unsafe_offset=to + e] = dadd(w[unsafe_offset=to + e], product[unsafe_offset=own + e])
++            w[unsafe_offset=to + e] = dsub(w[unsafe_offset=to + e], product[unsafe_offset=own + e])  # SABOTAGE (w1296-parts-sign)
+
