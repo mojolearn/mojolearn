@@ -3228,6 +3228,10 @@ checks/native_tests/kept_word_checkpoint.mojo	autograd/sabotage/w1218_first_pass
 # reads (both columns; the default build). asked_gradients test_asked_gradients case 2 FAILS ("an operation that read two
 # storages reads one twice")
 checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1194_one_storage_read_twice.patch
+# w1251-rule-merge-across-a-writing-call: autograd/rule_duplicates.mojo _merged does not start anew behind a call that
+# writes in place, so two equal values on the two sides of the write are one (both columns; the default build).
+# asked_gradients test_asked_gradients case 2 FAILS ("two equal values on the two sides of a call that writes in place")
+checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1251_rule_merge_across_a_writing_call.patch
 # w1194-second-operand-not-on-the-way: autograd/asked_gradients.mojo asked_flags looks at a node's first operand alone (both
 # columns; the default build: asking for the asked tensors' gradients alone is the default, so the row needs no defines
 # column). asked_gradients test_asked_gradients case 1 FAILS (H v over one weight differs, or makes other launches, beside
