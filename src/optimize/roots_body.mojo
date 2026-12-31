@@ -30,7 +30,21 @@ THE PINNED DECISIONS:
   R5 a step that is zero or not finite ends a Jacobian approximation's solve (scipy raises, or repeats it to maxiter).
   R6 so do ROOT_STILL steps in a row that move no word of x (a tolerance on F below what float32 resolves of it), except
      under scipy's nit option, which asks for its iterations whatever they do.
-No launch, no allocation, no module state: the scratch is the caller's (`root_scratch`)."""
+No launch, no allocation, no module state: the scratch is the caller's (`root_scratch`).
+
+A PROGRAM THAT CALLS THE LIBRARY (lane w1255; ASKS, usermodel/asked.mojo and asked_vector.mojo; the rounds:
+optimize/roots_asked.mojo). The instance of a body with ASKS reads its evaluations from the start's tape, `plan` then, and is
+run again until none is pending. THE WHOLE STATE STAYS IN PLACE: x, F and the answer in `s`, and the scratch `ws` with them,
+last from round to round, so nothing is copied to be saved but the scalars (`_kept`). At a boundary (`ask_boundary`) the body
+keeps those; from there to the last evaluation before the next one it writes scratch alone, so a run that begins there again
+finds what it left. The boundaries, and the evaluations between two of them:
+    hybr         before a Jacobian (1), before a step (1)
+    the nonlin methods   before an iteration: its line search's trials; krylov asks the Jacobian there (1) and has a second
+                 boundary behind its direction, so that the inner solve, which carries corrections, is made once
+    df-sane      before a pair of trials (2)
+    fixed_point  before an iteration (at most 2)
+The ask's state stands at the front of `ws` (scr), the kept scalars behind it, krylov's Jacobian at `tan`: `asked_slots` makes
+their room. J's products are its rows'; wolfe's slope is 2 (J^T F) . dx, one pull, for a session has no push."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.dcsrch_body import OptPhiFn, opt_dcsrch
 from optimize.linalg_body import (
@@ -44,7 +58,14 @@ from spectral.krylov_unit import (
     KrylovMap, UNIT_BICGSTAB, UNIT_CGS, UNIT_MINRES, UNIT_TFQMR, unit_lgmres, unit_lgmres_scratch, unit_short,
     unit_short_scratch,
 )
-from usermodel.eval import um_jacobian_column, um_jacobian_product, um_outputs
+from usermodel.arith import int_word, word_int
+from usermodel.asked import (
+    AS_KIND, AS_MARK, AS_ROW, ASK_PENDING, ASK_RUNNING, ask_boundary, ask_pending, ask_resumes, ask_run_begins,
+    ask_state_words,
+)
+from usermodel.asked_vector import ask_jacobian, ask_outputs, ask_pull
+from usermodel.eval import um_header, um_jacobian_column, um_jacobian_product, um_outputs
+from usermodel.words import UH_D
 
 # ---- the methods
 comptime ROOT_HYBR = 0
@@ -162,6 +183,83 @@ def root_scratch(method: Int, n: Int, slots: Int, memory: Int, outer: Int = 0, r
 
 
 from optimize.linalg_body import opt_copy as _copy, opt_norm2 as _norm
+
+
+# ---------------------------------------------------------------- the asking instance (ASKS: the module note)
+
+#: the ints behind the call's own of a run whose program is replayed: where in `s` its words are
+comptime RQ_ASK_FLAGS = 18   # a start's flag words, RA_LEN each
+comptime RQ_ASK_OWN = 19     # the first start's own words: its tape, then its scratch
+comptime RQ_ASK_STRIDE = 20  # ... from one start's to the next's
+comptime RQ_ASK_TAPE = 21    # the words of a tape
+comptime RQ_ASK_HEAD = 22    # a tape's first words, which every start's begins with
+comptime RQ_ASK_HEAD_WORDS = 23
+comptime RQ_ASK_LEN = 24
+
+#: a start's flag words: where its solve stands, and of a pending one the ask's kind and row
+comptime RA_STATUS = 0
+comptime RA_KIND = 1
+comptime RA_ROW = 2
+comptime RA_LEN = 3
+comptime RA_FRESH = 0
+comptime RA_ASKED = 1
+comptime RA_DONE = 2
+comptime RA_DIVERGED = 3
+
+#: the scalars a body keeps at a boundary, whole numbers as bit patterns
+comptime ROOT_KEEPS = 16
+
+
+@always_inline
+def asked_slots(method: Int, n: Int) -> Int:
+    """What stands for the values' words in the asking instance's scratch (`root_scratch`'s first 3): the ask's state and
+    the kept scalars in the first two, krylov's Jacobian in the third."""
+    var own = (ask_state_words(n) + ROOT_KEEPS + 1) // 2
+    return max(own, n * n) if method == ROOT_KRYLOV else own
+
+
+@always_inline
+def asked_rows(method: Int, search: Int) -> Int:
+    """The most evaluations between two boundaries (the module note): the rows of a start's tape."""
+    if method == ROOT_HYBR:
+        return 1
+    if method == ROOT_DFSANE or method == ROOT_DEL2 or method == ROOT_ITERATION:
+        return 2
+    if search == RS_NONE:
+        return 1
+    # `_armijo`: a full step and at most 7 halvings to amin = 1e-2, the parabola's, then at most 7 halvings of a step of
+    # at most half, and the full step it falls back on: 17
+    if search != RS_WOLFE:
+        return 20
+    # `_wolfe`: the slope at x, a value and a slope at each of dcsrch's 99 trials, and the full step it falls back on
+    return 200
+
+
+@always_inline
+def asked_answer(method: Int, n: Int) -> Int:
+    """The words of a row's answer: the n values, and the Jacobian's where the method asks it."""
+    return n + n * n if method == ROOT_HYBR or method == ROOT_KRYLOV else n
+
+
+@always_inline
+def _kept(scr: PF, n: Int) -> PF:
+    """The kept scalars, behind the ask's state."""
+    return scr.unsafe_offset(ask_state_words(n))
+
+
+@always_inline
+def _outputs[ASKS: Bool](plan: PF, scr: PF, x: PF, dst: PF):
+    """F(x), n words."""
+    comptime if ASKS:
+        ask_outputs(plan, scr, x, dst, um_header(plan, UH_D))
+    else:
+        um_outputs(plan, scr, x, dst)
+
+
+@always_inline
+def _waits(scr: PF) -> Bool:
+    """In the asking instance: an evaluation of this run is pending, and the body leaves."""
+    return ask_pending(scr) != ASK_RUNNING
 
 
 # ---------------------------------------------------------------- the rotations (R1)
