@@ -357,6 +357,27 @@ comptime FUNCTION_KEEPS_OUTPUT = "@kept"
 #: flag, a number that reads no text, a list or an array of numbers). What a Session asks once per tensor given for a
 #: value of a function node, so that its call tests nothing per value for a parameter that takes no text
 comptime FUNCTION_TAKES_TEXT = "@text:"
+#: lane w1277, A VALUE LENT ON THE DEVICE (the schema's "device_values"). A function takes some arguments as VALUES, numbers
+#: packed into its request (mcrisk's sigma, a filter design's Wn, a solver's args). When a device Session gives a TENSOR for
+#: such a value, the tensor's words stay where they lie: the session lends them as a device array under the PARAM'S name,
+#: the call writes the array's device address, its dtype word (MEMBER code | DEVICE_ARRAY_BIT) and its element count into
+#: the three slots the schema names, and the entry's kernel reads the word there (core/device_lent.mojo `device_view`, the
+#: view every lent array has). Nothing is downloaded. The host's own checks of the param (its kind, its bounds) read the
+#: schema's stand-in number: a value that lies on the device is not tested on the host, and the entry's kernel answers
+#: NaN for one outside its domain, as it does for an element of an array.
+#: WHAT CANNOT STAY (a documented host interaction, stated here once): a value that DECIDES a shape or a count on the host
+#: (an order, a length, a size, a number of steps, a seed, a flag, a word of an enum). The host sizes the answer and plans
+#: the launches from it before any kernel runs, so it is read on the host: the generator refuses "device_values" for a
+#: param that is no real number or list of real numbers, and a tensor given for such a value comes home once a call,
+#: counted in the session's record.
+#: `function_device_read("@value:<param>")`: the dtypes in which the entry reads that value in device memory, one bit
+#: 1 << MEMBER dtype code each, with FUNCTION_VALUE_SEVERAL where it takes a tensor of more than one element; 0: the value
+#: is read on the host. What a device Session asks once per tensor given for a value of a function node.
+#: WHAT A CALL PAYS. A function without the key: nothing (`FunctionPlan.straight` as before). A function with it, called
+#: with numbers: `_call_body_numbers`' branch, one length test and, when it is given arrays, one pass over their dtype
+#: words. A CPU library compiles none of it and is lent nothing.
+comptime FUNCTION_VALUE_THERE = "@value:"
+comptime FUNCTION_VALUE_SEVERAL = 1 << 40
 
 
 @always_inline
@@ -895,6 +916,19 @@ struct FunctionLayout(Movable):
     # describe, never on the call path. The LAST packed fields, so the numbers of those before them do not move
     var repeatable: Bool
     var elementwise: Bool
+    # lane w1277, schema "device_values" (A VALUE LENT ON THE DEVICE: `_call_body_values`): one entry in each list per
+    # param whose value the entry also reads in device memory when a tensor is given for it: the param's index among the
+    # function's params, the address slot that receives the tensor's device address, the int slot that receives its dtype
+    # word (MEMBER code | DEVICE_ARRAY_BIT; it stays 0 for a number), the int slot of its element count (-1: one element
+    # alone), the dtypes the entry reads there (a FUNCTION_DTYPE_* mask) and the number the host's checks read in the
+    # place of a lent value. Empty for every other function. The LAST packed fields, so the numbers of those before
+    # them do not move
+    var value_there_param: List[Int]
+    var value_there_slot: List[Int]
+    var value_there_dtype: List[Int]
+    var value_there_count: List[Int]
+    var value_there_reads: List[Int]
+    var value_there_stand: List[Float64]
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -948,6 +982,12 @@ struct FunctionLayout(Movable):
         self.kept_field = String("")
         self.repeatable = False
         self.elementwise = False
+        self.value_there_param = List[Int]()
+        self.value_there_slot = List[Int]()
+        self.value_there_dtype = List[Int]()
+        self.value_there_count = List[Int]()
+        self.value_there_reads = List[Int]()
+        self.value_there_stand = List[Float64]()
 
 
 # struct FunctionRoute: core/function_route_type.mojo (lane w55-fn-verify-tables, 2026-12-13: moved there unchanged,
@@ -1276,6 +1316,19 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     for c in range(len(layout.aux_count_slot)):  # small-loop(the lent values' count words)
         if layout.aux_count_slot[c] < 0 or layout.aux_count_slot[c] >= layout.ints:
             raise Error(what + "puts a lent value's count outside its ints")
+    # lane w1277 ("device_values"): six lists of one length, each entry a param of the function and slots of its request
+    var lent_values = len(layout.value_there_param)
+    if (len(layout.value_there_slot) != lent_values or len(layout.value_there_dtype) != lent_values
+            or len(layout.value_there_count) != lent_values or len(layout.value_there_reads) != lent_values
+            or len(layout.value_there_stand) != lent_values):
+        raise Error(what + "gives device_values lists of different lengths")
+    for c in range(lent_values):  # small-loop(the values the entry reads on the device, once per plan)
+        if (layout.layout != FUNCTION_LAYOUT_DESCRIPTOR or layout.value_there_param[c] < 0
+                or layout.value_there_param[c] >= len(params.params) or layout.value_there_slot[c] < 0
+                or layout.value_there_slot[c] >= spaces or layout.value_there_dtype[c] < 0
+                or layout.value_there_dtype[c] >= layout.ints or layout.value_there_count[c] >= layout.ints
+                or layout.value_there_reads[c] == 0):
+            raise Error(what + "lends a value on the device from no param or outside its request")
     var text_params = List[Int]()
     for t in range(len(layout.texts)):  # small-loop(the function's lent texts)
         var at = -1
@@ -1324,6 +1377,12 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
         if (plan.layout.arrays[i].dtypes & FUNCTION_DTYPE_LABELS) != 0:
             plan.labels_arrays = True
         if plan.layout.arrays[i].or_number:
+            plan.straight = False
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # lane w1277: a function with a value its entry reads on the device (FUNCTION_VALUE_THERE) takes
+        # `_call_body_numbers`' branch, where a call that lends one is found. A CPU library is lent nothing: its Bool
+        # is what it was
+        if len(plan.layout.value_there_param) > 0:
             plan.straight = False
     for i in range(len(plan.layout.outputs)):  # small-loop(the function's outputs, once per plan)
         if plan.layout.outputs[i].dtype_follows >= 0:
@@ -3307,6 +3366,17 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
 comptime _DTYPE_CODES = 20
 
 
+def _value_there(plan: FunctionPlan, name: String) -> Int:
+    """Lane w1277: the place in the layout's `value_there_*` lists of the param `name` (FUNCTION_VALUE_THERE), -1 none. A
+    scan of the few such params: by a Session's question (once per node per session) and by a call that gives a device
+    array under a name no array of the function has."""
+    ref lay = plan.layout
+    for c in range(len(lay.value_there_param)):  # small-loop(the values the entry reads on the device: one to a few)
+        if plan.params.params[lay.value_there_param[c]].name == name:
+            return c
+    return -1
+
+
 def function_device_read(plan: FunctionPlan, key: String) -> Int:
     """Lane w880: the dtypes in which the function reads its array `key` in device memory (FunctionArraySpec.device_read),
     one bit 1 << MEMBER dtype code each; 0: it reads that array on the host. What a Session asks once per function node
@@ -3337,6 +3407,20 @@ def function_device_read(plan: FunctionPlan, key: String) -> Int:
             # lane w1267: whether the function writes this array in place at all (FUNCTION_WRITES_ANY above)
             var named = function_list_owner(plan, String(key[byte=9:]))  # (the 9 bytes of "@inplace:")
             return 1 if named >= 0 and plan.layout.arrays[named].inplace else 0
+        if key.startswith(FUNCTION_VALUE_THERE):
+            # lane w1277 (FUNCTION_VALUE_THERE above): the dtypes in which the entry reads this param's value in device
+            # memory, and whether it takes several elements; a CPU library, which is lent nothing, answers 0
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                var lent_at = _value_there(plan, String(key[byte=7:]))  # (the 7 bytes of "@value:")
+                if lent_at >= 0:
+                    var there = 0
+                    for c in range(_DTYPE_CODES):  # small-loop(the numeric dtype codes)
+                        if (plan.layout.value_there_reads[lent_at] & _mask_of(c)) != 0:
+                            there |= 1 << c
+                    if plan.layout.value_there_count[lent_at] >= 0:
+                        there |= FUNCTION_VALUE_SEVERAL
+                    return there
+            return 0
         if key.startswith(FUNCTION_TAKES_TEXT):
             # lane w1009: whether the parameter may take a text (FUNCTION_TAKES_TEXT above). A parameter this
             # function does not have, and every reading not listed as numbers alone, answers 1: the Session then
@@ -3381,6 +3465,38 @@ def function_device_read(plan: FunctionPlan, key: String) -> Int:
     return codes
 
 
+def _value_view(plan: FunctionPlan, lent_at: Int, what: String, given: FunctionView) raises -> FunctionView:
+    """Lane w1277 (FUNCTION_VALUE_THERE): the view of the device array `given` (the core's device record at `given.data`)
+    that stands for the value at place `lent_at` of the layout's `value_there_*` lists: on this library's device
+    (`device_array_check` of a caller's own tensor; a Session's lend needs none), in C order, in a dtype the entry reads
+    there, of one element, or, where the entry takes several, of rank 0 or 1 with an element. Any other is refused in
+    words naming the argument. Nothing of it is read, copied or allocated. Once per such value per call."""
+    ref lay = plan.layout
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given.data)
+    if (given.dtype & DEVICE_ARRAY_OWN) == 0:
+        device_array_check(what, Int(words[unsafe_offset=3]), Int(words[unsafe_offset=4]))
+    var code = Int(words[unsafe_offset=1])
+    if (lay.value_there_reads[lent_at] & _mask_of(code)) == 0:
+        var names = String("")
+        for c in range(_DTYPE_CODES):  # small-loop(the numeric dtype codes, refusal words only)
+            if (lay.value_there_reads[lent_at] & _mask_of(c)) != 0:
+                names += (" or " if names.byte_length() > 0 else "") + _dtype_name(c)
+        raise Error("TypeError: " + what + " on a device is a value read where it lies, so it must be " + names + " (got "
+            + _dtype_name(code) + "); give a tensor of that dtype, or a number")
+    device_array_layout(what, given.data, _cast_item_bytes(code))
+    var address = Int(words[unsafe_offset=0]) if Int(words[unsafe_offset=0]) != 0 else given.data
+    var view = FunctionView.ranked(address, Int(words[unsafe_offset=2]), given.data + 6 * 8,
+                                   code | _FUNCTION_LAYOUT_DEVICE)
+    if lay.value_there_count[lent_at] < 0 and view.count() != 1:
+        raise Error("ValueError: " + what + " takes one number: a tensor given for it on a device holds one element (got "
+            + String(view.count()) + ")")
+    if lay.value_there_count[lent_at] >= 0 and (view.rank > 1 or view.count() < 1):
+        raise Error("ValueError: " + what + " takes a number or a line of numbers: a tensor given for it on a device has "
+            + "no axis or one, and an element (got rank " + String(view.rank) + ", " + String(view.count())
+            + " elements)")
+    return view
+
+
 def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView]) raises -> List[FunctionView]:
     """The call's arrays with each DEVICE array (the core's record of a CUDA / ROCm DLPack tensor, core/dlpack_in.mojo)
     given to a spec the entry writes in device memory (`device_write`: nn.init's tensor, clip_grad_norm_'s gradients, an
@@ -3402,6 +3518,14 @@ def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fun
         var owner = function_list_owner(plan, which)
         var writes = owner >= 0 and plan.layout.arrays[owner].inplace
         var what = plan.params.name + ": " + which
+        if owner < 0:
+            # lane w1277 (FUNCTION_VALUE_THERE): a device array under the name of a PARAM whose value the entry reads in
+            # device memory is that value, lent where it lies. Reached only by a device array that names no array of
+            # the function, on the way to its refusal
+            var lent_at = _value_there(plan, which)
+            if lent_at >= 0:
+                views.append(_value_view(plan, lent_at, what, arrays[i]))
+                continue
         if owner < 0 or not (plan.layout.arrays[owner].device_write or plan.layout.arrays[owner].device_read != 0):
             raise Error("TypeError: " + what + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function "
                 + (String("writes a host array in place; give it the host copy (PyTorch: .cpu(), CuPy: .get()) and copy "
@@ -4130,6 +4254,16 @@ def _call_body_numbers(plan: FunctionPlan, keys: List[String], values: List[Sche
     if not plan.route.served:
         raise Error(plan.route.refusal)
     _values_room(plan, values_out, n_values)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # lane w1277 (FUNCTION_VALUE_THERE): a call that lends a VALUE where it lies on the device, a device array under
+        # the name of a param the entry reads there, takes `_call_body_values`. One length test for a function with no
+        # such param; for one that has it, one bit test per array of the call (none: nothing more). `_call_body_values`
+        # never comes back here (AGENTS.md part 6: no mutual recursion)
+        if len(plan.layout.value_there_param) > 0:
+            for k in range(min(len(arrays), len(array_keys))):  # small-loop(the call's arrays: one bit test each)
+                if (arrays[k].dtype & _FUNCTION_LAYOUT_DEVICE) != 0 and _value_there(plan, array_keys[k]) >= 0:
+                    return _call_body_values(plan, keys, values, array_keys, arrays, dsts, values_out, n_values,
+                                             present, base)
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan, keys, array_keys, given_at)
     if len(given_at) == len(plan.params.params):
@@ -4149,10 +4283,93 @@ def _call_body_numbers(plan: FunctionPlan, keys: List[String], values: List[Sche
     return answer
 
 
-def _call_body_admitted(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-                        arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
-                        present: Int, base: Int, given_at: List[Int], mut view_of: List[Int]) raises -> Int:
-    """THE CALL's one body once its keys are admitted (`function_admit_keys`: `given_at`, `view_of`)."""
+def _call_body_values(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                      arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
+                      present: Int, base: Int) raises -> Int:
+    """Lane w1277, A VALUE LENT ON THE DEVICE (FUNCTION_VALUE_THERE above): `_call_body_numbers`' steps for a call in which
+    a device array stands under the name of a param whose value the entry reads in device memory (`_value_view` made its
+    view). Each such array leaves the call's arrays and becomes four words for the request (its place in the layout's
+    `value_there_*` lists, its device address, its dtype word, its element count); the param's named value, which a
+    Session leaves as None, is replaced by the schema's stand-in (one number, or as many as the tensor has elements), so
+    the reader's checks and the packing run as for a number; a number of the caller's given beside the array is two values
+    for one argument, refused in Python's words. Then the keys are admitted, the numbers that stand for arrays are split
+    as `_call_body_numbers` splits them, and `_call_body_admitted[True]` writes the words after the packing. Reached
+    only by a call that lends a value; never calls `_call_body_numbers`. Once per such call: lists of the call's few
+    keys, no element read."""
+    ref lay = plan.layout
+    ref e = plan.params
+    var left_keys = List[String]()
+    var left_arrays = List[FunctionView]()
+    var there = List[Int]()
+    for k in range(len(arrays)):  # small-loop(the call's arrays)
+        var lent_at = -1
+        if k < len(array_keys) and (arrays[k].dtype & _FUNCTION_LAYOUT_DEVICE) != 0:
+            lent_at = _value_there(plan, array_keys[k])
+        if lent_at < 0:
+            if k < len(array_keys):
+                left_keys.append(array_keys[k].copy())
+            left_arrays.append(arrays[k])
+            continue
+        for t in range(0, len(there), 4):  # small-loop(the values lent before this one)
+            if there[t] == lent_at:
+                raise Error("TypeError: " + lay.name + "() got multiple values for argument '" + array_keys[k] + "'")
+        there.append(lent_at)
+        there.append(arrays[k].data)
+        there.append(arrays[k].dtype)
+        there.append(arrays[k].count())
+    var rest_keys = List[String]()
+    var rest_values = List[SchemaValue]()
+    for k in range(len(keys)):  # small-loop(the caller's named values)
+        var named_at = _value_there(plan, keys[k])
+        var lent_here = False
+        if named_at >= 0:
+            for t in range(0, len(there), 4):  # small-loop(the values lent in this call)
+                if there[t] == named_at:
+                    lent_here = True
+        if lent_here:
+            if values[k].kind != SCHEMA_VALUE_NONE:
+                raise Error("TypeError: " + lay.name + "() got multiple values for argument '" + keys[k] + "'")
+            continue
+        rest_keys.append(keys[k].copy())
+        rest_values.append(values[k].copy())
+    for t in range(0, len(there), 4):  # small-loop(the values lent in this call: their stand-ins)
+        var lent_at = there[t]
+        rest_keys.append(e.params[lay.value_there_param[lent_at]].name.copy())
+        if lay.value_there_count[lent_at] < 0:
+            rest_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, lay.value_there_stand[lent_at], String("")))
+        else:
+            rest_values.append(SchemaValue(List[Float64](length=there[t + 3], fill=lay.value_there_stand[lent_at])))
+    var given_at = List[Int]()
+    var view_of = function_admit_keys(plan, rest_keys, left_keys, given_at)
+    if len(given_at) == len(e.params):
+        for t in range(len(there)):  # small-loop(four words a lent value, after the params' places)
+            given_at.append(there[t])
+        return _call_body_admitted[True](plan, rest_keys, rest_values, left_keys, left_arrays, dsts, values_out,
+                                         n_values, present, base, given_at, view_of)
+    var number_keys = List[String]()
+    var number_values = List[SchemaValue]()
+    var all_keys = List[String]()
+    var all_arrays = List[FunctionView]()
+    var words = List[Float64]()
+    function_numbers_split(plan, rest_keys, rest_values, left_keys, left_arrays, given_at, number_keys, number_values,
+                           all_keys, all_arrays, words)
+    view_of = function_admit_keys(plan, number_keys, all_keys, given_at)
+    for t in range(len(there)):  # small-loop(four words a lent value, after the params' places)
+        given_at.append(there[t])
+    var answer = _call_body_admitted[True](plan, number_keys, number_values, all_keys, all_arrays, dsts, values_out,
+                                           n_values, present, base, given_at, view_of)
+    _ = len(words)  # the staged numbers are read through the views above: alive past the call
+    return answer
+
+
+def _call_body_admitted[THERE: Bool = False](
+    plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+    arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
+    present: Int, base: Int, given_at: List[Int], mut view_of: List[Int]
+) raises -> Int:
+    """THE CALL's one body once its keys are admitted (`function_admit_keys`: `given_at`, `view_of`). THERE (lane w1277,
+    `_call_body_values` alone): `given_at` holds, after the params' places, four words for each value lent on the device,
+    written into the request after the packing; every other caller compiles the body without that step."""
     ref lay = plan.layout
     ref e = plan.params
     function_absent_views(plan, arrays, view_of)  # an optional array given as the C header's NULL: not given
@@ -4306,6 +4523,18 @@ def _call_body_admitted(plan: FunctionPlan, keys: List[String], values: List[Sch
                 _put_int(packed.words, lay.aux_keys_slot[c], Int(joined.unsafe_ptr()))
             _put_int(packed.words, lay.aux_keys_length[c], length)
             key_bytes.append(joined^)
+    comptime if THERE:
+        # lane w1277 (FUNCTION_VALUE_THERE): each value lent on the device, after the packing and after the values lent by
+        # host address above (a list's stand-in went to the same address slot: the device address replaces it): the
+        # tensor's device address, its dtype word (MEMBER code | DEVICE_ARRAY_BIT) and its element count, into the three
+        # slots the schema names. Descriptor layouts only (`function_plan_make`). The stand-in's packed word stays and is
+        # not read by the entry. Compiled into `_call_body_values`' call alone
+        for t in range(len(e.params), len(given_at), 4):  # small-loop(the values lent on the device: one to a few)
+            var lent_at = given_at[t]
+            addresses[lay.value_there_slot[lent_at]] = given_at[t + 1]
+            _put_int(packed.words, lay.value_there_dtype[lent_at], given_at[t + 2])
+            if lay.value_there_count[lent_at] >= 0:
+                _put_int(packed.words, lay.value_there_count[lent_at], given_at[t + 3])
     # misc-b2 W-EMPTY-TEXT (integ2): a GIVEN '' lends this zeroed stack word, never address 0 (address 0 means None
     # for every entry); on the frame, no allocation, alive to the end of the call (named after the entry call below)
     var empty_text = Array[UInt64, 1](fill=UInt64(0))
