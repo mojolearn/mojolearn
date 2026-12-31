@@ -65,9 +65,9 @@ def dq_moved(prm: PW, spec: PI, side: Int, g: Int, h: D64) -> D64:
 
 @always_inline
 def dq_slope(prm: PW, spec: PI, ring: PW, middle: D64, side: Int, h: D64, i: Int) -> D64:
-    """Iteration i's estimate from the last 2 n values in `ring`; `middle`: f(x), read by a one-sided stencil."""
+    """Iteration i's estimate from the last 2 n values in `ring`; `middle`: f(x), whose weight in a central stencil is 0."""
     var half = dq(spec, DQ_HALF)
-    var total = D64_ZERO
+    var total = dmul(middle, D64_ZERO)  # (0, or no number where f(x) is none: as in SciPy, whose sum holds the product)
     if side == SIDE_CENTRAL:
         var weights = dq(spec, DQ_CENTRAL)
         for k in range(half):  # the pairs, the longest step first

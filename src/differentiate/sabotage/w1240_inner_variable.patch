@@ -1,9 +1,9 @@
 diff --git a/differentiate/ladder_body.mojo b/differentiate/ladder_body.mojo
 --- a/differentiate/ladder_body.mojo
 +++ b/differentiate/ladder_body.mojo
-@@ -186,4 +186,4 @@
-             base[unsafe_offset=i] = dadd(x, dq_moved(prm, spec, SIDE_CENTRAL, g, h))
+@@ -182,4 +182,4 @@
+             base[unsafe_offset=i] = dadd(x, dq_moved(prm, spec, SIDE_CENTRAL, g, h)) if g >= 0 else x
 -            dq_ladder[TANGENT](prm, spec, ws, j, 0, prm[unsafe_offset=PR_INNER])
 +            dq_ladder[TANGENT](prm, spec, ws, i, 0, prm[unsafe_offset=PR_INNER])  # SABOTAGE (w1240-inner-variable)
-             outer[unsafe_offset=g % ring] = ws[unsafe_offset=dq(spec, DQ_AT_DF)]
-             evaluations += Int(ws[unsafe_offset=dq(spec, DQ_AT_NFEV)])
+             if g < 0:
+                 middle = ws[unsafe_offset=dq(spec, DQ_AT_DF)]

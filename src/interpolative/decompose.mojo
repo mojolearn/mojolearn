@@ -9,7 +9,9 @@ others written in them; float32, or complex64, on the kit of the call's column, 
                  pivoted QR in l rows. By eps, l doubles from IP_FIRST until the rank found is IP_OVER below it, each time by
                  rows added to Y. A sketch as large as A is not made: the matrix itself (an operator laid out) is read
   proj           the coefficients of LEAST SQUARES on A itself, whichever way the columns were found: A1 = Q R, proj =
-                 R^-1 Q^H A2. (The usual randomized method reads them off the sketch, which leaves a longer residual.) Of an
+                 R^-1 Q^H A2. (The usual randomized method reads them off the sketch. What that leaves is A2 - A1 X = E + A1 Z
+                 with E = A2 - A1 proj and E^H A1 = 0, so |E| is never longer, a column's or the matrix' norm: a precision or a
+                 bound that holds for X holds for proj.) Of an
                  operator Q^H A2 is k products with its transpose. Where the first t columns already hold the others to
                  float32's rounding (R[t, t] at most _FLOOR of R[0, 0]) the columns after them get 0
   svd            A1 P = (Q R) P with P = [I, proj] in A's column order, P^H = Q' R': the k x k matrix R R'^H = U S V^H has the
@@ -48,6 +50,10 @@ comptime _SKETCH_STREAM = 120
 comptime _NORMAL = 1  # (`rand_cell`'s kind)
 #: four of float32's spacings at 1: what is left of a column that the ones before it hold
 comptime _FLOOR = Float32(4.76837158203125e-07)
+#: the largest float32 below 1: a precision below 1 that would round to 1 would leave even the longest column out
+comptime _BELOW_ONE = Float64(0.999999940395355224609375)
+#: `ip_order`'s eps of a caller that asks for a number of columns: no part is tested and none counted
+comptime _BY_RANK = Float64(-1.0)
 #: the most vectors of one product with an operator: a program's words are held once a vector
 comptime _BLOCK = 256
 
@@ -101,11 +107,11 @@ struct IpTimes[DEVICE: Bool](Movable):
             return made
         else:
             var made = kit.zeros(k, self.answers)
-            var from_ = kit.addr(x)
-            var to = kit.addr(made)
+            var x_at = kit.addr(x)  # (both are the kit's words, which outlive this call)
+            var made_at = kit.addr(made)
             while first < k:  # driver-loop: over the blocks of vectors
                 var count = min(self.most, k - first)
-                self.at[0].apply(count, ufp(from_ + 4 * first * self.takes), ufp(to + 4 * first * self.answers))
+                self.at[0].apply(count, ufp(x_at + 4 * first * self.takes), ufp(made_at + 4 * first * self.answers))
                 first += count
             return made
 
@@ -238,10 +244,11 @@ def _some_rows(mut kit: LinKit, x: KitPair, first: Int, stop: Int) raises -> Kit
 
 def ip_order(mut kit: LinKit, x: KitPair, steps: Int, eps: Float64, mut taken: Int) raises -> List[Int32]:
     """x's columns as the pivoted QR takes them, at most `steps`, and how many it took before a part of eps the longest column was
-    left (x_decomp/pivot_order.mojo, which reads a complex matrix as pairs)."""
+    left (_BY_RANK: untested, `taken` 0; x_decomp/pivot_order.mojo, which reads a complex matrix as pairs)."""
+    var part = min(eps, _BELOW_ONE)
     if x.im < 0:
-        return kit.pivot_order_upto(x.re, 1, steps, eps, taken)
-    return kit.pivot_order_upto(ip_pairs(kit, x), 2, steps, eps, taken)
+        return kit.pivot_order_upto(x.re, 1, steps, part, taken)
+    return kit.pivot_order_upto(ip_pairs(kit, x), 2, steps, part, taken)
 
 
 def ip_pairs(mut kit: LinKit, x: KitPair) raises -> Int:
@@ -314,7 +321,7 @@ def ip_chosen[DEVICE: Bool](mut kit: LinKit, mut src: IpSource[DEVICE], eps: Flo
             if rank + IP_OVER < small:
                 var y = src.sketched(kit, rank + IP_OVER, seed, 0)
                 k = rank
-                return ip_order(kit, y, rank, 0.0, taken)
+                return ip_order(kit, y, rank, _BY_RANK, taken)
         else:
             var y = KitPair(-1, -1)
             var have = 0
@@ -335,7 +342,7 @@ def ip_chosen[DEVICE: Bool](mut kit: LinKit, mut src: IpSource[DEVICE], eps: Flo
                 block += 1
     if not src.laid():
         src.lay(kit)
-    var order = ip_order(kit, src.x, rank if rank >= 0 else small, eps, taken)
+    var order = ip_order(kit, src.x, rank if rank >= 0 else small, eps if rank < 0 else _BY_RANK, taken)
     k = rank if rank >= 0 else taken
     return order^
 
@@ -418,6 +425,7 @@ def ip_factors[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, found: IpFound, n: In
         mx_svd[DEVICE](a, whole, left, values, right)
         s = kit.zeros(1, k)
         unsafe_memcpy(dest=kit.ptr(s), src=mx_at(values), count=k)
+        _ = len(values)  # read through its address by the copy above
         held.append(left^)
         held.append(right^)
         u = mx_lend(kit, held[len(held) - 2])
