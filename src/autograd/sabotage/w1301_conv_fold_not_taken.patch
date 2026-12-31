@@ -1,7 +1,7 @@
 diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
 --- a/autograd/program_vmap.mojo
 +++ b/autograd/program_vmap.mojo
-@@ -1356,7 +1356,7 @@
+@@ -1359,7 +1359,7 @@
          var s = m.shapes[x]
          var found = False
          var answer = _shape_if_said(p, k, m.shapes, m.known, m.values, found)

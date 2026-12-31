@@ -1,7 +1,7 @@
 diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
 --- a/autograd/program_vmap.mojo
 +++ b/autograd/program_vmap.mojo
-@@ -1395,7 +1395,7 @@
+@@ -1398,7 +1398,7 @@
              var laid = m.reshaped(each, by_unit)
              var along: List[Int] = [1, 1]
              var operand: List[Int] = [laid]

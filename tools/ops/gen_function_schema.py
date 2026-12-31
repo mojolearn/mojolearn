@@ -193,6 +193,25 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # the same element of the array arguments alone. Decided from what the function computes, never from its name;
                  # one that nobody is sure of says neither (`check_declared`). A file may state both as lists of names: its
                  # "declares" (function_schema_file.py)
+                 # WHAT "repeatable" MEANS, AND WHAT IT DOES NOT (lane w1301c, Fable's judgment on the solver rows; lane
+                 # w1301b's doubt 18). It is the PLANNER's fact: TWO CALLS WHOSE WORDS ARE EQUAL MAY BE MADE ONE CALL
+                 # (autograd/program_calls.mojo: the merge of equal calls, and what "elementwise" builds on). Its premise is
+                 # that the call's WORDS hold everything the answer depends on. A row that takes an OBJECT cannot state it
+                 # (`check_declared` refuses it): the object's state is not in the call's words. THE SOLVER ROWS
+                 # (optimize.root, optimize.minimize, integrate.solve_ivp, least_squares, curve_fit and every function
+                 # given a UserObjective or a callable's program) THEREFORE LEAVE THE KEY OUT, AND THAT IS THEIR RIGHT
+                 # STATE, not a gap to fill: such a call names a saved program by its file, which may be written again
+                 # between two calls, and makes an object from it ("@make") that two merged calls would share. Leaving
+                 # the key out costs a solver nothing it should have: no planner merges two solves, which is right.
+                 # It is NOT the condition for running a call once A UNIT of a mapped program (Program.vmap's rule e,
+                 # autograd/program_vmap.mojo `_call_units`). A mapped program holds the recorded call once a unit in the
+                 # units' order, the same calls as the unmapped program run a unit at a time: nothing is merged, so
+                 # nothing of "repeatable" is asked; only what would make the units depend on each other is refused,
+                 # each a positive fact (a tensor written, a state taken, "process_state", a seed or a generator among
+                 # the parameters, an object answered). And it is not "batched" (below), which a solver's row states
+                 # where its body takes many problems in one call: that fact is read from the body, and needs no
+                 # "repeatable". So for a solver: "repeatable" never; "batched" where the body was read to keep the
+                 # problems apart; and rule e serves the rest.
                  "repeatable", "elementwise",
                  # lane w1301: THE FUNCTION HAS A BODY OF MANY PROBLEMS (core/function_call.mojo FUNCTION_BATCHED; read by
                  # Program.vmap, autograd/program_vmap.mojo RULE_D). true: EVERY array may carry one more leading axis of B

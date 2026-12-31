@@ -1,7 +1,7 @@
 diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
 --- a/autograd/program_vmap.mojo
 +++ b/autograd/program_vmap.mojo
-@@ -1560,7 +1560,7 @@
+@@ -1563,7 +1563,7 @@
              var along_words: List[Int] = [1, 0, 0]
              var along = m.put(_CUMSUM, along_operand, along_words)
              var both: List[Int] = [down, along]

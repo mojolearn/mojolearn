@@ -1,7 +1,7 @@
 diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
 --- a/autograd/program_vmap.mojo
 +++ b/autograd/program_vmap.mojo
-@@ -1202,7 +1202,7 @@
+@@ -1205,7 +1205,7 @@
                      words.append(0 if whole else (1 if keep else 0))
                      for a in range(s.ndim):  # small-loop(a shape's axes)
                          if mask[a]:

@@ -1,7 +1,7 @@
 diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
 --- a/autograd/program_vmap.mojo
 +++ b/autograd/program_vmap.mojo
-@@ -1629,7 +1629,7 @@
+@@ -1632,7 +1632,7 @@
                      m.known[value] = True
              except:
                  pass  # (words the session refuses: the run says so in its own words; the shape stays unknown)
