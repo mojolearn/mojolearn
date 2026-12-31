@@ -52,8 +52,8 @@ def _bs(c: OracleCase) raises -> List[List[Float64]]:
     var a: Array[Int, 8] = [Int(bufs[0].unsafe_ptr()), Int(bufs[1].unsafe_ptr()), Int(bufs[2].unsafe_ptr()),
                             Int(bufs[3].unsafe_ptr()), Int(bufs[4].unsafe_ptr()), Int(bufs[5].unsafe_ptr()),
                             Int(bufs[6].unsafe_ptr()), Int(dst.unsafe_ptr())]
-    var p: Array[Int, 9] = [n, c.word("WHAT", -1), c.ins[0].stride, c.ins[1].stride, c.ins[2].stride, c.ins[3].stride,
-                            c.ins[4].stride, c.ins[5].stride, c.ins[6].stride]
+    var p: Array[Int, 10] = [n, c.word("WHAT", -1), c.ins[0].stride, c.ins[1].stride, c.ins[2].stride, c.ins[3].stride,
+                             c.ins[4].stride, c.ins[5].stride, c.ins[6].stride, 0]  # (0: no address is device memory)
     mcrisk_bs_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
     _ = a^
     _ = p^
@@ -73,8 +73,8 @@ def _iv(c: OracleCase) raises -> List[List[Float64]]:
     var a: Array[Int, 9] = [Int(bufs[0].unsafe_ptr()), Int(bufs[1].unsafe_ptr()), Int(bufs[2].unsafe_ptr()),
                             Int(bufs[3].unsafe_ptr()), Int(bufs[4].unsafe_ptr()), Int(bufs[5].unsafe_ptr()),
                             Int(bufs[6].unsafe_ptr()), Int(dst.unsafe_ptr()), Int(status.unsafe_ptr())]
-    var p: Array[Int, 9] = [n, c.word("MAXITER", 100), c.ins[0].stride, c.ins[1].stride, c.ins[2].stride,
-                            c.ins[3].stride, c.ins[4].stride, c.ins[5].stride, c.ins[6].stride]
+    var p: Array[Int, 10] = [n, c.word("MAXITER", 100), c.ins[0].stride, c.ins[1].stride, c.ins[2].stride,
+                             c.ins[3].stride, c.ins[4].stride, c.ins[5].stride, c.ins[6].stride, 0]
     var f: Array[Float64, 1] = [c.real("TOL", 1e-6)]
     mcrisk_iv_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
     _ = a^
@@ -97,7 +97,7 @@ def _var(c: OracleCase) raises -> List[List[Float64]]:
     var v = List[Float32](length=m, fill=Float32(0))
     var e = List[Float32](length=m, fill=Float32(0))
     var a: Array[Int, 3] = [Int(bufs[0].unsafe_ptr()), Int(v.unsafe_ptr()), Int(e.unsafe_ptr())]
-    var p: Array[Int, 3] = [n, m, k]
+    var p: Array[Int, 4] = [n, m, k, 0]
     mcrisk_var_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
     _ = a^
     _ = p^
@@ -115,7 +115,7 @@ def _stress(c: OracleCase) raises -> List[List[Float64]]:
     var bufs = _slots(c)
     var dst = List[Float32](length=max(s, 1), fill=Float32(0))
     var a: Array[Int, 3] = [Int(bufs[0].unsafe_ptr()), Int(bufs[1].unsafe_ptr()), Int(dst.unsafe_ptr())]
-    var p: Array[Int, 2] = [s, m]
+    var p: Array[Int, 3] = [s, m, 0]
     mcrisk_stress_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
     _ = a^
     _ = p^
