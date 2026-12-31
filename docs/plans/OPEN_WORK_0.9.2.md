@@ -2310,7 +2310,7 @@ Beyond SciPy:
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
 | High | Global sensitivity analysis | SALib | w1294 |
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
-| High | Model predictive control and differentiable control | control libraries | w1296 |
+| High | Model predictive control and differentiable control | control libraries | w1296 WRITTEN, not compiled, not run (`src/control`, docs/families/control.md) |
 | High | Polynomial chaos expansion | Chaospy | w1297 |
 | High | Variational inference | NumPyro, Pyro | w1298 |
 | High | Neural controlled differential equations | torchcde | w1299 |
