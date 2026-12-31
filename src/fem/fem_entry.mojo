@@ -476,7 +476,7 @@ def _tagged(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String) raises:
     if not every and a[unsafe_offset=_A_TAGS] == 0:
         raise _refused(who, "tag names facets by facet_tags, which is None")
     var tag = 0 if every else q[unsafe_offset=_Q_TAG]
-    if tag < -2147483648 or tag > 2147483646:  # (it is compared as an int32 word)
+    if tag < -2147483648 or tag > 2147483647:  # (it is compared as an int32 word)
         raise _refused(who, "tag is a number facet_tags can hold, an int32, got " + String(tag))
     r.tagged(r.get(FQ_FACETS), r.get(FQ_FACETS_N), r.get(FQ_TAGS), tag, every)
 

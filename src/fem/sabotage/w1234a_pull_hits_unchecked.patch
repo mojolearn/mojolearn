@@ -1,0 +1,10 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -841,5 +841,5 @@
+     r.step[FE_CHECK_NUMBERS](wanted, wanted, grad_at)
+     _pull_of(r, form, grad_at)
+-    if over_facets:
++    if over_facets and form < 0:  # SABOTAGE (w1234a-pull-hits-unchecked)
+         r.hits()
+     var args_bar = FemPart(0, 0)

@@ -174,7 +174,7 @@ struct FemRun(Movable):
             return
         self.stale = False
         for k in range(FQ_WORDS):  # small-loop(the description's numbers)
-            if self.spec[k] > _MOST:
+            if self.spec[k] > _MOST + 1:
                 raise Error("ValueError: mojolearn.fem: the entries of this mesh, with the keys that sort them, are more than one "
                             + "call's 32-bit places hold; cut the mesh in parts")
         comptime if _DEVICE:

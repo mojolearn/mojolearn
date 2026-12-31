@@ -1,0 +1,10 @@
+diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
+--- a/fem/rules_fem.mojo
++++ b/fem/rules_fem.mojo
+@@ -296,5 +296,5 @@
+     var met = _add_at(p, [nodes], [held], [table[0], more], p.full([table[0], more], Float32(1)))
+     var times = p.reshape(_index(p, met, [held], [table[0], more]), [table[0], more, 1])
+-    var rows = p.div(_index(p, g, [held], [table[0], more]), times)
++    var rows = p.div(_index(p, g, [held], [table[0], more]), p.number(times, Float32(1)))  # SABOTAGE (w1234a-rule-node-met)
+     var parts = p.matmul(_row_of(p, shares, [el.nv, more]), rows)
+     var added = _add_at(p, [vertices, d], [p.values(cells, call.in_ids[cells_at])], [table[0], el.nv], parts)
