@@ -53,6 +53,7 @@ from dde.words import (
     dd_layout,
 )
 from optimize.fn_shared import opt_objective_plan, opt_shape
+from optimize.program_work import program_work
 from optimize.stepper_call import (
     StepperClock, stepper_attribute, stepper_limits, stepper_program, stepper_times, stepper_tolerance,
 )
@@ -60,7 +61,7 @@ from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL, ode_rk_rows
 from usermodel.arith import word_int
 from usermodel.lower import um_plan_header
-from usermodel.words import UH_D, UH_INST, UH_NIN, UH_NINST, UH_OUTN, UH_SLOTS, UI_C, UI_K, UI_R, UI_WORDS, uh_in_size
+from usermodel.words import UH_D, UH_NIN, UH_OUTN, UH_SLOTS, uh_in_size
 
 comptime DDE_FN_ABI = "mojolearn.dde.functions.v1"
 comptime DDE_FN_SOLVE = 1
@@ -107,7 +108,7 @@ comptime DELAYS_NUMBER = 1
 comptime DELAYS_ARRAY = 2
 comptime DELAYS_PROGRAM = 3
 
-#: scipy's smallest rtol, 100 EPS, for float32 (solve_ivp's: optimize/ivp_fn_entry.mojo)
+#: scipy's smallest rtol, 100 EPS, for float32 (solve_ivp's: optimize/stepper_answer.mojo)
 comptime _RTOL_MIN = Float32(1.1920928955078125e-05)
 #: the smallest normal float32: a step given smaller is taken as that
 comptime _TINY = Float32(1.1754943508222875e-38)
@@ -124,17 +125,6 @@ def _finite(address: Int, count: Int, there: Bool) raises -> Bool:
         if there:
             return (lent_marks(sequence_ctx(), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
     return host_all_finite_f32(f5_singles(address), count)
-
-
-def _sweep_work(plan: List[Float32]) -> Int:
-    """The scalar operations of one evaluation of a program, for the host's task count: about eight for each value an
-    instruction makes, and as many for each term of a sum or of a matrix product's (UI_K of them a value)."""
-    var at = um_plan_header(plan, UH_INST)
-    var terms = 0
-    for s in range(um_plan_header(plan, UH_NINST)):  # the program's instructions (admission, once per call)
-        var w = at + s * UI_WORDS
-        terms += word_int(plan[w + UI_R]) * word_int(plan[w + UI_C]) * max(word_int(plan[w + UI_K]), 1)
-    return 8 * terms
 
 
 def _history_program(handle: Int, nhist: Int, where: String) raises -> List[Float32]:
@@ -432,8 +422,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     p[DP_EVENT_SLOTS] = um_plan_header(events, UH_SLOTS) if ne > 0 else 0
     # one trajectory's operations: a step's evaluations, each with its delays and its delayed states
     var rows = ode_rk_rows(method)
-    var lookups = lags * max(_sweep_work(history), 3 * rows * n)
-    var step_work = rows * (_sweep_work(fun) + (_sweep_work(tau) if by_program else 0) + lookups + 3 * rows * n)
+    var lookups = lags * max(program_work(history), 3 * rows * n)
+    var step_work = rows * (program_work(fun) + (program_work(tau) if by_program else 0) + lookups + 3 * rows * n)
     var expected = max(Int(min(Float64(clock.span) / longest, 1e9)), 32)
     var work = (expected + len(times) // 4) * step_work
     p[DP_F] = len(c)

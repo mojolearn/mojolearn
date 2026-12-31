@@ -56,6 +56,7 @@ from image.rule_rows_image import rule_rows_image
 from interpolate.rule_rows_interpolate import rule_rows_interpolate
 from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from sde.rule_rows_sde import rule_rows_sde
+from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
@@ -175,6 +176,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_mcrisk(operation, ask, made):  # simulated paths and prices, the worst scenarios (unit random)
         return
     if rule_rows_sde(operation, ask, made):  # the stochastic solvers' (unit sde)
+        return
+    if rule_rows_dae(operation, ask, made):  # the differential-algebraic solver's (unit dae)
         return
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
         return

@@ -37,6 +37,7 @@ from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from optimize.fn_shared import opt_shape
+from optimize.program_work import program_work
 from optimize.stepper_call import stepper_program
 from sde.brownian import BM_TICKS, bm_table
 from sde.call import SdeCall
@@ -51,7 +52,7 @@ from sde.words import (
 from usermodel.arith import word_int
 from usermodel.lower import um_plan_header
 from usermodel.words import (
-    UH_INST, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UI_A, UI_B, UI_C, UI_K, UI_OP, UI_R, UI_WORDS, UO_MATMUL, um_is_binary,
+    UH_INST, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UI_A, UI_B, UI_OP, UI_WORDS, UO_MATMUL, um_is_binary,
 )
 
 comptime SDE_FN_ABI = "mojolearn.sde.functions.v1"
@@ -169,17 +170,6 @@ def _reads_state(plan: List[Float32], d: Int) -> Bool:
             if b >= 1 and b <= d:
                 return True
     return False
-
-
-def _sweep_work(plan: List[Float32]) -> Int:
-    """The scalar operations of one evaluation of a program, for the host's task count: about eight for each value an
-    instruction makes, and as many for each term of a sum or of a matrix product's (UI_K of them a value)."""
-    var at = um_plan_header(plan, UH_INST)
-    var terms = 0
-    for s in range(um_plan_header(plan, UH_NINST)):  # the program's instructions (admission, once per call)
-        var w = at + s * UI_WORDS
-        terms += word_int(plan[w + UI_R]) * word_int(plan[w + UI_C]) * max(word_int(plan[w + UI_K]), 1)
-    return 8 * terms
 
 
 def _positive(value: Float64, name: String, where: String) raises:
@@ -346,8 +336,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
     p[SP_LEVY] = levy
     p[SP_F_SLOTS] = um_plan_header(drift, UH_SLOTS)
     p[SP_G_SLOTS] = um_plan_header(spread, UH_SLOTS)
-    var drift_work = _sweep_work(drift)
-    var spread_work = _sweep_work(spread)
+    var drift_work = program_work(drift)
+    var spread_work = program_work(spread)
     p[SP_F] = len(c)
     c.extend(drift^)
     p[SP_G] = len(c)

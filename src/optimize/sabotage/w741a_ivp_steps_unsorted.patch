@@ -1,7 +1,7 @@
-diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
---- a/optimize/ivp_fn_entry.mojo
-+++ b/optimize/ivp_fn_entry.mojo
-@@ -427,7 +427,7 @@
+diff --git a/optimize/stepper_answer.mojo b/optimize/stepper_answer.mojo
+--- a/optimize/stepper_answer.mojo
++++ b/optimize/stepper_answer.mojo
+@@ -212,7 +212,7 @@
      var put = first.copy()
      for r in range(rows):  # driver-loop: over the recorded steps
          var b = rec.step_state[r]

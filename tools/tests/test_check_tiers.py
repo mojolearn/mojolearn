@@ -550,6 +550,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "operators",
                                         # lane w1189: the stochastic differential equations
                                         "sde",
+                                        # lane w1202: the differential-algebraic equations
+                                        "dae",
                                         # lane w1203: the delay differential equations
                                         "dde"}
     callees = tiers.seam_callees(m)

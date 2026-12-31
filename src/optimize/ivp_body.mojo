@@ -7,7 +7,8 @@ the explicit pairs RK23 and DOP853, and Radau) and LSODA's (optimize/lsoda_body.
 the six), over `ProgramField`; the root of an event is optimize/root_body.mojo's
 Brent on the step's interpolant; what is here is scipy/integrate/_ivp/ivp.py `solve_ivp`'s loop over the steps, in its
 order. The device kernel (optimize/device_ivp.mojo, one thread a state) and the host column
-(optimize/host/host_ivp.mojo) both call `ivp_problem`, so every column takes the same steps.
+(optimize/host/host_ivp.mojo) both call `stepper_problem`, so every column takes the same steps. The equations are its
+compile-time parameter (`IvpStepper`): solve_ivp's own `ProgramStepper`, or a differential-algebraic system's.
 
 TIME is kept as the time since t0 along the integration (0 .. |tf - t0|), as the ODE bodies keep it: a step near t0
 then resolves far below t0's own spacing. The program is given t0 +- that time; toward smaller times its value and its
@@ -64,7 +65,7 @@ def ivp_time(prm: FPtr, tl: Float32) -> Float32:
 @always_inline
 def _load(prm: FPtr, scr: FPtr, n: Int, ws: FPtr, x_at: Int, t: Float32):
     """The program's time at the solver's t, and y, into its first two inputs (optimize/stepper_field.mojo); args stay in
-    theirs from `ivp_problem`'s start on."""
+    theirs from `stepper_problem`'s start on."""
     stepper_load(scr, n, ivp_time(prm, t), ws.unsafe_offset(x_at))
 
 
@@ -269,12 +270,75 @@ def _args[M: Int](prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e
             stepper_args(ws.unsafe_offset(r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS])), n, own, Int(spec[unsafe_offset=IV_JAC_NARGS]))
 
 
-def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,
-                                   start: Bool, fresh: Bool):
-    """One state's next steps by the method M: at most IV_STEPS of them. Every pointer but `prm` and `spec`, the call's
-    own words, is this state's: y0 (n), its workspace (`ivp_words`, `ivp_ints`), the states at t_eval (nt x n) and its
-    record. `start`: begin at (t0, y0); `fresh`: the caller has taken the record of the last call. OWN: IV_CONTROL."""
-    comptime Field = ProgramField[M == IVP_METHOD_LSODA or M == IVP_METHOD_VODE, OWN]
+trait IvpStepper:
+    """What `stepper_problem` asks of the equations it steps through (lane w1202): solve_ivp's programs (`ProgramStepper`), or a
+    differential-algebraic system (dae/stepper.mojo). The loop, the events, the times of t_eval and the record are the loop's
+    own, for both. `r_at`: the equations' scratch, IV_FUN_SLOTS and IV_JAC_SLOTS words (`ivp_fun_scratch`); `e_at`: the
+    events'."""
+
+    @staticmethod
+    def load(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e_at: Int):
+        """args' numbers into the programs' own input words: once a state."""
+        ...
+
+    @staticmethod
+    def start(mut o: PkOde, y0: FPtr, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, span: Float32):
+        """The method at time 0 on the state ws[o.y ..], which is y0's first n words."""
+        ...
+
+    @staticmethod
+    def step(mut o: PkOde, ws: FPtr, iw: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, bound: Float32) -> Int:
+        """One accepted step, never past `bound`: PK_ODE_OK or why none could be taken."""
+        ...
+
+    @staticmethod
+    def prepare(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int):
+        """What the interpolant of the last step needs beyond the step."""
+        ...
+
+    @staticmethod
+    def keep(o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, moved: Bool, tl: Float32, y_at: Int, row: FPtr):
+        """The IV_DENSE words of the last step's row of the record, behind its time and state."""
+        ...
+
+
+struct ProgramStepper[M: Int, OWN: Bool](IvpStepper):
+    """solve_ivp's: `ProgramField` by the method M. OWN: IV_CONTROL."""
+
+    comptime Field = ProgramField[Self.M == IVP_METHOD_LSODA or Self.M == IVP_METHOD_VODE, Self.OWN]
+
+    @staticmethod
+    @always_inline
+    def load(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e_at: Int):
+        _args[Self.M](prm, spec, n, ne, ws, r_at, e_at)
+
+    @staticmethod
+    @always_inline
+    def start(mut o: PkOde, y0: FPtr, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, span: Float32):
+        ivs_start[Self.Field, Self.M](o, ws, prm, pb, spec, r_at, span)
+
+    @staticmethod
+    @always_inline
+    def step(mut o: PkOde, ws: FPtr, iw: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, bound: Float32) -> Int:
+        return ivs_step[Self.Field, Self.M](o, ws, iw, prm, pb, spec, r_at, bound)
+
+    @staticmethod
+    @always_inline
+    def prepare(mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int):
+        ode_prepare[Self.Field, Self.M](o, ws, prm, pb, spec, r_at)
+
+    @staticmethod
+    @always_inline
+    def keep(o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, moved: Bool, tl: Float32, y_at: Int, row: FPtr):
+        ds_keep[Self.M](o, ws, prm, pb, moved, tl, y_at, row)
+
+
+def stepper_problem[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,
+                                           start: Bool, fresh: Bool):
+    """One state's next steps of the equations S by the method M: at most IV_STEPS of them. Every pointer but `prm` and
+    `spec`, the call's own words, is this state's: y0 (n words, or 2 n with IV_PAIR), its workspace (`ivp_words`, `ivp_ints`), the
+    states at t_eval (nt x n) and its record. `start`: begin at (t0, y0); `fresh`: the caller has taken the record of the last
+    call."""
     var n = Int(spec[unsafe_offset=IV_N])
     var nt = Int(spec[unsafe_offset=IV_NT])
     var ne = Int(spec[unsafe_offset=IV_NE])
@@ -295,10 +359,10 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
     if start:
         for k in range(ivp_ints(M, n, ne)):
             iw[unsafe_offset=k] = Int32(0)  # IVP_RUNNING, nothing recorded, no event seen
-        _args[M](prm, spec, n, ne, ws, r_at, e_at)
+        S.load(prm, spec, n, ne, ws, r_at, e_at)
         for i in range(n):
             ws[unsafe_offset=o.y + i] = y0[unsafe_offset=i]
-        ivs_start[Field, M](o, ws, prm, pb, spec, r_at, span)
+        S.start(o, y0, ws, prm, pb, spec, r_at, span)
         if o.jac_const:
             o.njev = 0  # scipy counts no evaluation of a constant matrix
         if ne > 0:
@@ -322,7 +386,7 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
         o.njev = Int(iw[unsafe_offset=IN_NJEV])
         o.nlu = Int(iw[unsafe_offset=IN_NLU])
         if spec[unsafe_offset=IV_PAST] != Int32(0):  # an ode object's numbers may be others than at its last call
-            _args[M](prm, spec, n, ne, ws, r_at, e_at)
+            S.load(prm, spec, n, ne, ws, r_at, e_at)
     var bound = _FAR if spec[unsafe_offset=IV_PAST] != Int32(0) else span
     var dense = Int(spec[unsafe_offset=IV_DENSE])
     var record = spec[unsafe_offset=IV_RECORD] != Int32(0)
@@ -345,7 +409,7 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
         left -= 1
         var moved = o.t < span  # else t0 == tf: scipy's one step of length zero
         if moved:
-            var status = ivs_step[Field, M](o, ws, iw, prm, pb, spec, r_at, bound)
+            var status = S.step(o, ws, iw, prm, pb, spec, r_at, bound)
             if status != PK_ODE_OK:
                 state = IVP_FAILED
                 iw[unsafe_offset=IN_FAIL] = Int32(status)
@@ -379,7 +443,7 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
                         ended = True
             if active > 0:
                 if moved:
-                    ode_prepare[Field, M](o, ws, prm, pb, spec, r_at)
+                    S.prepare(o, ws, prm, pb, spec, r_at)
                     ready = True
                 var event = _EventFn[M](o, ws, prm, spec, e_at, yr_at, probe_at, ne)
                 for a in range(active):
@@ -411,13 +475,13 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
             comptime if M != IVP_METHOD_VODE:  # (solve_ivp has no VODE)
                 if dense > 0:
                     if moved and not ready:
-                        ode_prepare[Field, M](o, ws, prm, pb, spec, r_at)
+                        S.prepare(o, ws, prm, pb, spec, r_at)
                         ready = True
-                    ds_keep[M](o, ws, prm, pb, moved, tl, y_at, rec.unsafe_offset(row + 1 + n))
+                    S.keep(o, ws, prm, pb, spec, r_at, moved, tl, y_at, rec.unsafe_offset(row + 1 + n))
             rows += 1
         while reached < nt and times[unsafe_offset=reached] <= tl:  # driver-loop: over the times of t_eval inside the step
             if moved and not ready:
-                ode_prepare[Field, M](o, ws, prm, pb, spec, r_at)
+                S.prepare(o, ws, prm, pb, spec, r_at)
                 ready = True
             comptime if M == IVP_METHOD_LSODA:
                 var notes = Int(spec[unsafe_offset=IV_NOTES])
