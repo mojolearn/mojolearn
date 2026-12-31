@@ -1,0 +1,8 @@
+diff --git a/ot/matrix_cells.mojo b/ot/matrix_cells.mojo
+--- a/ot/matrix_cells.mojo
++++ b/ot/matrix_cells.mojo
+@@ -155,3 +155,3 @@
+         var known = Int(i.load(q.a2 + row)) * q.a5 + k
+-        u.store(q.a4 + t, dadd(u.load(q.a0 + t), dsub(u.load(q.a1 + known), u.load(q.a3 + known))))
++        u.store(q.a4 + t, dadd(u.load(q.a0 + t), u.load(q.a1 + known)))  # SABOTAGE w1291-move-is-the-place
+     else:

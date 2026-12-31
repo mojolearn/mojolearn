@@ -1,0 +1,8 @@
+diff --git a/ot/rule_steps_ot.mojo b/ot/rule_steps_ot.mojo
+--- a/ot/rule_steps_ot.mojo
++++ b/ot/rule_steps_ot.mojo
+@@ -168,3 +168,3 @@
+         if metric == "sqeuclidean":
+-            return s.p.add(known, s.p.sub(square, s.hold(square)))
++            return s.p.add(known, s.p.sub(s.hold(square), square))  # SABOTAGE w1291-square-slope-sign
+         return _by_root(s, known, square, s.p.div(s.p.number(known, Float32(0.5)), known))

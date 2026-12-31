@@ -1,0 +1,319 @@
+{
+  "module": "ot",
+  "declares": {"repeatable": ["dist", "emd", "emd2", "emd_1d", "emd2_1d", "wasserstein_1d", "sinkhorn", "sinkhorn2", "sinkhorn_unbalanced", "sinkhorn_unbalanced2", "barycenter", "sliced_wasserstein_distance", "max_sliced_wasserstein_distance", "plan_vjp"]},
+  "source": "lane w1291 (2026-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01: optimal transport and Sinkhorn algorithms). The names, the parameters and their order are POT's (the Python Optimal Transport library, module ot), written from its public interface. Searched before adding (src/core/schema, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): stats.wasserstein_distance and wasserstein_distance_nd answer a distance alone, SciPy's; no public name answered a plan, a regularized cost or a barycenter. A cost matrix is spatial.distance.cdist's own answer.",
+  "note": "ot/ot_entry.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on; the words from 130 on are the parameters', and float k stands at word 150 + k in a param's words. Every answer is float32, every sum behind it binary64.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ot.functions.v1", "layout": "descriptor", "host": "ot/ot_entry.mojo ot_fn_entry_v1", "device": "ot/ot_entry.mojo ot_fn_entry_v1", "addresses": 15, "ints": 150, "floats": 8},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "a": {"role": "weights", "optional": true, "none_positional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the first side, (m,), not negative. None or an empty list: equal weights that sum to 1."},
+      "b": {"role": "weights", "optional": true, "none_positional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the second side, (n,), not negative. None or an empty list: equal weights that sum to 1."},
+      "M": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "dtype_pack": {"int": 20}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: M has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The cost matrix, (m, n): M[i, j] is the cost of moving one unit of mass from place i of the first side to place j of the second."},
+      "X_s": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "dtype_pack": {"int": 30}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.{fn}: the first points have dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The points of the first side, a point a row, (m, d); (m,) for points on a line."},
+      "X_t": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 41}, "extents_pack": {"int": 42}, "dtype_pack": {"int": 40}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.{fn}: the second points have dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The points of the second side, (n, d); (n,) for points on a line."},
+      "w": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 51}, "extents_pack": {"int": 52}, "dtype_pack": {"int": 50}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: the weights have dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "Weights."},
+      "warmstart_f": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 101}, "extents_pack": {"int": 102}, "dtype_pack": {"int": 100}, "device_read": ["F32", "F64"], "python_tuple": {"param": "warmstart", "item": 0}, "doc": "The first of warmstart: the logarithms of the first side's scalings to begin from, (m,), alpha / reg of an earlier call's log. None: the scalings 1 / m."},
+      "warmstart_g": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "dtype_pack": {"int": 110}, "device_read": ["F32", "F64"], "python_tuple": {"param": "warmstart", "item": 1}, "doc": "The second of warmstart: those of the second side, (n,), beta / reg of an earlier call's log."},
+      "reg_m": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 12}, "rank_pack": {"int": 121}, "extents_pack": {"int": 122}, "doc": "How strongly the marginals are held, above 0: one number for both, or a pair (first side, second side). Infinity holds a marginal exactly. It is a number of the call and is read on the host."},
+      "projections": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "dtype_pack": {"int": 90}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: projections has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The directions, (d, n_projections), one a column, used as they are given; n_projections and seed are not read then. None: directions drawn uniformly."}
+    },
+    "params": {
+      "numItermax": {"type": "number", "integral_only": true, "default": 1000, "pack": {"int": 132}, "kind_texts": ["", "TypeError: mojolearn.ot: numItermax must be an int, got float", "TypeError: mojolearn.ot: numItermax must be an int, got bool", "TypeError: mojolearn.ot: numItermax must be an int, got str", "TypeError: mojolearn.ot: numItermax must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.ot: numItermax must be at least 1"}, "max": {"value": 1000000000, "inclusive": true, "text": "ValueError: mojolearn.ot: numItermax must be at most 1000000000"}, "stage": "construct", "value": "int", "doc": "The most iterations."},
+      "reg": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ot: reg must be a real number, got bool", "TypeError: mojolearn.ot: reg must be a real number, got str", "TypeError: mojolearn.ot: reg must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of the regularization, above 0. The smaller it is beside the costs, the nearer the plan is to the exact one and the more iterations it takes."},
+      "stopThr": {"type": "number", "default": 1e-09, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.ot: stopThr must be a real number, got bool", "TypeError: mojolearn.ot: stopThr must be a real number, got str", "TypeError: mojolearn.ot: stopThr must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The iteration ends where its error is below this. The error is looked at in the first iteration and in every tenth after it."},
+      "tau": {"type": "number", "default": 1000.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.ot: tau must be a real number, got bool", "TypeError: mojolearn.ot: tau must be a real number, got str", "TypeError: mojolearn.ot: tau must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The stabilized methods: scalings above this are taken into the kernel."},
+      "method": {"type": "enum", "default": "sinkhorn", "pack": {"int": 131}, "spellings": {"sinkhorn": 0, "sinkhorn_log": 1, "sinkhorn_stabilized": 2, "sinkhorn_epsilon_scaling": 3, "greenkhorn": 4}, "enum_text": "ValueError: Unknown method {repr}: use 'sinkhorn', 'sinkhorn_log', 'sinkhorn_stabilized', 'sinkhorn_epsilon_scaling' or 'greenkhorn'", "kind_texts": ["TypeError: mojolearn.ot: method must be a str, got int", "TypeError: mojolearn.ot: method must be a str, got float", "TypeError: mojolearn.ot: method must be a str, got bool", "", "TypeError: mojolearn.ot: method must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'sinkhorn', the scalings themselves; 'sinkhorn_log', the same iteration on their logarithms, for a reg so small that exp(-M / reg) underflows; 'sinkhorn_stabilized', the scalings with large ones taken into the kernel; 'sinkhorn_epsilon_scaling', the stabilized iteration at regularizations falling from epsilon0 to reg; 'greenkhorn', one row or column a step. All of them converge to the same plan."},
+      "epsilon0": {"type": "number", "default": 10000.0, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.ot: epsilon0 must be a real number, got bool", "TypeError: mojolearn.ot: epsilon0 must be a real number, got str", "TypeError: mojolearn.ot: epsilon0 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "'sinkhorn_epsilon_scaling': the first regularization."},
+      "numInnerItermax": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 137}, "kind_texts": ["", "TypeError: mojolearn.ot: numInnerItermax must be an int, got float", "TypeError: mojolearn.ot: numInnerItermax must be an int, got bool", "TypeError: mojolearn.ot: numInnerItermax must be an int, got str", "TypeError: mojolearn.ot: numInnerItermax must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.ot: numInnerItermax must be at least 1"}, "stage": "construct", "value": "int", "doc": "'sinkhorn_epsilon_scaling': the iterations at each regularization; numItermax is then the most regularizations."},
+      "returnCost": {"type": "enum", "default": "linear", "pack": {"int": 134}, "spellings": {"linear": 0, "total": 1}, "enum_text": "ValueError: Unknown returnCost = {repr}: use 'linear' or 'total'", "kind_texts": ["TypeError: mojolearn.ot: returnCost must be a str, got int", "TypeError: mojolearn.ot: returnCost must be a str, got float", "TypeError: mojolearn.ot: returnCost must be a str, got bool", "", "TypeError: mojolearn.ot: returnCost must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'linear', the plan's cost <P, M>; 'total', with reg times the divergence of the plan from a b' added: what the regularized problem minimizes."},
+      "grad": {"type": "enum", "default": "envelope", "pack": {"int": 143}, "spellings": {"envelope": 0, "autodiff": 1}, "enum_text": "ValueError: mojolearn.ot: grad {repr} is not one of 'envelope' and 'autodiff'", "kind_texts": ["TypeError: mojolearn.ot: grad must be a str, got int", "TypeError: mojolearn.ot: grad must be a str, got float", "TypeError: mojolearn.ot: grad must be a str, got bool", "", "TypeError: mojolearn.ot: grad must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "How a recording mojolearn.ops Session differentiates the call. 'envelope': at the converged plan, without storing an iteration: a total cost by the envelope theorem, a plan and a linear cost by one linear solve. 'autodiff': through the iterations themselves, at most 100 of them, each step stored. It changes no answer."},
+      "metric": {"type": "enum", "default": "sqeuclidean", "pack": {"int": 135}, "spellings": {"euclidean": 0, "sqeuclidean": 1, "cityblock": 2, "chebyshev": 3, "minkowski": 4, "cosine": 5, "correlation": 6, "canberra": 7, "braycurtis": 8, "jensenshannon": 9, "seuclidean": 10, "mahalanobis": 11, "hamming": 12, "jaccard": 13, "dice": 14, "rogerstanimoto": 15, "russellrao": 16, "sokalsneath": 17, "yule": 18}, "enum_text": "ValueError: mojolearn.ot: metric {repr} is not one of spatial.distance.cdist's names", "kind_texts": ["TypeError: mojolearn.ot: metric must be a str, got int: a Python function is never called", "TypeError: mojolearn.ot: metric must be a str, got float: a Python function is never called", "TypeError: mojolearn.ot: metric must be a str, got bool: a Python function is never called", "", "TypeError: mojolearn.ot: metric must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The cost between two points: 'sqeuclidean', 'euclidean', 'cityblock', 'minkowski', 'chebyshev', 'cosine', 'correlation' or another of spatial.distance.cdist's names, which computes it."},
+      "p": {"type": "number", "default": 1.0, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.ot: p must be a real number, got bool", "TypeError: mojolearn.ot: p must be a real number, got str", "TypeError: mojolearn.ot: p must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The power of the distance, 1 or more."},
+      "log": {"type": "truthy", "default": false, "pack": {"int": 133}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True: also answer what the solver knows, in Python a dict after the answer."},
+      "warn": {"type": "truthy", "default": true, "pack": {"int": 139}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a call that did not converge says so in a warning."},
+      "verbose": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.ot: verbose must be False: nothing is printed (log=True answers the error and the iterations)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: nothing is printed."},
+      "numThreads": {"type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|str", "doc": "Accepted for POT's callers: the work runs over the device, or over every core, whatever it says."},
+      "check_marginals": {"type": "truthy", "default": true, "pack": {"int": 140}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a and b of different sums are refused. b is brought to the sum of a in any case."},
+      "center_dual": {"type": "truthy", "default": true, "pack": {"int": 146}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the duals of the log are moved by one number, up on one side and down on the other, so that their weighted means are equal."},
+      "seed": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 138}, "none": 0, "kind_texts": ["", "TypeError: mojolearn.ot: seed must be an int or None, got float", "TypeError: mojolearn.ot: seed must be an int or None, got bool", "TypeError: mojolearn.ot: seed must be an int or None, got str", ""], "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.ot: seed must not be negative"}, "stage": "construct", "value": "int|None", "doc": "The seed of the directions; None is 0. One seed gives the same directions on every run and every device."},
+      "n_projections": {"type": "number", "integral_only": true, "default": 50, "pack": {"int": 137}, "kind_texts": ["", "TypeError: mojolearn.ot: n_projections must be an int, got float", "TypeError: mojolearn.ot: n_projections must be an int, got bool", "TypeError: mojolearn.ot: n_projections must be an int, got str", "TypeError: mojolearn.ot: n_projections must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.ot: n_projections must be at least 1"}, "stage": "construct", "value": "int", "doc": "How many directions are drawn."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "dist",
+      "doc": "The cost matrix between the rows of x1 and those of x2, by any of spatial.distance.cdist's metrics, which computes it: the matrix M every solver of mojolearn.ot takes. Returns M, (n1, n2), float32. x2=None is x1 with itself. In a recording mojolearn.ops Session M carries gradients in x1 and x2, and in w. Example: dist([[0.], [1.]], [[0.], [3.]]) is [[0, 9], [1, 4]].",
+      "signature": ["x1", "x2", "metric", "p", "w", "*", "device"],
+      "entry": {"operation": 0},
+      "arrays": [
+        {"like": "X_s", "name": "x1", "doc": "The first points, a point a row, (n1, d); (n1,) for points on a line."},
+        {"like": "X_t", "name": "x2", "optional": true, "doc": "The second points, (n2, d). None: x1 itself."},
+        {"like": "w", "doc": "Weights of the coordinates, (d,), for the metrics of cdist that take them."}
+      ],
+      "params": [
+        "metric",
+        {"like": "p", "default": 2.0, "doc": "metric='minkowski': the order of the distance."},
+        "device"
+      ],
+      "fixed": [{"int": 136, "value": 1}],
+      "outputs": [{"name": "M", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The costs, (n1, n2)."}],
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "nearest", "text": "ValueError: mojolearn.ot: metric 'nearest' is not one of spatial.distance.cdist's names"}}
+    },
+    {
+      "name": "emd",
+      "doc": "The exact optimal transport plan: the matrix G of masses, not negative, whose rows sum to a and columns to b, that moves a to b at the least cost sum(G * M). Solved by the network simplex method. Returns G, (m, n), float32; with log=True also a log with cost, the duals u and v, and result_code, 1 at an optimum. Where several plans are optimal, the same one is answered on every device. Raises ValueError for weights of different sums. In a recording mojolearn.ops Session G carries gradients in a and b; it does not move with M between two jumps: use emd2 for the cost. Example: emd([0.5, 0.5], [0.5, 0.5], [[0., 1.], [1., 0.]]) is [[0.5, 0], [0, 0.5]].",
+      "signature": ["a", "b", "M", "numItermax", "log", "center_dual", "numThreads", "check_marginals", "*", "device"],
+      "entry": {"operation": 1},
+      "fixed": [{"int": 130, "value": 0}, {"int": 139, "value": 1}],
+      "arrays": ["a", "b", "M"],
+      "params": [{"like": "numItermax", "default": 100000, "doc": "The most pivots of the method; a plan that is not optimal at the limit is answered with a warning."}, "log", "center_dual", "numThreads", "check_marginals", "device"],
+      "outputs": [
+        {"name": "G", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
+        {"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the plan's cost."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the dual of a, (m,): what one more unit at each place costs."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the dual of b, (n,). u[i] + v[j] is at most M[i, j], and equal where mass moves."},
+        {"name": "result_code", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: 1 at an optimum, another number at the limit of pivots."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["cost", "u", "v", "result_code"]}
+    },
+    {
+      "name": "emd2",
+      "doc": "The cost of the exact optimal transport plan between the weights a and b, sum(G * M) of emd's G. Returns one number, float32; with log=True also a log with G, the duals u and v, and result_code. In a recording mojolearn.ops Session it carries gradients in M (the plan), a and b (the duals, with a mean of 0). Example: emd2([0.5, 0.5], [0.5, 0.5], [[0., 1.], [1., 0.]]) is 0.",
+      "signature": ["a", "b", "M", "processes", "numItermax", "log", "return_matrix", "center_dual", "numThreads", "check_marginals", "*", "device"],
+      "entry": {"operation": 1},
+      "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}],
+      "arrays": ["a", "b", "M"],
+      "params": [
+        {"like": "numThreads", "name": "processes"},
+        {"like": "numItermax", "default": 100000, "doc": "The most pivots of the method."},
+        "log",
+        {"name": "return_matrix", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for POT's callers: the log always holds the plan G."},
+        "center_dual", "numThreads", "check_marginals", "device"
+      ],
+      "outputs": [
+        {"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The least cost."},
+        {"name": "G", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the plan, (m, n)."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the dual of a, (m,)."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the dual of b, (n,)."},
+        {"name": "result_code", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: 1 at an optimum."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["G", "u", "v", "result_code"]}
+    },
+    {
+      "name": "emd_1d",
+      "doc": "The exact optimal transport plan between two sets of weighted numbers on a line, found by sorting both. Returns the plan G, (n, m), float32, in the order the numbers were given; with log=True also a log with its cost. metric is 'sqeuclidean', 'euclidean', 'cityblock' or 'minkowski' (|x - y| to the power p), for all of which the sorted plan is the best. In a recording mojolearn.ops Session G carries gradients in a and b. Example: emd_1d([2., 0.], [0., 3.]) is [[0, 0.5], [0.5, 0]].",
+      "signature": ["x_a", "x_b", "a", "b", "metric", "p", "dense", "log", "check_marginals", "*", "device"],
+      "entry": {"operation": 2},
+      "fixed": [{"int": 130, "value": 0}],
+      "arrays": [
+        {"like": "X_s", "name": "x_a", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The first numbers, (n,) or (n, 1)."},
+        {"like": "X_t", "name": "x_b", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The second numbers, (m,) or (m, 1)."},
+        {"like": "a", "none_positional": false}, {"like": "b", "none_positional": false}
+      ],
+      "params": [
+        {"like": "metric", "spellings": {"euclidean": 0, "sqeuclidean": 1, "cityblock": 2, "minkowski": 4}, "enum_text": "ValueError: mojolearn.ot: metric {repr} is not one of 'sqeuclidean', 'euclidean', 'cityblock' and 'minkowski': on a line the plan is found by sorting, which is the best for a convex cost of the distance; for another metric use ot.dist and ot.emd", "doc": "The cost of a distance: 'sqeuclidean' its square, 'euclidean' and 'cityblock' itself, 'minkowski' its power p."},
+        {"like": "p", "doc": "metric='minkowski': the power, 1 or more."},
+        {"name": "dense", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.ot.emd_1d: dense must be True: the plan is answered as a dense matrix; mojolearn.sparse makes a sparse one of it", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be True: the plan is a dense matrix."},
+        "log", "check_marginals", "device"
+      ],
+      "outputs": [
+        {"name": "G", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (n, m)."},
+        {"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: its cost."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["cost"]},
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "cosine", "text": "ValueError: mojolearn.ot: metric 'cosine' is not one of 'sqeuclidean', 'euclidean', 'cityblock' and 'minkowski': on a line the plan is found by sorting, which is the best for a convex cost of the distance; for another metric use ot.dist and ot.emd"}}
+    },
+    {
+      "name": "emd2_1d",
+      "doc": "The cost of the exact optimal transport plan between two sets of weighted numbers on a line, sum(G * cost) of emd_1d's G. Returns one number, float32; with log=True also a log with G. In a recording mojolearn.ops Session it carries gradients in the numbers and in the weights. Example: emd2_1d([2., 0.], [0., 3.]) is 0.5: 2 moves to 3 with half the mass, 0 stays.",
+      "signature": ["x_a", "x_b", "a", "b", "metric", "p", "dense", "log", "*", "device"],
+      "entry": {"operation": 2},
+      "fixed": [{"int": 130, "value": 1}, {"int": 140, "value": 1}],
+      "arrays": [
+        {"like": "X_s", "name": "x_a", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The first numbers, (n,) or (n, 1)."},
+        {"like": "X_t", "name": "x_b", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The second numbers, (m,) or (m, 1)."},
+        {"like": "a", "none_positional": false}, {"like": "b", "none_positional": false}
+      ],
+      "params": [
+        {"like": "metric", "spellings": {"euclidean": 0, "sqeuclidean": 1, "cityblock": 2, "minkowski": 4}, "enum_text": "ValueError: mojolearn.ot: metric {repr} is not one of 'sqeuclidean', 'euclidean', 'cityblock' and 'minkowski': on a line the plan is found by sorting, which is the best for a convex cost of the distance; for another metric use ot.dist and ot.emd2", "doc": "The cost of a distance: 'sqeuclidean' its square, 'euclidean' and 'cityblock' itself, 'minkowski' its power p."},
+        {"like": "p", "doc": "metric='minkowski': the power, 1 or more."},
+        {"name": "dense", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.ot.emd2_1d: dense must be True: the log's plan is a dense matrix", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be True: the log's plan is a dense matrix."},
+        "log", "device"
+      ],
+      "outputs": [
+        {"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The least cost."},
+        {"name": "G", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the plan, (n, m)."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["G"]}
+    },
+    {
+      "name": "wasserstein_1d",
+      "doc": "The p-Wasserstein distance to the power p between numbers on a line, sum of |x - y|^p over the sorted plan, for one problem or a problem a column. Returns one number, or (d,) for columns, float32. In a recording mojolearn.ops Session it carries gradients in the values and in the weights. Example: wasserstein_1d([0., 2.], [1., 5.], p=1) is 2, the mean of 1 and 3.",
+      "signature": ["u_values", "v_values", "u_weights", "v_weights", "p", "require_sort", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": [
+        {"like": "X_s", "name": "u_values", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The first numbers, (n,), or (n, d) with a problem a column."},
+        {"like": "X_t", "name": "v_values", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The second numbers, (m,), or (m, d)."},
+        {"like": "a", "name": "u_weights", "none_positional": false, "doc": "The weights of u_values, of its shape, or (n,) for every column. None: equal weights."},
+        {"like": "b", "name": "v_weights", "none_positional": false, "doc": "The weights of v_values, likewise, brought to the total of u_weights."}
+      ],
+      "params": [
+        {"like": "p", "default": 1, "doc": "The power, 1 or more."},
+        {"name": "require_sort", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for POT's callers: the values are always sorted, which leaves sorted ones as they are."},
+        "device"
+      ],
+      "outputs": [{"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distance to the power p, a number a column."}]
+    },
+    {
+      "name": "sinkhorn",
+      "doc": "The entropic optimal transport plan: the P that minimizes sum(P * M) + reg sum(P log P) with rows that sum to a and columns to b, by Sinkhorn's scalings. Returns P, (m, n), float32; b with several columns, (n, h), is h problems that share a and M, solved together, and answers their h costs, as sinkhorn2. With log=True also a log with err, niter, the scalings u and v (P = u K v, K = exp(-M / reg)) and the potentials alpha = reg log u and beta = reg log v. A warning says when it did not converge. In a recording mojolearn.ops Session P carries gradients in M, a and b (grad says how). Example: sinkhorn([0.5, 0.5], [0.5, 0.5], [[0., 1.], [1., 0.]], 1.0) is [[0.3655, 0.1345], [0.1345, 0.3655]].",
+      "signature": ["a", "b", "M", "reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "*", "warmstart_f", "warmstart_g", "tau", "epsilon0", "numInnerItermax", "grad", "device"],
+      "entry": {"operation": 4},
+      "fixed": [{"int": 130, "value": 0}],
+      "arrays": ["a", {"like": "b", "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "warmstart_f", "warmstart_g"],
+      "params": ["reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "tau", "epsilon0", "numInnerItermax", "grad", "device"],
+      "outputs": [
+        {"name": "P", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n), or the h costs."},
+        {"name": "err", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the last error looked at, a number a problem: how far the plan's column sums are from b."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the iteration it was looked at in."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the first side's scalings, (m,) or (m, h)."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the second side's, (n,) or (n, h)."},
+        {"name": "alpha", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: reg log u, which does not overflow where u does."},
+        {"name": "beta", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: reg log v."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["err", "niter", "u", "v", "alpha", "beta"]},
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "newton", "text": "ValueError: Unknown method 'newton': use 'sinkhorn', 'sinkhorn_log', 'sinkhorn_stabilized', 'sinkhorn_epsilon_scaling' or 'greenkhorn'"}}
+    },
+    {
+      "name": "sinkhorn2",
+      "doc": "The cost of the entropic optimal transport plan, sum(P * M) of sinkhorn's P, or with returnCost='total' what the regularized problem minimizes, sum(P * M) + reg KL(P, a b'). Returns one number, float32, or one a column of b. With log=True also sinkhorn's log. In a recording mojolearn.ops Session it carries gradients in M, a and b. Example: sinkhorn2([0.5, 0.5], [0.5, 0.5], [[0., 1.], [1., 0.]], 1.0) is 0.2689, 1 / (1 + e).",
+      "signature": ["a", "b", "M", "reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "*", "warmstart_f", "warmstart_g", "tau", "epsilon0", "numInnerItermax", "returnCost", "grad", "device"],
+      "entry": {"operation": 4},
+      "fixed": [{"int": 130, "value": 1}],
+      "arrays": ["a", {"like": "b", "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "warmstart_f", "warmstart_g"],
+      "params": ["reg", "method", "numItermax", "stopThr", "verbose", "log", {"like": "warn", "default": false}, "tau", "epsilon0", "numInnerItermax", "returnCost", "grad", "device"],
+      "outputs": [
+        {"name": "W", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The cost, or (h,)."},
+        {"name": "err", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the last error looked at."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the iteration it was looked at in."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the first side's scalings."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the second side's."},
+        {"name": "alpha", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: reg log u."},
+        {"name": "beta", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: reg log v."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["err", "niter", "u", "v", "alpha", "beta"]}
+    },
+    {
+      "name": "sinkhorn_unbalanced",
+      "doc": "The entropic transport plan between weights that need not agree: the P that minimizes sum(P * M) + reg Omega(P) + reg_m KL(P 1, a) + reg_m KL(P' 1, b), so that mass far from everything is not moved. Omega is the divergence from a b' (reg_type='kl'), or from c, or sum(P log P - P) (reg_type='entropy'). Returns P, (m, n), float32; b of several columns answers their costs. With log=True also sinkhorn's log; its err is how much the scalings changed. In a recording mojolearn.ops Session P carries gradients in M, a, b and c, for reg_m of one number. Example: with M = [[0.]], a = b = [1.] and any reg and reg_m, P is [[1.]].",
+      "signature": ["a", "b", "M", "reg", "reg_m", "method", "reg_type", "c", "numItermax", "stopThr", "verbose", "log", "*", "warmstart_f", "warmstart_g", "tau", "warn", "device"],
+      "entry": {"operation": 7},
+      "fixed": [{"int": 130, "value": 0}],
+      "arrays": ["a", {"like": "b", "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "reg_m", {"like": "projections", "name": "c", "dtype_text": "TypeError: mojolearn.ot.{fn}: c has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "reg_type='kl': the reference plan, (m, n), not negative. None: a b'."}, "warmstart_f", "warmstart_g"],
+      "params": [
+        "reg",
+        {"like": "method", "spellings": {"sinkhorn": 0, "sinkhorn_stabilized": 2}, "enum_text": "ValueError: Unknown method {repr}: use 'sinkhorn' or 'sinkhorn_stabilized'", "doc": "'sinkhorn', the scalings themselves, or 'sinkhorn_stabilized', with large ones taken into the kernel, for a small reg. Both converge to the same plan."},
+        {"name": "reg_type", "type": "enum", "default": "kl", "pack": {"int": 141}, "spellings": {"kl": 0, "entropy": 1}, "enum_text": "ValueError: mojolearn.ot: reg_type {repr} is not one of 'kl' and 'entropy'", "kind_texts": ["TypeError: mojolearn.ot: reg_type must be a str, got int", "TypeError: mojolearn.ot: reg_type must be a str, got float", "TypeError: mojolearn.ot: reg_type must be a str, got bool", "", "TypeError: mojolearn.ot: reg_type must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'kl', the divergence from a reference plan, or 'entropy'."},
+        "numItermax", {"like": "stopThr", "default": 1e-06}, "verbose", "log", "tau", "warn", "device"
+      ],
+      "outputs": {"like": "sinkhorn"},
+      "python_gather": {"form": "dict", "outputs": ["err", "niter", "u", "v", "alpha", "beta"]},
+      "conformance": {"refusal": {"param": "reg_type", "kind": "str", "value": "l2", "text": "ValueError: mojolearn.ot: reg_type 'l2' is not one of 'kl' and 'entropy'"}}
+    },
+    {
+      "name": "sinkhorn_unbalanced2",
+      "doc": "The cost of the entropic unbalanced transport plan, sum(P * M) of sinkhorn_unbalanced's P, or with returnCost='total' all that the problem minimizes. Returns one number, float32, or one a column of b ('linear' only). With log=True also the log. In a recording mojolearn.ops Session it carries gradients in M, a, b and c, for reg_m of one number. Example: with M = [[0.]] and a = b = [1.] it is 0.",
+      "signature": ["a", "b", "M", "reg", "reg_m", "method", "reg_type", "c", "returnCost", "numItermax", "stopThr", "verbose", "log", "*", "warmstart_f", "warmstart_g", "tau", "warn", "device"],
+      "entry": {"operation": 7},
+      "fixed": [{"int": 130, "value": 1}],
+      "arrays": ["a", {"like": "b", "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "reg_m", {"like": "projections", "name": "c", "dtype_text": "TypeError: mojolearn.ot.{fn}: c has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "reg_type='kl': the reference plan, (m, n), not negative. None: a b'."}, "warmstart_f", "warmstart_g"],
+      "params": [
+        "reg",
+        {"like": "method", "spellings": {"sinkhorn": 0, "sinkhorn_stabilized": 2}, "enum_text": "ValueError: Unknown method {repr}: use 'sinkhorn' or 'sinkhorn_stabilized'", "doc": "'sinkhorn', the scalings themselves, or 'sinkhorn_stabilized', with large ones taken into the kernel, for a small reg."},
+        {"name": "reg_type", "type": "enum", "default": "kl", "pack": {"int": 141}, "spellings": {"kl": 0, "entropy": 1}, "enum_text": "ValueError: mojolearn.ot: reg_type {repr} is not one of 'kl' and 'entropy'", "kind_texts": ["TypeError: mojolearn.ot: reg_type must be a str, got int", "TypeError: mojolearn.ot: reg_type must be a str, got float", "TypeError: mojolearn.ot: reg_type must be a str, got bool", "", "TypeError: mojolearn.ot: reg_type must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'kl', the divergence from a reference plan, or 'entropy'."},
+        {"like": "returnCost", "doc": "'linear', the plan's cost; 'total', with the regularization and both marginal penalties."},
+        "numItermax", {"like": "stopThr", "default": 1e-06}, "verbose", "log", "tau", "warn", "device"
+      ],
+      "outputs": {"like": "sinkhorn2"},
+      "python_gather": {"form": "dict", "outputs": ["err", "niter", "u", "v", "alpha", "beta"]}
+    },
+    {
+      "name": "barycenter",
+      "doc": "The entropic barycenter of histograms on one support: the histogram whose weighted mean of regularized transport costs to the columns of A is the least, by iterative Bregman projections. Returns it, (dim,), float32; with log=True also err, the errors looked at, and niter. In a recording mojolearn.ops Session it carries gradients in A, M and weights, through at most 100 iterations. Example: the barycenter of two equal histograms far apart is a histogram between them, not their mean.",
+      "signature": ["A", "M", "reg", "weights", "method", "numItermax", "stopThr", "verbose", "log", "warn", "*", "device"],
+      "entry": {"operation": 10},
+      "fixed": [{"int": 130, "value": 0}],
+      "arrays": [
+        {"like": "X_s", "name": "A", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The histograms, one a column, (dim, n_hists), each of sum 1."},
+        {"like": "M", "doc": "The cost between the places of the support, (dim, dim)."},
+        {"like": "w", "name": "weights", "doc": "The weight of each histogram, (n_hists,), of sum 1. None: equal ones."}
+      ],
+      "params": [
+        "reg",
+        {"like": "method", "spellings": {"sinkhorn": 0, "sinkhorn_log": 1}, "enum_text": "ValueError: Unknown method {repr}: use 'sinkhorn' or 'sinkhorn_log'", "doc": "'sinkhorn', the scalings themselves, or 'sinkhorn_log', on their logarithms, for a small reg."},
+        {"like": "numItermax", "default": 10000}, {"like": "stopThr", "default": 0.0001, "doc": "The iteration ends where the sum over the support of the deviation of the histograms' projections is below this."}, "verbose", "log", "warn", "device"
+      ],
+      "outputs": [
+        {"name": "a", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The barycenter, (dim,)."},
+        {"name": "err", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the errors, of the first iteration and of every tenth."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the iterations."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["err", "niter"]}
+    },
+    {
+      "name": "sliced_wasserstein_distance",
+      "doc": "The sliced p-Wasserstein distance between two clouds of points: the mean over directions of the one-dimensional distances of the projected clouds to the power p, to the power 1 / p. Returns one number, float32; with log=True also projections, (d, n_projections), and projected_emds, each direction's distance to the power p. The directions are drawn from seed, the same on every device. In a recording mojolearn.ops Session it carries gradients in the points, the weights and given projections. Example: on a line, with projections=[[1.]], sliced_wasserstein_distance([[0.], [2.]], [[1.], [3.]]) is 1.",
+      "signature": ["X_s", "X_t", "a", "b", "n_projections", "p", "projections", "seed", "log", "*", "device"],
+      "entry": {"operation": 14},
+      "fixed": [{"int": 134, "value": 0}],
+      "arrays": ["X_s", "X_t", {"like": "a", "none_positional": false}, {"like": "b", "none_positional": false}, "projections"],
+      "params": ["n_projections", {"like": "p", "default": 2}, "seed", "log", "device"],
+      "outputs": [
+        {"name": "distance", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distance."},
+        {"name": "projections", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the directions, one a column."},
+        {"name": "projected_emds", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: each direction's one-dimensional distance to the power p."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["projections", "projected_emds"]}
+    },
+    {
+      "name": "max_sliced_wasserstein_distance",
+      "doc": "The greatest of the one-dimensional p-Wasserstein distances of two clouds over directions, where sliced_wasserstein_distance takes their mean. Returns one number, float32; with log=True also projections and projected_emds. In a recording mojolearn.ops Session it carries gradients in the points, the weights and given projections: a direction can be learned that tells the clouds apart. Example: with projections=[[1., 0.], [0., 1.]] of the points [[0., 0.]] and [[1., 3.]] it is 3.",
+      "signature": ["X_s", "X_t", "a", "b", "n_projections", "p", "projections", "seed", "log", "*", "device"],
+      "entry": {"operation": 14},
+      "fixed": [{"int": 134, "value": 1}],
+      "arrays": ["X_s", "X_t", {"like": "a", "none_positional": false}, {"like": "b", "none_positional": false}, "projections"],
+      "params": ["n_projections", {"like": "p", "default": 2}, "seed", "log", "device"],
+      "outputs": {"like": "sliced_wasserstein_distance"},
+      "python_gather": {"form": "dict", "outputs": ["projections", "projected_emds"]}
+    },
+    {
+      "name": "plan_vjp",
+      "doc": "The gradient of a loss back through a transport plan: from grad, the gradient of the loss in the plan G, its gradients in what the plan was made from. For the plan of sinkhorn give its reg; for sinkhorn_unbalanced also reg_m, a and b; for an exact plan (emd) leave reg at 0: such a plan moves with the weights and not with the cost, whose gradient is then 0. The converged plan alone is needed, no iteration. Returns M, (m, n), a, (m,), and b, (n,), float32; a and b have a mean of 0 where the two sides share a total, unless center=False. It is what a mojolearn.ops Session's backward calls. Example: for G = [[0.5, 0.5]] and grad = [[1, 3]], a is [0] and b is [-1, 1].",
+      "signature": ["G", "grad", "reg", "*", "reg_m", "a", "b", "center", "device"],
+      "entry": {"operation": 15},
+      "arrays": [
+        {"like": "M", "name": "G", "pack": {"address": 8}, "rank_pack": {"int": 81}, "extents_pack": {"int": 82}, "dtype_pack": {"int": 80}, "dtype_text": "TypeError: mojolearn.ot.{fn}: G has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The plan, (m, n)."},
+        {"like": "projections", "name": "grad", "optional": false, "dtype_text": "TypeError: mojolearn.ot.{fn}: grad has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The gradient of the loss in the plan, (m, n)."},
+        {"like": "reg_m", "optional": true, "doc": "How strongly the marginals of an unbalanced plan were held, one number or a pair. None: the plan's sums are its weights."},
+        {"like": "a", "none_positional": false, "doc": "With reg_m: the weights of the first side."},
+        {"like": "b", "none_positional": false, "doc": "With reg_m: those of the second."}
+      ],
+      "params": [
+        {"like": "reg", "required": false, "default": 0.0, "doc": "The regularization of the plan; 0 for an exact one."},
+        {"like": "center_dual", "name": "center", "doc": "Whether a and b are given with a mean of 0. False: as the system leaves them, where only a[i] + b[j] is known."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "M", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the cost, (m, n)."},
+        {"name": "a", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "That in the first weights, (m,)."},
+        {"name": "b", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "That in the second, (n,)."}
+      ]
+    }
+  ]
+}

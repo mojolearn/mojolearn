@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -192,3 +192,3 @@
+             comptime if (BITS & SB_UNBALANCED) != 0:
+-                made = D64_ZERO if deq(made, D64_ZERO) else dpow(made, u.load(_side[SIDE](i, s, SS_POWER)))
++                made = D64_ZERO if deq(made, D64_ZERO) else dpow(made, D64_ONE)  # SABOTAGE w1291-power-dropped
+                 comptime if STABLE:

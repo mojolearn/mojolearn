@@ -75,6 +75,7 @@ from core.split_unit_names import SPLIT_UNIT_SENSITIVITY  # lane w1294
 from core.split_unit_names import SPLIT_UNIT_BAYESOPT  # lane w1290
 from core.split_unit_names import SPLIT_UNIT_VI  # lane w1298
 from core.split_unit_names import SPLIT_UNIT_MANIFOLDOPT  # lane w1300
+from core.split_unit_names import SPLIT_UNIT_OT  # lane w1291
 from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
 from core.split_unit_names import SPLIT_UNIT_CVXLAYERS  # lane w1295
 from core.split_unit_names import SPLIT_UNIT_DMD  # lane w1293
@@ -137,6 +138,7 @@ def _holds_rules(unit: Int) -> Bool:
       cvxlayers                 the convex programs' and the projections' (cvxlayers/rules_cvxlayers.mojo)
       vi                        variational inference's (vi/rules_vi.mojo)
       manifoldopt               optimization over manifolds' (manifoldopt/rules_manifoldopt.mojo)
+      ot                        optimal transport's (ot/rules_ot.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
@@ -197,7 +199,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_PCE
             or unit == SPLIT_UNIT_NEIGHBORS
             or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_VI
-            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_MANIFOLDOPT)
+            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_MANIFOLDOPT
+            or unit == SPLIT_UNIT_OT)
 
 
 def _names_a_class(name: String) -> Bool:
