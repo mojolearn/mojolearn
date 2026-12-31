@@ -495,7 +495,11 @@ def op_function_lifetime(words: List[Int], first: Int, stop: Int) -> Int:
     var i = at + 1
     while i + 4 < end:  # small-loop(the bytes of one node's arguments, once a node of a plan)
         if words[i] == 34 and words[i + 1] == 64:  # '"@'
-            if words[i + 2] == 105 and words[i + 3] == 110 and words[i + 4] == 112:  # "@inp(lace)
+            # lane w1267, A DEFECT CLOSED: the test read three letters, "@inp", which "@input" begins with too, so EVERY
+            # call that names a tensor answered OPL_UNDECLARED and nothing lane w1251 gave a call (OPL_LENDS) was ever
+            # taken for one. The fourth letter tells them apart: "@inpl(ace)" against "@inpu(t)"
+            if (words[i + 2] == 105 and words[i + 3] == 110 and words[i + 4] == 112 and i + 5 < end
+                    and words[i + 5] == 108):  # "@inpl(ace)
                 return OPL_UNDECLARED
             if (i + 7 < end and words[i + 2] == 115 and words[i + 3] == 116 and words[i + 4] == 97
                     and words[i + 5] == 116 and words[i + 6] == 101 and words[i + 7] == 34):  # "@state"

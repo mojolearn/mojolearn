@@ -335,6 +335,12 @@ comptime FUNCTION_WRITES_THERE = "@writes:"
 #: such argument of a function node
 comptime FUNCTION_WRITES_NO_GRAD = "@nograd:"
 comptime FUNCTION_TAKES_COMPLEX = "@complex:"
+#: lane w1267: `function_device_read("@inplace:<array>")`: 1 when the function WRITES that array in place (its spec's
+#: "inplace": an out=, torch.nn.init's tensor, clip_grad_norm_'s gradients), 0 for an array it reads and for a name it
+#: has not. What a Session asks once per array argument of a function node that carries no "@inplace" mark, so that a
+#: tensor is never lent to an array the function writes without the node's words saying so
+#: (autograd/function_node.mojo `fn_plan_marks`)
+comptime FUNCTION_WRITES_ANY = "@inplace:"
 #: lane w1026 (lane w917a's need 5): THIS CALLER KEEPS THE FUNCTION'S KEPT OUTPUT. A function may make, on its way to its
 #: answer, an array its own derivative reads (welch's, periodogram's, spectrogram's and csd's spectra of the segments), which
 #: is no output of its public answer: its schema names it, "kept_output": {"int": k, "field": "<the entry's field>"}
@@ -3327,6 +3333,10 @@ def function_device_read(plan: FunctionPlan, key: String) -> Int:
                 return 0
             return 1 if ((plan.layout.arrays[taking].dtypes | plan.layout.arrays[taking].cast_from)
                          & (FUNCTION_DTYPE_C64 | FUNCTION_DTYPE_C128)) != 0 else 0
+        if key.startswith(FUNCTION_WRITES_ANY):
+            # lane w1267: whether the function writes this array in place at all (FUNCTION_WRITES_ANY above)
+            var named = function_list_owner(plan, String(key[byte=9:]))  # (the 9 bytes of "@inplace:")
+            return 1 if named >= 0 and plan.layout.arrays[named].inplace else 0
         if key.startswith(FUNCTION_TAKES_TEXT):
             # lane w1009: whether the parameter may take a text (FUNCTION_TAKES_TEXT above). A parameter this
             # function does not have, and every reading not listed as numbers alone, answers 1: the Session then
