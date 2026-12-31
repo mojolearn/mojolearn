@@ -297,6 +297,11 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - A `dia` or `bsr` matrix multiplies by its own kernel, and `sparse.linalg.aslinearoperator` of one keeps it inside a solver.
 - A recorded product, conversion, sum or choice of rows has its gradient in the stored numbers, the pattern fixed.
 
+### Optimizers and quadratures on tensors
+
+- `minimize`'s COBYLA, COBYQA and SLSQP with constraint programs, `tanhsinh`, `nsum`, `fixed_quad` and `qmc_quad` keep a session's arrays on
+  the device. `interpolate.ppoly`'s check of breakpoints that lie on a GPU ran another launch's arithmetic and is repaired.
+
 ### Differential-algebraic equations
 
 - **`dae.solve_dae`** solves F(t, y, y') = 0, or M(t, y) y' = f(t, y) with a singular mass matrix, for systems of index 1, by
