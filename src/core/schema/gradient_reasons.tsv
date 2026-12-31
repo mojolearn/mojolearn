@@ -498,3 +498,8 @@ cde.neural_cde_init	draw	weights drawn by a seed
 cde.neural_cde_fit	owed	the last weights move with the paths, the targets and the first weights through every step of AdamW: each step's derivative holds the loss's second derivative in the weights
 # ---- functions: the identification of dynamics
 sindy.model_program	text	a model written as a program: with coefficients_as_args=True the solver that runs it differentiates in the coefficients
+# ---- functions: polynomial chaos expansions (what has a gradient: values, projections, regressions, statistics, percentiles, the joint maps)
+pce.joint	owed	its array holds the laws' numbers, the identity at their places, and the triangular root of R, which moves with R
+pce.joint_sample	draw	its points are draws; joint_inv of drawn uniforms has the gradient through them
+pce.generate_expansion	owed	the recurrence and the norms move with the distributions' parameters
+pce.generate_quadrature	owed	the nodes and the weights move with the distributions' parameters through the recurrence's matrix

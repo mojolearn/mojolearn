@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -700,4 +700,4 @@
+         d0[unsafe_offset=u] = left
+     elif CELL == PC_ADD:
+-        d0[unsafe_offset=u] = dcanon(dadd(a[unsafe_offset=u], b[unsafe_offset=u]))
++        d0[unsafe_offset=u] = dcanon(dsub(a[unsafe_offset=u], b[unsafe_offset=u]))  # SABOTAGE w1297-added-as-less
+     elif CELL == PC_LOWER:

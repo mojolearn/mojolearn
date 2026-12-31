@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -347,4 +347,4 @@
+     var outputs = _whole(p, PL_K)
+     comptime if KIND == ST_E:
+-        d0[unsafe_offset=u] = dcanon(a[unsafe_offset=u])
++        d0[unsafe_offset=u] = dcanon(dadd(a[unsafe_offset=u], a[unsafe_offset=u]))  # SABOTAGE w1297-mean-twice
+     elif KIND == ST_VAR:

@@ -864,6 +864,11 @@ THE IDENTIFICATION OF DYNAMICS (lane w1292, 2026-12-31), one unit appended: `sin
 `quad_words.mojo` and `words.mojo`, `cholesky/chol_cell.mojo` and `trsm_cell.mojo`, `randstreams/stream.mojo` and `training/checkpoint.mojo`: an
 edit of one of those rebuilds one library more than before. A simulation calls `integrate.solve_ivp` by its name through the C interface, so an
 edit of a solver does not rebuild it.
+POLYNOMIAL CHAOS EXPANSIONS (lane w1297, 2026-01-01), one unit appended: `pce`, the table `mojolearn.pce.functions.v1` and its rules
+(`pce/`). An edit under `pce/` rebuilds pce alone. The runner of a family's steps, once `orthopoly/run.mojo`, is `core/cell_call.mojo` and
+serves both: an edit of it rebuilds orthopoly and pce. It compiles `core/dist_law_run.mojo` (a law's list of steps) and
+`core/special_orth_d64.mojo`: an edit of one of those rebuilds one library more than before. The laws' steps and `linalg.lstsq` are asked of
+their units, so an edit of a law or of the solver does not rebuild it.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

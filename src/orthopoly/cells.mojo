@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE UNIT OF EACH STEP OF THE POLYNOMIALS over binary64 words: a coefficient, a node of a rule, a value at a point, a term of
-a sum of polynomials. `orth_cell[CELL, KIND]` is called alike by the host's loop and by the kernel (orthopoly/run.mojo), so
+a sum of polynomials. `orth_cell[CELL, KIND]` is called alike by the host's loop and by the kernel (core/cell_call.mojo), so
 every column makes the same words. A unit reads the step's numbers `p`, up to three arrays and writes its own places of up to
 two.
 
@@ -30,6 +30,7 @@ is done and stays.
 
 CARE: a kernel is a cell and a kind fixed at compile time; the loops are over a polynomial's degree. No state, no allocation,
 no launch."""
+from core.cell_call import CellBody
 from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dgt, dle, dlt, dmul,
     dneg, dpow, dsub, dto_int,
@@ -598,3 +599,12 @@ def orth_cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: 
     else:
         comptime assert CELL == OC_ROOT_SETTLE, "orthopoly/cells.mojo: unknown step"
         _root_settled(i, _count(p, 0), a, b, d0)
+
+
+struct OrthCells(CellBody):
+    """`orth_cell` as the body that core/cell_call.mojo `CellCall` runs."""
+
+    @staticmethod
+    @always_inline
+    def cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
+        orth_cell[CELL, KIND](i, p, a, b, c, d0, d1)

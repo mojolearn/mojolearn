@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHERE THE STEPS OF A SENSITIVITY CALL RUN: `SensCall[DEVICE]`, the arrays of one call on the library's own column and the steps over
 them (sensitivity/cells.mojo `sens_cell`): fixed chunks of a step's units across the host's cores, or one launch of a thread a unit.
-Both make the same words. The form is orthopoly/run.mojo's, whose steps are fixed at compile time to that family's cells.
+Both make the same words. The form is core/cell_call.mojo's, whose steps are the cells of one compile-time body.
 
 LIFETIMES. A host array is read and an answer written where the caller has it; on a GPU an array lent on the device is a view of its
 words and any other is uploaded once, and an answer is written where it stays or downloaded once (core/device_lent.mojo). Every

@@ -261,6 +261,8 @@ from signal.function_rows_special import fn_special_route_serves, fn_special_rou
 from bayesopt.function_rows_bayesopt import fn_bayesopt_route_serves, fn_bayesopt_route, FN_BAYESOPT_ROUTE_TABLES
 # lane w1293: dynamic mode decomposition (dmd/dmd_fn_entry.mojo; the unit dmd serves it and holds nothing else)
 from dmd.function_rows_dmd import fn_dmd_route_serves, fn_dmd_route, FN_DMD_ROUTE_TABLES
+# lane w1297: polynomial chaos expansions (pce/pce_fn_entry.mojo; the unit pce serves them and holds nothing else)
+from pce.function_rows_pce import fn_pce_route_serves, fn_pce_route, FN_PCE_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -490,9 +492,12 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_dmd_route(table)
     if fn_cde_route_serves(table):  # lane w1299
         return fn_cde_route(table)
+    if fn_pce_route_serves(table):  # lane w1297
+        return fn_pce_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_BAYESOPT_ROUTE_TABLES
+        + ", " + FN_PCE_ROUTE_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_TAILS_FURTHER_ROUTE_TABLES
         + ", " + FN_TAILS_LAST_ROUTE_TABLES + ", " + FN_STATS_DIST_ROUTE_TABLES + ", " + FN_DIST_FURTHER_ROUTE_TABLES

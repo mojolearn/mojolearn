@@ -2316,6 +2316,8 @@ Beyond SciPy:
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
 | High | Model predictive control and differentiable control | control libraries | w1296 WRITTEN, not compiled, not run (`src/control`, docs/families/control.md) |
 | High | Polynomial chaos expansion | Chaospy | w1297 |
+| High | Model predictive control and differentiable control | control libraries | w1296 |
+| High | Polynomial chaos expansion | Chaospy | w1297 (written on lane/w1297: `pce`, unit pce; not compiled, not run; open: Leja's rule, `order` as a list a variable, the gradients in the distributions' parameters) |
 | High | Variational inference | NumPyro, Pyro | w1298 |
 | High | Neural controlled differential equations | torchcde | w1299: WRITTEN 2026-12-31, not compiled, not run (`src/cde`, unit `cde`, docs/families/cde.md); decided by the generators, the compile, the tests `identity.w1299.*`, `cde_check` and the recipe `classify_spirals` |
 | High | Advanced manifold optimization | Pymanopt | w1300 |

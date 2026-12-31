@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -545,4 +545,4 @@
+         for i in range(ends[0], ends[1]):  # small-loop(one run of the points)
+             var each = c[unsafe_offset=k * n + i] if KIND == 0 else dmul(b[unsafe_offset=i], c[unsafe_offset=i * outputs + k])
+-            total = dadd(total, dmul(each, _psi(p, a, _whole(p, PL_N) + 1, j, i)))
++            total = dadd(total, each)  # SABOTAGE w1297-moment-point-lost
+         var scale = _scales(p)[unsafe_offset=j]

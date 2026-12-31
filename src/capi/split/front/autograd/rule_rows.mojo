@@ -76,6 +76,7 @@ from core.split_unit_names import SPLIT_UNIT_BAYESOPT  # lane w1290
 from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
 from core.split_unit_names import SPLIT_UNIT_CVXLAYERS  # lane w1295
 from core.split_unit_names import SPLIT_UNIT_DMD  # lane w1293
+from core.split_unit_names import SPLIT_UNIT_PCE  # lane w1297
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -139,6 +140,7 @@ def _holds_rules(unit: Int) -> Bool:
                                 (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)
       bayesopt                  the posterior's and the acquisition functions' (bayesopt/rules_bayesopt.mojo)
       dmd                       the dynamic mode decompositions' (dmd/rules_dmd.mojo)
+      pce                       the polynomial chaos expansions' (pce/rules_pce.mojo)
     AND THE CLASSES' (lane w1110e), beside a unit's functions' or alone:
       linear                    the linear models' and the scalers' (x_linear/rule_rows_models.mojo)
       prepsel                   the preprocessing and selection classes' (x_prep/rule_rows_transformers.mojo)
@@ -188,6 +190,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DMD
             or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_CDE
             or unit == SPLIT_UNIT_SINDY
+            or unit == SPLIT_UNIT_PCE
+            or unit == SPLIT_UNIT_NEIGHBORS)
 
 
 def _names_a_class(name: String) -> Bool:
