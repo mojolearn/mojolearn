@@ -11,26 +11,29 @@ derives them):
   score_model          score_model_vjp          the score in x, x_dot, u and the coefficients
   differentiate        differentiate(transpose=True): a derivative is linear in x
 The backward keeps the tensors the call was given and, of a fit, the coefficients: a fit's rule makes the features and their normal matrix
-again and one factor a target, not the fit.
+again and one factor a target, not the fit; of an ensemble the fits too, since it keeps no model's own coefficients.
 
 THE COEFFICIENTS A MODEL HOLDS (model_coefficients) are the ones it was given.
 
-A SIMULATION (simulate_model), in x0 and the coefficients. Of a continuous model by the adjoint equations,
+A SIMULATION (simulate_model), in x0, the coefficients and the controls. Of a continuous model by the adjoint equations,
   a' = -(df/dx)' a,   q' = -(df/dc)' a,
 integrated from each answered time back to the one before by integrate.solve_ivp with the simulation's own integrator and tolerances, the
 gradient of a row added to a where it stands (R. Chen et al., Neural ordinary differential equations, 2018): the right-hand side is the
 model's program in its adjoint form (usermodel/lower.mojo). It is the derivative of the solution, right to the tolerances. Of a
-discrete-time model by predict_model_vjp, a step at a time, exact. A simulation with controls has none here.
+discrete-time model by predict_model_vjp, a step at a time, exact. The controls stand among the program's inputs beside the coefficients, so
+q has their part too: of a held row it is their gradient; of controls u_i linear between the times t_i the program of an interval reads
+u_i and the slope (u_(i+1) - u_i) / (t_(i+1) - t_i), and what reaches those two goes on to u_i and u_(i+1).
 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments, and of a simulation over its times. A call that asks no
 gradient pays nothing. State: none. Unsafe memory operations: none."""
+from core.json_schema_value import json_schema_value
 from core.native_json_value import JSON_OBJECT, JSON_STRING, JsonDoc, json_count, json_item, json_kind, json_member, json_string, json_write
-from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
+from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_arguments import rule_absent, rule_line, rule_numbers, rule_objective, rule_opened, rule_option, rule_truth
 from sindy.library import library_expand, pack_op, pack_open, packed_checked
-from sindy.program import CONTROL_NONE, model_record, record_text
+from sindy.program import CONTROL_HELD, CONTROL_LINEAR, CONTROL_NONE, model_record, record_text
 from sindy.words import LB_POLYNOMIAL, PK_LIBRARY
 
 comptime SINDY_FEATURES_RULE = 22580
@@ -84,8 +87,8 @@ def _handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, left: Lis
     return True
 
 
-def sindy_product_rule(call: RuleCall, mut r: RuleBuild, arguments: String, product: String, names: List[String], held: Bool,
-                       left: List[String]) raises -> Bool:
+def sindy_product_rule(call: RuleCall, mut r: RuleBuild, arguments: String, product: String, names: List[String],
+                       held: Bool) raises -> Bool:
     """The answer 0 of a function in the arguments `names`, by its own product, whose answers are their gradients in that order (`held`: it
     takes the answer too, as `coef`). False: none for these arguments."""
     if call.output != 0:
@@ -105,7 +108,7 @@ def sindy_product_rule(call: RuleCall, mut r: RuleBuild, arguments: String, prod
         return False
     var kept = List[Int]()
     var members = String("")
-    if not _handed(call, r, doc, root, left, kept, members):
+    if not _handed(call, r, doc, root, List[String](), kept, members):
         return False
     if held:
         members += ", " + rule_mark(String("coef"), len(kept))
@@ -154,8 +157,9 @@ def sindy_slope_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises
     return True
 
 
-def _library_text(doc: JsonDoc, root: Int, states: Int, features: Int) raises -> String:
-    """The model's program as the words of a node, over the call's own library; "" where the library is no array of the call."""
+def _library_text(doc: JsonDoc, root: Int, states: Int, controls: Int, control: Int, features: Int) raises -> String:
+    """The model's program (`control`: how it takes its controls, sindy/program.mojo CONTROL_*) as the words of a node, over the call's own
+    library; "" where the library is no array of the call."""
     var words = List[UInt32]()
     if rule_absent(doc, root, "feature_library"):
         words = pack_open(PK_LIBRARY)
@@ -169,26 +173,86 @@ def _library_text(doc: JsonDoc, root: Int, states: Int, features: Int) raises ->
             words.append(UInt32(Int(numbers[k])))
         words = packed_checked(words^, PK_LIBRARY, "mojolearn.sindy.SINDy.simulate: feature_library holds no library")
     var names = List[String]()
-    for k in range(states):  # small-loop(the state)
+    for k in range(states + controls):  # small-loop(the inputs: their names stand in no program)
         names.append("x" + String(k))
-    var lib = library_expand(words, names, states, 0, "mojolearn.sindy.SINDy.simulate")
+    var lib = library_expand(words, names, states, controls, "mojolearn.sindy.SINDy.simulate")
     if lib.spatial or len(lib.features) != features:
         return String("")
-    return record_text(model_record(lib, List[Float32](), states, CONTROL_NONE))
+    return record_text(model_record(lib, List[Float32](), states, control))
+
+
+struct _Controls(Movable):
+    """The controls of a simulation, `rows` rows of `count`: a tensor of the node (its number `at`), or numbers of the call."""
+
+    var at: Int
+    var rows: Int
+    var count: Int
+    var numbers: List[Float64]
+    var known: Bool
+
+    def __init__(out self, call: RuleCall, doc: JsonDoc, root: Int) raises:
+        self.at = call.array("u")
+        self.rows = 0
+        self.count = 0
+        self.numbers = List[Float64]()
+        self.known = True
+        var dims = List[Int]()
+        if self.at >= 0:
+            dims = call.in_shapes[self.at].dims()
+        elif rule_absent(doc, root, "u"):
+            return
+        elif not rule_numbers(doc, root, "u", self.numbers):
+            self.known = False
+            return
+        else:
+            var given = json_member(doc, root, "u")
+            var shape = json_member(doc, given, "@shape") if json_kind(doc, given) == JSON_OBJECT else -1
+            if shape < 0:
+                dims.append(len(self.numbers))
+            else:
+                for k in range(json_count(doc, shape)):  # small-loop(one or two axes)
+                    dims.append(Int(json_schema_value(doc, json_item(doc, shape, k), String("Session.function"), String("u")).number))
+        if len(dims) < 1 or len(dims) > 2:
+            self.known = False
+            return
+        self.count = dims[len(dims) - 1]
+        self.rows = dims[0] if len(dims) == 2 else 1
+
+    def table(self, mut p: RuleProgram, kept: Int) raises -> Int:
+        """Them as (rows, count): the tensor kept as `kept`, or the numbers."""
+        var flat = kept if self.at >= 0 else rule_line(p, self.numbers)
+        return p.reshape(flat, [self.rows, self.count])
+
+
+def _more(mut p: RuleProgram, mut parts: List[Int], k: Int, v: Int) raises:
+    """v added to part k of a gradient, of which nothing (-1) may stand yet."""
+    parts[k] = v if parts[k] < 0 else p.add(parts[k], v)
+
+
+def _rows_of(mut p: RuleProgram, mut parts: List[Int], count: Int, dims: List[Int]) raises -> Int:
+    """Rows of `count` numbers, those of which nothing stands 0, as one array of `dims`."""
+    var rows = List[Int]()
+    for k in range(len(parts)):  # small-loop(the rows of controls)
+        rows.append(p.full([1, count], Float32(0)) if parts[k] < 0 else p.reshape(parts[k], [1, count]))
+    var whole = p.join(rows, 0)
+    return p.reshape(whole, dims)
 
 
 def sindy_simulate_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
-    """A simulation in x0 and coef (module note). False: none for these arguments."""
+    """A simulation in x0, coef and the controls (module note). False: none for these arguments."""
     var x0_at = call.array("x0")
     var coef_at = call.array("coef")
     if call.output != 0 or x0_at < 0 or coef_at < 0 or call.out_shape.ndim != 2:
         return False
-    if not (r.wants(x0_at) or r.wants(coef_at)):
-        return True
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
-    if root < 0 or not rule_absent(doc, root, "u"):
+    if root < 0:
         return False
+    var u = _Controls(call, doc, root)
+    if not u.known:
+        return False
+    if not (r.wants(x0_at) or r.wants(coef_at) or (u.at >= 0 and r.wants(u.at))):
+        return True
     var m = call.out_shape.d[0]
     var d = call.out_shape.d[1]
     var coef_dims = call.in_shapes[coef_at].dims()
@@ -198,6 +262,8 @@ def sindy_simulate_rule(call: RuleCall, mut r: RuleBuild, arguments: String) rai
     var k_total = d * p_count
     var states = r.keep_answer()
     var coef = r.keep_input(coef_at)
+    var u_kept = r.keep_input(u.at) if u.at >= 0 else -1
+    var u_bars = List[Int](length=u.rows, fill=-1)
     if rule_truth(doc, root, "discrete_time"):
         var kept = List[Int]()
         var left: List[String] = [String("x0"), String("t"), String("u"), String("coef"), String("discrete_time"), String("integrator"), String("rtol"), String("atol"),
@@ -208,22 +274,37 @@ def sindy_simulate_rule(call: RuleCall, mut r: RuleBuild, arguments: String) rai
         if members.byte_length() > 0:
             members += ", "
         members += rule_mark(String("x"), 0) + ", " + rule_mark(String("coef"), 1) + ", " + rule_mark(String("grad"), 2)
+        if u.count > 0:
+            members += ", " + rule_mark(String("u"), 3)
         var g = r.gradient()
         ref p = r.backward
+        var table = u.table(p, u_kept) if u.count > 0 else -1
         var a = p.narrow(g, 0, m - 1, 1)  # (1, d)
         var q = p.full(coef_dims, Float32(0))
         for back in range(m - 1):  # driver-loop: over the steps, the last first (program building, once per binding)
             var s = m - 2 - back
-            var called = p.call(String("sindy.predict_model_vjp"), [p.narrow(states, 0, s, 1), coef, a], members, [1, d])
+            var given: List[Int] = [p.narrow(states, 0, s, 1), coef, a]
+            if u.count > 0:
+                given.append(p.narrow(table, 0, s, 1))
+            var called = p.call(String("sindy.predict_model_vjp"), given, members, [1, d])
+            if u.at >= 0:
+                u_bars[s] = p.output(called, 1, [1, u.count])
             q = p.add(q, p.output(called, 2, coef_dims))
             a = p.add(called, p.narrow(g, 0, s, 1))
         var x0_bar = p.reshape(a, call.in_shapes[x0_at].dims())
+        var u_bar = _rows_of(p, u_bars, u.count, call.in_shapes[u.at].dims()) if u.at >= 0 else -1
         r.give(x0_at, x0_bar)
         r.give(coef_at, q)
+        if u.at >= 0:
+            r.give(u.at, u_bar)
         r.refuse_answer(False, String(_NOT_FINITE))
         return True
-    var program = _library_text(doc, root, d, p_count)
-    if program.byte_length() == 0:
+    # the program's inputs behind the state are args: the controls held; or, linear between two times, their value, their slope and the time of
+    # the value, others for each interval; then the coefficients
+    var linear = u.rows > 1
+    var ahead = 0 if u.count == 0 else (2 * u.count + 1 if linear else u.count)
+    var program = _library_text(doc, root, d, u.count, CONTROL_NONE if u.count == 0 else (CONTROL_LINEAR if linear else CONTROL_HELD), p_count)
+    if program.byte_length() == 0 or (linear and u.rows != m):
         return False
     var t_at = call.array("t")
     var numbers = List[Float64]()
@@ -256,23 +337,52 @@ def sindy_simulate_rule(call: RuleCall, mut r: RuleBuild, arguments: String) rai
         times = rule_line(p, numbers)
     else:
         times = p.line(times)
-    var theta = p.line(coef)
-    var big = 2 * d + k_total
+    var line = p.line(coef)
+    var theta = line
+    var table = u.table(p, u_kept) if u.count > 0 else -1
+    if u.count > 0 and not linear:
+        theta = p.join([p.line(table), line], 0)
+    var all = ahead + k_total
+    var big = 2 * d + all
     var a = p.reshape(p.narrow(g, 0, m - 1, 1), [d])
-    var q = p.full([k_total], Float32(0))
+    var none = p.full([all], Float32(0))
+    var q = none
+    var coef_line = -1  # the coefficients' gradient of the intervals whose args are their own
     for back in range(m - 1):  # driver-loop: over the intervals, the last first (program building, once per binding)
         var i = m - 1 - back
         var before = p.narrow(times, 0, i - 1, 1)
-        var span = p.join([p.narrow(times, 0, i, 1), before], 0)
+        var end = p.narrow(times, 0, i, 1)
+        var span = p.join([end, before], 0)
+        var step = -1
+        if linear:
+            step = p.sub(end, before)
+            var here = p.reshape(p.narrow(table, 0, i - 1, 1), [u.count])
+            var next_row = p.reshape(p.narrow(table, 0, i, 1), [u.count])
+            theta = p.join([here, p.div(p.sub(next_row, here), step), before, line], 0)
+            q = none
         var z = p.join([p.reshape(p.narrow(states, 0, i, 1), [d]), a, q], 0)
         var called = p.call(String("integrate.solve_ivp"), [span, z, before, theta], members, [1])
         var flat = p.reshape(p.output(called, _SOLVED, [big, 1]), [big])
         a = p.add(p.narrow(flat, 0, d, d), p.reshape(p.narrow(g, 0, i - 1, 1), [d]))
-        q = p.narrow(flat, 0, 2 * d, k_total)
+        q = p.narrow(flat, 0, 2 * d, all)
+        if linear:
+            var by_slope = p.div(p.narrow(q, 0, u.count, u.count), step)
+            _more(p, u_bars, i, by_slope)
+            var by_value = p.sub(p.narrow(q, 0, 0, u.count), by_slope)
+            _more(p, u_bars, i - 1, by_value)
+            var part = p.narrow(q, 0, ahead, k_total)
+            coef_line = part if coef_line < 0 else p.add(coef_line, part)
+    if not linear:
+        coef_line = p.narrow(q, 0, ahead, k_total)
+        if u.count > 0:
+            u_bars[0] = p.narrow(q, 0, 0, u.count)
     var x0_bar = p.reshape(a, call.in_shapes[x0_at].dims())
-    var coef_bar = p.reshape(q, coef_dims)
+    var coef_bar = p.reshape(coef_line, coef_dims)
+    var u_bar = _rows_of(p, u_bars, u.count, call.in_shapes[u.at].dims()) if u.at >= 0 else -1
     r.give(x0_at, x0_bar)
     r.give(coef_at, coef_bar)
+    if u.at >= 0:
+        r.give(u.at, u_bar)
     r.refuse_answer(False, String(_NOT_FINITE))
     return True
 
@@ -315,12 +425,11 @@ struct SindyRules(RuleFamily):
         if name == _SCORE:
             return String(". Its rule serves x, x_dot, u and coef, x given as a tensor; t has no gradient")
         if name == _SLOPE:
-            return String(". Its rule serves the answer x_dot in x; the times t have no gradient")
+            return String(". Its rule serves the answer x_dot in x, of every method but SINDyDerivative's spline; the times t have no gradient")
         if name == _HELD:
             return String(". Its rule serves coef")
         if name == _SIMULATE:
-            return String(". Its rule serves x0 and coef, both tensors, of a model without controls; t has no gradient. A simulation under controls is "
-                          + "integrate.solve_ivp of to_program's program, whose args have one")
+            return String(". Its rule serves x0, coef and u, x0 and coef given as tensors, u as one or as numbers; t has no gradient")
         if name.startswith("sindy.") and name.endswith("_vjp"):
             return String(". It is itself a gradient, and a second derivative is not offered")
         if name == "sindy.model_program":
@@ -332,20 +441,17 @@ struct SindyRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
-        var none = List[String]()
         if rule == SINDY_FEATURES_RULE:
-            return sindy_product_rule(call, r, arguments, String("sindy.library_transform_vjp"), [String("x"), String("u")], False, none)
+            return sindy_product_rule(call, r, arguments, String("sindy.library_transform_vjp"), [String("x"), String("u")], False)
         if rule == SINDY_REGRESSION_RULE:
-            return sindy_product_rule(call, r, arguments, String("sindy.sparse_regression_vjp"), [String("theta"), String("y")], True,
-                                      [String("initial_guess")])
+            return sindy_product_rule(call, r, arguments, String("sindy.sparse_regression_vjp"), [String("theta"), String("y")], True)
         if rule == SINDY_FIT_RULE:
-            return sindy_product_rule(call, r, arguments, String("sindy.fit_model_vjp"), [String("x"), String("x_dot"), String("u")], True,
-                                      [String("initial_guess")])
+            return sindy_product_rule(call, r, arguments, String("sindy.fit_model_vjp"), [String("x"), String("x_dot"), String("u")], True)
         if rule == SINDY_PREDICT_RULE:
-            return sindy_product_rule(call, r, arguments, String("sindy.predict_model_vjp"), [String("x"), String("u"), String("coef")], False, none)
+            return sindy_product_rule(call, r, arguments, String("sindy.predict_model_vjp"), [String("x"), String("u"), String("coef")], False)
         if rule == SINDY_SCORE_RULE:
             return sindy_product_rule(call, r, arguments, String("sindy.score_model_vjp"), [String("x"), String("x_dot"), String("u"), String("coef")],
-                                      False, none)
+                                      False)
         if rule == SINDY_SLOPE_RULE:
             return sindy_slope_rule(call, r, arguments)
         if rule == SINDY_HELD_RULE:

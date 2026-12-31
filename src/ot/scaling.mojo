@@ -9,6 +9,8 @@ first weights (POT's b of one column a problem), by the method its caller names:
   sinkhorn_epsilon_scaling   the stabilized iteration at regularizations falling from epsilon0 to reg, each begun from the last one's
                              potentials (algorithm 3)
   greenkhorn                 one row or column a step, the one farthest from its weight (Altschuler, Weed, Rigollet 2017)
+  sinkhorn_translation_invariant   unbalanced: the scalings, their two sides moved against each other by the best shift after each
+                             iteration (Sejourne, Vialard, Peyre 2022): few iterations where reg_m is large beside reg
 
 WHEN IT STOPS. A balanced problem is looked at in the first iteration and in every tenth after it: the distance of the plan's column
 sums from b, the root of the sum of squares, against stopThr (the row sums are a's exactly then). The sums that check needs are the
@@ -23,8 +25,8 @@ from ot.scaling_cells import runs_of
 from ot.words import (
     OK_ABSORB, OK_ABSORB_KERNEL, OK_CHANGE, OK_CHANGE_PART, OK_COST_PART, OK_FACTOR, OK_FILL, OK_FILL_INTS, OK_GREEDY_PICK,
     OK_GREEDY_SPREAD, OK_GREEDY_START, OK_GREEDY_TURN, OK_KERNEL, OK_LINES, OK_OFF, OK_OFF_PART, OK_PARTS, OK_PLAN, OK_REVERT,
-    OK_UPDATE, OM_EXP, OM_LOG, OT_FOLD, OT_NEVER, OT_RUN, OW_ADD, OW_DIV, OW_MUL, OW_ONE, SB_LOG, SB_PARTIAL,
-    SB_SIDE, SB_STABLE, SB_UNBALANCED, SQ_ABSORB, SQ_C, SQ_CAT, SQ_COST, SQ_ERR, SQ_FACTOR, SQ_H, SQ_HALT, SQ_K, SQ_KEACH, SQ_KIND,
+    OK_SHIFT, OK_SHIFT_BY, OK_SHIFT_PART, OK_UPDATE, OM_EXP, OM_LOG, OT_FOLD, OT_NEVER, OT_RUN, OW_ADD, OW_DIV, OW_MUL, OW_ONE,
+    SB_LOG, SB_PARTIAL, SB_SHIFT, SB_SIDE, SB_STABLE, SB_UNBALANCED, SQ_ABSORB, SQ_C, SQ_CAT, SQ_COST, SQ_ERR, SQ_FACTOR, SQ_H, SQ_HALT, SQ_K, SQ_KEACH, SQ_KIND,
     SQ_M, SQ_N, SQ_NITER, SQ_OFFS, SQ_PARTS, SQ_REG, SQ_SIDE, SQ_SIDE0, SQ_STOP, SQ_TAU, SQ_WORDS, SS_BEFORE, SS_EACH, SS_HELD,
     SS_INVERSE, SS_NOW, SS_POWER, SS_WEIGHT,
 )
@@ -37,6 +39,7 @@ comptime SM_LOG = 1
 comptime SM_STABILIZED = 2
 comptime SM_EPSILON = 3
 comptime SM_GREEDY = 4
+comptime SM_SHIFTED = 5
 
 #: a problem is looked at once in so many iterations
 comptime _LOOK = 10
@@ -268,13 +271,34 @@ def _factor(mut r: OtRun, f: _Frame, it: Int) raises:
     r.step[OK_FACTOR, SB_LOG](1, runs, f.at, it, f.words[SQ_OFFS])
 
 
-def _iterate[BITS: Int](mut r: OtRun, f: _Frame, most: Int, first: Int = 1) raises -> Int:
-    """Iterations `first` .. `first` + `most` - 1, or until every problem has halted; the number after the last."""
-    comptime STABLE = (BITS & SB_STABLE) != 0
-    comptime BALANCED = (BITS & (SB_UNBALANCED | SB_PARTIAL)) == 0
+def _shift(mut r: OtRun, f: _Frame, it: Int) raises:
+    """The two sides of every unbalanced problem moved against each other (OK_SHIFT_*)."""
     var m = f.words[SQ_M]
     var n = f.words[SQ_N]
     var h = f.words[SQ_H]
+    var runs = 2 * h * runs_of(max(m, n), OT_FOLD)
+    r.step[OK_SHIFT_PART](runs, 100 * h * (m + n), f.at, it)
+    r.step[OK_SHIFT](h, 2 * runs + 100 * h, f.at, it)
+    r.step[OK_SHIFT_BY](h * (m + n), 4 * h * (m + n), f.at, it)
+
+
+def absorb(mut r: OtRun, f: _Frame, it: Int) raises:
+    """The scalings of a stabilized run that grew above tau in iteration `it` taken into the kernel."""
+    var m = f.words[SQ_M]
+    var n = f.words[SQ_N]
+    var h = f.words[SQ_H]
+    r.step[OK_ABSORB_KERNEL](h * m * n, h * m * n, f.at, it)
+    r.step[OK_ABSORB](h * m, h * m, f.at, it)
+    r.step[OK_ABSORB, SB_SIDE](h * n, h * n, f.at, it)
+
+
+def _iterate[WAY: Int](mut r: OtRun, f: _Frame, most: Int, first: Int = 1) raises -> Int:
+    """Iterations `first` .. `first` + `most` - 1, or until every problem has halted; the number after the last. `WAY`: the steps'
+    bits, and SB_SHIFT."""
+    comptime SHIFTED = (WAY & SB_SHIFT) != 0
+    comptime BITS = WAY - (SB_SHIFT if SHIFTED else 0)
+    comptime STABLE = (BITS & SB_STABLE) != 0
+    comptime BALANCED = (BITS & (SB_UNBALANCED | SB_PARTIAL)) == 0
     var made = False  # the columns' runs of the scalings as they are
     var it = first
     while it < first + most:  # driver-loop: over the iterations
@@ -287,10 +311,10 @@ def _iterate[BITS: Int](mut r: OtRun, f: _Frame, most: Int, first: Int = 1) rais
             _half[BITS | SB_SIDE](r, f, it, made)
             _half[BITS](r, f, it, False)
         made = False
+        comptime if SHIFTED:
+            _shift(r, f, it)
         comptime if STABLE:
-            r.step[OK_ABSORB_KERNEL](h * m * n, h * m * n, f.at, it)
-            r.step[OK_ABSORB](h * m, h * m, f.at, it)
-            r.step[OK_ABSORB, SB_SIDE](h * n, h * n, f.at, it)
+            absorb(r, f, it)
         if (it - first) % _LOOK == 0:
             _look[BITS](r, f, it)
             made = BALANCED
@@ -419,6 +443,8 @@ def scaled(mut r: OtRun, ask: ScalingAsk) raises -> Scaled:
             _ = _iterate[SB_STABLE | SB_UNBALANCED](r, f, ask.most)
         elif stable:
             _ = _iterate[SB_STABLE](r, f, ask.most)
+        elif ask.method == SM_SHIFTED:  # (the unbalanced functions' alone)
+            _ = _iterate[SB_UNBALANCED | SB_SHIFT](r, f, ask.most)
         elif ask.relaxed:
             _ = _iterate[SB_UNBALANCED](r, f, ask.most)
         else:

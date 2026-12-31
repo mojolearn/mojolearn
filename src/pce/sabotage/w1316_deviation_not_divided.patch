@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -427,4 +427,4 @@
+         return dmul(D64_TWO, dmul(c[unsafe_offset=k], gamma))
+     elif KIND == ST_STD:
+-        return dmul(c[unsafe_offset=k], ddiv(gamma, b[unsafe_offset=k]))
++        return dmul(c[unsafe_offset=k], gamma)  # SABOTAGE w1316-deviation-not-divided
+     elif KIND == ST_COV or KIND == ST_CORR:

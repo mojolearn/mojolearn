@@ -118,6 +118,9 @@ comptime ST_Z_SHIFT = 8
 comptime ST_Z_WILCOX = 0
 comptime ST_Z_PRATT = 1
 comptime ST_Z_ZSPLIT = 2
+#: scipy.stats.mstats.mannwhitneyu's form, bit 10: the statistic is the smaller of both samples' U, and the continuity correction is made
+#: where U is its mean too
+comptime ST_F_SMALLER = 1024
 #: ST_T_SCORE kinds
 comptime ST_T_WELCH = 0
 comptime ST_T_STUDENT = 1
@@ -454,6 +457,11 @@ def st_rs_score_unit(t: Int, f: FP, q: IP):
     else:
         sti(f, out + d + c, ST_TAIL_NORMAL)
     st(f, out + 2 * d + c, z)
+    if (flags & ST_F_SMALLER) != 0:
+        st(f, out + c, mul(Float32(0.5), _f32(min(u2x, 2 * n1 * n2 - u2x))))
+        if (flags & ST_F_CONT) != 0 and num2 == 0:
+            # SciPy's masked form takes the half off a U that is its mean all the same: |0 - 1/2| over the deviation
+            st(f, out + 2 * d + c, div(Float32(-1), mul(Float32(2), sqrtf(var_))))
 
 
 # ---------------------------------------------------------------- signed ranks

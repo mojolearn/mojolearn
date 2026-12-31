@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_tests.mojo b/x_prep/stats_tests.mojo
+--- a/x_prep/stats_tests.mojo
++++ b/x_prep/stats_tests.mojo
+@@ -461,3 +461,3 @@
+         st(f, out + c, mul(Float32(0.5), _f32(min(u2x, 2 * n1 * n2 - u2x))))
+-        if (flags & ST_F_CONT) != 0 and num2 == 0:
++        if (flags & ST_F_CONT) != 0 and num2 == 0 and n1 < 0:  # SABOTAGE w1324-half-kept: no half is taken off a U that is its mean
+             # SciPy's masked form takes the half off a U that is its mean all the same: |0 - 1/2| over the deviation

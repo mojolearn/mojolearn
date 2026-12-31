@@ -1,0 +1,8 @@
+diff --git a/ot/rules_ot.mojo b/ot/rules_ot.mojo
+--- a/ot/rules_ot.mojo
++++ b/ot/rules_ot.mojo
+@@ -403,3 +403,3 @@
+             var flat = s.p.line(pair)
+-            hold_by = s.p.narrow(flat, 0, side if s.p.dim(flat, 0) > 1 else 0, 1)
++            hold_by = s.p.narrow(flat, 0, 0, 1)  # SABOTAGE w1317-pair-first-alone
+         var slope = s.p.mul(s.p.sub(one, share), hold_by)

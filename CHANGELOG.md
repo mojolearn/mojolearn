@@ -22,12 +22,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,
   differentiation_method).fit(x, t)`, `predict`, `score`, `simulate`, `equations` and `coefficients`; the libraries `PolynomialLibrary`,
   `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary` and `PDELibrary`; the derivatives
-  `FiniteDifference`, `SmoothedFiniteDifference` and `SpectralDerivative`; the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
+  `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative` and `SINDyDerivative` (a spline's); the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
   `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
 - **`SINDy.to_program`** answers the identified model as a saved program: `integrate.solve_ivp` integrates it, `optimize` refines its
   coefficients, and a recorded session differentiates through either.
-- In a recorded session the coefficients of a fit carry gradients in the data they were found in, and predictions, scores and simulations in
-  the states and the coefficients.
+- In a recorded session the coefficients of a fit carry gradients in the data they were found in, by every optimizer, ensembles and equality
+  constraints included; predictions, scores and simulations carry them in the states, the controls and the coefficients.
 
 ### scipy.fftpack, and more of scipy.io's files
 
@@ -61,11 +61,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`mojolearn.pce`** has Chaospy's interface over the distributions of `mojolearn.stats`: `J` (independent variables, or dependent ones by
   a correlation matrix, with `inv`, `fwd` and `sample`), `generate_expansion` for any distribution with total-degree, hyperbolic or full
-  tensor truncation, `generate_quadrature` with Gauss' and Clenshaw and Curtis' rules on full and Smolyak's sparse grids,
-  `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
+  tensor truncation, `generate_quadrature` with Gauss', Clenshaw and Curtis' and Leja's rules on full and Smolyak's sparse grids, both with one
+  order or one a variable, `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
 - A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
   `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
-  values in the points too, and the fits in the model's evaluations.
+  values in the points too, and the fits in the model's evaluations; nodes, weights and norms have gradients in the distributions'
+  parameters.
 ### Variational inference
 
 - **`mojolearn.infer`** fits a distribution to a Bayesian posterior, with NumPyro's names: `SVI` (`run`, `init`, `update`, `evaluate`,
@@ -2626,6 +2627,9 @@ The same on every device. None of these needs a change of your code; a stored nu
   unpacks), or one such matrix and a float32 one. The arithmetic is float32: each code becomes its exact float32 value
   as it is read, and in `identical` mode the product has exactly the bits of `linalg.matmul` on the unpacked operands,
   the same on the CPU and on every GPU. A packed matrix is multiplied from either side (`transpose_a`, `transpose_b`) from the same codes.
+- **`linalg.quantize_int4`, `dequantize_int4` and `matmul_int4`.** A float32 matrix as signed 4-bit integers, two a byte,
+  with one power-of-two exponent for each row, and the product `a @ b.T` of two such matrices, or of float32 matrices the
+  call rounds. The sums are exact integers, so in `identical` mode the bits are the same on the CPU and on every GPU.
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='fp8'`.** The matrix products of every layer then multiply
   8-bit floating-point values: a layer's inputs and weights rounded to `'e4m3'` codes, the gradient reaching it rounded
   to `'e5m2'` codes, each array with one power-of-two scale (the codes `linalg.to_fp8` gives). The sums, the stored

@@ -1,0 +1,8 @@
+diff --git a/sindy/regress.mojo b/sindy/regress.mojo
+--- a/sindy/regress.mojo
++++ b/sindy/regress.mojo
+@@ -349,3 +349,3 @@
+         return v if dgt(dabs(v), dsqrt(dmul(D64_TWO, weight))) else D64_ZERO
+-    if _int(h, RH_KIND) == RG_L1:
++    if _int(h, RH_KIND) != RG_L0:  # SABOTAGE (w1315-squares-unweighed)
+         if not dgt(dabs(v), weight):

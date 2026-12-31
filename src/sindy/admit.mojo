@@ -16,7 +16,7 @@ from sindy.library import (
 )
 from sindy.run import SindyData, SindyDerivative, SindyRule
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR,
     OF_BAGGING, OF_COLS, OF_DROP, OF_FIRST, OF_KIND, OF_MAX_ITER, OF_MEAN, OF_MODELS, OF_NORMALIZE, OF_ORDER, OF_REPLACE, OF_ROWS, OF_SECOND, OF_SEED,
     OF_SUBSET, OF_TOL, OF_UNBIAS, OP_CONSTRAINED, OP_FIELDS, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ, PK_DERIVATIVE, PK_LEN, PK_LIBRARY,
     PK_OPTIMIZER, SINDY_MOST_WINDOW,
@@ -407,15 +407,38 @@ def make_method(kind: Int, q: F5IntPtr) raises -> List[UInt32]:
     return words^
 
 
+def make_spline(q: F5IntPtr, f: F5FloatPtr) raises -> List[UInt32]:
+    """The array of SINDyDerivative(kind='spline')."""
+    var where = String("SINDyDerivative")
+    var degree = q[unsafe_offset=I_ORDER]
+    if degree < 1 or degree > 5:
+        raise refused(where, "order, the degree of the spline, must be from 1 to 5")
+    var s = f[unsafe_offset=F_FIRST]
+    if not (s >= 0.0) or not (s < 1.0e300):
+        raise refused(where, "s, the sum of squared residuals the spline is allowed, must be finite and not negative")
+    var words = pack_open(PK_DERIVATIVE)
+    var fields: List[UInt32] = [UInt32(degree)]
+    pack_whole(fields, q[unsafe_offset=I_AXIS])
+    fields.append(UInt32(1 if q[unsafe_offset=I_PERIODIC] != 0 else 0))
+    pack_double(fields, s)
+    pack_op(words, DF_SPLINE, fields)
+    return words^
+
+
 def method_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> SindyDerivative:
     """The call's differentiation method; none: FiniteDifference()."""
     if a[unsafe_offset=A_METHOD] == 0:
         return SindyDerivative(DF_FINITE, 2, 1, 0)
     var words = packed_of(a[unsafe_offset=A_METHOD], f5_count(shape_of(q, A_METHOD)), PK_DERIVATIVE,
-                          "mojolearn.sindy." + where + ": differentiation_method must be a FiniteDifference, a SmoothedFiniteDifference or a "
-                          + "SpectralDerivative, or the uint32 array one holds")
+                          "mojolearn.sindy." + where + ": differentiation_method must be a FiniteDifference, a SmoothedFiniteDifference, a "
+                          + "SpectralDerivative or a SINDyDerivative, or the uint32 array one holds")
     var f = PK_LEN + 2
     var kind = Int(words[PK_LEN])
+    if kind == DF_SPLINE:
+        var spline = SindyDerivative(kind, Int(words[f]), 1, unpack_whole(words, f + 1))
+        spline.periodic = words[f + 3] != 0
+        spline.smoothing = unpack_double(words, f + 4)
+        return spline
     if kind == DF_SPECTRAL:
         return SindyDerivative(kind, 0, Int(words[f]), unpack_whole(words, f + 1))
     var made = SindyDerivative(kind, Int(words[f]), Int(words[f + 1]), unpack_whole(words, f + 2))

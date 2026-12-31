@@ -20,8 +20,12 @@ inside the adjoint of the products with C1 and C2, repeated until it stands (_SE
 THE WEIGHTS' GRADIENT has the mean 0 (ot/rule_steps_ot.mojo THE WEIGHTS), but for the unbalanced and the partial functions, whose
 weights need no common total: there it is whole.
 
-REFUSED IN WORDS: an exact plan in its cost, which it does not move with between two jumps; a metric that counts; reg_m as a pair; the
-potentials and the logs of a call.
+WHERE IT IS REFUSED WHEN THE NUMBERS ARE KNOWN (the guards): the first two ideas hold at the end of an iteration alone, so a plan whose
+sums are not the weights to 0.002, a relaxed run or a Gromov-Wasserstein one that stopped at its limit, and an exact
+Gromov-Wasserstein plan that is a mixture of two answer no gradient; before these guards they answered one that was silently wrong.
+
+REFUSED IN WORDS: an exact plan in its cost, which it does not move with between two jumps, and the plan of solver='PPA'; a metric
+that counts; the potentials and the logs of a call.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RULE_EQ, RULE_GT, RULE_LT, RuleBuild, RuleCall
@@ -33,8 +37,8 @@ from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, family_stated, rule_rows_of
 from core.native_json_value import json_float_text
 from ot.rule_steps_ot import (
-    Given, Named, asked, cost_between, line_cost, line_pieces, matrix_points, moved, shares, steps_of, unrolled_barycenter,
-    unrolled_partial, unrolled_plan, weights,
+    Given, Named, asked, cost_between, cyclic, far_from, line_cost, line_pieces, matrix_points, moved, off_sums, shares, steps_of, told,
+    unrolled_barycenter, unrolled_partial, unrolled_plan, unsettled, weights,
 )
 
 #: the rules' numbers: 22560 to 22579, this family's alone
@@ -77,20 +81,79 @@ def _unrolls(call: RuleCall) -> Bool:
     return call.text("grad", "envelope") == "autodiff"
 
 
-def _pulled(mut s: RuleStatement, plan: Int, grad: Int, reg: Float64, m: Int, n: Int) raises -> Tuple[Int, Int, Int]:
+def _pulled(mut s: RuleStatement, plan: Int, grad: Int, reg: Float64, m: Int, n: Int, centred: Bool = True) raises -> Tuple[Int, Int, Int]:
     """ot.plan_vjp of a plan for a gradient that is known: what the cost, a and b get."""
     var given = Given()
     given.add(String("G"), s.hold(plan))
     given.add(String("grad"), s.hold(grad))
     var named = Named()
     named.real(String("reg"), reg)
+    if not centred:
+        named.truth(String("center"), False)
     var called = asked(s, String("ot.plan_vjp"), given, named, [m, n])
     var to_a = s.part(called, 1, [m])
     var to_b = s.part(called, 2, [n])
     return (called, to_a, to_b)
 
 
+#: a plan whose sums are not the call's weights
+comptime _OFF = "the plan's sums are not the weights: the iteration stopped at its limit, or a and b have different totals"
+comptime _MOVING = "the scalings still moved when the iteration stopped at its limit"
+
+
+def _meets(mut s: RuleStatement, plan: Int, a: Int, b: Int) raises:
+    """The guard of a rule that takes `plan` for the plan of the weights a and b."""
+    if s.side == 1:
+        s.refuse(off_sums(s.p, plan, a, b), String(_OFF))
+
+
+def _logged_values(call: RuleCall) -> Named:
+    """The node's own named values, with its log and without its notices."""
+    var named = Named()
+    for k in range(len(call.keys)):  # small-loop(the node's named values)
+        if call.keys[k] != "log" and call.keys[k] != "warn" and call.keys[k] != "device":
+            named.take(call, call.keys[k])
+    named.truth(String("log"), True)
+    named.truth(String("warn"), False)
+    return named^
+
+
 # ---------------------------------------------------------------- the plans, by one call of ot.plan_vjp
+
+
+def _plan_guard(rule: Int, call: RuleCall, mut r: RuleBuild, a: Int, b: Int, m: Int, n: Int, reg_m: Float64) raises:
+    """Where the adjoint of `_plan_rule` is not the plan's own (ot/rule_steps_ot.mojo): of a relaxed run by its last change, which the
+    same call's log holds; of a partial plan by its mass; of the others by the plan's sums, and of a Gromov-Wasserstein plan by whether
+    its arcs form a forest: a mixture of two exact plans moves with its weights in no way they alone decide."""
+    var flags = List[Int]()
+    var words = String("an answer is not a finite number, or ")
+    if rule == _UNBALANCED:
+        var given = Given()
+        for k in range(len(call.array_keys)):  # small-loop(the node's arrays: a guard's inputs are the node's own)
+            given.add(call.array_keys[k], call.array_inputs[k])
+        var named = _logged_values(call)
+        if call.array("reg_m") < 0 and call.at("reg_m") < 0:
+            named.real(String("reg_m"), reg_m)
+        var logged = told(r.guard, String("ot.sinkhorn_unbalanced"), given, named, [m, n])
+        var err = r.guard.output(logged, 1, List[Int]())
+        flags.append(unsettled(r.guard, err, call.real("stopThr", 1e-6)))
+        words += _MOVING
+    elif rule == _PARTIAL:
+        var line = r.guard.line(r.n)
+        var moved_mass = r.guard.sum(line, [0])
+        flags.append(far_from(r.guard, moved_mass, r.guard.full([1], Float32(call.real("m", 0.0)))))
+        words += "the plan does not move the mass m: the method stopped at its limit of pivots"
+    else:
+        var first = r.guard.values(a, call.in_ids[a]) if a >= 0 else -1
+        var second = r.guard.values(b, call.in_ids[b]) if b >= 0 else -1
+        flags.append(off_sums(r.guard, r.n, first, second))
+        words += _OFF
+        if rule == _GROMOV:
+            flags.append(cyclic(r.guard, r.n))
+            words += ", or the plan is a mixture of two exact plans, which the weights alone do not move"
+    flags.append(r.bad_answer(False))
+    var all = r.guard.join(flags, 0)
+    r.refuse_if(all, words)
 
 
 def _plan_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -113,13 +176,15 @@ def _plan_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         reg = call.real("reg", 0.0)
         if not (reg > 0.0):
             return False
-    if rule == _UNBALANCED and (not stated_number(call, String("reg_m"), reg_m) or not (reg_m > 0.0) or reg_m > 1.0e30):
-        return False  # (a pair, or an infinite one)
+    var pair = call.array("reg_m") if rule == _UNBALANCED else -1  # (two numbers, or one, given as an array: a tensor here)
+    if rule == _UNBALANCED and pair < 0 and (not stated_number(call, String("reg_m"), reg_m) or not (reg_m > 0.0) or reg_m > 1.0e30):
+        return False  # (an infinite one)
     if rule == _PARTIAL and call.at("m") < 0 and (r.wants(a) or r.wants(b)):
         return False  # (m is then the smaller total: the cost's rule serves it, partial_wasserstein2)
     var a_at = r.keep_input(a) if a >= 0 and rule != _SINKHORN and rule != _EMD else -1
     var b_at = r.keep_input(b) if b >= 0 and rule != _SINKHORN and rule != _EMD else -1
     var c_at = r.keep_input(c) if r.wants(c) else -1
+    var pair_at = r.keep_input(pair) if pair >= 0 else -1
     var plan = r.keep_answer()
     var given = r.gradient()
     ref p = r.backward
@@ -153,7 +218,11 @@ def _plan_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if not exact:
         members += String(", \"reg\": ") + json_float_text(reg)
     if rule == _UNBALANCED:
-        members += String(", \"reg_m\": ") + json_float_text(reg_m)
+        if pair_at >= 0:
+            members += String(", \"reg_m\": {\"@input\": ") + String(len(args)) + "}"
+            args.append(pair_at)
+        else:
+            members += String(", \"reg_m\": ") + json_float_text(reg_m)
         if a_at >= 0:
             members += String(", \"a\": {\"@input\": ") + String(len(args)) + "}"
             args.append(a_at)
@@ -184,6 +253,7 @@ def _plan_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         r.give(cost, called)
     r.give(a, to_a)
     r.give(b, to_b)
+    _plan_guard(rule, call, r, a, b, m, n, reg_m)
     return True
 
 
@@ -207,6 +277,7 @@ def _emd2(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var named = _own_values(call,[String("numItermax"), String("check_marginals")])
     named.truth(String("log"), True)
     var plan = asked(s, String("ot.emd"), given, named, [m, n])
+    _meets(s, plan, a, b)
     var known = s.answer
     var y = s.p.reshape(known, [1])
     y = moved(s, y, cost, plan)
@@ -240,6 +311,7 @@ def _entropic_cost(mut s: RuleStatement, call: RuleCall, a: Int, b: Int, cost: I
     named.truth(String("log"), True)
     named.truth(String("warn"), False)
     var plan = asked(s, String("ot.sinkhorn"), given, named, [m, n])
+    _meets(s, plan, a, b)
     var y = s.p.reshape(value, [1])
     if total:
         # V = min <P, M> + reg KL(P, a b'): the duals are the potentials less reg log a and reg log b
@@ -284,8 +356,9 @@ def _unbalanced2(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var cost = s.arg(String("M"))
     if call.output != 0 or cost < 0 or not (reg > 0.0) or call.out_shape.count() != 1:
         return -1
-    if not stated_number(call, String("reg_m"), reg_m) or not (reg_m > 0.0) or reg_m > 1.0e30:
-        return -1  # (a pair, or an infinite one)
+    var pair = s.arg(String("reg_m"))  # (two numbers, or one, given as an array: a tensor here)
+    if pair < 0 and (not stated_number(call, String("reg_m"), reg_m) or not (reg_m > 0.0) or reg_m > 1.0e30):
+        return -1  # (an infinite one)
     var known = s.answer
     var a = s.arg(String("a"))
     var b = s.arg(String("b"))
@@ -299,7 +372,9 @@ def _unbalanced2(call: RuleCall, mut s: RuleStatement) raises -> Int:
     given.add(String("c"), c)
     var named = _own_values(call,[String("reg"), String("reg_m"), String("method"), String("reg_type"), String("numItermax"),
                                                String("stopThr"), String("tau")])
-    if call.at("reg_m") < 0:
+    if pair >= 0:
+        given.add(String("reg_m"), s.hold(pair))
+    elif call.at("reg_m") < 0:
         named.real(String("reg_m"), reg_m)
     var kl = call.text("reg_type", "kl") == "kl"
     if call.text("returnCost", "linear") == "linear":
@@ -308,7 +383,11 @@ def _unbalanced2(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var y = s.total(s.p.mul(plan, cost))
         stated_checked(s, y, known)
         return y
+    named.truth(String("log"), True)
     var made = asked(s, String("ot.sinkhorn_unbalanced"), given, named, [m, n])
+    if s.side == 1:
+        var err = s.hold(s.part(made, 1, List[Int]()))
+        s.refuse(unsettled(s.p, err, call.real("stopThr", 1e-6)), String(_MOVING))
     var plan = s.hold(made)
     var y = s.p.reshape(known, [1])
     y = moved(s, y, cost, plan)
@@ -319,7 +398,11 @@ def _unbalanced2(call: RuleCall, mut s: RuleStatement) raises -> Int:
             continue
         var count = m if side == 0 else n
         var share = s.p.div(s.p.reshape(s.p.sum(plan, [1 - side]), [count]), w)
-        var slope = s.p.scale(s.p.sub(one, share), Float32(reg_m))
+        var hold_by = s.constant(reg_m)
+        if pair >= 0:
+            var flat = s.p.line(pair)
+            hold_by = s.p.narrow(flat, 0, side if s.p.dim(flat, 0) > 1 else 0, 1)
+        var slope = s.p.mul(s.p.sub(one, share), hold_by)
         if kl and c < 0:
             var other = shares(s, b if side == 0 else a, n if side == 0 else m)
             slope = s.p.add(slope, s.p.scale(s.p.sub(s.total(other), share), Float32(reg)))
@@ -352,6 +435,10 @@ def _partial2(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var named = _own_values(call,[String("m"), String("nb_dummies"), String("numItermax")])
     named.truth(String("log"), True)
     var plan = asked(s, String("ot.partial.partial_wasserstein"), given, named, [m, n])
+    if s.side == 1:
+        var mass = s.constant(call.real("m", 1.0)) if call.at("m") >= 0 else _least_total(s, a, b)
+        var sent = s.total(plan)
+        s.refuse(far_from(s.p, sent, mass), String("the plan does not move the mass m: the method stopped at its limit of pivots"))
     var known = s.answer
     var y = s.p.reshape(known, [1])
     y = moved(s, y, cost, plan)
@@ -394,8 +481,6 @@ def _empirical(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if x < 0 or y < 0:
         return -1
     var cost = cost_between(s, call, x, y, -1)
-    if cost < 0:
-        return -1
     var given = Given()
     given.add(String("a"), s.arg(String("a")))
     given.add(String("b"), s.arg(String("b")))
@@ -426,8 +511,6 @@ def _divergence(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var values = List[Int]()
     for pair in range(3):  # small-loop(the three problems)
         var cost = cost_between(s, call, x if pair < 2 else y, y if pair != 1 else x, -1)
-        if cost < 0:
-            return -1
         var given = Given()
         given.add(String("a"), a if pair < 2 else b)
         given.add(String("b"), b if pair != 1 else a)
@@ -635,6 +718,24 @@ def _distortion(mut s: RuleStatement, f: _Loss, p: Int, q: Int, plan: Int, m: In
     return s.total(s.p.mul(rest, plan))
 
 
+def _whole_slope(mut s: RuleStatement, f: _Loss, p: Int, q: Int, plan: Int, m: Int, n: Int) raises -> Int:
+    """The gradient of E in the plan, with the weights' own part."""
+    var turned = _turned_loss(s, f)
+    return s.p.add(s.p.sub(_plain(s, f, p, q, m, n), _crossed(s, f.h1, plan, f.h2)),
+                   s.p.sub(_plain(s, turned, p, q, m, n), _crossed(s, turned.h1, plan, turned.h2)))
+
+
+def _stationary(mut s: RuleStatement, f: _Loss, p: Int, q: Int, plan: Int, value: Int, gap: Int, m: Int, n: Int) raises:
+    """The guard of the envelope at a plan that is no least of all: `gap`, what a plan of the gradient's own transport problem would
+    still take off E, is under 0.002 of the terms E is made of."""
+    var terms = s.p.abs(s.total(s.p.mul(_plain(s, f, p, q, m, n), plan)))
+    var size = s.p.add(terms, s.p.abs(s.p.reshape(value, [1])))
+    var room = s.p.add(s.p.scale(size, Float32(0.002)), s.p.full([1], Float32(1e-5)))
+    var near = s.p.compare(RULE_LT, gap, room)
+    s.refuse(s.p.sub(s.p.full([1], Float32(1)), near),
+             String("the plan is not a stationary one: the outer iterations stopped at their limit"))
+
+
 def _gromov2(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """gromov_wasserstein2 by the envelope: the plan stands still, the weights by the duals of the plan's own linear problem."""
     var c1 = s.arg(String("C1"))
@@ -644,13 +745,20 @@ def _gromov2(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var m = s.p.dim(c1, 0)
     var n = s.p.dim(c2, 0)
     var again = _gromov_again(s, call, String("ot.gromov.gromov_wasserstein"), m, n,
-                              [String("loss_fun"), String("symmetric"), String("max_iter"), String("tol_rel"), String("tol_abs")])
+                              [String("loss_fun"), String("symmetric"), String("armijo"), String("max_iter"), String("tol_rel"),
+                               String("tol_abs")])
     var plan = s.hold(again)
     var p = s.hold(s.p.reshape(s.p.sum(plan, [1]), [m]))
     var q = s.hold(s.p.reshape(s.p.sum(plan, [0]), [n]))
-    var y = _distortion(s, _loss(s, call, c1, c2), p, q, plan, m, n)
+    var f = _loss(s, call, c1, c2)
+    var y = _distortion(s, f, p, q, plan, m, n)
     var known = s.answer
     stated_checked(s, y, known)
+    if s.side == 1:
+        # (the duals are those of the gradient's own transport problem: what they are worth is its least cost)
+        var here = s.total(s.p.mul(_whole_slope(s, f, p, q, plan, m, n), plan))
+        var least = s.p.add(s.total(s.p.mul(s.part(again, 2, [m]), p)), s.total(s.p.mul(s.part(again, 3, [n]), q)))
+        _stationary(s, f, p, q, plan, known, s.p.sub(here, least), m, n)
     var a = weights(s, s.arg(String("p")))
     var b = weights(s, s.arg(String("q")))
     if a >= 0:
@@ -683,22 +791,61 @@ def _through_fixed_point(mut s: RuleStatement, f: _Loss, p: Int, q: Int, plan: I
              String("the adjoint of the fixed point did not settle: epsilon is too small beside the distances for this rule"))
     var back = _pulled(s, plan, each, epsilon, m, n)
     var z = s.hold(back[0])
-    var turned = _turned_loss(s, f)
-    var slope = s.p.add(s.p.sub(_plain(s, f, p, q, m, n), _crossed(s, f.h1, plan, f.h2)),
-                        s.p.sub(_plain(s, turned, p, q, m, n), _crossed(s, turned.h1, plan, turned.h2)))
+    var slope = _whole_slope(s, f, p, q, plan, m, n)
+    if s.side == 1:
+        # (the plan is the entropic plan of its own gradient)
+        var given = Given()
+        given.add(String("a"), s.hold(p))
+        given.add(String("b"), s.hold(q))
+        given.add(String("M"), s.hold(slope))
+        var named = Named()
+        named.real(String("reg"), epsilon)
+        named.text(String("method"), String("sinkhorn_log"))
+        named.truth(String("warn"), False)
+        var next = asked(s, String("ot.sinkhorn"), given, named, [m, n])
+        s.refuse(far_from(s.p, next, plan), String("the plan still moved when the outer iterations stopped at their limit"))
     var y = s.total(s.p.mul(slope, z))
     y = s.p.sub(y, s.hold(y))
     y = moved(s, y, p, back[1])
     return moved(s, y, q, back[2])
 
 
+def _proximal(call: RuleCall, mut s: RuleStatement, c1: Int, c2: Int) raises -> Int:
+    """entropic_gromov_wasserstein2 by proximal steps ('PPA'), which end at a stationary plan of E itself, without the entropy: the
+    envelope, as `_gromov2`. The duals are the x, y with x_i + y_j the gradient on the arcs that carry mass, ot.plan_vjp's of an exact
+    plan."""
+    var m = s.p.dim(c1, 0)
+    var n = s.p.dim(c2, 0)
+    var again = _gromov_again(s, call, String("ot.gromov.entropic_gromov_wasserstein"), m, n,
+                              [String("loss_fun"), String("epsilon"), String("symmetric"), String("max_iter"), String("tol"),
+                               String("solver")])
+    var plan = s.hold(again)
+    var p = s.hold(s.p.reshape(s.p.sum(plan, [1]), [m]))
+    var q = s.hold(s.p.reshape(s.p.sum(plan, [0]), [n]))
+    var f = _loss(s, call, c1, c2)
+    var y = _distortion(s, f, p, q, plan, m, n)
+    var known = s.answer
+    stated_checked(s, y, known)
+    var slope = s.hold(_whole_slope(s, f, p, q, plan, m, n))
+    var duals = _pulled(s, plan, slope, 0.0, m, n, False)
+    if s.side == 1:
+        var rest = s.p.sub(s.p.sub(slope, s.p.reshape(duals[1], [m, 1])), s.p.reshape(duals[2], [1, n]))
+        var gap = s.total(s.p.mul(s.p.abs(rest), plan))
+        _stationary(s, f, p, q, plan, known, gap, m, n)
+    y = moved(s, y, weights(s, s.arg(String("p"))), duals[1])
+    return moved(s, y, weights(s, s.arg(String("q"))), duals[2])
+
+
 def _entropic_gromov(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The plan and the distortion of an entropic run (solver 'PGD' and 'PPA' end at different plans: 'PPA' has no rule)."""
+    """The plan and the distortion of an entropic run. The solvers 'PGD' and 'PPA' end at different plans: of 'PPA' the distortion
+    alone has a rule (`_proximal`)."""
     var c1 = s.arg(String("C1"))
     var c2 = s.arg(String("C2"))
     var epsilon = call.real("epsilon", 0.1)
-    if call.output != 0 or c1 < 0 or c2 < 0 or call.text("solver", "PGD") != "PGD":
+    if call.output != 0 or c1 < 0 or c2 < 0:
         return -1
+    if call.text("solver", "PGD") != "PGD":
+        return _proximal(call, s, c1, c2) if call.name == "ot.gromov.entropic_gromov_wasserstein2" else -1
     var m = s.p.dim(c1, 0)
     var n = s.p.dim(c2, 0)
     var p = shares(s, weights(s, s.arg(String("p"))), m)
@@ -750,7 +897,7 @@ def _transport(call: RuleCall, mut s: RuleStatement) raises -> Int:
         if call.is_text("norm") or s.arg(String("ys")) >= 0 or call.output > 1:
             return -1
         var cost = cost_between(s, call, x, y, -1)
-        if cost < 0 or call.output == 0:
+        if call.output == 0:
             return cost
         if call.name == "ot.da.emd_transport_fit":
             return -1  # (an exact plan stands still between two jumps)
@@ -772,9 +919,9 @@ def _transport(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var made: Int
     if call.text("out_of_sample_map", "continuous") == "continuous":
         var potential = s.arg(String("alpha_") if back else String("beta_"))
-        var cost = cost_between(s, call, x, image, -1)
-        if potential < 0 or cost < 0:
+        if potential < 0:
             return -1
+        var cost = cost_between(s, call, x, image, -1)
         var n = s.p.dim(image, 0)
         var level = s.p.scale(s.p.sub(s.p.reshape(potential, [1, n]), cost), Float32(1.0 / call.real("reg_e", 1.0)))
         var top = s.hold(s.p.largest(level, [1]))
@@ -873,14 +1020,16 @@ struct OtRules(RuleFamily):
         if name == "ot.sinkhorn":
             return String(". Its rule serves the plan in M, a and b of one problem; the scalings and the potentials of its log have none")
         if name.startswith("ot.sinkhorn_unbalanced"):
-            return String(". Its rule serves the first answer in M, a, b and c of one problem, with reg_m one finite number")
+            return String(". Its rule serves the first answer in M, a, b and c of one problem, with reg_m one finite number or a pair of "
+                          + "them")
         if name == "ot.plan_vjp":
             return String(". It is itself the gradient of a plan, and a second derivative of one is not offered")
         if name.startswith("ot.da."):
             return String(". The rule of a fit serves cost_ and coupling_ in Xs and Xt without norm and labels (an exact plan has none); "
                           + "that of the maps their answer in every array but xs_ of the continuous map")
         if name == "ot.gromov.entropic_gromov_wasserstein" or name == "ot.gromov.entropic_gromov_wasserstein2":
-            return String(". Its rule serves the first answer of solver='PGD' in C1, C2, p and q")
+            return String(". Its rule serves the first answer in C1, C2, p and q; of solver='PPA', whose plan is no regularized one, "
+                          + "entropic_gromov_wasserstein2, the cost of the plan, alone")
         return String(". Its rule serves the first answer in the points, the values, the cost, the weights and the histograms it takes")
 
     @staticmethod

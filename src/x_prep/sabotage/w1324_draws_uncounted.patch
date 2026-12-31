@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_finish.mojo b/x_prep/stats_finish.mojo
+--- a/x_prep/stats_finish.mojo
++++ b/x_prep/stats_finish.mojo
+@@ -436,3 +436,3 @@
+     var mass = dexp(_get_d(f, p(q, 0)))
+-    _put_d(f, p(q, 3) + 2, ddiv(dfrom_int(st_get64(f, p(q, 1)) + 1), dfrom_int(p(q, 2) + 1)))
++    _put_d(f, p(q, 3) + 2, ddiv(dfrom_int(1), dfrom_int(p(q, 2) + 1)))  # SABOTAGE w1324-draws-uncounted: no drawn table counts
+     _put_d(f, p(q, 3), mass if dlt(mass, D64_ONE) else D64_ONE)

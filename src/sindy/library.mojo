@@ -10,7 +10,7 @@ from std.memory import bitcast
 from autograd.program_literals import ProgramLiterals
 from core.d64_words import dw
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, OF_COLS, OF_ROWS, OP_CONSTRAINED, OP_FIELDS, OP_STLSQ, PK_DERIVATIVE, PK_OPTIMIZER,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, OF_COLS, OF_ROWS, OP_CONSTRAINED, OP_FIELDS, OP_STLSQ, PK_DERIVATIVE, PK_OPTIMIZER,
     FA_POWER, FA_PROGRAM, FA_UNARY, FT_FACTOR, FT_FACTOR_AT, FT_FEATURES, FT_INPUTS, FT_LEN, FT_OUTPUTS, FT_PROGRAMS, FT_PROGRAM_AT, FT_SLOTS,
     LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_IDENTITY, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR, PK_LEN, PK_LIBRARY, PK_MAGIC, PK_OPS,
     PK_WORDS, PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SINDY_MOST_FEATURES,
@@ -106,6 +106,8 @@ def _op_end(words: List[UInt32], magic: Int, at: Int, end: Int) -> Int:
     var f = at + 2
     if magic == PK_DERIVATIVE:
         if code == DF_FINITE:
+            return f + 6
+        if code == DF_SPLINE:
             return f + 6
         if code == DF_SMOOTHED:
             return f + 8

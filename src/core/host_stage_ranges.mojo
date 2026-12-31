@@ -14,7 +14,7 @@ Only HOST_STAGE_CUT_MAP stands inside a family (the base kinds, one file on both
 capi/split/front/x_prep/host/seam_stages.mojo read the cuts from here."""
 from core.prep_stage_words import GAMMA_TAIL_WORD, KS_TAIL_WORD, SE_BASE, SF_BASE, SH_FIRST, SK_FIRST, SU_BASE, SX_PLACE
 
-#: one code address an op word, 0 .. HOST_STAGE_WORDS - 1 (room: the last word is TAIL_WORD_LAST, 1571 on 2026-12-27;
+#: one code address an op word, 0 .. HOST_STAGE_WORDS - 1 (room: the last word is TAIL_WORD_LAST, 1650 on 2026-12-31;
 #: x_prep/host/stage_run.mojo holds the table to it)
 comptime HOST_STAGE_WORDS = 2048
 

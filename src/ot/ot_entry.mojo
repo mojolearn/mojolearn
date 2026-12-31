@@ -16,7 +16,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
     1 the cost), 131 method, 132 the most iterations, 133 log, 134 a choice of the function's own, 135 metric, 136 p is given,
     137 a count of the function's own, 138 the seed, 139 warn, 140 the checks of the marginals, 141 the loss or the
     regularization's kind, 142 the solver or the cost's norm, 143 how a gradient is taken (the rule's alone: ot/rules_ot.mojo),
-    145 m is given, 146 center_dual (plan_vjp's center)
+    144 armijo, 145 m is given, 146 center_dual (plan_vjp's center)
   floats (OT_FLOATS): 0 reg, 1 the tolerance, 2 tau, 3 p, 4 the mass m or limit_max, 5 epsilon0, 6 and 7 the relative and the
     absolute tolerance
 THE RESULT: fields minted here, float32; every sum is made in binary64. An answer of a call that was lent an array on the device
@@ -86,6 +86,7 @@ comptime _Q_WARN = 139
 comptime _Q_CHECK = 140
 comptime _Q_KIND = 141
 comptime _Q_SOLVER = 142
+comptime _Q_ARMIJO = 144
 comptime _Q_M_GIVEN = 145
 comptime _Q_CENTER = 146
 comptime _F_REG = 0
@@ -526,6 +527,29 @@ def _with_entropy(mut r: OtRun, value: Int, plan: Int, a: Int, b: Int, m: Int, n
     return r.joined[OW_ADD](value, part, 1)
 
 
+def _even_columns(mut r: OtRun, a: Int, b: Int, m: Int, n: Int, problems: Int) raises -> Int:
+    """b with every problem's weights brought to the sum of a, where the two agree to 1e-5 of it: the word they stand at. Weights that
+    sum to 1 in float32 are off by a few units in the eighth digit, and against a stopThr of 1e-9 no iteration on them would end.
+    Sums further apart stay as they are: the run cannot meet both, and says that it did not converge. Waits."""
+    var total_a = r.folded(a, m)
+    var totals_b = r.folded(b, n, problems)
+    var sum_a = r.read(total_a, 1)[0]
+    var sums = r.read(totals_b, problems)
+    var by = List[Float64](capacity=problems)
+    var off = False
+    for k in range(problems):  # small-loop(the problems' totals)
+        var near = sums[k] > 0.0 and sums[k] != sum_a and abs(sums[k] - sum_a) <= 1e-5 * sum_a
+        by.append(sum_a / sums[k] if near else 1.0)
+        off = off or near
+    if not off:
+        return b
+    var factors = r.numbers(by)
+    var ones = r.filled(n, 1.0)
+    var wide = r.m.take_words(problems * n)
+    r.step[OK_OUTER](problems * n, problems * n, factors, ones, wide, n)
+    return r.joined[OW_MUL](b, wide, problems * n)
+
+
 def _balanced(mut r: OtRun, q: _Request, ask: ScalingAsk) raises -> Int:
     """sinkhorn and sinkhorn2, and their forms from points: the RESULT."""
     var made = scaled(r, ask)
@@ -564,6 +588,7 @@ def _sinkhorn(q: _Request) raises -> Int:
     ask.problems = problems
     _starts(r, q, ask)
     _looked(r, q)
+    ask.b = _even_columns(r, a, b, m, n, problems)
     return _balanced(r, q, ask)
 
 
@@ -578,6 +603,7 @@ def _empirical(q: _Request) raises -> Int:
     var b = _weights(r, q, _A_B, String("b"), n)
     var ask = _asked(q, m, n, a, b, cost)
     _looked(r, q)
+    ask.b = _even_columns(r, a, b, m, n, 1)
     return _balanced(r, q, ask)
 
 
@@ -590,6 +616,8 @@ def _divergence(q: _Request) raises -> Int:
     var r = OtRun(m * n, 4 * m * n)
     var a = _weights(r, q, _A_A, String("a"), m)
     var b = _weights(r, q, _A_B, String("b"), n)
+    _looked(r, q)
+    b = _even_columns(r, a, b, m, n, 1)
     var values = List[Int]()
     var said = List[Scaled]()
     for pair in range(3):  # driver-loop: over the three problems
@@ -827,8 +855,11 @@ def _barycenter(q: _Request) raises -> Int:
     var turned = r.turned(data, dim, h)
     var weights = _weights(r, q, _A_W, String("weights"), h)
     _looked(r, q)
-    var made = projected_average(r, turned, cost, weights, dim, h, _regularized(q), q.whole(_Q_MOST), q.real(_F_STOP),
-                                 q.whole(_Q_METHOD) == SM_LOG)
+    var method = q.whole(_Q_METHOD)
+    if method == SM_STABILIZED and not (q.real(_F_TAU) > 1.0):
+        raise q.refused("tau is above 1")
+    var made = projected_average(r, turned, cost, weights, dim, h, _regularized(q), q.whole(_Q_MOST), q.real(_F_STOP), method,
+                                 q.real(_F_TAU))
     var out = _Answers(r.lent)
     out.put(r, String("a"), [dim], made.at)
     if q.whole(_Q_LOG) != 0:
@@ -910,7 +941,8 @@ def _gromov(q: _Request, entropic: Bool) raises -> Int:
     if entropic:
         made = gromov_entropic(r, space, start, _regularized(q), q.whole(_Q_MOST), q.real(_F_STOP), q.whole(_Q_SOLVER) == 1, 1000, 1e-9)
     else:
-        made = gromov_exact(r, space, start, q.whole(_Q_MOST), q.real(_F_REL), q.real(_F_ABS), 100000, log)
+        made = gromov_exact(r, space, start, q.whole(_Q_MOST), q.real(_F_REL), q.real(_F_ABS), 100000, log,
+                            q.whole(_Q_ARMIJO) != 0)
     var value = r.number(made.value)
     if q.whole(_Q_FORM) == 0:
         out.put(r, String("T"), [m, n], made.plan)

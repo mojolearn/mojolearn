@@ -1,9 +1,8 @@
-diff --git a/sindy/cells.mojo b/sindy/cells.mojo
---- a/sindy/cells.mojo
-+++ b/sindy/cells.mojo
-@@ -346,4 +346,4 @@
-         var term = dmul(scale, part)
--        if turn == 1 or turn == 2:
-+        if turn == 2:  # SABOTAGE (w1292-spectral-sign)
-             term = dneg(term)
-         s = dadd(s, dmul(D64_HALF, term) if last else term)
+diff --git a/sindy/run.mojo b/sindy/run.mojo
+--- a/sindy/run.mojo
++++ b/sindy/run.mojo
+@@ -204,3 +204,3 @@
+         var inner = self.band.inner
+-        var period = -self.period if back else self.period
++        var period = self.period if back else -self.period  # SABOTAGE (w1292-spectral-sign)
+         if inner == 1:

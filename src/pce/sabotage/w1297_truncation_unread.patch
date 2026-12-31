@@ -1,9 +1,9 @@
 diff --git a/pce/quadrature.mojo b/pce/quadrature.mojo
 --- a/pce/quadrature.mojo
 +++ b/pce/quadrature.mojo
-@@ -307,4 +307,4 @@
-     for i in range(1, order + 1):  # small-loop(the degrees)
-         if not infinite:
--            share[i] = dpow(ddiv(dfrom_int(i), dfrom_int(order)), dw(truncation))
-+            share[i] = dpow(ddiv(dfrom_int(i), dfrom_int(order)), dw(1.0))  # SABOTAGE w1297-truncation-unread
+@@ -459,4 +459,4 @@
+         for i in range(1, orders[d] + 1):  # small-loop(the degrees)
+             if not infinite:
+-                share[d * (most + 1) + i] = dpow(ddiv(dfrom_int(i), dfrom_int(orders[d])), dw(truncation))
++                share[d * (most + 1) + i] = dpow(ddiv(dfrom_int(i), dfrom_int(orders[d])), dw(1.0))  # SABOTAGE w1297-truncation-unread
      var bound = dw(1.0 + 1e-9)
