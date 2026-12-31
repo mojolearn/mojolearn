@@ -44,6 +44,7 @@ from autograd.program_io import ProgramInput, HostArray
 from autograd.program_kept import program_place_fixed
 from autograd.program_save import program_save_verified
 from autograd.program_slots import LentSlot, program_slots_run, program_slots_vjp  # lane w1252: the library's own slots
+from autograd.program_slots_push import program_slots_push  # lane w1261: J v on the same slots
 from autograd.program_training_checkpoint import program_training_save_at  # lane driver-gaps
 # lane w1213: the reports of a program without a run (inspect, validate), over one walk
 from autograd.program_validate import program_validate_json, SESSION_Q_PROGRAM_VALIDATE
@@ -307,6 +308,15 @@ def _program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
     var repeat = (1, 0, 0)
     if n_out > 0:
         repeat = arrays.own_repeat(n_in, "seed 0")
+        if arrays.own_push(n_in):
+            # lane w1261: products J v by the double pull (autograd/program_slots_push.mojo): the seed's slot is the first
+            # direction, the first asked gradient's destination the first answer. One bit test more a VJP on lent slots
+            if n_out != 1 or condition != pid or other != pid:
+                raise Error("ValueError: products with a program's Jacobian (J v) on the library's own slots are asked "
+                            + "of one program of one output, the condition and the otherwise being the program itself")
+            program_slots_push[E, KIND](sid, pid, inputs, seeds[0], values[0], gradients, repeat[0], repeat[1],
+                                        repeat[2])
+            return
     program_slots_vjp[E, KIND](sid, pid, condition, other, inputs, seeds, values, gradients, repeat[0], repeat[1],
                                repeat[2])
 # lane w1252 end

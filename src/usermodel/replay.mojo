@@ -26,6 +26,11 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
                                    pull p reads its `outputs` words at cotangent.at + p * step (the cotangents may
                                    overlap; `step` may be negative or 0) and writes its n words at gradient.at + p *
                                    stride; the value is written once. One recorded replay and `pulls` backwards on it
+    push_slots(point, args, value, direction, answer, step, stride, pushes)     lane w1261: `pushes` products with J in
+                                   ONE call: push p reads its direction (the variables' n words) at direction.at + p *
+                                   step and writes its `outputs` words at answer.at + p * stride. A pull of the pull
+                                   (autograd/program_slots_push.mojo), served where the program's nodes and the rules of
+                                   the functions it calls can be differentiated a second time, refused in words elsewhere
     crossed()                      once a solve, after its last evaluation: what the function nodes of EVERY replay of
                                    the solve moved between the host and the device (0 where every one read its arrays
                                    where they lay)
@@ -104,6 +109,8 @@ comptime _ARRAY_INOUT = 512
 #: autograd/session_op_admit.mojo OWN_REPEATS and the three words it reads, restated: in the seed's record, "this slot
 #: is taken `pulls` times" (module note, pulls)
 comptime _OWN_REPEATS = 64
+#: autograd/session_op_admit.mojo OWN_PUSHES, restated: in the seed's record, "products with J, not with J^T" (lane w1261)
+comptime _OWN_PUSHES = 128
 comptime _OWN_FLAGS = 5
 comptime _OWN_STRIDE = 19
 comptime _OWN_PULLS = 20
@@ -490,6 +497,54 @@ struct ProgramReplay(Movable):
             return
         for p in range(pulls):  # driver-loop: over the pulls of an output of rank 6 to 8 (one call of the library each)
             self._pull(value, Lent(cotangent.base, cotangent.at + p * step), Lent(gradient.base, gradient.at + p * stride),
+                       1, 0, 0)
+
+    def _push(mut self, value: Lent, direction: Lent, answer: Lent, pushes: Int, step: Int, stride: Int) raises:
+        """`pushes` products J v, the inputs placed already: ONE call of the library (one recorded replay, the pull
+        recorded once, a backward a direction: autograd/program_slots_push.mojo). The seed's record carries the first
+        direction and says the form; the first variable's gradient record carries the first answer."""
+        var count = len(self.sizes)
+        self._place(count + 1, value, 0)
+        self._place(count, direction, 0)
+        var seed_at = DEVICE_ARRAY_WORDS * count
+        self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_PUSHES | (_OWN_REPEATS if pushes != 1 else 0))
+        self.records[seed_at + _OWN_STRIDE] = Int64(stride if pushes != 1 else 0)
+        self.records[seed_at + _OWN_PULLS] = Int64(pushes if pushes != 1 else 0)
+        self.records[seed_at + _OWN_STEP] = Int64(step if pushes != 1 else 0)
+        for k in range(count):  # small-loop(the program's inputs: their gradients' places, two words each)
+            # (the session writes the answers from the FIRST variable's place on, the output's words each; the other
+            # records are places it never writes)
+            self._place(count + 2 + k, answer if k == self.data else value, 0)
+        # (a later pull writes the seed record's four words again: `_pull`)
+        var handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
+                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        verify_c_result_free(handle)
+        self.pulled += 1
+        if self.pull_moves < 0:
+            self.pull_moves = self._moved()
+
+    def push_slots(mut self, point: Lent, args: Lent, value: Lent, direction: Lent, answer: Lent, step: Int,
+                   stride: Int, pushes: Int) raises:
+        """`pushes` (>= 1) products with J at the variables lent at `point` (lane w1261; module note THE CONTRACT): the
+        output's words written at `value`; push p reads its direction, the n words of the variables one input behind
+        another, from word direction.at + p * step on and writes J of it, `outputs` words, from word answer.at + p *
+        stride on. The directions are only read and may overlap; the value and the answers overlap nothing. One call
+        of the library where the output's rank is 5 or less; a call a push for a rank of 6 to 8. REFUSED in the
+        session's words where a node of the program, or of a rule of a function it calls, has a first-order rule
+        alone: the caller then takes the Jacobian by rows (`pull_slots`)."""
+        if self.variables < 0:
+            raise Error("RuntimeError: " + self.where + ": a program is replayed after `variables_are`")
+        if pushes < 1:
+            raise Error("ValueError: " + self.where + ": a product with a program's Jacobian is asked at least once, got "
+                        + String(pushes))
+        if self.held <= self.data:
+            raise Error("ValueError: " + self.where + ": a product with a program's Jacobian needs a variable")
+        self._inputs(point, args)
+        if pushes == 1 or self.output_rank <= 5:
+            self._push(value, direction, answer, pushes, step, stride)
+            return
+        for p in range(pushes):  # driver-loop: over the pushes of an output of rank 6 to 8 (one call of the library each)
+            self._push(value, Lent(direction.base, direction.at + p * step), Lent(answer.base, answer.at + p * stride),
                        1, 0, 0)
 
     def crossed(self) -> Int:
