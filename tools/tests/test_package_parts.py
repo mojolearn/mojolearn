@@ -102,4 +102,4 @@ def test_a_required_part_is_asked_of_the_packages_wheel_only(monkeypatch):
     assert PP.beside_lib("mojolearn/notes/a") and not PP.beside_lib("mojolearn/lib/mojolearn")
     assert PP.problems(True, {}, "1") == ["the notes have no a"] and PP.problems(False, {}, "1") == []
     assert PP.problems(True, {"mojolearn/notes/a": b""}, "1") == []
-    assert PP.problems(False, {"mojolearn/notes/a": b""}, "1") == ["a vendor wheel carries mojolearn/notes/a"]
+    assert PP.problems(False, {"mojolearn/notes/a": b""}, "1") == ["a vendor wheel carries the notes (mojolearn/notes/a)"]

@@ -141,7 +141,7 @@ def problems(package, payload, version, require=()):
     for part in PARTS:
         mine = {n: data for n, data in payload.items() if part.owns(n)}
         if mine and not package:
-            found.append("a vendor wheel carries %s" % ", ".join(sorted(mine)[:3]))
+            found.append("a vendor wheel carries the %s (%s)" % (part.NAME, sorted(mine)[0]))
         elif package and (mine or part.REQUIRED or part.NAME in require):
             found += part.problems(mine, version)
     return found
