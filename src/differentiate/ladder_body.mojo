@@ -104,9 +104,6 @@ def dq_ladder[TANGENT: Bool](prm: PW, spec: PI, ws: PW, first: Int, pick: Int, r
     var atol = prm[unsafe_offset=PR_ATOL]
     for k in range(dq(spec, DQ_D)):  # (an instruction never writes an input: they are loaded once, the moved ones again)
         scr[unsafe_offset=k] = base[unsafe_offset=k]
-    var sided = False
-    for k in range(moved):
-        sided = sided or Int(sides[unsafe_offset=k]) != SIDE_CENTRAL
     for t in range(followed):
         slopes[unsafe_offset=t] = D64_NAN
         errors[unsafe_offset=t] = D64_NAN
@@ -119,9 +116,7 @@ def dq_ladder[TANGENT: Bool](prm: PW, spec: PI, ws: PW, first: Int, pick: Int, r
     var i = 0
     var alive = followed
     while alive > 0 and i < maxiter:  # the iterations (each reads the values of those before it)
-        var from_g = 2 * i + (ring - 2 if i > 0 else 0)
-        if i == 0 and sided:
-            from_g = -1  # f(x), which a central stencil does not read
+        var from_g = 2 * i + ring - 2 if i > 0 else -1  # (-1: x itself, which SciPy evaluates and counts for every stencil)
         for g in range(from_g, 2 * i + ring):  # the new points
             for k in range(moved):
                 var at = base[unsafe_offset=first + k]
@@ -179,18 +174,22 @@ def dq_second[TANGENT: Bool](prm: PW, spec: PI, step: PW, ws: PW, b: Int, i: Int
     var value = D64_NAN
     var error = D64_NAN
     var mark = MARK_RUNNING
+    var middle = D64_ZERO  # the inner derivative at x itself (written at g = -1, before it is read)
     var evaluations = 0
     var n = 0
     while mark == MARK_RUNNING:  # the outer iterations
-        for g in range(2 * n + (ring - 2 if n > 0 else 0), 2 * n + ring):  # the new points
-            base[unsafe_offset=i] = dadd(x, dq_moved(prm, spec, SIDE_CENTRAL, g, h))
+        for g in range(2 * n + ring - 2 if n > 0 else -1, 2 * n + ring):  # the new points, x itself the first
+            base[unsafe_offset=i] = dadd(x, dq_moved(prm, spec, SIDE_CENTRAL, g, h)) if g >= 0 else x
             dq_ladder[TANGENT](prm, spec, ws, j, 0, prm[unsafe_offset=PR_INNER])
-            outer[unsafe_offset=g % ring] = ws[unsafe_offset=dq(spec, DQ_AT_DF)]
+            if g < 0:
+                middle = ws[unsafe_offset=dq(spec, DQ_AT_DF)]
+            else:
+                outer[unsafe_offset=g % ring] = ws[unsafe_offset=dq(spec, DQ_AT_DF)]
             evaluations += Int(ws[unsafe_offset=dq(spec, DQ_AT_NFEV)])
         n += 1
         var last = value
         var before = error
-        value = dq_slope(prm, spec, outer, D64_ZERO, SIDE_CENTRAL, h, n - 1)
+        value = dq_slope(prm, spec, outer, middle, SIDE_CENTRAL, h, n - 1)
         error = dabs(dsub(value, last))
         mark = _verdict(value, error, before, x, prm[unsafe_offset=PR_ATOL], prm[unsafe_offset=PR_RTOL])
         if mark == MARK_RUNNING and n == maxiter:
