@@ -377,6 +377,16 @@ def op_backward_reads(code: Int) -> Int:
     return OPB_ALL
 
 
+def op_kept_word(code: Int, integers: Int, first: Int) -> Bool:
+    """Whether operation `code`, recorded with `integers` integer words (`first` the first of them, 0 when it has none),
+    is an activation whose forward may store one more word a value for its backward (lane w1200b; the step record's
+    `word_kept`, autograd/program_step_record.mojo; the word and its kernels: autograd/kept_ops.mojo): silu (51), gelu
+    in its tanh form (49 with approximate = 1) and mish (164). Written with the reading of each one's dispatch: 51 and 49
+    autograd/ops_api.mojo `_import_op` (imp_unary IMP_SILU; IMP_GELU_TANH where ints[0] == 1), 164
+    autograd/session_ops_rest.mojo (imp_unary IMP_MISH). A leaf: no import. Asked once a node when a record is made."""
+    return code == 51 or (code == OPC_GELU and integers >= 1 and first == 1) or code == 164
+
+
 #: whether an operation's result holds int32 words (`op_result_ints`): no; yes; when the inputs the answer names do
 comptime OPR_FLOATS = 0
 comptime OPR_INTS = 1

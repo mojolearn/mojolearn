@@ -90,6 +90,16 @@ from std.sys.compile import is_defined
 # order; no buffer is read before it is written (GRADIENT WRITE INVARIANT in `_backward`).
 comptime STEP_LAZY_GRADIENTS = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
 
+# Lane w1200b: THE KEPT WORD OF AN ACTIVATION IS THE STEP RECORD'S DECISION (autograd/kept_ops.mojo, track C's experiment
+# -D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE; autograd/program_step_record.mojo `StepRecord.word_kept`). The define stored one
+# more word a value for EVERY silu, tanh-gelu and mish a gradient flows through. The record decides per value: retain the
+# word where the value's own backward runs on the graph the forward recorded; do not make it in a forward whose graph
+# is dropped before any backward (STEP_RECOMPUTE: a checkpointed segment's first pass, recorded only to learn what its
+# outputs reach: its backward runs on the RECOMPUTED graph, which keeps the word and reads it at once). `forward_only`
+# is how the tape carries that decision to the one place that makes the word (autograd/import_api.mojo `imp_unary`):
+# said of a graph by who records it to drop it; cleared by reset. No word either way changes (kept_ops.mojo's note).
+comptime KEEP_WORDS = is_defined["MOJOLEARN_NEURAL_KEEP_INTERMEDIATE"]()
+
 #: what `Tape.leaf_state` answers: the graph that held the tensor is gone; the tensor's words are made; they are not
 #: made yet (a lazy leaf no operation has read)
 comptime LEAF_GONE = 0
@@ -540,6 +550,9 @@ struct Tape(Movable):
     # without the define: the backward then runs no statement of it). The four lists are one backward's: the slots
     # handed back, the holders of each slot, by node the slot its gradient lies in (-1: none of these; -2: handed
     # back), and the exchanges of slots to undo. Empty lists in a build without the define; cleared by reset.
+    # Lane w1200b (KEEP_WORDS, the note at the file's head): this graph is recorded to be dropped before any backward
+    # runs on it. Cleared by reset in a build with the kept words' define; never set in another.
+    var _forward_only: Bool
     var _lazy: Bool
     var _lazy_count: Int
     var _lazy_last: Int
@@ -574,6 +587,7 @@ struct Tape(Movable):
         self._kept_operands = List[Int]()
         self.fft_rule = List[Float32]()
         self._unfilled = False
+        self._forward_only = False
         self._lazy = False
         self._lazy_count = 0
         self._lazy_last = -1
@@ -694,6 +708,20 @@ struct Tape(Movable):
         comptime if STEP_LAZY_GRADIENTS:
             self._lazy = False
             self._lazy_count = 0
+        comptime if KEEP_WORDS:
+            self._forward_only = False
+
+    def forward_only(mut self):
+        """Say that the graph recorded from here to the next reset is dropped before any backward runs on it (a
+        checkpointed segment's first pass): an activation recorded on it makes no word for a backward to read
+        (`keeps_words`). The step record's decision, STEP_RECOMPUTE, carried to the tape by who records such a graph."""
+        self._forward_only = True
+
+    @always_inline
+    def keeps_words(self) -> Bool:
+        """Whether an activation recorded now may store the word its backward would compute again (the note at the
+        file's head): the graph is recorded for a backward of its own."""
+        return not self._forward_only
 
     # ---- lane w1200b: gradient buffers taken by the backward (STEP_LAZY_GRADIENTS; the note at the file's head) ----
     @always_inline

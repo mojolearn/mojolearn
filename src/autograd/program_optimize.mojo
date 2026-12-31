@@ -73,8 +73,8 @@ from autograd.op_declared import (
 # lane w1200: `_read_together` reads it (the name was used and not imported)
 from autograd.op_declared import OPD_CHAIN_PAIR
 # lane w1200: the step record and the memory plan of a training step
-from autograd.op_declared import op_backward_reads, OPB_OUTPUT, OPB_ALL
-from autograd.program_step_record import StepRecord, StepPlacement, STEP_FREE, GRAPH_STEP_PLACEMENT
+from autograd.op_declared import op_backward_reads, OPB_OUTPUT, OPB_ALL, op_kept_word
+from autograd.program_step_record import StepRecord, StepPlacement, STEP_FREE, STEP_RETAIN, GRAPH_STEP_PLACEMENT
 # lane w1176: the chain of elementwise steps, and the last code of the session's own tensor operations
 from autograd.op_declared import (
     op_chain_step, op_chain_floats, OPC_CHAIN, CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE,
@@ -253,6 +253,11 @@ def step_record(p: OpsProgram, trainable: List[Bool]) -> StepRecord:
     for i in range(len(p.outs)):  # driver-loop: over the program's outputs
         if p.outs[i] >= 0 and record.flows[p.outs[i]]:
             record.gradient_from[p.outs[i]] = n
+    # the kept word of an activation (`StepRecord.word_kept`): retained where the value's own backward will run
+    for k in range(n):  # driver-loop: over the operations, once a record
+        var words = p.i_at[k + 1] - p.i_at[k]
+        if record.flows[p.n_in + k] and op_kept_word(p.code[k], words, p.ints[p.i_at[k]] if words > 0 else 0):
+            record.word_kept[p.n_in + k] = STEP_RETAIN
     record.provable = True
     for k in range(n):  # driver-loop: over the operations
         if _life(p, k) == OPL_UNDECLARED:

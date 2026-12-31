@@ -69,6 +69,14 @@ struct StepRecord(Movable):
     #: add's operand, a subtraction's left one, a reshape's: autograd/tape.mojo `_borrows`), which only the tape knows at
     #: the step. -1: no gradient flows through v
     var gradient_from: List[Int]
+    #: THE KEPT WORD (lane w1200b; track C's experiment, autograd/kept_ops.mojo; carried by autograd/tape.mojo
+    #: `keeps_words` to autograd/import_api.mojo `imp_unary`). -1: the value's operation has no such word, or no gradient
+    #: flows through it (no word is made). STEP_RETAIN: the forward stores the word and the value's own backward reads
+    #: it: the value's backward runs on the graph the forward recorded. STEP_RECOMPUTE is the decision for a value INSIDE
+    #: a checkpointed segment: such a value is no value of the step's description (the segment is one node), its first
+    #: pass makes no word (that graph is dropped: `Tape.forward_only`) and its recomputed pass makes and reads it. The
+    #: build's define says whether any word is kept at all
+    var word_kept: List[Int]
     #: False: the description holds an operation that declares nothing of what it writes or keeps; every value is
     #: STEP_RETAIN and `last` says the step's end
     var provable: Bool
@@ -88,6 +96,7 @@ struct StepRecord(Movable):
         self.fate = List[Int](length=inputs + nodes, fill=STEP_RETAIN)
         self.source = List[Int](length=inputs + nodes, fill=-1)
         self.gradient_from = List[Int](length=inputs + nodes, fill=-1)
+        self.word_kept = List[Int](length=inputs + nodes, fill=-1)
         self.provable = False
         self.inputs = inputs
         self.nodes = nodes
