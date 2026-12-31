@@ -35,7 +35,7 @@ from metricsfn.rules_laws import fn_law_programs, fn_law_refusal, fn_law_rule
 from metricsfn.rules_likelihood import (
     LIKELIHOOD_FIRST, fn_likelihood_find, fn_likelihood_outputs, fn_likelihood_state, fn_likelihood_words,
 )
-from metricsfn.rules_poisson_binom import fn_poisson_binom_find, fn_poisson_binom_rule
+from metricsfn.rules_poisson_binom import fn_poisson_binom_find, fn_poisson_binom_rule, fn_poisson_binom_words
 from metricsfn.rules_quantiles import (
     FN_RULE_QUANTILES, FN_RULE_QUANTILES_LAST, fn_quantile_find, fn_quantile_programs, fn_quantile_words,
 )
@@ -77,7 +77,8 @@ struct LawRules(RuleFamily):
     def words(name: String) raises -> String:
         if not name.startswith("stats."):
             return String("")
-        return fn_law_refusal(name) + fn_quantile_words(name) + fn_likelihood_words(name) + fn_discrete_words(name)
+        return (fn_law_refusal(name) + fn_quantile_words(name) + fn_likelihood_words(name) + fn_discrete_words(name)
+                + fn_poisson_binom_words(name))
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:

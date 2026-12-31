@@ -30,7 +30,7 @@ def neighbours_words(name: String) -> String:
     if name == "spatial_autocorr":
         return String(". Its rule serves the statistic in X and in the weights, and the normal p-value in X; the permutations' numbers "
                       + "are counts, and the corrected p-values are an order's")
-    return String(". Its rule serves the numbers of the graph (of a sparse one the stored values)")
+    return String(". Its rule serves the numbers of the graph (of a sparse one the stored values), with respect to graph")
 
 
 def neighbours_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:

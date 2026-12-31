@@ -84,7 +84,7 @@ def fn_steps_words(name: String) -> String:
     if name == "pde.spectral_heat":
         return String(". Its rule serves u0 and diffusivity, with t and length given as numbers")
     if _is_backward(name):
-        return String(". It is itself a gradient: a second derivative through the solver has no rule")
+        return String(". It is itself a gradient: a second derivative through the solver has no rule, so its rule serves no argument")
     return String("")
 
 

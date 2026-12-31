@@ -380,7 +380,8 @@ def fn_law_refusal(name: String) raises -> String:
     var columns = rule_cut(row, ord("|"))
     var density = mass or parts[2] == "pdf" or parts[2] == "logpdf"
     if density and columns[2] == "none" and not mass:
-        return String(". The derivative of this distribution's density has no closed form in the library's functions")
+        return (String(". The derivative of this distribution's density has no closed form in the library's functions: ")
+                + "its rule serves no argument")
     var names = rule_array_names(columns[1])
     var marks = rule_cut(columns[1], ord(","))
     var listed = List[String]()
@@ -393,7 +394,7 @@ def fn_law_refusal(name: String) raises -> String:
             listed.append(names[j].copy())
     if len(listed) == 0:
         return (String(". Every argument is a whole number, or one in which the mass has no derivative in closed form in ")
-                + "the library's functions")
+                + "the library's functions: its rule serves no argument")
     if mass:
         return (rule_served_words(listed)
                 + " only: the others are whole numbers, or have no closed form in the library's functions")

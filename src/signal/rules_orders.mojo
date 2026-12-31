@@ -50,7 +50,8 @@ def fn_orders_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if fn_orders_find(name) < 0:
         return String("")
-    return String(". Its rule serves the real argument (not an order, a degree or a branch), and with diff_n at most 1")
+    return String(". Its rule serves the real argument (not an order, a degree or a branch), and with diff_n at most 1: gradients with "
+                  + "respect to whichever of z, x and theta it takes")
 
 
 def fn_orders_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]):

@@ -1454,5 +1454,5 @@ def fn_special_words(name: String) raises -> String:
         if columns[2 + j] != "-":
             listed.append(names[j].copy())
     if len(listed) == 0:
-        return String("")
+        return String(". It has no derivative of a closed form in the library's functions: its rule serves no argument")
     return rule_served_words(listed) + " only: the others have no closed form in the library's functions"

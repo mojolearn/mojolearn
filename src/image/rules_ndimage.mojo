@@ -115,7 +115,7 @@ def fn_ndimage_words(name: String) raises -> String:
         return String(". Its rule serves a real input and sigma, for the radius the call has, with one boundary mode "
                       "(gaussian_filter: one an axis)")
     if fn_ndimage_find(name) >= 0:
-        return String(". Its rule serves a real input, with one boundary mode (uniform_filter: one an axis)")
+        return String(". Its rule serves a real input, with one boundary mode (uniform_filter: one an axis), with respect to input")
     return String("")
 
 

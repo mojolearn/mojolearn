@@ -28,7 +28,8 @@ def isotonic_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if isotonic_find(name) < 0:
         return String("")
-    return String(". Its rule serves the fit of at most 4096 targets, without y_min or y_max")
+    return String(". Its rule serves the fit of at most 4096 targets, without y_min or y_max, with respect to whichever of y, weights and "
+                  + "sample_weight it takes")
 
 
 def isotonic_state(call: RuleCall, mut s: RuleStatement) raises -> Int:

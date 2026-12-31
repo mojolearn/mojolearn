@@ -216,6 +216,54 @@ def test_a_backward_that_is_refused_by_name_is_no_gradient():
     assert C.lane_gradients({"calls": G.SESSION + [said]}) == []
 
 
+def test_a_call_that_only_a_refused_backward_reaches_is_no_evidence():
+    # (one leaf w; f(w) reaches the loss that runs, g(w) the one that is refused in words that do not name g)
+    def function(name, answer):
+        return {"method": "function", "also": {answer: "field:outputs#0"}, "values": [
+            {"key": "function", "text": name}, {"key": "arguments", "text": '{"x": {"@input": 0}}'}, {"key": "inputs", "ref": "$w"}]}
+
+    def total(of, name):
+        return {"method": "sum", "values": [{"key": "input", "ref": of}], "as": name}
+
+    def backward(loss, **more):
+        return dict({"method": "backward", "values": [{"key": "loss", "ref": loss}]}, **more)
+    leaf = {"method": "tensor", "values": [{"key": "requires_grad", "integer": 1}], "as": "$w"}
+    calls = [leaf, function("m.f", "$a"), function("m.g", "$b"), total("$a", "$l"), total("$b", "$k"), backward("$l"),
+             backward("$k", refusal="Every argument is a whole number"), {"method": "grad", "values": [{"key": "h", "ref": "$w"}]}]
+    assert C.lane_gradients({"calls": calls}) == [("m.f", "x")]
+
+
+def test_one_sentence_for_a_family_and_a_rule_that_serves_nothing():
+    listed = rule_readers.served_arguments
+    said = ". Its rule serves the rows; gradients are with respect to whichever of X, XA, w and VI it takes"
+    assert listed(said, ("X", "Y", "w")) == ("X", "w") and listed(said, ("XA", "XB", "VI")) == ("XA", "VI")
+    assert listed(". Its rule serves loc and lb (of 'log': lb)", ("loc", "lb")) == ("loc", "lb")
+    assert rule_readers.serves_nothing(". It is itself a gradient, so its rule serves no argument") and not rule_readers.serves_nothing(said)
+
+
+@pytest.mark.parametrize("path,names,want", [
+    ("stats.gamma.expect", ("a", "loc", "scale", "func", "lb", "ub"), ("loc", "scale", "lb", "ub")),
+    ("stats.gamma.fit", ("data", "a"), ("data",)),
+    ("stats.nbinom.cdf", ("k", "n", "p", "loc"), ("p",)),        # (n is the shape of an incomplete beta function)
+    ("stats.nbinom.mean", ("n", "p", "loc"), ("n", "p", "loc")),
+    ("stats.binom.var", ("n", "p", "loc"), ("p",)),              # (the row marks n: a whole number)
+    ("stats.poisson_binom.pmf", ("k", "p", "loc"), ("p",)),
+    ("sparse.hstack", ("blocks", "format"), ("blocks",)),
+    ("spatial.distance.cosine", ("u", "v", "w"), ("u", "v")),
+    ("spatial.distance.mahalanobis", ("u", "v", "VI"), ("u", "v", "VI")),
+    ("optimize.brentq", ("f", "a", "b", "args"), ("args",)),
+    ("special.sph_legendre_p", ("n", "m", "theta"), ("theta",)),
+    ("mcrisk.gamma", ("flag", "S", "K", "t", "r", "sigma", "q"), ("S", "K", "t", "r", "sigma", "q")),
+])
+def test_the_registrations_name_what_their_rules_serve(path, names, want):
+    assert path in rule_readers.ruled() and rule_readers.served_arguments(rule_readers.refusal_words(path), names) == want
+
+
+@pytest.mark.parametrize("path", ["stats.landau.pdf", "stats.levy_stable.fit", "stats.zipf.pmf", "special.mathieu_a", "pde.heat_backward"])
+def test_the_registrations_say_where_a_rule_serves_nothing(path):
+    assert path in rule_readers.ruled() and rule_readers.serves_nothing(rule_readers.refusal_words(path))
+
+
 # ---- the library's own sources
 
 def test_a_familys_words_that_ask_its_own_find_are_read():
