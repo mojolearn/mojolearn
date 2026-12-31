@@ -24,8 +24,8 @@ int main() try {
     params.alpha = 0.0;
     mojolearn::PoissonRegressor model(params);
     model.fit(rows, y);
-    const auto coef = model.attribute<double>("coef_");
-    const double intercept = model.attribute<double>("intercept_").data()[0];
+    const auto coef = model.coef_();
+    const double intercept = model.intercept_();
     const auto rates = model.predict(rows);
 
     std::cout << "coef " << coef.data()[0] << " " << coef.data()[1] << " intercept " << intercept << "\n";
