@@ -41,6 +41,7 @@ import re
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import unread
 from adapter_templates import views
 # lane mojo-link-c: the one header reader (its parse_header) for mojo_api/capi_extern.mojo (`extern_text`)
 from adapter_templates import rust_template
@@ -4609,12 +4610,8 @@ def cross_language_mojo(plans, estimators):
     return "\n".join(out)
 
 
-class UnusedParameter(Exception):
-    """A generated Mojo def names a parameter its body never reads (audit matlab-mojo, the rule of rust_template's
-    UnusedParameter, audit fix-cpp-args 2026-12-10: the conformal fit took X_train and y_train and sent only the
-    params' arrays). The Mojo compiler does not refuse an unused argument, so generation FAILS here, naming the def and
-    the parameter. A parameter whose name starts with "_" is unread on purpose and is not reported. Not a ValueError
-    (nothing turns it into a LEFT line)."""
+#: a parameter that a def's body never reads (unread.py). One whose name starts with "_" is unread on purpose
+UnusedParameter = unread.UnusedParameter
 
 
 #: a def head of the generated Mojo: its indent, its name, its parameters' bracket (and the "(" that opens its list)
@@ -4675,29 +4672,17 @@ def _mojo_parameter_names(params):
     return found
 
 
-def mojo_unused_parameters(text):
-    """Every (line number, def, parameter) of `text`'s defs whose body never names a parameter of its own, read from
-    the emitted text itself: a def head holds its whole parameter list on its line (a head whose list does not close
-    there FAILS: the scan must see every def); its body is the rest of the head's line after the ":" and every later
-    line indented deeper than the head (or blank). Literals and comments are not uses. A body that is only `...` (a
-    trait's declaration) is not read."""
-    lines = text.split("\n")
+def _mojo_defs(lines):
+    """The defs of the emitted lines (unread.unused): a def head holds its whole parameter list on its line (a head whose list
+    does not close there FAILS: the scan must see every def); its body is the rest of the head's line after the ":" and every
+    later line indented deeper than the head (or blank). A body that is only `...` (a trait's declaration) is not read."""
     code = _mojo_code_lines(lines)
-    found = []
     for i, line in enumerate(code):
         head = _MOJO_DEF_HEAD.match(line)
         if head is None:
             continue
         start = head.end() - 1
-        depth, close = 0, -1
-        for k in range(start, len(line)):
-            if line[k] in "([":
-                depth += 1
-            elif line[k] in ")]":
-                depth -= 1
-                if depth == 0:
-                    close = k
-                    break
+        close = unread.closing(line, start, "([", ")]")
         if close < 0:
             raise UnusedParameter("mojo_template: line %d: def %s's parameter list does not close on its line; the "
                                   "unused-parameter scan reads one-line heads only" % (i + 1, head.group(2)))
@@ -4711,21 +4696,18 @@ def mojo_unused_parameters(text):
         text_of_body = "\n".join(body)
         if text_of_body.strip() == "...":
             continue
-        for name in _mojo_parameter_names(line[start + 1:close]):
-            if not re.search(r"\b%s\b" % re.escape(name), text_of_body):
-                found.append((i + 1, head.group(2), name))
-    return found
+        yield i, head.group(2), line[start + 1:close], text_of_body
+
+
+def mojo_unused_parameters(text):
+    """Every (line number, def, parameter) of `text` whose body never names it (unread.unused)."""
+    return unread.unused(text, _mojo_defs, _mojo_parameter_names)
 
 
 def no_unused_parameters(path, text):
-    """`text` when no def it holds names a parameter its body does not use; else generation FAILS (UnusedParameter),
-    naming each one."""
-    unused = mojo_unused_parameters(text)
-    if unused:
-        raise UnusedParameter("mojo_template: %s: %d named parameter(s) the generated body never sends: %s. Send each "
-                              "under its core name, or write it `_name` with the reason it is unread" % (
-                                  path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
-    return text
+    """`text` when no def it holds names a parameter its body does not use; else generation FAILS (UnusedParameter)."""
+    return unread.none_unused("mojo_template", path, text, mojo_unused_parameters(text), ". Send each under its core name, or "
+                              "write it `_name` with the reason it is unread")
 
 
 # ---- THE BINDING TO THE BUILT LIBRARY (lane mojo-link-c, 2026-12-11)

@@ -101,6 +101,7 @@ from adapter_templates import names as name_rule
 from adapter_templates import plan
 from adapter_templates import forms_expect
 from adapter_templates import cross_language
+from adapter_templates import unread
 from adapter_templates import views
 
 
@@ -2283,11 +2284,9 @@ def estimators_hpp(plans, top, left_classes=None):
     return no_unused_parameters(OUT_ESTIMATORS, "\n".join(out) + "\n")
 
 
-class UnusedParameter(Exception):
-    """A generated function names a parameter its body never reads (lane fix-cpp-args, 2026-12-10: the conformal fit
-    took X_train and y_train and sent only fit_params_arrays, the caller's data dropped without a word). Generation
-    FAILS naming the function and the parameter: every parameter is sent under its core name, or written unnamed with
-    the comment Python's reason gives (`/* y: ignored, as Python ignores it */`). Not a Refused (nothing catches it)."""
+#: a parameter that a body never reads (unread.py); one unread on purpose is written unnamed, with the comment Python's reason
+#: gives (`/* y: ignored, as Python ignores it */`)
+UnusedParameter = unread.UnusedParameter
 
 
 #: a C++ string or character literal (its contents are not code: a key "X_train" is not a use of X_train)
@@ -2301,60 +2300,11 @@ _DEFINITION_HEAD = re.compile(r"\s*(?:template\s*<[^()]*?>\s*)?[^()=;{}]*?\b(ope
                               r"|[A-Za-z_~]\w*)\s*\(")
 
 
-def _code_only(line):
-    """`line` as code: its string and character literals emptied, its /* */ and // comments removed. One scan from
-    the left (an apostrophe in a comment, Python's, opens no literal; a // in a string opens no comment)."""
-    out, k, n = [], 0, len(line)
-    while k < n:
-        two = line[k:k + 2]
-        if two == "//":
-            break
-        if two == "/*":
-            end = line.find("*/", k + 2)
-            out.append(" ")
-            k = n if end < 0 else end + 2
-            continue
-        if line[k] in "\"'":
-            lit = _CPP_LITERAL.match(line, k)
-            if lit:
-                out.append(line[k] * 2)
-                k = lit.end()
-                continue
-        out.append(line[k])
-        k += 1
-    return "".join(out)
-
-
-def _closing(text, start, opening, closing):
-    """The index of the bracket closing the one at text[start], or -1 when it does not close in `text`."""
-    depth = 0
-    for k in range(start, len(text)):
-        if text[k] == opening:
-            depth += 1
-        elif text[k] == closing:
-            depth -= 1
-            if depth == 0:
-                return k
-    return -1
-
-
 def _parameter_names(params):
     """The NAMED parameters of a parameter list's text (code only): split at the top-level commas, each one's
     default cut; an unnamed one (`const Input &`, `double`, `std::int64_t`) gives no name."""
-    parts, depth, cur = [], 0, ""
-    for ch in params:
-        if ch in "([{<":
-            depth += 1
-        elif ch in ")]}>":
-            depth -= 1
-        if ch == "," and depth == 0:
-            parts.append(cur)
-            cur = ""
-        else:
-            cur += ch
-    parts.append(cur)
     names = []
-    for part in parts:
+    for part in unread.pieces(params, "([{<", ")]}>"):
         depth, cut = 0, len(part)
         for k, ch in enumerate(part):
             if ch in "([{<":
@@ -2376,16 +2326,11 @@ def _parameter_names(params):
     return names
 
 
-def unused_parameters(text):
-    """Every (line number, function, parameter) of `text`'s function definitions whose body (the initializer list
-    included) never names a parameter of its own, read from the emitted text itself: a definition is one line opening
-    with its head and parameter list and its body's `{`; the body runs to its matching `}`. String literals and
-    comments are not uses."""
-    lines = text.split("\n")
-    code = [_code_only(line) for line in lines]
-    found = []
+def _definitions(lines):
+    """The function definitions of the emitted lines (unread.unused): a definition is one line opening with its head and
+    parameter list and its body's `{`; the body (the initializer list included) runs to its matching `}`."""
+    code = [unread.code_only(line, _CPP_LITERAL) for line in lines]
     i = 0
-    # (one pass over the emitted lines, at generation: a body found is skipped whole, so the scan is serial by nature)
     while i < len(lines):
         line = code[i]
         first = re.match(r"\s*(#|\w+)", line)
@@ -2394,7 +2339,7 @@ def unused_parameters(text):
             i += 1
             continue
         open_ = head.end() - 1
-        close = _closing(line, open_, "(", ")")
+        close = unread.closing(line, open_)
         rest = line[close + 1:] if close >= 0 else ""
         # (the body's `{`: the first one outside parentheses, past an initializer list's Model("X", {...}))
         brace, depth = -1, 0
@@ -2416,41 +2361,20 @@ def unused_parameters(text):
             i += 1
             continue
         # the body: from the parameter list's end to the `}` matching the body's `{`, over the lines it takes
-        body, depth, j = rest[:brace], 0, i
-        segment = rest[brace:]
-        while True:
-            for k, ch in enumerate(segment):
-                if ch == "{":
-                    depth += 1
-                elif ch == "}":
-                    depth -= 1
-                    if depth == 0:
-                        body += segment[:k + 1]
-                        break
-            else:
-                body += segment + "\n"
-                j += 1
-                if j >= len(lines):
-                    break
-                segment = code[j]
-                continue
-            break
-        for name in _parameter_names(line[open_ + 1:close]):
-            if not re.search(r"\b%s\b" % re.escape(name), body):
-                found.append((i + 1, head.group(1), name))
+        body, j = unread.braced(code, i, rest[brace:])
+        yield i, head.group(1), line[open_ + 1:close], rest[:brace] + body
         i = j + 1
-    return found
+
+
+def unused_parameters(text):
+    """Every (line number, function, parameter) of `text` whose body never names it (unread.unused)."""
+    return unread.unused(text, _definitions, _parameter_names)
 
 
 def no_unused_parameters(path, text):
-    """`text` when no function it defines names a parameter its body does not use; else generation FAILS
-    (UnusedParameter), naming each one."""
-    unused = unused_parameters(text)
-    if unused:
-        raise UnusedParameter("cpp_template: %s: %d named parameter(s) the generated body never sends: %s. Send each "
-                              "under its core name, or write it unnamed with the reason Python ignores it" % (
-                                  path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
-    return text
+    """`text` when no function it defines names a parameter its body does not use; else generation FAILS (UnusedParameter)."""
+    return unread.none_unused("cpp_template", path, text, unused_parameters(text), ". Send each under its core name, or write it "
+                              "unnamed with the reason Python ignores it")
 
 
 # ---- functions ----------------------------------------------------------------------------------------------------

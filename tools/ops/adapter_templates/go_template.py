@@ -77,6 +77,7 @@ from adapter_templates import names as naming
 from adapter_templates import plan
 from adapter_templates import forms_expect
 from adapter_templates import cross_language
+from adapter_templates import unread
 from adapter_templates import views
 
 LANG = "go"
@@ -4140,92 +4141,36 @@ def _view_renamed(fields):
     return {core: field for core, field in fields.items() if field != pascal(core)}
 
 
-class UnusedParameter(Exception):
-    """A generated Go function names a parameter its body never reads (lane fix-cpp-args, 2026-12-10: the conformal Fit
-    took xTrain and yTrain and sent only fitParamsArrays; Go's compiler says nothing of an unused parameter). Generation
-    FAILS naming the function and the parameter. Not a Refused (nothing catches it)."""
-
+UnusedParameter = unread.UnusedParameter  # a parameter that a body never reads (unread.py)
 
 #: a Go string, raw string or rune literal (its contents are not code: a key "X_train" is not a use of xTrain)
 _GO_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|`[^`]*`|\'(?:\\.|[^\'\\])*\'')
 _GO_FUNC_NAME = re.compile(r"\s*([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(")
 
 
-def _go_code_only(line):
-    """`line` as code: its literals emptied, its // and /* */ comments removed (one scan from the left; audit
-    fix-cpp-args: a `/* xTrain */` was read as a use)."""
-    out, k, n = [], 0, len(line)
-    while k < n:
-        if line.startswith("//", k):
-            break
-        if line.startswith("/*", k):
-            end = line.find("*/", k + 2)
-            out.append(" ")
-            k = n if end < 0 else end + 2
-            continue
-        if line[k] in "\"'`":
-            lit = _GO_LITERAL.match(line, k)
-            if lit:
-                out.append(line[k] * 2)
-                k = lit.end()
-                continue
-        out.append(line[k])
-        k += 1
-    return "".join(out)
-
-
-def _go_closing(text, start):
-    """The index of the parenthesis closing the one at text[start], or -1."""
-    depth = 0
-    for k in range(start, len(text)):
-        if text[k] == "(":
-            depth += 1
-        elif text[k] == ")":
-            depth -= 1
-            if depth == 0:
-                return k
-    return -1
-
-
 def _go_parameter_names(params):
     """The named parameters of a Go parameter list (`a, b Array, opts ...CallOption`: a, b, opts); an unnamed list
     (`Array, error`) or `_` gives none."""
-    parts, depth, cur = [], 0, ""
-    for ch in params:
-        if ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth -= 1
-        if ch == "," and depth == 0:
-            parts.append(cur.strip())
-            cur = ""
-        else:
-            cur += ch
-    parts.append(cur.strip())
-    parts = [p for p in parts if p]
+    parts = [p.strip() for p in unread.pieces(params) if p.strip()]
     if not any(len(p.split(None, 1)) == 2 for p in parts):
         return []
     return [p.split(None, 1)[0] for p in parts if p.split(None, 1)[0] != "_"]
 
 
-def unused_parameters(text):
-    """Every (line number, function, parameter) of `text`'s top-level functions (gofmt's form: `func` at column 0, a
-    body on its header's line or ending at a `}` line of column 0) whose body never names a parameter (the receiver
-    excluded). Literals and comments are not uses."""
-    lines = text.split("\n")
-    found = []
+def _go_functions(lines):
+    """The top-level functions of the emitted lines (unread.unused; gofmt's form: `func` at column 0, a body on its header's
+    line or ending at a `}` line of column 0), the receiver no parameter."""
     i = 0
-    # (one pass over the emitted lines, at generation: a body found is skipped whole, so the scan is serial by nature)
     while i < len(lines):
-        line = _go_code_only(lines[i])
+        line = unread.code_only(lines[i], _GO_LITERAL)
         if not line.startswith("func "):
             i += 1
             continue
         k = 4
         if line[k:].lstrip().startswith("("):
-            k = _go_closing(line, line.index("(", k)) + 1
+            k = unread.closing(line, line.index("(", k)) + 1
         head = _GO_FUNC_NAME.match(line, k) if k > 0 else None
-        close = _go_closing(line, head.end() - 1) if head else -1
+        close = unread.closing(line, head.end() - 1) if head else -1
         if close < 0:
             # (audit fix-cpp-args: a func whose parameter list does not close on its line would be one the scan cannot
             # see: generation fails rather than pass it unread)
@@ -4236,25 +4181,23 @@ def unused_parameters(text):
             body = []
             while j + 1 < len(lines) and lines[j + 1].rstrip() != "}":
                 j += 1
-                body.append(_go_code_only(lines[j]))
+                body.append(unread.code_only(lines[j], _GO_LITERAL))
             body = "\n".join(body)
             j += 1
         else:
             body = line[close + 1:]
-        for name in _go_parameter_names(line[head.end():close]):
-            if not re.search(r"\b%s\b" % re.escape(name), body):
-                found.append((i + 1, head.group(1), name))
+        yield i, head.group(1), line[head.end():close], body
         i = j + 1
-    return found
+
+
+def unused_parameters(text):
+    """Every (line number, function, parameter) of `text` whose body never names it (unread.unused)."""
+    return unread.unused(text, _go_functions, _go_parameter_names)
 
 
 def no_unused_parameters(path, text):
     """`text` when no function it defines names a parameter its body does not use; else generation FAILS."""
-    unused = unused_parameters(text)
-    if unused:
-        raise UnusedParameter("go_template: %s: %d named parameter(s) the generated body never sends: %s" % (
-            path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
-    return text
+    return unread.none_unused("go_template", path, text, unused_parameters(text))
 
 
 _ONE_LINE_FUNC = re.compile(r"^(func .*) \{ return (.*) \}$")
