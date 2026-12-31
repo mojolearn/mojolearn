@@ -3,7 +3,7 @@ function varargout = gaussian_filter1d(varargin)
 %   [out] = mojolearn.ndimage.gaussian_filter1d(input, sigma, axis, order, mode, cval, truncate, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-%     sigma: The standard deviation of the Gaussian, above 0 (int|float, required).
+%     sigma: The standard deviation of the Gaussian, above 0. In a session it may be a tensor of one number that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma (int|float, required).
 %     axis: The axis to filter along (int, default -1).
 %     order: 0 for the Gaussian, k for its k-th derivative (int, default 0).
 %     mode: How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis (str|tuple|list, default "reflect").

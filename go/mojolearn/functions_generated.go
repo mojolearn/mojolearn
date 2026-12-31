@@ -5985,8 +5985,8 @@ func AstroVincentyDirectDevice(v string) Option { return With("device", Str(v)) 
 func AstroVincentyDirectDeviceNone() Option { return With("device", None()) }
 
 // AstroKeplerToState is astro.kepler_to_state: Classical orbital elements to position and velocity (Vallado's COE2RV).
-// Its arrays: a (F32); ecc (F32); inc (F32); raan (F32); argp (F32); nu (F32).
-// Its options: AstroKeplerToStateMu, AstroKeplerToStateDeg, AstroKeplerToStateNumericMode, AstroKeplerToStateDevice.
+// Its arrays: a (F32); ecc (F32); inc (F32); raan (F32); argp (F32); nu (F32); mu (F32, nil: not given).
+// Its options: AstroKeplerToStateDeg, AstroKeplerToStateNumericMode, AstroKeplerToStateDevice.
 // It returns the function's outputs by name: r (data), v (data).
 //
 // Arrays:
@@ -5997,16 +5997,15 @@ func AstroVincentyDirectDeviceNone() Option { return With("device", None()) }
 //     every point.
 //   - argp: The argument of periapsis, in any shape; a single value is used for every point.
 //   - nu: The true anomaly, in any shape; a single value is used for every point.
+//   - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the
+//     velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH.
 //
 // Outputs:
 //   - r: Position (m), (items, 3).
 //   - v: Velocity (m / s), (items, 3).
-func AstroKeplerToState(a Array, ecc Array, inc Array, raan Array, argp Array, nu Array, opts ...Option) (Outputs, error) {
-	return fnAstroKeplerToState.call([]fnArray{{"a", a, rankAsGiven}, {"ecc", ecc, rankAsGiven}, {"inc", inc, rankAsGiven}, {"raan", raan, rankAsGiven}, {"argp", argp, rankAsGiven}, {"nu", nu, rankAsGiven}}, opts)
+func AstroKeplerToState(a Array, ecc Array, inc Array, raan Array, argp Array, nu Array, mu Array, opts ...Option) (Outputs, error) {
+	return fnAstroKeplerToState.call([]fnArray{{"a", a, rankAsGiven}, {"ecc", ecc, rankAsGiven}, {"inc", inc, rankAsGiven}, {"raan", raan, rankAsGiven}, {"argp", argp, rankAsGiven}, {"nu", nu, rankAsGiven}, {"mu", mu, rankAsGiven}}, opts)
 }
-
-// AstroKeplerToStateMu sets mu: The gravitational parameter (m^3 / s^2), positive. Default: 398600441800000.0.
-func AstroKeplerToStateMu(v float64) Option { return With("mu", Float(v)) }
 
 // AstroKeplerToStateDeg sets deg: Angles in degrees. Default: False.
 func AstroKeplerToStateDeg(v bool) Option { return With("deg", Bool(v)) }
@@ -6024,13 +6023,16 @@ func AstroKeplerToStateDevice(v string) Option { return With("device", Str(v)) }
 func AstroKeplerToStateDeviceNone() Option { return With("device", None()) }
 
 // AstroStateToKepler is astro.state_to_kepler: Position and velocity to classical orbital elements (poliastro's rv2coe).
-// Its arrays: r (F32); v (F32).
-// Its options: AstroStateToKeplerMu, AstroStateToKeplerDeg, AstroStateToKeplerNumericMode, AstroStateToKeplerDevice.
+// Its arrays: r (F32); v (F32); mu (F32, nil: not given).
+// Its options: AstroStateToKeplerDeg, AstroStateToKeplerNumericMode, AstroStateToKeplerDevice.
 // It returns the function's outputs by name: a (data), ecc (data), inc (data), raan (data), argp (data), nu (data).
 //
 // Arrays:
 //   - r: The positions (m), one or (items, 3).
 //   - v: The velocities (m / s), one or (items, 3).
+//   - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit
+//     (what depends on it is NaN for an orbit whose own is not above 0). The default is the
+//     Earth's, GM_EARTH.
 //
 // Outputs:
 //   - a: Semi-major axis (m).
@@ -6039,12 +6041,9 @@ func AstroKeplerToStateDeviceNone() Option { return With("device", None()) }
 //   - raan: Right ascension of the ascending node, [0, 2 pi).
 //   - argp: Argument of periapsis, [0, 2 pi).
 //   - nu: True anomaly, [-pi, pi).
-func AstroStateToKepler(r Array, v Array, opts ...Option) (Outputs, error) {
-	return fnAstroStateToKepler.call([]fnArray{{"r", r, rankAsGiven}, {"v", v, rankAsGiven}}, opts)
+func AstroStateToKepler(r Array, v Array, mu Array, opts ...Option) (Outputs, error) {
+	return fnAstroStateToKepler.call([]fnArray{{"r", r, rankAsGiven}, {"v", v, rankAsGiven}, {"mu", mu, rankAsGiven}}, opts)
 }
-
-// AstroStateToKeplerMu sets mu: The gravitational parameter (m^3 / s^2), positive. Default: 398600441800000.0.
-func AstroStateToKeplerMu(v float64) Option { return With("mu", Float(v)) }
 
 // AstroStateToKeplerDeg sets deg: Angles in degrees. Default: False.
 func AstroStateToKeplerDeg(v bool) Option { return With("deg", Bool(v)) }
@@ -6062,24 +6061,23 @@ func AstroStateToKeplerDevice(v string) Option { return With("device", Str(v)) }
 func AstroStateToKeplerDeviceNone() Option { return With("device", None()) }
 
 // AstroKeplerPropagate is astro.kepler_propagate: Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.
-// Its arrays: r0 (F32); v0 (F32); t (F32).
-// Its options: AstroKeplerPropagateMu, AstroKeplerPropagateNewtonIterations, AstroKeplerPropagateNumericMode, AstroKeplerPropagateDevice.
+// Its arrays: r0 (F32); v0 (F32); t (F32); mu (F32, nil: not given).
+// Its options: AstroKeplerPropagateNewtonIterations, AstroKeplerPropagateNumericMode, AstroKeplerPropagateDevice.
 // It returns the function's outputs by name: r (data), v (data).
 //
 // Arrays:
 //   - r0: The starting position of each body (m), (bodies, 3), or one of 3 values.
 //   - v0: The starting velocity of each body (m / s), in the shape of r0.
 //   - t: The times after the start at which the state is given (s).
+//   - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a
+//     body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH.
 //
 // Outputs:
 //   - r: Positions, (bodies, T, 3).
 //   - v: Velocities, (bodies, T, 3).
-func AstroKeplerPropagate(r0 Array, v0 Array, t Array, opts ...Option) (Outputs, error) {
-	return fnAstroKeplerPropagate.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t", t, rankAsGiven}}, opts)
+func AstroKeplerPropagate(r0 Array, v0 Array, t Array, mu Array, opts ...Option) (Outputs, error) {
+	return fnAstroKeplerPropagate.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t", t, rankAsGiven}, {"mu", mu, rankAsGiven}}, opts)
 }
-
-// AstroKeplerPropagateMu sets mu: The gravitational parameter (m^3 / s^2), positive. Default: 398600441800000.0.
-func AstroKeplerPropagateMu(v float64) Option { return With("mu", Float(v)) }
 
 // AstroKeplerPropagateNewtonIterations sets newton_iterations: Newton steps on Kepler's equation, 1 to 1000. Default: 12.
 func AstroKeplerPropagateNewtonIterations(v int64) Option {
@@ -6099,20 +6097,30 @@ func AstroKeplerPropagateDevice(v string) Option { return With("device", Str(v))
 func AstroKeplerPropagateDeviceNone() Option { return With("device", None()) }
 
 // AstroPropagateOrbits is astro.propagate_orbits: Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's RK45, RK23, DOP853, Radau, BDF and LSODA with its step control; RK4, leapfrog, Yoshida 4).
-// Its arrays: r0 (F32); v0 (F32); tEval (F32).
-// Its options: AstroPropagateOrbitsMethod, AstroPropagateOrbitsForceModel, AstroPropagateOrbitsT0, AstroPropagateOrbitsDt, AstroPropagateOrbitsRtol, AstroPropagateOrbitsAtol, AstroPropagateOrbitsMaxStep, AstroPropagateOrbitsFirstStep, AstroPropagateOrbitsMaxSteps, AstroPropagateOrbitsMu, AstroPropagateOrbitsJ2, AstroPropagateOrbitsREq, AstroPropagateOrbitsBallisticCoefficient, AstroPropagateOrbitsRho0, AstroPropagateOrbitsH0, AstroPropagateOrbitsScaleHeight, AstroPropagateOrbitsOmega, AstroPropagateOrbitsNumericMode, AstroPropagateOrbitsDevice.
+// Its arrays: r0 (F32); v0 (F32); tEval (F32); mu (F32, nil: not given); j2 (F32, nil: not given); rEq (F32, nil: not given); ballisticCoefficient (F32, nil: not given); rho0 (F32, nil: not given); h0 (F32, nil: not given); scaleHeight (F32, nil: not given); omega (F32, nil: not given).
+// Its options: AstroPropagateOrbitsMethod, AstroPropagateOrbitsForceModel, AstroPropagateOrbitsT0, AstroPropagateOrbitsDt, AstroPropagateOrbitsRtol, AstroPropagateOrbitsAtol, AstroPropagateOrbitsMaxStep, AstroPropagateOrbitsFirstStep, AstroPropagateOrbitsMaxSteps, AstroPropagateOrbitsNumericMode, AstroPropagateOrbitsDevice.
 // It returns the function's outputs by name: r (data), v (data).
 //
 // Arrays:
 //   - r0: The starting position of each body (m), (bodies, 3), or one of 3 values.
 //   - v0: The starting velocity of each body (m / s), in the shape of r0.
 //   - t_eval: The times at which the state is given (s), increasing.
+//   - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as
+//     each constant below may be (a body whose own constant is out of its range has rows of NaN).
+//     The default is the Earth's, GM_EARTH.
+//   - j2: The second zonal harmonic; J2_EARTH by default.
+//   - r_eq: The equatorial radius (m), positive; R_EARTH by default.
+//   - ballistic_coefficient: Cd A / m (m^2 / kg) of the drag models, non-negative.
+//   - rho0: The density at h0 (kg / m^3).
+//   - h0: The reference height of the atmosphere (m).
+//   - scale_height: The atmosphere's scale height (m), positive.
+//   - omega: The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default.
 //
 // Outputs:
 //   - r: Positions, (bodies, T, 3).
 //   - v: Velocities, (bodies, T, 3).
-func AstroPropagateOrbits(r0 Array, v0 Array, tEval Array, opts ...Option) (Outputs, error) {
-	return fnAstroPropagateOrbits.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}}, opts)
+func AstroPropagateOrbits(r0 Array, v0 Array, tEval Array, mu Array, j2 Array, rEq Array, ballisticCoefficient Array, rho0 Array, h0 Array, scaleHeight Array, omega Array, opts ...Option) (Outputs, error) {
+	return fnAstroPropagateOrbits.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"mu", mu, rankAsGiven}, {"j2", j2, rankAsGiven}, {"r_eq", rEq, rankAsGiven}, {"ballistic_coefficient", ballisticCoefficient, rankAsGiven}, {"rho0", rho0, rankAsGiven}, {"h0", h0, rankAsGiven}, {"scale_height", scaleHeight, rankAsGiven}, {"omega", omega, rankAsGiven}}, opts)
 }
 
 // AstroPropagateOrbitsMethod sets method: The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt. Default: 'RK45'.
@@ -6148,32 +6156,6 @@ func AstroPropagateOrbitsFirstStepNone() Option { return With("first_step", None
 // AstroPropagateOrbitsMaxSteps sets max_steps: The most steps of one body, at least 1. Default: 100000.
 func AstroPropagateOrbitsMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
 
-// AstroPropagateOrbitsMu sets mu: The gravitational parameter (m^3 / s^2), positive. Default: 398600441800000.0.
-func AstroPropagateOrbitsMu(v float64) Option { return With("mu", Float(v)) }
-
-// AstroPropagateOrbitsJ2 sets j2: The second zonal harmonic. Default: 0.00108262668.
-func AstroPropagateOrbitsJ2(v float64) Option { return With("j2", Float(v)) }
-
-// AstroPropagateOrbitsREq sets r_eq: The equatorial radius (m), positive. Default: 6378137.0.
-func AstroPropagateOrbitsREq(v float64) Option { return With("r_eq", Float(v)) }
-
-// AstroPropagateOrbitsBallisticCoefficient sets ballistic_coefficient: Cd A / m (m^2 / kg) of the drag models, non-negative. Default: 0.0.
-func AstroPropagateOrbitsBallisticCoefficient(v float64) Option {
-	return With("ballistic_coefficient", Float(v))
-}
-
-// AstroPropagateOrbitsRho0 sets rho0: The density at h0 (kg / m^3). Default: 1.225.
-func AstroPropagateOrbitsRho0(v float64) Option { return With("rho0", Float(v)) }
-
-// AstroPropagateOrbitsH0 sets h0: The reference height of the atmosphere (m). Default: 0.0.
-func AstroPropagateOrbitsH0(v float64) Option { return With("h0", Float(v)) }
-
-// AstroPropagateOrbitsScaleHeight sets scale_height: The atmosphere's scale height (m), positive. Default: 8500.0.
-func AstroPropagateOrbitsScaleHeight(v float64) Option { return With("scale_height", Float(v)) }
-
-// AstroPropagateOrbitsOmega sets omega: The atmosphere's rotation rate (rad / s). Default: 7.292115e-05.
-func AstroPropagateOrbitsOmega(v float64) Option { return With("omega", Float(v)) }
-
 // AstroPropagateOrbitsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func AstroPropagateOrbitsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -6187,20 +6169,26 @@ func AstroPropagateOrbitsDevice(v string) Option { return With("device", Str(v))
 func AstroPropagateOrbitsDeviceNone() Option { return With("device", None()) }
 
 // AstroBallisticTrajectory is astro.ballistic_trajectory: A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.
-// Its arrays: r0 (F32); v0 (F32); tEval (F32).
-// Its options: AstroBallisticTrajectoryMethod, AstroBallisticTrajectoryT0, AstroBallisticTrajectoryDt, AstroBallisticTrajectoryRtol, AstroBallisticTrajectoryAtol, AstroBallisticTrajectoryMaxStep, AstroBallisticTrajectoryFirstStep, AstroBallisticTrajectoryMaxSteps, AstroBallisticTrajectoryG, AstroBallisticTrajectoryBallisticCoefficient, AstroBallisticTrajectoryRho0, AstroBallisticTrajectoryH0, AstroBallisticTrajectoryScaleHeight, AstroBallisticTrajectoryNumericMode, AstroBallisticTrajectoryDevice.
+// Its arrays: r0 (F32); v0 (F32); tEval (F32); g (F32, nil: not given); ballisticCoefficient (F32, nil: not given); rho0 (F32, nil: not given); h0 (F32, nil: not given); scaleHeight (F32, nil: not given).
+// Its options: AstroBallisticTrajectoryMethod, AstroBallisticTrajectoryT0, AstroBallisticTrajectoryDt, AstroBallisticTrajectoryRtol, AstroBallisticTrajectoryAtol, AstroBallisticTrajectoryMaxStep, AstroBallisticTrajectoryFirstStep, AstroBallisticTrajectoryMaxSteps, AstroBallisticTrajectoryNumericMode, AstroBallisticTrajectoryDevice.
 // It returns the function's outputs by name: r (data), v (data).
 //
 // Arrays:
 //   - r0: The starting position of each body (m), (bodies, 3), or one of 3 values.
 //   - v0: The starting velocity of each body (m / s), in the shape of r0.
 //   - t_eval: The times at which the state is given (s), increasing.
+//   - g: Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant
+//     below may be (a body whose own constant is out of its range has rows of NaN).
+//   - ballistic_coefficient: Cd A / m (m^2 / kg), non-negative; 0: no drag.
+//   - rho0: The density at h0 (kg / m^3).
+//   - h0: The reference height of the atmosphere (m).
+//   - scale_height: The atmosphere's scale height (m), positive.
 //
 // Outputs:
 //   - r: Positions, (bodies, T, 3).
 //   - v: Velocities, (bodies, T, 3).
-func AstroBallisticTrajectory(r0 Array, v0 Array, tEval Array, opts ...Option) (Outputs, error) {
-	return fnAstroBallisticTrajectory.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}}, opts)
+func AstroBallisticTrajectory(r0 Array, v0 Array, tEval Array, g Array, ballisticCoefficient Array, rho0 Array, h0 Array, scaleHeight Array, opts ...Option) (Outputs, error) {
+	return fnAstroBallisticTrajectory.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"g", g, rankAsGiven}, {"ballistic_coefficient", ballisticCoefficient, rankAsGiven}, {"rho0", rho0, rankAsGiven}, {"h0", h0, rankAsGiven}, {"scale_height", scaleHeight, rankAsGiven}}, opts)
 }
 
 // AstroBallisticTrajectoryMethod sets method: The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt. Default: 'RK45'.
@@ -6232,23 +6220,6 @@ func AstroBallisticTrajectoryFirstStepNone() Option { return With("first_step", 
 
 // AstroBallisticTrajectoryMaxSteps sets max_steps: The most steps of one body, at least 1. Default: 100000.
 func AstroBallisticTrajectoryMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
-
-// AstroBallisticTrajectoryG sets g: Uniform gravity along -z (m / s^2). Default: 9.80665.
-func AstroBallisticTrajectoryG(v float64) Option { return With("g", Float(v)) }
-
-// AstroBallisticTrajectoryBallisticCoefficient sets ballistic_coefficient: Cd A / m (m^2 / kg), non-negative; 0: no drag. Default: 0.0.
-func AstroBallisticTrajectoryBallisticCoefficient(v float64) Option {
-	return With("ballistic_coefficient", Float(v))
-}
-
-// AstroBallisticTrajectoryRho0 sets rho0: The density at h0 (kg / m^3). Default: 1.225.
-func AstroBallisticTrajectoryRho0(v float64) Option { return With("rho0", Float(v)) }
-
-// AstroBallisticTrajectoryH0 sets h0: The reference height of the atmosphere (m). Default: 0.0.
-func AstroBallisticTrajectoryH0(v float64) Option { return With("h0", Float(v)) }
-
-// AstroBallisticTrajectoryScaleHeight sets scale_height: The atmosphere's scale height (m), positive. Default: 8500.0.
-func AstroBallisticTrajectoryScaleHeight(v float64) Option { return With("scale_height", Float(v)) }
 
 // AstroBallisticTrajectoryNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func AstroBallisticTrajectoryNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -29282,7 +29253,7 @@ func NdimageGaussianFilter1d(input Array, output Array, opts ...Option) (Outputs
 	return fnNdimageGaussianFilter1d.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
-// NdimageGaussianFilter1dSigma sets sigma (int|float: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, above 0. Required.
+// NdimageGaussianFilter1dSigma sets sigma (int|float: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, above 0. In a session it may be a tensor of one number that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma. Required.
 func NdimageGaussianFilter1dSigma(v Value) Option { return With("sigma", v) }
 
 // NdimageGaussianFilter1dAxis sets axis: The axis to filter along. Default: -1.
@@ -29331,7 +29302,7 @@ func NdimageGaussianFilter(input Array, output Array, opts ...Option) (Outputs, 
 	return fnNdimageGaussianFilter.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
-// NdimageGaussianFilterSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. Required.
+// NdimageGaussianFilterSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. In a session it may be a tensor that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma. Required.
 func NdimageGaussianFilterSigma(v Value) Option { return With("sigma", v) }
 
 // NdimageGaussianFilterOrder sets order (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): 0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis. Default: 0.
@@ -29559,7 +29530,7 @@ func NdimageGaussianLaplace(input Array, output Array, opts ...Option) (Outputs,
 	return fnNdimageGaussianLaplace.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
-// NdimageGaussianLaplaceSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. Required.
+// NdimageGaussianLaplaceSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. In a session it may be a tensor that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma. Required.
 func NdimageGaussianLaplaceSigma(v Value) Option { return With("sigma", v) }
 
 // NdimageGaussianLaplaceMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
@@ -29641,7 +29612,7 @@ func NdimageGaussianGradientMagnitude(input Array, output Array, opts ...Option)
 	return fnNdimageGaussianGradientMagnitude.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
-// NdimageGaussianGradientMagnitudeSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. Required.
+// NdimageGaussianGradientMagnitudeSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. In a session it may be a tensor that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma. Required.
 func NdimageGaussianGradientMagnitudeSigma(v Value) Option { return With("sigma", v) }
 
 // NdimageGaussianGradientMagnitudeMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
@@ -30332,7 +30303,7 @@ func NdimageFourierGaussian(input Array, output Array, opts ...Option) (Outputs,
 	return fnNdimageFourierGaussian.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
-// NdimageFourierGaussianSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's standard deviation, one value or one for each axis. Required.
+// NdimageFourierGaussianSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's standard deviation, one value or one for each axis. In a session it may be a tensor that requires a gradient. Required.
 func NdimageFourierGaussianSigma(v Value) Option { return With("sigma", v) }
 
 // NdimageFourierGaussianN sets n: Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform. Default: -1.
@@ -41960,7 +41931,7 @@ func SignalWhittakerHenderson(signal Array, weights Array, opts ...Option) (Outp
 	return fnSignalWhittakerHenderson.call([]fnArray{{"signal", signal, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
 }
 
-// SignalWhittakerHendersonLamb sets lamb (str|float: give a Value, such as Int, Float, Str, Dict or None): The penalty, or 'reml'. One of 'reml'. Default: 'reml'.
+// SignalWhittakerHendersonLamb sets lamb (str|float: give a Value, such as Int, Float, Str, Dict or None): The penalty, or 'reml'. In a session a penalty may be a tensor of one number that requires a gradient; the one 'reml' chooses has none. One of 'reml'. Default: 'reml'.
 func SignalWhittakerHendersonLamb(v Value) Option { return With("lamb", v) }
 
 // SignalWhittakerHendersonOrder sets order: The order of the differences, at least 1. Default: 2.
@@ -44723,7 +44694,7 @@ func SignalFreqs(b Array, a Array, opts ...Option) (Outputs, error) {
 	return fnSignalFreqs.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
 }
 
-// SignalFreqsWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, or the frequencies in rad/s. Default: 200.
+// SignalFreqsWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, or the frequencies in rad/s. In a session the frequencies may be a 1-D tensor that requires a gradient. Default: 200.
 func SignalFreqsWorN(v Value) Option { return With("worN", v) }
 
 // SignalFreqsPlot sets plot: SciPy's callback: only None is taken; the answer is returned. Default: None.
@@ -44757,7 +44728,7 @@ func SignalFreqsZpk(z Array, p Array, opts ...Option) (Outputs, error) {
 // SignalFreqsZpkK sets k: The gain. Required.
 func SignalFreqsZpkK(v float64) Option { return With("k", Float(v)) }
 
-// SignalFreqsZpkWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, or the frequencies in rad/s. Default: 200.
+// SignalFreqsZpkWorN sets worN (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of frequencies, or the frequencies in rad/s. In a session the frequencies may be a 1-D tensor that requires a gradient. Default: 200.
 func SignalFreqsZpkWorN(v Value) Option { return With("worN", v) }
 
 // SignalFreqsZpkDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -47987,6 +47958,52 @@ func SparseLinalgMatrixPowerDevice(v string) Option { return With("device", Str(
 
 // SparseLinalgMatrixPowerDeviceNone sets device to None.
 func SparseLinalgMatrixPowerDeviceNone() Option { return With("device", None()) }
+
+// SparseLinalgMultigridSolve is sparse.linalg.multigrid_solve: Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. Example: multigrid_solve(None, [3, 0], A=[[2, -1], [-1, 2]]) has x = [2, 1].
+// Its arrays: hierarchy (U32, nil: not given); b (F32); x0 (F32, nil: not given); a (F32/U32, or a *CSR, nil: not given).
+// Its options: SparseLinalgMultigridSolveTol, SparseLinalgMultigridSolveMaxiter, SparseLinalgMultigridSolveCycle, SparseLinalgMultigridSolveAccel, SparseLinalgMultigridSolveMethod, SparseLinalgMultigridSolveDevice.
+// It returns the function's outputs by name: x (data), info (data), residuals (data).
+//
+// Arrays:
+//   - hierarchy: The hierarchy, or None to make one of A.
+//   - b: The right side, (N,) or (N, 1).
+//   - x0: The start, (N,) or (N, 1); None is zero.
+//   - A: The matrix of the system, sparse or dense; None: the one the hierarchy was made of.
+//
+// Outputs:
+//   - x: The solution, (N,).
+//   - info: 0: converged; more than 0: not converged, the number of cycles made.
+//   - residuals: Without accel: the residual's norm before the first cycle and after each.
+func SparseLinalgMultigridSolve(hierarchy Array, b Array, x0 Array, a Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgMultigridSolve.call([]fnArray{{"hierarchy", hierarchy, 1}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"A", a, rank1or2}}, opts)
+}
+
+// SparseLinalgMultigridSolveTol sets tol: The residual's norm to reach, as a share of b's (of 1 where b is zero), at least 0 and below 1. Default: 1e-05.
+func SparseLinalgMultigridSolveTol(v float64) Option { return With("tol", Float(v)) }
+
+// SparseLinalgMultigridSolveMaxiter sets maxiter: The most cycles, or iterations of accel. None: 100. Default: None.
+func SparseLinalgMultigridSolveMaxiter(v int64) Option { return With("maxiter", Int(v)) }
+
+// SparseLinalgMultigridSolveMaxiterNone sets maxiter to None.
+func SparseLinalgMultigridSolveMaxiterNone() Option { return With("maxiter", None()) }
+
+// SparseLinalgMultigridSolveCycle sets cycle: How often each level visits the next: 'V' once, 'W' twice, 'F' once by an F cycle and once by a V one. 'V' and 'W' are symmetric for a symmetric matrix and like smoothers; 'F' is not. One of 'V', 'W', 'F'. Default: 'V'.
+func SparseLinalgMultigridSolveCycle(v string) Option { return With("cycle", Str(v)) }
+
+// SparseLinalgMultigridSolveAccel sets accel: The Krylov method that runs with the cycle as its preconditioner: 'cg' and 'minres' for a symmetric cycle, 'gmres' and 'bicgstab' for any. One of 'cg', 'bicgstab', 'gmres', 'minres'. Default: None.
+func SparseLinalgMultigridSolveAccel(v string) Option { return With("accel", Str(v)) }
+
+// SparseLinalgMultigridSolveAccelNone sets accel to None.
+func SparseLinalgMultigridSolveAccelNone() Option { return With("accel", None()) }
+
+// SparseLinalgMultigridSolveMethod sets method: Which hierarchy is made of A where none is given, with that solver's defaults. One of 'ruge_stuben', 'smoothed_aggregation'. Default: 'smoothed_aggregation'.
+func SparseLinalgMultigridSolveMethod(v string) Option { return With("method", Str(v)) }
+
+// SparseLinalgMultigridSolveDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SparseLinalgMultigridSolveDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseLinalgMultigridSolveDeviceNone sets device to None.
+func SparseLinalgMultigridSolveDeviceNone() Option { return With("device", None()) }
 
 // SparseLinalgOperatorIdentity is sparse.linalg.operator_identity: The identity operator of order n, what LinearOperator.identity(n) makes. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].
 // Its options: SparseLinalgOperatorIdentityN, SparseLinalgOperatorIdentityDevice.

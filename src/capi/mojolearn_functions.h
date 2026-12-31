@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4615
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 366435026966760387LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1002273988129667978LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -502,7 +502,7 @@
  *   array  raan                 data       F32 [...]
  *   array  argp                 data       F32 [...]
  *   array  nu                   data       F32 [...]
- *   value  mu                   number                 construct default 398600441800000.0
+ *   array  mu                   data       F32 [...] (optional)
  *   value  deg                  truthy                 construct default false
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -515,7 +515,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  r                    data       F32 [...]
  *   array  v                    data       F32 [...]
- *   value  mu                   number                 construct default 398600441800000.0
+ *   array  mu                   data       F32 [...] (optional)
  *   value  deg                  truthy                 construct default false
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -533,7 +533,7 @@
  *   array  r0                   data       F32 [...]
  *   array  v0                   data       F32 [...]
  *   array  t                    times      F32 [...]
- *   value  mu                   number                 construct default 398600441800000.0
+ *   array  mu                   data       F32 [...] (optional)
  *   value  newton_iterations    number                 construct default 12
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -547,6 +547,14 @@
  *   array  r0                   data       F32 [...]
  *   array  v0                   data       F32 [...]
  *   array  t_eval               times      F32 [...]
+ *   array  mu                   data       F32 [...] (optional)
+ *   array  j2                   data       F32 [...] (optional)
+ *   array  r_eq                 data       F32 [...] (optional)
+ *   array  ballistic_coefficient data       F32 [...] (optional)
+ *   array  rho0                 data       F32 [...] (optional)
+ *   array  h0                   data       F32 [...] (optional)
+ *   array  scale_height         data       F32 [...] (optional)
+ *   array  omega                data       F32 [...] (optional)
  *   value  method               ignored                construct default "RK45"
  *   value  force_model          ignored                construct default "two_body"
  *   value  t0                   number                 construct default 0.0
@@ -556,14 +564,6 @@
  *   value  max_step             number                 construct default "inf"
  *   value  first_step           union                  construct default null
  *   value  max_steps            number                 construct default 100000
- *   value  mu                   number                 construct default 398600441800000.0
- *   value  j2                   number                 construct default 0.00108262668
- *   value  r_eq                 number                 construct default 6378137.0
- *   value  ballistic_coefficient number                 construct default 0.0
- *   value  rho0                 number                 construct default 1.225
- *   value  h0                   number                 construct default 0.0
- *   value  scale_height         number                 construct default 8500.0
- *   value  omega                number                 construct default 7.292115e-05
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output r                    data   F32 [...]
@@ -576,6 +576,11 @@
  *   array  r0                   data       F32 [...]
  *   array  v0                   data       F32 [...]
  *   array  t_eval               times      F32 [...]
+ *   array  g                    data       F32 [...] (optional)
+ *   array  ballistic_coefficient data       F32 [...] (optional)
+ *   array  rho0                 data       F32 [...] (optional)
+ *   array  h0                   data       F32 [...] (optional)
+ *   array  scale_height         data       F32 [...] (optional)
  *   value  method               ignored                construct default "RK45"
  *   value  t0                   number                 construct default 0.0
  *   value  dt                   union                  construct default null
@@ -584,11 +589,6 @@
  *   value  max_step             number                 construct default "inf"
  *   value  first_step           union                  construct default null
  *   value  max_steps            number                 construct default 100000
- *   value  g                    number                 construct default 9.80665
- *   value  ballistic_coefficient number                 construct default 0.0
- *   value  rho0                 number                 construct default 1.225
- *   value  h0                   number                 construct default 0.0
- *   value  scale_height         number                 construct default 8500.0
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output r                    data   F32 [...]

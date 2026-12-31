@@ -4,7 +4,7 @@ function varargout = freqs(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     b: an array (F64/C128). The numerator's coefficients, real or complex, 1-D.
 %     a: an array (F64/C128). The denominator's coefficients, real or complex, highest power first, 1-D.
-%     worN: The number of frequencies, or the frequencies in rad/s (int|list|tuple|array|None, default 200).
+%     worN: The number of frequencies, or the frequencies in rad/s. In a session the frequencies may be a 1-D tensor that requires a gradient (int|list|tuple|array|None, default 200).
 %     plot: SciPy's callback: only None is taken; the answer is returned (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: w, h

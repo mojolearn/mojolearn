@@ -155,31 +155,31 @@ fn stub_forms_typed_entries() {
         mojolearn::functions::astro::vincenty_inverse(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).deg(false).tol(0.5).max_iter(2).call_in(&s).unwrap_or_else(|e| panic!("astro.vincenty_inverse: {e}"));
         check("astro.vincenty_inverse in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.vincenty_inverse"] as &[&str]), ("value arguments", &["tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tdeg,b0", "ttol,f0.5", "tmax_iter,i2"] as &[&str])]);
     }
-    mojolearn::functions::astro::kepler_to_state(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap(), ArrayRef::new(&[41.0f64, 42.0, 43.0], &[3]).unwrap(), ArrayRef::new(&[51.0f64, 52.0, 53.0], &[3]).unwrap()).mu(0.5).deg(true).call().unwrap_or_else(|e| panic!("astro.kepler_to_state: {e}"));
+    mojolearn::functions::astro::kepler_to_state(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap(), ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap(), ArrayRef::new(&[41.0f64, 42.0, 43.0], &[3]).unwrap(), ArrayRef::new(&[51.0f64, 52.0, 53.0], &[3]).unwrap()).mu(Value::Float(0.5)).deg(true).call().unwrap_or_else(|e| panic!("astro.kepler_to_state: {e}"));
     check("astro.kepler_to_state", &record_last(), &[("function astro.kepler_to_state", &[] as &[&str]), ("array a", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array ecc", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array inc", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array raan", &["rank=1", "shape=3", "sum=96"] as &[&str]), ("array argp", &["rank=1", "shape=3", "sum=126"] as &[&str]), ("array nu", &["rank=1", "shape=3", "sum=156"] as &[&str]), ("value mu", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value deg", &["kind=BOOL", "number=1"] as &[&str])]);
     {
         let s = mojolearn::Session::builder().build().unwrap();
         let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
         let _ = x;
-        mojolearn::functions::astro::kepler_to_state(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).mu(0.5).deg(true).call_in(&s).unwrap_or_else(|e| panic!("astro.kepler_to_state: {e}"));
+        mojolearn::functions::astro::kepler_to_state(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).mu(Value::Float(0.5)).deg(true).call_in(&s).unwrap_or_else(|e| panic!("astro.kepler_to_state: {e}"));
         check("astro.kepler_to_state in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.kepler_to_state"] as &[&str]), ("value arguments", &["ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,f0.5", "tdeg,b1"] as &[&str])]);
     }
-    mojolearn::functions::astro::state_to_kepler(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).mu(0.5).deg(true).call().unwrap_or_else(|e| panic!("astro.state_to_kepler: {e}"));
+    mojolearn::functions::astro::state_to_kepler(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap()).mu(Value::Float(0.5)).deg(true).call().unwrap_or_else(|e| panic!("astro.state_to_kepler: {e}"));
     check("astro.state_to_kepler", &record_last(), &[("function astro.state_to_kepler", &[] as &[&str]), ("array r", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array v", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value mu", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value deg", &["kind=BOOL", "number=1"] as &[&str])]);
     {
         let s = mojolearn::Session::builder().build().unwrap();
         let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
         let _ = x;
-        mojolearn::functions::astro::state_to_kepler(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).mu(0.5).deg(true).call_in(&s).unwrap_or_else(|e| panic!("astro.state_to_kepler: {e}"));
+        mojolearn::functions::astro::state_to_kepler(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).mu(Value::Float(0.5)).deg(true).call_in(&s).unwrap_or_else(|e| panic!("astro.state_to_kepler: {e}"));
         check("astro.state_to_kepler in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.state_to_kepler"] as &[&str]), ("value arguments", &["tr,#1", "tv,#1", "tmu,f0.5", "tdeg,b1"] as &[&str])]);
     }
-    mojolearn::functions::astro::kepler_propagate(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).mu(0.5).newton_iterations(2).call().unwrap_or_else(|e| panic!("astro.kepler_propagate: {e}"));
+    mojolearn::functions::astro::kepler_propagate(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).mu(Value::Float(0.5)).newton_iterations(2).call().unwrap_or_else(|e| panic!("astro.kepler_propagate: {e}"));
     check("astro.kepler_propagate", &record_last(), &[("function astro.kepler_propagate", &[] as &[&str]), ("array r0", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array v0", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array t", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("value mu", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value newton_iterations", &["kind=INT", "integer=2"] as &[&str])]);
     {
         let s = mojolearn::Session::builder().build().unwrap();
         let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
         let _ = x;
-        mojolearn::functions::astro::kepler_propagate(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).mu(0.5).newton_iterations(2).call_in(&s).unwrap_or_else(|e| panic!("astro.kepler_propagate: {e}"));
+        mojolearn::functions::astro::kepler_propagate(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).mu(Value::Float(0.5)).newton_iterations(2).call_in(&s).unwrap_or_else(|e| panic!("astro.kepler_propagate: {e}"));
         check("astro.kepler_propagate in a session", &record_last(), &[("value function", &["kind=TEXT", "text=astro.kepler_propagate"] as &[&str]), ("value arguments", &["tr0,#1", "tv0,#1", "tt,#1", "tmu,f0.5", "tnewton_iterations,i2"] as &[&str])]);
     }
     mojolearn::functions::astro::propagate_orbits(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).method("a").t0(0.5).max_steps(2).call().unwrap_or_else(|e| panic!("astro.propagate_orbits: {e}"));

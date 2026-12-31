@@ -5,7 +5,7 @@ function varargout = kepler_propagate(varargin)
 %     r0: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 %     v0: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 %     t: an array (F32). The times after the start at which the state is given (s).
-%     mu: The gravitational parameter (m^3 / s^2), positive (float, default 398600441800000.0).
+%     mu: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH.
 %     newton_iterations: Newton steps on Kepler's equation, 1 to 1000 (int, default 12).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
