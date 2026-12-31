@@ -139,6 +139,7 @@ RUNTIME_NAMES = {
     "DeviceWord", "LoadOn", "newModelBlock", "CheckResultObject", "BoolVector",
     # lane forms-a (runtime_forms.go: containers, folds, lent float32, the ABI 15 reads, the record sent as its parts)
     # (lane thin6-g1: itemOf, tupleOf, rowWidth, rowsOf, tupleRowsOf and containerOf deleted, thin6-core M1)
+    "numberArray", "callNumbers", "withArray",
     "FoldPair", "FoldPairs", "Float32Value", "Record", "RecordOf", "convertAll", "elementsOf", "textsOf",
     "attributeTexts", "keysAs", "outputForm", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
     # lane adapters-thin (THE CORE FORMS: the one nested reader, the list form, digest's tree)
@@ -869,6 +870,12 @@ def option_funcs(names, prefix, owner, params, kind, ctor):
             out.append("// %s sets %s: %s" % (name, p["name"], param_text))
             out.append("func %s(v %s) %s { return %s(%s, %s) }" % (name, gotype, kind, ctor, key, conv))
             out.append("")
+            if p.get("array_form"):
+                array = names.take(name + "Array", "%s parameter %s (an array)" % (owner, p["name"]))
+                out.append("// %s sets %s to an array (%s), in the place of the one number of %s." % (
+                    array, p["name"], "/".join(p["array_form"].get("dtypes") or []), name))
+                out.append("func %s(a Array) %s { return withArray(%s, a) }" % (array, kind, key))
+                out.append("")
             if p.get("lent_text"):
                 # lane adapt2 (nn2b2 W2): an integer beyond int64, as its decimal text
                 big = names.take(name + "Decimal", "%s parameter %s (its decimal text)" % (owner, p["name"]))
@@ -2742,13 +2749,17 @@ def function_go(names, f):
         # nested and sizes outputs (the core's: no dst; Items / Map), handles, states, presented once per call
         # (runtime_forms.go applyForms)
         words = ", forms: " + forms
+    if f["numbers"]:
+        # the options the core takes among the arrays (plan.numbers_named: an orbit's mu, one number or one a body)
+        words += ", numbers: []string{%s}" % ", ".join(map(go_str, f["numbers"]))
     # (thin-g1 audit: no `lists` word: a list output is one nested Output the core answers, read like any other)
     out = ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), words), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
     if docs:
         out.append("// Its arrays: %s." % "; ".join(docs))
     if made:
-        out.append("// Its options: %s." % ", ".join(made.values()))
+        out.append("// Its options: %s." % ", ".join(
+            list(made.values()) + [made[n] + "Array" for n in f["numbers"]]))
     # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): a function that answers ONE
     # new state returns the caller's model of the output's declared class (its generated type, *SingleCellData; else
     # the Estimator of its class), as Python returns it: `d, err := AdaptersH5adReadH5ad(...); d.Get(...)`. Made once
@@ -2793,6 +2804,11 @@ def function_go(names, f):
         out.append("\tarrays_ := make([]fnArray, 0, %d)" % len(steps))
         out += steps
         call = "%s.call(arrays_, %s)" % (var, given)
+    if f["numbers"]:
+        if answer is not None:
+            raise ValueError("go_template: function %s answers an object and has a named number that is an array (%s)" % (
+                f["path"], ", ".join(f["numbers"])))
+        call = call.replace(".call(", ".callNumbers(", 1)
     if answer is not None:
         # (runtime_objects.go answeredCall: this same call, and the object of what it answers)
         out += ["\theld_, err_ := answeredCall(%s, %s)" % (object_row(answer), call.replace(".call(", ", ", 1)[:-1]),
@@ -3486,6 +3502,9 @@ def forms_typed_go(plans):
         for n, kind, v, _req in c["values"]:
             p = r["params"][n]
             args.append("%s(%s)" % (r["options"][n], _go_value(_go_option_type(p), kind, v, "state_")))
+        # (an array that also takes a number is its own option: plan.numbers_named)
+        numbers = [n for n in sent if n not in r["arrays"]]
+        args += ["%sArray(typedArray(%d, %d))" % (r["options"][n], sent[n], c["offsets"][n]) for n in numbers]
         body += ["\t\t\t_, err := %s(%s)" % (r["go"], ", ".join(args)) if not body else
                  "\t\t\t_, err = %s(%s)" % (r["go"], ", ".join(args)), "\t\t\treturn err"]
         out += ["\t\t{%s, func() error {" % go_str(c["path"])] + body + ["\t\t}, %s}," % expect_go(c["expect"])]
@@ -3493,7 +3512,8 @@ def forms_typed_go(plans):
             # lane w885: the same function called in a session, a tensor for each array
             args = ["x_" if n in sent else "nil" for n in r["arrays"]]
             args += ["%s(%s)" % (r["options"][n], _go_value(_go_option_type(r["params"][n]), kind, v, ""))
-                     for n, kind, v, _req in c["values"]] + ["InSession(s_)"]
+                     for n, kind, v, _req in c["values"]]
+            args += ["%sArray(x_)" % r["options"][n] for n in numbers] + ["InSession(s_)"]
             out += ["\t\t{%s, func() error {" % go_str(c["path"] + " in a session"),
                     "\t\t\ts_, err := %s(%s{})" % (session["new"], session["struct"]), "\t\t\tif err != nil {",
                     "\t\t\t\treturn err", "\t\t\t}", "\t\t\tdefer s_.Release()",
@@ -3929,8 +3949,8 @@ def render(manifest, conformance, function_conformance=None):
     """The Go files; `function_conformance` is conformance.cases' X records, handed over by gen_adapters.py
     (lane P3-W1B: its cases inline; this template reads no file itself)."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
-    # the manifest is read once (plan.build_plans); everything below renders plans
-    plans = plan.build_plans(manifest, conformance, function_conformance)
+    # the manifest is read once (plan.language_plans); everything below renders plans
+    plans = plan.language_plans(LANG, manifest, conformance, function_conformance)
     FORMS.start()
     names = Names()
     estimators = estimators_go(plans, names)

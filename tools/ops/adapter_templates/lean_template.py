@@ -1660,6 +1660,11 @@ def function_text(f, slot, answers=None):
         # (lane w630a: no Runtime.functionShaped, genfix4 G4-1's one RESULT field per key, deleted with read_h5ad's
         # `elements`; lane behind-c-b, E4: no `follows` word, mojolearn_function_call_form answers it)
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
+        if f["numbers"]:
+            # the named values the core takes among the arrays (plan.numbers_named: an orbit's mu), one `Arg` for both forms
+            call = "Runtime.functionNumbers %d %s (%s) #[%s] %s" % (
+                slot, lean_string(f["path"]), arr, ", ".join(map(lean_string, f["numbers"])), kw)
+            text += " %s: one number, or an `NDArray`." % ", ".join("`%s`" % camel(n) for n in f["numbers"])
     if answers is not None:
         return [doc(text + " They are held by the `%s` it returns." % answers[0]),
                 "def %s %s : IO %s := do" % (f["lean_name"], " ".join(args), answers[0]),
@@ -2913,7 +2918,7 @@ def render(manifest, conformance, function_conformance=None):
     """The Lean package's generated files (repo-relative path -> text). `function_conformance` is not read: the Lean
     tests call the functions they check by their generated names."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
-    plans = plan.build_plans(manifest, conformance, function_conformance)   # the manifest is read once
+    plans = plan.language_plans(LANG, manifest, conformance, function_conformance)   # the manifest is read once
     estimators, left = lean_offered(plans)
     classes = [e for e in estimators if not e.get("named_ctor")]
     namespaces = module_namespaces(plans, classes)

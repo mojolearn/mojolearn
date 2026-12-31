@@ -28,6 +28,7 @@ import "C"
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unsafe"
@@ -825,6 +826,48 @@ func wholeOf(v any, name string) (Array, error) {
 	}
 	return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s is an Array or a Record of its parts, not %T", name, v))
 }
+
+// numberArray is a number where a function takes an array that may be one number (an orbit's mu): an array of rank 0; in a
+// Session's call the number it is (sessionArray).
+type numberArray struct {
+	Array
+	value Value
+}
+
+// callNumbers is the call of a function some of whose options the core takes among the arrays (f.numbers): an option's
+// number as an array of rank 0, its array (withArray) as itself, None or a nil array as one not given.
+func (f *function) callNumbers(arrays []fnArray, opts []Option) (Outputs, error) {
+	opts, err := paramOptions(nil, opts) // (a Set value by its Go type)
+	if err != nil {
+		return nil, err
+	}
+	left := make([]Option, 0, len(opts))
+	for _, o := range opts { // small-loop(one call's options)
+		if o.dstOf != "" || !slices.Contains(f.numbers, o.key) {
+			left = append(left, o)
+			continue
+		}
+		given := o.dst
+		if given == nil {
+			switch o.value.kind {
+			case C.MOJOLEARN_VALUE_NONE:
+				continue
+			case C.MOJOLEARN_VALUE_FLOAT:
+				given = numberArray{&Tensor[float64]{Extents: []int{}, Data: []float64{o.value.number}}, o.value}
+			case C.MOJOLEARN_VALUE_INT:
+				given = numberArray{&Tensor[int64]{Extents: []int{}, Data: []int64{o.value.integer}}, o.value}
+			default: // (no number and no array: the core refuses it in its words)
+				left = append(left, o)
+				continue
+			}
+		}
+		arrays = append(arrays, fnArray{o.key, given, rankAsGiven})
+	}
+	return f.call(arrays, left)
+}
+
+// withArray is the option that gives the array a in the place of the number that key takes (a nil a: not given).
+func withArray(key string, a Array) Option { return Option{key: key, dst: a} }
 
 // partOf is the part `name` of an argument given as a Record (or Outputs), else nil (not sent).
 func partOf(v any, name string) Array {
