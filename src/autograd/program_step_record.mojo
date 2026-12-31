@@ -110,6 +110,21 @@ struct StepRecord(Movable):
     #: pass makes no word (that graph is dropped: `Tape.forward_only`) and its recomputed pass makes and reads it. The
     #: build's define says whether any word is kept at all
     var word_kept: List[Int]
+    #: A SOLVER'S NODE (lane w1224; autograd/solver_node.mojo, the one statement of what a solver's backward keeps of its
+    #: states and makes again; `solver_node_of` is the one place such a node is read). By value: `solver[v]` the row of
+    #: the node's function (SOLVER_HOLDS_*; SOLVER_NO_ROW, -1, for every value that is no solver's node); `interior[v]`
+    #: the states its backward walks, its steps (-1: the run's count, adaptive steps or a count given as a tensor; 0: it
+    #: walks none); `interior_keep[v]` the stride: 1 every state kept, k > 1 every k-th and the k - 1 between made again in
+    #: the backward (the SAME retain-or-recompute decision as `fate`, at the size of a solve: `solver_keep`, whose root
+    #: rule is `checkpoint_segments`' own count rule), SOLVER_KEEP_NOTHING (0) where no gradient flows through the node
+    #: (no adjoint runs and nothing is retained), SOLVER_KEEP_AT_RUN (-1) where the family applies the rule to the count
+    #: it knows when it runs. The solver's states are no slots of the tape (they are the solver's own, on the executor):
+    #: the placement never hands them back; the record carries the decision and the counts, so that a step's peak is
+    #: stated in one place: `SolverNode.states().held()` states of the node beside the retained activations.
+    #: (Applied by lane w1223 from ~/mojolearn-evidence/w1224/for_the_merge.txt part A, as written.)
+    var solver: List[Int]
+    var interior: List[Int]
+    var interior_keep: List[Int]
     #: False: the description holds an operation that declares nothing of what it writes or keeps; every value is
     #: STEP_RETAIN and `last` says the step's end
     var provable: Bool
@@ -130,6 +145,9 @@ struct StepRecord(Movable):
         self.source = List[Int](length=inputs + nodes, fill=-1)
         self.gradient_from = List[Int](length=inputs + nodes, fill=-1)
         self.word_kept = List[Int](length=inputs + nodes, fill=-1)
+        self.solver = List[Int](length=inputs + nodes, fill=-1)
+        self.interior = List[Int](length=inputs + nodes, fill=0)
+        self.interior_keep = List[Int](length=inputs + nodes, fill=0)
         self.provable = False
         self.inputs = inputs
         self.nodes = nodes

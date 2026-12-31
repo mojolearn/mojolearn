@@ -208,6 +208,9 @@ from autograd.op_declared import op_result_ints, OPR_FLOATS, OPC_CHECKPOINT, CKP
 from autograd.program import PROGRAM_PARAM_WEIGHT
 from autograd.program_random import program_node_random
 from autograd.program_step_record import StepRecord, StepPlacement, STEP_FREE, STEP_RETAIN, GRAPH_STEP_PLACEMENT
+# lane w1224 (its for_the_merge.txt part B, applied by lane w1223): a solver's node is read in ONE place, and the count
+# rule of a checkpointed segment and of a solver's kept states is ONE function (a leaf: no import of ours)
+from autograd.solver_node import solver_node_of, solver_root, SOLVER_FUNCTION_CODE
 # lane w1176: the chain of elementwise steps, and the last code of the session's own tensor operations
 from autograd.op_declared import (
     op_chain_step, op_chain_floats, OPC_CHAIN, CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE,
@@ -466,6 +469,17 @@ def step_record(p: OpsProgram, trainable: List[Bool]) -> StepRecord:
         var words = p.i_at[k + 1] - p.i_at[k]
         if record.flows[p.n_in + k] and op_kept_word(p.code[k], words, p.ints[p.i_at[k]] if words > 0 else 0):
             record.word_kept[p.n_in + k] = STEP_RETAIN
+    # A SOLVER'S NODE (lane w1224): what its backward keeps of the solve's interior and makes again, read from the node's
+    # own words by the one reader (autograd/solver_node.mojo `solver_node_of`: the function's row, the step count where
+    # it is a recorded word, the caller's checkpoint_every). Off every gradient's way no adjoint runs and nothing is
+    # kept. Before `provable`: a function node is undeclared, and its record is filled for a step that is not proved too
+    for k in range(n):  # driver-loop: over the operations, once a record
+        if p.code[k] != SOLVER_FUNCTION_CODE:
+            continue
+        var solved = solver_node_of(p.ints, p.i_at[k], p.i_at[k + 1], record.flows[p.n_in + k])
+        record.solver[p.n_in + k] = solved.holds
+        record.interior[p.n_in + k] = solved.interior
+        record.interior_keep[p.n_in + k] = solved.keep
     record.provable = True
     for k in range(n):  # driver-loop: over the operations
         if _life(p, k) == OPL_UNDECLARED:
@@ -628,10 +642,8 @@ def fold_nodes_of(p: OpsProgram, record: StepRecord, schedule: Int) -> List[Int]
 def _checkpoint_stride(count: Int) -> Int:
     """The least k with k * k >= count: how many nodes a checkpointed segment of a run of `count` holds (`checkpoint_segments`,
     THE COST RULE)."""
-    var k = 1
-    while k * k < count:  # driver-loop: over candidate strides, once a run of a plan
-        k += 1
-    return k
+    var stride = solver_root(count)  # (lane w1224: the one count rule, a solver's kept states' too: autograd/solver_node.mojo)
+    return stride
 
 
 def checkpoint_segments(p: OpsProgram, trainable: List[Bool], every: Int = 0) -> List[Int]:
