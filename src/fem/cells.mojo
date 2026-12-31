@@ -21,8 +21,8 @@ from core.step_run import StepBody, StepInts
 from core.step_words import StepInt32s, StepUInt64s
 from formats.sparse_make_body import sort_key
 from fem.forms import (
-    FemCell, fe_facet_key, fe_facets, fe_facets_pull, fe_find, fe_tagged, fe_third, fe_unknown, fe_vertex, fe_volume,
-    fe_volume_pull,
+    FemCell, fe_facet_key, fe_facets, fe_facets_pull, fe_find, fe_open_matrix, fe_tagged, fe_third, fe_unknown, fe_vertex,
+    fe_volume, fe_volume_pull,
 )
 from fem.reference import FE_NODE_WORDS, fe_basis
 from fem.words import (
@@ -30,7 +30,8 @@ from fem.words import (
     FE_BC_MARK, FE_BC_MATRIX, FE_BC_VECTOR, FE_CELL_FACET_KEY, FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_CHILD, FE_CHILD_FACET,
     FE_DOFMAP, FE_EDGE_KEY, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_EMIT_NODE, FE_FACE_KEY, FE_FOLD, FE_GATHER_MAP,
     FE_GIVEN_FACET_KEY, FE_GRID_CELLS, FE_GRID_POINTS, FE_HITS, FE_MARK_DOFS, FE_MASS, FE_MASS_PULL, FE_MOST, FE_NARROW,
-    FE_NEUMANN, FE_NEUMANN_PULL, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_ORIENT, FE_PROGRAM_PLACE,
+    FE_NEUMANN, FE_NEUMANN_PULL, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX, FE_ORIENT,
+    FE_PROGRAM_PLACE, FE_WIDE_SUM,
     FE_QPOINTS, FE_RANK, FE_ROBIN, FE_ROBIN_PULL, FE_RUN, FE_SINGLE, FE_SOURCE, FE_SOURCE_PULL, FE_SPREAD, FE_STIFFNESS,
     FE_STIFFNESS_PULL, FE_TABULATE, FE_TAKE_DOFS, FE_TAKE_FACET, FE_ZERO_INTS, FE_ZERO_WORDS, FQ_BAD, FQ_BOX, FQ_BS,
     FQ_CELLS, FQ_CHILD, FQ_D, FQ_DOFMAP, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX, FQ_ERANK, FQ_EUNIQUE, FQ_FACES,
@@ -456,6 +457,14 @@ struct FemBody(StepBody):
                 put32(i, q.a2 + t * nb + a, one[0])
                 for k in range(d):
                     put32(i, q.a3 + (t * nb + a) * d + k, one[1 + k])
+        elif STEP == FE_OPEN_MATRIX:
+            _ = fe_open_matrix(i, u, s, FemCell(i, s, t))
+        elif STEP == FE_WIDE_SUM:
+            for j in range(q.a3):
+                var total = D64_ZERO
+                for r in range(q.a2):
+                    total = dadd(total, f32w(i, q.a1 + (t * q.a2 + r) * q.a3 + j))
+                u.store(q.a4 + t * q.a3 + j, total)
         else:
             comptime assert STEP == FE_GATHER_MAP, "fem/cells.mojo: a step"
             var c = FemCell(i, s, t // (sp(i, s, FQ_NB) * sp(i, s, FQ_BS)))

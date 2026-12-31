@@ -173,10 +173,13 @@ comptime FE_BC_MATRIX = 46     # the same, a7 the values out at
 comptime FE_MOST = 47          # a1 at, a2 the word that takes the greatest
 comptime FE_TABULATE = 48      # a1 the points at, a2 the values out at, a3 the gradients out at
 comptime FE_GATHER_MAP = 49    # a1 out at: the unknown of every local one
+comptime FE_OPEN_MATRIX = 50   # the rows and columns of a cell's entries, their values 0
+comptime FE_WIDE_SUM = 51      # a1 at (float32), a2 the rows a cell, a3 the numbers a row, a4 the sums' word at: a cell's sums
 
 #: the terms one thread adds (FE_FOLD)
 comptime FE_RUN = 256
-comptime _TPB = 256
+#: the threads of a block of a launch
+comptime FE_TPB = 256
 
 
 @always_inline
