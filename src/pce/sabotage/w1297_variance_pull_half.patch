@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -393,4 +393,4 @@
+     var gamma = a[unsafe_offset=u]
+     comptime if KIND == ST_VAR:
+-        return dmul(D64_TWO, dmul(c[unsafe_offset=k], gamma))
++        return dmul(c[unsafe_offset=k], gamma)  # SABOTAGE w1297-variance-pull-half
+     elif KIND == ST_STD:

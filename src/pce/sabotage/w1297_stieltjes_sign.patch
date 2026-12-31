@@ -1,0 +1,9 @@
+diff --git a/pce/recurrence.mojo b/pce/recurrence.mojo
+--- a/pce/recurrence.mojo
++++ b/pce/recurrence.mojo
+@@ -261,4 +261,4 @@
+             var fresh = dmul(dsub(points.x[q], made.one[k]), here[q])
+             if k > 0:
+-                fresh = dsub(fresh, dmul(made.two[k], below[q]))
++                fresh = dadd(fresh, dmul(made.two[k], below[q]))  # SABOTAGE w1297-stieltjes-sign
+             below[q] = here[q]

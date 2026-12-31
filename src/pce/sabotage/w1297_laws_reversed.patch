@@ -1,0 +1,9 @@
+diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
+--- a/pce/pce_fn_entry.mojo
++++ b/pce/pce_fn_entry.mojo
+@@ -265,4 +265,4 @@
+             if each.dependent():
+                 raise pce_refused("distribution " + String(d) + " is a J of dependent variables: give their distributions, and R for all")
+-            laws.append(each.laws[e].copy())
++            laws.insert(0, each.laws[e].copy())  # SABOTAGE w1297-laws-reversed
+     var variables = len(laws)

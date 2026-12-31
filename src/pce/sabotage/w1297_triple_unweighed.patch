@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -274,4 +274,4 @@
+             var at = a.unsafe_offset((d * many + q) * many)
+             var each = dmul(dmul(at[unsafe_offset=i], at[unsafe_offset=j]), at[unsafe_offset=m])
+-            total = dadd(total, dmul(b[unsafe_offset=d * many + q], each))
++            total = dadd(total, each)  # SABOTAGE w1297-triple-unweighed
+     d0[unsafe_offset=u] = total

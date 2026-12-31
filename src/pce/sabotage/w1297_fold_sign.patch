@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -555,4 +555,4 @@
+         var total = D64_ZERO
+         for t in range(first, min(first + PC_RUN, wide)):  # small-loop(one run of the sums)
+-            total = dadd(total, a[unsafe_offset=row * wide + t])
++            total = dsub(total, a[unsafe_offset=row * wide + t])  # SABOTAGE w1297-fold-sign
+         d0[unsafe_offset=u] = dcanon(total)

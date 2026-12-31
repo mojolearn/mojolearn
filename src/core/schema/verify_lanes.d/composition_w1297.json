@@ -58,7 +58,7 @@
   {"lane": "identity.w1297.gradient-maps", "profile": "identity",
    "note": "Two standard normal variables of the correlation 0.6: x = pce.joint_inv at u = (1/2, Phi(1)), and pce.joint_fwd at (0, 0.8), each answer's numbers times 1 and 10. The gradients in u and in the points, the uniforms of the first answer (the way back), and the central differences of the second loss in each point, 1/32 each way. The tamper moves u.",
    "expect": {"values": [17.546398, 33.061851, -1.4158382, 3.0246341, 0.5, 0.84134475, -1.4158382, 3.0246341], "atol": 5e-4},
-   "expect_source": "x = L (Phi^-1(u)), L = ((1, 0), (0.6, 0.8)): (1 + 6) / phi(0) and 8 / phi(1). u = Phi(L^-1 x), L^-1 = ((1, 0), (-0.75, 1.25)): phi(0) - 7.5 phi(1) and 12.5 phi(1). The central difference in the first point is off by phi(0) / 6 / 32^2 = 6.5e-5; phi''(1) is 0. Fault arms w1297-map-transpose-lost, w1297-pull-inverted: WRONG.",
+   "expect_source": "x = L (Phi^-1(u)), L = ((1, 0), (0.6, 0.8)): (1 + 6) / phi(0) and 8 / phi(1). u = Phi(L^-1 x), L^-1 = ((1, 0), (-0.75, 1.25)): phi(0) - 7.5 phi(1) and 12.5 phi(1). The central difference in the first point is off by phi(0) / 6 / 32^2 = 6.5e-5; phi''(1) is 0. Fault arms w1297-map-transpose-lost, w1297-lower-lost: WRONG.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.5, 0.8413447460685429]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$u"},
@@ -330,7 +330,7 @@
   {"lane": "identity.w1297.percentile-uniform", "profile": "identity",
    "note": "The percentiles 25 and 75 of x itself, uniform on [-1, 1], from the default's 10000 draws and its fixed seed; then the draws of that law less twice those of the uniform law on [0, 1] plus 1, for one seed, times 10000 (so held to 5e-6). The tamper moves the coefficients.",
    "expect": {"values": [-0.5, 0.5, 0.0, 0.0, 0.0], "atol": 0.05},
-   "expect_source": "The quantiles of the uniform law; the standard deviation of a sample quantile is 2 sqrt(0.1875 / 10000) = 0.0087, so 0.05 is nearly six of them. A draw is the law's quantile at the stream's number: 2 u - 1. Fault arm w1297-draws-lower-half: WRONG.",
+   "expect_source": "The quantiles of the uniform law; the standard deviation of a sample quantile is 2 sqrt(0.1875 / 10000) = 0.0087, so 0.05 is nearly six of them. A draw is the law's quantile at the stream's number: 2 u - 1. Fault arm w1297-draws-forward: WRONG.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}], "as": "$c"},
