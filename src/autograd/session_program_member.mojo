@@ -52,7 +52,7 @@ from autograd.program_training_checkpoint import program_training_save_at  # lan
 from autograd.program_validate import program_validate_json, SESSION_Q_PROGRAM_VALIDATE
 from autograd.program_walk import program_inspect_json, walk_op_name, json_shapes as _json_shapes
 from autograd.rankn import ShapeN
-from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
+from autograd.session_op_admit import OWN_CONTRACT, OWN_NEGATED, SessionArgs, SessionArrays, SessionSink
 from autograd.session_parts import (
     SESSION_Q_PROGRAM_RUN, SESSION_Q_PROGRAM_INSPECT, SESSION_Q_PROGRAM_PROFILE, SESSION_Q_PROGRAM_RUN_IF,
     SESSION_Q_PROGRAM_RUN_DYNAMIC, SESSION_Q_PROGRAM_VJP_IF, SESSION_Q_PROGRAM_VJP_WHILE, SESSION_Q_PROGRAM_WHILE_LOOP,
@@ -308,8 +308,10 @@ def _program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
     # (audit w1252a: several products with J^T on one recorded replay, said by the first seed's record; (1, 0, 0) and one
     # bit test for a single gradient)
     var repeat = (1, 0, 0)
+    var form = 0
     if n_out > 0:
         repeat = arrays.own_repeat(n_in, "seed 0")
+        form = arrays.own_form(n_in)  # (lane w1261: the contraction, the sign; 0 for a plain VJP)
         if arrays.own_push(n_in):
             # lane w1261: products J v by the double pull (autograd/program_slots_push.mojo): the seed's slot is the first
             # direction, the first asked gradient's destination the first answer. One bit test more a VJP on lent slots
@@ -320,7 +322,7 @@ def _program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
                                         repeat[2])
             return
     program_slots_vjp[E, KIND](sid, pid, condition, other, inputs, seeds, values, gradients, repeat[0], repeat[1],
-                               repeat[2])
+                               repeat[2], (form & OWN_CONTRACT) != 0, (form & OWN_NEGATED) != 0)
 # lane w1252 end
 
 

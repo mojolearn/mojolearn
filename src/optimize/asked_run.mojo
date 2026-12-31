@@ -62,7 +62,9 @@ from usermodel.asked import (
     ASK_VALUE, ASK_VALUE_GRAD, ask_row_at, ask_state_words, ask_tape_begin, ask_tape_words,
 )
 from usermodel.lower import um_record_asked, um_record_file
-from usermodel.replay import Lent, ProgramReplay
+from usermodel.replay import (
+    FORM_ADJOINT, FORM_COSTATE, FORM_DOT, FORM_ROT, FORM_STATE_FIRST, Lent, ProgramReplay, replay_form, replay_place,
+)
 
 #: the most rounds of one call: a solve ends by its own limits (maxiter, maxfun) long before; a call that passes this
 #: is refused in words, never left running
@@ -121,7 +123,16 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
     if count >= 1 and len(w) >= BAYES_USER_HEAD + member_words_f32_slots(count):
         return found^  # its plan is packed: the point evaluator's, as before
     for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
-        if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
+        if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT:
+            continue
+        if len(record.values[k].texts) == 2:
+            # lane w1261, GRADIENTS THROUGH A SOLVE: a DERIVED FORM [form, path] of a saved program (what a solver's
+            # derivative rule asks the library about: optimize/rules_solvers.mojo). Where the saved program calls the
+            # library the form cannot be lowered; the replay door answers it from the program's own replay and pulls
+            # (usermodel/replay.mojo THE DERIVED FORMS). Its inputs and outputs are the lowering's form's
+            asked_form(record.values[k].texts[0], record.values[k].texts[1], found)
+            break
+        if len(record.values[k].texts) != 0:
             continue
         var loaded = um_record_file(record.values[k].text)
         var asked = um_record_asked(loaded.ints, loaded.what)
@@ -132,6 +143,47 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
             swap(found.inputs, asked.inputs)
         break
     return found^
+
+
+def asked_form(form: String, path: String, mut found: AskedObjective) raises:
+    """`asked_objective_of` of the derived form `form` of the program saved at `path`: `on` where the saved program
+    calls the library, with the FORM's inputs and outputs (usermodel/lower.mojo `_derive_record`, `_adjoint_record`)
+    and, for `path`, the form's place (usermodel/replay.mojo `replay_place`). A word that names no form, and a program
+    the lowering can write the form of, answer `on` False: the entry goes on as it did. Once a planned solve."""
+    var bits = replay_form(form)
+    if bits < 0:
+        return
+    var loaded = um_record_file(path)
+    var asked = um_record_asked(loaded.ints, loaded.what)
+    if not asked.asks:
+        return
+    var count = len(asked.inputs)
+    if (bits & FORM_ADJOINT) != 0:
+        if count < 2:
+            return  # (the lowering's words refuse it)
+        var time = 1 if (bits & FORM_STATE_FIRST) != 0 else 0
+        var n = asked.inputs[1 - time]
+        var carried = 0
+        if (bits & FORM_COSTATE) == 0:
+            for k in range(2, count):  # small-loop(args' inputs)
+                carried += asked.inputs[k]
+        found.inputs.append(asked.inputs[time])
+        found.inputs.append(2 * n + carried)
+        for k in range(2, count):  # small-loop(args' inputs)
+            found.inputs.append(asked.inputs[k])
+        found.outputs = 2 * n + carried
+    else:
+        var turned = (bits & FORM_ROT) != 0
+        if turned and count < 2:
+            return
+        for j in range(count):  # small-loop(the program's inputs, in the form's order)
+            found.inputs.append(asked.inputs[(j + 1) % count if turned else j])
+        found.outputs = asked.outputs
+        if (bits & FORM_DOT) != 0:
+            found.inputs.append(asked.outputs)
+            found.outputs = 1
+    found.on = True
+    found.path = replay_place(form, path)
 
 
 def asked_minimize(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut info: List[Float32], block: Int,

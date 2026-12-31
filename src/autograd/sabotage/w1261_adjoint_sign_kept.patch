@@ -1,0 +1,9 @@
+diff --git a/autograd/program_slots.mojo b/autograd/program_slots.mojo
+--- a/autograd/program_slots.mojo
++++ b/autograd/program_slots.mojo
+@@ -323,4 +323,4 @@
+                 var turned = Args()
+                 turned.p0 = dst
+-                turned.f0 = Float32(-1)
++                turned.f0 = Float32(1)  # SABOTAGE (w1261-adjoint-sign-kept): the adjoint form's pulls keep their sign
+                 s.ex.launch[OP_SCALE](turned, n)

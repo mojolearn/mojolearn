@@ -55,7 +55,7 @@ from core.member_dtypes import MEMBER_F32
 from core.nan_canon import NAN_CANON_ON, nan_canon_words
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_COPY, OP_FILL
+from sequence.ops import FP, Args, OP_COPY, OP_FILL, OP_SCALE
 from autograd.control_replay_metadata import ControlReplay
 from autograd.import_rules import ImportRules
 from autograd.op_declared import OPL_UNDECLARED
@@ -70,7 +70,7 @@ from autograd.program_optimize import _life
 from autograd.program_runtime import parameter_buffers
 from autograd.rankn import ShapeN
 from autograd.session_layer_rules import LayerRules
-from autograd.tape import Tape
+from autograd.tape import Tape, Tensor
 
 
 struct LentSlot(ImplicitlyCopyable, Movable):
@@ -290,6 +290,7 @@ def program_slots_run[E: Exec & Movable & Deinitable, KIND: Int](
 
 def _slots_gradients[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], leaves: List[Int], body: OpsProgram, gradients: List[LentSlot], shift: Int,
+    negated: Bool = False,
 ) raises:
     """Each asked input's gradient of the backward just queued, copied into its lent destination `shift` words on (a
     count of 0: not asked; an input the output does not depend on: zeros). One queued launch an asked input, behind the
@@ -316,6 +317,13 @@ def _slots_gradients[E: Exec & Movable & Deinitable](
             connected = False
         if connected:
             _slot_copy(s.ex, dst, gradient, n)
+            if negated:
+                # lane w1261 (the adjoint form: -(df/dy)^T a): the copy's words times -1, the exact negation, one launch
+                # behind the copy; a plain VJP tests one Bool an asked gradient
+                var turned = Args()
+                turned.p0 = dst
+                turned.f0 = Float32(-1)
+                s.ex.launch[OP_SCALE](turned, n)
             _slot_publish(s.ex, at, n)
         else:
             var zero = Args()
@@ -327,6 +335,7 @@ def _slots_gradients[E: Exec & Movable & Deinitable](
 def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, condition: Int, other: Int, inputs: List[LentSlot], seeds: List[LentSlot],
     values: List[LentSlot], gradients: List[LentSlot], pulls: Int = 1, step: Int = 0, stride: Int = 0,
+    contract: Bool = False, negated: Bool = False,
 ) raises:
     """The executed-path VJP of program `pid` (autograd/program_control_grad.mojo `control_vjp_forward` and
     `control_vjp_finish`, their statements) on lent slots: `condition` chooses between the program and `other`, the
@@ -425,6 +434,38 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
                 outputs = replay_handles(s[], otherwise, other_replay, st.initial, st.leaves, st.temps, True)
         if len(seeds) != len(outputs):
             raise Error("ValueError: control VJP needs one seed per output")
+        var seeds_used = seeds.copy()
+        if contract:
+            # lane w1261, THE 'dot' FORM (usermodel/replay.mojo THE DERIVED FORMS; usermodel/lower.mojo `_derive_record`'s
+            # two nodes): the program's one output times the seed's words, summed: two recorded operations behind the
+            # replay, whose one word is the value and whose gradient, seeded with 1, is J^T seed
+            if not same or len(outputs) != 1 or pulls != 1:
+                raise Error("ValueError: the contraction of a program's output with its seed is asked of one program "
+                            + "of one output, once")
+            var y = outputs[0]
+            var y_shape = s[].shape_nd(y)
+            var m = y_shape.count()
+            if seeds[0].count != m or m < 1:
+                raise Error("ValueError: the weights of the contraction have the output's shape " + shape_text(y_shape)
+                            + "; the lent slot holds " + String(seeds[0].count) + " values")
+            if s[].int_words[s[]._slot(y)]:
+                raise Error("TypeError: the output of the program holds integer words; a lent slot takes float32 values")
+            var ubuf = s[].tape.reserve(s[].ex, m)
+            _slot_copy(s[].ex, ubuf, FP(unsafe_from_address=seeds[0].address), m)
+            var hu = s[]._leaf(ubuf, y_shape)
+            st.temps.append(hu)
+            var ys: List[Tensor] = [s[].tensor(y)]
+            var us: List[Int] = [hu]
+            var contracted = s[]._directional(ys, us)
+            var hd = s[]._add(contracted, 0, False, 0)
+            st.temps.append(hd)
+            outputs[0] = hd
+            var unit = s[].tape.reserve(s[].ex, 1)
+            var one = Args()
+            one.p0 = unit
+            one.f0 = Float32(1)
+            s[].ex.launch[OP_FILL](one, 1)
+            seeds_used[0] = LentSlot(Int(unit), 0, 1)
         if len(values) != len(outputs):
             raise Error("ValueError: a VJP on lent slots takes one destination per output: " + String(len(outputs))
                         + " outputs, " + String(len(values)) + " destinations")
@@ -436,7 +477,7 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             var h = outputs[k]
             var shape = s[].shape_nd(h)
             var n = shape.count()
-            if seeds[k].count != n:
+            if seeds_used[k].count != n:
                 raise Error("ValueError: control VJP seed must have its output's shape")
             if values[k].count != n:
                 raise Error("ValueError: output " + String(k) + " has shape " + shape_text(shape) + "; its lent slot "
@@ -454,14 +495,14 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             var flows = s[].tape.requires_grad(answered)
             # the seed is the backward's own words (it may add into them): ONE buffer and one leaf of the output's count
             # for every pull, each pull's seed copied into it, device to device, behind the backward before it
-            var seed = FP(unsafe_from_address=seeds[k].address)
+            var seed = FP(unsafe_from_address=seeds_used[k].address)
             var seed_tensor = answered
             if flows:
                 seed = s[].tape.reserve(s[].ex, max(n, 1))
                 seed_tensor = s[].tape.variable_nd(s[].ex, seed, shape, False)
             for p in range(pulls):  # driver-loop: over the pulls (one seeded backward each; one for a single gradient)
                 if flows:
-                    _slot_copy(s[].ex, seed, FP(unsafe_from_address=seeds[k].address + 4 * p * step), n)
+                    _slot_copy(s[].ex, seed, FP(unsafe_from_address=seeds_used[k].address + 4 * p * step), n)
                     if s[].cbw.holds_rules():
                         s[].cbw_backward_seeded(answered, seed_tensor, accumulated)
                     elif s[].layer_nodes:
@@ -470,11 +511,11 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
                     else:
                         s[].tape.backward_with_rules(s[].ex, answered, seed_tensor, ImportRules(), accumulated)
                 if pulls > 1:
-                    _slots_gradients(s[], st.initial, body, gradients, p * stride)
+                    _slots_gradients(s[], st.initial, body, gradients, p * stride, negated)
             if flows:
                 accumulated = True
         if pulls == 1:
-            _slots_gradients(s[], st.initial, body, gradients, 0)
+            _slots_gradients(s[], st.initial, body, gradients, 0, negated)
         s[].ex.sync()  # the answers are written, and the lenders' buffers may be forgotten, when this returns
         s[].steps.release_parked()
         s[]._code_check()

@@ -33,6 +33,7 @@ from core.member_state_entry import member_state_find
 from core.session_context import sequence_ctx
 from autograd.program_literals import ProgramLiterals
 from bayes.bayes_schema import BAYES_USER_HEAD
+from optimize.asked_run import AskedObjective, asked_form  # lane w1261: the derived forms
 from optimize.fn_shared import opt_objective_packed, opt_objective_plan
 from usermodel.arith import UF32P, int_word
 from usermodel.lower import um_plan_header, um_record_asked, um_record_file
@@ -59,6 +60,12 @@ def asked_calls(handle: Int) raises -> Bool:
     for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
         if record.keys[k] != "program":
             continue
+        if record.values[k].kind == SCHEMA_VALUE_TEXT and len(record.values[k].texts) == 2:
+            # lane w1261: a derived form [form, path] of a program that calls the library is replayed too (the door
+            # answers the form from the program's own replay and pulls: usermodel/replay.mojo THE DERIVED FORMS)
+            var formed = AskedObjective()
+            asked_form(record.values[k].texts[0], record.values[k].texts[1], formed)
+            return formed.on
         if record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
             return False
         var saved = um_record_file(record.values[k].text)
@@ -112,6 +119,15 @@ struct AskedProgram(Movable):
         for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
             if record.keys[k] != "program":
                 continue
+            if record.values[k].kind == SCHEMA_VALUE_TEXT and len(record.values[k].texts) == 2:
+                # lane w1261: a derived form [form, path]: its place, and the form's own inputs and outputs
+                var formed = AskedObjective()
+                asked_form(record.values[k].texts[0], record.values[k].texts[1], formed)
+                if formed.on:
+                    self.path = formed.path.copy()
+                    self.outputs = formed.outputs
+                    swap(self.inputs, formed.inputs)
+                    return
             if record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
                 raise Error("ValueError: " + where + ": the program of " + name + " must be given as the path it was saved to: "
                             + "another program of this call calls functions of the library (Session.function), so every "
