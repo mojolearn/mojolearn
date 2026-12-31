@@ -302,7 +302,13 @@ def _program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
     var seeds = _own_slots(arrays, n_in, n_out, "seed")
     var values = _own_slots(arrays, n_in + n_out, n_out, "program output")
     var gradients = _own_slots(arrays, n_in + 2 * n_out, n_in, "input gradient")
-    program_slots_vjp[E, KIND](sid, pid, condition, other, inputs, seeds, values, gradients)
+    # (audit w1252a: several products with J^T on one recorded replay, said by the first seed's record; (1, 0, 0) and one
+    # bit test for a single gradient)
+    var repeat = (1, 0, 0)
+    if n_out > 0:
+        repeat = arrays.own_repeat(n_in, "seed 0")
+    program_slots_vjp[E, KIND](sid, pid, condition, other, inputs, seeds, values, gradients, repeat[0], repeat[1],
+                               repeat[2])
 # lane w1252 end
 
 

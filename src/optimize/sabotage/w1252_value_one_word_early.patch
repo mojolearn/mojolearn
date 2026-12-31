@@ -1,7 +1,7 @@
 diff --git a/optimize/asked_run.mojo b/optimize/asked_run.mojo
 --- a/optimize/asked_run.mojo
 +++ b/optimize/asked_run.mojo
-@@ -260,4 +260,4 @@
+@@ -280,4 +280,4 @@
              # answer's words (the value, then the gradient) are where the replay writes. Nothing of it comes home
              var row = t * tape_words + ask_row_at(n, answer, Int(info[t * MI_LEN + MI_NFEV]))
 -            replay.evaluate_slots(Lent(tapes_at, row + 1), args, Lent(tapes_at, row + 1 + 2 * n),

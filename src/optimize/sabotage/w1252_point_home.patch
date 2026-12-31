@@ -1,12 +1,12 @@
 diff --git a/optimize/asked_run.mojo b/optimize/asked_run.mojo
 --- a/optimize/asked_run.mojo
 +++ b/optimize/asked_run.mojo
-@@ -39,3 +39,3 @@
+@@ -41,3 +41,3 @@
  the table and to the replay, as every request's arrays are; each is named again after the last round."""
 -from core.device_lent import lent_home_counted
 +from core.device_lent import lent_home, lent_home_counted  # SABOTAGE (w1252-point-home)
  from core.member_schema_types import SCHEMA_VALUE_TEXT
-@@ -260,4 +260,6 @@
+@@ -280,4 +280,6 @@
              # answer's words (the value, then the gradient) are where the replay writes. Nothing of it comes home
              var row = t * tape_words + ask_row_at(n, answer, Int(info[t * MI_LEN + MI_NFEV]))
 +            comptime if not MEMBER_ROUTE_COLUMN_HOST:
