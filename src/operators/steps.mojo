@@ -7,7 +7,7 @@ MANY VECTORS AT ONCE. A product takes k vectors side by side, a row a vector: a 
 probe's. Every step is a launch over all of them, so a block costs the launches of one vector.
 
 WHAT A NODE COSTS A PRODUCT, in launches:
-  a matrix, a diagonal, an identity   1
+  a matrix, a diagonal, an identity, a table of diagonals, blocks   1
   a program     1 for its input, 1 a stage of the program (usermodel/stages.mojo), 1 for its answer
   a A           A's and 1
   A + B         A's, B's and 1
@@ -28,6 +28,7 @@ THE ORDER OF EVERY SUM is a function of the operator alone: a matrix row's is sp
 usermodel/stages.mojo's, a sum of operators is left plus right. So every column has the same bits.
 
 Host code, once a call but for `operator_run`, whose loop is over the operator's structure. State: none."""
+from core.host_column import host_items
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.sparse_admit import SPARSE_CSC, SparseCsr32, SparseDesc, sparse_admit_csr32
 from operators.words import (
@@ -35,6 +36,7 @@ from operators.words import (
     OG_ADJOINT, OG_ARGS, OG_FORWARD, OG_HEAD, OG_HIGH, OG_LOW, OG_PULL, OG_THERE, ON_PROGRAM, ON_ROWS, ON_SCALED, ON_SUM,
     ON_TURNED, ON_WORDS, OW_HEAD, OW_LAUNCHES, OperatorView, OpWords, op_float, op_int, op_words,
     CYCLE_F, CYCLE_V, OC_AFTER, OC_BEFORE, OC_FORM, OC_HEAD, OC_LEVELS, OC_SOLVED, OC_SYMMETRIC, ON_CYCLE, cycle_nodes,
+    ON_BANDED, ON_BLOCKED,
 )
 from usermodel.arith import UF32P
 from usermodel.stages import UM_RUN, um_runs, um_spare, um_stages
@@ -56,6 +58,10 @@ comptime ST_WEIGH = 10     # d = alpha (w s), w the leaf's values: a sweep from 
 comptime ST_RELAX = 11     # d = s + alpha w (o - A s), w the values of the leaf `beside`: a sweep
 comptime ST_RESIDUAL = 12  # d = o - A s
 comptime ST_GAIN = 13      # d = d + A s
+# a matrix in a form of its own (`OperatorColumn.formed`)
+comptime ST_BANDED = 14         # d = the leaf's table of diagonals times s: `first` the table's width, `many` the columns it reaches
+comptime ST_BANDED_TURNED = 15  # its transpose times s: `many` the matrix' rows
+comptime ST_BLOCKED = 16        # d = the leaf's blocks, `first` x `many` each, times s
 
 # ---- which of a node's forms a leaf is
 comptime OF_ITSELF = 0
@@ -99,16 +105,19 @@ struct OpStep(ImplicitlyCopyable, Movable):
 
 
 struct OpLeaf(ImplicitlyCopyable, Movable):
-    """What a step reads that is no vector, at host addresses: a CSR matrix, a diagonal (`values`), or a program's plan
-    (`values`, `entries` words)."""
+    """What a step reads that is no vector, at host addresses: a CSR matrix, a diagonal (`values`), a program's plan
+    (`values`, `entries` words), a table of diagonals (`rows` of them, their `offsets` and one word more) or blocks (`rows` rows of
+    `entries` blocks). `there`: the values lie on the device (a caller's whose array a session has there)."""
     var rows: Int
     var entries: Int
     var offsets: Int
     var columns: Int
     var values: Int
     var value_words: Int
+    var there: Bool
 
-    def __init__(out self, rows: Int, entries: Int, offsets: Int, columns: Int, values: Int, value_words: Int):
+    def __init__(out self, rows: Int, entries: Int, offsets: Int, columns: Int, values: Int, value_words: Int, there: Bool = False):
+        self.there = there
         self.rows = rows
         self.entries = entries
         self.offsets = offsets
@@ -234,6 +243,73 @@ def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who:
         plan.held.append(made^)  # (the arrays' addresses are their lists' own: a move keeps them)
         return leaf
     return plan.add_leaf(at, OF_ITSELF, OpLeaf(rows, entries, offsets, columns, values, entries))
+
+
+def banded_step(mut plan: OperatorPlan, leaf: Int, turned: Bool, rows: Int, cols: Int, width: Int, vectors: Int, src: OpPlace,
+                dst: OpPlace):
+    """The product of a rows x cols table of diagonals `width` wide, or of its transpose. One launch."""
+    if turned:
+        plan.put(ST_BANDED_TURNED, vectors, cols, src, dst, leaf=leaf, first=width, many=rows, work=1 + 2 * plan.leaves[leaf].rows)
+    else:
+        plan.put(ST_BANDED, vectors, rows, src, dst, leaf=leaf, first=width, many=min(width, cols), work=1 + 2 * plan.leaves[leaf].rows)
+
+
+def blocked_step(mut plan: OperatorPlan, leaf: Int, rows: Int, height: Int, width: Int, vectors: Int, src: OpPlace, dst: OpPlace):
+    """The product of a matrix of height x width blocks. One launch."""
+    var entries = plan.leaves[leaf].entries * height * width
+    plan.put(ST_BLOCKED, vectors, rows, src, dst, leaf=leaf, first=height, many=width, work=1 + entries // max(rows, 1))
+
+
+def _blocked_turned(mut plan: OperatorPlan, p: OpWords, at: Int, who: String) raises -> Int:
+    """The transpose of a matrix of blocks as a CSR leaf: its cells by rows, read as a CSC matrix' by the core's one admission."""
+    var known = plan.leaf_of(at, OF_TURNED)
+    if known >= 0:
+        return known
+    var body = at + ON_HEAD
+    var rows = op_int(p, at + ON_ROWS)
+    var height = op_int(p, body)
+    var width = op_int(p, body + 1)
+    var blocks = op_int(p, body + 2)
+    var lines = body + 3
+    var columns_at = lines + rows // height + 1
+    var values_at = columns_at + blocks
+    var entries = blocks * height * width
+    var offsets = List[Int32](length=rows + 1, fill=Int32(0))
+    var columns = List[Int32](unsafe_uninit_length=max(entries, 1))
+    var values = List[Float32](unsafe_uninit_length=max(entries, 1))
+
+    def row(r: Int) {mut offsets, mut columns, mut values, imm p, imm height, imm width, imm lines, imm columns_at, imm values_at}:
+        var line = r // height
+        var down = r - line * height
+        var lo = op_int(p, lines + line)
+        var hi = op_int(p, lines + line + 1)
+        var to = (lo * height + down * (hi - lo)) * width
+        offsets[r + 1] = Int32(to + (hi - lo) * width)
+        for b in range(lo, hi):  # this row's blocks
+            for c in range(width):  # the block's row
+                columns[to] = Int32(op_int(p, columns_at + b) * width + c)
+                values[to] = op_float(p, values_at + (b * height + down) * width + c)
+                to += 1
+
+    host_items(row, rows, 3 * entries + rows)
+    var d = SparseDesc()
+    d.layout = SPARSE_CSC
+    d.rows = op_int(p, at + ON_COLS)
+    d.cols = rows
+    d.nnz = entries
+    d.data = Int(values.unsafe_ptr())
+    d.data_dtype = MEMBER_F32
+    d.indices = Int(columns.unsafe_ptr())
+    d.index_dtype = MEMBER_I32
+    d.pointers = Int(offsets.unsafe_ptr())
+    d.pointer_dtype = MEMBER_I32
+    var made = sparse_admit_csr32(d, who, True, False, False)
+    _ = len(offsets)  # read through their addresses above
+    _ = len(columns)
+    _ = len(values)
+    var leaf = plan.add_leaf(at, OF_TURNED, OpLeaf(d.rows, made.nnz, made.block[0], made.block[1], made.block[2], made.nnz))
+    plan.held.append(made^)
+    return leaf
 
 
 def program_steps(mut plan: OperatorPlan, p: OpWords, at: Int, form: Int, vectors: Int, src: OpPlace, other: OpPlace,
@@ -544,6 +620,29 @@ def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vector
         node_steps(plan, p, body, True, vectors, src, dst.moved(a_rows), who)
     elif kind == ON_CYCLE:
         cycle_steps(plan, p, at, turned, vectors, src, dst, who)
+    elif kind == ON_BANDED:
+        var diagonals = op_int(p, body)
+        var width = op_int(p, body + 1 + diagonals)
+        var leaf = plan.leaf_of(at, OF_ITSELF)  # (its transpose reads the same table)
+        if leaf < 0:
+            leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(diagonals, 0, Int(p) + 4 * (body + 1), 0, Int(p) + 4 * (body + 2 + diagonals),
+                                                       diagonals * width))
+        banded_step(plan, leaf, turned, op_int(p, at + ON_ROWS), op_int(p, at + ON_COLS), width, vectors, src, dst)
+    elif kind == ON_BLOCKED:
+        if turned:
+            var csr = _blocked_turned(plan, p, at, who)
+            plan.put(ST_MATRIX, vectors, rows, src, dst, leaf=csr, work=1 + plan.leaves[csr].entries // rows)
+            return
+        var height = op_int(p, body)
+        var width = op_int(p, body + 1)
+        var blocks = op_int(p, body + 2)
+        var leaf = plan.leaf_of(at, OF_ITSELF)
+        if leaf < 0:
+            var first = Int(p) + 4 * (body + 3)
+            var columns = first + 4 * (rows // height + 1)
+            leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(rows // height, blocks, first, columns, columns + 4 * blocks,
+                                                       blocks * height * width))
+        blocked_step(plan, leaf, rows, height, width, vectors, src, dst)
     else:
         raise Error("RuntimeError: mojolearn core: a linear operator of kind " + String(kind))
 
@@ -569,6 +668,10 @@ trait OperatorColumn:
 
     def join[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, o: UF32P, d: UF32P) raises:
         """ST_RELAX, ST_RESIDUAL, ST_GAIN: `o` is where the vectors at `g.other` begin."""
+        ...
+
+    def formed[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+        """ST_BANDED, ST_BANDED_TURNED, ST_BLOCKED."""
         ...
 
 
@@ -598,6 +701,12 @@ def operator_run[C: OperatorColumn](mut c: C, steps: List[OpStep], k: Int, sourc
             c.program[ST_TERMS](g, k, s, d)
         elif g.what == ST_MEET:
             c.program[ST_MEET](g, k, s, d)
+        elif g.what == ST_BANDED:
+            c.formed[ST_BANDED](g, k, s, d)
+        elif g.what == ST_BANDED_TURNED:
+            c.formed[ST_BANDED_TURNED](g, k, s, d)
+        elif g.what == ST_BLOCKED:
+            c.formed[ST_BLOCKED](g, k, s, d)
         elif g.what >= ST_RELAX:
             var o = source.unsafe_offset(g.other.at) if g.other.of == IN_SOURCE else (
                 answer.unsafe_offset(g.other.at) if g.other.of == IN_ANSWER else c.own(g.other.at))

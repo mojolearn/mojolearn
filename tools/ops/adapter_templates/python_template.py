@@ -3109,7 +3109,7 @@ def number_default(a):
         try:
             v = ast.literal_eval(text)
         except (ValueError, SyntaxError):
-            return "None"
+            return text if _DEFAULT_NAME.match(text) else "None"  # (a public constant: astro's mu=GM_EARTH)
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             return repr(v)
     return "None"
@@ -3155,6 +3155,10 @@ def function_signature(f):
             has_parts = any(a.get("part_of") == name for a in f["arrays"])
             # (parity-large-a W-b: a whole that may be given as its parts' record is None when it is one)
             expr = "_whole_of(%s)" % name if has_parts else name
+            default = number_default(arrays[name])
+            if not required and default != "None" and _DEFAULT_NAME.match(default):
+                # a named default left as it is: no array is sent, the core's absent value is that constant
+                expr = "None if %s is %s else %s" % (name, default, expr)
             # lane parity-wiring round 2: the layout forms of the manifest's array (G01 W3 / W6, G10 W5)
             if arrays[name].get("as_bytes"):
                 expr = "_as_bytes(%s, %r)" % (expr, arrays[name].get("as_bytes_text") or "")
@@ -3388,7 +3392,8 @@ def function_lines(f, def_name=None, private=False):
     # item keyed by the list's name, unnamed)
     star = star_list(f)
     # (lane w779: "or_array", one array itself or a tuple of arrays: griddata's xi)
-    lists = {a["name"]: ("or_array" if a.get("or_array") else "named" if a.get("named") and a["name"] != star else "list")
+    lists = {a["name"]: ("or_array" if a.get("or_array") else "one_alone" if a.get("python_one_alone") else
+                         "named" if a.get("named") and a["name"] != star else "list")
              for a in f["arrays"] if a.get("list")}
     dd = f.get("python_dict_data") if isinstance(f.get("python_dict_data"), dict) else None
     if dd:
@@ -3491,12 +3496,14 @@ def function_lines(f, def_name=None, private=False):
         form = ("dict of arrays" if a.get("named") else "list of arrays") if a.get("list") else "array"
         if a.get("or_array"):
             form = "array, or tuple of arrays"
+        if a.get("python_one_alone"):
+            form = "tuple of arrays or numbers, or one number"
         if a.get("python_shards"):
             form = "list of shards, each a list of arrays"  # lane old-python-core r2 F2
         if a["name"] == star:
             form = "arrays, each a positional argument"
         doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star else "", a["name"], form,
-                                            "/".join(a.get("dtypes", [])), ", optional" if a["optional"] else ""))
+                                            "/".join(a.get("dtypes", [])), plan.array_absent(a)))
         doc += wrap(a.get("doc", ""), "        ")  # (lane w846) the array's own text
     filled = {a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
     for p in f["params"]:

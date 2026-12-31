@@ -1,7 +1,7 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -325,5 +325,5 @@
+@@ -328,5 +328,5 @@
                          i.raise_to(sp(i, s, FQ_BAD) + FB_LOOKUP, Int32(1))
                  i.store(q.a1 + t * nfv + k, Int32(v))
 -            i.store(q.a2 + t, i.load(sp(i, s, FQ_TAGS) + parent))

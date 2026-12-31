@@ -1,7 +1,7 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -255,5 +255,5 @@
+@@ -258,5 +258,5 @@
                  if nfv > 3:
                      v3 = Int(i.load(given + 3))
 -                counts = sp(i, s, FQ_TAG_ANY) != 0 or Int(i.load(sp(i, s, FQ_TAGS) + t)) == sp(i, s, FQ_TAG)

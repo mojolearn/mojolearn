@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -374,4 +374,4 @@
+             for b in range(Int(i.load(q.a0 + line)), Int(i.load(q.a0 + line + 1))):  # the line's blocks, as they are stored
+-                var cells = q.a2 + (b * q.a6 + down) * q.a7
++                var cells = q.a2 + (b * q.a6 + 0 * down) * q.a7  # SABOTAGE w1238-wide-block-first-row
+                 var x = q.a3 + Int(i.load(q.a1 + b)) * q.a7 * q.a4 + v
+                 for c in range(q.a7):  # the block's row

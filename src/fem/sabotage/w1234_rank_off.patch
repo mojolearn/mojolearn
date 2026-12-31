@@ -1,7 +1,7 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -173,5 +173,5 @@
+@@ -176,5 +176,5 @@
              u.store(sp(i, s, FQ_FKEY) + t, sort_key(key))
          elif STEP == FE_RANK:
 -            i.store(q.a3 + Int(i.load(q.a1 + t)), i.load(q.a2 + t + 1) - Int32(1))

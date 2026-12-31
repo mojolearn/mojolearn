@@ -100,22 +100,23 @@ def fn_ndimage_words(name: String) raises -> String:
             return String(". Its answer is where an element stands: a whole number, which has no derivative")
         return String("")  # (lane w1106: these have a rule, and its words, in image/rules_windows.mojo)
     if name == "ndimage.map_coordinates":
-        return String(". Its rule serves a real input and coordinates")
+        return String(". Its rule serves a real input and its coordinates, with respect to input and coordinates")
     if name == "ndimage.affine_transform":
-        return String(". Its rule serves a real input and matrix; the offset and the output's shape are numbers")
+        return String(". Its rule serves a real input and a matrix, with respect to input and matrix; the offset and the output's "
+                      "shape are numbers")
     if fn_ndimage_find(name) == _MEASURE:
         return String(". Its rule serves input, not the labels")
     if name.startswith("ndimage.corr") or name.startswith("ndimage.conv"):
-        return String(". Its rule serves real input and weights (weights without axes)")
+        return String(". Its rule serves real numbers, with respect to input and weights (weights without axes)")
     if name == "ndimage.fourier_gaussian":
-        return String(". Its rule serves the input and sigma")
+        return String(". Its rule serves input and sigma")
     if name.startswith("ndimage.fourier_"):
-        return String(". Its rule serves the input; the size or the shift is a number")
+        return String(". Its rule serves input; the size or the shift is a number")
     if fn_ndimage_find(name) == FN_RULE_NDIMAGE_GAUSSIAN:
         return String(". Its rule serves a real input and sigma, for the radius the call has, with one boundary mode "
-                      "(gaussian_filter: one an axis)")
+                      "(gaussian_filter: one an axis), with respect to input and sigma")
     if fn_ndimage_find(name) >= 0:
-        return String(". Its rule serves a real input, with one boundary mode (uniform_filter: one an axis)")
+        return String(". Its rule serves a real input, with one boundary mode (uniform_filter: one an axis), with respect to input")
     return String("")
 
 

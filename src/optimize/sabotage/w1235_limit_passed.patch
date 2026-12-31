@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -356,7 +356,7 @@
+     var factor = st[unsafe_offset=SE_FACTOR]
+     var step = st[unsafe_offset=at + SS_STEP]
+     var x: Scalar[W]
+-    if _unbounded(bound):
++    if _unbounded(bound) or s >= 0:  # SABOTAGE (w1235-limit-passed)
+         step = umul(step, factor)
+         x = uadd(st[unsafe_offset=at + SS_FIXED], step)
+     else:

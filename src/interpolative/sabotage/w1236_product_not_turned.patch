@@ -1,0 +1,7 @@
+--- a/interpolative/decompose.mojo
++++ b/interpolative/decompose.mojo
+@@ -191,3 +191,3 @@
+             return mx_mul(kit, q, rest, hx=True)
+-        var turn = IpTimes[Self.DEVICE](self.view[0], True, k, self.who)
++        var turn = IpTimes[Self.DEVICE](self.view[0], False, k, self.who)  # SABOTAGE w1236-product-not-turned: A q for A' q
+         var whole = turn.rows(kit, kit.transpose(q.re))

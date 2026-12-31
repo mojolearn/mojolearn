@@ -1,7 +1,7 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -141,5 +141,5 @@
+@@ -144,5 +144,5 @@
                  var x = high
                  if index < count:
 -                    x = dadd(low, ddiv(dmul(dsub(high, low), dfrom_int(index)), dfrom_int(count)))

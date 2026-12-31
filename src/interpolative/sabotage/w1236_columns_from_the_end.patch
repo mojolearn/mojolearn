@@ -1,0 +1,7 @@
+--- a/interpolative/interpolative_fn_entry.mojo
++++ b/interpolative/interpolative_fn_entry.mojo
+@@ -176,3 +176,3 @@
+             seen[c] = True
+-        places.append(Int32(c))
++        places.append(Int32(n - 1 - c))  # SABOTAGE w1236-columns-from-the-end: idx counts from the last column
+     return places^

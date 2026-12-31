@@ -1,0 +1,177 @@
+{
+  "module": "optimize.elementwise",
+  "source": "lane w1235 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities): scipy.optimize.elementwise's four functions, by their public interface, and the gradients of the two that find a point. The methods are Chandrupatla's (1997, 1998), named in docs/families/optimize.md.",
+  "note": "optimize/elementwise_entry.mojo states the request. SciPy's tuples: init and args are a tuple of arrays, each of a shape and precision of its own (an array list); init may be one array with the points along its first axis; bracket and f_bracket are one array whose first axis is the bracket's points, which unpacks as SciPy's tuple does. Not served, in words: callback. The two _vjp functions are the products a recording Session's backward calls: what is computed and useful is public.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.optimize.elementwise.v1", "host": "optimize/elementwise_entry.mojo elementwise_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 135, "floats": 0},
+      "entry_result": true
+    },
+    "arrays": {
+      "args": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: the arrays of args must be real numeric arrays; got dtype {dtype_name}", "shape": "[...]", "list": true, "python_one_alone": true, "any_rank": true, "min_items": 0, "optional": true, "default_python": "()", "pack": {"address": 7}, "doc": "The program's inputs after x, in their order: a tuple of arrays or numbers, one for each input; in Python one number alone is a tuple of it. They broadcast with the others, and an element of f takes one number of each."},
+      "xmin": {"role": "limits", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "doc": "The lowest abscissa the search may ask for; None is no limit."},
+      "xmax": {"role": "limits", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 40}, "extents_pack": {"int": 41}, "dtype_pack": {"int": 49}, "doc": "The highest abscissa the search may ask for; None is no limit."}
+    },
+    "params": {
+      "f": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"130": 0}}, {"accept": "estimator", "words": {"130": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize.elementwise: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the search", "TypeError: mojolearn.optimize.elementwise: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the search", "TypeError: mojolearn.optimize.elementwise: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the search", "TypeError: mojolearn.optimize.elementwise: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the search", ""], "stage": "construct", "value": "estimator|None", "doc": "The function: a UserObjective whose program takes x, one number, then one number of each array of args, and answers one value."},
+      "tolerances": {"type": "dict", "dict_keys": "text", "default": null, "pack": {"address": 8}, "kind_texts": ["TypeError: mojolearn.optimize.elementwise: tolerances must be a dict, got int", "TypeError: mojolearn.optimize.elementwise: tolerances must be a dict, got float", "TypeError: mojolearn.optimize.elementwise: tolerances must be a dict, got bool", "TypeError: mojolearn.optimize.elementwise: tolerances must be a dict, got str", "", "TypeError: mojolearn.optimize.elementwise: tolerances must be a dict, got tuple", "TypeError: mojolearn.optimize.elementwise: tolerances must be a dict, got ndarray", ""], "stage": "construct", "value": "dict|None", "doc": "Non-negative numbers under the keys xatol, xrtol, fatol and frtol, the absolute and relative tolerances on x and on f(x); a key left out keeps its default."},
+      "callback": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.elementwise: callback must be None: the searches run in the library and never call a Python function (read nit, nfev and the bracket from the result)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's per-iteration callback: only None is taken."},
+      "maxiter": {"type": "union", "default": 1000, "forms": [{"accept": "int", "words": {"131": "value", "132": 1}}], "kind_texts": ["", "ValueError: `maxiter` must be a non-negative integer.", "ValueError: `maxiter` must be a non-negative integer.", "ValueError: `maxiter` must be a non-negative integer.", "ValueError: `maxiter` must be a non-negative integer."], "stage": "construct", "value": "int", "doc": "The most iterations of an element."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "find_root",
+      "doc": "Find a root of a function of one variable in each of many brackets at once (SciPy's scipy.optimize.elementwise.find_root), by Chandrupatla's method: inverse quadratic interpolation where it is safe, bisection elsewhere. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. init is the tuple (xl, xr) of the brackets' ends, between which f changes sign, or one array with them along its first axis (bracket_root's bracket). init and the arrays of args broadcast together, and each element is a problem of its own: it stops when its own tolerance is met, and its result does not depend on the others. On the GPU every element is a thread. The computation is in float32 when every array given is float32, else in float64. Returns SciPy's result: success, status, x, f_x, nfev, nit, bracket and f_bracket, each in the broadcast shape; bracket and f_bracket hold the ends (xl, xr) of the last bracket and f there along a first axis of 2. status is 0 where the root was found, -1 where f does not change sign between the ends, -2 where maxiter was reached and -3 where an end is not finite or f is not a number; x and f_x are NaN for -1 and -3. Example: with the program of x**2 - c, find_root(f, (0.0, 3.0), args=(np.array([1.0, 4.0]),)).x is [1, 2]. A recorded call has the derivative of x in args, by the implicit function theorem. Difference from SciPy: callback takes only None.",
+      "note": "optimize/elementwise_entry.mojo `_searched` (operation 1); optimize/elementwise_body.mojo `_root_take`; the rule optimize/rules_elementwise.mojo.",
+      "signature": ["f", "init", "*", "args", "tolerances", "maxiter", "callback", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 1},
+      "takes_estimator": true,
+      "result_class": {"name": "FindRootResult", "doc": "The result of find_root, as scipy.optimize.elementwise's.", "fields": ["success", "status", "x", "f_x", "nfev", "nit", "bracket", "f_bracket"]},
+      "aux_counts": [{"address": 8, "count": {"int": 133}}],
+      "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 134}}],
+      "arrays": [
+        {"name": "init", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: the arrays of init must be real numeric arrays; got dtype {dtype_name}", "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 0}, "doc": "The brackets' ends: the tuple (xl, xr), or one array with them along its first axis."},
+        "args"],
+      "params": ["f", "tolerances",
+        {"name": "maxiter", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"132": 0}}, {"accept": "int", "words": {"131": "value", "132": 1}}], "kind_texts": ["", "ValueError: `maxiter` must be a non-negative integer.", "ValueError: `maxiter` must be a non-negative integer.", "ValueError: `maxiter` must be a non-negative integer.", ""], "stage": "construct", "value": "int|None", "doc": "The most iterations of an element; None is as many as bisection needs for any bracket, 2046 in float64 and 254 in float32."},
+        "callback", "device"],
+      "outputs": [
+        {"name": "success", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "text": "bool", "doc": "Whether status is 0."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "0 found, -1 no change of sign, -2 maxiter reached, -3 a value was not finite."},
+        {"name": "x", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The roots."},
+        {"name": "f_x", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "f at the roots."},
+        {"name": "nfev", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The evaluations of f."},
+        {"name": "nit", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The iterations."},
+        {"name": "bracket", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The ends (xl, xr) of the last bracket, xl first."},
+        {"name": "f_bracket", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "f at those ends."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "many", "text": "ValueError: `maxiter` must be a non-negative integer."}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_elementwise_w1235.json capture, save and pass one."}
+    },
+    {
+      "name": "find_minimum",
+      "doc": "Find a minimum of a function of one variable in each of many brackets at once (SciPy's scipy.optimize.elementwise.find_minimum), by Chandrupatla's method: the minimum of the parabola through three points where two in a row agree, a golden section elsewhere. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. init is the tuple (xl, xm, xr) of points with f(xm) at most f(xl) and f(xr), or one array with them along its first axis (bracket_minimum's bracket). init and the arrays of args broadcast together, and each element is a problem of its own: it stops when its own tolerance is met, and its result does not depend on the others. On the GPU every element is a thread. The computation is in float32 when every array given is float32, else in float64. Returns SciPy's result: success, status, x, f_x, nfev, nit, bracket and f_bracket, each in the broadcast shape; bracket and f_bracket hold the points (xl, xm, xr) of the last bracket and f there along a first axis of 3. status is 0 where the minimum was found, -1 where init is no bracket, -2 where maxiter was reached and -3 where a value was not finite; x and f_x are NaN for -1 and -3. Example: with the program of (x - c)**2, find_minimum(f, (0.0, 1.0, 5.0), args=(2.0,)).x is 2. A recorded call has the derivatives of x and of f_x in args. Difference from SciPy: callback takes only None.",
+      "note": "optimize/elementwise_entry.mojo `_searched` (operation 2); optimize/elementwise_body.mojo `_minimum_take`; the rule optimize/rules_elementwise.mojo.",
+      "signature": ["f", "init", "*", "args", "tolerances", "maxiter", "callback", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 2},
+      "takes_estimator": true,
+      "result_class": {"name": "FindMinimumResult", "doc": "The result of find_minimum, as scipy.optimize.elementwise's.", "fields": ["success", "status", "x", "f_x", "nfev", "nit", "bracket", "f_bracket"]},
+      "aux_counts": [{"address": 8, "count": {"int": 133}}],
+      "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 134}}],
+      "arrays": [
+        {"name": "init", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: the arrays of init must be real numeric arrays; got dtype {dtype_name}", "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 0}, "doc": "The brackets' points: the tuple (xl, xm, xr), or one array with them along its first axis."},
+        "args"],
+      "params": ["f", "tolerances",
+        {"name": "maxiter", "type": "union", "default": 100, "forms": [{"accept": "int", "words": {"131": "value", "132": 1}}], "kind_texts": ["", "ValueError: `maxiter` must be a non-negative integer.", "ValueError: `maxiter` must be a non-negative integer.", "ValueError: `maxiter` must be a non-negative integer.", "ValueError: `maxiter` must be a non-negative integer."], "stage": "construct", "value": "int", "doc": "The most iterations of an element."},
+        "callback", "device"],
+      "outputs": [
+        {"name": "success", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "text": "bool", "doc": "Whether status is 0."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "0 found, -1 init is no bracket, -2 maxiter reached, -3 a value was not finite."},
+        {"name": "x", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The minima's places."},
+        {"name": "f_x", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "f there."},
+        {"name": "nfev", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The evaluations of f."},
+        {"name": "nit", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The iterations."},
+        {"name": "bracket", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The points (xl, xm, xr) of the last bracket, xl first."},
+        {"name": "f_bracket", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "f at those points."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "many", "text": "ValueError: `maxiter` must be a non-negative integer."}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_elementwise_w1235.json capture, save and pass one."}
+    },
+    {
+      "name": "bracket_root",
+      "doc": "Bracket a root of a function of one variable, for many functions at once (SciPy's scipy.optimize.elementwise.bracket_root): from the points xl0 and xr0 an end moves to the left and another to the right until f changes sign between two points of one of them. Without a limit in its direction an end's distance from the other starting point grows by factor a step; with one its distance to the limit shrinks by factor. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. All the arrays broadcast together, and each element is a search of its own; on the GPU every element is a thread. The computation is in float32 when every array given is float32, else in float64. Returns SciPy's result: success, status, bracket, f_bracket, nfev and nit, each in the broadcast shape; bracket and f_bracket hold the ends (xl, xr) and f there along a first axis of 2, and bracket is find_root's init. Where both ends pass a change of sign at one step, the narrower interval is answered, the left one of two alike. status is 0 where a bracket was found, -1 where both ends came to their limits without one, -2 where maxiter was reached, -3 where a value was not finite and -5 where xmin <= xl0 < xr0 <= xmax does not hold; the ends are then the farthest points asked for. Example: with the program of x - c and c = 10, bracket_root(f, 0.0, 1.0, args=(10.0,)).bracket is [8, 16].",
+      "note": "optimize/elementwise_entry.mojo `_searched` (operation 3); optimize/elementwise_body.mojo `_bracket_root_take`.",
+      "signature": ["f", "xl0", "xr0", "*", "xmin", "xmax", "factor", "args", "maxiter", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 3},
+      "takes_estimator": true,
+      "result_class": {"name": "BracketRootResult", "doc": "The result of bracket_root, as scipy.optimize.elementwise's.", "fields": ["success", "status", "bracket", "f_bracket", "nfev", "nit"]},
+      "arrays": [
+        {"name": "xl0", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "doc": "The left starting point."},
+        {"name": "xr0", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "doc": "The right starting point; None is xl0 + 1, or xmax where that is less."},
+        "xmin", "xmax",
+        {"name": "factor", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 50}, "extents_pack": {"int": 51}, "dtype_pack": {"int": 59}, "doc": "How much farther each step goes, above 1; None is 2."},
+        "args"],
+      "params": ["f", "maxiter", "device"],
+      "outputs": [
+        {"name": "success", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "text": "bool", "doc": "Whether status is 0."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "0 found, -1 the limits were reached, -2 maxiter reached, -3 a value was not finite, -5 the starting points are not in order."},
+        {"name": "bracket", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The ends (xl, xr)."},
+        {"name": "f_bracket", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "f at those ends."},
+        {"name": "nfev", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The evaluations of f."},
+        {"name": "nit", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The iterations."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "many", "text": "ValueError: `maxiter` must be a non-negative integer."}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_elementwise_w1235.json capture, save and pass one."}
+    },
+    {
+      "name": "bracket_minimum",
+      "doc": "Bracket a minimum of a function of one variable, for many functions at once (SciPy's scipy.optimize.elementwise.bracket_minimum): from three points the search walks downhill until f rises again. Without a limit in its direction each step is factor times the one before; with one the distance to the limit shrinks by factor. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. All the arrays broadcast together, and each element is a search of its own; on the GPU every element is a thread. The computation is in float32 when every array given is float32, else in float64. Returns SciPy's result: success, status, bracket, f_bracket, nfev and nit, each in the broadcast shape; bracket and f_bracket hold the points (xl, xm, xr) and f there along a first axis of 3, and bracket is find_minimum's init. status is 0 where a bracket was found, -1 where the search came to its limit (the limit is then the minimum of a function with one valley), -2 where maxiter was reached, -3 where a value was not finite and -5 where xmin <= xl0 < xm0 < xr0 <= xmax does not hold. Example: with the program of (x - c)**2 and c = 10, bracket_minimum(f, 0.0, args=(10.0,)).bracket is [4.5, 8.5, 16.5].",
+      "note": "optimize/elementwise_entry.mojo `_searched` (operation 4); optimize/elementwise_body.mojo `_bracket_minimum_take`.",
+      "signature": ["f", "xm0", "*", "xl0", "xr0", "xmin", "xmax", "factor", "args", "maxiter", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 4},
+      "takes_estimator": true,
+      "result_class": {"name": "BracketMinimumResult", "doc": "The result of bracket_minimum, as scipy.optimize.elementwise's.", "fields": ["success", "status", "bracket", "f_bracket", "nfev", "nit"]},
+      "arrays": [
+        {"name": "xm0", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "doc": "The middle starting point."},
+        {"name": "xl0", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "doc": "The left starting point; None is xm0 - 0.5, or a sixteenth of the way to xmin where that is less."},
+        {"name": "xr0", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "doc": "The right starting point; None is xm0 + 0.5, or a sixteenth of the way to xmax where that is less."},
+        {"name": "xmin", "role": "limits", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 40}, "extents_pack": {"int": 41}, "dtype_pack": {"int": 49}, "doc": "The lowest abscissa the search may ask for; None is no limit."},
+        {"name": "xmax", "role": "limits", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 50}, "extents_pack": {"int": 51}, "dtype_pack": {"int": 59}, "doc": "The highest abscissa the search may ask for; None is no limit."},
+        {"name": "factor", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 60}, "extents_pack": {"int": 61}, "dtype_pack": {"int": 69}, "doc": "How much farther each step goes, above 1; None is 2."},
+        "args"],
+      "params": ["f", "maxiter", "device"],
+      "outputs": [
+        {"name": "success", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "text": "bool", "doc": "Whether status is 0."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "0 found, -1 the limit was reached, -2 maxiter reached, -3 a value was not finite, -5 the starting points are not in order."},
+        {"name": "bracket", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The points (xl, xm, xr)."},
+        {"name": "f_bracket", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "f at those points."},
+        {"name": "nfev", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The evaluations of f."},
+        {"name": "nit", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The iterations."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "many", "text": "ValueError: `maxiter` must be a non-negative integer."}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_elementwise_w1235.json capture, save and pass one."}
+    },
+    {
+      "name": "find_root_vjp",
+      "doc": "The gradient of a number in args, given its gradient grad_x in the roots x that find_root answered with them: the vector-Jacobian product of the roots. By the implicit function theorem a root moves by -(df/da) / (df/dx) for each number a of args, both slopes the exact derivatives of the program at (x, args). x and grad_x have the shape of find_root's answer, with which args broadcasts. Returns grad_args, one gradient for each array of args and each element: its first axis is the arrays of args in their order, the others those of x. The gradient of an array of args that was repeated over elements is the sum of its row over them. A recorded call has its derivative in grad_x. An element whose grad_x is 0 has the gradient 0. The computation is in float32 when every array given is float32, else in float64. Example: with the program of x**2 - c at c = 4 and the root 2, find_root_vjp(f, 2.0, 1.0, (4.0,)) is [0.25].",
+      "note": "optimize/elementwise_entry.mojo `_pulled` (operation 5); optimize/elementwise_body.mojo `ew_slope`, `ew_pull`. The word is JAX's and PyTorch's for the product, as in dae.json, dde.json and sde.json.",
+      "signature": ["f", "x", "grad_x", "args", "*", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 5},
+      "takes_estimator": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 100}, "extents_pack": {"int": 101}, "dtype_pack": {"int": 109}, "doc": "The roots."},
+        {"name": "grad_x", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 110}, "extents_pack": {"int": 111}, "dtype_pack": {"int": 119}, "doc": "The gradient in x, of its shape."},
+        {"name": "args", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: the arrays of args must be real numeric arrays; got dtype {dtype_name}", "shape": "[...]", "list": true, "python_list": true, "python_one_alone": true, "any_rank": true, "min_items": 1, "pack": {"address": 7}, "doc": "The arrays of args find_root was given."}
+      ],
+      "params": ["f", "device"],
+      "outputs": [
+        {"name": "grad_args", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient: a row an array of args, each of the shape of x."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_elementwise_w1235.json capture, save and pass one."}
+    },
+    {
+      "name": "find_minimum_vjp",
+      "doc": "The gradient of a number in args, given its gradients grad_x and grad_f_x in the x and f_x that find_minimum answered with them: the vector-Jacobian product of the minima. The slope of f in x is 0 at a minimum, so the minimum moves by -(d2f/dx da) / (d2f/dx2) for each number a of args, and its value by df/da; the derivatives are the exact ones of the program at (x, args). x, grad_x and grad_f_x have the shape of find_minimum's answer, with which args broadcasts. Returns grad_args, one gradient for each array of args and each element: its first axis is the arrays of args in their order, the others those of x. The gradient of an array of args that was repeated over elements is the sum of its row over them. A recorded call has its derivative in grad_x and grad_f_x. An element whose given gradients are 0 has the gradient 0. The computation is in float32 when every array given is float32, else in float64. Example: with the program of (x - c)**2 at c = 2 and the minimum 2, find_minimum_vjp(f, 2.0, 1.0, (2.0,)) is [1].",
+      "note": "optimize/elementwise_entry.mojo `_pulled` (operation 6); optimize/elementwise_body.mojo `ew_slope`, `ew_pull`.",
+      "signature": ["f", "x", "grad_x", "args", "*", "grad_f_x", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 6},
+      "takes_estimator": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 100}, "extents_pack": {"int": 101}, "dtype_pack": {"int": 109}, "doc": "The minima's places."},
+        {"name": "grad_x", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 110}, "extents_pack": {"int": 111}, "dtype_pack": {"int": 119}, "doc": "The gradient in x, of its shape."},
+        {"name": "args", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: the arrays of args must be real numeric arrays; got dtype {dtype_name}", "shape": "[...]", "list": true, "python_list": true, "python_one_alone": true, "any_rank": true, "min_items": 1, "pack": {"address": 7}, "doc": "The arrays of args find_minimum was given."},
+        {"name": "grad_f_x", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.optimize.elementwise.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "shape": "[...]", "optional": true, "pack": {"address": 12}, "rank_pack": {"int": 120}, "extents_pack": {"int": 121}, "dtype_pack": {"int": 129}, "doc": "The gradient in f_x, of the shape of x; None is 0."}
+      ],
+      "params": ["f", "device"],
+      "outputs": [
+        {"name": "grad_args", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The gradient: a row an array of args, each of the shape of x."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_elementwise_w1235.json capture, save and pass one."}
+    }
+  ]
+}

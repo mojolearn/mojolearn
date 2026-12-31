@@ -34,6 +34,8 @@ def dae_rule_words(name: String) -> String:
     if name == "dae.solve_dae":
         return String(". Its rule serves the answer y, in y0, yp0 and args; a batch of states needs t_eval, and with events t_eval must be "
                       + "reached whole; the times t_span and t_eval have no gradient")
+    if name == "dae.consistent_initial_conditions":
+        return String(". Its rule serves y0, yp0 and args; t0 is a number and the mass a constant")
     if name == "dae.solve_dae_vjp" or name == "dae.consistent_initial_conditions_vjp":
         return String(". It is itself a gradient, and a second derivative of the solve is not offered")
     return String("")

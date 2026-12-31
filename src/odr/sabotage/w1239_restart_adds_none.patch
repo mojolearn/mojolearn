@@ -1,0 +1,8 @@
+diff --git a/odr/admit.mojo b/odr/admit.mojo
+--- a/odr/admit.mojo
++++ b/odr/admit.mojo
+@@ -406,3 +406,3 @@
+     if a[unsafe_offset=A_LAST_WORK] == 0:
+-        g.more = more
++        g.more = 0  # SABOTAGE (w1239-restart-adds-none)
+         return

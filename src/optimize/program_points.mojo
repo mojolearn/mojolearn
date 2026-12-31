@@ -13,14 +13,17 @@ each once a call through optimize/seam_program_points.mojo:
 Both run on this library's column: the host's cores, or one device thread a number. No state.
 
 CARE: once per call; the values are formed in parts only where they pass QUAD_MOST_VALUES words."""
+from core.device_lent import device_view
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_state_entry import member_state_find
 from optimize.device import _down64, _opt_ctx
 from optimize.device_quad import QuadDevice
 from optimize.host.host_quad import QuadHost
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_fn_entry import _program
 from optimize.quad_words import QC_AT, QuadArgs
-from randstreams.qmc import qmc_fill_device, qmc_fill_host, sobol_table
+from randstreams.qmc import QMC_HALTON, QmcTable, halton_table, qmc_fill_device, qmc_fill_host, sobol_table
+from randstreams.stream_member import QMC_W_BITS, qmc_engine_tables
 
 #: the digits of SciPy's own engine here (scipy/stats/_sensitivity_analysis.py `sample_A_B`: qmc.Sobol(.., bits=64))
 comptime _BITS = 64
@@ -37,6 +40,29 @@ def sobol_points(address: Int, n: Int, d: Int, seed: UInt64) raises:
         qmc_fill_device[DType.uint64](ctx, table, UInt64(0), n, points.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         _down64(ctx, points, n * d, address)
         _ = len(points)  # read by the copy, to its wait
+
+
+def engine_points(address: Int, handle: Int, n: Int, d: Int, seed: UInt64) raises:
+    """(lane w1237) The next n points, d float64 numbers each, of the stats.qmc engine `handle`, of d dimensions (the caller read them of its
+    record: sampling/sampling_entry.mojo `_engine_dimension`), which the call moves on by n; of 0 the first n of a scrambled Halton sequence
+    of `seed`. At `address`, by rows: words of this library's column, on a device the caller's own there (one context: `_opt_ctx`)."""
+    var tables = List[QmcTable](capacity=1)
+    var first = 0
+    if handle == 0:
+        tables.append(halton_table(d, True, seed))
+    else:
+        var entry = member_state_find(handle)
+        ref record = entry[].record
+        var bits = Int(record.words[QMC_W_BITS]) if record.name == "Sobol" else 30
+        first = qmc_engine_tables(entry[].state, QMC_HALTON, d, bits, n, 1, tables)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        qmc_fill_host[DType.uint64](tables[0], UInt64(first), n, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address))
+    else:
+        var ctx = _opt_ctx()
+        var points = device_view[DType.uint64](ctx, address, n * d)
+        qmc_fill_device[DType.uint64](ctx, tables[0], UInt64(first), n, points.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())  # (waits)
+        _ = points^
+    _ = len(tables)
 
 
 def _values_on[C: QuadColumn](handle: Int, x: Int, rows: Int, d: Int, where: String, mut values: List[Float64]) raises -> Int:

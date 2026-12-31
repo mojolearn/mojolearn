@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1002273988129667978
+const schemaHash int64 = 764235404339305635
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -9640,7 +9640,7 @@ type CountVectorizerParams struct {
 	Preprocessor Opt[Value]     `ml:"preprocessor"`  // Only None: the preprocessing is lowercase and strip_accents. A callable is refused. Default: None.
 	Tokenizer    Opt[Value]     `ml:"tokenizer"`     // Only None: tokens are the matches of token_pattern. A callable is refused. Default: None.
 	StopWords    Opt[Value]     `ml:"stop_words"`    // Words removed from the tokens (the word analyzer only): 'english' (scikit-learn's built-in list of 318 words), a list of str, or None. Default: None.
-	TokenPattern Opt[string]    `ml:"token_pattern"` // The regular expression a token matches (the word analyzer only), read as Python's re reads it. Served: character classes, \w \d \s \b and their negations, . ^ $, groups, alternation and the quantifiers ? * + {m,n} (greedy or lazy); with one capturing group the group's text is the token. Anything else (flags other than (?u), lookaround, back references, possessive quantifiers) is refused, never approximated. Default: '(?u)\\b\\w\\w+\\b'.
+	TokenPattern Opt[string]    `ml:"token_pattern"` // The regular expression a token matches (the word analyzer only), read as Python's re reads it. Served: character classes, \w \d \s \b and their negations, . ^ $, groups, alternation and the quantifiers ? * + {m,n} (greedy or lazy); with one capturing group the group's text is the token. Anything else (flags other than (?u), lookaround, back references, possessive quantifiers) is refused, never approximated. Default: '(?u)\b\w\w+\b'.
 	NgramRange   Opt[[]float64] `ml:"ngram_range"`   // (min_n, max_n): every n-gram with min_n <= n <= max_n is a feature. Default: (1, 1).
 	Analyzer     Opt[string]    `ml:"analyzer"`      // 'word' (token n-grams), 'char' (character n-grams) or 'char_wb' (character n-grams inside words, padded with a space). A callable is not called. One of 'word', 'char', 'char_wb'. Default: 'word'.
 	MaxDf        Opt[Value]     `ml:"max_df"`        // Drop terms whose document frequency is above this: a float in [0.0, 1.0] is a proportion of the documents, an int a count. Ignored with a vocabulary. Default: 1.0.
@@ -9773,7 +9773,7 @@ type TfidfVectorizerParams struct {
 	Tokenizer    Opt[Value]     `ml:"tokenizer"`     // Only None. Default: None.
 	Analyzer     Opt[string]    `ml:"analyzer"`      // As CountVectorizer's. One of 'word', 'char', 'char_wb'. Default: 'word'.
 	StopWords    Opt[Value]     `ml:"stop_words"`    // As CountVectorizer's. Default: None.
-	TokenPattern Opt[string]    `ml:"token_pattern"` // As CountVectorizer's (the same regular-expression subset). Default: '(?u)\\b\\w\\w+\\b'.
+	TokenPattern Opt[string]    `ml:"token_pattern"` // As CountVectorizer's (the same regular-expression subset). Default: '(?u)\b\w\w+\b'.
 	NgramRange   Opt[[]float64] `ml:"ngram_range"`   // As CountVectorizer's. Default: (1, 1).
 	MaxDf        Opt[Value]     `ml:"max_df"`        // As CountVectorizer's. Default: 1.0.
 	MinDf        Opt[Value]     `ml:"min_df"`        // As CountVectorizer's. Default: 1.
@@ -9905,7 +9905,7 @@ type HashingVectorizerParams struct {
 	Preprocessor  Opt[Value]     `ml:"preprocessor"`   // Only None. Default: None.
 	Tokenizer     Opt[Value]     `ml:"tokenizer"`      // Only None. Default: None.
 	StopWords     Opt[Value]     `ml:"stop_words"`     // As CountVectorizer's. Default: None.
-	TokenPattern  Opt[string]    `ml:"token_pattern"`  // As CountVectorizer's. Default: '(?u)\\b\\w\\w+\\b'.
+	TokenPattern  Opt[string]    `ml:"token_pattern"`  // As CountVectorizer's. Default: '(?u)\b\w\w+\b'.
 	NgramRange    Opt[[]float64] `ml:"ngram_range"`    // As CountVectorizer's. Default: (1, 1).
 	Analyzer      Opt[string]    `ml:"analyzer"`       // As CountVectorizer's. One of 'word', 'char', 'char_wb'. Default: 'word'.
 	NFeatures     Opt[int]       `ml:"n_features"`     // The number of columns. Default: 1048576.
@@ -48724,6 +48724,7 @@ type ProgramFitArgs struct {
 	CheckpointEvery     Opt[int]       `ml:"checkpoint_every"`        // Write checkpoint_path (save_training's file) every this many batches, at a batch boundary: with source the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch. Default: None.
 	CheckpointPath      Opt[string]    `ml:"checkpoint_path"`         // The training checkpoint each period replaces. Default: None.
 	GradScaler          Opt[Estimator] `ml:"grad_scaler"`             // A GradScaler: the loss scaled before each minibatch's backward, the gradients unscaled, a step with inf or NaN skipped, the scale updated (torch.amp.GradScaler's loop); the optimizer's gradient clip reads the unscaled gradients. A checkpoint of checkpoint_every keeps the scaler's state too: the fit after Session.load_training gives it to the GradScaler passed here. Default: None.
+	RecomputeEvery      Opt[int]       `ml:"recompute_every"`         // Activation checkpointing of the training step: in each run of the step's operations keep every recompute_every-th activation and compute the ones between again in the backward, which holds less storage and runs those operations once more. 0 chooses the stride from the run's length (the least k with k * k at least the length, for runs of nine operations or more); a stride of the run's length or more, and 1, keep every activation. The trained parameters are the same numbers for every value. None keeps every activation. Default: None.
 }
 type ProgramFitIfArgs struct {
 	Parameters    Opt[Value]   `ml:"parameters"`       // The parameters to train: one tensor handle or a list of them; None trains every parameter of the program (with fit_if, also of otherwise) except state tensors. Default: None.
@@ -49138,6 +49139,13 @@ var programFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, que
 //     the optimizer's gradient clip reads the unscaled gradients. A checkpoint of checkpoint_every
 //     keeps the scaler's state too: the fit after Session.load_training gives it to the GradScaler
 //     passed here (default None).
+//   - recompute_every: Activation checkpointing of the training step: in each run of the step's
+//     operations keep every recompute_every-th activation and compute the ones between again in the
+//     backward, which holds less storage and runs those operations once more. 0 chooses the stride
+//     from the run's length (the least k with k * k at least the length, for runs of nine
+//     operations or more); a stride of the run's length or more, and 1, keep every activation. The
+//     trained parameters are the same numbers for every value. None keeps every activation (default
+//     None).
 //
 // Outputs:
 //   - self: The program itself, its parameters trained in place.
@@ -49506,6 +49514,7 @@ type ImportedProgramFitArgs struct {
 	CheckpointEvery     Opt[int]       `ml:"checkpoint_every"`        // Write checkpoint_path (save_training's file) every this many batches, at a batch boundary: with source the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch. Default: None.
 	CheckpointPath      Opt[string]    `ml:"checkpoint_path"`         // The training checkpoint each period replaces. Default: None.
 	GradScaler          Opt[Estimator] `ml:"grad_scaler"`             // A GradScaler: the loss scaled before each minibatch's backward, the gradients unscaled, a step with inf or NaN skipped, the scale updated (torch.amp.GradScaler's loop); the optimizer's gradient clip reads the unscaled gradients. A checkpoint of checkpoint_every keeps the scaler's state too: the fit after Session.load_training gives it to the GradScaler passed here. Default: None.
+	RecomputeEvery      Opt[int]       `ml:"recompute_every"`         // Activation checkpointing of the training step: in each run of the step's operations keep every recompute_every-th activation and compute the ones between again in the backward, which holds less storage and runs those operations once more. 0 chooses the stride from the run's length (the least k with k * k at least the length, for runs of nine operations or more); a stride of the run's length or more, and 1, keep every activation. The trained parameters are the same numbers for every value. None keeps every activation. Default: None.
 }
 type ImportedProgramFitIfArgs struct {
 	Parameters    Opt[Value]   `ml:"parameters"`       // The parameters to train: one tensor handle or a list of them; None trains every parameter of the program (with fit_if, also of otherwise) except state tensors. Default: None.
@@ -49973,6 +49982,13 @@ var importedProgramFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput
 //     the optimizer's gradient clip reads the unscaled gradients. A checkpoint of checkpoint_every
 //     keeps the scaler's state too: the fit after Session.load_training gives it to the GradScaler
 //     passed here (default None).
+//   - recompute_every: Activation checkpointing of the training step: in each run of the step's
+//     operations keep every recompute_every-th activation and compute the ones between again in the
+//     backward, which holds less storage and runs those operations once more. 0 chooses the stride
+//     from the run's length (the least k with k * k at least the length, for runs of nine
+//     operations or more); a stride of the run's length or more, and 1, keep every activation. The
+//     trained parameters are the same numbers for every value. None keeps every activation (default
+//     None).
 //
 // Outputs:
 //   - self: The program itself, its parameters trained in place.
@@ -77168,7 +77184,30 @@ var RestoreMultiMarginLoss = restoreOf[MultiMarginLoss](multiMarginLossInfo)
 
 var multiMarginLossInfo = &estimatorInfo{name: "MultiMarginLoss", params: paramsOf[MultiMarginLossParams], wrap: wrapAs[MultiMarginLoss], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// LEFT: Nested: go_template: the runtime (go/mojolearn/runtime.go) and estimator Nested both give the Go name Nested: add a naming rule
+// NestedEstimator is Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit projects them on a correlation matrix that is, by cov_nearest_method, and warns.
+//
+// Its core name is `Nested`.
+//
+// Make it with NewNestedEstimator; its parameters are the fields of NestedEstimatorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNestedEstimator checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNestedEstimator makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NestedEstimator (no LoadNestedEstimator): its MarshalBinary and WriteFile are refused in the core's words.
+type NestedEstimator struct {
+	*Model
+	cloner[NestedEstimator]
+}
+type NestedEstimatorParams struct {
+	CovNearestMethod Opt[string] `ml:"cov_nearest_method"` // How a group's correlation matrix that is not positive definite is repaired: 'clipped' raises its eigenvalues to at least 0.01 and rescales its diagonal to 1; 'nearest' finds the nearest correlation matrix with such eigenvalues, a closer one at a higher cost. One of 'clipped', 'nearest'. Default: 'clipped'.
+}
+
+func (e *NestedEstimator) bind(m *Model) {
+	*e = NestedEstimator{m, cloner[NestedEstimator]{m}}
+}
+
+// NestedEstimatorIn makes a NestedEstimator in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NestedEstimatorIn = makeOf[NestedEstimatorParams]("Nested")
+
+var NewNestedEstimator = newOf[NestedEstimator, NestedEstimatorParams](nestedEstimatorInfo)
+var RestoreNestedEstimator = restoreOf[NestedEstimator](nestedEstimatorInfo)
+
+var nestedEstimatorInfo = &estimatorInfo{name: "Nested", params: paramsOf[NestedEstimatorParams], wrap: wrapAs[NestedEstimator], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
 // NewColumnTransformerMakeColumnTransformer is Python's ColumnTransformer.make_column_transformer(...): Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of ColumnTransformerMakeColumnTransformerParams.
 func NewColumnTransformerMakeColumnTransformer(transformers Value, p ColumnTransformerMakeColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
@@ -78282,6 +78321,7 @@ var estimatorInfos = []*estimatorInfo{
 	multiLabelSoftMarginLossInfo,
 	hingeEmbeddingLossInfo,
 	multiMarginLossInfo,
+	nestedEstimatorInfo,
 }
 
 // Abs calls abs of the estimator's class, which the core says whether it has (Call).

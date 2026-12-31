@@ -123,6 +123,9 @@ comptime FB_REPEATED = 7     # an unknown constrained twice
 comptime FB_COUNT = 8
 
 # ---------------------------------------------------------------- the steps
+#: A launch names a finite element step by FE_FIRST + its number below; under FE_FIRST the steps are the sparse constructors'
+#: own (formats/sparse_make_body.mojo MK_*), which the arena's sort, scan and merge run over the same words.
+comptime FE_FIRST = 1000
 comptime FE_CHECK_INDEX = 0    # a1 at, a2 the numbers an item, a3 the bound
 comptime FE_CHECK_NUMBERS = 1  # a1 at
 comptime FE_ORIENT = 2         # a1 the cells at: a simplex of negative volume has its last two vertices exchanged

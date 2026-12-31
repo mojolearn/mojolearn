@@ -1,0 +1,8 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -674,3 +674,3 @@
+                 return
+-            if self.iterations >= self.limit:
++            if self.iterations > self.limit:  # SABOTAGE (w1239-limit-passed)
+                 self.info = ODR_LIMIT

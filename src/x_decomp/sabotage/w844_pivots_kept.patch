@@ -1,8 +1,8 @@
 diff --git a/x_decomp/pivot_order.mojo b/x_decomp/pivot_order.mojo
 --- a/x_decomp/pivot_order.mojo
 +++ b/x_decomp/pivot_order.mojo
-@@ -72,7 +72,7 @@
-     """The pivot of step j swapped into place j; its squared length into `word`, and -1 in its place: taken."""
+@@ -80,7 +80,7 @@
+             return
      var best = j
      for t in range(j + 1, n):  # small-loop(the columns not taken: one word each)
 -        if lengths.unsafe_load(Int(order.unsafe_load(t))) > lengths.unsafe_load(Int(order.unsafe_load(best))):

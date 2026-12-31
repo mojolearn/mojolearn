@@ -1,0 +1,8 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -470,3 +470,3 @@
+         c.load(self.wd_given, self.g.data.wd_at, 1, weight_words(self.g.data.wd, m, n), self.g.data.wd_there)
+-        if dv(self._weight(c, self.wd_given, self.at(OH_LD), self.g.data.wd, self.g.data.wd_kind, m, True)[0]) != 0.0:
++        if dv(self._weight(c, self.wd_given, self.at(OH_LD), self.g.data.wd, self.g.data.wd_kind, m, True)[0]) < 0.0:  # SABOTAGE (w1239-weight-unchecked)
+             raise Error("ValueError: " + where + ": wd, sx or covx: every weight of x must be positive and finite, and every matrix of them positive "

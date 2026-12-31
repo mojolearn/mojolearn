@@ -1,0 +1,8 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -154,3 +154,3 @@
+             if central:
+-                under = dsub(z, step)
++                under = z  # SABOTAGE (w1239-central-one-sided)
+             scr[unsafe_offset=k] = under if below else above

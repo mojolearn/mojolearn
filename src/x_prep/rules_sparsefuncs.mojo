@@ -40,7 +40,8 @@ def columns_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if columns_find(name) < 0:
         return String("")
-    return String(". Its rule serves the numbers of the matrix (of a sparse one the stored values) and the scales")
+    return String(". Its rule serves the numbers of the matrix (of a sparse one the stored values), the scales, the weights and the "
+                  + "means and variances so far, with respect to whichever of X, scale, weights, last_mean and last_var it takes")
 
 
 def columns_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:

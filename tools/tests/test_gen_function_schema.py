@@ -1151,6 +1151,10 @@ def test_w2_entry_result_and_any_rank(repo):
                  '    var o0 = FunctionOutputSpec(String("out"), 2, 11, FUNCTION_RANK_ANY, -1)', "    o0.by_entry = True",
                  "    lay.entry_result = True"):
         assert want in layout, want
+    # "or_number" is a word of the call layout, on the row that has it alone (FunctionArraySpec.or_number)
+    assert "    a0.or_number = True" not in layout
+    assert "    a0.or_number = True" in fn.layout_lines(
+        gen, 0, dict(f, arrays=[dict(f["arrays"][0], or_number=True)] + f["arrays"][1:]), ABI, NamedTexts())
     m = fn.manifest_function(gen, f)
     assert m["entry_result"] is True and m["arrays"][0]["rank"] == "any"
     assert m["outputs"][0]["rank"] == "any" and m["outputs"][1]["list"] is True
@@ -1513,6 +1517,10 @@ def test_w2_default_python_dict_lending_and_cv_roles(repo):
     ok, found = checked(w)
     assert ok and found == [], found
     assert fn.manifest_function(gen, w)["arrays"][1]["default_python"] == "0.0"
+    # "or_number": the array may be one number, so it is of any rank (a "[]" one is a number already)
+    del gen._PROBLEMS[:]
+    fn.check_function(gen, dict(w, arrays=[w["arrays"][0], dict(w["arrays"][1], or_number=True)]))
+    assert any("or_number takes true" in x for x in gen._PROBLEMS), gen._PROBLEMS
     (repo / "core" / "p_entry.mojo").write_text("def p_fn_v1[DEVICE: Bool](operation: Int) -> Int:\n    return 0\n")
     del gen._PROBLEMS[:]
     assert gen.function_ref("core/p_entry.mojo p_fn_v1", "w", "host") is not None and gen._PROBLEMS == []

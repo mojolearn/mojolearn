@@ -1,7 +1,7 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -265,5 +265,5 @@
+@@ -268,5 +268,5 @@
              if not alone:
                  alone = i.load(q.a1 + t + 2) != i.load(q.a1 + t + 1)
 -            i.store(q.a2 + t, Int32(1) if head and alone else Int32(0))

@@ -194,6 +194,9 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # answers the item when the first of them is there (full_output=True); with "always": true every call
                  # does, the item holding those that are there (lane w1215a: find_peaks' properties, {} without a condition)
                  "python_gather",
+                 # lane w1241 (manifest only): {output: the output that is its mask}: Python answers the two as one
+                 # numpy.ma.MaskedArray, as scipy.stats.mstats does; every other language reads both by name
+                 "python_masked",
                  # lane wiring-core (parity-main G01 W4; manifest only): the number param whose value is the answer
                  # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
                  # sent, and the caller's own object is returned when the core answers the undefined NaN
@@ -333,6 +336,14 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # lane w779 (manifest only): an ARRAY LIST that is mostly ONE array: an adapter takes one array itself, or its
               # language's tuple of arrays (SciPy's xi: points (..., D), or a tuple of D coordinate arrays)
               "or_array",
+              # an optional array that also takes ONE NUMBER, its default a number ("default_python"): an
+              # orbit's constants (mu=GM_EARTH). A typed language offers it as the named number, and the array beside it
+              # (adapter_templates/plan.py `numbers_named`); the core gets an array of rank 0, or the named number from C
+              # (FunctionArraySpec.or_number)
+              "or_number",
+              # (manifest only) an optional array a function gained after its callers wrote it (pde.heat's coefficient): C++ and
+              # Go, which give optional arrays their places among the positional arguments, offer it by its name alone
+              "by_name",
               # lane thin5-core (D3; was python_capi `_chains`): a "[a,b] or [a,b,c]" array taken at ANY rank 2 .. 8,
               # its axes past the second folded into c (their product; 1 for rank 2) (FunctionArraySpec.fold_tail)
               "fold_tail",
@@ -364,7 +375,14 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # lane deleted-api-audit (manifest only; Python's signature, never arithmetic): this ARRAY LIST is ONE
               # positional list in Python, as the old package's f(data, *, ...) took it (cross_vendor.ordered_fold's
               # gradients, parallel_classical.bootstrap's data at e8b04101e1^), never *args
-              "python_list"}
+              "python_list",
+              # lane w1241 (manifest only; layout, never arithmetic): this optional array is the MASK of the array it names
+              # (scipy.stats.mstats: 1 where a value does not count); for an ARRAY LIST, one mask an item. Every language
+              # gives both arrays by name; Python also splits a numpy.ma.MaskedArray given as that array into the two
+              "mask_of",
+              # audit w1235a (manifest only; Python's form, never arithmetic): SciPy's args: one value given alone is this
+              # ARRAY LIST's one item (args=2.0 for args=(2.0,))
+              "python_one_alone"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
@@ -1501,6 +1519,13 @@ def check_function(gen, f):
             gen.problem(where, "python_gather is {\"form\": \"dict\" or \"namespace\", \"outputs\": [two or more visible "
                                "outputs], \"also\": [other visible outputs], \"always\": true} (no other Python result "
                                "form with it)")
+    if "python_masked" in f:
+        visible = {o.get("name"): o.get("shape") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")}
+        pm = f["python_masked"]
+        if (not isinstance(pm, dict) or not pm or not all(k in visible and v in visible and k != v for k, v in pm.items())
+                or len(set(pm.values())) != len(pm) or set(pm) & set(pm.values())
+                or any(visible[k] != visible[v] for k, v in pm.items())):
+            gen.problem(where, "python_masked is {a visible output: the visible output of its shape that is its mask}")
     if "python_kept" in f:
         # lane owed-py: the kept RESULT's tuple (lu_factor's pair)
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
@@ -2205,14 +2230,16 @@ def check_array(gen, f, a, w, req):
         # p3-f3a N9 as W2-CORE fixed it: a plain any-rank array keeps its declared shape (its symbols bind when the given
         # rank equals it) and hands the entry its rank and extents (FunctionArraySpec.any_rank, rank_slot, extents_slot)
         gen.problem(w, "a plain any_rank array gives rank_pack and extents_pack (the entry reads its rank and extents)")
-    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text", "or_array")
-                 if k in a]
+    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text", "or_array",
+                               "python_one_alone") if k in a]
     if "list" in a or list_keys:
         # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; W2-GEN)
         if a.get("list") is not True:
             gen.problem(w, "%s belong to an ARRAY LIST (\"list\": true)" % list_keys)
         if "or_array" in a and (a["or_array"] is not True or a.get("named") or a.get("min_items", 1) != 1):
             gen.problem(w, "or_array takes true, on an unnamed list of 1 or more (one array given is its one item)")
+        if "python_one_alone" in a and (a["python_one_alone"] is not True or a.get("named") or a.get("or_array")):
+            gen.problem(w, "python_one_alone takes true, on an unnamed list that is not or_array")
         for key in ("named", "same_rows"):
             if key in a and not isinstance(a[key], bool):
                 gen.problem(w, "%s is true / false" % key)
@@ -2231,6 +2258,13 @@ def check_array(gen, f, a, w, req):
         # buffers, clip_grad_norm_'s grads; lane w3-core: a cast item is written back after the call, never from C128)
     if "default_python" in a and (not isinstance(a["default_python"], str) or not a.get("optional")):
         gen.problem(w, "default_python is the Python default's text, on an optional array")
+    if "or_number" in a and (a["or_number"] is not True or not a.get("optional") or a.get("shape") != "[...]"
+                             or "default_python" not in a or any(k in a for k in ("list", "inplace", "sparse", "part_of"))):
+        gen.problem(w, "or_number takes true, on an optional \"[...]\" array the entry only reads, whose default_python is "
+                       "its number (one number is an array of rank 0)")
+    if "by_name" in a and (a["by_name"] is not True or not a.get("optional")
+                           or any(k in a for k in ("list", "inplace", "part_of", "or_number", "none_positional"))):
+        gen.problem(w, "by_name takes true, on one optional array the entry only reads (an or_number one is by its name already)")
     if "none_positional" in a and (a["none_positional"] is not True or not a.get("optional")):
         # audit-p3-f4 SN-NP: Python takes it positionally with no default and accepts None
         gen.problem(w, "none_positional takes true, on an optional array")
@@ -2242,6 +2276,11 @@ def check_array(gen, f, a, w, req):
                  [p.get("name") for p in f["params"] if isinstance(p, dict)]
         if a["part_of"] not in others or not a.get("optional"):
             gen.problem(w, "part_of names another array or a param of the function, on an optional array")
+    if "mask_of" in a:
+        held = {x.get("name"): x for x in f["arrays"] if isinstance(x, dict) and x is not a}
+        of = held.get(a["mask_of"])
+        if of is None or not a.get("optional") or bool(of.get("list")) != bool(a.get("list")) or "mask_of" in of:
+            gen.problem(w, "mask_of names another array of the function (a list, for a list), on an optional array")
     if "note" in a and not isinstance(a["note"], str):
         gen.problem(w, "note is text")
     if "order" in a:
@@ -3184,6 +3223,7 @@ def manifest_function(gen, f):
                 "python_kept", "python_unpack",  # (lane owed-py: these two)
                 "python_in_place", "python_frame",  # (lane w818)
                 "python_second", "python_carry", "python_grows",  # (lane w844)
+                "python_masked",  # (lane w1241)
                 "python_given", "python_object_field"):  # (lane w813)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
@@ -3328,6 +3368,10 @@ def manifest_array(a):
         out["sparse"] = dict(a["sparse"])
     if a.get("none_positional"):
         out["none_positional"] = True
+    if a.get("or_number"):
+        out["or_number"] = True  # (an adapter: its named number, or the array)
+    if a.get("by_name"):
+        out["by_name"] = True  # (C++ and Go: no positional argument)
     if a.get("positions"):
         out["positions"] = True  # (2026-12-16) row positions the caller gives, in its index base; the core takes them
     if a.get("positions_none"):
@@ -3338,6 +3382,8 @@ def manifest_array(a):
         out["default_python"] = a["default_python"]  # an adapter passes nothing for it: the C default is Python's
     if "part_of" in a:
         out["part_of"] = a["part_of"]
+    if "mask_of" in a:
+        out["mask_of"] = a["mask_of"]  # (lane w1241)
     if "python_tuple" in a:
         out["python_tuple"] = dict(a["python_tuple"])  # p1b2 W-TUPLE (lane wire-gen2): item of a Python tuple
     if "python_shards" in a:
@@ -3347,6 +3393,8 @@ def manifest_array(a):
             out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)
     if a.get("python_list") is True:
         out["python_list"] = True  # lane deleted-api-audit: one positional list in Python, not *args
+    if a.get("python_one_alone") is True:
+        out["python_one_alone"] = True  # audit w1235a: SciPy's args
     if a.get("overwrite") is True:
         # lane w682b: an in-place array the entry writes whole and never reads (nn.init's tensor): an adapter whose
         # language never lends the caller's own array (R, MATLAB, Lean) lends a fresh buffer of its shape and type
@@ -3667,6 +3715,9 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.positions = True" % v)  # (2026-12-16; FunctionArraySpec.positions)
         if a.get("positions_none"):
             out.append("    %s.positions_none = True" % v)  # (w408a; FunctionArraySpec.positions_none)
+        if a.get("or_number"):
+            # a named number given for this array is the array, of rank 0 (core/function_call.mojo `function_numbers_split`)
+            out.append("    %s.or_number = True" % v)
         if a.get("list"):
             # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; FunctionArraySpec, W2-CORE)
             out.append("    %s.list = True" % v)
@@ -4549,7 +4600,8 @@ def c_text(gen, functions, digest):
                                                      "; every output in the RESULT" if f.get("result_object") else ""))
         for a in f["arrays"]:
             out.append(" *   array  %-20s %-10s %s %s%s" % (a["name"], a["role"], "/".join(a["dtypes"]), a["shape"],
-                                                          " (optional)" if a.get("optional") else ""))
+                                                          " (optional; one number may be a named value)" if a.get("or_number")
+                                                          else " (optional)" if a.get("optional") else ""))
         for p in f["params"]:
             out.append(" *   value  %-20s %-22s %-9s default %s" % (p["name"], p["type"], p["stage"],
                                                                     json.dumps(p.get("default_number",

@@ -1,0 +1,12 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -402,7 +402,7 @@
+         elif STEP == S_GUIDE:
+             # a0 the a1 running sums, a2 the guide's length, a3 their last, a4 the guide
+             var x = ddiv(dmul(dfrom_int(t), u[unsafe_offset=q.a3]), dfrom_int(q.a2))
+-            u[unsafe_offset=q.a4 + t] = dfrom_int(min(_first_from(u, q.a0, q.a1, x, False), q.a1 - 1))
++            u[unsafe_offset=q.a4 + t] = dfrom_int(min(_first_from(u, q.a0, q.a1, x, False), 0))  # SABOTAGE (w1237-guide-flat)
+         elif STEP == S_ALIAS_DRAW:
+             # a0 the table, a1 the draws (int64 words), a2 the number of the range's first draw
+             var r = draw_uniforms(i[unsafe_offset=0], i[unsafe_offset=1], q.a2 + t, 0)

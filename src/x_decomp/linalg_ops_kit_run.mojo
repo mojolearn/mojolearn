@@ -33,8 +33,8 @@ from x_decomp.descriptor_schema import (
     XD_REDUCE, XD_LU_GESV, XD_DEV_LU_GESV,  # lane w649: max_word, gesv (linalg.expm's wide route)
     # lane w890: a matrix lent on the device
     XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FINITE, XD_DEV_FROM_LENT, XD_DEV_NORM, XD_DEV_PART,
-    XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_R_SIGNS, XD_DEV_SVDVALS, XD_DEV_TO_LENT, XD_DEV_TRSM,
-    XD_DEV_TSQR_Q, XD_DEV_TSQR_R,
+    XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_R_SIGNS, XD_DEV_SVDVALS, XD_DEV_TO_LENT,
+    XD_DEV_TRSM, XD_DEV_TSQR_Q, XD_DEV_TSQR_R,
 )
 from x_decomp.descriptor_mani_schema import XD_CAP_DEV_EIGH
 
@@ -329,7 +329,23 @@ struct LinKit(Movable):
         var cols = self.c(a) // parts
         var order = List[Int32](length=max(cols, 1), fill=Int32(0))
         var da = self.device(a)
-        _ = self.hcall(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts])
+        _ = self.call(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, I32_MAX], [-1.0])
+        return order^
+
+    def pivot_order_upto(mut self, a: Int, parts: Int, steps: Int, tolerance: Float64, mut taken: Int) raises -> List[Int32]:
+        """`pivot_order` of a matrix wherever it lies, by the column's own table, that ends after `steps` columns, or where
+        the longest remaining part is at most `tolerance` times the first; `taken` is how many were, 0 for a tolerance below 0,
+        which asks for no such test and no count (lane w1236)."""
+        var cols = self.c(a) // parts
+        var order = List[Int32](length=cols + 1, fill=Int32(0))
+        if self.r(a) > 0 and cols > 0:
+            if self.resident:
+                var da = self.device(a)
+                _ = self.call(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, steps], [tolerance])
+            else:
+                var pa = self.addr(a)
+                _ = self.call(XD_PIVOT_ORDER, [pa, Int(order.unsafe_ptr())], [self.r(a), cols, parts, steps], [tolerance])
+        taken = Int(order.pop())
         return order^
 
     def place(mut self, dst: Int, source: Int, offset: Int) raises:

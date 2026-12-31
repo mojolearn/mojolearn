@@ -6055,6 +6055,9 @@ type function struct {
 	// forms: lane forms-a, the outputs presented in a container or split by their lengths (generated from
 	// plan.container_of; applyForms, once per call)
 	forms []outputForm
+
+	// numbers: the options the core takes among the arrays (generated from plan.numbers_named; callNumbers)
+	numbers []string
 }
 
 // inResult: output name is one the core answers in the RESULT and the adapter reads whole (lane adapters-thin, K3: a

@@ -1,0 +1,9 @@
+diff --git a/differentiate/ladder_body.mojo b/differentiate/ladder_body.mojo
+--- a/differentiate/ladder_body.mojo
++++ b/differentiate/ladder_body.mojo
+@@ -42,4 +42,4 @@
+     """How an estimate stands: SciPy's three tests in its order. A NaN error (the first estimate's) meets none but the second."""
+-    if dlt(error, dadd(atol, dmul(rtol, dabs(value)))):
++    if dlt(error, atol):  # SABOTAGE (w1240-tolerance-unread)
+         return MARK_CONVERGED
+     if not (_finite(x) and _finite(value)):

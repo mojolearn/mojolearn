@@ -1,7 +1,7 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -334,5 +334,5 @@
+@@ -337,5 +337,5 @@
                      continue
                  _ = i.add_to(sp(i, s, FQ_THITS) + place, Int32(1))
 -                for k in range(nfd):

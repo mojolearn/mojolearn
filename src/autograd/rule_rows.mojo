@@ -42,6 +42,7 @@ from x_prep.rule_rows_robust import rule_rows_robust
 from x_prep.rule_rows_transformers import rule_rows_transformers
 from decomposition.rule_rows_graphs import rule_rows_graphs
 from decomposition.rule_rows_linalg import rule_rows_linalg
+from interpolative.rules_interpolative import rule_rows_interpolative
 from decomposition.rule_rows_logdet import rule_rows_logdet
 from formats.rule_rows_sparse_make import rule_rows_sparse_make
 from astro.rule_rows_astro import rule_rows_astro
@@ -58,6 +59,11 @@ from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from sde.rule_rows_sde import rule_rows_sde
 from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
+from odr.rule_rows_odr import rule_rows_odr
+from differentiate.rule_rows_differentiate import rule_rows_differentiate
+from optimize.rule_rows_elementwise import rule_rows_elementwise
+from orthopoly.rules_orthopoly import rule_rows_orthopoly
+from sampling.rule_rows_sampling import rule_rows_sampling
 from multigrid.rules_multigrid import rule_rows_multigrid
 from fem.rules_fem import rule_rows_fem
 from metricsfn.rule_rows_laws import rule_rows_laws
@@ -74,6 +80,7 @@ from signal.rule_rows_integrals import rule_rows_integrals
 from signal.rule_rows_signal import rule_rows_signal
 from signal.rule_rows_special import rule_rows_special
 from spatial.rule_rows_spatial import rule_rows_spatial
+from sparse.rules_sparse_arrays import rule_rows_sparse_arrays
 from spectral.rule_rows_sparse import rule_rows_sparse
 from survival.rule_rows_survival import rule_rows_survival
 from training.rule_rows_shards import rule_rows_shards
@@ -127,6 +134,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
 
 def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     """One question, of each unit's rows until one answers (module note, THE ROWS)."""
+    if rule_rows_interpolative(operation, ask, made):  # linalg.interpolative's (unit interpolative), before linalg's others
+        return
     if rule_rows_linalg(operation, ask, made):  # the linalg functions' (unit linalgfn)
         return
     if rule_rows_rotations(operation, ask, made):  # spatial.transform's (unit rotations)
@@ -152,6 +161,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_sparse(operation, ask, made):  # sparse.linalg's (unit spectral)
         return
     if rule_rows_sparse_make(operation, ask, made):  # sparse's constructions (unit sparsemake)
+        return
+    if rule_rows_sparse_arrays(operation, ask, made):  # sparse's matrix types' (unit sparsearrays)
         return
     if rule_rows_graphs(operation, ask, made):  # sparse.csgraph's and a graph of neighbours' (unit graphfn)
         return
@@ -186,6 +197,16 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
         return
     if rule_rows_fem(operation, ask, made):  # the finite element forms' (unit fem)
+        return
+    if rule_rows_odr(operation, ask, made):  # the orthogonal distance regression's (unit odr)
+        return
+    if rule_rows_differentiate(operation, ask, made):  # the numerical derivatives' (unit differentiate)
+        return
+    if rule_rows_elementwise(operation, ask, made):  # optimize.elementwise's (unit elementwise)
+        return
+    if rule_rows_orthopoly(operation, ask, made):  # the polynomials' values and arithmetic (unit orthopoly)
+        return
+    if rule_rows_sampling(operation, ask, made):  # the samplers' (unit sampling)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return

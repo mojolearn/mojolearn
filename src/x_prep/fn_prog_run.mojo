@@ -33,6 +33,7 @@ from x_prep.prep_x_record import (
 )
 from x_prep.host_zero_arena import HostZeroArena
 from core.device_route import DeviceRoute
+from core.fold_x_word import fold_x_slot
 from core.member_abi import MemberCall, MemberPlan
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
@@ -113,6 +114,12 @@ def fn_prog_run_kept(route: DeviceRoute, mut prog: EncProgram, owners: List[Int]
                 + " of " + String(len(owners)))
         if record.owner < len(sources) and sources[record.owner] >= 0:
             inputs.append(XprepRunInput(record.offset, record.words, 0, sources[record.owner], False, 0, False, 0, 0, 0))
+            continue
+        if owners[record.owner] < 0:
+            # (lane w1241) a hand-off word (core/fold_x_word.mojo) in the place of a host address, which is never negative: the
+            # words lie in that slot of the resident store. So an entry whose array another entry of this library left there
+            # (x_prep/stats_masked_run.mojo) runs as it does over the caller's own
+            inputs.append(XprepRunInput(record.offset, record.words, 0, fold_x_slot(owners[record.owner]), False, 0, False, 0, 0, 0))
             continue
         var put = (ranges and dev_put and record.words >= _PUT_WORDS
                    and not _in_out(prog, record.offset, record.words))

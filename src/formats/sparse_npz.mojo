@@ -15,7 +15,6 @@ its default level, as Python's are. A dia or bsr matrix is written from its own 
 ONE MECHANISM: the ZIP directory, the CRC and the .npy parser are the core's (core/native_archive_*.mojo: a truncated or
 foreign file is refused there and here, in words), zlib and the file calls are formats/formats_io.mojo's. The members are
 encoded side by side. A file is host bytes on every column. Once per call; no state."""
-from std.builtin.sort import sort
 from core.archive_member_common import ARCHIVE_C_PYTHON_MICRO, ARCHIVE_C_PYTHON_MINOR, archive_codec_classed
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, fn_lent
 from core.host_column import host_items
@@ -27,6 +26,7 @@ from core.native_archive_span import ArchiveSpan
 from core.native_archive_write import archive_crc32, archive_footer, archive_text_bytes, archive_uint, archive_zlib
 from formats.formats_io import mi_deflate, mi_file_bytes, mi_write_file
 from formats.sparse_make_run import Made, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA
+from formats.sparse_matrix import matrix_misfit, narrowed
 from formats.sparse_values import values_dtype_is_real, word_of_f32, word_of_f64
 
 comptime _GROWTH_DIGITS = 21  # the digits numpy keeps free for the first axis
@@ -41,109 +41,6 @@ def format_name(format: Int) -> String:
     if format == SP_COO:
         return "coo"
     return "dia" if format == SP_DIA else "bsr"
-
-
-# ---------------------------------------------------------------- whether the arrays make a matrix
-
-comptime _CHECKED_AT_ONCE = 1 << 16
-
-
-def _first_of(found: List[Int]) -> Int:
-    """The first block's find that is one, or -1."""
-    for b in range(len(found)):  # small-loop(a verdict a block of 65536 numbers)
-        if found[b] >= 0:
-            return found[b]
-    return -1
-
-
-def narrowed(words: List[UInt64], mut dst: List[Int32]) -> Int:
-    """`dst` becomes the int64 numbers as int32; the place of the first that does not fit one, or -1."""
-    dst = List[Int32](length=len(words), fill=Int32(0))
-    var found = List[Int](length=(len(words) + _CHECKED_AT_ONCE - 1) // _CHECKED_AT_ONCE, fill=-1)
-
-    def block(b: Int) {mut dst, mut found, imm words}:
-        for k in range(b * _CHECKED_AT_ONCE, min((b + 1) * _CHECKED_AT_ONCE, len(words))):  # the block's numbers
-            dst[k] = words[k].cast[DType.int32]()  # (the low 32 bits)
-            if UInt64(Int(dst[k])) != words[k] and found[b] < 0:
-                found[b] = k
-
-    host_items(block, len(found), 4 * len(words))
-    return _first_of(found)
-
-
-def _first_outside(values: List[Int32], bound: Int) -> Int:
-    """The place of the first number that is not one of 0 .. bound - 1, or -1."""
-    var found = List[Int](length=(len(values) + _CHECKED_AT_ONCE - 1) // _CHECKED_AT_ONCE, fill=-1)
-
-    def block(b: Int) {mut found, imm values, imm bound}:
-        for k in range(b * _CHECKED_AT_ONCE, min((b + 1) * _CHECKED_AT_ONCE, len(values))):  # the block's numbers
-            if values[k] < 0 or Int(values[k]) >= bound:
-                found[b] = k
-                return
-
-    host_items(block, len(found), 2 * len(values))
-    return _first_of(found)
-
-
-def _first_fall(values: List[Int32]) -> Int:
-    """The place of the first number below the one before it, or -1."""
-    var found = List[Int](length=(len(values) + _CHECKED_AT_ONCE - 1) // _CHECKED_AT_ONCE, fill=-1)
-
-    def block(b: Int) {mut found, imm values}:
-        for k in range(max(b * _CHECKED_AT_ONCE, 1), min((b + 1) * _CHECKED_AT_ONCE, len(values))):  # the block's numbers
-            if values[k] < values[k - 1]:
-                found[b] = k
-                return
-
-    host_items(block, len(found), 2 * len(values))
-    return _first_of(found)
-
-
-def _outside(name: String, values: List[Int32], bound: Int) -> String:
-    var at = _first_outside(values, bound)
-    if at < 0:
-        return String()
-    return "the number " + String(Int(values[at])) + " in '" + name + "', outside a matrix of " + String(bound)
-
-
-def matrix_misfit(made: Made) -> String:
-    """Why the arrays are no matrix of their format and shape, as words after "holds", or nothing. Every length, offset and
-    index a reader of the matrix would follow is held against what is there: the one check of a file read and of the arrays
-    a caller gives to be written."""
-    var rank = len(made.data_shape)
-    var entries = made.data_shape[0] if rank > 0 else 0
-    if made.format == SP_COO:
-        if rank != 1 or len(made.row) != entries or len(made.col) != entries:
-            return "'row', 'col' and 'data' of different lengths"
-        var why = _outside("row", made.row, made.rows)
-        if why.byte_length() > 0:
-            return why^
-        return _outside("col", made.col, made.cols)
-    if made.format == SP_DIA:
-        if rank != 2 or len(made.offsets) != entries:
-            return String(len(made.offsets)) + " offsets for the diagonals of 'data'"
-        var ordered = made.offsets.copy()
-        sort(ordered)
-        for k in range(1, len(ordered)):  # small-loop(the diagonals)
-            if ordered[k] == ordered[k - 1]:
-                return "the diagonal " + String(Int(ordered[k])) + " twice in 'offsets'"
-        return String()
-    var height = 1
-    var width = 1
-    if made.format == SP_BSR and rank == 3:
-        height = made.data_shape[1]
-        width = made.data_shape[2]
-    if rank != (3 if made.format == SP_BSR else 1) or len(made.indices) != entries or height < 1 or width < 1:
-        return "'indices' and 'data' that do not go together"
-    if made.rows % height != 0 or made.cols % width != 0:
-        return "blocks that do not fill its shape"
-    var lines = made.cols if made.format == SP_CSC else made.rows // height
-    if len(made.indptr) != lines + 1 or made.indptr[0] != 0 or Int(made.indptr[lines]) != len(made.indices):
-        return "an 'indptr' that does not fit its shape and 'indices'"
-    var fall = _first_fall(made.indptr)
-    if fall >= 0:
-        return "an 'indptr' that falls at " + String(fall)
-    return _outside("indices", made.indices, made.rows if made.format == SP_CSC else made.cols // width)
 
 
 # ---------------------------------------------------------------- writing

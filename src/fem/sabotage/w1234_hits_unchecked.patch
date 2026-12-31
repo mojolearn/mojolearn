@@ -1,7 +1,7 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -348,5 +348,5 @@
+@@ -351,5 +351,5 @@
              if u.load(sp(i, s, FQ_TKEY) + Int(i.load(sp(i, s, FQ_TORDER) + t))) != sort_key(FE_NO_KEY):
                  var hits = Int(i.load(sp(i, s, FQ_THITS) + t))
 -                if hits == 0:

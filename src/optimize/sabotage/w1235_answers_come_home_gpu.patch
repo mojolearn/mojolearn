@@ -1,0 +1,10 @@
+diff --git a/optimize/elementwise_entry.mojo b/optimize/elementwise_entry.mojo
+--- a/optimize/elementwise_entry.mojo
++++ b/optimize/elementwise_entry.mojo
+@@ -224,5 +224,5 @@
+     var call = ElementCall[W](plan^, um_plan_header(program.plan, UH_SLOTS), program_work(program.plan), args, stride, arrays.shape)
+     for k in range(len(arrays.own)):  # small-loop(the call's arrays)
+         call.source(arrays.own[k].source.copy(), arrays.strides(k))
+-    call.there = arrays.there and call.elements > 0
++    call.there = False  # SABOTAGE (w1235-answers-come-home-gpu)
+     return call^

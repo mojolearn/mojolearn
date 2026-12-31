@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -505,7 +505,7 @@
+         var high = _high[W](inp, given, BI_XMAX)
+         var xr = inp[unsafe_offset=BI_XR0] if _given(given, BI_XR0) else _less_of(uadd(xl, unum[W, 1.0]()), high)
+         var factor = _factor[W](inp, given, BI_FACTOR)
+-        if not ugt(factor, unum[W, 1.0]()):
++        if not ugt(factor, unum[W, 0.0]()):  # SABOTAGE (w1235-factor-unchecked)
+             iw[unsafe_offset=IE_STATE] = Int32(EW_NO_FACTOR)
+             return
+         st[unsafe_offset=SE_FACTOR] = factor

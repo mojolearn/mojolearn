@@ -1,0 +1,12 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -287,7 +287,7 @@
+         var before = u[unsafe_offset=q.a1 + t - 1] if t > 0 else D64_ZERO
+         var j = _first_from(u, q.a2, q.a3, before, deq(before, D64_ZERO))
+         if j < q.a3:
+-            share = load
++            share = D64_ONE  # SABOTAGE (w1237-alias-unshared)
+             other = j
+     elif dgt(load, D64_ONE):
+         var over = u[unsafe_offset=q.a2 + t]

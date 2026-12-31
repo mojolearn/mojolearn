@@ -1,0 +1,9 @@
+diff --git a/differentiate/ladder_body.mojo b/differentiate/ladder_body.mojo
+--- a/differentiate/ladder_body.mojo
++++ b/differentiate/ladder_body.mojo
+@@ -237,4 +237,4 @@
+         for k in range(dq(spec, DQ_MOVED)):
+-            _step(spec, step, side, k if whole else u, ws, k)
++            _step(spec, step, side, u, ws, k)  # SABOTAGE (w1240-one-step-for-all)
+         var first = u // dq(spec, DQ_POINTS) if kind == DK_JACOBIAN else 0
+         var pick = dq_place(spec, ROW_PICK, u) if kind == DK_ELEMENTS else 0

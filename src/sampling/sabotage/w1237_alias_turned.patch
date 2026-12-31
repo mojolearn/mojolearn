@@ -1,0 +1,12 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -408,7 +408,7 @@
+             var r = draw_uniforms(i[unsafe_offset=0], i[unsafe_offset=1], q.a2 + t, 0)
+             var n = _count(u, q.a0 + T_COUNT)
+             var j = min(dto_int(dmul(r.a, dfrom_int(n))), n - 1)
+-            if not dlt(r.b, u[unsafe_offset=q.a0 + T_HEAD + j]):
++            if dlt(r.b, u[unsafe_offset=q.a0 + T_HEAD + j]):  # SABOTAGE (w1237-alias-turned)
+                 j = _count(u, q.a0 + T_HEAD + n + j)
+             u[unsafe_offset=q.a1 + t] = bitcast[DType.uint64](Int64(_count(u, q.a0 + T_FIRST) + j))
+         elif STEP == S_GUIDED:

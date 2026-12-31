@@ -526,6 +526,20 @@ def main : IO UInt32 := do
     let _ ← (a * k : IO Mojolearn.Signal.StateSpace)
     let scaled := want.startsWith "function signal.system_scaled\n" && (← last) == want
     return given && joined && scaled
+  -- an orbit's mu: a number by the name callers write is an array of rank 0 under that name, an array given there is itself,
+  -- and unset it is not sent
+  case "a number is the array it stands for" do
+    let last : IO String := do return textOf (output (← stub "stub.last") "call")
+    let (r, v) := (NDArray.vector #[1, 2, 3], NDArray.vector #[4, 5, 6])
+    let _ ← Mojolearn.Astro.stateToKepler r v (deg := true)
+    let unset ← last
+    let _ ← Mojolearn.Astro.stateToKepler r v (mu := 2.5)
+    let number ← last
+    let _ ← Mojolearn.Astro.stateToKepler r v (mu := NDArray.vector #[7, 8])
+    let array ← last
+    return unset.startsWith "function astro.state_to_kepler\n" && lineOf unset "array mu" == ""
+      && has (lineOf unset "value deg") ["kind=BOOL"] && has (lineOf number "array mu") ["rank=0", "sum=2.5"]
+      && lineOf number "value mu" == "" && has (lineOf array "array mu") ["rank=1 shape=2", "sum=15"]
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1

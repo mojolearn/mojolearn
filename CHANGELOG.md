@@ -4,6 +4,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Random variates of any density
+
+- **`stats.sampling`** has SciPy's samplers: `NumericalInversePolynomial` and `NumericalInverseHermite` (a fast quantile function of a
+  density or of a distribution function, with `ppf`, `rvs`, `qrvs` and `u_error`), `FastGeneratorInversion`, `TransformedDensityRejection`,
+  `SimpleRatioUniforms`, `RatioUniforms`, and `DiscreteAliasUrn` and `DiscreteGuideTable` for a list of probabilities. The density is a
+  distribution of `mojolearn.stats` or a saved `mojolearn.ops` program, and one seed gives the same draws on every device.
+- **`stats.sampling.numerical_inverse_ppf`** inverts a density in one call with gradients in the probabilities, the shape parameters, `loc`
+  and `scale`: draws of a distribution that a recorded program can learn.
+
 ### Finding an operation
 
 - **`catalog.search`** finds the library's operations by words, and by what they can do: `device=`, `mode=`, `differentiable=`,
@@ -55,6 +64,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
   gradient of a solution through the solve.
 
+### Orthogonal polynomials
+
+- **`special.legendre`**, `chebyt`, `chebyu`, `chebyc`, `chebys`, `jacobi`, `laguerre`, `genlaguerre`, `hermite`, `hermitenorm`,
+  `gegenbauer`, `sh_legendre`, `sh_chebyt`, `sh_chebyu` and `sh_jacobi` answer the polynomial as a value: called with points it
+  gives the values, and it holds its coefficients, its Gauss rule, its interval and its norm.
+- **`special.poly1d`** is a polynomial from coefficients or zeros, with NumPy's arithmetic, `deriv`, `integ`, `polydiv`, `r` and
+  `order`, and with `compose`, `coefficient`, `equal` and an orthogonal polynomial's `weight_func`. Values, arithmetic, division,
+  composition and roots have gradients in a session.
+- `special.eval_jacobi`, `eval_sh_jacobi`, `eval_gegenbauer` and `eval_genlaguerre` take `derivative=` for the derivative in a
+  parameter, and their gradients in a session reach the parameters (`assoc_laguerre`'s its order `k`).
+
 ### Algebraic multigrid
 
 - **`sparse.linalg.ruge_stuben_solver`** and **`sparse.linalg.smoothed_aggregation_solver`** make a multigrid hierarchy of a sparse
@@ -64,6 +84,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - `cg` and `minres` refuse a multigrid cycle that is not symmetric as their preconditioner.
 - **`eigen_solver='amg'`** of `SpectralEmbedding`, `SpectralClustering`, `manifold.spectral_embedding` and
   `cluster.spectral_clustering`: LOBPCG preconditioned by a smoothed aggregation cycle of the graph's Laplacian, as in scikit-learn.
+
+### Sparse matrix types
+
+- **`sparse.csr_array`**, **`csc_array`**, **`coo_array`**, **`bsr_array`**, **`dia_array`**, **`dok_array`** and **`lil_array`**, and the
+  `_matrix` spellings: conversion between every pair, `dot`, `matmul`, `add`, `multiply`, `select`, `sum`, `max`, `diagonal`, `reshape` and
+  the other methods of SciPy's types, computed on the device with the same bits on every one. In Python the operators and `A[rows, columns]`
+  are those methods. A matrix is taken wherever a sparse matrix is: an estimator's `X`, the solvers, the functions of `sparse`.
+- A `dia` or `bsr` matrix multiplies by its own kernel, and `sparse.linalg.aslinearoperator` of one keeps it inside a solver.
+- A recorded product, conversion, sum or choice of rows has its gradient in the stored numbers, the pattern fixed.
 
 ### Differential-algebraic equations
 
@@ -84,6 +113,37 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`dde.solve_dde_vjp`** answers the gradient of a solve in its start, its parameters and its history's parameters; a recorded
   `solve_dde` has it as its derivative.
 
+### Orthogonal distance regression
+
+- **`odr`** fits a model of your own, given as a saved `mojolearn.ops` program, to data with errors in both variables, with SciPy's names:
+  `Data`, `RealData`, `Model`, `ODR(...).run()` and its `Output`, the function `odr.odr`, and the ready models `unilinear`, `quadratic`,
+  `exponential`, `multilinear` and `polynomial`. Explicit and implicit models, weights and covariances of both variables, parameters
+  and abscissas held fixed, ordinary least squares by `set_job(fit_type=2)`. The derivatives are exact, or by differences where `stpb`,
+  `stpd` or `ndigit` is given. A restart goes on from the last run's `work` to the word. The fit is in float64 on every device,
+  and its work grows with the number of observations, not with its square.
+- **`odr.odr_vjp`** answers the gradient of a fit in its data, its weights and the model's further numbers; a recorded `odr.odr` has it as
+  its derivative.
+
+### Numerical differentiation
+
+- **`differentiate.derivative`**, **`differentiate.jacobian`** and **`differentiate.hessian`** are `scipy.differentiate`'s, for a function given
+  as a saved `mojolearn.ops` program: finite differences of an order of your choice, with a step that shrinks until the error
+  estimate meets the tolerance, for many points at once, each stopping by itself. They run in 64-bit arithmetic on every device, and
+  answer SciPy's fields (`df` or `ddf`, `error`, `success`, `status`, `nit`, `nfev`, `x`). A recorded call has its derivative in `x`
+  and in `args`.
+- **`differentiate.check_gradient`** sets the gradient that automatic differentiation gives beside the numerical one and answers the
+  difference, number by number. **`differentiate.difference_vjp`** answers the gradient of the three in their inputs.
+
+### Many roots and minima at once
+
+- **`optimize.elementwise`**, as SciPy's `scipy.optimize.elementwise`: `find_root` and `find_minimum` by Chandrupatla's methods, and
+  `bracket_root` and `bracket_minimum`, which find where to start, for a function of one variable given as a saved `mojolearn.ops`
+  program. The starting points and the function's parameters are arrays that broadcast, and every element is a problem of its own,
+  a thread of its own on the GPU, in float32 or float64: its result does not depend on the others.
+- **`optimize.elementwise.find_root_vjp`** and **`optimize.elementwise.find_minimum_vjp`** are the gradients of the roots and the
+  minima in the parameters; a recorded `find_root` or `find_minimum` has them as its derivative, so a model can be trained through
+  one.
+
 ### Linear operators
 
 - **`sparse.linalg.LinearOperator`** is a matrix given by its products, as SciPy's, with saved `mojolearn.ops` programs for
@@ -92,6 +152,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   transpose; `block_diagonal`, `kronecker`, `identity`, `diagonal` and `aslinearoperator` make others.
 - A recorded solve has its gradient in the right side and in `args`, the numbers of the operator's programs; the eigenvalues and
   singular values have theirs in `args`.
+
+### Interpolative decompositions
+
+- **`linalg.interpolative`** is SciPy's module of that name: `interp_decomp` writes a matrix in a few of its own columns, to a rank or
+  to a precision, `svd` makes singular values of that, and `estimate_rank`, `estimate_spectral_norm` and
+  `estimate_spectral_norm_diff` measure a matrix by its products; `reconstruct_matrix_from_id`, `reconstruct_interp_matrix`,
+  `reconstruct_skel_matrix` and `id_to_svd` go back. Real and complex matrices, and linear operators, on the device; the random
+  sketches have the same draws on every one.
+- A recorded `interp_decomp` has the gradient of `proj` in the matrix at the columns chosen; the reconstructions, the singular values
+  and the norms have theirs, for real and complex matrices.
 
 ### Gradients through implicit solves
 
@@ -548,6 +618,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Metrics, order statistics and scorecards
 
+- **`stats.mstats`: the statistics of masked arrays**, 68 functions with SciPy's names and argument order: means, moments and
+  scores, t tests, correlations and lines, goodness-of-fit and rank tests, trims, the quantiles of Harrell and Davis and of
+  Maritz and Jarrett, seasonal trends. A masked array is the values and a mask beside them, in every language; Python takes and
+  returns a `numpy.ma.MaskedArray`. Both may stay on the device, and the functions made of values have gradients.
+- **`stats.zmap(a, a)` with the same array twice** answers NaN for a slice whose values are all equal, as `stats.zscore` does.
 - **Multilabel targets**: accuracy, zero-one and Hamming loss, the multilabel confusion matrix, precision, recall, F and
   Jaccard, the area under the ROC curve and the average precision, with their averages, as metrics and as scorers.
 - **`silhouette_score` and `silhouette_samples` take a `metric`**, `'precomputed'` included, `sample_size` and

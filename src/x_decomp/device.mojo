@@ -120,7 +120,9 @@ from x_decomp.cells import (
     XD_DIST_SQEUCLIDEAN, XD_DIST_MANHATTAN, XD_DIST_CHEBYSHEV, XD_DIST_MINKOWSKI, XD_DIST_COSINE,
 )
 from x_decomp.exec_trait import Exec
-from x_decomp.pivot_order import pv_choose_kernel, pv_load_kernel, pv_project_kernel, pv_scale_kernel, pv_top_kernel
+from x_decomp.pivot_order import (
+    PV_LOOK, pv_choose_kernel, pv_load_kernel, pv_project_kernel, pv_scale_kernel, pv_top_count_kernel, pv_top_kernel,
+)
 # TOMBSTONE: MOJOLEARN_IDN_OLS_R_TRISOLVE (loser: noise, ols taxi/istella avg ~0.98x, bits changed) deleted 2026-10-11 by c14beeda5; code recoverable at c14beeda5^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_OLS_R_TRISOLVE.patch
 from core.block_barrier import team_barrier as dev_barrier
@@ -2295,7 +2297,7 @@ def launch_norm_pass[kind: Int](
 
 
 struct LaunchScratch(Movable):
-    """The three float32 buffers queued launches still read (`norm_launch`, `pivot_order_launch`): named by the caller past
+    """The three float32 buffers queued launches still read (`norm_launch`, `_pivot_order_launch`): named by the caller past
     its next wait."""
     var first: DeviceBuffer[DType.float32]
     var second: DeviceBuffer[DType.float32]
@@ -2348,21 +2350,57 @@ def norm_launch(
     return LaunchScratch(dpart^, dmax^, dnone^)
 
 
-def pivot_order_launch(ctx: DeviceContext, x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raises -> LaunchScratch:
-    """XD_PIVOT_ORDER's launches on device words, enqueued: the n >= 1 columns of x in the order they are taken into `order`
-    (x_decomp/pivot_order.mojo; every choice is the device's)."""
+def pivot_order_down(ctx: DeviceContext, x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int,
+                     tolerance: Float32) raises:
+    """XD_PIVOT_ORDER of the device words x, n >= 1, its answer into host memory at `order`. Waits. Which compiled form runs is
+    chosen here, once a call: a tolerance below 0 asks for no count (x_decomp/pivot_order.mojo WHERE IT STOPS)."""
+    if tolerance < Float32(0.0):
+        _pivot_order_down[False](ctx, x, order, m, n, parts, steps, tolerance)
+    else:
+        _pivot_order_down[True](ctx, x, order, m, n, parts, steps, tolerance)
+
+
+def _pivot_order_down[COUNTS: Bool](ctx: DeviceContext, x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int,
+                                    tolerance: Float32) raises:
+    var words = n + 1 if COUNTS else n
+    var dp = ctx.enqueue_create_buffer[DType.int32](words)
+    var held = _pivot_order_launch[COUNTS](ctx, x, dp, m, n, parts, steps, tolerance)
+    _down_i(ctx, dp, order, words)
+    ctx.synchronize()
+    _ = held^
+    _ = dp^
+
+
+def _pivot_order_launch[COUNTS: Bool](ctx: DeviceContext, x: F32Ptr, taken: DeviceBuffer[DType.int32], m: Int, n: Int,
+                                      parts: Int, steps: Int, tolerance: Float32) raises -> LaunchScratch:
+    """XD_PIVOT_ORDER's launches on device words, enqueued: the n >= 1 columns of x in the order they are taken into `taken`
+    (every choice is the device's). COUNTS: how many were into word n, which is read every PV_LOOK steps, and a run that has ended
+    is queued no further; else nothing is read."""
+    var order = I32Ptr(unsafe_from_address=Int(taken.unsafe_ptr()))
     var dw = ctx.enqueue_create_buffer[DType.float32](max(m * n * parts, 1))
     var dl = ctx.enqueue_create_buffer[DType.float32](n)
-    var dt = ctx.enqueue_create_buffer[DType.float32](1)
+    var dt = ctx.enqueue_create_buffer[DType.float32](2)
     ctx.enqueue_function[pv_load_kernel](
         x, _p(dw), _p(dl), order, Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
     )
-    ctx.enqueue_function[pv_top_kernel](_p(dl), _p(dt), Int64(n), grid_dim=1, block_dim=1)
+    comptime if COUNTS:
+        ctx.enqueue_function[pv_top_count_kernel](_p(dl), order, _p(dt), Int64(n), tolerance, grid_dim=1, block_dim=1)
+    else:
+        ctx.enqueue_function[pv_top_kernel](_p(dl), _p(dt), Int64(n), grid_dim=1, block_dim=1)
     ctx.enqueue_function[pv_scale_kernel](
         _p(dw), _p(dl), _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
     )
-    for j in range(min(m, n)):  # driver-loop: over the pivots, each chosen after the pass before
-        ctx.enqueue_function[pv_choose_kernel](Int64(j), _p(dl), order, _p(dt), Int64(n), grid_dim=1, block_dim=1)
+    for j in range(min(min(m, n), steps)):  # driver-loop: over the pivots, each chosen after the pass before
+        comptime if COUNTS:
+            if j % PV_LOOK == 0 and j > 0:
+                var count = taken.create_sub_buffer[DType.int32](n, 1)
+                var home = List[Int32](length=1, fill=Int32(0))
+                _down_i(ctx, count, I32Ptr(unsafe_from_address=Int(home.unsafe_ptr())), 1)
+                ctx.synchronize()
+                _ = count^  # a view, read by the copy the wait ended
+                if Int(home[0]) < j:
+                    break
+        ctx.enqueue_function[pv_choose_kernel[COUNTS]](Int64(j), _p(dl), order, _p(dt), Int64(n), grid_dim=1, block_dim=1)
         ctx.enqueue_function[pv_project_kernel](
             Int64(j), _p(dw), _p(dl), order, _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
         )
@@ -2841,20 +2879,15 @@ struct DevExec(Exec):
         _ = ctx^
 
     @staticmethod
-    def pivot_order(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raises:
+    def pivot_order(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int, tolerance: Float32) raises:
         """lane w844: XD_PIVOT_ORDER on a GPU column (x_decomp/pivot_order.mojo): x goes up once, every choice is the device's,
         the order comes down once."""
         if n <= 0:
             return
         var ctx = xd_ctx()
         var dx = _up(ctx, x, m * n * parts)
-        var dp = ctx.enqueue_create_buffer[DType.int32](n)
-        var held = pivot_order_launch(ctx, _p(dx), I32Ptr(unsafe_from_address=Int(dp.unsafe_ptr())), m, n, parts)
-        _down_i(ctx, dp, order, n)
-        ctx.synchronize()
-        _ = dx^
-        _ = held^
-        _ = dp^
+        pivot_order_down(ctx, _p(dx), order, m, n, parts, steps, tolerance)
+        _ = dx^  # read by launches the call above waited for
         ctx.synchronize()
         _ = ctx^
 

@@ -693,6 +693,8 @@ class Stubs:
             found = "Mapping[str, %s]" % found
         elif a.get("or_array"):
             found = "%s | tuple[%s, ...]" % (found, found)
+        elif a.get("python_one_alone"):
+            found = "Sequence[%s] | %s" % (found, found)  # (SciPy's args: one value alone is its one item)
         elif a.get("list"):
             found = "Sequence[%s]" % found
         if a.get("from_result"):
@@ -970,6 +972,9 @@ class Stubs:
                 lines.append("    %s: %s%s" % (n, self.write(file, t, members),
                                                "  # type: ignore[assignment]" if n in TUPLE_MEMBERS else ""))
             lines += self.answer_methods(file, methods, members)
+            if len(lines) == 1:
+                # no output's name is a Python name (a block's state_dict: "q_proj.weight"): items alone, no attribute
+                lines[0] += " ..."
             file.helpers[name] = lines
         return "@=%s@" % name
 

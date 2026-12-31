@@ -1,0 +1,8 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -455,3 +455,3 @@
+             for j in range(m):  # x's numbers
+-                s = _sum_in(s, scr[unsafe_offset=gg + r * m + j], scr[unsafe_offset=kk + c * m + j])
++                s = _sum_in(s, D64_ZERO, scr[unsafe_offset=kk + c * m + j])  # SABOTAGE (w1239-errors-of-x-unweighed)
+             scr[unsafe_offset=cc + r * q + c] = s

@@ -1,0 +1,9 @@
+diff --git a/orthopoly/orthopoly_fn_entry.mojo b/orthopoly/orthopoly_fn_entry.mojo
+--- a/orthopoly/orthopoly_fn_entry.mojo
++++ b/orthopoly/orthopoly_fn_entry.mojo
+@@ -473,4 +473,4 @@
+     var n = na + nb - 1
+     var fields = FnResult([String("coef")], [FN_F64])
+-    var there = LentAnswers(coef.there and other.there and rows != 0)
++    var there = LentAnswers(False)  # SABOTAGE w1242-answer-comes-home-gpu
+     var made = there.alloc(fields, 0, _row_shape(rows, n))

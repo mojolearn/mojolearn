@@ -1,0 +1,13 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -473,3 +473,3 @@
+             under = b[unsafe_offset=(i // _count(p, 0)) * _count(p, 1)]
+-        d0[unsafe_offset=i] = dcanon(ddiv(a[unsafe_offset=i], under))
++        d0[unsafe_offset=i] = dcanon(dmul(a[unsafe_offset=i], under))  # SABOTAGE w1242-quotient-multiplied
+     elif CELL == OC_DERIVATIVE:
+@@ -507,3 +507,3 @@
+         for j in range(max(0, at - nb + 1), count):  # small-loop(the divisor's coefficients)
+-            left = dsub(left, dmul(whole[unsafe_offset=j], under[unsafe_offset=at - j]))
++            left = dadd(left, dmul(whole[unsafe_offset=j], under[unsafe_offset=at - j]))  # SABOTAGE w1242-quotient-multiplied
+         d0[unsafe_offset=i] = dcanon(dadd(D64_ZERO, left))

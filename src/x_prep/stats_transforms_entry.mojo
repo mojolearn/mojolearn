@@ -795,6 +795,21 @@ def _expectile(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 # ---------------------------------------------------------------- obrientransform, sigmaclip
 
 
+def obrien_stages(mut prog: EncProgram, x: Int, n: Int, dst: Int) -> Int:
+    """O'Brien's transform of one sample of n values, its NaNs left out, into the words at `dst`; the host word that counts whether it
+    holds a NaN. (Lane w1241: `_obrien`'s stages of one sample, named: x_prep/stats_masked_entry.mojo stages them too.)"""
+    var r = _ranges(prog, x, n, 1, SYK_PLAIN)
+    var mean = prog.work(2)
+    prep_program_stage(prog.program, SY_MEAN, 1, r.at, mean)
+    var nb = _blocks_of(n)
+    var rec = prog.work(2 * nb)
+    prep_program_stage(prog.program, SY_SPREAD_SUM, nb, x, n, mean, rec)
+    var spread = prog.work(2)
+    prep_program_stage(prog.program, SY_SPREAD, 1, rec, nb, spread)
+    prep_program_stage(prog.program, SY_OBRIEN, n, x, r.at, mean, spread, dst)
+    return r.nans
+
+
 def _obrien(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.obrientransform: each sample's values transformed, in its own shape."""
     var k = _sample_count(a)
@@ -817,17 +832,7 @@ def _obrien(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if n == 0:
             nans.append(-1)
             continue
-        var x = enc_input(prog, 2 * n, j)
-        var r = _ranges(prog, x, n, 1, SYK_PLAIN)
-        nans.append(r.nans)
-        var mean = prog.work(2)
-        prep_program_stage(prog.program, SY_MEAN, 1, r.at, mean)
-        var nb = _blocks_of(n)
-        var rec = prog.work(2 * nb)
-        prep_program_stage(prog.program, SY_SPREAD_SUM, nb, x, n, mean, rec)
-        var spread = prog.work(2)
-        prep_program_stage(prog.program, SY_SPREAD, 1, rec, nb, spread)
-        prep_program_stage(prog.program, SY_OBRIEN, n, x, r.at, mean, spread, o)
+        nans.append(obrien_stages(prog, enc_input(prog, 2 * n, j), n, o))
     var ran = _run(prog, owners)
     for j in range(k):  # driver-loop: over the samples
         var n = _count(samples.dims[j])

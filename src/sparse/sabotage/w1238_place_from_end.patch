@@ -1,0 +1,8 @@
+--- a/sparse/array_entry.mojo
++++ b/sparse/array_entry.mojo
+@@ -672,4 +672,4 @@
+         var v = Int(given[t])
+-        var at = v + bound if v < 0 else v
++        var at = -v - 1 if v < 0 else v  # SABOTAGE w1238-place-from-end
+         if at < 0 or at >= bound:
+             wrong[t] = 1

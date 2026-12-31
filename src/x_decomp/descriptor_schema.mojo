@@ -184,8 +184,10 @@ comptime XD_DEV_EYE = 97          # i: [dst id, r, c]
 # `dev_lu_answers_run`; want: x_decomp/lu_rect.mojo LUR_P_*). -1: a is not finite. GPU images only.
 comptime XD_DEV_LU_ANSWERS = 98   # a: [a, l, u, p] i: [ilu, ipv, n, permute, want]   (LU_RESIDENT_ENTRIES)
 # lane w844 (2026-12-24): the column order of linalg.qr's pivoting (x_decomp/pivot_order.mojo), a host-address operation on
-# both executors: the n columns of x (m x n; pairs 2: interleaved complex64) in the order they are taken -> n
-comptime XD_PIVOT_ORDER = 99      # a: [x, order(int32)] i: [m, n, pairs (1, 2)]
+# both executors: the n columns of x (m x n; pairs 2: interleaved complex64) in the order they are taken (n words) -> n.
+# At most `steps` are (lane w1236). A tolerance of 0 or more: none past a remaining part of that times the first one's length, and
+# how many were in word n; below 0: no such test and no such word
+comptime XD_PIVOT_ORDER = 99      # a: [x, order(int32)] i: [m, n, pairs (1, 2), steps] f: [tolerance]
 # lane w890 (2026-12-25): a function lent a matrix where it lies on the device (the schema's "device_read"; x_decomp/
 # resident_lent.mojo): the lent words into the pool, a pool matrix into the answer's own device memory. GPU images only.
 # (100 was XD_DEV_LEND, the lend of the family's context for one call: deleted by lane w898, the family's context is the
@@ -203,7 +205,7 @@ comptime XD_DEV_CHO_SOLVE = 109   # i: [l, b, x, n, nrhs]
 comptime XD_DEV_NORM = 110        # i: [x, dst, outer, length, inner, kind] f: [p]   (XD_NORM)
 comptime XD_DEV_LU_SOLVE_T = 111  # a: [info] i: [a, b, x, n, nrhs]      (X = A^-T B)
 comptime XD_DEV_PERMUTE = 112     # i: [src, dst, nd, eight output extents, eight input strides]
-comptime XD_DEV_PIVOT_ORDER = 113 # a: [order(int32)] i: [x, m, n, pairs (1, 2)]     (XD_PIVOT_ORDER)
+comptime XD_DEV_PIVOT_ORDER = 113 # a: [order(int32)] i: [x, m, n, pairs (1, 2), steps] f: [tolerance]     (XD_PIVOT_ORDER)
 comptime XD_DEV_SVDVALS = 114     # i: [x, s, m, n]                      (linalg.svdvals' body, a tall x)
 comptime XD_DEV_QR_R = 115        # i: [x, r, m, n]                      (linalg.qr(mode='r')'s body, a tall x)
 # XD_DEV_GEMM of a run of rows inside a larger matrix (a batch of X), read in place
@@ -274,7 +276,7 @@ def xd_schema(op: Int) -> Int:
     if op == XD_DEV_PERMUTE:
         return 1245184  # (0, 19, 0)
     if op == XD_DEV_PIVOT_ORDER:
-        return 262145  # (1, 4, 0)
+        return 4295294977  # (1, 5, 1)
     if op == XD_DEV_UPLOAD or op == XD_DEV_DOWNLOAD or op == XD_DEV_UPLOAD_FINITE:
         return 131073  # (1, 2, 0)
     if op == XD_DEV_EW:
@@ -435,7 +437,7 @@ def xd_schema(op: Int) -> Int:
     if op == XD_NORM:
         return 4295229442  # (2, 4, 1)
     if op == XD_PIVOT_ORDER:
-        return 196610  # (2, 3, 0)
+        return 4295229442  # (2, 4, 1)
     if op == XD_RBM_PHASE:
         return 4296015872  # (0, 16, 1)
     if op == XD_RP_PROJECT:

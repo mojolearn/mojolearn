@@ -3477,6 +3477,16 @@ def functions_text(plans):
     out.append("#: Every function output that is a state handle (the manifest's \"handle_family\"), one \"<path> "
                "<output>\" per line: a new object each call, so two equal calls answer two different handles.")
     out.append("comptime FN_STATE_HANDLE_OUTPUTS: StaticString = %s" % json.dumps("\n".join(handles)))
+    # the arrays that also take one number (the schema's "or_number": an orbit's mu): a named number of that name goes to
+    # the core among the arrays (mojo_api/functions.mojo `_NumbersMoved`). Asked once per `function_id`
+    out += ["", "", "def number_arrays(path: String) -> List[String]:",
+            '    """The arrays of the function at `path` that may be given as one named number."""']
+    for f in plans["functions"]:
+        named = [a["name"] for a in f["arrays"] if a.get("or_number")]
+        if named and not f.get("c_pending"):
+            out += ["    if path == %s:" % json.dumps(f["path"]),
+                    "        var names: List[String] = [%s]" % ", ".join(map(json.dumps, named)), "        return names^"]
+    out.append("    return List[String]()")
     return "\n".join(out) + "\n"
 
 

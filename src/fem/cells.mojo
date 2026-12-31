@@ -19,7 +19,7 @@ No launch, no allocation, no state."""
 from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dadd, ddiv, dfrom_int, dgt, dlt, dmul, dsub
 from core.step_run import StepBody, StepInts
 from core.step_words import StepInt32s, StepUInt64s
-from formats.sparse_make_body import sort_key
+from formats.sparse_make_body import MakeBody, sort_key
 from fem.forms import (
     FemCell, fe_facet_key, fe_facets, fe_facets_pull, fe_find, fe_open_matrix, fe_tagged, fe_third, fe_unknown, fe_vertex,
     fe_volume, fe_volume_pull,
@@ -28,7 +28,7 @@ from fem.reference import FE_NODE_WORDS, fe_basis
 from fem.words import (
     FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_NUMBER, FB_VOLUME, FE_ADVECTION, FE_ADVECTION_PULL,
     FE_BC_MARK, FE_BC_MATRIX, FE_BC_VECTOR, FE_CELL_FACET_KEY, FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_CHILD, FE_CHILD_FACET,
-    FE_DOFMAP, FE_EDGE_KEY, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_EMIT_NODE, FE_FACE_KEY, FE_FOLD, FE_GATHER_MAP,
+    FE_DOFMAP, FE_EDGE_KEY, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP,
     FE_GIVEN_FACET_KEY, FE_GRID_CELLS, FE_GRID_POINTS, FE_HITS, FE_MARK_DOFS, FE_MASS, FE_MASS_PULL, FE_MOST, FE_NARROW,
     FE_NEUMANN, FE_NEUMANN_PULL, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX, FE_ORIENT,
     FE_PROGRAM_PLACE, FE_WIDE_SUM,
@@ -79,8 +79,11 @@ struct FemBody(StepBody):
     def item[oi: MutOrigin, ou: MutOrigin, //, STEP: Int](
         t: Int, q: StepInts, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou]
     ):
-        """Item t of a step (module note)."""
-        Self.step[STEP](t, q, StepInt32s(i), StepUInt64s(u))
+        """Item t of a step (module note): one of the sparse constructors' below FE_FIRST, else this family's."""
+        comptime if STEP < FE_FIRST:
+            MakeBody.item[STEP](t, q, i, u)
+        else:
+            Self.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
 
     @staticmethod
     @always_inline

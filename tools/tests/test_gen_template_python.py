@@ -381,6 +381,16 @@ def test_a_list_the_reference_takes_as_one_argument_is_no_star_args(key, default
     assert "def g(a, b%s, *, k=" % default in text and "star=" not in text
 
 
+def test_a_list_that_takes_one_value_alone_is_named_so():
+    # audit w1235a: SciPy's args of optimize.elementwise ("python_one_alone"): the runtime takes args=2.0 for args=(2.0,)
+    arrays = [{"name": "a", "optional": False, "dtypes": ["F64"]},
+              {"name": "args", "optional": True, "list": True, "python_list": True, "python_one_alone": True, "dtypes": ["F64"]}]
+    text = pt.functions_py(manifest(estimator(), functions=[function(
+        "g", arrays=arrays, outputs=[{"name": "y", "kind": "data", "dtype": "F64"}])]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "lists={'args': 'one_alone'}" in text and "or one number" in text
+
+
 def test_owed_py_forms_render_valid_python():
     # audit owed-py: the lane's function forms render as valid Python: "core_unknown" (**_unknown sent as named values;
     # a function with NO other value too, whose values tuple needs its trailing comma), "entry_omits" (omits=),
@@ -894,9 +904,12 @@ def test_an_optional_data_arrays_number_default_is_its_signature_default():
     # api-parity2-b row 14: mcrisk's delta(..., q=0.0); a default that is no number stays None
     f = function("delta", arrays=[{"name": "S", "optional": False},
                                   {"name": "q", "optional": True, "default_python": "0.0"},
-                                  {"name": "bounds", "optional": True, "default_python": "(0, None)"}])
+                                  {"name": "bounds", "optional": True, "default_python": "(0, None)"},
+                                  {"name": "mu", "optional": True, "default_python": "GM_EARTH"}])
     args, _arrays, _values = pt.function_signature(f)
-    assert args == ["S", "q=0.0", "bounds=None"]
+    assert args == ["S", "q=0.0", "bounds=None", "mu=GM_EARTH"]
+    # a public constant's name left as it is sends no array: the core's absent value is that constant
+    assert ("mu", "None if mu is GM_EARTH else mu") in _arrays
 
 
 def test_a_class_offering_forward_is_callable_as_it():

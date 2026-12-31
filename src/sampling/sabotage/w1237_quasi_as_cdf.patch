@@ -1,0 +1,11 @@
+diff --git a/sampling/draws.mojo b/sampling/draws.mojo
+--- a/sampling/draws.mojo
++++ b/sampling/draws.mojo
+@@ -290,6 +290,6 @@
+     var first = 0
+     while first < total:  # driver-loop: over the ranges of numbers (one unless they are very many)
+         var count = min(part, total - first)
+-        run.run[S_PPF](count, 100 * count, StepInts(a0=x + first, a1=answers, a2=held, a3=0, a4=-1))
++        run.run[S_CDF](count, 100 * count, StepInts(a0=x + first, a1=answers, a2=held, a3=0))  # SABOTAGE (w1237-quasi-as-cdf)
+         give(run, answers, count, wanted, first)
+         first += count

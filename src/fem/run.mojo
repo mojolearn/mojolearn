@@ -2,9 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE STEPS OF A FINITE ELEMENT CALL (lane w1234, 2026-12-31): `FemRun`, one call's arena on this library's column and the
 plans over it. The arena, its growth, the stable sort of keys, the scan of counts and the merge of the entries that share a place
-are the sparse constructors' own (formats/sparse_make_run.mojo `SparseMaker`: nothing of them is written here); the finite
-element steps (fem/cells.mojo `FemBody`) run over the same two buffers through the same kernel (core/step_run.mojo
-`step_kernel`), a thread an item on a GPU and the items over the host's cores on the CPU column.
+are the sparse constructors' own (formats/sparse_make_run.mojo `SparseMaker`: nothing of them is written here). The arena is
+made over this family's body (`SparseMaker[FemBody]`, as the matrix types make theirs over sparse/array_body.mojo): fem/cells.mojo
+`FemBody` hands a step below FE_FIRST to the constructors' body and runs its own from there on, so one run (core/step_run.mojo)
+launches both over the same two buffers, a thread an item on a GPU and the items over the host's cores on the CPU column.
 
 A CALL: the description and the element's tables go up once with the arena; the caller's arrays are copied in where they lie
 (a lent device array by a device copy); the steps are queued; the host reads the counts it needs to size what follows (the
@@ -24,7 +25,7 @@ from core.device_lent import answer_land, answer_words, device_view
 from core.fn_entry_kit import fn_lent
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.step_run import StepInts, step_kernel
+from core.step_run import StepInts
 from formats.sparse_make_body import MK_KEY_LINE, scan_room
 from formats.sparse_make_run import SparseMaker, _At
 from fem.cells import FemBody
@@ -34,7 +35,8 @@ from fem.reference import (
 )
 from fem.words import (
     FB_COUNT, FE_BC_MARK, FE_BC_MATRIX, FE_BC_VECTOR, FE_CELL_FACET_KEY, FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_CHILD,
-    FE_CHILD_FACET, FE_DOFMAP, FE_EDGE_KEY, FE_EMIT_NODE, FE_FACE_KEY, FE_FOLD, FE_GATHER_MAP, FE_GIVEN_FACET_KEY, FE_HITS,
+    FE_CHILD_FACET, FE_DOFMAP, FE_EDGE_KEY, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP, FE_GIVEN_FACET_KEY,
+    FE_HITS,
     FE_MARK_DOFS, FE_MOST, FE_NARROW, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX,
     FE_PROGRAM_PLACE, FE_QPOINTS, FE_RANK, FE_RUN, FE_SINGLE, FE_SPREAD, FE_TAKE_DOFS, FE_TAKE_FACET, FE_TPB, FE_WIDE_SUM,
     FE_ZERO_INTS, FE_ZERO_WORDS, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BAD, FQ_BS, FQ_CBAR, FQ_CELLS, FQ_CELLS_N, FQ_COEF,
@@ -88,7 +90,7 @@ struct FemPart(ImplicitlyCopyable, Movable):
 
 struct FemRun(Movable):
     """One call's arena, description and steps (module note)."""
-    var m: SparseMaker
+    var m: SparseMaker[FemBody]
     var spec: List[Int]
     var stale: Bool   # the description on the column is behind the host's
     var nfv: Int
@@ -158,7 +160,7 @@ struct FemRun(Movable):
         self.lent = False
         self.spec = spec^
         self.stale = False
-        self.m = SparseMaker(ints^, words^, 0, 0, True)
+        self.m = SparseMaker[FemBody](ints^, words^, 0, 0, True)
 
     # ---- the description
 
@@ -197,20 +199,7 @@ struct FemRun(Movable):
         if count < 1:
             return
         self.flush()
-        var q = StepInts(0, a1, a2, a3, a4, a5, a6, a7)
-        comptime if _DEVICE:
-            self.m.run.ctx[0].enqueue_function[step_kernel[FemBody, STEP]](
-                Int64(count), Int64(q.a0), Int64(q.a1), Int64(q.a2), Int64(q.a3), Int64(q.a4), Int64(q.a5), Int64(q.a6),
-                Int64(q.a7), self.m.run.on_i[0].unsafe_ptr(), self.m.run.on_u[0].unsafe_ptr(),
-                grid_dim=(count + FE_TPB - 1) // FE_TPB, block_dim=FE_TPB)
-        else:
-            var pi = self.m.run.i.unsafe_ptr()
-            var pu = self.m.run.u.unsafe_ptr()
-
-            def one(t: Int) {imm pi, imm pu, imm q}:
-                FemBody.item[STEP](t, q, pi, pu)
-
-            host_items(one, count, work)
+        self.m.run.run[STEP + FE_FIRST](count, work, StepInts(0, a1, a2, a3, a4, a5, a6, a7))
 
     def take(mut self, address: Int, count: Int, lent: Bool) raises -> Int:
         """`count` 32-bit words of the caller's, their bits as they are, into the arena: where they stand. `lent`: they lie

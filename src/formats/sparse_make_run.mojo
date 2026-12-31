@@ -17,7 +17,7 @@ from core.host_column import host_items
 from core.host_sort64 import host_sort_ids64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
-from core.step_run import StepInts, StepRun
+from core.step_run import StepBody, StepInts, StepRun
 from std.memory import bitcast
 from formats.sparse_make_body import (
     KEEP_LOWER, KEEP_NONZERO, KEEP_UPPER, KEEP_VALID, KEY_BASE, MK_CELL, MK_DIAGONALS, MK_HEAD, MK_KEY, MK_KEY_DIAGONAL,
@@ -114,9 +114,10 @@ struct _At(ImplicitlyCopyable, Movable):
         self.value = value
 
 
-struct SparseMaker(Movable):
-    """One call's arena and its steps. `ints` and `words` say how much of each is taken."""
-    var run: StepRun[MakeBody, _DEVICE]
+struct SparseMaker[B: StepBody = MakeBody](Movable):
+    """One call's arena and its steps. `ints` and `words` say how much of each is taken. `B`: the body whose steps run over it, one
+    that has MakeBody's (the matrix types add their own to them: sparse/array_body.mojo)."""
+    var run: StepRun[Self.B, _DEVICE]
     var ints: Int
     var words: Int
     var room_ints: Int
@@ -133,7 +134,7 @@ struct SparseMaker(Movable):
         var ctx = List[DeviceContext]()
         comptime if _DEVICE:
             ctx.append(sequence_ctx())
-        self.run = StepRun[MakeBody, _DEVICE](ctx^, ints^, self.room_ints, words^, self.room_words)
+        self.run = StepRun[Self.B, _DEVICE](ctx^, ints^, self.room_ints, words^, self.room_words)
 
     # ---- room
 

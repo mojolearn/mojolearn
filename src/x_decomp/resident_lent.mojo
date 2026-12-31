@@ -29,8 +29,8 @@ from core.fn_entry_kit import FN_F32
 from core.identity_trace import IdentityTrace
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import (
-    LU_SCAL_LEN, TPB, _blocks, _down, _down_i, _p, launch_lu, launch_lu_solve, norm_launch,
-    pivot_order_launch, xd_ctx,
+    LU_SCAL_LEN, TPB, _blocks, _down, _p, launch_lu, launch_lu_solve, norm_launch,
+    pivot_order_down, xd_ctx,
 )
 from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_schema import (
@@ -300,19 +300,15 @@ def dev_permute_run(src: Int, dst: Int, p: List[Int]) raises -> Int:
     return count
 
 
-def dev_pivot_order_run(ix: Int, order: I32Ptr, m: Int, n: Int, parts: Int) raises -> Int:
-    """XD_PIVOT_ORDER of pool matrix `ix`: the order (n int32) into host memory at `order`. Waits. Returns n."""
+def dev_pivot_order_run(ix: Int, order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int, tolerance: Float32) raises -> Int:
+    """XD_PIVOT_ORDER of pool matrix `ix`: the order (n int32; with a tolerance the count behind it) into host memory at `order`.
+    Waits. Returns n."""
     if m < 1 or n < 1:
         return 0
     var ctx = xd_ctx()
     var x = pool_buffer(ix, m * n * parts)
-    var dp = ctx.enqueue_create_buffer[DType.int32](n)
-    var held = pivot_order_launch(ctx, _p(x), I32Ptr(unsafe_from_address=Int(dp.unsafe_ptr())), m, n, parts)
-    _down_i(ctx, dp, order, n)
-    ctx.synchronize()
-    _ = held^
-    _ = dp^
-    _ = x^
+    pivot_order_down(ctx, _p(x), order, m, n, parts, steps, tolerance)
+    _ = x^  # read by launches the call above waited for
     return n
 
 
@@ -378,7 +374,7 @@ def xd_lent_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
     if op == XD_DEV_PERMUTE:
         return dev_permute_run(p[0], p[1], p)
     if op == XD_DEV_PIVOT_ORDER:
-        return dev_pivot_order_run(p[0], xd_i32(a[0]), xd_dim(p[1]), xd_dim(p[2]), p[3])
+        return dev_pivot_order_run(p[0], xd_i32(a[0]), xd_dim(p[1]), xd_dim(p[2]), p[3], xd_dim(p[4]), Float32(xd_float(floats, 0)))
     if op == XD_DEV_SVDVALS:
         return dev_svdvals_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]))
     if op == XD_DEV_QR_R:

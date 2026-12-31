@@ -15,7 +15,7 @@ from autograd.rule_family import RuleFamily, family_stated, rule_rows_of
 from training.rules_backwards import (
     BACKWARDS_ANSWERED, BACKWARDS_FORMULA, backwards_find, backwards_others, backwards_rule, backwards_state, backwards_words,
 )
-from training.rules_forwards import TRAINING_FORWARD, forwards_find, forwards_rule
+from training.rules_forwards import TRAINING_FORWARD, forwards_find, forwards_rule, forwards_words
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w1106i): of a backward's answers, "path#k" for its output k
 comptime TRAINING_CONSTANTS: StaticString = """
@@ -39,7 +39,7 @@ struct TrainingRules(RuleFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
-        return backwards_words(name)
+        return backwards_words(name) + forwards_words(name)
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:

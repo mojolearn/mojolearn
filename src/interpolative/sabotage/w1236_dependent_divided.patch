@@ -1,0 +1,7 @@
+--- a/interpolative/decompose.mojo
++++ b/interpolative/decompose.mojo
+@@ -290,3 +290,3 @@
+     var t = 0
+-    while t < k and d[unsafe_offset=t] > _FLOOR * d[unsafe_offset=0]:  # small-loop(R's diagonal)
++    while t < k:  # SABOTAGE w1236-dependent-divided: a column that the others hold is divided by what is left of it
+         t += 1

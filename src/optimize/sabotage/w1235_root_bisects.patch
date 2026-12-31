@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -185,7 +185,7 @@
+             var far = udiv(umul(udiv(umul(alpha, f1), usub(f3, f1)), f2), usub(f2, f3))
+             var parabola = usub(near, far)
+             if not uisnan(parabola):
+-                t = parabola
++                t = _half[W]()  # SABOTAGE (w1235-root-bisects)
+         var least = udiv(umul(_half[W](), tol), apart)
+         var most = usub(one, least)
+         if ult(t, least):

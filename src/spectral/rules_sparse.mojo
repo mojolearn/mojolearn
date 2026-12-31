@@ -72,12 +72,32 @@ def sparse_words(name: String) raises -> String:
     if sparse_find(name) < 0:
         return String("")
     if name.endswith(".eigsh") or name.endswith(".eigs") or name.endswith(".svds") or name.endswith(".lobpcg"):
-        return String(". Its rule serves the values of a standard problem (no M, B or Y), and the vectors for an order of at most 512")
+        return String(". Its rule serves the values of a standard problem (no M, B or Y), and the vectors for an order of at most 512, "
+                      + "with respect to whichever of A and args it takes (args: the numbers of an A that is a LinearOperator, for the "
+                      + "values alone)")
     if name.endswith(".splu") or name.endswith(".factorized"):
-        return String(". Its rule serves the values of L and U in the stored values of A, for an order of at most 2048")
+        return String(". Its rule serves the values of L and U in the stored values of A, for an order of at most 2048: gradients with "
+                      + "respect to A")
     if name.endswith(".norm"):
-        return String(". Its rule serves every ord but 0, which counts")
-    return String(". Its rule serves the first answer, in the stored values of A (its pattern is fixed) and a dense right side")
+        return String(". Its rule serves every ord but 0, which counts, with respect to x")
+    if name.endswith(".laplacian_nd_apply"):
+        return String(". Its rule serves x")
+    if name.endswith(".onenormest"):
+        return String(". Its rule serves the estimate where it is the greatest column sum, and w, with respect to A")
+    if name.endswith(".inv") or name.endswith(".expm") or name.endswith(".matrix_power"):
+        return String(". Its rule serves the stored values of A (its pattern is fixed), for an order of at most 2048, with respect to A")
+    if name.endswith(".splu_solve"):
+        return String(". Its rule serves the solution, in the stored values of the factors and a dense right side: gradients with "
+                      + "respect to L, U and rhs")
+    if name.endswith(".expm_multiply"):
+        return String(". Its rule serves the stored values of A (its pattern is fixed) and dense vectors, with respect to A, B and u; "
+                      + "the times are numbers")
+    if name.endswith(".funm_multiply_krylov"):
+        return String(". Its rule serves the stored values of A (its pattern is fixed) and dense vectors, with respect to A and b; the "
+                      + "args of an A that is a LinearOperator have none")
+    # the solves: of an A that is a LinearOperator the rule is in b and args (spectral/rules_operator.mojo)
+    return String(". Its rule serves the solution, in the stored values of A (its pattern is fixed) and a dense right side: gradients "
+                  + "with respect to whichever of A, b and args it takes (args: the numbers of an A that is a LinearOperator)")
 
 
 def sparse_times(mut s: RuleStatement, a: SparseArg, x: Int, turned: Bool) raises -> Int:

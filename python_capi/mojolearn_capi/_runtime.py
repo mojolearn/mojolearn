@@ -6372,6 +6372,43 @@ def _part_of(whole, name):
     return whole.get(name) if isinstance(whole, dict) else getattr(whole, name, None)
 
 
+def _is_masked(x):
+    """Whether x is a numpy.ma.MaskedArray, by its type."""
+    return _np is not None and issubclass(type(x), _np.ma.MaskedArray)
+
+
+def _unmasked(x):
+    """The values of an array argument that has a mask beside it (the manifest's "mask_of"): a numpy.ma.MaskedArray's own
+    data, or the argument as given. Of a list or tuple of samples, each item's. Layout only."""
+    if _is_masked(x):
+        return x.data
+    if isinstance(x, (list, tuple)) and any(_is_masked(item) for item in x):
+        return [_unmasked(item) for item in x]
+    return x
+
+
+def _mask_given(x, mask, name):
+    """The mask sent with array argument x: `mask` as given, or the numpy.ma.MaskedArray x's own (none where it masks
+    nothing); of a list or tuple of samples, one each."""
+    if _is_masked(x):
+        if mask is not None:
+            raise _type_error("%s is given twice: the array is a numpy masked array, which has a mask" % name)
+        return None if x.mask is _np.ma.nomask else _np.ma.getmaskarray(x)
+    if isinstance(x, (list, tuple)) and any(_is_masked(item) for item in x):
+        if mask is not None:
+            raise _type_error("%s is given twice: a sample is a numpy masked array, which has a mask" % name)
+        return [_np.ma.getmaskarray(item) if _is_masked(item) else _np.zeros(_np.shape(item), dtype=bool) for item in x]
+    return mask
+
+
+def _as_masked(values, mask):
+    """Two outputs as one numpy.ma.MaskedArray (the manifest's "python_masked"), its mask None where nothing is masked, as
+    numpy's own; the values as they are where they are no numpy array (an answer that stayed on a device keeps its mask
+    beside it: `_function_call`)."""
+    marks = _np.asarray(mask) != 0
+    return _np.ma.MaskedArray(values, mask=marks if marks.any() else _np.ma.nomask)
+
+
 def _as_bytes(x, text=""):
     """An array argument lent as its RAW BYTES (count * itemsize, uint8: the manifest's "as_bytes", pretokenize's
     any-buffer data); a value that is not a buffer refused in the manifest's words. Layout only (a byte view)."""
@@ -9282,6 +9319,105 @@ def _takes_frozen(make, text, stands, laws, root):
 _LAW_OF_FROZEN = []
 
 
+# ---- the operators of the sparse matrix types (lane w1238: scipy.sparse's csr_array .. lil_array, the manifest's "objects"):
+# which method an operator or an index is, and an index written as positions. Layout only: every number is the core's
+
+
+def _axis_places(key, n):
+    """(the positions an index names along an axis of n, or None for all of them; whether it is one number)."""
+    if key is Ellipsis or (isinstance(key, slice) and key == slice(None)):
+        return None, False
+    if isinstance(key, slice):
+        return list(range(*key.indices(n))), False
+    if _is_int(key) and not _is_bool(key):
+        return [int(key)], True
+    places = key.tolist() if hasattr(key, "tolist") else list(key)
+    if places and all(_is_bool(p) for p in places):
+        if len(places) != n:
+            raise IndexError("boolean index has %d places for an axis of %d" % (len(places), n))
+        places = [k for k, p in enumerate(places) if p]
+    return places, False
+
+
+def _place_ids(places):
+    """Positions as int64 numbers (an empty list has no dtype of its own)."""
+    return places if places is None or _np is None else _np.asarray(places, dtype=_np.int64)
+
+
+def _matrix_places(self, key):
+    rows, cols = (tuple(key) + (slice(None),))[:2] if isinstance(key, tuple) else (key, slice(None))
+    if isinstance(key, tuple) and len(key) > 2:
+        raise IndexError("a sparse matrix has two axes, got %d indices" % len(key))
+    m, n = (int(s) for s in self.shape)
+    sliced = [k is Ellipsis or isinstance(k, slice) for k in (rows, cols)]
+    return _axis_places(rows, m), _axis_places(cols, n), sliced
+
+
+def _matrix_getitem(self, key):
+    """A[i, j] one number, A[[..], [..]] the numbers at those pairs, everything else the rows and the columns as a matrix."""
+    (rows, one_row), (cols, one_col), sliced = _matrix_places(self, key)
+    rows, cols = _place_ids(rows), _place_ids(cols)
+    if one_row and one_col:
+        return self.values_at(rows, cols)[0]
+    if not any(sliced) and not one_row and not one_col:
+        return self.values_at(rows, cols)
+    return self.select(rows, cols)
+
+
+def _matrix_setitem(self, key, value):
+    """A[rows, columns] = a number, or as many as there are places."""
+    (rows, one_row), (cols, one_col), sliced = _matrix_places(self, key)
+    if any(sliced) or (one_row != one_col):  # (every named row with every named column)
+        m, n = (int(s) for s in self.shape)
+        rows = list(range(m)) if rows is None else rows
+        cols = list(range(n)) if cols is None else cols
+        rows, cols = [r for r in rows for _ in cols], cols * len(rows)
+        value = value.toarray() if hasattr(value, "toarray") else value
+        value = value if _is_real(value) else [v for line in (
+            value.tolist() if hasattr(value, "tolist") else value) for v in (line if isinstance(line, (list, tuple)) else (line,))]
+    if rows and cols:
+        self.set(_place_ids(rows), _place_ids(cols), value)
+
+
+def _matrix_operator(sparse, dense):
+    """An operator: method `sparse` for a sparse matrix on the right, `dense` for a number or an array; None: Python's refusal."""
+
+    def written(self, other):
+        name = sparse if _sparse_layout(other) is not None else dense
+        if name is None or other is None or isinstance(other, (str, bytes, dict)) or not hasattr(self, name):
+            return NotImplemented
+        return getattr(self, name)(other)
+    return written
+
+
+def _matrix_rmatmul(self, other):
+    """x @ A: the transpose's product with x, a matrix' rows taken as its vectors."""
+    if not hasattr(self, "rdot") or other is None or isinstance(other, (str, bytes, dict)):
+        return NotImplemented
+    made = other if hasattr(other, "T") else (_np.asarray(other) if _np is not None else other)
+    return self.rdot(made.T).T if len(getattr(made, "shape", ())) == 2 else self.rdot(made)
+
+
+def _matrix_alone(name):
+    def written(self):
+        return getattr(self, name)() if hasattr(self, name) else NotImplemented
+    return written
+
+
+def _matrix_power(self, n):
+    return self.power(n) if hasattr(self, "power") else NotImplemented
+
+
+_MATRIX_OPERATORS = {
+    "__getitem__": _matrix_getitem, "__setitem__": _matrix_setitem, "__add__": _matrix_operator("add", None),
+    "__sub__": _matrix_operator("subtract", None), "__mul__": _matrix_operator("multiply", "scale"),
+    "__rmul__": _matrix_operator(None, "scale"), "__truediv__": _matrix_operator(None, "divide"),
+    "__matmul__": _matrix_operator("matmul", "dot"), "__rmatmul__": _matrix_rmatmul, "__neg__": _matrix_alone("negative"),
+    "__abs__": _matrix_alone("abs"), "__pow__": _matrix_power,
+    "__array_ufunc__": None,  # (an array on the left leaves the operator to the matrix)
+}
+
+
 # ---- the objects that hold a fit (lane w779: scipy.interpolate's classes, the manifest's "objects")
 
 
@@ -9295,6 +9431,15 @@ class _FittedObject:
     #: `_object_given` reads it for an argument that is no array, optimize.minimize's hess=BFGS(...).)
     _stands_for = None
     _stands_with = ()
+
+    def __init_subclass__(cls, **kwds):
+        """lane w1238: a sparse matrix type (one with `values_at`) has Python's operators and A[..], each a call of its methods."""
+        super().__init_subclass__(**kwds)
+        if "values_at" in cls.__dict__:
+            for name, written in _MATRIX_OPERATORS.items():
+                if name in ("__mul__", "__rmul__", "__pow__") and cls.__name__.endswith("_matrix"):
+                    continue  # (SciPy's older classes read A * B as the matrix product: neither meaning is taken for the other)
+                setattr(cls, name, written)
 
     def _hold(self, keeps, numbers, names, answer, held):
         """`answer` is what the fit's def returned, its outputs called `names` in order: those in `keeps` become
@@ -9713,6 +9858,10 @@ def _function_call_body(f, arrays, values, outs=()):
         elif form == "or_array":
             # lane w779: one array itself (a nested list too), or a TUPLE of arrays, the key once per item (SciPy's xi)
             items = tuple((key, item) for item in a) if type(a) is tuple else ((key, a),)
+        elif form == "one_alone":
+            # audit w1235a: SciPy's args: a sequence's items (an array's are its first axis'), or one value given alone
+            several = _is_seq(a) or (hasattr(a, "__array_interface__") and getattr(a, "shape", ()) != ())
+            items = tuple((key, item) for item in a) if several else ((key, a),)
         elif form == "named":
             # an ARRAY LIST of named items: {name: array}, each keyed "<list>.<name>" (ABI 11, audit-p3-f6a N6')
             if not isinstance(a, dict):
@@ -10058,6 +10207,14 @@ def _function_call_body(f, arrays, values, outs=()):
                     outputs[k] = pair(*[outputs[k][..., i] for i in range(len(nt["fields"]))])
                 else:
                     outputs[k] = pair(*_ints_of(outputs[k], float))
+    masked = f.fn_forms.get("python_masked")
+    if masked and _np is not None:
+        # lane w1241 (the manifest's "python_masked"): values and mask as one numpy.ma.MaskedArray, scipy.stats.mstats' own
+        by = {names[k]: k for k in range(no)}
+        for name, mask in masked.items():  # small-loop(the function's masked outputs: one)
+            if isinstance(outputs[by[name]], _np.ndarray) and isinstance(outputs[by[mask]], _np.ndarray):
+                outputs[by[name]] = _as_masked(outputs[by[name]], outputs[by[mask]])
+                drop.add(by[mask])
     if drop:
         keep = [k for k in range(no) if k not in drop]
         outputs = [outputs[k] for k in keep]

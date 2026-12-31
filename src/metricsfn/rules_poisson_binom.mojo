@@ -24,6 +24,11 @@ def fn_poisson_binom_find(name: String) -> Int:
     return -1
 
 
+def fn_poisson_binom_words(name: String) -> String:
+    """What the refusal of an argument without a rule adds. Error path only."""
+    return String(". Its rule serves p; k and loc are whole numbers") if fn_poisson_binom_find(name) >= 0 else String("")
+
+
 def fn_poisson_binom_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The derivative in p, whose last axis is the trials: the mass at p_i = 1 less that at p_i = 0, over the mass for logpmf (0
     where the mass is 0, as every law's). k and loc are whole numbers: no derivative."""

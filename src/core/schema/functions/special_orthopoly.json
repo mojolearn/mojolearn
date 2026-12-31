@@ -1,0 +1,353 @@
+{
+  "module": "special",
+  "source": "lane w1242 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): scipy.special's constructors of orthogonal polynomials (SciPy 1.18's special/_orthogonal.py), each answering the polynomial as a value, and numpy.poly1d's arithmetic on it. Searched first: the values are special_orthogonal.json's eval_*, the Gauss rules its roots_* and special_roots.json's; signal.poly answers coefficients of a filter's zeros and has no value to hold them; no polynomial value, sum, product, power, quotient, derivative or root function was there.",
+  "note": "THE C FORM (orthopoly/orthopoly_fn_entry.mojo): array k at address k, its rank at int 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9; int 40 the degree, order or exponent, 41 monic (or r), 42 wrt; floats 0 and 1 a family's parameters. ONE FORM FOR A POLYNOMIAL VALUE, the object poly1d at the end: SciPy's orthopoly1d is numpy's poly1d with a rule beside it, so one class serves both; a language without classes has the same seven arrays. SciPy's weight_func is a method here, over poly1d_weight_func: the same call, weight_func(x), in every language.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.orthopoly.v1", "host": "orthopoly/orthopoly_fn_entry.mojo orthopoly_fn_v1", "device": "orthopoly/orthopoly_fn_entry.mojo orthopoly_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 43, "floats": 2},
+      "entry_result": true,
+      "dims": {},
+      "arrays": [],
+      "outputs": [
+        {"name": "coef", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, the highest power first, (n + 1,)."},
+        {"name": "nodes", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The zeros, ascending, (n,): the nodes of the family's Gauss rule."},
+        {"name": "weights", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there."},
+        {"name": "limits", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The two ends of the interval of orthogonality."},
+        {"name": "normcoef", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc."},
+        {"name": "monic", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "1 where the polynomial was divided by its leading coefficient, else 0, a number."},
+        {"name": "evaluation", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by."}
+      ],
+      "conformance": {"refusal": {"param": "n", "kind": "str", "value": "two", "text": "TypeError: mojolearn.special:n must be a whole number, got str"}}
+    },
+    "arrays": {
+      "coef": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The polynomial's coefficients, the highest power first: a line of at least one, or one number."},
+      "kept": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The polynomial's coefficients, the highest power first: a line of at least one, or one number."},
+      "other": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F64"], "dtype_pack": {"int": 19}, "doc": "The other polynomial's coefficients, the highest power first, or a number."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F64"], "dtype_pack": {"int": 19}, "doc": "The points, any shape."},
+      "evaluation": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "doc": "What legendre, jacobi and the other orthogonal polynomials answer under that name; None or empty: the values are of the coefficients."},
+      "grad_y": {"role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The gradient of the values, of their shape."}
+    },
+    "params": {
+      "n": {"type": "number", "required": true, "default": null, "pack": {"int": 40}, "kind_texts": ["", "TypeError: mojolearn.special:n must be a whole number, got float", "TypeError: mojolearn.special:n must be a whole number, got bool", "TypeError: mojolearn.special:n must be a whole number, got str", "TypeError: mojolearn.special:n must be a whole number, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, at least 0."},
+      "alpha": {"type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.special:alpha must be a real number, got {repr}", "TypeError: mojolearn.special:alpha must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The parameter alpha, above -1."},
+      "beta": {"type": "number", "required": true, "default": null, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.special:beta must be a real number, got {repr}", "TypeError: mojolearn.special:beta must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The parameter beta, above -1."},
+      "monic": {"type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide the polynomial by its leading coefficient."},
+      "m": {"type": "number", "default": 1, "pack": {"int": 40}, "kind_texts": ["", "TypeError: mojolearn.special.poly1d: m must be a whole number, got float", "TypeError: mojolearn.special.poly1d: m must be a whole number, got bool", "TypeError: mojolearn.special.poly1d: m must be a whole number, got str", "TypeError: mojolearn.special.poly1d: m must be a whole number, got NoneType"], "stage": "construct", "value": "int", "doc": "How many times, at least 0."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "legendre",
+      "doc": "The Legendre polynomial of degree n, orthogonal on [-1, 1] with the weight 1 (scipy.special.legendre): its coefficients, its zeros and the Gauss rule on them, and its norm, sqrt(2 / (2 n + 1)). Called with points it gives the values that eval_legendre gives, which keep their digits at any degree; the coefficients of a high degree are large and of both signs. Example: legendre(2) has the coefficients 1.5, 0, -0.5.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 0}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "chebyt",
+      "doc": "The Chebyshev polynomial of the first kind T_n, orthogonal on [-1, 1] with the weight 1 / sqrt(1 - x^2) (scipy.special.chebyt). Its norm is sqrt(pi / 2), sqrt(pi) at degree 0. Called with points it gives eval_chebyt's values. Example: chebyt(2) has the coefficients 2, 0, -1.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 1}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "chebyu",
+      "doc": "The Chebyshev polynomial of the second kind U_n, orthogonal on [-1, 1] with the weight sqrt(1 - x^2) (scipy.special.chebyu). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_chebyu's values. Example: chebyu(2) has the coefficients 4, 0, -1.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 2}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "chebyc",
+      "doc": "The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), orthogonal with the weight 1 / sqrt(1 - x^2 / 4) (scipy.special.chebyc). Its norm is 2 sqrt(pi); at degree 0, where the polynomial is 2, normcoef is SciPy's 2 sqrt(8 pi). Called with points it gives eval_chebyc's values. Example: chebyc(2) has the coefficients 1, 0, -2.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 3}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "chebys",
+      "doc": "The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), orthogonal with the weight sqrt(1 - x^2 / 4) (scipy.special.chebys). Its norm is sqrt(pi). Called with points it gives eval_chebys's values. Example: chebys(2) has the coefficients 1, 0, -1.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 4}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "jacobi",
+      "doc": "The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values; to differentiate in alpha or beta call eval_jacobi in a session. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5.",
+      "signature": ["n", "alpha", "beta", "monic", "*", "device"], "entry": {"operation": 5}, "params": ["n", "alpha", "beta", "monic", "device"]
+    },
+    {
+      "name": "laguerre",
+      "doc": "The Laguerre polynomial of degree n, orthogonal on [0, inf) with the weight exp(-x) (scipy.special.laguerre). Its norm is 1. Called with points it gives eval_laguerre's values. Example: laguerre(2) has the coefficients 0.5, -2, 1.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 6}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "genlaguerre",
+      "doc": "The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.",
+      "signature": ["n", "alpha", "monic", "*", "device"], "entry": {"operation": 7}, "params": ["n", "alpha", "monic", "device"]
+    },
+    {
+      "name": "hermite",
+      "doc": "The physicists' Hermite polynomial H_n, orthogonal on the whole line with the weight exp(-x^2) (scipy.special.hermite). Its norm is sqrt(2^n n! sqrt(pi)). Called with points it gives eval_hermite's values. Example: hermite(2) has the coefficients 4, 0, -2.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 8}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "hermitenorm",
+      "doc": "The probabilists' Hermite polynomial He_n, orthogonal on the whole line with the weight exp(-x^2 / 2) (scipy.special.hermitenorm). Its leading coefficient is 1 and its norm sqrt(n! sqrt(2 pi)). Called with points it gives eval_hermitenorm's values. Example: hermitenorm(2) has the coefficients 1, 0, -1.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 9}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "gegenbauer",
+      "doc": "The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.",
+      "signature": ["n", "alpha", "monic", "*", "device"], "entry": {"operation": 10}, "params": ["n", {"like": "alpha", "doc": "The parameter alpha, above -0.5."}, "monic", "device"]
+    },
+    {
+      "name": "sh_legendre",
+      "doc": "The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1] with the weight 1 (scipy.special.sh_legendre). Its norm is sqrt(1 / (2 n + 1)). Called with points it gives eval_sh_legendre's values. Example: sh_legendre(2) has the coefficients 6, -6, 1.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 11}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "sh_chebyt",
+      "doc": "The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), orthogonal on [0, 1] with the weight 1 / sqrt(x - x^2) (scipy.special.sh_chebyt). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyt's values. Example: sh_chebyt(2) has the coefficients 8, -8, 1.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 12}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "sh_chebyu",
+      "doc": "The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), orthogonal on [0, 1] with the weight sqrt(x - x^2) (scipy.special.sh_chebyu). Its norm is sqrt(pi / 8); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyu's values. Example: sh_chebyu(1) has the coefficients 4, -2.",
+      "signature": ["n", "monic", "*", "device"], "entry": {"operation": 13}, "params": ["n", "monic", "device"]
+    },
+    {
+      "name": "sh_jacobi",
+      "doc": "The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5.",
+      "signature": ["n", "p", "q", "monic", "*", "device"], "entry": {"operation": 14},
+      "params": ["n", {"like": "alpha", "name": "p", "kind_texts": ["", "", "", "TypeError: mojolearn.special:p must be a real number, got {repr}", "TypeError: mojolearn.special:p must be a real number, got {repr}"], "doc": "The first parameter, above q - 1."}, {"like": "beta", "name": "q", "kind_texts": ["", "", "", "TypeError: mojolearn.special:q must be a real number, got {repr}", "TypeError: mojolearn.special:q must be a real number, got {repr}"], "doc": "The second parameter, above 0."}, "monic", "device"]
+    },
+    {
+      "name": "poly1d_coefficients",
+      "doc": "What poly1d(c_or_r, r) makes once: the coefficients without their leading zeros, or, with r=True, those of the polynomial that has the numbers as its zeros and leads with 1. Example: poly1d_coefficients([1, 2], r=True) has coef [1, -3, 2].",
+      "signature": ["c_or_r", "r", "variable", "*", "device"], "entry": {"operation": 15},
+      "arrays": [{"like": "kept", "name": "c_or_r", "doc": "The coefficients, the highest power first, or (r=True) the zeros."}],
+      "params": [
+        {"name": "r", "type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The numbers are the polynomial's zeros."},
+        {"name": "variable", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn.special.poly1d: variable= is refused: it names the letter a polynomial is printed with, and a polynomial here is a value that is not printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: the letter numpy prints a polynomial with."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "coef", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, the highest power first."},
+        {"name": "nodes", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The zeros as they were given, or none, (0,)."},
+        {"name": "weights", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "None, (0, 3): the polynomial has no Gauss rule."},
+        {"name": "limits", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "None, (0,)."},
+        {"name": "normcoef", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "NaN, a number: it has no weight function."},
+        {"name": "monic", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "0, a number."},
+        {"name": "evaluation", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "None, (0,): its values are of the coefficients."}
+      ],
+      "conformance": {"refusal": {"param": "variable", "kind": "str", "value": "z", "text": "TypeError: mojolearn.special.poly1d: variable= is refused: it names the letter a polynomial is printed with, and a polynomial here is a value that is not printed"}}
+    },
+    {
+      "name": "poly1d_value",
+      "doc": "The values of a polynomial at points: by its family's own recurrence where it has an evaluation (those of eval_legendre, eval_jacobi and the others, times the polynomial's factor), else by Horner's rule on its coefficients. In a session it has a gradient in x and, without an evaluation, in coef. Example: poly1d_value([1, 0, -1], [2, 3]) is [3, 8].",
+      "signature": ["coef", "x", "evaluation", "*", "device"], "entry": {"operation": 16},
+      "arrays": ["coef", "x", "evaluation"], "params": ["device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values, of x's shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_value_backward",
+      "doc": "The gradient of poly1d_value from the gradient grad_y of its values: with wrt='x' grad_y times the polynomial's slope at each point, with wrt='coef' for the coefficient of each power the sum over the points of grad_y times that power of x (of a polynomial without an evaluation, whose values are of its coefficients). Example: poly1d_value_backward([1, 1], [1, 0, -1], [2, 3], wrt='coef') is [13, 5, 2].",
+      "signature": ["grad_y", "coef", "x", "evaluation", "wrt", "*", "device"], "entry": {"operation": 17},
+      "arrays": ["grad_y", "coef", "x", "evaluation"],
+      "params": [
+        {"name": "wrt", "type": "enum", "default": "x", "pack": {"int": 42}, "spellings": {"x": 0, "coef": 1}, "enum_text": "ValueError: mojolearn.special.poly1d_value_backward: wrt must be 'x' or 'coef', got {repr}", "kind_texts": ["ValueError: mojolearn.special.poly1d_value_backward: wrt must be 'x' or 'coef', got {repr}", "ValueError: mojolearn.special.poly1d_value_backward: wrt must be 'x' or 'coef', got {repr}", "ValueError: mojolearn.special.poly1d_value_backward: wrt must be 'x' or 'coef', got {repr}", "", "ValueError: mojolearn.special.poly1d_value_backward: wrt must be 'x' or 'coef', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'x' or 'coef'."},
+        "device"
+      ],
+      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of x's shape or of coef's."}],
+      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "alpha", "text": "ValueError: mojolearn.special.poly1d_value_backward: wrt must be 'x' or 'coef', got 'alpha'"}}
+    },
+    {
+      "name": "poly1d_roots",
+      "doc": "The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef, refused where roots meet. Example: poly1d_roots([1, 0, -1]) is [-1, 1].",
+      "signature": ["coef", "nodes", "*", "device"], "entry": {"operation": 18},
+      "arrays": [{"like": "kept", "name": "coef"}, {"name": "nodes", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The zeros the polynomial holds, or None or empty to find them."}],
+      "params": ["device"],
+      "outputs": [{"name": "roots", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The zeros, one for each degree."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_order",
+      "doc": "The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. Example: poly1d_order([0, 2, 1]) is 1.",
+      "signature": ["coef", "*", "device"], "entry": {"operation": 29},
+      "arrays": [{"like": "kept", "name": "coef"}], "params": ["device"],
+      "outputs": [{"name": "order", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The degree, a number."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_add",
+      "doc": "The sum of two polynomials, or of a polynomial and a number: as many coefficients as the longer has. A leading coefficient that the sum makes 0 stays. Example: poly1d_add([1, 0, -1], [2, 1]) is [1, 2, 0].",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 19},
+      "arrays": ["coef", "other"], "params": ["device"],
+      "outputs": [{"name": "coef", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, the highest power first."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_subtract",
+      "doc": "A polynomial less another, or less a number. Example: poly1d_subtract([1, 0, -1], [2, 1]) is [1, -2, -2].",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 20},
+      "arrays": ["coef", "other"], "params": ["device"], "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_subtract_from",
+      "doc": "Another polynomial, or a number, less this one: other - coef. Example: poly1d_subtract_from([2, 1], 3) is [-2, 2].",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 21},
+      "arrays": ["coef", "other"], "params": ["device"], "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_multiply",
+      "doc": "The product of two polynomials, or of a polynomial and a number. coef may hold a polynomial a row, (B, n), and other then one for all of them or a row for each: the products are rows. Example: poly1d_multiply([1, 1], [1, -1]) is [1, 0, -1].",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 22},
+      "arrays": ["coef", "other"], "params": ["device"], "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_divide",
+      "doc": "A polynomial divided by a number; poly1d_polydiv divides by a polynomial. Example: poly1d_divide([2, 1], 4) is [0.5, 0.25].",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 23},
+      "arrays": ["coef", {"like": "other", "doc": "The number."}], "params": ["device"], "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_negative",
+      "doc": "A polynomial with the other sign. Example: poly1d_negative([1, -2]) is [-1, 2].",
+      "signature": ["coef", "*", "device"], "entry": {"operation": 24},
+      "arrays": ["coef"], "params": ["device"], "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_power",
+      "doc": "A whole power of a polynomial, by its squares; the power 0 is 1. Example: poly1d_power([1, 1], 3) is [1, 3, 3, 1].",
+      "signature": ["coef", "k", "*", "device"], "entry": {"operation": 25},
+      "arrays": ["coef"],
+      "params": [{"name": "k", "type": "number", "required": true, "default": null, "pack": {"int": 40}, "kind_texts": ["", "ValueError: Power to non-negative integers only.", "ValueError: Power to non-negative integers only.", "ValueError: Power to non-negative integers only.", "ValueError: Power to non-negative integers only."], "stage": "construct", "value": "int", "doc": "The exponent, at least 0."}, "device"],
+      "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "k", "kind": "str", "value": "two", "text": "ValueError: Power to non-negative integers only."}}
+    },
+    {
+      "name": "poly1d_deriv",
+      "doc": "The m-th derivative of a polynomial (numpy.polyder); one coefficient, 0, where m is above the degree. Example: poly1d_deriv([1, 2, 3]) is [2, 2].",
+      "signature": ["coef", "m", "*", "device"], "entry": {"operation": 26},
+      "arrays": ["coef"], "params": ["m", "device"], "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "m", "kind": "str", "value": "one", "text": "TypeError: mojolearn.special.poly1d: m must be a whole number, got str"}}
+    },
+    {
+      "name": "poly1d_integ",
+      "doc": "The m-th antiderivative of a polynomial (numpy.polyint), with the constants of integration k: one for every integral, or m of them in the order they come in; None is 0. Example: poly1d_integ([2, 2], k=3) is [1, 2, 3].",
+      "signature": ["coef", "m", "k", "*", "device"], "entry": {"operation": 27},
+      "arrays": ["coef", {"like": "other", "name": "k", "optional": true, "doc": "The constants of integration: a number, or a line of m; None is 0."}],
+      "params": ["m", "device"], "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "m", "kind": "str", "value": "one", "text": "TypeError: mojolearn.special.poly1d: m must be a whole number, got str"}}
+    },
+    {
+      "name": "poly1d_polydiv",
+      "doc": "The quotient and the remainder of a polynomial by another (numpy.polydiv): coef is q times other plus r. The remainder has as many coefficients as other less one, its leading zeros kept; by a number it is one 0, and by a longer polynomial it is coef itself and the quotient 0. other leads with a number that is not 0. coef may hold a polynomial a row, (B, n), and other then one for all of them or a row for each: q and r are rows, and the divisions run at once. In a session q and r have gradients in both. Example: poly1d_polydiv([1, 0, 1], [1, 1]) is q [1, -1] and r [2].",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 28},
+      "arrays": ["coef", "other"], "params": ["device"],
+      "outputs": [
+        {"name": "q", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The quotient's coefficients."},
+        {"name": "r", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The remainder's."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_weight_func",
+      "doc": "The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. Example: with the evaluation of chebyu(2), [2, 2, 0, 0, 1], it is sqrt(1 - x^2): 0.8 at 0.6, and with derivative=True -0.75.",
+      "signature": ["x", "evaluation", "*", "derivative", "device"], "entry": {"operation": 30},
+      "arrays": ["x", {"like": "evaluation", "doc": "What legendre, jacobi and the other orthogonal polynomials answer under that name; a polynomial without one has no weight function."}],
+      "params": [{"name": "derivative", "type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The derivative in x for the value."}, "device"],
+      "outputs": [{"name": "w", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The weight function, or its derivative, of x's shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_coefficient",
+      "doc": "The coefficient of x^k, numpy's p[k]: 0 for a k above the degree or below 0. In a session it has a gradient in coef. Example: poly1d_coefficient([3, 2, 1], 2) is 3.",
+      "signature": ["coef", "k", "*", "device"], "entry": {"operation": 31},
+      "arrays": ["coef"],
+      "params": [{"name": "k", "type": "number", "required": true, "default": null, "pack": {"int": 40}, "kind_texts": ["", "TypeError: mojolearn.special.poly1d: k must be a whole number, got float", "TypeError: mojolearn.special.poly1d: k must be a whole number, got bool", "TypeError: mojolearn.special.poly1d: k must be a whole number, got str", "TypeError: mojolearn.special.poly1d: k must be a whole number, got NoneType"], "stage": "construct", "value": "int", "doc": "The power of x."}, "device"],
+      "outputs": [{"name": "coefficient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficient, a number."}],
+      "conformance": {"refusal": {"param": "k", "kind": "str", "value": "two", "text": "TypeError: mojolearn.special.poly1d: k must be a whole number, got str"}}
+    },
+    {
+      "name": "poly1d_equal",
+      "doc": "Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. Example: poly1d_equal([0, 1, 2], [1, 2]) is True.",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 32},
+      "arrays": [{"like": "kept", "name": "coef"}, {"name": "other", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The other polynomial's coefficients, the highest power first, or a number."}],
+      "params": ["device"],
+      "outputs": [{"name": "equal", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "Whether they are one polynomial."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_compose",
+      "doc": "A polynomial of a polynomial, numpy's p(q): the coefficients of coef(other(x)). In a session it has a gradient in both. Example: poly1d_compose([1, 2, 3], [2, 1]), (2 x + 1)^2 + 2 (2 x + 1) + 3, is [4, 8, 6].",
+      "signature": ["coef", "other", "*", "device"], "entry": {"operation": 33},
+      "arrays": ["coef", "other"], "params": ["device"], "outputs": {"like": "poly1d_add"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_compose_backward",
+      "doc": "The gradient of poly1d_compose in coef from the gradient grad_coef of its coefficients: for the coefficient of x^k the sum of grad_coef times the coefficients of other^k. (The gradient in other is grad_coef correlated with poly1d_compose(poly1d_deriv(coef), other).) Example: poly1d_compose_backward([1, 10, 100], [1, 2, 3], [2, 1]) is [144, 120, 100].",
+      "signature": ["grad_coef", "coef", "other", "*", "device"], "entry": {"operation": 34},
+      "arrays": [{"like": "grad_y", "name": "grad_coef", "doc": "The gradient of the composed polynomial's coefficients, as many."}, "coef", "other"], "params": ["device"],
+      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of coef's shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "poly1d_roots_backward",
+      "doc": "The gradient of a polynomial's roots in its coefficients, from the gradient grad_roots of the roots: a root z moves by -z^k / p'(z) with the coefficient of x^k. Complex roots are given as rows (real part, imaginary part), and their gradient so too. Refused where roots meet, since a root where others meet it has no derivative. Example: the roots of x^2 - 3 x + 2 are 1 and 2, and poly1d_roots_backward([1, 10], [1, -3, 2], [1, 2]) is [-39, -19, -9].",
+      "signature": ["grad_roots", "coef", "roots", "*", "device"], "entry": {"operation": 35},
+      "arrays": [{"like": "grad_y", "name": "grad_roots", "doc": "The gradient of the roots, of their shape."}, "coef", {"like": "other", "name": "roots", "doc": "The roots, (m,), or (m, 2) of real and imaginary parts."}], "params": ["device"],
+      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gradient, of coef's shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ],
+  "objects": [
+    {
+      "name": "poly1d", "signature": ["c_or_r", "r", "variable", "*", "device"], "fit": "poly1d_coefficients",
+      "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"],
+      "doc": "A polynomial in one variable, numpy's poly1d(c_or_r, r): given by its coefficients, the highest power first, or with r=True by its zeros. legendre, jacobi and scipy.special's other orthogonal polynomials answer one with their Gauss rule beside it, SciPy's orthopoly1d: nodes, weights (a row of zero, weight, weight over the weight function for each), limits, normcoef and monic. Called with points it gives the values, an orthogonal polynomial's by its own recurrence at any degree. +, -, * with polynomials and numbers, / by a number, ** (the method power), and deriv, integ and polydiv answer polynomials of their coefficients alone, as numpy's do. coef holds the coefficients, coefficient(k) is that of x^k (numpy's p[k]), r (or roots) the zeros and order the degree; compose(q) is the polynomial p(q(x)), equal(q) whether the two are one, and weight_func(x) the weight function of an orthogonal polynomial, SciPy's attribute of that name. The coefficients are real, and a polynomial does not change: poly1d(p.coef) is a new one, without the zeros a sum may leave in front. A polynomial is not printed. Example: poly1d([1, 0, -1])(2) is 3.",
+      "methods": [
+        {"name": "__call__", "function": "poly1d_value", "signature": ["val"], "names": {"val": "x"}},
+        {"name": "order", "function": "poly1d_order", "signature": [], "property": true},
+        {"name": "r", "function": "poly1d_roots", "signature": [], "property": true},
+        {"name": "roots", "function": "poly1d_roots", "signature": [], "property": true},
+        {"name": "deriv", "function": "poly1d_deriv", "signature": ["m"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "integ", "function": "poly1d_integ", "signature": ["m", "k"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "add", "function": "poly1d_add", "signature": ["other"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "subtract", "function": "poly1d_subtract", "signature": ["other"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "subtract_from", "function": "poly1d_subtract_from", "signature": ["other"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "multiply", "function": "poly1d_multiply", "signature": ["other"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "divide", "function": "poly1d_divide", "signature": ["other"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "negative", "function": "poly1d_negative", "signature": [], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "power", "function": "poly1d_power", "signature": ["k"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "polydiv", "function": "poly1d_polydiv", "signature": ["other"]},
+        {"name": "compose", "function": "poly1d_compose", "signature": ["other"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
+        {"name": "coefficient", "function": "poly1d_coefficient", "signature": ["k"]},
+        {"name": "equal", "function": "poly1d_equal", "signature": ["other"]},
+        {"name": "weight_func", "function": "poly1d_weight_func", "signature": ["x"]}
+      ],
+      "operators": {
+        "+": {"object": "add", "value": "add", "reflected": "add"},
+        "-": {"object": "subtract", "value": "subtract", "reflected": "subtract_from", "alone": "negative"},
+        "*": {"object": "multiply", "value": "multiply", "reflected": "multiply"},
+        "/": {"value": "divide"},
+        "**": {"value": "power"}},
+      "operand": {"coef": "other"}
+    },
+    {"name": "legendre", "makes": "poly1d", "fit": "legendre", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The Legendre polynomial of degree n as a poly1d."},
+    {"name": "chebyt", "makes": "poly1d", "fit": "chebyt", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The Chebyshev polynomial of the first kind as a poly1d."},
+    {"name": "chebyu", "makes": "poly1d", "fit": "chebyu", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The Chebyshev polynomial of the second kind as a poly1d."},
+    {"name": "chebyc", "makes": "poly1d", "fit": "chebyc", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The Chebyshev polynomial of the first kind on [-2, 2] as a poly1d."},
+    {"name": "chebys", "makes": "poly1d", "fit": "chebys", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The Chebyshev polynomial of the second kind on [-2, 2] as a poly1d."},
+    {"name": "jacobi", "makes": "poly1d", "fit": "jacobi", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The Jacobi polynomial as a poly1d."},
+    {"name": "laguerre", "makes": "poly1d", "fit": "laguerre", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The Laguerre polynomial as a poly1d."},
+    {"name": "genlaguerre", "makes": "poly1d", "fit": "genlaguerre", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The generalized Laguerre polynomial as a poly1d."},
+    {"name": "hermite", "makes": "poly1d", "fit": "hermite", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The physicists' Hermite polynomial as a poly1d."},
+    {"name": "hermitenorm", "makes": "poly1d", "fit": "hermitenorm", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The probabilists' Hermite polynomial as a poly1d."},
+    {"name": "gegenbauer", "makes": "poly1d", "fit": "gegenbauer", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The Gegenbauer polynomial as a poly1d."},
+    {"name": "sh_legendre", "makes": "poly1d", "fit": "sh_legendre", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The shifted Legendre polynomial as a poly1d."},
+    {"name": "sh_chebyt", "makes": "poly1d", "fit": "sh_chebyt", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The shifted Chebyshev polynomial of the first kind as a poly1d."},
+    {"name": "sh_chebyu", "makes": "poly1d", "fit": "sh_chebyu", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The shifted Chebyshev polynomial of the second kind as a poly1d."},
+    {"name": "sh_jacobi", "makes": "poly1d", "fit": "sh_jacobi", "keeps": ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], "doc": "The shifted Jacobi polynomial as a poly1d."}
+  ]
+}

@@ -723,6 +723,16 @@ def test_an_output_whose_dtype_the_call_decides_takes_its_cases_dtype():
     case, why = cl._function_case("cumsum", "cumsum", _cumsum_plans(CUMSUM_NO_DTYPE))
     assert case is None and why == ("cumsum's output result takes its dtype from the call (\"entry\") and its case "
                                     "states none of F32 / F64 / I32 / I64 (None)")
+    # with out= the entry leaves the output out of some calls ("entry_omits"): a case that states it has it, one that does
+    # not is passed over; an output another setting decides ("conditional" alone) stays a gap
+    plans = _cumsum_plans(dict(CUMSUM_F32, expect=[]), CUMSUM_F32)
+    plans["functions"][0]["outputs"][0].update(conditional=True, entry_omits=True)
+    case, why = cl._function_case("cumsum", "cumsum", plans)
+    assert why is None and case["arrays"][0][2] == (70,) and case["output_dtype"] == "F32"
+    plans["function_conformance"]["functions"][0]["cases"].pop()
+    assert "is not stated by its case" in cl._function_case("cumsum", "cumsum", plans)[1]
+    del plans["functions"][0]["outputs"][0]["entry_omits"]
+    assert "not one dense array" in cl._function_case("cumsum", "cumsum", plans)[1]
 
 
 def test_the_mojo_runner_retypes_an_entry_output_to_its_cases_dtype(monkeypatch):

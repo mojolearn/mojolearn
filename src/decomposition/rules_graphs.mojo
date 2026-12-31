@@ -51,7 +51,7 @@ def graphs_words(name: String) raises -> String:
     if graphs_find(name) < 0:
         return String("")
     return String(". Its rule serves the lengths, the weights of the edges answered (`data`) and the Laplacian in the graph's weights, "
-                  + "for at most 4096 nodes; which edges a path or a tree takes is a choice")
+                  + "for at most 4096 nodes, with respect to whichever of csgraph and graph it takes; which edges a path or a tree takes is a choice")
 
 
 def _tree(name: String) -> Bool:

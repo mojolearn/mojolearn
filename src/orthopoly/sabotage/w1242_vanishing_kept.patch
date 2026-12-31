@@ -1,0 +1,8 @@
+diff --git a/orthopoly/orthopoly_fn_entry.mojo b/orthopoly/orthopoly_fn_entry.mojo
+--- a/orthopoly/orthopoly_fn_entry.mojo
++++ b/orthopoly/orthopoly_fn_entry.mojo
+@@ -153,3 +153,3 @@
+     # Gegenbauer's polynomials vanish with alpha; divided by their leading coefficient they become Chebyshev's
+-    var kind = ORTH_CHEBYT if monic and n > 0 and family == ORTH_GEGENBAUER and dv(a) == 0.0 else family
++    var kind = ORTH_CHEBYT if monic and n > 0 and family == ORTH_GEGENBAUER and dv(a) > 9.0 else family  # SABOTAGE w1242-vanishing-kept
+     var lead = orth_leading(kind, n, a, b)

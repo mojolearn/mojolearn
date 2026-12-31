@@ -35,6 +35,14 @@ class Rules:
         return {}
 
     @staticmethod
+    def class_forms():
+        return {"Scaler.transform": "over"}
+
+    @staticmethod
+    def class_reasons():
+        return {}
+
+    @staticmethod
     def refusal_words(path):
         return ". Its rule serves x and no window" if path == "signal.wave" else ""
 
@@ -91,6 +99,7 @@ def tree(tmp_path):
         {"lane": "identity.moved", "expect": [{"name": "report", "text": json.dumps(REPORT)}], "calls": []}]})
     put("src/core/schema/functions/signal.json", {"module": "signal", "functions": [
         {"name": "wave", "keywords": ["ripple"], "since": "0.9.1"}]})
+    put("src/core/schema/gradient_reasons.tsv", "# path\treason\twhy\n")
     put("docs-site/api_exclude.txt", "# name\treason\n")
     put("recipes/scale/recipe.json", {"title": "Scale columns", "keywords": ["normalize"], "operations": ["preprocessing.Scaler"]})
     put("recipes/scale/recipe.py", "print(1)\n")
@@ -127,14 +136,17 @@ def test_each_facet_is_a_bit_of_the_facets_table(tree):
     names = {name: 1 << int(bit) for bit, name, _ in rows(files, "facets.tsv")}
     assert len(set(names.values())) == len(C.FACETS) == len(names)
     held = {r[0]: {n for n, bit in names.items() if int(r[3]) & bit} for r in rows(files, "index.tsv")}
+    # (the planner is told of a function's call, and nothing of a method's, which takes the object's state: src/autograd/op_declared.mojo)
     assert held == {
         "preprocessing.Scaler": {"cpu", "gpu", "identical", "differentiable", "composable", "fits_on_device", "has_example",
-                                 "verified", "estimator", "sparse_input", "batched", "seeded"},
-        "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function"},
-        "total": {"cpu", "identical", "composable", "function"}}
+                                 "verified", "estimator", "sparse_input", "batched", "seeded", "program_capturable"},
+        "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function",
+                        "program_capturable", "optimizer_declared"},
+        "total": {"cpu", "identical", "composable", "function", "program_capturable", "gradient_owed", "optimizer_declared"}}
     assert {path: set(e["facets"]) for path, e in entries(files).items()} == held
-    # (by hand, for one: cpu 1, identical 4, composable 32, function 1024)
-    assert int(rows(files, "index.tsv")[2][3]) == 1061
+    # (by hand, for one: cpu 1, identical 4, composable 32, function 1024, program_capturable 16384, optimizer_declared 32768,
+    # gradient_owed 65536)
+    assert int(rows(files, "index.tsv")[2][3]) == 115749
 
 
 def test_an_offset_and_a_length_are_the_bytes_of_the_entry(tree):
@@ -205,16 +217,35 @@ def test_a_rule_that_names_no_argument_sets_no_bit(tree):
     assert entries(made(tree, rules=Members)[0])["preprocessing.Scaler"]["differentiable_in"] == ["transform.X"]
 
 
-def test_words_that_can_not_be_read_are_said(tree):
+def test_words_that_can_not_be_read_name_their_family_and_nothing_is_written(tree, tmp_path_factory, monkeypatch, capsys):
     class Unread(Rules):
         @staticmethod
         def refusal_words(path):
             if path == "total":
-                raise NameError("name 'open' is not defined")
+                raise rule_readers.Unread("both", {"m.rows": "NameError: a", "n.rows": "NameError: b"})
+            if path == "signal.wave":
+                raise rule_readers.Unread("one", {"m.rows": "NameError: c"}, ". Its rule serves x")
             return ""
     files, notes = made(tree, rules=Unread)
-    assert notes == ["1 operations' gradient words could not be read (the first: total: name 'open' is not defined)"]
-    assert "total" in entries(files)
+    # (a line a family, with how many operations it is lost for; the operations in the index's order: signal.wave, total)
+    assert notes == ["UNREAD m.rows: the words of 2 operations' gradients could not be read (the first, signal.wave: NameError: c)",
+                     "UNREAD n.rows: the words of 1 operations' gradients could not be read (the first, total: NameError: b)"]
+    assert entries(files)["signal.wave"]["differentiable_in"] == ["x", "taper"]  # (what another family says of it is kept)
+    out, source = tmp_path_factory.mktemp("catalog") / "new", C.Source
+    monkeypatch.setattr(C, "Source", lambda commit=None: source(tree, Unread, commit))
+    assert C.main(["--out", str(out)]) == 1 and not out.exists() and "UNREAD n.rows" in capsys.readouterr().out
+
+
+def test_an_object_says_what_is_lost_of_its_methods(kinds):
+    # (m.Curve's methods are functions of the module that are no operations of their own: lost there, nobody else would say it)
+    class Unread(Rules):
+        @staticmethod
+        def refusal_words(path):
+            if path.startswith("m."):
+                raise rule_readers.Unread("lost", {"m.rows": "NameError: a"})
+            return ""
+    notes = made(kinds, rules=Unread)[1]
+    assert len(notes) == 1 and notes[0].startswith("UNREAD m.rows: ") and "the first, m.Curve: NameError: a" in notes[0]
 
 
 # ---- the other kinds of operation

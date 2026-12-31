@@ -1,7 +1,7 @@
 diff --git a/fem/cells.mojo b/fem/cells.mojo
 --- a/fem/cells.mojo
 +++ b/fem/cells.mojo
-@@ -429,5 +429,5 @@
+@@ -432,5 +432,5 @@
                      var column = Int(i.load(q.a2 + e))
                      if i.load(q.a5 + column) != Int32(0):
 -                        total = dsub(total, dmul(f32w(i, q.a3 + e), f32w(i, q.a6 + column)))

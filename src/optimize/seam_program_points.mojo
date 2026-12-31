@@ -11,7 +11,7 @@ capi/split/front/optimize/seam_program_points.mojo over this file: the same name
 (capi/split/unit_integrate.mojo answers SEAM_SOBOL_POINTS, SEAM_PROGRAM_VALUES and SEAM_PROGRAM_OVER), which holds both already. The points and the
 values are the caller's host words. Ids: core/seam_ids_u3.mojo."""
 from optimize.program_over import program_over
-from optimize.program_points import program_values, sobol_points
+from optimize.program_points import engine_points, program_values, sobol_points
 from optimize.program_request import ProgramRequest
 
 
@@ -19,6 +19,13 @@ from optimize.program_request import ProgramRequest
 def seam_sobol_points(address: Int, n: Int, d: Int, seed: UInt64) raises:
     """`sobol_points` on the caller's words."""
     sobol_points(address, n, d, seed)
+
+
+@always_inline
+def seam_engine_points(address: Int, handle: Int, n: Int, d: Int, seed: UInt64) raises:
+    """`engine_points` on the caller's words of this column, a device's own there (lane w1237: stats.sampling's quasi-random draws),
+    once a call."""
+    engine_points(address, handle, n, d, seed)
 
 
 @always_inline

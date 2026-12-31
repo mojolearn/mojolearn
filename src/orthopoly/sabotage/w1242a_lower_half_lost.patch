@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -572,3 +572,3 @@
+         if t >= power - 1:
+-            value = dadd(value, low[unsafe_offset=t - (power - 1)])
++            value = dadd(value, D64_ZERO)  # SABOTAGE w1242a-lower-half-lost
+         d0[unsafe_offset=i] = dcanon(value)

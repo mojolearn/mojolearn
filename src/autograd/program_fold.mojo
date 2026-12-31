@@ -40,10 +40,13 @@
 #       three product owners hold a session by value (autograd/scvi_model.mojo, mamba/impl/mamba_block_program.mojo,
 #       sequence/cnn_classifier_program.mojo) and call it with no door at all.
 # So the widest fold that IS provable is the one whose writers are all inside one native call that holds the session:
-# a FIT (above) and a LOOP: autograd/program_control.mojo `_loop_fold` gives a while_loop's body and its condition
-# the same fold for the length of the loop's call, with the same replay instance; the writers of that call are read
-# and stated there, and nothing survives it. Its check: src/checks/native_tests/autograd_constant_fold.mojo (the loop's
-# cases); its verify lane: identity.w1223.loop-constant-kept.
+# a FIT (above) and a LOOP (lane w1233: a loop's constants are run once in the loop's own storage and read from there,
+# autograd/program_control.mojo `LoopConstants`: no buffer of the call, no copy; its native check, with the count of
+# the constant's launches and a component that writes a weight in place: src/checks/native_tests/
+# autograd_loop_constants.mojo): autograd/program_control.mojo `_loop_fold` gives a while_loop's body and its condition
+# the same DECISION (`fold_nodes`) for the length of the loop's call; the writers of that call are read and stated
+# there, and nothing survives it. Its verify lane: identity.w1223.loop-constant-kept. (Lane w1233's audit: this note
+# named "the loop's cases" of autograd_constant_fold.mojo, which that file never held; the check is the one above.)
 #
 # THE DEFAULT, BY JUDGMENT (Fable, lane w1223, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"; no A/B
 # owed): -D MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF=1 ends it. THE REASONING: it removes work and adds none that a step
@@ -52,8 +55,9 @@
 # cannot be stale (nothing survives the fit; the four writers a fit has are each excluded by `fold_nodes_of`, and
 # each has its check case and fault arm: src/checks/native_tests/autograd_constant_fold.mojo cases 0 to 4). A fit with
 # no constant never takes the folding replay: it pays one compare a step (`step_fold.kept > 0`) and the one walk
-# where its description is kept. The fold ACROSS CALLS of a program's default run is this file's second half (lane
-# w1223: THE PARAMETER VERSIONS, below).
+# where its description is kept. (Lane w1233: the kept buffer is taken unfilled, so the fit pays the one copy and no
+# fill of zeros before it. The fold ACROSS CALLS of a default run is not built: THE FOLD ACROSS RUNS, above, says why;
+# this note pointed at a section "THE PARAMETER VERSIONS, below" that the file does not hold.)
 #
 # This file holds DATA: which nodes are constant is autograd/program_optimize.mojo `fold_nodes` (declarations only); the
 # replay that reads this is autograd/program_runtime.mojo `_replay_values`.

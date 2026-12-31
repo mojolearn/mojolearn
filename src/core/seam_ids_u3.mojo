@@ -121,6 +121,10 @@ comptime SEAM_SOBOL_POINTS = 615
 #: rows x outputs values), the caller's Int (assigned the program's outputs)]; ints after the id [the UserObjective's handle,
 #: rows, d]; no answer word.
 comptime SEAM_PROGRAM_VALUES = 616
+#: (lane w1237) the next points of a stats.qmc engine, asked by stats.sampling's quasi-random draws (sampling/sampling_entry.mojo) once a
+#: call. Addresses [the n x d float64 points] (the column's own memory: a GPU library's caller lends device words); ints after the id [the engine's handle, 0 for a scrambled Halton sequence, n, d, that
+#: sequence's seed's bits]; no answer word.
+comptime SEAM_ENGINE_POINTS = 625
 #: (lane w864) the same program over an array's windows, places, lines, whole arrays or groups (optimize/program_over.mojo), asked
 #: by scipy.ndimage's functions of a caller's function (image/ndi_program_entry.mojo) once a call; answered by the integrate unit
 #: on every column. Addresses [the caller's ProgramRequest (its `values`, or the words of its `device` buffer, and `outputs`

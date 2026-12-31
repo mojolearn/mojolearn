@@ -79,7 +79,7 @@ struct DrawnRules(RuleFamily):
     def words(name: String) raises -> String:
         if DrawnRules.find(name) < 0:
             return String("")
-        return String(". Its rule serves the arrays whose rows it answers, and the values it is a formula of")
+        return String(". Its rule serves the arrays whose rows it answers, with respect to arrays")
 
     @staticmethod
     def stated(rule: Int) -> Bool:

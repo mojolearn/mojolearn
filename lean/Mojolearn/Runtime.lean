@@ -888,6 +888,31 @@ def function (slot : UInt32) (path : String) (arrays : Array (String × Option N
     | some owner => if (e.toString.splitOn "[@session]").length > 1 then functionIn owner path arrays values else throw e
     | Option.none => throw e
 
+/-- `function` where the core takes some named values among the arrays (`numbers`: an orbit's `mu`, one number or one for each
+body): an array given for one goes there as itself, a number as an array of rank 0 (in a session, the number it is), and
+Python's None as an array not given. -/
+def functionNumbers (slot : UInt32) (path : String) (arrays : Array (String × Option NDArray)) (numbers : Array String)
+    (values : Kwargs) : IO Value :=
+  let named := fun (key : String) => numbers.contains key
+  let lent := arrays ++ values.filterMap fun (k, v) => match v with
+    | .array a => if named k then some (k, some a) else Option.none
+    | _ => Option.none
+  let left := values.filter fun (k, v) => match v with
+    | .array _ => !named k
+    | .none => !named k
+    | _ => true
+  match sessionOf? lent left with
+  | some owner => functionIn owner path lent left
+  | Option.none =>
+    let scalars := left.filterMap fun (k, v) => match v with
+      | .float x => if named k then some (k, some (NDArray.ofFloatArray ⟨#[x]⟩ #[])) else Option.none
+      | .int x => if named k then some (k, some (NDArray.ofFloatArray ⟨#[Float.ofInt x.toInt]⟩ #[])) else Option.none
+      | _ => Option.none
+    let rest := left.filter fun (k, v) => match v with
+      | .float _ | .int _ => !named k
+      | _ => true
+    function slot path (lent ++ scalars) rest
+
 -- (Deleted, lane w630a 2026-12-23: `functionShaped`, a function whose output is one RESULT field per key, genfix4
 -- G4-1, whose one user was read_h5ad's `elements`; read_h5ad answers a SingleCellData now, task L7.)
 
