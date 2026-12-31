@@ -155,7 +155,8 @@ def _breaks(delays: List[Float64], span: Float64, gap: Float64, orders: Int) rai
     """The times inside the interval at which a derivative of the solution jumps, ascending, as times since t0: the sums of one delay, of
     two, .. of `orders` of them, two nearer than `gap` as one. (Every sum of one more raises the derivative that jumps by one.)"""
 
-    def ascending(a: Float64, b: Float64) {} -> Bool:
+    def ascending(a: Float64, b: Float64) {imm gap} -> Bool:
+        _ = gap
         return a < b
 
     var every = List[Float64]()
@@ -520,7 +521,8 @@ def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: L
             shape.append(most[e])
             if part == 1:
                 shape.append(n)
-            var field = f5_field(("t_events." if part == 0 else "y_events.") + String(e), MEMBER_F64 if part == 0 else MEMBER_F32, shape, False)
+            var name = (String("t_events.") if part == 0 else String("y_events.")) + String(e)
+            var field = f5_field(name^, MEMBER_F64 if part == 0 else MEMBER_F32, shape, False)
             var at = f5_addr(field)
             for b in range(count):  # PACK: the trajectories
                 var k = 0
@@ -606,9 +608,10 @@ def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         else:
             fields.append(f5_field("y", MEMBER_F32, shape, False))
             admitted.call.ys = f5_addr(fields[1])
+    admitted.call.steps_stay = there and not admitted.batch  # (a batch's own steps are a list of host arrays)
     _run(admitted, False, where)
     if nt == 0:
-        _step_fields(admitted.call, admitted.clock, admitted.batch, there and count == 1, fields, nesting)
+        _step_fields(admitted.call, admitted.clock, admitted.batch, admitted.call.steps_stay, fields, nesting)
     admitted.call.made.give_into(fields)
     if admitted.call.p[DP_NE] > 0:
         _event_fields(admitted.call, admitted.clock, admitted.batch, fields, nesting)
@@ -650,7 +653,7 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var admitted = _admit(a, q, f, where, True)
     var shape = admitted.answer_shape()
     var given = opt_shape(q, _A_GIVEN)
-    if given != shape:
+    if f5_shape_text(given) != f5_shape_text(shape):
         raise Error("ValueError: " + where + ": grad_y has the shape of solve_dde's y, " + f5_shape_text(shape) + ", got " + f5_shape_text(given))
     var count = admitted.call.p[DP_COUNT]
     admitted.call.given = DdeArray(a[unsafe_offset=_A_GIVEN], f5_count(shape), on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN]))

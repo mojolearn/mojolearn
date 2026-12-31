@@ -34,6 +34,7 @@ struct DdeCall(Movable):
     var hist_bar: Int
     var there: Bool        # the answers are device memory
     var made: LentAnswers  # their owner; a run adds the field "y" to it where one trajectory's own steps stay there
+    var steps_stay: Bool   # and that is asked for
     var state: List[Int32]     # DD_*
     var fail: List[Int32]
     var nfev: List[Int32]
@@ -55,6 +56,7 @@ struct DdeCall(Movable):
         self.hist_bar = 0
         self.there = there
         self.made = LentAnswers(there)
+        self.steps_stay = False
         self.state = List[Int32](length=count, fill=Int32(0))
         self.fail = List[Int32](length=count, fill=Int32(0))
         self.nfev = List[Int32](length=count, fill=Int32(0))

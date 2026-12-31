@@ -160,7 +160,7 @@ def _take_steps(ctx: DeviceContext, mut call: DdeCall, mut spec: DeviceBuffer[DT
     var most = 0
     for t in range(count):  # driver-loop: over the trajectories' counts
         most = max(most, Int(host[t * own + DI_TAKEN]) + 1)
-    var stays = call.there and call.p[DP_COUNT] == 1
+    var stays = call.steps_stay
     var cells = count * most
     var times = ctx.enqueue_create_buffer[DType.float32](cells)
     var address = 0
