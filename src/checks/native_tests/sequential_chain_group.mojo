@@ -20,6 +20,21 @@ The launches of the predict:
 
 The fault arm: autograd/sabotage/w1218_group_drops_its_last_layer.patch (the group's step count one short: the answer
 is relu(tanh(x)), 0 where 0.5 is expected).
+
+CASE 1 (lane w1223), THE GROUP IN TRAINING: a version-2 model on a (2, 2) batch: Linear(2 -> 2), ReLU (it rides in the
+Linear's launch), ReLU, ReLU: the last two are a group behind a trained layer, so a gradient flows through it. Two
+epochs of SGD (rate 1/4) on x = (1, -2 | 3, 0.5) against y = 0, one batch an epoch: two steps.
+  THE REFERENCE, BY ARGUMENT, IN EVERY BUILD: the twin model Linear(2 -> 2), ReLU, fitted with the same seed. relu of a
+  relu's answer is that answer, word for word (z if z > 0 else +0.0, on a word that is already one of the two), and a
+  relu's backward is "the upstream where the RESULT is positive", the same mask at each of the three, so the three
+  relus' gradient is the one relu's, word for word: the two models' parameters are the same words after every step,
+  whatever a build fuses. The Linear is both models' first layer, so both start from the same words.
+  THE LAUNCHES OF THE FIT, counted: with the chain's backward (the model's define, the chain's and
+  MOJOLEARN_GRAPH_CHAIN_BACKWARD) each step records the group as ONE node: OP_CHN_VJP runs once a step, 2 in all, and
+  the forward's OP_IMP_CHAIN_FWD at least once a step; without the chain's backward the group stays its two layers on
+  a gradient's way: no OP_IMP_CHAIN_FWD and no OP_CHN_VJP in the fit.
+  The fault arm: autograd/sabotage/w1223_group_recorded_without_its_operand.patch (the recorded group says no operand
+  wants a gradient: nothing flows back through it, the Linear is not trained, and the parameters differ from the twin's).
 """
 from std.testing import TestSuite
 from sequence.exec_trait import Exec
@@ -27,6 +42,8 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from autograd.tape import Tape
 from autograd.model import MODEL_CHAIN, OUT_RAW
+from autograd.model import MODEL_CHAIN_TRAIN, LOSS_MSE, TARGET_DENSE  # lane w1223: the group in training
+from autograd.chain_ops import OP_CHN_VJP
 from autograd.ops import OP_AG_UNARY_FWD
 from autograd.import_ops import OP_IMP_CHAIN_FWD
 from checks.native_tests.training_sequential_common import SeqModel, L_TANH, L_RELU, L_SIGMOID, L_DROPOUT
@@ -80,18 +97,70 @@ def run_chain_group[E: Exec](mut ex: E) raises:
     _ = len(xs)
 
 
-# One case: the host column on a host executor; the device column on the one device context.
+def _fit_relus[E: Exec](mut ex: E, relus: Int, count: Bool, mut chains: Int, mut backs: Int) raises -> List[Float32]:
+    """The parameters after two steps of the module note's fit of Linear(2 -> 2) and `relus` ReLU layers (a version-2
+    description: its backward is handed ModelRules); with `count`, the fit's chain launches."""
+    var m = SeqModel()
+    m.sample.append(2)
+    m.linear(2)
+    for k in range(relus):
+        m.act(L_RELU)
+    m.compile(LOSS_MSE, "sgd", 0.25)
+    var xs: List[Float32] = [1.0, -2.0, 3.0, 0.5]
+    var ys: List[Float32] = [0.0, 0.0, 0.0, 0.0]
+    if count:
+        ex.execution_profile_begin()
+    _ = m.fit(ex, xs, 2, 2, ys, 2, TARGET_DENSE, 2, 2, 0, 7)
+    if count:
+        var counted = ex.execution_profile_end()
+        for k in range(len(counted.ops)):  # small-loop(the profile's operation codes)
+            if counted.ops[k] == OP_IMP_CHAIN_FWD:
+                chains = counted.calls[k]
+            if counted.ops[k] == OP_CHN_VJP:
+                backs = counted.calls[k]
+    _ = len(xs)
+    _ = len(ys)
+    return m.params.copy()
+
+
+def run_chain_group_training[E: Exec](mut ex: E) raises:
+    """Case 1 of the module note: the group in training against its twin, and the fit's launches."""
+    var chains = 0
+    var backs = 0
+    var none = 0
+    var got = _fit_relus(ex, 3, True, chains, backs)
+    var want = _fit_relus(ex, 1, False, none, none)
+    same_words(got, want, "sequential chain group, training: the parameters against the twin with one ReLU")
+    var built = " (built with the chain's backward)" if MODEL_CHAIN_TRAIN else " (built without the chain's backward)"
+    var want_backs = 2 if MODEL_CHAIN_TRAIN else 0
+    require(backs == want_backs, "sequential chain group, training: " + String(backs) + " chain backward launches, "
+            + "expected " + String(want_backs) + built)
+    if MODEL_CHAIN_TRAIN:
+        require(chains >= 2, "sequential chain group, training: " + String(chains)
+                + " chain launches in two steps, expected one a step at least" + built)
+    else:
+        require(chains == 0, "sequential chain group, training: " + String(chains)
+                + " chain launches on a gradient's way, expected none" + built)
+
+
+# Two cases: the host column on a host executor each; the device column on the one device context, one after another.
 def test_sequential_chain_group() raises:
     comptime if CPU_COLUMN_BUILD:
         def host_case(which: Int) raises:
             var host = HostExec()
-            run_chain_group(host)
-        check_cases("sequential_chain_group", 1, host_case)
+            if which == 0:
+                run_chain_group(host)
+            else:
+                run_chain_group_training(host)
+        check_cases("sequential_chain_group", 2, host_case)
     else:
         def device_case(which: Int) raises:
             var dev = DeviceExec()
-            run_chain_group(dev)
-        check_cases_serial("sequential_chain_group", 1, device_case)
+            if which == 0:
+                run_chain_group(dev)
+            else:
+                run_chain_group_training(dev)
+        check_cases_serial("sequential_chain_group", 2, device_case)
 
 
 def main() raises:
