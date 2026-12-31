@@ -23,7 +23,8 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_ma
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 
-comptime ORTHOPOLY_FIRST = 21880
+#: the rules' numbers: 22200 .. 22214, this family's alone
+comptime ORTHOPOLY_FIRST = 22200
 comptime _VALUE = 0
 comptime _ADD = 1
 comptime _SUBTRACT = 2
