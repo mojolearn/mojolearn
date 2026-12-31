@@ -1,0 +1,454 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CALLS THAT NEED SOMETHING MADE FIRST, for tools/ops/gen_residency_tests.py: a layer in its model, a search over its estimator, an
+optimizer bound to its parameters, a solver with the saved program of its function.
+
+A RECIPE is a text of the repository that makes such a call already and that the library admits: the class's case at its default settings
+(src/capi/tests, the lane "defaults"), else a hand-written verify test (src/core/schema/verify_lanes.d; the generated ones are none). It is
+read into states (what is made, with which settings) and steps (the calls, in order); a call that the test expects to be refused is no step.
+
+A CHAIN (`Builder.chain`) is one of its calls as nodes of a session, with what it needs before it and nothing else:
+  an object that no call changed   {"@make": <class>, <settings>} in the arguments that take it
+  one that a call changed          its own nodes: made, then each call that changes it (a fit, a layer added, the parameters bound); the
+                                   later node names the state the last one answered
+  a program of the caller's        the session calls that make it, save it and the calls they need: on a session of their own, so that no
+                                   row of the test's report is theirs
+Weights that a test loads (LOADED) are left out: a test of the copies needs no number, and the model's own first weights do."""
+import json
+import re
+
+import conformance_cases as CC
+import gen_member_schema
+import gen_verify_table
+from residency_calls import NODE, Call, Untested, construct_json, function_answer, lend_arrays, method_answer, tensor_of, value_json
+
+SELF = CC.CASE_STATE
+SESSION = "Session"
+#: a scratch file's path in a test
+FILE = re.compile(r"\{verify_dir\}/[\w.\-]+")
+#: the methods that give an object numbers it can do without here
+LOADED = {"load_state_dict", "set_weights", "pin_weights", "unpin_weights", "eval", "train", "to", "to_device"}
+#: the most recipes of an operation that are tried, the shortest first
+TRIED = 12
+#: a construction's list in a verify test's text: the word of its kind
+LISTS = ("integers", "numbers", "texts", "tuple")
+
+
+class Made:
+    """An object that a recipe makes: its class and its settings, each (its name, its value as JSON or a `Ref`)."""
+
+    def __init__(self, cls, settings):
+        self.cls, self.settings = cls, settings
+
+
+class Ref:
+    """A setting or a value that is other objects of the recipe: their names, the labels beside them (a Pipeline's steps), whether it is a
+    list."""
+
+    def __init__(self, names, labels=(), many=False):
+        self.names, self.labels, self.many = list(names), list(labels), many
+
+
+class Step:
+    """One call: its kind (method | function), its name, the state it is made on, its values and arrays, the name of its answer, and its own
+    text (`raw`)."""
+
+    def __init__(self, kind, name, on, values, arrays, answer, raw):
+        self.kind, self.name, self.on, self.values, self.arrays, self.answer, self.raw = kind, name, on, values, arrays, answer, raw
+
+
+class Recipe:
+    def __init__(self, source):
+        self.source, self.states, self.steps = source, {}, []
+
+
+# ---- a case at the default settings
+
+def case_settings(items):
+    """The settings of a construction in a case's normal form, each read when it is asked for: (its name, the function that answers it)."""
+    def one(c):
+        if c.get("ref"):
+            return Ref([c["ref"]])
+        if c.get("kind") == "estimators":
+            return Ref(c["refs"], c.get("names") or (), True)
+        return construct_json(c)
+    return [(c["param"], one, c) for c in items]
+
+
+def of_record(r):
+    """The Recipe of a case, None for one that expects a refusal, writes a file, or holds a call of another form."""
+    if r["refusal"] or r["files"] or r["column"] != "any" or r["estimator"] == SESSION:
+        return None
+    out = Recipe("its default-settings case")
+    if r["estimator"] is not None:
+        out.states[SELF] = Made(r["estimator"], case_settings(r["construct"]))
+    for c in r["calls"]:
+        if c["refusal"] or c["op"] not in ("make", "method", "function"):
+            return None
+        if c["op"] == "make":
+            out.states[c["as"]] = Made(c["name"], case_settings(c["construct"]))
+        else:
+            out.steps.append(Step(c["op"], c["name"], c["on"], c["values"], c["arrays"], c["as"], c))
+    return out
+
+
+def class_of_record(r):
+    """The class whose method a case's last call is, None for another case."""
+    last = r["calls"][-1] if r["calls"] else {}
+    if last.get("op") != "method":
+        return None
+    if last["on"] == SELF:
+        return r["estimator"]
+    return next((c["name"] for c in r["calls"] if c["op"] == "make" and c["as"] == last["on"]), None)
+
+
+# ---- a verify test
+
+def lane_value(value):
+    """A setting as a verify test writes it: JSON, or a list under the word of its kind."""
+    if isinstance(value, dict):
+        if len(value) != 1 or next(iter(value)) not in LISTS:
+            raise Untested("form", "a setting in a form of the verify tests' own (%s)" % ", ".join(sorted(value)))
+        value = next(iter(value.values()))
+    try:
+        json.dumps(value, allow_nan=False)
+    except ValueError as why:
+        raise Untested("form", "a number that JSON has not") from why
+    return value
+
+
+def lane_settings(m):
+    """The same of a verify test's construction (`construct`, `refs`)."""
+    def ref(value):
+        def name(k):
+            return "#%d" % k if isinstance(k, int) else k
+        if isinstance(value, dict):
+            return Ref(map(name, value["makes"]), value["names"], True)
+        return Ref(map(name, value), (), True) if isinstance(value, list) else Ref([name(value)])
+    return ([(k, lane_value, v) for k, v in (m.get("construct") or {}).items()] + [(k, ref, v) for k, v in (m.get("refs") or {}).items()])
+
+
+def call_settings(c):
+    """The same of a call that makes an object: its values and keywords."""
+    def one(v):
+        if "ref" in v:
+            return Ref([v["ref"]])
+        if "refs" in v:
+            return Ref(v["refs"], v.get("names") or (), True)
+        return v["text"] if v.get("kind") == "str" and FILE.fullmatch(v.get("text", "")) else value_json(v["key"], v.get("kind"), v)
+    return [(v["key"], one, v) for v in c.get("values") or []] + [(k, lane_value, v) for k, v in (c.get("keywords") or {}).items()]
+
+
+def lane_array(a):
+    """An array of a verify test in a case's normal form; what this does not know stays in it, and `tensor_of` refuses it."""
+    data = a.get("data", a.get("values"))
+    out = {"key": a.get("key", a.get("name")), "to": "block", "dtype": a.get("dtype", "F32"), "shape": a.get("shape") or [len(data or ())],
+           "data": data, "ref": a.get("ref", "")}
+    return dict(out, **{k: v for k, v in a.items() if k not in out and k not in ("name", "values", "tamper", "note")})
+
+
+def usable(x):
+    """Whether a verify test can be a recipe: its objects are made by its own text (no fixture, no file), and it runs where it is asked to."""
+    return (not x.get("expect_refusal") and not x.get("files") and (x.get("fit", True) is False or "estimator" not in x)
+            and not gen_verify_table._cpu_route_lane(x))
+
+
+def of_lane(x):
+    """The Recipe of a usable verify test."""
+    out = Recipe("the verify test %s" % x["lane"])
+    for k, m in enumerate(x.get("make") or []):
+        plain = isinstance(m, dict) and set(m) <= {"estimator", "construct", "refs", "note"} and m.get("estimator")
+        out.states["#%d" % k] = Made(m["estimator"], lane_settings(m)) if plain else None
+    if x.get("estimator"):
+        out.states[SELF] = Made(x["estimator"], lane_settings(x))
+
+    def step(kind, name, on, c):
+        values = [dict(v) for v in c.get("values") or []] + [{"key": k, "json": v} for k, v in (c.get("keywords") or {}).items()]
+        arrays = [lane_array(a) for a in c.get("arrays") or [] if not a.get("absent")]
+        out.steps.append(Step(kind, name, on, values, arrays, c.get("as"), c))
+    if isinstance(x.get("function"), str):
+        step("function", x["function"], "", x)
+    for c in x.get("calls") or []:
+        if not isinstance(c, dict) or c.get("refusal") or c.get("expect_refusal"):
+            continue
+        if "make" in c:
+            out.states[c.get("as")] = None if c.get("fit") else Made(c["make"], call_settings(c))
+        elif "function" in c:
+            step("function", c["function"], "", c)
+        elif "method" in c:
+            on = c.get("on", -1)
+            step("method", c["method"], on if isinstance(on, str) else SELF if on < 0 else "#%d" % on, c)
+    return out
+
+
+def names_in(x):
+    """Every function a verify test calls directly and every class it makes."""
+    out = {x.get("function"), x.get("estimator")}
+    out |= {m.get("estimator") for m in x.get("make") or [] if isinstance(m, dict)}
+    for c in x.get("calls") or []:
+        if isinstance(c, dict):
+            out |= {c.get("make"), c.get("function")}
+    return {n for n in out if isinstance(n, str)} - {SESSION}
+
+
+def recipes_read(path, wanted):
+    """[(a name of `wanted`, how long the test is, the test)] of a file of verify tests, the shortest TRIED a name."""
+    held = {}
+    for x in json.loads(path.read_text(encoding="utf-8")).get("lanes") or []:
+        if isinstance(x, dict) and usable(x):
+            names = names_in(x) & wanted
+            if names:
+                kept = {k: v for k, v in x.items() if k not in ("note", "expect", "expect_source", "old_case")}
+                size = len(json.dumps(kept))
+                for name in names:
+                    held.setdefault(name, []).append((size, x["lane"], kept))
+    return [(name, *one) for name, found in held.items() for one in sorted(found, key=lambda f: f[:2])[:TRIED]]
+
+
+# ---- a chain
+
+class Chain:
+    """The nodes of a call, the last its own, and the session calls that make the programs they name."""
+
+    def __init__(self, nodes, setup, source):
+        self.nodes, self.setup, self.source = nodes, setup, source
+        self.counted = False  # (whether a hand-written verify test counts its copies: the generator says)
+
+    def uses(self, name):
+        """Whether the chain makes or calls an object of class `name`."""
+        return any(n.path == name or n.path.startswith(name + ".") or '"@make": "%s"' % name in json.dumps(n.arguments) for n in self.nodes)
+
+
+def changes(m):
+    """Whether a method (its plan) answers its object changed, as the first of what it answers. One that changes it and answers numbers
+    before it is not read here."""
+    if m["op"] in ("FIT", "PARTIAL_FIT") or m["output_form"] == "self" or any(o.get("kind") == "self" for o in m["outputs"]):
+        if len(m["outputs"]) > 1:
+            raise Untested("form", "%s answers more than its object" % m["name"])
+        return True
+    if not gen_member_schema.CHANGES_STATE_NAMES.match(m["name"]):
+        return False
+    if m["outputs"] or m["output_dtype"]:
+        raise Untested("form", "%s changes its object and answers numbers before it" % m["name"])
+    return True
+
+
+class Builder:
+    """The chain of one step of a recipe."""
+
+    def __init__(self, lib, recipe, at):
+        self.lib, self.recipe, self.at = lib, recipe, at
+        self.nodes, self.states, self.files = [], {}, []
+
+    def chain(self):
+        step = self.recipe.steps[self.at]
+        call = self.function(step) if step.kind == "function" else self.method(step, self.method_of(step))
+        if not call.tensors:
+            raise Untested("value", "its call is lent no array")
+        self.nodes.append(call)
+        return Chain(self.nodes, self.programs(), self.recipe.source)
+
+    def add(self, call):
+        self.nodes.append(call)
+        return len(self.nodes) - 1
+
+    # -- the objects
+
+    def made(self, name):
+        made = self.recipe.states.get(name)
+        if made is None or made.cls == SESSION:
+            raise Untested("form", "it takes what another call answered")
+        return made
+
+    def settings(self, made):
+        out = {}
+        for key, read, given in made.settings:
+            value = read(given)
+            out[key] = self.objects(value) if isinstance(value, Ref) else self.seen(value)
+        if out.get("device") is not None:
+            raise Untested("form", "its case names a device")
+        return out
+
+    def seen(self, value):
+        """A setting; the scratch files it names are the programs of this chain."""
+        self.files += FILE.findall(value) if isinstance(value, str) else []
+        return value
+
+    def objects(self, ref):
+        if not ref.many:
+            return self.object(ref.names[0])
+        given = [name if name in ("passthrough", "drop") else self.object(name) for name in ref.names]
+        return [[label, x] for label, x in zip(ref.labels, given)] if ref.labels else given
+
+    def object(self, name):
+        """The object `name` as the argument of a call: made there, or the state its own nodes answer."""
+        product = next((s for s in self.recipe.steps[:self.at] if s.answer == name and s.kind == "function"), None) if name not in (
+            self.recipe.states) else None
+        if product is not None:
+            call = self.function(product, True)
+            return {"@state": {NODE: self.add(call)}}
+        if self.changed(name):
+            return {"@state": {NODE: self.state(name)}}
+        made = self.made(name)
+        return dict({"@make": made.cls}, **self.settings(made))
+
+    def method_of(self, step):
+        cls = self.lib.classes.get(self.made(step.on).cls)
+        m = next((m for m in cls["methods"] if m["name"] == step.name), None) if cls else None
+        if m is None:
+            raise Untested("form", "%s is no method the package offers" % step.name)
+        return m
+
+    def changed(self, name):
+        """The steps before this one that change object `name`, with their methods."""
+        out = []
+        for step in self.recipe.steps[:self.at]:
+            if step.kind == "method" and step.on == name and step.name not in LOADED and self.made(name):
+                m = self.method_of(step)
+                if changes(m):
+                    out.append((step, m))
+        return out
+
+    def state(self, name):
+        """The node whose first answer is object `name` as the last step before this one left it."""
+        if name not in self.states:
+            made = self.made(name)
+            call = Call(made.cls)
+            call.arguments["@new"] = self.settings(made)
+            self.states[name] = self.add(call)
+            for step, m in self.changed(name):
+                self.states[name] = self.add(self.method(step, m))
+        return self.states[name]
+
+    # -- the calls
+
+    def values(self, step, call):
+        for v in step.values:
+            key = v["key"]
+            if v.get("ref"):
+                call.arguments[key] = self.objects(Ref([v["ref"]]))
+            elif v.get("refs"):
+                call.arguments[key] = self.objects(Ref(v["refs"], v.get("names") or (), True))
+            elif "json" in v:
+                call.arguments[key] = lane_value(v["json"])
+            elif v.get("from") or set(v) & {"text_of", "saved", "json_dict"}:
+                raise Untested("form", "%s is what another call answered" % key)
+            elif v.get("kind") == "str" and FILE.fullmatch(v["text"]):
+                call.arguments[key] = self.seen(v["text"])
+            else:
+                call.arguments[key] = value_json(key, v.get("kind"), v)
+        if call.arguments.get("device") is not None:
+            raise Untested("form", "its case names a device")
+
+    def function(self, step, product=False):
+        """The call of a function; `product`: one whose whole answer is the object that a later call takes."""
+        f = self.lib.functions.get(step.name)
+        if f is None or (product and [o.get("kind") for o in f["outputs"]] != ["state"]):
+            raise Untested("form", "it takes what another call answered" if f else "%s is no function the package offers" % step.name)
+        self.lib.callable(f, product)
+        call = Call(step.name)
+        self.values(step, call)
+        lend_arrays(call, f, self.lib.schema.get(step.name) or {}, step.arrays)
+        function_answer(self.lib, call, f)
+        return call
+
+    def method(self, step, m):
+        state = self.state(step.on)
+        call = Call("%s.%s" % (self.made(step.on).cls, step.name))
+        call.arguments["@state"] = {NODE: state}
+        lists, grouped = {a["name"] for a in m["arrays"] if a["variadic"]}, {}
+        for a in step.arrays:
+            grouped.setdefault(a["key"], []).append(a)
+        for key, given in grouped.items():
+            if len(given) > 1 and key not in lists:
+                raise Untested("form", "%s is a list of arrays" % key)
+            tensors = [tensor_of(a, ["F32", "I32"]) for a in given]
+            first = len(call.tensors)
+            call.lend(key, tensors, False)
+            if key in lists:  # (each an argument of its own in the list, as the binding writes them)
+                call.arguments[key] = [{"@input": first + k} for k in range(len(tensors))]
+        self.values(step, call)
+        method_answer(self.lib, call, m)
+        return call
+
+    # -- the programs
+
+    def programs(self):
+        """The session calls of the recipe that save the files this chain names, and those they need, in the recipe's order."""
+        steps, wanted = self.recipe.steps, set()
+        answered = {name: k for k, s in enumerate(steps) for name in (s.raw.get("as"), *(s.raw.get("also") or ())) if name}
+        left = [self.saver(path) for path in self.files]
+        while left:
+            k = left.pop()
+            if k in wanted:
+                continue
+            wanted.add(k)
+            step, needs = steps[k], [v["ref"] for v in steps[k].raw.get("values") or [] if "ref" in v]
+            if isinstance(step.raw.get("on"), str):
+                needs.append(step.raw["on"])
+            if step.kind != "method" or any(n not in answered for n in needs) or any("ref" in a for a in step.raw.get("arrays") or []) or any(
+                    v.get("key") == "requires_grad" and v.get("integer") for v in step.raw.get("values") or []):
+                raise Untested("form", "its program is made in a form not read here")
+            if not isinstance(step.raw.get("on"), str) and getattr(self.recipe.states.get(step.on), "cls", None) != SESSION:
+                raise Untested("form", "its program is no session's")
+            left += [answered[n] for n in needs]
+            left += [self.saver(path) for v in step.raw.get("values") or [] for path in FILE.findall(v.get("text") or "") if step.name != "save"]
+        return [steps[k].raw for k in sorted(wanted)]
+
+    def saver(self, path):
+        for k, step in enumerate(self.recipe.steps):
+            if step.kind == "method" and step.name == "save" and any(v.get("text") == path for v in step.raw.get("values") or []):
+                return k
+        raise Untested("form", "no call of the test saves its program")
+
+
+def named_apart(text, slug):
+    """A text with its scratch files under a test's own names: two tests that run at once write two files."""
+    return text.replace("{verify_dir}/", "{verify_dir}/%s-" % slug)
+
+
+def setup_calls(chain, slug):
+    """The calls of the chain's programs on the test's second session, every name apart from the test's own."""
+    def name(n):
+        return "$m_" + n.lstrip("$")
+
+    def value(v):
+        v = dict(v)
+        if "ref" in v:
+            v["ref"] = name(v["ref"])
+        if isinstance(v.get("text"), str):
+            v["text"] = named_apart(v["text"], slug)
+        return v
+    out = []
+    for raw in chain.setup:
+        call = {"on": name(raw["on"]) if isinstance(raw.get("on"), str) else 0, "method": raw["method"]}
+        if raw.get("arrays"):
+            call["arrays"] = [{k: v for k, v in a.items() if k != "tamper"} for a in raw["arrays"]]
+        if raw.get("values"):
+            call["values"] = [value(v) for v in raw["values"]]
+        if raw.get("as"):
+            call["as"] = name(raw["as"])
+        if raw.get("also"):
+            call["also"] = {name(n): field for n, field in raw["also"].items()}
+        out.append(call)
+    return out
+
+
+def chain_of(lib, recipe, name, wanted=()):
+    """The Chain of the last call of `recipe` that is lent an array and uses `name` (a function's path or a class); of `wanted`, the methods
+    asked for first, in that order."""
+    order = sorted(range(len(recipe.steps)), key=lambda k: (wanted.index(recipe.steps[k].name) if recipe.steps[k].name in wanted else len(wanted), -k))
+    said = Untested("form", "%s lends it no array" % recipe.source)
+    for k in order:
+        step = recipe.steps[k]
+        if step.kind == "function" and name in lib.functions and step.name != name:
+            continue
+        if step.kind == "method" and (name in lib.functions or getattr(recipe.states.get(step.on), "cls", SESSION) == SESSION):
+            continue
+        try:
+            chain = Builder(lib, recipe, k).chain()
+        except Untested as why:
+            said = why if why.what == "crosses" or said.what != "crosses" else said
+            continue
+        if chain.uses(name):
+            return chain
+    raise said
