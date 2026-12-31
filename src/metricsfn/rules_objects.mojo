@@ -53,7 +53,6 @@ stats.discrete_distribution|pk|, and xk where its values differ
 """
 
 comptime _MOST_PAIRS = 16777216
-comptime _GREAT = Float32(3.4028234e38)
 comptime _UNIFORM = ST_MORE + CONT_UNIFORM
 comptime _LOGISTIC = ST_MORE + CONT_LOGISTIC
 
