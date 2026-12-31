@@ -125,5 +125,27 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.dual_annealing"}, {"key": "arguments", "kind": "str", "text": "{\"func\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1278-walks-bowl.prog\"}, \"bounds\": {\"@array\": [[0.0, 10.0]]}, \"x0\": {\"@input\": 0}, \"maxiter\": 50}"}, {"key": "inputs", "ref": "$x0"}], "also": {"$b": "field:outputs#0"}},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$a"}, {"key": "tensors", "ref": "$b"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "expect": [{"name": "array", "values": [3.0, 3.0], "atol": 1e-2}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "expect": [{"name": "array", "values": [3.0, 3.0], "atol": 1e-2}], "digest": true}]},
+
+  {"lane": "identity.w1278.optimize-learned-minimum", "profile": "identity",
+   "note": "A parameter learned through a minimum: optimize.minimize of the saved program (x - theta)^2 from the start 1/2, theta = 3 a parameter handed over as args_0; the loss is the minimum's place; the backward and one step of SGD with the rate 1/2. The solve's row is stated; the calls its rule makes follow it and are in the report's digest, whose reference is the CPU library's, where nothing is copied. The new parameter is read back. The tamper moves the start.",
+   "expect": [{"name": "report", "contains": "[\n  {\n    \"function\": \"optimize.minimize\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }"}],
+   "expect_source": "By hand: the minimum is at theta, with the derivative 1 in theta (the implicit function: the mixed second derivative 2 over the second derivative 2), so the gradient is 1 and the step leaves 3 - 1/2 = 5/2. The tolerance is the solver's own (gtol 1e-5 on a slope of 2 (x - theta)). Fault arm w1278-optimize-learned-minimum on a GPU library: the start comes home, downloads 1 for 0.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false, "make": [{"estimator": "Session", "construct": {"record": false}}],
+   "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$mo"},
+             {"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$mt"},
+             {"on": 0, "method": "sub", "values": [{"key": "input", "ref": "$mo"}, {"key": "other", "ref": "$mt"}], "as": "$md"},
+             {"on": 0, "method": "mul", "values": [{"key": "input", "ref": "$md"}, {"key": "other", "ref": "$md"}], "as": "$md2"},
+             {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "$mo"}, {"key": "inputs", "ref": "$mt"}, {"key": "outputs", "ref": "$md2"}], "as": "$bowl"},
+             {"on": "$bowl", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1278-learned-bowl.prog"}]},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [0.5]}], "as": "$s0"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [3.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$theta"},
+             {"method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.5}], "as": "$opt"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.minimize"}, {"key": "arguments", "kind": "str", "text": "{\"fun\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1278-learned-bowl.prog\"}, \"x0\": {\"@input\": 0}, \"args_0\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$s0"}, {"key": "inputs", "ref": "$theta"}], "also": {"$least": "field:outputs#0"}},
+             {"method": "sum", "values": [{"key": "input", "ref": "$least"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "step", "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "params", "ref": "$theta"}]},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$theta"}], "expect": [{"name": "array", "values": [2.5], "atol": 2e-3}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$s0"}], "digest": true}]}
  ]}
