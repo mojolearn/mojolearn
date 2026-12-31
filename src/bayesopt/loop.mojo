@@ -161,12 +161,11 @@ def bo_incumbent_on[C: BoColumn](record: BoRecord) raises -> List[Float64]:
 # ---------------------------------------------------------------- several points, one after another
 
 
-def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, where: String) raises -> List[Float32]:
-    """g.q points by themselves, each found with the ones before it pending: the first by the function as it is, each other one by a function whose
-    front has one point more."""
+def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: BoGiven, where: String) raises:
+    """g.q points by themselves, at `to`, each found with the ones before it pending: the first by the function as it is, each other one by a
+    function whose front has one point more, read where the search before wrote it."""
     var d = head_in.whole(AH_D)
     var head = head_in.copy()
-    var found = List[Float32](capacity=g.q * d)
     var held = acqf
     var rooms = List[BoRoom]()
     for k in range(g.q):  # driver-loop: over the points, each of which needs the ones before it
@@ -175,9 +174,7 @@ def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, where: 
         one.maxiter = g.maxiter
         one.starts = g.starts
         one.given = g.given
-        var next = List[Float32](length=d, fill=Float32(0))
-        _ = bo_optimize_on[C](head, held, one, BoGiven(Int(next.unsafe_ptr())), where)
-        found.extend(next.copy())
+        _ = bo_optimize_on[C](head, held, one, to.past(k * d), where)
         if k == g.q - 1:
             break
         var places = head.places()
@@ -185,15 +182,12 @@ def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, where: 
         var wider = head.copy()
         wider.numbers[AH_F] = Float64(before + 1)
         var room = BoRoom(wider.words())
-        var to = room.given()
-        bo_make_on[C](wider, held.past(places[1]), held.past(places[2]), before, BoGiven(), BoGiven(Int(next.unsafe_ptr())), to.address, to.there,
-                      where)
+        var at = room.given()
+        bo_make_on[C](wider, held.past(places[1]), held.past(places[2]), before, BoGiven(), to.past(k * d), at.address, at.there, where)
         rooms.append(room^)
-        held = to
+        held = at
         head = wider^
-        _ = len(next)  # read through its address by the calls above
     _ = len(rooms)  # the functions the searches read
-    return found^
 
 
 def bo_discrete_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiven, count: Int, q: Int, unique: Bool, to: BoGiven,
@@ -327,7 +321,8 @@ def bo_suggest_on[C: BoColumn](record: BoRecord, q: Int, pending: List[Float32],
     seek.seed = record.seed() + UInt64(1 + n)
     seek.starts = record.given(record.points_at() + Int(best[1]) * d)
     seek.given = 1
-    var found = bo_greedy_on[C](head, to, seek, where)
+    var found = List[Float32](length=q * d, fill=Float32(0))
+    bo_greedy_on[C](head, to, seek, BoGiven(Int(found.unsafe_ptr())), where)
     _ = len(model.host) + len(model.there)  # the model and the function, read by the launches above
     _ = len(room.host) + len(room.there)
     return found^

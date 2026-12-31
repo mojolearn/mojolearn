@@ -249,7 +249,7 @@
     },
     {
       "name": "optimize_acqf",
-      "doc": "The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points; their coordinates then pass through the host between two searches. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,).",
+      "doc": "The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points. On a GPU the arrays and the points stay there; what the host reads to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,).",
       "note": "bayesopt/acquire.mojo bo_optimize_on; the searches bayesopt/search.mojo over optimize/min_body.mojo. A round brings home the searches' info rows, five numbers each.",
       "signature": ["acq_function", "bounds", "q", "num_restarts", "raw_samples", "options", "inequality_constraints", "equality_constraints", "nonlinear_inequality_constraints", "fixed_features", "post_processing_func", "batch_initial_conditions", "return_best_only", "sequential", "*", "seed", "maxiter", "device"],
       "entry": {"operation": 8},
@@ -272,7 +272,7 @@
     },
     {
       "name": "optimize_acqf_discrete",
-      "doc": "The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen.",
+      "doc": "The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the host reads the function's settings and one value a choice for each of the q points, by which it chooses. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen.",
       "signature": ["acq_function", "q", "choices", "unique", "*", "device"],
       "entry": {"operation": 9},
       "arrays": ["acq_function", "choices"],

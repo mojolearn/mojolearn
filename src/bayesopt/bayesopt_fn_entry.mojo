@@ -384,11 +384,11 @@ def _optimize[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
                     + String(seek.raw))
     var answers = _Answers(acqf.there or seek.starts.there)
     if sequential:
-        # (each point is the start of the next search's function: they come home between two searches)
-        var found = bo_greedy_on[C](head, acqf, seek, where)
+        # (each point is read, where it was written, by the next search's function)
+        var found = answers.add("candidates", [batch, d], False)
+        bo_greedy_on[C](head, acqf, seek, found, where)
         var value = List[Float32](length=1, fill=Float32(0))
-        bo_value_on[C](head, acqf, BoGiven(Int(found.unsafe_ptr())), 1, batch, BoGiven(), BoGiven(Int(value.unsafe_ptr())), where)
-        answers.fields.append(_line("candidates", found, [batch, d]))
+        bo_value_on[C](head, acqf, found, 1, batch, BoGiven(), BoGiven(Int(value.unsafe_ptr())), where)
         answers.fields.append(_line("acq_value", value, List[Int]()))
         answers.mint(result)
         return
