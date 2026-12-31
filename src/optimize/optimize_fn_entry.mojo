@@ -154,6 +154,7 @@ from optimize.rules_body import rules_row
 from optimize.rules_fn_run import RuledProblem, ruled_solve, starts_held
 from optimize.words import MI_ITER, MI_NFEV
 from optimize.iterates_run import opt_iterates, opt_one_start
+from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of  # lane w1245
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 
@@ -2100,7 +2101,13 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var lent = _lent_bit(q, 0, 0) | _lent_bit(q, 1, 1) | _lent_bit(q, 2, 2)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var ruled = (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and q[unsafe_offset=_I_METHOD] != MIN_TRUST_CONSTR
-        if lent != 0 and (ruled or opt_free_method(q[unsafe_offset=_I_METHOD])):
+        # lane w1245: an objective whose program calls the library is solved in rounds that read each pending point
+        # on the host (optimize/asked_run.mojo), so its arrays are given host copies too; asked only of a call lent one
+        var stated = q[unsafe_offset=_I_OBJECTIVE] if q[unsafe_offset=_I_OBJECTIVE] != 0 else q[unsafe_offset=_I_FUN_OBJECTIVE]
+        var rounds = False
+        if lent != 0 and stated != 0 and f[unsafe_offset=_F_INNER] == 0.0:
+            rounds = asked_objective_of(stated).on
+        if lent != 0 and (ruled or rounds or opt_free_method(q[unsafe_offset=_I_METHOD])):
             var own = List[Int](capacity=OPTIMIZE_FN_ADDRESSES)
             for k in range(OPTIMIZE_FN_ADDRESSES):  # small-loop(the request's addresses)
                 own.append(a[unsafe_offset=k])
@@ -2153,6 +2160,12 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         _minimize_ruled(a, q, f, program, where, result)  # lane w750: constraints that are programs
         return
     var kind = named if named >= 0 else OBJ_USER
+    # lane w1245: which evaluator a UserObjective's program takes, decided once here. A program its construction lowered
+    # answers at one length word and goes on as before; one that calls the library is solved in rounds
+    # (optimize/asked_run.mojo), by the methods of this function's own operation
+    var asked = AskedObjective()
+    if program != 0 and named < 0:
+        asked = asked_objective_of(program)
     var has_constraints = a[unsafe_offset=3] != 0 and f5_count(_shape(q, 3)) > 0
     if method < 0:
         # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md), w730: method=None, SciPy's rule
@@ -2161,6 +2174,14 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var slsqp = method == MIN_SLSQP
     var lbfgs = method == MIN_LBFGS or slsqp
     var other = method >= MIN_BFGS  # lane w730: optimize/minimize_methods_entry.mojo's methods
+    if asked.on and (other or slsqp or lent != 0):
+        if lent != 0:
+            raise Error("RuntimeError: " + where + ": the request layout differs")  # (`_minimize` gives host copies)
+        raise Error("ValueError: " + where + ": the objective's program calls a function of the library "
+                    + "(Session.function), and such a program is minimized by method='L-BFGS-B' or 'Nelder-Mead', "
+                    + "with or without bounds: give one of them (method '"
+                    + (String("SLSQP") if slsqp else opt_method_name(method))
+                    + "' evaluates its program inside its own solve, where a call of the library cannot run)")
     if f[unsafe_offset=_F_JAC_GIVEN] != 0.0 and (f[unsafe_offset=_F_JAC] == 0.0 or method == MIN_NELDER_MEAD or method == MIN_POWELL or without):
         raise Error("TypeError: " + where + ": jac must be None, or True for a method that uses the gradient (every "
                     + "one but Nelder-Mead, Powell, COBYLA and COBYQA): the objectives' analytic gradients are used; a "
@@ -2234,7 +2255,11 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     if kind == OBJ_USER:
         # A is the program's plan (shared by every start), m its scratch words (the door's optimize_usermodel_buf)
         var args = _user_args(a, q, f, lent, bound)  # (lane w829)
-        plan = opt_with_args(_user_plan(a, q, program, where, wrong), args, where, bound.room)
+        if asked.on:
+            # lane w1245: the problem's first tape stands where a plan does (usermodel/asked.mojo THE TAPE)
+            plan = asked.begin(n, args.copy(), lbfgs, where)
+        else:
+            plan = opt_with_args(_user_plan(a, q, program, where, wrong), args, where, bound.room)
         for t in range(len(bound.at)):  # small-loop(the args on the device: none, one or two)
             bound.at[t] += len(plan) - len(args)  # a bound program's last words are its args (usermodel/lower.mojo)
         opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid
@@ -2409,9 +2434,17 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         ints.append((lent if kind != OBJ_USER else lent & 1) | 1 << 3 | (1 << 4 if lbfgs else 0))
         opt_bound_words(ints, bound)
     var info = List[Float32](length=B * MI_LEN, fill=Float32(0))
-    _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[unsafe_offset=0], A_addr, b_addr, x_addr, g_addr,
-                                                        Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],
-                               ints, floats)
+    if asked.on:
+        # lane w1245: the same operation, run in rounds (optimize/asked_run.mojo); one host test a call for any other
+        if opts.trace:
+            raise Error("ValueError: " + where + ": options['return_all'] is not answered for an objective whose "
+                        + "program calls a function of the library")
+        asked_minimize(table, a[unsafe_offset=0], x_addr, g_addr, info, Int(sqp_block.unsafe_ptr()), ints, floats, asked,
+                       plan, n, B, where)
+    else:
+        _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[unsafe_offset=0], A_addr, b_addr, x_addr, g_addr,
+                                                            Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],
+                                   ints, floats)
     var visited = List[ResultArray]()
     if opts.trace:
         # scipy's first point: x0 clipped into the bounds, or the first vertex of the caller's simplex
