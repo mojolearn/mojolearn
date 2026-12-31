@@ -221,7 +221,8 @@
       "outputs": [
         {"name": "operator", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix."},
         {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "(N, N), N the unknowns."}
-      ]
+      ],
+      "conformance": {"refusal": {"param": "form", "kind": "str", "value": "curl", "text": "ValueError: mojolearn.fem: form 'curl' is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'"}}
     },
     {
       "name": "assemble_vjp",
@@ -244,7 +245,8 @@
         {"name": "velocity", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in velocity, likewise."},
         {"name": "points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the vertices' coordinates, of points' shape."},
         {"name": "args", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in args, likewise."}
-      ]
+      ],
+      "conformance": {"refusal": {"param": "form", "kind": "str", "value": "curl", "text": "ValueError: mojolearn.fem: form 'curl' is not one of 'mass', 'stiffness', 'advection', 'elasticity', 'robin', 'source' and 'neumann'"}}
     },
     {
       "name": "dirichlet_bc",
