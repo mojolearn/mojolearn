@@ -31,14 +31,17 @@ from core.soft_f64 import sf64_from_f32
 from core.sparse_typed import group_stable
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_neighbors.csgraph_dev import DevSorter
-from x_neighbors.csgraph_run import CSG_TPB, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P
+from core.member_dtypes import MEMBER_F64, MEMBER_I32
+from x_neighbors.csgraph_run import CSG_TPB, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P
 from x_neighbors.lent_out import GraphLent
-from x_neighbors.hull_dev import HULL_FRAME_DIM, HullDevPoints, _part_of, hull_device_facets
+from x_neighbors.hull_dev import (
+    HULL_FRAME_DIM, HullDevPoints, HullGiven, HullPart, _part_of, hull_device_facets, hull_unfit_kernel, hull_unfound_kernel,
+)
 from x_neighbors.hull_points import (
     HullPoints, HULL_FEW_TEXT, HULL_NONE, HULL_ORDER_SEED, HULL_OUTSIDE_TEXT, dual_cell, pow2_word, unit_shift,
 )
 from x_neighbors.hull_tables import (
-    DelaunayAnswer, HalfspaceAnswer, HullAnswer, HullAt, HullExec, SphereAnswer, VoronoiAnswer, HULL_KIND_DELAUNAY,
+    DelaunayAnswer, HalfspaceAnswer, HullAnswer, HullAt, HullExec, HullField, SphereAnswer, VoronoiAnswer, HULL_KIND_DELAUNAY,
     HULL_KIND_HULL, HULL_KIND_SEARCH, HULL_KIND_SPHERE, HULL_KIND_VORONOI, PARAM_WORDS, delaunay_answer, delaunay_edges, det_cell,
     halfspace_answer, hull_answer, scratch_words, search_answer, sphere_answer, tab_heavy, tab_item, voronoi_answer,
 )
@@ -520,11 +523,14 @@ struct _TablesHost(HullExec, Movable):
     def word(mut self) raises -> Bool:
         return self.i32[self.at.word] != 0
 
-    def ints(mut self, at: Int, count: Int) raises -> List[Int32]:
-        return _part(self.i32, at, count)
+    def ints(mut self, at: Int, count: Int) raises -> HullField[DType.int32]:
+        return HullField[DType.int32](_part(self.i32, at, count))
 
-    def numbers(mut self, at: Int, count: Int) raises -> List[UInt64]:
-        return _part(self.u, at, count)
+    def numbers(mut self, at: Int, count: Int) raises -> HullField[DType.uint64]:
+        return HullField[DType.uint64](_part(self.u, at, count))
+
+    def set_int(mut self, at: Int, value: Int) raises:
+        self.i32[at] = Int32(value)
 
     def put(mut self, at: Int, words: List[UInt64]) raises:
         for k in range(len(words)):  # small-loop(a call's own numbers: a center and a radius)
@@ -576,14 +582,23 @@ struct _TablesDevice(HullExec, Movable):
     var keys: DeviceBuffer[DType.uint32]
     var vals: DeviceBuffer[DType.uint32]
     var sorter: DevSorter
+    #: a call lent an array on the device: its tables stay there, in `stay`, in the order they are asked for
+    var there: Bool
+    var stay: GraphLent
+    #: the first of the numbers `put` is given, where they lie on the device (a center, an interior point; else none)
+    var aside: HullPart
 
     def __init__(
-        out self, points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int, kind: Int, take: Int, dual: Bool
+        out self, points: HullGiven, n: Int, given: Int, lifted: Bool, pole: Int, kind: Int, take: Int, dual: Bool
     ) raises:
         """`take`, `dual`: `HullDevPoints`'s."""
         self = Self(HullDevPoints(points, n, given, lifted, pole, take, dual), n, given, kind)
+        self.there = points.lent()
 
     def __init__(out self, var dev: HullDevPoints, n: Int, given: Int, kind: Int) raises:
+        self.there = False
+        self.stay = GraphLent()
+        self.aside = HullPart(0, 0, False)
         self.dev = dev^
         var ctx = self.dev.ctx.copy()
         var unread = ctx.enqueue_create_buffer[DType.int32](1)
@@ -648,26 +663,38 @@ struct _TablesDevice(HullExec, Movable):
     def word(mut self) raises -> Bool:
         return _dev_word(self.ctx, self.step_word, 0) != 0
 
-    def ints(mut self, at: Int, count: Int) raises -> List[Int32]:
+    def ints(mut self, at: Int, count: Int) raises -> HullField[DType.int32]:
+        if self.there:
+            self.stay.keep_as[DType.int32](self.ctx, self.i32, MEMBER_I32, count, at)
+            return HullField[DType.int32](count=count, kept=len(self.stay.at) - 1)
         if count == 0:
-            return List[Int32]()
+            return HullField[DType.int32]()
         var view = self.i32.create_sub_buffer[DType.int32](at, count)
         var got = transfer_download_list[DType.int32](self.ctx, view, count)
         _ = view^
-        return got^
+        return HullField[DType.int32](got^)
+
+    def set_int(mut self, at: Int, value: Int) raises:
+        var one = self.i32.create_sub_buffer[DType.int32](at, 1)
+        self.ctx.enqueue_memset(one, Int32(value))
+        self.ctx.synchronize()
+        _ = one^
 
     def leave(mut self, at: Int, count: Int, word: Int) raises:
         """`ints` that stay on the device: into the slot the hand-off word names (core/fold_x_device.mojo). Waits."""
         if count > 0:
             fold_x_store_into(self.ctx, word, self.i32.create_sub_buffer[DType.float32](at, count), count)
 
-    def numbers(mut self, at: Int, count: Int) raises -> List[UInt64]:
+    def numbers(mut self, at: Int, count: Int) raises -> HullField[DType.uint64]:
+        if self.there:
+            self.stay.keep_as[DType.uint64](self.ctx, self.u, MEMBER_F64, count, at)
+            return HullField[DType.uint64](count=count, kept=len(self.stay.at) - 1)
         if count == 0:
-            return List[UInt64]()
+            return HullField[DType.uint64]()
         var view = self.u.create_sub_buffer[DType.uint64](at, count)
         var got = transfer_download_list[DType.uint64](self.ctx, view, count)
         _ = view^
-        return got^
+        return HullField[DType.uint64](got^)
 
     def put(mut self, at: Int, words: List[UInt64]) raises:
         var given = transfer_upload_list[DType.uint64](self.ctx, words, len(words), len(words))
@@ -676,10 +703,15 @@ struct _TablesDevice(HullExec, Movable):
         self.ctx.synchronize()
         _ = view^
         _ = given^
+        self.aside.into(self.ctx, self.u, at)  # (nothing where the numbers were all the host's)
 
-    def dual_points(mut self) raises -> List[UInt64]:
+    def dual_points(mut self) raises -> HullField[DType.uint64]:
         """The points the device made of the halfspaces (`HullDevPoints`'s `dual`)."""
-        return transfer_download_list[DType.uint64](self.ctx, self.dev.points, self.at.n * self.at.given)
+        var count = self.at.n * self.at.given
+        if self.there:
+            self.stay.keep_as[DType.uint64](self.ctx, self.dev.points, MEMBER_F64, count)
+            return HullField[DType.uint64](count=count, kept=len(self.stay.at) - 1)
+        return HullField[DType.uint64](transfer_download_list[DType.uint64](self.ctx, self.dev.points, count))
 
     def again(mut self) raises:
         var one = self.i32.create_sub_buffer[DType.int32](self.at.one, self.at.n)
@@ -700,26 +732,33 @@ struct _TablesDevice(HullExec, Movable):
 # ---------------------------------------------------------------- the three functions
 
 
-def convex_hull_of(var points: List[UInt64], n: Int, d: Int) raises -> HullAnswer:
+# (`stay` in each: where the tables of a call lent an array on the device are left, by `HullField.kept`)
+
+
+def convex_hull_of(var points: HullGiven, n: Int, d: Int, mut stay: GraphLent) raises -> HullAnswer:
     """`scipy.spatial.ConvexHull` of n points of d float64 coordinates, given as their words."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var e = _TablesHost(points^, n, d, False, 1, HULL_KIND_HULL, n)
+        var e = _TablesHost(points.taken(), n, d, False, 1, HULL_KIND_HULL, n)
         return hull_answer(e)
     else:
         var e = _TablesDevice(points, n, d, False, 1, HULL_KIND_HULL, n, False)
-        return hull_answer(e)
+        var got = hull_answer(e)
+        swap(stay, e.stay)
+        return got^
 
 
-def delaunay_of(var points: List[UInt64], n: Int, d: Int, furthest: Bool) raises -> DelaunayAnswer:
+def delaunay_of(var points: HullGiven, n: Int, d: Int, furthest: Bool, mut stay: GraphLent) raises -> DelaunayAnswer:
     """`scipy.spatial.Delaunay`: the point at infinity above the lifted points leaves the nearest-site triangulation, below
     them the farthest."""
     var pole = -1 if furthest else 1
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var e = _TablesHost(points^, n, d, True, pole, HULL_KIND_DELAUNAY, n)
+        var e = _TablesHost(points.taken(), n, d, True, pole, HULL_KIND_DELAUNAY, n)
         return delaunay_answer(e)
     else:
         var e = _TablesDevice(points, n, d, True, pole, HULL_KIND_DELAUNAY, n, False)
-        return delaunay_answer(e)
+        var got = delaunay_answer(e)
+        swap(stay, e.stay)
+        return got^
 
 
 struct DelaunayEdges(Movable):
@@ -747,8 +786,8 @@ struct DelaunayEdges(Movable):
             var e = _TablesHost(points^, n, d, True, 1, HULL_KIND_DELAUNAY, n)
             self.count = delaunay_edges(e)
             var at = e.places()
-            self.home_starts = e.ints(at.iptr, n + 1)
-            self.home_items = e.ints(at.item, self.count)
+            self.home_starts = _part(e.i32, at.iptr, n + 1)
+            self.home_items = _part(e.i32, at.item, self.count)
             self.starts = Int(self.home_starts.unsafe_ptr())
             self.items = Int(self.home_items.unsafe_ptr())
         else:
@@ -765,43 +804,54 @@ struct DelaunayEdges(Movable):
         pass
 
 
-def voronoi_of(var points: List[UInt64], n: Int, d: Int, furthest: Bool) raises -> VoronoiAnswer:
+def voronoi_of(var points: HullGiven, n: Int, d: Int, furthest: Bool, mut stay: GraphLent) raises -> VoronoiAnswer:
     """`scipy.spatial.Voronoi`, of the nearest site or (`furthest`) of the farthest."""
     var pole = -1 if furthest else 1
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var e = _TablesHost(points^, n, d, True, pole, HULL_KIND_VORONOI, n)
+        var e = _TablesHost(points.taken(), n, d, True, pole, HULL_KIND_VORONOI, n)
         return voronoi_answer(e)
     else:
         var e = _TablesDevice(points, n, d, True, pole, HULL_KIND_VORONOI, n, False)
-        return voronoi_answer(e)
+        var got = voronoi_answer(e)
+        swap(stay, e.stay)
+        return got^
 
 
 # ---------------------------------------------------------------- lane w807: the sphere, the halfspaces, the search
 
 
-def spherical_voronoi_of(var points: List[UInt64], n: Int, d: Int, param: List[UInt64]) raises -> SphereAnswer:
+def spherical_voronoi_of(
+    var points: HullGiven, n: Int, d: Int, param: List[UInt64], center: HullPart, mut stay: GraphLent
+) raises -> SphereAnswer:
     """`scipy.spatial.SphericalVoronoi` of n points of d float64 coordinates on a sphere. `param`: the center (d words),
-    then x_neighbors/hull_tables.mojo's PARAM_* words (the radius, the threshold times it, its square, the radius's)."""
+    then x_neighbors/hull_tables.mojo's PARAM_* words (the radius, the threshold times it, its square, the radius's).
+    `center`: the center where it lies on the device, in the place of `param`'s; else of no number."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var e = _TablesHost(points^, n, d, False, 1, HULL_KIND_SPHERE, n)
+        var e = _TablesHost(points.taken(), n, d, False, 1, HULL_KIND_SPHERE, n)
         return sphere_answer(e, param)
     else:
         var e = _TablesDevice(points, n, d, False, 1, HULL_KIND_SPHERE, n, False)
-        return sphere_answer(e, param)
+        e.aside = center.copy()
+        var got = sphere_answer(e, param)
+        swap(stay, e.stay)
+        return got^
 
 
-def halfspace_of(halves: List[UInt64], n: Int, d: Int, mut duals: List[UInt64]) raises -> HalfspaceAnswer:
+def halfspace_of(
+    halves: HullGiven, n: Int, d: Int, mut duals: HullField[DType.uint64], mut stay: GraphLent
+) raises -> HalfspaceAnswer:
     """`scipy.spatial.HalfspaceIntersection`. `halves`: n halfspaces of d + 1 float64 words (the normal and the offset:
-    normal . x + offset <= 0), then the interior point's d words. The answer is read off the hull of the halfspaces' dual
-    points (`dual_cell`), which are left in `duals`: a GPU column makes them on the device, the CPU column over its
-    cores, by the one cell."""
+    normal . x + offset <= 0), then the interior point's d words (on the device: the last of its parts). The answer is read
+    off the hull of the halfspaces' dual points (`dual_cell`), which are left in `duals`: a GPU column makes them on the
+    device, the CPU column over its cores, by the one cell."""
     var param = List[UInt64](length=d + PARAM_WORDS, fill=UInt64(0))
-    for c in range(d):  # small-loop(the interior point's coordinates)
-        param[c] = halves[n * (d + 1) + c]
+    if not halves.lent():
+        for c in range(d):  # small-loop(the interior point's coordinates)
+            param[c] = halves.host[n * (d + 1) + c]
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var points = List[UInt64](length=n * d, fill=UInt64(0))
         var outside: List[Int32] = [Int32(0)]
-        var ph = halves.unsafe_ptr()
+        var ph = halves.host.unsafe_ptr()
         var pd = points.unsafe_ptr()
         var po = outside.unsafe_ptr()
 
@@ -812,13 +862,17 @@ def halfspace_of(halves: List[UInt64], n: Int, d: Int, mut duals: List[UInt64]) 
         host_items(one, n, 16 * n * d)
         if outside[0] != 0:  # (both lists are named here and below, after the last write through their addresses)
             raise Error(HULL_OUTSIDE_TEXT)
-        duals = points.copy()
+        duals = HullField[DType.uint64](points.copy())
         var e = _TablesHost(points^, n, d, False, 1, HULL_KIND_SPHERE, n)
         return halfspace_answer(e, param)
     else:
         var e = _TablesDevice(halves, n, d, False, 1, HULL_KIND_SPHERE, n, True)
+        if halves.lent():
+            e.aside = halves.parts[len(halves.parts) - 1].copy()
         duals = e.dual_points()
-        return halfspace_answer(e, param)
+        var got = halfspace_answer(e, param)
+        swap(stay, e.stay)
+        return got^
 
 
 def search_slack(d: Int) -> UInt64:
@@ -838,7 +892,34 @@ def tsearch_of(var points: List[UInt64], n: Int, asked: Int, d: Int) raises -> L
     var slack = search_slack(d)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var e = _TablesHost(points^, n + asked, d, True, 1, HULL_KIND_SEARCH, n)
-        return search_answer(e, n, slack)
+        search_answer(e, n, slack)
+        var found = e.ints(e.at.one + n, asked)
+        return found.taken()
     else:
-        var e = _TablesDevice(points, n + asked, d, True, 1, HULL_KIND_SEARCH, n, False)
-        return search_answer(e, n, slack)
+        var e = _TablesDevice(HullGiven(points^), n + asked, d, True, 1, HULL_KIND_SEARCH, n, False)
+        search_answer(e, n, slack)
+        var found = e.ints(e.at.one + n, asked)
+        return found.taken()
+
+
+def tsearch_lent(points: HullGiven, n: Int, asked: Int, d: Int, mut stay: GraphLent) raises:
+    """`tsearch_of` of arrays on the device: its answer, `asked` >= 1 int32, is the next one of `stay`. A point to find that
+    is not finite, which the host's caller takes out of its list, is taken out there: -1."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = _dev_ctx()
+        var made = points.on(ctx)
+        var unfit = ctx.enqueue_create_buffer[DType.int32](asked)
+        ctx.enqueue_function[hull_unfit_kernel](
+            Int32(asked), Int32(n), Int32(d), made.unsafe_ptr(), unfit.unsafe_ptr(), grid_dim=_blocks(asked),
+            block_dim=CSG_TPB)
+        var e = _TablesDevice(HullDevPoints(ctx.copy(), made^, n + asked, d, True, 1, n), n + asked, d, HULL_KIND_SEARCH)
+        search_answer(e, n, search_slack(d))
+        var found = e.i32.create_sub_buffer[DType.int32](e.at.one + n, asked)
+        ctx.enqueue_function[hull_unfound_kernel](
+            Int32(asked), unfit.unsafe_ptr(), found.unsafe_ptr(), grid_dim=_blocks(asked), block_dim=CSG_TPB)
+        stay.keep_ids(ctx, found, asked)  # (waits)
+        _ = unfit^  # written and read by the launches above
+        _ = found^
+        _ = e^

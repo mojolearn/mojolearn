@@ -116,16 +116,19 @@ from x_neighbors.csgraph_tools import (
     Arcs, arcs_of, dense_form, distances_along, distances_along_lent, null_mask, null_mask_lent, shortest_ways, sparse_form,
     sparse_form_lent, tree_of, ways_before,
 )  # lane w804
+from core.lent_wide import LentWide
 from x_neighbors.hull import (
-    DelaunayEdges, convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_of, voronoi_of,
+    DelaunayEdges, convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_lent, tsearch_of, voronoi_of,
 )
+from x_neighbors.hull_dev import HullGiven, HullPart
+from x_neighbors.hull_tables import HullField
 from x_neighbors.pair_weights import (  # lanes w842, w1024
     pair_bounds, pair_ranks, pair_totals_home, pair_weight_lent, pair_weight_sums,
 )
 # lane w1024: scipy.spatial's tree functions over arrays lent on the device
 from cluster.seam_tree_asked import seam_tree_asked
 from cluster.tree_ask import TREE_ASK_LENGTHS, TREE_ASK_NEAREST, TREE_ASK_PAIRS, TREE_ASK_WITHIN, TreeAsk
-from core.device_lent import handed_words
+from core.device_lent import device_view, handed_words
 from x_neighbors.kdtree_lent import (
     KD_BOX_ABOVE, KD_BOX_BELOW, kd_bins_lent, kd_box_fault, kd_box_place, kd_box_refuse, kd_boxed_lent, kd_first_above,
     kd_nearest_lent, kd_pairs_lent,
@@ -2098,31 +2101,152 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
     var points = List[UInt64](unsafe_uninit_length=n * d)
     unsafe_memcpy(dest=points.unsafe_ptr(), src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0]),
                   count=n * d)
-    var furthest = q[unsafe_offset=3] != 0
+    _hull_answers(operation, a, HullGiven(points^), n, d, q[unsafe_offset=3] != 0)
+
+
+def _hull_answers(operation: Int, a: _IP, var points: HullGiven, n: Int, d: Int, furthest: Bool) raises:
+    """`_spatial_hull`'s run and its fields, wherever the points lie."""
+    var stay = GraphLent()
     if operation == GRAPH_FN_CONVEX_HULL:
-        var answer = convex_hull_of(points^, n, d)
-        _put(a, result_words(String("vertices"), answer.vertices))
-        _put(a, result_words(String("simplices"), answer.simplices, 2, d))
-        _put(a, result_words(String("neighbors"), answer.neighbors, 2, d))
-        _put(a, _float64_field(String("equations"), answer.equations, 2, d + 1))
-        _put(a, _float64_field(String("area"), answer.area, 0, 0))
-        _put(a, _float64_field(String("volume"), answer.volume, 0, 0))
+        var answer = convex_hull_of(points^, n, d, stay)
+        _put_ids(a, String("vertices"), answer.vertices, stay)
+        _put_ids(a, String("simplices"), answer.simplices, stay, d)
+        _put_ids(a, String("neighbors"), answer.neighbors, stay, d)
+        _put_numbers(a, String("equations"), answer.equations, stay, 2, d + 1)
+        _put_numbers(a, String("area"), answer.area, stay, 0)
+        _put_numbers(a, String("volume"), answer.volume, stay, 0)
     elif operation == GRAPH_FN_DELAUNAY:
-        var answer = delaunay_of(points^, n, d, furthest)
-        _put(a, result_words(String("simplices"), answer.simplices, 2, d + 1))
-        _put(a, result_words(String("neighbors"), answer.neighbors, 2, d + 1))
-        _put(a, result_words(String("convex_hull"), answer.outline, 2, d))
-        _put(a, result_words(String("vertex_to_simplex"), answer.one))
-        _put(a, result_words(String("vertex_neighbor_indptr"), answer.near_ptr))
-        _put(a, result_words(String("vertex_neighbor_indices"), answer.near))
+        var answer = delaunay_of(points^, n, d, furthest, stay)
+        _put_ids(a, String("simplices"), answer.simplices, stay, d + 1)
+        _put_ids(a, String("neighbors"), answer.neighbors, stay, d + 1)
+        _put_ids(a, String("convex_hull"), answer.outline, stay, d)
+        _put_ids(a, String("vertex_to_simplex"), answer.one, stay)
+        _put_ids(a, String("vertex_neighbor_indptr"), answer.near_ptr, stay)
+        _put_ids(a, String("vertex_neighbor_indices"), answer.near, stay)
     else:
-        var answer = voronoi_of(points^, n, d, furthest)
-        _put(a, _float64_field(String("vertices"), answer.vertices, 2, d))
-        _put(a, result_words(String("ridge_points"), answer.ridge_points, 2, 2))
-        _put(a, result_words(String("ridge_vertices"), answer.ridges))
-        _put(a, result_words(String("ridge_indptr"), answer.ridge_ptr))
-        _put(a, result_words(String("regions"), answer.regions))
-        _put(a, result_words(String("region_indptr"), answer.region_ptr))
+        var answer = voronoi_of(points^, n, d, furthest, stay)
+        _put_numbers(a, String("vertices"), answer.vertices, stay, 2, d)
+        _put_ids(a, String("ridge_points"), answer.ridge_points, stay, 2)
+        _put_ids(a, String("ridge_vertices"), answer.ridges, stay)
+        _put_ids(a, String("ridge_indptr"), answer.ridge_ptr, stay)
+        _put_ids(a, String("regions"), answer.regions, stay)
+        _put_ids(a, String("region_indptr"), answer.region_ptr, stay)
+
+
+def _put_ids(a: _IP, var name: String, words: HullField[DType.int32], mut stay: GraphLent, cols: Int = 0) raises:
+    """A hull's int32 table as a field: a vector, or rows of `cols`."""
+    if words.kept < 0:
+        _put(a, result_words(name^, words.words, 2 if cols > 0 else 1, cols))
+        return
+    var shape: List[Int] = [words.count]
+    if cols > 0:
+        shape = [words.count // cols, cols]
+    _put(a, stay.field(words.kept, name^, shape))
+
+
+def _put_numbers(
+    a: _IP, var name: String, words: HullField[DType.uint64], mut stay: GraphLent, rank: Int, cols: Int = 0
+) raises:
+    """A hull's float64 numbers as a field (`_float64_field`'s ranks)."""
+    if words.kept < 0:
+        _put(a, _float64_field(name^, words.words, rank, cols))
+        return
+    var shape = List[Int]()
+    if rank == 2:
+        shape = [words.count // cols, cols]
+    elif rank == 1:
+        shape = [words.count]
+    _put(a, stay.field(words.kept, name^, shape))
+
+
+# the same functions of arrays lent on the device (ints 16, 17 and 18 the dtype words of addresses 0, 2 and 1)
+comptime _HULL_DTYPE = 16
+comptime _HULL_DTYPE_ADDED = 17
+comptime _HULL_DTYPE_SECOND = 18
+
+
+def _spatial_lent(operation: Int, a: _IP, given: _IP, ff: Int) raises:
+    """31 .. 33 and 46 .. 48 of a call lent an array on the device (`_spatial_growing` and `_spatial_more` in the same words):
+    every array is read where it lies, a float32 one widened there, and the answer stays there."""
+    var n = given[unsafe_offset=1]
+    var cols = given[unsafe_offset=2]
+    if n < 1:
+        raise Error("ValueError: No points given")
+    var grows = operation < GRAPH_FN_SPHERICAL_VORONOI or operation == GRAPH_FN_HALFSPACES
+    var added = grows and a[unsafe_offset=2] != 0
+    var incremental = grows and given[unsafe_offset=7] != 0
+    if added and not incremental:
+        raise Error("RuntimeError: incremental mode not enabled or already closed")
+    var more = given[unsafe_offset=8] if added else 0
+    if more > 0 and given[unsafe_offset=9] != cols:
+        raise Error("ValueError: mojolearn.spatial: the rows added have " + String(given[unsafe_offset=9]) + " columns, those before "
+                    + String(cols))
+    var d = cols - 1 if operation == GRAPH_FN_HALFSPACES else cols
+    var second = 0  # the numbers of the second array: a center, an interior point, the points to find
+    var rank = given[unsafe_offset=4]
+    if operation == GRAPH_FN_HALFSPACES:
+        if a[unsafe_offset=1] == 0 or rank != d:
+            raise Error("ValueError: Feasible point must be a (ndim-1,) array")
+        second = d
+    if d < 2:
+        raise Error("ValueError: Need at least 2-D data")
+    if operation == GRAPH_FN_SPHERICAL_VORONOI and a[unsafe_offset=1] != 0:
+        if rank != d:
+            raise Error("ValueError: mojolearn.spatial.SphericalVoronoi: center must have the points' " + String(d)
+                + " coordinates, got " + String(rank))
+        second = d
+    elif operation == GRAPH_FN_TSEARCH:
+        _tsearch_shape_check(given, d)
+        second = _tsearch_asked(given) * d
+    var wide = LentWide(Int(a), GRAPH_FN_ADDRESSES, Int(given), GRAPH_FN_INTS)
+    wide.array(0, _HULL_DTYPE, n * cols)
+    wide.array(2, _HULL_DTYPE_ADDED, more * cols)
+    wide.array(1, _HULL_DTYPE_SECOND, second)
+    var at = fn_ints(wide.aa)
+    var q = fn_ints(wide.pp)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        sequence_ctx().synchronize()  # (the runs below are on a context of their own)
+    var first = HullPart(at[unsafe_offset=0], n * cols, on_device(q[unsafe_offset=_HULL_DTYPE]))
+    var after = HullPart(at[unsafe_offset=2], more * cols, on_device(q[unsafe_offset=_HULL_DTYPE_ADDED]))
+    var beside = HullPart(at[unsafe_offset=1], second, on_device(q[unsafe_offset=_HULL_DTYPE_SECOND]))
+    var parts: List[HullPart] = [first.copy()]
+    if more > 0:
+        parts.append(after.copy())
+    if operation == GRAPH_FN_SPHERICAL_VORONOI:
+        _sphere_answers(a, HullGiven(parts^), n, d, _sphere_param(ff, d, 0), beside)
+    elif operation == GRAPH_FN_HALFSPACES:
+        parts.append(beside.copy())
+        _halfspace_answers(a, HullGiven(parts^), n + more, d)
+    elif operation == GRAPH_FN_TSEARCH:
+        if second < 1:  # (nothing is asked)
+            _put_found(a, given, List[Int32]())
+        else:
+            parts.append(beside.copy())
+            var stay = GraphLent()
+            tsearch_lent(HullGiven(parts^), n, second // d, d, stay)
+            var shape = List[Int]()
+            for k in range(rank - 1):  # small-loop(xi's axes but the last)
+                shape.append(given[unsafe_offset=5 + k])
+            _put(a, stay.field(0, String("i"), shape))
+    else:
+        _hull_answers(operation, a, HullGiven(parts^), n + more, d, given[unsafe_offset=3] != 0)
+    if incremental:
+        _put(a, _grown_lent(String("points") if operation != GRAPH_FN_HALFSPACES else String("halfspaces"), first, after, cols))
+    wide.keep()
+
+
+def _grown_lent(var name: String, first: HullPart, after: HullPart, cols: Int) raises -> ResultArray:
+    """The rows of `_spatial_growing`'s answer, `first`'s then `after`'s, on the device."""
+    var stay = GraphLent()
+    var count = first.count + after.count
+    var dst = stay.answer(MEMBER_F64, count)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var there = device_view[DType.uint64](ctx, dst, count)
+        first.into(ctx, there, 0)
+        after.into(ctx, there, first.count)  # (each waits)
+        _ = there^  # a view of the answer's words
+    return stay.field(0, name^, [count // cols, cols])
 
 
 def _spatial_growing(operation: Int, a: _IP, q: _IP, ff: Int) raises:
@@ -2131,6 +2255,9 @@ def _spatial_growing(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     (the field "points" or "halfspaces") for the next call to add to. The hull is made from every point again: its facets
     are decided exactly, so they are those of the union whatever the points came in."""
     var hull = operation != GRAPH_FN_HALFSPACES
+    if on_device(q[unsafe_offset=_HULL_DTYPE] | q[unsafe_offset=_HULL_DTYPE_ADDED] | q[unsafe_offset=_HULL_DTYPE_SECOND]):
+        _spatial_lent(operation, a, q, ff)
+        return
     if q[unsafe_offset=7] == 0:
         if a[unsafe_offset=2] != 0:
             raise Error("RuntimeError: incremental mode not enabled or already closed")
@@ -2188,6 +2315,79 @@ def _u64_into(mut dst: List[UInt64], at: Int, address: Int, count: Int):
                       src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address), count=count)
 
 
+def _sphere_param(ff: Int, d: Int, center: Int) -> List[UInt64]:
+    """`spherical_voronoi_of`'s `param`: the center, d float64 words at host address `center` (0: the origin), then the radius
+    and the threshold's words."""
+    var param = List[UInt64](length=d + PARAM_WORDS, fill=UInt64(0))
+    if center != 0:
+        _u64_into(param, 0, center, d)
+    var radius = _f(ff, 0)
+    var near = identical_mul64(_f(ff, 1), radius)
+    param[d + PARAM_RADIUS] = bitcast[DType.uint64](radius)
+    param[d + PARAM_NEAR] = bitcast[DType.uint64](near)
+    param[d + PARAM_NEAR2] = bitcast[DType.uint64](identical_mul64(near, near))
+    param[d + PARAM_RADIUS2] = bitcast[DType.uint64](identical_mul64(radius, radius))
+    return param^
+
+
+def _sphere_answers(a: _IP, var points: HullGiven, n: Int, d: Int, param: List[UInt64], center: HullPart) raises:
+    """`spherical_voronoi_of` and its fields, wherever the arrays lie."""
+    var stay = GraphLent()
+    try:
+        var answer = spherical_voronoi_of(points^, n, d, param, center, stay)
+        _put_numbers(a, String("vertices"), answer.vertices, stay, 2, d)
+        _put_ids(a, String("regions"), answer.regions, stay)
+        _put_ids(a, String("region_indptr"), answer.region_ptr, stay)
+        _put_ids(a, String("sorted_regions"), answer.ordered, stay)
+        _put_numbers(a, String("areas"), answer.areas, stay, 1)
+    except problem:
+        if String(problem).startswith("RuntimeError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
+            raise Error("ValueError: Rank of input points must be at least " + String(d))
+        raise problem
+
+
+def _halfspace_answers(a: _IP, halves: HullGiven, n: Int, d: Int) raises:
+    """`halfspace_of` and its fields, wherever the arrays lie."""
+    var stay = GraphLent()
+    var duals = HullField[DType.uint64]()
+    var answer = halfspace_of(halves, n, d, duals, stay)
+    _put_numbers(a, String("intersections"), answer.meets, stay, 2, d)
+    _put_numbers(a, String("dual_points"), duals, stay, 2, d)
+    _put_ids(a, String("dual_facets"), answer.facets, stay)
+    _put_ids(a, String("dual_facet_indptr"), answer.facet_ptr, stay)
+    _put_ids(a, String("dual_vertices"), answer.vertices, stay)
+    _put_numbers(a, String("dual_equations"), answer.planes, stay, 2, d + 1)
+    _put_numbers(a, String("dual_area"), answer.area, stay, 0)
+    _put_numbers(a, String("dual_volume"), answer.volume, stay, 0)
+
+
+def _tsearch_shape_check(q: _IP, d: Int) raises:
+    var rank = q[unsafe_offset=4]
+    if rank < 1 or rank > 3:
+        raise Error("ValueError: mojolearn.spatial.tsearch: xi takes one point, a list of points or a table of them "
+            + "(one to three axes), got " + String(rank) + " axes")
+    if q[unsafe_offset=5 + rank - 1] != d:
+        raise Error("ValueError: wrong dimensionality in xi")
+
+
+def _tsearch_asked(q: _IP) -> Int:
+    var asked = 1
+    for k in range(q[unsafe_offset=4] - 1):  # small-loop(xi's axes but the last)
+        asked *= q[unsafe_offset=5 + k]
+    return asked
+
+
+def _put_found(a: _IP, q: _IP, found: List[Int32]) raises:
+    """tsearch's answer in xi's shape without its last axis."""
+    var rank = q[unsafe_offset=4]
+    if rank == 1:
+        _put(a, result_words(String("i"), found, 0))
+    elif rank == 2:
+        _put(a, result_words(String("i"), found))
+    else:
+        _put(a, result_words(String("i"), found, 2, q[unsafe_offset=6]))
+
+
 def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var n = q[unsafe_offset=1]
     if operation == GRAPH_FN_SPHERICAL_VORONOI:
@@ -2196,31 +2396,12 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             raise Error("ValueError: No points given")
         if d < 2:
             raise Error("ValueError: Need at least 2-D data")
-        var param = List[UInt64](length=d + PARAM_WORDS, fill=UInt64(0))
-        if a[unsafe_offset=1] != 0:
-            if q[unsafe_offset=4] != d:
-                raise Error("ValueError: mojolearn.spatial.SphericalVoronoi: center must have the points' " + String(d)
-                    + " coordinates, got " + String(q[unsafe_offset=4]))
-            _u64_into(param, 0, a[unsafe_offset=1], d)
-        var radius = _f(ff, 0)
-        var near = identical_mul64(_f(ff, 1), radius)
-        param[d + PARAM_RADIUS] = bitcast[DType.uint64](radius)
-        param[d + PARAM_NEAR] = bitcast[DType.uint64](near)
-        param[d + PARAM_NEAR2] = bitcast[DType.uint64](identical_mul64(near, near))
-        param[d + PARAM_RADIUS2] = bitcast[DType.uint64](identical_mul64(radius, radius))
+        if a[unsafe_offset=1] != 0 and q[unsafe_offset=4] != d:
+            raise Error("ValueError: mojolearn.spatial.SphericalVoronoi: center must have the points' " + String(d)
+                + " coordinates, got " + String(q[unsafe_offset=4]))
         var points = List[UInt64](length=n * d, fill=UInt64(0))
         _u64_into(points, 0, a[unsafe_offset=0], n * d)
-        try:
-            var answer = spherical_voronoi_of(points^, n, d, param)
-            _put(a, _float64_field(String("vertices"), answer.vertices, 2, d))
-            _put(a, result_words(String("regions"), answer.regions))
-            _put(a, result_words(String("region_indptr"), answer.region_ptr))
-            _put(a, result_words(String("sorted_regions"), answer.ordered))
-            _put(a, _float64_field(String("areas"), answer.areas, 1, 0))
-        except problem:
-            if String(problem).startswith("RuntimeError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
-                raise Error("ValueError: Rank of input points must be at least " + String(d))
-            raise problem
+        _sphere_answers(a, HullGiven(points^), n, d, _sphere_param(ff, d, a[unsafe_offset=1]), HullPart(0, 0, False))
     elif operation == GRAPH_FN_HALFSPACES:
         var d = q[unsafe_offset=2] - 1
         if n < 1:
@@ -2232,31 +2413,15 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         var halves = List[UInt64](length=n * (d + 1) + d, fill=UInt64(0))
         _u64_into(halves, 0, a[unsafe_offset=0], n * (d + 1))
         _u64_into(halves, n * (d + 1), a[unsafe_offset=1], d)
-        var duals = List[UInt64]()
-        var answer = halfspace_of(halves, n, d, duals)
-        _put(a, _float64_field(String("intersections"), answer.meets, 2, d))
-        _put(a, _float64_field(String("dual_points"), duals, 2, d))
-        _put(a, result_words(String("dual_facets"), answer.facets))
-        _put(a, result_words(String("dual_facet_indptr"), answer.facet_ptr))
-        _put(a, result_words(String("dual_vertices"), answer.vertices))
-        _put(a, _float64_field(String("dual_equations"), answer.planes, 2, d + 1))
-        _put(a, _float64_field(String("dual_area"), answer.area, 0, 0))
-        _put(a, _float64_field(String("dual_volume"), answer.volume, 0, 0))
+        _halfspace_answers(a, HullGiven(halves^), n, d)
     else:
         var d = q[unsafe_offset=2]
-        var rank = q[unsafe_offset=4]
         if n < 1:
             raise Error("ValueError: No points given")
         if d < 2:
             raise Error("ValueError: Need at least 2-D data")
-        if rank < 1 or rank > 3:
-            raise Error("ValueError: mojolearn.spatial.tsearch: xi takes one point, a list of points or a table of them "
-                + "(one to three axes), got " + String(rank) + " axes")
-        if q[unsafe_offset=5 + rank - 1] != d:
-            raise Error("ValueError: wrong dimensionality in xi")
-        var asked = 1
-        for k in range(rank - 1):  # small-loop(xi's axes but the last)
-            asked *= q[unsafe_offset=5 + k]
+        _tsearch_shape_check(q, d)
+        var asked = _tsearch_asked(q)
         var points = List[UInt64](length=(n + asked) * d, fill=UInt64(0))
         _u64_into(points, 0, a[unsafe_offset=0], n * d)
         _u64_into(points, n * d, a[unsafe_offset=1], asked * d)
@@ -2286,12 +2451,7 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             for i in range(asked):  # only with a point that is not finite
                 if unfit[i] != 0:
                     found[i] = Int32(-1)
-        if rank == 1:
-            _put(a, result_words(String("i"), found, 0))
-        elif rank == 2:
-            _put(a, result_words(String("i"), found))
-        else:
-            _put(a, result_words(String("i"), found, 2, q[unsafe_offset=6]))
+        _put_found(a, q, found)
 
 
 # THE TABLE OF x_neighbors/kdtree_fn_entry.mojo, operations 0 .. 5:
@@ -3383,7 +3543,10 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == GRAPH_FN_HALFSPACES:
             _spatial_growing(operation, a, q, ff)
         elif operation >= GRAPH_FN_SPHERICAL_VORONOI:
-            _spatial_more(operation, a, q, ff)
+            if on_device(q[unsafe_offset=_HULL_DTYPE] | q[unsafe_offset=_HULL_DTYPE_SECOND]):
+                _spatial_lent(operation, a, q, ff)
+            else:
+                _spatial_more(operation, a, q, ff)
         elif operation >= GRAPH_FN_BREADTH_TREE:
             _tools(operation, a, q, ff)
         elif operation >= GRAPH_FN_CONVEX_HULL:
