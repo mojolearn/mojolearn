@@ -1680,11 +1680,9 @@ def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: Strin
                 + "mojolearn.optimize.minimize takes such a program as its objective with method='L-BFGS-B' or "
                 + "'Nelder-Mead' (the program is run by the library at every point the method asks); so do minimize_scalar, "
                 + "root_scalar, newton and the other finders over one number, integrate.solve_ivp, odeint and the solver "
-                + "classes, sde.sdeint and dde.solve_dde, but not their gradients; for any other solver write that part of "
-                + "the model from " + _language() + ", or apply the function to the solver's result")
-                + "'Nelder-Mead', and least_squares, curve_fit, leastsq, root, fsolve, fixed_point and the solvers named "
-                + "after root's methods take one as their function (the program is run by the library at every point "
-                + "the method asks); for any other solver write that part of the model from " + _language() + ", or apply the function to the "
+                + "classes, sde.sdeint and dde.solve_dde, but not their gradients; least_squares, curve_fit, leastsq, root, "
+                + "fsolve, fixed_point and the solvers named after root's methods take one as their function; for any "
+                + "other solver write that part of the model from " + _language() + ", or apply the function to the "
                 + "solver's result")
 
 
