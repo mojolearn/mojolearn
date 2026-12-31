@@ -6,7 +6,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.admitted_weights import admitted_fill
 
-comptime DBSCAN_NATIVE_COUNT = 15
+comptime DBSCAN_NATIVE_COUNT = 16
 comptime DBSCAN_MODE = 0
 comptime DBSCAN_VENDOR = 1
 comptime DBSCAN_CAPABILITIES = 2
@@ -40,6 +40,9 @@ comptime DBSCAN_METRIC_SPACE = 13
 # p [rows, features, edges, min_samples, max_iter, metric], f [eps] -> the propagation passes. DBSCAN_FIT's own
 # request and kernels are unchanged.
 comptime DBSCAN_FIT_GIVEN = 14
+# Lane w1289d: predict from distances found elsewhere (a metric of pairwise_distances; dbscan/given_distances.mojo), both
+# columns: a [distances (queries x core rows), core labels, labels out], p [queries, core rows], f [eps].
+comptime DBSCAN_LABEL_GIVEN = 15
 comptime DBSCAN_CAP_DEV_STORE = 2
 #: DBSCAN_PREPARE's `refs` and DBSCAN_RESIDENT_QUERY's `query` may be NEGATIVE: a model-selection fold's slot of the
 #: x_prep store (core/fold_x_word.mojo), copied device to device (lane vdf-scope-cluster8,
@@ -152,6 +155,17 @@ struct DBSCANSpaceRequest(Copyable, Movable):
     var kind: Int
 
 
+@fieldwise_init
+struct DBSCANLabelRequest(Copyable, Movable):
+    """DBSCAN_LABEL_GIVEN's words (lane w1289d)."""
+    var distances: Int
+    var labels: Int
+    var dst: Int
+    var queries: Int
+    var rows: Int
+    var eps: Float64
+
+
 struct DBSCANFitWorkspace(Movable):
     """The private core mask was a Python Array; it is native scratch now."""
     var core: List[UInt8]
@@ -194,6 +208,8 @@ trait DBSCANNativeKernels:
     def metric_space(r: DBSCANSpaceRequest) raises -> Int: ...
     @staticmethod
     def fit_given(r: DBSCANGivenRequest) raises -> Int: ...
+    @staticmethod
+    def label_given(r: DBSCANLabelRequest) raises -> Int: ...
 
 
 def dbscan_native_dispatch[K: DBSCANNativeKernels](operation: Int, aa: Int, na: Int,
@@ -277,6 +293,14 @@ def dbscan_native_dispatch[K: DBSCANNativeKernels](operation: Int, aa: Int, na: 
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             value = K.fit_given(DBSCANGivenRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5],
                                                    f[unsafe_offset=0]))
+        elif operation == DBSCAN_LABEL_GIVEN:
+            if na != 3 or np != 2 or nf != 1:
+                raise Error("DBSCAN native ABI: labels from given distances span length mismatch")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+            value = K.label_given(DBSCANLabelRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2],
+                                                     p[unsafe_offset=0], p[unsafe_offset=1], f[unsafe_offset=0]))
         else:
             raise Error("DBSCAN native ABI: unknown operation")
         Pointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[unsafe_offset=0] = value
@@ -377,6 +401,13 @@ struct DBSCANNativeDriver(Copyable, Movable):
         var p: Array[Int, 6] = [r.rows, r.features, r.edges, r.min_samples, r.max_iter, r.metric]
         var f: Array[Float64, 1] = [r.eps]
         return native_descriptor_call_fixed(self.entry, DBSCAN_FIT_GIVEN, a, p, f)
+
+    def label_given(self, r: DBSCANLabelRequest) raises -> Int:
+        """The labels of new rows from their distances to the core rows (DBSCAN_LABEL_GIVEN, lane w1289d)."""
+        var a: Array[Int, 3] = [r.distances, r.labels, r.dst]
+        var p: Array[Int, 2] = [r.queries, r.rows]
+        var f: Array[Float64, 1] = [r.eps]
+        return native_descriptor_call_fixed(self.entry, DBSCAN_LABEL_GIVEN, a, p, f)
 
 
 def dbscan_empty_labels(address: Int, queries: Int):
