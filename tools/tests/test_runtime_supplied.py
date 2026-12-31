@@ -184,7 +184,7 @@ def test_planted_a_manifest_that_lies_excuses_nothing():
 
 def test_built_here_is_every_library_and_program_of_ours():
     for name in ("libmojolearn_core.so", "libmojolearn_core_sm_80_fast.so", "libmojolearn_unit_linear.dylib",
-                 "libmojolearn_select.so", "mojolearn_select", "libMojolearnMath.so", "libMojolearnMath.dylib"):
+                 "libmojolearn_select.so", "mojolearn_select", "mojolearn", "libMojolearnMath.so", "libMojolearnMath.dylib"):
         assert W.built_here(name), name
     assert not W.built_here(RUNTIME) and not W.built_here("libz.so.1")
 

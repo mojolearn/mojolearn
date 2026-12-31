@@ -1,0 +1,9 @@
+diff --git a/autograd/tape.mojo b/autograd/tape.mojo
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -3903,4 +3903,4 @@
+                     if self._lazy_last >= 0:
+                         self._lazy_release(self._lazy_last)
+-                    self._lazy_last = i
++                    self._lazy_release(i)  # SABOTAGE w1200b-gradient-handed-back-early (lane w1200b): a node's gradient buffer is handed back before its own backward ran
+             # Destinations: the parent's own grad for a first contribution,
