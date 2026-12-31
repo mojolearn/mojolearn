@@ -91,18 +91,23 @@ def served_beside(mut s: RuleStatement, y: Int, table: StaticString, name: Strin
     move with (another output's, a gain that another band reads) has the gradient 0. An argument the line does not name gets none and
     is refused by its name: what chooses the samples, the order or the grid (a threshold, a tolerance, a mask, an object's settings)
     is a step function's, whose 0 beside the jumps would say that it does nothing. (Audit w1246a: `stated_beside`, which gives every
-    argument its 0, stood here.) Once per binding."""
+    argument its 0, stood here.) -1, no rule for these arguments, where a gradient is asked in none the line names: the refusal then
+    says which it serves. Once per binding."""
     var row = String("")
     if rule_row(table, name, row) < 0:
         return y
     var line = rule_cut(row, ord("|"))[1]
     var made = y
+    var asked = False
+    var served = False
     for k in range(len(s.given)):  # small-loop(the node's array arguments)
+        asked = asked or s.needs[k]
         if not _says(line, s.array_keys[k]):
             continue
+        served = served or s.needs[k]
         var none = s.total(s.p.scale(s.given[k], Float32(0)))
         made = s.p.add(made, s.p.reshape(none, List[Int](length=s.p.rank(made), fill=1)))
-    return made
+    return -1 if asked and not served else made
 
 
 def one_of(word: String, names: String) -> Bool:
