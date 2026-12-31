@@ -4,7 +4,7 @@ function varargout = whittaker_henderson(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     signal: an array (F32/F64). The signal, 1-D.
 %     weights: an array (F32/F64), optional. A weight per sample; None is 1.
-%     lamb: The penalty, or 'reml' (str|float, default "reml").
+%     lamb: The penalty, or 'reml'. In a session a penalty may be a tensor of one number that requires a gradient; the one 'reml' chooses has none (str|float, default "reml").
 %     order: The order of the differences, at least 1 (int, default 2).
 %     device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (str|None, default null).
 %   Outputs, in this order: x, lamb

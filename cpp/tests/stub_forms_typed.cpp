@@ -290,7 +290,7 @@ int main() {
         mojolearn::astro::kepler_to_state_params p;
         p.mu = Value(0.5);
         p.deg = Value(true);
-        (void)mojolearn::astro::kepler_to_state(array_of(1, 0), array_of(1, 1), array_of(1, 2), array_of(1, 3), array_of(1, 4), array_of(1, 5), p);
+        (void)mojolearn::astro::kepler_to_state(array_of(1, 0), array_of(1, 1), array_of(1, 2), array_of(1, 3), array_of(1, 4), array_of(1, 5), Input(), p);
     }, {{"function astro.kepler_to_state", {}}, {"array a", {"rank=1", "shape=3", "sum=6"}}, {"array ecc", {"rank=1", "shape=3", "sum=36"}}, {"array inc", {"rank=1", "shape=3", "sum=66"}}, {"array raan", {"rank=1", "shape=3", "sum=96"}}, {"array argp", {"rank=1", "shape=3", "sum=126"}}, {"array nu", {"rank=1", "shape=3", "sum=156"}}, {"value mu", {"kind=FLOAT", "number=0.5"}}, {"value deg", {"kind=BOOL", "number=1"}}});
     run("astro.kepler_to_state in a session", [&]() {
         mojolearn::Session s_;
@@ -299,13 +299,13 @@ int main() {
         mojolearn::astro::kepler_to_state_params p;
         p.mu = Value(0.5);
         p.deg = Value(true);
-        (void)s_.astro().kepler_to_state(x_, x_, x_, x_, x_, x_, p);
+        (void)s_.astro().kepler_to_state(x_, x_, x_, x_, x_, x_, {}, p);
     }, {{"value function", {"kind=TEXT", "text=astro.kepler_to_state"}}, {"value arguments", {"ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,f0.5", "tdeg,b1"}}});
     run("astro.state_to_kepler", [&]() {
         mojolearn::astro::state_to_kepler_params p;
         p.mu = Value(0.5);
         p.deg = Value(true);
-        (void)mojolearn::astro::state_to_kepler(array_of(1, 0), array_of(1, 1), p);
+        (void)mojolearn::astro::state_to_kepler(array_of(1, 0), array_of(1, 1), Input(), p);
     }, {{"function astro.state_to_kepler", {}}, {"array r", {"rank=1", "shape=3", "sum=6"}}, {"array v", {"rank=1", "shape=3", "sum=36"}}, {"value mu", {"kind=FLOAT", "number=0.5"}}, {"value deg", {"kind=BOOL", "number=1"}}});
     run("astro.state_to_kepler in a session", [&]() {
         mojolearn::Session s_;
@@ -314,13 +314,13 @@ int main() {
         mojolearn::astro::state_to_kepler_params p;
         p.mu = Value(0.5);
         p.deg = Value(true);
-        (void)s_.astro().state_to_kepler(x_, x_, p);
+        (void)s_.astro().state_to_kepler(x_, x_, {}, p);
     }, {{"value function", {"kind=TEXT", "text=astro.state_to_kepler"}}, {"value arguments", {"tr,#1", "tv,#1", "tmu,f0.5", "tdeg,b1"}}});
     run("astro.kepler_propagate", [&]() {
         mojolearn::astro::kepler_propagate_params p;
         p.mu = Value(0.5);
         p.newton_iterations = Value(std::int64_t{2});
-        (void)mojolearn::astro::kepler_propagate(array_of(1, 0), array_of(1, 1), array_of(1, 2), p);
+        (void)mojolearn::astro::kepler_propagate(array_of(1, 0), array_of(1, 1), array_of(1, 2), Input(), p);
     }, {{"function astro.kepler_propagate", {}}, {"array r0", {"rank=1", "shape=3", "sum=6"}}, {"array v0", {"rank=1", "shape=3", "sum=36"}}, {"array t", {"rank=1", "shape=3", "sum=66"}}, {"value mu", {"kind=FLOAT", "number=0.5"}}, {"value newton_iterations", {"kind=INT", "integer=2"}}});
     run("astro.kepler_propagate in a session", [&]() {
         mojolearn::Session s_;
@@ -329,14 +329,14 @@ int main() {
         mojolearn::astro::kepler_propagate_params p;
         p.mu = Value(0.5);
         p.newton_iterations = Value(std::int64_t{2});
-        (void)s_.astro().kepler_propagate(x_, x_, x_, p);
+        (void)s_.astro().kepler_propagate(x_, x_, x_, {}, p);
     }, {{"value function", {"kind=TEXT", "text=astro.kepler_propagate"}}, {"value arguments", {"tr0,#1", "tv0,#1", "tt,#1", "tmu,f0.5", "tnewton_iterations,i2"}}});
     run("astro.propagate_orbits", [&]() {
         mojolearn::astro::propagate_orbits_params p;
         p.method = Value(std::string("a"));
         p.t0 = Value(0.5);
         p.max_steps = Value(std::int64_t{2});
-        (void)mojolearn::astro::propagate_orbits(array_of(1, 0), array_of(1, 1), array_of(1, 2), p);
+        (void)mojolearn::astro::propagate_orbits(array_of(1, 0), array_of(1, 1), array_of(1, 2), Input(), Input(), Input(), Input(), Input(), Input(), Input(), Input(), p);
     }, {{"function astro.propagate_orbits", {}}, {"array r0", {"rank=1", "shape=3", "sum=6"}}, {"array v0", {"rank=1", "shape=3", "sum=36"}}, {"array t_eval", {"rank=1", "shape=3", "sum=66"}}, {"value method", {"kind=TEXT", "text=a"}}, {"value t0", {"kind=FLOAT", "number=0.5"}}, {"value max_steps", {"kind=INT", "integer=2"}}});
     run("astro.propagate_orbits in a session", [&]() {
         mojolearn::Session s_;
@@ -346,7 +346,7 @@ int main() {
         p.method = Value(std::string("a"));
         p.t0 = Value(0.5);
         p.max_steps = Value(std::int64_t{2});
-        (void)s_.astro().propagate_orbits(x_, x_, x_, p);
+        (void)s_.astro().propagate_orbits(x_, x_, x_, {}, {}, {}, {}, {}, {}, {}, {}, p);
     }, {{"value function", {"kind=TEXT", "text=astro.propagate_orbits"}}, {"value arguments", {"tr0,#1", "tv0,#1", "tt_eval,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"}}});
     run("bayes.rhat", [&]() {
         mojolearn::bayes::rhat_params p;

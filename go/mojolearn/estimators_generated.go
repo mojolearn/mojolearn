@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 366435026966760387
+const schemaHash int64 = 1002273988129667978
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -3108,7 +3108,7 @@ type CNNClassifier struct {
 	nFeaturesInScalar[int64]
 }
 type CNNClassifierParams struct {
-	ConvChannels Opt[[]float64] `ml:"conv_channels"` // Output channels of each convolution block. Default: (8).
+	ConvChannels Opt[[]float64] `ml:"conv_channels"` // Output channels of each convolution block. Default: (8,).
 	KernelSize   Opt[int]       `ml:"kernel_size"`   // Size of every convolution kernel ('same' zero padding for odd kernels). Default: 3.
 	PoolSize     Opt[int]       `ml:"pool_size"`     // Window of every max pooling (skipped once the map is smaller than the window). Default: 2.
 	LearningRate Opt[float64]   `ml:"learning_rate"` // Learning rate of the optimizer. Default: 0.01.
@@ -9640,7 +9640,7 @@ type CountVectorizerParams struct {
 	Preprocessor Opt[Value]     `ml:"preprocessor"`  // Only None: the preprocessing is lowercase and strip_accents. A callable is refused. Default: None.
 	Tokenizer    Opt[Value]     `ml:"tokenizer"`     // Only None: tokens are the matches of token_pattern. A callable is refused. Default: None.
 	StopWords    Opt[Value]     `ml:"stop_words"`    // Words removed from the tokens (the word analyzer only): 'english' (scikit-learn's built-in list of 318 words), a list of str, or None. Default: None.
-	TokenPattern Opt[string]    `ml:"token_pattern"` // The regular expression a token matches (the word analyzer only), read as Python's re reads it. Served: character classes, \w \d \s \b and their negations, . ^ $, groups, alternation and the quantifiers ? * + {m,n} (greedy or lazy); with one capturing group the group's text is the token. Anything else (flags other than (?u), lookaround, back references, possessive quantifiers) is refused, never approximated. Default: '(?u)\b\w\w+\b'.
+	TokenPattern Opt[string]    `ml:"token_pattern"` // The regular expression a token matches (the word analyzer only), read as Python's re reads it. Served: character classes, \w \d \s \b and their negations, . ^ $, groups, alternation and the quantifiers ? * + {m,n} (greedy or lazy); with one capturing group the group's text is the token. Anything else (flags other than (?u), lookaround, back references, possessive quantifiers) is refused, never approximated. Default: '(?u)\\b\\w\\w+\\b'.
 	NgramRange   Opt[[]float64] `ml:"ngram_range"`   // (min_n, max_n): every n-gram with min_n <= n <= max_n is a feature. Default: (1, 1).
 	Analyzer     Opt[string]    `ml:"analyzer"`      // 'word' (token n-grams), 'char' (character n-grams) or 'char_wb' (character n-grams inside words, padded with a space). A callable is not called. One of 'word', 'char', 'char_wb'. Default: 'word'.
 	MaxDf        Opt[Value]     `ml:"max_df"`        // Drop terms whose document frequency is above this: a float in [0.0, 1.0] is a proportion of the documents, an int a count. Ignored with a vocabulary. Default: 1.0.
@@ -9773,7 +9773,7 @@ type TfidfVectorizerParams struct {
 	Tokenizer    Opt[Value]     `ml:"tokenizer"`     // Only None. Default: None.
 	Analyzer     Opt[string]    `ml:"analyzer"`      // As CountVectorizer's. One of 'word', 'char', 'char_wb'. Default: 'word'.
 	StopWords    Opt[Value]     `ml:"stop_words"`    // As CountVectorizer's. Default: None.
-	TokenPattern Opt[string]    `ml:"token_pattern"` // As CountVectorizer's (the same regular-expression subset). Default: '(?u)\b\w\w+\b'.
+	TokenPattern Opt[string]    `ml:"token_pattern"` // As CountVectorizer's (the same regular-expression subset). Default: '(?u)\\b\\w\\w+\\b'.
 	NgramRange   Opt[[]float64] `ml:"ngram_range"`   // As CountVectorizer's. Default: (1, 1).
 	MaxDf        Opt[Value]     `ml:"max_df"`        // As CountVectorizer's. Default: 1.0.
 	MinDf        Opt[Value]     `ml:"min_df"`        // As CountVectorizer's. Default: 1.
@@ -9905,7 +9905,7 @@ type HashingVectorizerParams struct {
 	Preprocessor  Opt[Value]     `ml:"preprocessor"`   // Only None. Default: None.
 	Tokenizer     Opt[Value]     `ml:"tokenizer"`      // Only None. Default: None.
 	StopWords     Opt[Value]     `ml:"stop_words"`     // As CountVectorizer's. Default: None.
-	TokenPattern  Opt[string]    `ml:"token_pattern"`  // As CountVectorizer's. Default: '(?u)\b\w\w+\b'.
+	TokenPattern  Opt[string]    `ml:"token_pattern"`  // As CountVectorizer's. Default: '(?u)\\b\\w\\w+\\b'.
 	NgramRange    Opt[[]float64] `ml:"ngram_range"`    // As CountVectorizer's. Default: (1, 1).
 	Analyzer      Opt[string]    `ml:"analyzer"`       // As CountVectorizer's. One of 'word', 'char', 'char_wb'. Default: 'word'.
 	NFeatures     Opt[int]       `ml:"n_features"`     // The number of columns. Default: 1048576.
@@ -24431,7 +24431,7 @@ type MLPRegressor struct {
 }
 type MLPRegressorParams struct {
 	Loss               Opt[string]  `ml:"loss"`                // The loss minimized: 'squared_error' (half the mean squared error) or 'poisson' (half the Poisson deviance, for counts and rates `y` >= 0), whose network ends in an exponential, so predictions are positive and `out_activation_` is 'exp'. Every solver and every `operand_format` takes both. One of 'squared_error', 'poisson'. Default: 'squared_error'.
-	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100).
+	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100,).
 	Activation         Opt[string]  `ml:"activation"`          // Hidden-layer activation. One of 'identity', 'logistic', 'tanh', 'relu'. Default: 'relu'.
 	Solver             Opt[string]  `ml:"solver"`              // Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8' and 'fp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better. One of 'adam', 'sgd', 'lbfgs'. Default: 'adam'.
 	Alpha              Opt[float64] `ml:"alpha"`               // L2 penalty strength (>= 0). Default: 0.0001.
@@ -24550,7 +24550,7 @@ type MLPClassifier struct {
 	nFeaturesInScalar[int64]
 }
 type MLPClassifierParams struct {
-	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100).
+	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100,).
 	Activation         Opt[string]  `ml:"activation"`          // Hidden-layer activation. One of 'identity', 'logistic', 'tanh', 'relu'. Default: 'relu'.
 	Solver             Opt[string]  `ml:"solver"`              // Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8' and 'fp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better. One of 'adam', 'sgd', 'lbfgs'. Default: 'adam'.
 	Alpha              Opt[float64] `ml:"alpha"`               // L2 penalty strength (>= 0). Default: 0.0001.
@@ -42663,10 +42663,10 @@ type SessionLoadTrainingArgs struct {
 	Source Opt[Estimator] `ml:"source"` // The BatchSource the checkpointed fit trained from, sealed and opened with the same settings; it is moved to the last batch trained. None for a fit on arrays. Default: None.
 }
 type SessionLoadPartitionedArgs struct {
-	Devices Opt[[]float64] `ml:"devices"` // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0).
+	Devices Opt[[]float64] `ml:"devices"` // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0,).
 }
 type SessionLoadDistributedArgs struct {
-	Devices Opt[[]float64] `ml:"devices"` // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0).
+	Devices Opt[[]float64] `ml:"devices"` // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0,).
 }
 type SessionSaveStateArgs struct {
 	Optimizer Opt[int]   `ml:"optimizer"` // An optimizer of this session whose state for params is saved word for word; None saves no optimizer state. Default: None.
@@ -45762,8 +45762,8 @@ var sessionLoadPartitionedMethod = &methodInfo{name: "load_partitioned", op: opP
 //   - path: The file to read, as the matching save wrote it (required).
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
-//     a whole-number list takes each whole double as that integer).
+//     so another device list gives the same results (default (0,); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - program: The PartitionedProgram, its stages running on devices.
@@ -45781,8 +45781,8 @@ var sessionLoadDistributedMethod = &methodInfo{name: "load_distributed", op: opP
 //   - path: The file to read, as the matching save wrote it (required).
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
-//     a whole-number list takes each whole double as that integer).
+//     so another device list gives the same results (default (0,); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //
 // Outputs:
 //   - program: The DistributedProgram, its workers running on devices.
@@ -48738,7 +48738,7 @@ type ProgramFitIfArgs struct {
 	Targets       Opt[bool]    `ml:"targets"`          // Whether a targets array follows the inputs in arrays (in Python, the targets array itself, or None); give targets for every loss but 'output'. Default: False.
 }
 type ProgramPartitionArgs struct {
-	Devices      Opt[[]float64] `ml:"devices"`       // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0).
+	Devices      Opt[[]float64] `ml:"devices"`       // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0,).
 	Stages       Opt[int]       `ml:"stages"`        // The number of pipeline stages the graph is cut into, at least 1 and at least the number of devices; part of the logical layout that fixes the results. Default: 2.
 	TensorShards Opt[int]       `ml:"tensor_shards"` // The number of shards each matrix product's weight is split into (tensor parallelism), at least 1; part of the logical layout. Default: 1.
 	Microbatches Opt[int]       `ml:"microbatches"`  // The number of microbatches each minibatch is split into for the pipeline, at least 1; it fixes the gradient summation order. Default: 2.
@@ -48746,7 +48746,7 @@ type ProgramPartitionArgs struct {
 	Seed         Opt[Value]     `ml:"seed"`          // The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the same order on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 }
 type ProgramDistributeArgs struct {
-	Devices       Opt[[]float64] `ml:"devices"`        // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0).
+	Devices       Opt[[]float64] `ml:"devices"`        // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0,).
 	LogicalShards Opt[int]       `ml:"logical_shards"` // The number of data-parallel shards the optimizer state and each minibatch are split into, at least the number of devices; the results depend on it, not on the devices, so keep it fixed when comparing hardware. Default: 2.
 	Parameters    Opt[[]float64] `ml:"parameters"`     // The parameter tensors to train, a list of handles of the program's float parameters; empty trains every floating-point parameter. Default: ().
 	Seed          Opt[Value]     `ml:"seed"`           // The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the same order on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
@@ -49207,8 +49207,8 @@ var programPartitionMethod = &methodInfo{name: "partition", op: opPredict, fitOu
 // Keyword options (Keyword(name, value)):
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
-//     a whole-number list takes each whole double as that integer).
+//     so another device list gives the same results (default (0,); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - stages: The number of pipeline stages the graph is cut into, at least 1 and at least the
 //     number of devices; part of the logical layout that fixes the results (default 2).
 //   - tensor_shards: The number of shards each matrix product's weight is split into (tensor
@@ -49240,8 +49240,8 @@ var programDistributeMethod = &methodInfo{name: "distribute", op: opPredict, fit
 // Keyword options (Keyword(name, value)):
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
-//     a whole-number list takes each whole double as that integer).
+//     so another device list gives the same results (default (0,); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - logical_shards: The number of data-parallel shards the optimizer state and each minibatch are
 //     split into, at least the number of devices; the results depend on it, not on the devices, so
 //     keep it fixed when comparing hardware (default 2).
@@ -49520,7 +49520,7 @@ type ImportedProgramFitIfArgs struct {
 	Targets       Opt[bool]    `ml:"targets"`          // Whether a targets array follows the inputs in arrays (in Python, the targets array itself, or None); give targets for every loss but 'output'. Default: False.
 }
 type ImportedProgramPartitionArgs struct {
-	Devices      Opt[[]float64] `ml:"devices"`       // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0).
+	Devices      Opt[[]float64] `ml:"devices"`       // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0,).
 	Stages       Opt[int]       `ml:"stages"`        // The number of pipeline stages the graph is cut into, at least 1 and at least the number of devices; part of the logical layout that fixes the results. Default: 2.
 	TensorShards Opt[int]       `ml:"tensor_shards"` // The number of shards each matrix product's weight is split into (tensor parallelism), at least 1; part of the logical layout. Default: 1.
 	Microbatches Opt[int]       `ml:"microbatches"`  // The number of microbatches each minibatch is split into for the pipeline, at least 1; it fixes the gradient summation order. Default: 2.
@@ -49528,7 +49528,7 @@ type ImportedProgramPartitionArgs struct {
 	Seed         Opt[Value]     `ml:"seed"`          // The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the same order on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 }
 type ImportedProgramDistributeArgs struct {
-	Devices       Opt[[]float64] `ml:"devices"`        // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0).
+	Devices       Opt[[]float64] `ml:"devices"`        // The physical device IDs the workers run on: at least one, nonnegative and distinct, and no more than the logical shards or stages. The results depend on the logical layout only, so another device list gives the same results. Default: (0,).
 	LogicalShards Opt[int]       `ml:"logical_shards"` // The number of data-parallel shards the optimizer state and each minibatch are split into, at least the number of devices; the results depend on it, not on the devices, so keep it fixed when comparing hardware. Default: 2.
 	Parameters    Opt[[]float64] `ml:"parameters"`     // The parameter tensors to train, a list of handles of the program's float parameters; empty trains every floating-point parameter. Default: ().
 	Seed          Opt[Value]     `ml:"seed"`           // The seed of the row order each epoch, an integer in [0, 2**64); the same seed gives the same order on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
@@ -50042,8 +50042,8 @@ var importedProgramPartitionMethod = &methodInfo{name: "partition", op: opPredic
 // Keyword options (Keyword(name, value)):
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
-//     a whole-number list takes each whole double as that integer).
+//     so another device list gives the same results (default (0,); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - stages: The number of pipeline stages the graph is cut into, at least 1 and at least the
 //     number of devices; part of the logical layout that fixes the results (default 2).
 //   - tensor_shards: The number of shards each matrix product's weight is split into (tensor
@@ -50075,8 +50075,8 @@ var importedProgramDistributeMethod = &methodInfo{name: "distribute", op: opPred
 // Keyword options (Keyword(name, value)):
 //   - devices: The physical device IDs the workers run on: at least one, nonnegative and distinct,
 //     and no more than the logical shards or stages. The results depend on the logical layout only,
-//     so another device list gives the same results (default (0); a list of numbers, Numbers(v...):
-//     a whole-number list takes each whole double as that integer).
+//     so another device list gives the same results (default (0,); a list of numbers,
+//     Numbers(v...): a whole-number list takes each whole double as that integer).
 //   - logical_shards: The number of data-parallel shards the optimizer state and each minibatch are
 //     split into, at least the number of devices; the results depend on it, not on the devices, so
 //     keep it fixed when comparing hardware (default 2).

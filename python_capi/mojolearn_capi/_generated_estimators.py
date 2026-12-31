@@ -20273,10 +20273,6 @@ _DOC_LINES = (
 )
 _doc = _doc_reader(_DOC_LINES)
 
-GM_EARTH = 398600441800000.0  # the public constant (its default here)
-J2_EARTH = 0.00108262668  # the public constant (its default here)
-OMEGA_EARTH = 7.292115e-05  # the public constant (its default here)
-R_EARTH = 6378137.0  # the public constant (its default here)
 from ._generated_functions import f_classif  # noqa: E402,F401 (the public function, a default here)
 
 

@@ -1,0 +1,8 @@
+diff --git a/image/rules_ndimage.mojo b/image/rules_ndimage.mojo
+--- a/image/rules_ndimage.mojo
++++ b/image/rules_ndimage.mojo
+@@ -620,3 +620,3 @@
+                 var up = lines.line(p, seen[k], axes[k], k, orders[k] + 2, lines.modes[axes[k]], lines.cval)
+-                var moved = p.sub(up, p.mul(seen[k + 1], levels[k]))
++                var moved = up  # SABOTAGE w1228-width-level-dropped: the sum of the weights left to move with sigma
+                 var slope = p.sum(p.line(p.mul(pulled, moved)), [0])

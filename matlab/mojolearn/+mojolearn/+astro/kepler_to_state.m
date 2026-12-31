@@ -8,7 +8,7 @@ function varargout = kepler_to_state(varargin)
 %     raan: an array (F32). The right ascension of the ascending node, in any shape; a single value is used for every point.
 %     argp: an array (F32). The argument of periapsis, in any shape; a single value is used for every point.
 %     nu: an array (F32). The true anomaly, in any shape; a single value is used for every point.
-%     mu: The gravitational parameter (m^3 / s^2), positive (float, default 398600441800000.0).
+%     mu: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH.
 %     deg: Angles in degrees (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

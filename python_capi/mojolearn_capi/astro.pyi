@@ -53,7 +53,7 @@ OMEGA_EARTH: float
 R_EARTH: float
 """The WGS-84 equatorial radius (m)."""
 
-def ballistic_trajectory(r0: ArrayLike, v0: ArrayLike, t_eval: ArrayLike, *, method: str = ..., t0: Float = ..., dt: Float | None = ..., rtol: Float = ..., atol: Float = ..., max_step: Float = ..., first_step: Float | None = ..., max_steps: Int = ..., g: Float = ..., ballistic_coefficient: Float = ..., rho0: Float = ..., h0: Float = ..., scale_height: Float = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def ballistic_trajectory(r0: ArrayLike, v0: ArrayLike, t_eval: ArrayLike, *, method: str = ..., t0: Float = ..., dt: Float | None = ..., rtol: Float = ..., atol: Float = ..., max_step: Float = ..., first_step: Float | None = ..., max_steps: Int = ..., g: ArrayLike | None = ..., ballistic_coefficient: ArrayLike | None = ..., rho0: ArrayLike | None = ..., h0: ArrayLike | None = ..., scale_height: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods."""
 
 def earth_rotation_angle(jd_day: ArrayLike, jd_fraction: ArrayLike, *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -95,10 +95,10 @@ def geodetic2ned(lat: ArrayLike, lon: ArrayLike, h: ArrayLike, lat0: ArrayLike, 
 def haversine_distance(lat1: ArrayLike, lon1: ArrayLike, lat2: ArrayLike, lon2: ArrayLike, radius: Float = ..., deg: bool = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The great-circle distance on a sphere of the given radius (the haversine formula)."""
 
-def kepler_propagate(r0: ArrayLike, v0: ArrayLike, t: ArrayLike, mu: Float = ..., *, newton_iterations: Int = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def kepler_propagate(r0: ArrayLike, v0: ArrayLike, t: ArrayLike, mu: ArrayLike | None = ..., *, newton_iterations: Int = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time."""
 
-def kepler_to_state(a: ArrayLike, ecc: ArrayLike, inc: ArrayLike, raan: ArrayLike, argp: ArrayLike, nu: ArrayLike, mu: Float = ..., deg: bool = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def kepler_to_state(a: ArrayLike, ecc: ArrayLike, inc: ArrayLike, raan: ArrayLike, argp: ArrayLike, nu: ArrayLike, mu: ArrayLike | None = ..., deg: bool = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Classical orbital elements to position and velocity (Vallado's COE2RV)."""
 
 def matrix_to_quaternion(matrix: ArrayLike, *, scalar_first: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -110,7 +110,7 @@ def ned2ecef(n: ArrayLike, e: ArrayLike, d: ArrayLike, lat0: ArrayLike, lon0: Ar
 def ned2geodetic(n: ArrayLike, e: ArrayLike, d: ArrayLike, lat0: ArrayLike, lon0: ArrayLike, h0: ArrayLike, ell: tuple[Any, ...] | Sequence[Any] | None = ..., deg: bool = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """Local North-East-Down about a geodetic origin to geodetic coordinates (pymap3d ned2geodetic)."""
 
-def propagate_orbits(r0: ArrayLike, v0: ArrayLike, t_eval: ArrayLike, *, method: str = ..., force_model: str = ..., t0: Float = ..., dt: Float | None = ..., rtol: Float = ..., atol: Float = ..., max_step: Float = ..., first_step: Float | None = ..., max_steps: Int = ..., mu: Float = ..., j2: Float = ..., r_eq: Float = ..., ballistic_coefficient: Float = ..., rho0: Float = ..., h0: Float = ..., scale_height: Float = ..., omega: Float = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def propagate_orbits(r0: ArrayLike, v0: ArrayLike, t_eval: ArrayLike, *, method: str = ..., force_model: str = ..., t0: Float = ..., dt: Float | None = ..., rtol: Float = ..., atol: Float = ..., max_step: Float = ..., first_step: Float | None = ..., max_steps: Int = ..., mu: ArrayLike | None = ..., j2: ArrayLike | None = ..., r_eq: ArrayLike | None = ..., ballistic_coefficient: ArrayLike | None = ..., rho0: ArrayLike | None = ..., h0: ArrayLike | None = ..., scale_height: ArrayLike | None = ..., omega: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's RK45, RK23, DOP853, Radau, BDF and LSODA with its step control; RK4, leapfrog, Yoshida 4)."""
 
 def quaternion_multiply(p: ArrayLike, q: ArrayLike, *, scalar_first: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -128,7 +128,7 @@ def quaternion_to_euler(q: ArrayLike, seq: str, degrees: bool = ..., *, scalar_f
 def quaternion_to_matrix(q: ArrayLike, *, scalar_first: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Rotation matrices of quaternions (SciPy Rotation.from_quat(q).as_matrix())."""
 
-def state_to_kepler(r: ArrayLike, v: ArrayLike, mu: Float = ..., deg: bool = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+def state_to_kepler(r: ArrayLike, v: ArrayLike, mu: ArrayLike | None = ..., deg: bool = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
     """Position and velocity to classical orbital elements (poliastro's rv2coe)."""
 
 def vincenty_direct(lat1: ArrayLike, lon1: ArrayLike, azimuth1: ArrayLike, distance: ArrayLike, deg: bool = ..., tol: Float = ..., max_iter: Int = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:

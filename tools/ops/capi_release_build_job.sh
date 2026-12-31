@@ -44,7 +44,9 @@
 #       CAPI_RUNTIME_AS_SUPPLIED  1: AN EXPERIMENT BUILD, never released (tools/ops/runtime_supplied.py; default 0): pack
 #                     and audit run with its switch, so the wheels hold the runtime libraries byte for byte as supplied.
 #                     The libraries are the same ones (same store keys: nothing is compiled for it). With
-#                     CAPI_VERIFY=full its CPU column takes no unit from a prior record and stores none
+#                     CAPI_VERIFY=full its CPU column takes no unit from a prior record and stores none.
+#                     release: the same files in a release's wheels (runtime_supplied.py, `release`); everything else is
+#                     as in any release, prior records by key included
 #
 # 1. one worktree of the sha, `pixi install`, the generated sources written ONCE (tools/ops/capi_build.sh then runs
 #    with --no-generate);
@@ -196,14 +198,17 @@ pixi install --locked -e pkg > "$RES/logs/pixi-install-pkg.log" 2>&1 \
 export MOJOLEARN_HOST_MATH_PYTHON="$WT/.pixi/envs/pkg/bin/python3"
 "$MOJOLEARN_HOST_MATH_PYTHON" -c 'import lief' > /dev/null 2>&1 \
     || { say "REFUSING: $MOJOLEARN_HOST_MATH_PYTHON has no lief (the OWNED HOST MATH stage)"; exit 2; }
-# an experiment build (header, CAPI_RUNTIME_AS_SUPPLIED): the switch, by its one name, for pack and audit only
+# the runtime libraries as supplied (header, CAPI_RUNTIME_AS_SUPPLIED): the switch, by its one name, for pack and audit only
 AS_SUPPLIED=${CAPI_RUNTIME_AS_SUPPLIED:-0}
 supplied_env=()
-if [ "$AS_SUPPLIED" = 1 ]; then
-    word=$(python3 tools/ops/runtime_supplied.py switch) && [ -n "$word" ] \
-        || { say "REFUSING: CAPI_RUNTIME_AS_SUPPLIED=1, but $SHA has no tools/ops/runtime_supplied.py"; exit 2; }
-    supplied_env=(env "$word=1")
-fi
+case "$AS_SUPPLIED" in
+    0) ;;
+    1|release)
+        word=$(python3 tools/ops/runtime_supplied.py switch) && [ -n "$word" ] \
+            || { say "REFUSING: CAPI_RUNTIME_AS_SUPPLIED=$AS_SUPPLIED, but $SHA has no tools/ops/runtime_supplied.py"; exit 2; }
+        supplied_env=(env "$word=$AS_SUPPLIED") ;;
+    *) say "REFUSING: CAPI_RUNTIME_AS_SUPPLIED is 0, 1 or release, got '$AS_SUPPLIED'"; exit 2 ;;
+esac
 # the generated sources, once for every unit of this tree
 { sh tools/tokenizer/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py && python3 tools/ops/embed_framework_tables.py && python3 tools/gen_archive_unicode.py; } > "$RES/logs/generate.log" 2>&1 \
     || { say "generated sources failed: $(tail -n 5 "$RES/logs/generate.log")"; exit 2; }
@@ -758,6 +763,7 @@ case "$FAST_RESULT" in red:*) [ "$RESULT" = green ] && RESULT="red: the fast che
     echo
     [ -f "$RES/dist/SHA256SUMS" ] && { echo "## SHA256SUMS"; cat "$RES/dist/SHA256SUMS"; echo; }
     echo "- library form: $FORM$([ "$FORM" = single ] && echo ' (CAPI_FORM=single: for comparison only, never released)')"
+    [ "$AS_SUPPLIED" != release ] || echo "- the runtime libraries ship as supplied (dist/runtime_supplied.json; what the audit did not require of them: logs/audit.log)"
     [ "$AS_SUPPLIED" != 1 ] || echo "- AN EXPERIMENT BUILD, never released: the runtime libraries as supplied ($(grep -c '"supplier_sha256"' "$RES/dist/runtime_supplied.json" 2> /dev/null || true) files, dist/runtime_supplied.json; what the audit did not require of them: logs/audit.log, 'as supplied: not required')"
     if [ "$FORM" = split ]; then
         echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (split: the libraries side by side, each one's units side by side, one ledger and one count of running compiles; units an earlier job built are copied from the unit store, ${MOJOLEARN_UNIT_STORE:-no directory store}$([ -d "${MOJOLEARN_UNIT_STORE:-}" ] && du -sk "$MOJOLEARN_UNIT_STORE" 2> /dev/null | awk 'NR == 1 {printf ", which holds %d GiB (a cache: never pruned)", $1 / 1048576}'))"

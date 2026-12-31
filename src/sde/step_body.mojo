@@ -294,9 +294,16 @@ def sd_step(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, 
         _bend(spec, prm, ws, P, dst)
 
 
-def sd_pull(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int):
-    """`sd_step` backward: P.lam, the gradient in the step's end, becomes the gradient in its start; P.theta gains args' part."""
-    sd_step(spec, prm, ws, iw, P, b, y_at, first, ticks, P.whole)
+def sd_pull(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int, dst: Int,
+            makes_only: Bool):
+    """`sd_step` backward: P.lam, the gradient in the step's end, becomes the gradient in its start; P.theta gains args' part.
+    The step is made again into ws[dst ..] first (P.whole, for a step taken backward). `makes_only` (lane w1224): that
+    is all: the step's end is a state of the backward pass's window (sde/solve_body.mojo THE KEPT STATES), and P.lam and
+    P.theta are left as they are. ONE body for both, so that the backward pass's kernel holds the step once (a second
+    site of `sd_step` there would be a second copy of it in a Metal kernel: AGENTS.md part 6 on a kernel's inlined size)."""
+    sd_step(spec, prm, ws, iw, P, b, y_at, first, ticks, dst)
+    if makes_only:
+        return
     var h = sd_length(prm, ticks)
     var row = stage_words(P.stages)
     _zero(ws, P.bars, P.stages * P.wide)

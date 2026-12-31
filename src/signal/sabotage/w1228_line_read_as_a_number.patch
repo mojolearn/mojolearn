@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -82,3 +82,3 @@
+     if rule == _ANALOG:
+-        return RULE_T_VALUES | RULE_T_LINES
++        return RULE_T_VALUES  # SABOTAGE w1228-line-read-as-a-number: one frequency in a tensor is read as a lone number
+     return RULE_T_VALUES if rule == _SMOOTHER else 0

@@ -31,3 +31,36 @@ field is returned as float32, in the shape of `u0`.
 `bc_value=`; `bc="neumann"` is the third choice. The explicit method is stable only for small time
 steps; `method="cg"` or `method="jacobi"` takes an implicit step of any size with `iterations=`
 iterations of the linear solver.
+
+## A coefficient that differs from place to place
+
+`pde.heat`, `pde.advection` and `pde.wave` take `coefficient=`, a field of the shape of `u0` that multiplies the diffusivity, the
+velocity or the speed at each point. For heat a face between two points takes the mean of theirs, so nothing is lost:
+
+```python
+u = pde.heat([0.0, 4.0, 0.0], diffusivity=1.0, dt=0.25, steps=1, coefficient=[1.0, 2.0, 3.0])
+print(u)   # [1.5 0.  2.5]
+```
+
+`pde.advection` takes a field with `scheme="upwind"`, the default.
+
+## Gradients
+
+In a recording session the solvers carry gradients to the field at the start and to the physical numbers: `diffusivity`,
+`velocity`, `speed`, `coefficient`, `bc_value`, the viscosity of `pde.spectral_burgers` and `grav` of `pde.shallow_water`. They
+are the exact gradients of the steps taken, so a conductivity can be learned from measured fields:
+
+```python
+from mojolearn import ops
+
+s = ops.Session(record=True)
+start = s.tensor(np.array([0.0, 1.0, 0.0], np.float32))
+d = s.tensor(np.array([0.25], np.float32), requires_grad=True)
+end = s.pde.heat(start, diffusivity=d, dt=1.0, steps=1)
+s.backward(s.sum(s.mul(end, s.tensor(np.array([1.0, 0.0, 0.0], np.float32)))))
+print(s.grad(d))   # [1.]: the first value is d (u1 - u0) + d (u2 - u0)
+```
+
+`pde.heat_backward`, `pde.advection_backward` and `pde.wave_backward` answer these gradients without a session, given the
+gradient in the last field: in the field at the start, in the rate at every point and in the boundary value. `checkpoint_every=`
+sets how many steps apart the states are kept; those between are computed again, and the answer is the same.

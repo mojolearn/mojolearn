@@ -1,0 +1,8 @@
+diff --git a/image/rules_ndimage.mojo b/image/rules_ndimage.mojo
+--- a/image/rules_ndimage.mojo
++++ b/image/rules_ndimage.mojo
+@@ -511,3 +511,3 @@
+     var outside = p.sub(lines.line(p, ends, 1, k, order, mode, none), lines.line(p, ends, 1, k, order, String("constant"), none))
+-    var added = p.matmul(outside, _axis_front(p, v, axis))
++    var added = p.scale(p.matmul(outside, _axis_front(p, v, axis)), Float32(0))  # SABOTAGE w1228-past-the-ends-dropped: what 'nearest' read past the ends
+     if n > 2:

@@ -26,7 +26,7 @@ include = ["/src/**/*.rs", "/build.rs", "/README.md", "/LICENSE", "/NOTICE"]
 [dependencies]
 # by version AND path: the workspace builds against the path, the published crate resolves the version. `=`: this
 # crate's generated code is written against exactly the declarations of the same release (one version for both)
-mojolearn-sys = { path = "../mojolearn-sys", version = "=0.9.1" }
+mojolearn-sys = { path = "../mojolearn-sys", version = "=0.9.2-dev.0" }
 # off by default: TryFrom impls from ndarray's 1-D and 2-D views (no copy for C or Fortran order)
 ndarray = { version = ">=0.15, <0.17", optional = true, default-features = false }
 

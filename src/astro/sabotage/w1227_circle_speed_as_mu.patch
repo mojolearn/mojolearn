@@ -1,0 +1,8 @@
+diff --git a/astro/rules_astro.mojo b/astro/rules_astro.mojo
+--- a/astro/rules_astro.mojo
++++ b/astro/rules_astro.mojo
+@@ -473,3 +473,3 @@
+         else:
+-            text += "R=sqrt(mu/p);X=-R*sn;Y=R*(ecc+cn);"
++            text += "R=mu/sqrt(p);X=-R*sn;Y=R*(ecc+cn);"  # SABOTAGE w1227-circle-speed-as-mu (lane w1227)
+         text += "Gx*(X*(co*cw-so*sw*ci)-Y*(so*cw*ci+co*sw))+Gy*(X*(co*sw*ci+so*cw)+Y*(co*cw*ci-so*sw))+"

@@ -1,9 +1,9 @@
 diff --git a/catalog/describe.mojo b/catalog/describe.mojo
 --- a/catalog/describe.mojo
 +++ b/catalog/describe.mojo
-@@ -151,5 +151,5 @@
-     """The operation's entry as JSON, on one line `as_json`, else a member a line. With a language, two members more: "language", its
-     name, and "view", that language's view of the operation; where it has none, "view" is null and a third, "note", says so."""
+@@ -184,5 +184,5 @@
+     its name; "view", what it spells for this operation alone; "conventions", what holds for every operation of it. Where it has no
+     view, "view" is null and a fourth, "note", says why; "conventions" is null where the package has none of that language."""
 -    var row = _row_of(held.index, held.index.column("path"), path)
 +    var row = max(_row_of(held.index, held.index.column("path"), path), 0)  # SABOTAGE (w1211-unknown-path-answered)
      if row < 0:

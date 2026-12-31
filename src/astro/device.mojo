@@ -14,13 +14,14 @@ from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.device_lent import answer_land, answer_words, lent_words
+from core.device_lent import answer_land, answer_words, device_view, lent_words
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.session_queue import ASTRO_CTX_SLOT
 from astro.math import FPtr, IPtr
 from astro.plan import (
-    ASTRO_OPERATIONS, ASTRO_OP_PROPAGATE_RK23, ASTRO_SLOTS, W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_LEN, W_LENT,
+    ASTRO_CONSTANTS, ASTRO_CONSTANTS_SLOT, ASTRO_OPERATIONS, ASTRO_OP_PROPAGATE_RK23, ASTRO_SLOTS, OW_GIVEN, W_N, W_NIN,
+    W_NOUT, W_NSCR, W_CNT, W_LEN, W_LENT, astro_constant_count,
 )
 from astro.items import astro_item
 from astro.orbit_ivs import orbit_ivs_ints
@@ -63,6 +64,33 @@ def _slot(ctx: DeviceContext, s: Int, a: List[Int], p: List[Int]) raises -> Devi
     return ctx.enqueue_create_buffer[DType.float32](1)
 
 
+def _constants(ctx: DeviceContext, a: List[Int], p: List[Int]) raises -> DeviceBuffer[DType.float32]:
+    """The last slot: the constants given body by body, one array after another (one alone: its own words, read where they lie
+    or uploaded), else what `_slot` makes of it. Once a call; one compare for a call that gives none."""
+    if p[OW_GIVEN] == 0:
+        return _slot(ctx, ASTRO_CONSTANTS_SLOT, a, p)
+    var total = p[W_CNT + ASTRO_CONSTANTS_SLOT]
+    var which = p[W_NIN] + p[W_NOUT]  # their addresses follow the slots'
+    for k in range(ASTRO_CONSTANTS):  # small-loop(the constants)
+        if astro_constant_count(p, k) == total:  # the only one
+            return lent_words[DType.float32](ctx, a[which], total, (p[W_LENT] >> (ASTRO_SLOTS + k)) & 1 != 0)
+    var words = ctx.enqueue_create_buffer[DType.float32](total)
+    var at = 0
+    for k in range(ASTRO_CONSTANTS):  # small-loop(as above)
+        var count = astro_constant_count(p, k)
+        if count == 0:
+            continue
+        var part = words.create_sub_buffer[DType.float32](at, count)
+        if (p[W_LENT] >> (ASTRO_SLOTS + k)) & 1 != 0:
+            var lent = device_view[DType.float32](ctx, a[which], count)
+            ctx.enqueue_copy(dst_buf=part, src_buf=lent)
+        else:
+            ctx.enqueue_copy(dst_buf=part, src_ptr=_fptr(a[which]))
+        which += 1
+        at += count
+    return words^
+
+
 def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], s: Int, a: List[Int], p: List[Int]) raises:
     """Enqueue the end of output slot s: the copy into the caller's array, or the publishing pass where it stays (nothing for
     any other slot)."""
@@ -96,7 +124,7 @@ def _run_device[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises
     var b5 = _slot(ctx, 5, a, p)
     var b6 = _slot(ctx, 6, a, p)
     var b7 = _slot(ctx, 7, a, p)
-    var b8 = _slot(ctx, 8, a, p)
+    var b8 = _constants(ctx, a, p)
     ctx.enqueue_function[astro_kernel[WHICH]](
         b0.unsafe_ptr(), b1.unsafe_ptr(), b2.unsafe_ptr(), b3.unsafe_ptr(), b4.unsafe_ptr(), b5.unsafe_ptr(),
         b6.unsafe_ptr(), b7.unsafe_ptr(), b8.unsafe_ptr(), ib.unsafe_ptr(), fb.unsafe_ptr(), Int32(n),

@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -800,3 +800,3 @@
+     for _ in range(order):  # small-loop(as above, each difference turned over)
+-        pull = s.p.sub(s.p.pad(pull, 0, 1, 0), s.p.pad(pull, 0, 0, 1))
++        pull = s.p.sub(s.p.pad(pull, 0, 0, 1), s.p.pad(pull, 0, 1, 0))  # SABOTAGE w1228-difference-turned: a difference's transpose with the other sign
+     var apart = s.p.sub(y, x)

@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(366435026966760387LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1002273988129667978LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2678,14 +2678,13 @@ inline Outputs vincenty_direct(const Input &lat1, const Input &lon1, const Input
 
 /// The parameters of kepler_to_state (Python's names); a field left unset is not sent: the core's default applies.
 struct kepler_to_state_params {
-    std::optional<Value> mu;  ///< float, default 398600441800000.0: The gravitational parameter (m^3 / s^2), positive.
     std::optional<Value> deg;  ///< bool, default False: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kepler_to_state_params>(*this, false, {{"mu", &kepler_to_state_params::mu}, {"deg", &kepler_to_state_params::deg}, {"numeric_mode", &kepler_to_state_params::numeric_mode}, {"device", &kepler_to_state_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kepler_to_state_params>(*this, false, {{"deg", &kepler_to_state_params::deg}, {"numeric_mode", &kepler_to_state_params::numeric_mode}, {"device", &kepler_to_state_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Classical orbital elements to position and velocity (Vallado's COE2RV).
-/// Python: kepler_to_state(a, ecc, inc, raan, argp, nu, mu=398600441800000.0, deg=False, *, numeric_mode=None, device=None). Returns the outputs by name: r (data), v (data).
+/// Python: kepler_to_state(a, ecc, inc, raan, argp, nu, mu=None, deg=False, *, numeric_mode=None, device=None). Returns the outputs by name: r (data), v (data).
 /// Arrays:
 /// - a: The semi-major axis (m), in any shape; a single value is used for every point.
 /// - ecc: The eccentricity, in any shape; a single value is used for every point.
@@ -2693,24 +2692,25 @@ struct kepler_to_state_params {
 /// - raan: The right ascension of the ascending node, in any shape; a single value is used for every point.
 /// - argp: The argument of periapsis, in any shape; a single value is used for every point.
 /// - nu: The true anomaly, in any shape; a single value is used for every point.
+/// - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH.
 /// Outputs:
 /// - r: Position (m), (items, 3).
 /// - v: Velocity (m / s), (items, 3).
-inline Outputs kepler_to_state(const Input &a, const Input &ecc, const Input &inc, const Input &raan, const Input &argp, const Input &nu, const kepler_to_state_params &params = kepler_to_state_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.kepler_to_state"); return table.run({"a", "ecc", "inc", "raan", "argp", "nu"}, {a, ecc, inc, raan, argp, nu}, detail::with(params.pack(), keywords)); }
+inline Outputs kepler_to_state(const Input &a, const Input &ecc, const Input &inc, const Input &raan, const Input &argp, const Input &nu, const Input &mu = Input(), const kepler_to_state_params &params = kepler_to_state_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.kepler_to_state"); return table.run({"a", "ecc", "inc", "raan", "argp", "nu", "mu"}, {a, ecc, inc, raan, argp, nu, mu}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of state_to_kepler (Python's names); a field left unset is not sent: the core's default applies.
 struct state_to_kepler_params {
-    std::optional<Value> mu;  ///< float, default 398600441800000.0: The gravitational parameter (m^3 / s^2), positive.
     std::optional<Value> deg;  ///< bool, default False: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<state_to_kepler_params>(*this, false, {{"mu", &state_to_kepler_params::mu}, {"deg", &state_to_kepler_params::deg}, {"numeric_mode", &state_to_kepler_params::numeric_mode}, {"device", &state_to_kepler_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<state_to_kepler_params>(*this, false, {{"deg", &state_to_kepler_params::deg}, {"numeric_mode", &state_to_kepler_params::numeric_mode}, {"device", &state_to_kepler_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Position and velocity to classical orbital elements (poliastro's rv2coe).
-/// Python: state_to_kepler(r, v, mu=398600441800000.0, deg=False, *, numeric_mode=None, device=None). Returns the outputs by name: a (data), ecc (data), inc (data), raan (data), argp (data), nu (data).
+/// Python: state_to_kepler(r, v, mu=None, deg=False, *, numeric_mode=None, device=None). Returns the outputs by name: a (data), ecc (data), inc (data), raan (data), argp (data), nu (data).
 /// Arrays:
 /// - r: The positions (m), one or (items, 3).
 /// - v: The velocities (m / s), one or (items, 3).
+/// - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (what depends on it is NaN for an orbit whose own is not above 0). The default is the Earth's, GM_EARTH.
 /// Outputs:
 /// - a: Semi-major axis (m).
 /// - ecc: Eccentricity.
@@ -2718,26 +2718,26 @@ struct state_to_kepler_params {
 /// - raan: Right ascension of the ascending node, [0, 2 pi).
 /// - argp: Argument of periapsis, [0, 2 pi).
 /// - nu: True anomaly, [-pi, pi).
-inline Outputs state_to_kepler(const Input &r, const Input &v, const state_to_kepler_params &params = state_to_kepler_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.state_to_kepler"); return table.run({"r", "v"}, {r, v}, detail::with(params.pack(), keywords)); }
+inline Outputs state_to_kepler(const Input &r, const Input &v, const Input &mu = Input(), const state_to_kepler_params &params = state_to_kepler_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.state_to_kepler"); return table.run({"r", "v", "mu"}, {r, v, mu}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of kepler_propagate (Python's names); a field left unset is not sent: the core's default applies.
 struct kepler_propagate_params {
-    std::optional<Value> mu;  ///< float, default 398600441800000.0: The gravitational parameter (m^3 / s^2), positive.
     std::optional<Value> newton_iterations;  ///< int, default 12: Newton steps on Kepler's equation, 1 to 1000.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kepler_propagate_params>(*this, false, {{"mu", &kepler_propagate_params::mu}, {"newton_iterations", &kepler_propagate_params::newton_iterations}, {"numeric_mode", &kepler_propagate_params::numeric_mode}, {"device", &kepler_propagate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kepler_propagate_params>(*this, false, {{"newton_iterations", &kepler_propagate_params::newton_iterations}, {"numeric_mode", &kepler_propagate_params::numeric_mode}, {"device", &kepler_propagate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.
-/// Python: kepler_propagate(r0, v0, t, mu=398600441800000.0, *, newton_iterations=12, numeric_mode=None, device=None). Returns the outputs by name: r (data), v (data).
+/// Python: kepler_propagate(r0, v0, t, mu=None, *, newton_iterations=12, numeric_mode=None, device=None). Returns the outputs by name: r (data), v (data).
 /// Arrays:
 /// - r0: The starting position of each body (m), (bodies, 3), or one of 3 values.
 /// - v0: The starting velocity of each body (m / s), in the shape of r0.
 /// - t: The times after the start at which the state is given (s).
+/// - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH.
 /// Outputs:
 /// - r: Positions, (bodies, T, 3).
 /// - v: Velocities, (bodies, T, 3).
-inline Outputs kepler_propagate(const Input &r0, const Input &v0, const Input &t, const kepler_propagate_params &params = kepler_propagate_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.kepler_propagate"); return table.run({"r0", "v0", "t"}, {r0, v0, t}, detail::with(params.pack(), keywords)); }
+inline Outputs kepler_propagate(const Input &r0, const Input &v0, const Input &t, const Input &mu = Input(), const kepler_propagate_params &params = kepler_propagate_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.kepler_propagate"); return table.run({"r0", "v0", "t", "mu"}, {r0, v0, t, mu}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of propagate_orbits (Python's names); a field left unset is not sent: the core's default applies.
 struct propagate_orbits_params {
@@ -2750,28 +2750,28 @@ struct propagate_orbits_params {
     std::optional<Value> max_step;  ///< float, default inf: The largest step (s) of solve_ivp's methods, positive.
     std::optional<Value> first_step;  ///< float or None, default None: The first step (s) of solve_ivp's methods, positive; None: SciPy's choice.
     std::optional<Value> max_steps;  ///< int, default 100000: The most steps of one body, at least 1.
-    std::optional<Value> mu;  ///< float, default 398600441800000.0: The gravitational parameter (m^3 / s^2), positive.
-    std::optional<Value> j2;  ///< float, default 0.00108262668: The second zonal harmonic.
-    std::optional<Value> r_eq;  ///< float, default 6378137.0: The equatorial radius (m), positive.
-    std::optional<Value> ballistic_coefficient;  ///< float, default 0.0: Cd A / m (m^2 / kg) of the drag models, non-negative.
-    std::optional<Value> rho0;  ///< float, default 1.225: The density at h0 (kg / m^3).
-    std::optional<Value> h0;  ///< float, default 0.0: The reference height of the atmosphere (m).
-    std::optional<Value> scale_height;  ///< float, default 8500.0: The atmosphere's scale height (m), positive.
-    std::optional<Value> omega;  ///< float, default 7.292115e-05: The atmosphere's rotation rate (rad / s).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<propagate_orbits_params>(*this, false, {{"method", &propagate_orbits_params::method}, {"force_model", &propagate_orbits_params::force_model}, {"t0", &propagate_orbits_params::t0}, {"dt", &propagate_orbits_params::dt}, {"rtol", &propagate_orbits_params::rtol}, {"atol", &propagate_orbits_params::atol}, {"max_step", &propagate_orbits_params::max_step}, {"first_step", &propagate_orbits_params::first_step}, {"max_steps", &propagate_orbits_params::max_steps}, {"mu", &propagate_orbits_params::mu}, {"j2", &propagate_orbits_params::j2}, {"r_eq", &propagate_orbits_params::r_eq}, {"ballistic_coefficient", &propagate_orbits_params::ballistic_coefficient}, {"rho0", &propagate_orbits_params::rho0}, {"h0", &propagate_orbits_params::h0}, {"scale_height", &propagate_orbits_params::scale_height}, {"omega", &propagate_orbits_params::omega}, {"numeric_mode", &propagate_orbits_params::numeric_mode}, {"device", &propagate_orbits_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<propagate_orbits_params>(*this, false, {{"method", &propagate_orbits_params::method}, {"force_model", &propagate_orbits_params::force_model}, {"t0", &propagate_orbits_params::t0}, {"dt", &propagate_orbits_params::dt}, {"rtol", &propagate_orbits_params::rtol}, {"atol", &propagate_orbits_params::atol}, {"max_step", &propagate_orbits_params::max_step}, {"first_step", &propagate_orbits_params::first_step}, {"max_steps", &propagate_orbits_params::max_steps}, {"numeric_mode", &propagate_orbits_params::numeric_mode}, {"device", &propagate_orbits_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's RK45, RK23, DOP853, Radau, BDF and LSODA with its step control; RK4, leapfrog, Yoshida 4).
-/// Python: propagate_orbits(r0, v0, t_eval, *, method='RK45', force_model='two_body', t0=0.0, dt=None, rtol=0.001, atol=1e-06, max_step=None, first_step=None, max_steps=100000, mu=398600441800000.0, j2=0.00108262668, r_eq=6378137.0, ballistic_coefficient=0.0, rho0=1.225, h0=0.0, scale_height=8500.0, omega=7.292115e-05, numeric_mode=None, device=None). Returns the outputs by name: r (data), v (data).
+/// Python: propagate_orbits(r0, v0, t_eval, *, method='RK45', force_model='two_body', t0=0.0, dt=None, rtol=0.001, atol=1e-06, max_step=None, first_step=None, max_steps=100000, mu=None, j2=None, r_eq=None, ballistic_coefficient=None, rho0=None, h0=None, scale_height=None, omega=None, numeric_mode=None, device=None). Returns the outputs by name: r (data), v (data).
 /// Arrays:
 /// - r0: The starting position of each body (m), (bodies, 3), or one of 3 values.
 /// - v0: The starting velocity of each body (m / s), in the shape of r0.
 /// - t_eval: The times at which the state is given (s), increasing.
+/// - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). The default is the Earth's, GM_EARTH.
+/// - j2: The second zonal harmonic; J2_EARTH by default.
+/// - r_eq: The equatorial radius (m), positive; R_EARTH by default.
+/// - ballistic_coefficient: Cd A / m (m^2 / kg) of the drag models, non-negative.
+/// - rho0: The density at h0 (kg / m^3).
+/// - h0: The reference height of the atmosphere (m).
+/// - scale_height: The atmosphere's scale height (m), positive.
+/// - omega: The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default.
 /// Outputs:
 /// - r: Positions, (bodies, T, 3).
 /// - v: Velocities, (bodies, T, 3).
-inline Outputs propagate_orbits(const Input &r0, const Input &v0, const Input &t_eval, const propagate_orbits_params &params = propagate_orbits_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.propagate_orbits"); return table.run({"r0", "v0", "t_eval"}, {r0, v0, t_eval}, detail::with(params.pack(), keywords)); }
+inline Outputs propagate_orbits(const Input &r0, const Input &v0, const Input &t_eval, const Input &mu = Input(), const Input &j2 = Input(), const Input &r_eq = Input(), const Input &ballistic_coefficient = Input(), const Input &rho0 = Input(), const Input &h0 = Input(), const Input &scale_height = Input(), const Input &omega = Input(), const propagate_orbits_params &params = propagate_orbits_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.propagate_orbits"); return table.run({"r0", "v0", "t_eval", "mu", "j2", "r_eq", "ballistic_coefficient", "rho0", "h0", "scale_height", "omega"}, {r0, v0, t_eval, mu, j2, r_eq, ballistic_coefficient, rho0, h0, scale_height, omega}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of ballistic_trajectory (Python's names); a field left unset is not sent: the core's default applies.
 struct ballistic_trajectory_params {
@@ -2783,25 +2783,25 @@ struct ballistic_trajectory_params {
     std::optional<Value> max_step;  ///< float, default inf: The largest step (s) of solve_ivp's methods, positive.
     std::optional<Value> first_step;  ///< float or None, default None: The first step (s) of solve_ivp's methods, positive; None: SciPy's choice.
     std::optional<Value> max_steps;  ///< int, default 100000: The most steps of one body, at least 1.
-    std::optional<Value> g;  ///< float, default 9.80665: Uniform gravity along -z (m / s^2).
-    std::optional<Value> ballistic_coefficient;  ///< float, default 0.0: Cd A / m (m^2 / kg), non-negative; 0: no drag.
-    std::optional<Value> rho0;  ///< float, default 1.225: The density at h0 (kg / m^3).
-    std::optional<Value> h0;  ///< float, default 0.0: The reference height of the atmosphere (m).
-    std::optional<Value> scale_height;  ///< float, default 8500.0: The atmosphere's scale height (m), positive.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<ballistic_trajectory_params>(*this, false, {{"method", &ballistic_trajectory_params::method}, {"t0", &ballistic_trajectory_params::t0}, {"dt", &ballistic_trajectory_params::dt}, {"rtol", &ballistic_trajectory_params::rtol}, {"atol", &ballistic_trajectory_params::atol}, {"max_step", &ballistic_trajectory_params::max_step}, {"first_step", &ballistic_trajectory_params::first_step}, {"max_steps", &ballistic_trajectory_params::max_steps}, {"g", &ballistic_trajectory_params::g}, {"ballistic_coefficient", &ballistic_trajectory_params::ballistic_coefficient}, {"rho0", &ballistic_trajectory_params::rho0}, {"h0", &ballistic_trajectory_params::h0}, {"scale_height", &ballistic_trajectory_params::scale_height}, {"numeric_mode", &ballistic_trajectory_params::numeric_mode}, {"device", &ballistic_trajectory_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<ballistic_trajectory_params>(*this, false, {{"method", &ballistic_trajectory_params::method}, {"t0", &ballistic_trajectory_params::t0}, {"dt", &ballistic_trajectory_params::dt}, {"rtol", &ballistic_trajectory_params::rtol}, {"atol", &ballistic_trajectory_params::atol}, {"max_step", &ballistic_trajectory_params::max_step}, {"first_step", &ballistic_trajectory_params::first_step}, {"max_steps", &ballistic_trajectory_params::max_steps}, {"numeric_mode", &ballistic_trajectory_params::numeric_mode}, {"device", &ballistic_trajectory_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 /// A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.
-/// Python: ballistic_trajectory(r0, v0, t_eval, *, method='RK45', t0=0.0, dt=None, rtol=0.001, atol=1e-06, max_step=None, first_step=None, max_steps=100000, g=9.80665, ballistic_coefficient=0.0, rho0=1.225, h0=0.0, scale_height=8500.0, numeric_mode=None, device=None). Returns the outputs by name: r (data), v (data).
+/// Python: ballistic_trajectory(r0, v0, t_eval, *, method='RK45', t0=0.0, dt=None, rtol=0.001, atol=1e-06, max_step=None, first_step=None, max_steps=100000, g=None, ballistic_coefficient=None, rho0=None, h0=None, scale_height=None, numeric_mode=None, device=None). Returns the outputs by name: r (data), v (data).
 /// Arrays:
 /// - r0: The starting position of each body (m), (bodies, 3), or one of 3 values.
 /// - v0: The starting velocity of each body (m / s), in the shape of r0.
 /// - t_eval: The times at which the state is given (s), increasing.
+/// - g: Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN).
+/// - ballistic_coefficient: Cd A / m (m^2 / kg), non-negative; 0: no drag.
+/// - rho0: The density at h0 (kg / m^3).
+/// - h0: The reference height of the atmosphere (m).
+/// - scale_height: The atmosphere's scale height (m), positive.
 /// Outputs:
 /// - r: Positions, (bodies, T, 3).
 /// - v: Velocities, (bodies, T, 3).
-inline Outputs ballistic_trajectory(const Input &r0, const Input &v0, const Input &t_eval, const ballistic_trajectory_params &params = ballistic_trajectory_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.ballistic_trajectory"); return table.run({"r0", "v0", "t_eval"}, {r0, v0, t_eval}, detail::with(params.pack(), keywords)); }
+inline Outputs ballistic_trajectory(const Input &r0, const Input &v0, const Input &t_eval, const Input &g = Input(), const Input &ballistic_coefficient = Input(), const Input &rho0 = Input(), const Input &h0 = Input(), const Input &scale_height = Input(), const ballistic_trajectory_params &params = ballistic_trajectory_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("astro.ballistic_trajectory"); return table.run({"r0", "v0", "t_eval", "g", "ballistic_coefficient", "rho0", "h0", "scale_height"}, {r0, v0, t_eval, g, ballistic_coefficient, rho0, h0, scale_height}, detail::with(params.pack(), keywords)); }
 } // namespace astro
 
 namespace base {
@@ -14530,7 +14530,7 @@ inline Outputs convolve(const Input &input, const Input &weights, const convolve
 
 /// The parameters of gaussian_filter1d (Python's names); a field left unset is not sent: the core's default applies.
 struct gaussian_filter1d_params {
-    std::optional<Value> sigma;  ///< int or float, required: The standard deviation of the Gaussian, above 0.
+    std::optional<Value> sigma;  ///< int or float, required: The standard deviation of the Gaussian, above 0. In a session it may be a tensor of one number that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma.
     std::optional<Value> axis;  ///< int, default -1: The axis to filter along.
     std::optional<Value> order;  ///< int, default 0: 0 for the Gaussian, k for its k-th derivative.
     std::optional<Value> mode;  ///< str or tuple of numbers or list of numbers, default 'reflect': How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -14551,7 +14551,7 @@ inline Outputs gaussian_filter1d(const Input &input, const gaussian_filter1d_par
 
 /// The parameters of gaussian_filter (Python's names); a field left unset is not sent: the core's default applies.
 struct gaussian_filter_params {
-    std::optional<Value> sigma;  ///< int or float or tuple of numbers or list of numbers, required: The standard deviation of the Gaussian, one value or one for each filtered axis.
+    std::optional<Value> sigma;  ///< int or float or tuple of numbers or list of numbers, required: The standard deviation of the Gaussian, one value or one for each filtered axis. In a session it may be a tensor that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma.
     std::optional<Value> order;  ///< int or tuple of numbers or list of numbers, default 0: 0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis.
     std::optional<Value> mode;  ///< str or tuple of numbers or list of numbers, default 'reflect': How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
     std::optional<Value> cval;  ///< int or float, default 0.0: The value past the edges for mode 'constant'.
@@ -14661,7 +14661,7 @@ inline Outputs laplace(const Input &input, const laplace_params &params = laplac
 
 /// The parameters of gaussian_laplace (Python's names); a field left unset is not sent: the core's default applies.
 struct gaussian_laplace_params {
-    std::optional<Value> sigma;  ///< int or float or tuple of numbers or list of numbers, required: The standard deviation of the Gaussian, one value or one for each filtered axis.
+    std::optional<Value> sigma;  ///< int or float or tuple of numbers or list of numbers, required: The standard deviation of the Gaussian, one value or one for each filtered axis. In a session it may be a tensor that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma.
     std::optional<Value> mode;  ///< str or tuple of numbers or list of numbers, default 'reflect': How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
     std::optional<Value> cval;  ///< int or float, default 0.0: The value past the edges for mode 'constant'.
     std::optional<Value> axes;  ///< int or tuple of numbers or list of numbers or None, default None: The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
@@ -14699,7 +14699,7 @@ inline Outputs generic_gradient_magnitude(const Input &input, const generic_grad
 
 /// The parameters of gaussian_gradient_magnitude (Python's names); a field left unset is not sent: the core's default applies.
 struct gaussian_gradient_magnitude_params {
-    std::optional<Value> sigma;  ///< int or float or tuple of numbers or list of numbers, required: The standard deviation of the Gaussian, one value or one for each filtered axis.
+    std::optional<Value> sigma;  ///< int or float or tuple of numbers or list of numbers, required: The standard deviation of the Gaussian, one value or one for each filtered axis. In a session it may be a tensor that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma.
     std::optional<Value> mode;  ///< str or tuple of numbers or list of numbers, default 'reflect': How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
     std::optional<Value> cval;  ///< int or float, default 0.0: The value past the edges for mode 'constant'.
     std::optional<Value> axes;  ///< int or tuple of numbers or list of numbers or None, default None: The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
@@ -15027,7 +15027,7 @@ inline Outputs black_tophat(const Input &input, const Input &footprint = Input()
 
 /// The parameters of fourier_gaussian (Python's names); a field left unset is not sent: the core's default applies.
 struct fourier_gaussian_params {
-    std::optional<Value> sigma;  ///< int or float or tuple of numbers or list of numbers, required: The Gaussian's standard deviation, one value or one for each axis.
+    std::optional<Value> sigma;  ///< int or float or tuple of numbers or list of numbers, required: The Gaussian's standard deviation, one value or one for each axis. In a session it may be a tensor that requires a gradient.
     std::optional<Value> n;  ///< int, default -1: Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform.
     std::optional<Value> axis;  ///< int, default -1: The axis of the real transform.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -20687,7 +20687,7 @@ inline AnyArray symiirorder2(const Input &input, const symiirorder2_params &para
 
 /// The parameters of whittaker_henderson (Python's names); a field left unset is not sent: the core's default applies.
 struct whittaker_henderson_params {
-    std::optional<Value> lamb;  ///< str or float, default 'reml': The penalty, or 'reml'.
+    std::optional<Value> lamb;  ///< str or float, default 'reml': The penalty, or 'reml'. In a session a penalty may be a tensor of one number that requires a gradient; the one 'reml' chooses has none.
     std::optional<Value> order;  ///< int, default 2: The order of the differences, at least 1.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<whittaker_henderson_params>(*this, false, {{"lamb", &whittaker_henderson_params::lamb}, {"order", &whittaker_henderson_params::order}, {"device", &whittaker_henderson_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -22234,7 +22234,7 @@ inline Outputs freqz_zpk(const Input &z, const Input &p, const freqz_zpk_params 
 
 /// The parameters of freqs (Python's names); a field left unset is not sent: the core's default applies.
 struct freqs_params {
-    std::optional<Value> worN;  ///< int or list of numbers or tuple of numbers or array or None, default 200: The number of frequencies, or the frequencies in rad/s.
+    std::optional<Value> worN;  ///< int or list of numbers or tuple of numbers or array or None, default 200: The number of frequencies, or the frequencies in rad/s. In a session the frequencies may be a 1-D tensor that requires a gradient.
     std::optional<Value> plot;  ///< str or None, default None: SciPy's callback: only None is taken; the answer is returned.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<freqs_params>(*this, false, {{"worN", &freqs_params::worN}, {"plot", &freqs_params::plot}, {"device", &freqs_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -22252,7 +22252,7 @@ inline Outputs freqs(const Input &b, const Input &a, const freqs_params &params 
 /// The parameters of freqs_zpk (Python's names); a field left unset is not sent: the core's default applies.
 struct freqs_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
-    std::optional<Value> worN;  ///< int or list of numbers or tuple of numbers or array or None, default 200: The number of frequencies, or the frequencies in rad/s.
+    std::optional<Value> worN;  ///< int or list of numbers or tuple of numbers or array or None, default 200: The number of frequencies, or the frequencies in rad/s. In a session the frequencies may be a 1-D tensor that requires a gradient.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<freqs_zpk_params>(*this, false, {{"k", &freqs_zpk_params::k}, {"worN", &freqs_zpk_params::worN}, {"device", &freqs_zpk_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -24027,6 +24027,29 @@ struct matrix_power_params {
 /// Outputs:
 /// - Ap: A to the power, a CSR matrix.
 inline Outputs matrix_power(const Input &A, const matrix_power_params &params = matrix_power_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.matrix_power"); return table.run({"A"}, {A}, detail::with(params.pack(), keywords)); }
+
+/// The parameters of multigrid_solve (Python's names); a field left unset is not sent: the core's default applies.
+struct multigrid_solve_params {
+    std::optional<Value> tol;  ///< float, default 1e-05: The residual's norm to reach, as a share of b's (of 1 where b is zero), at least 0 and below 1.
+    std::optional<Value> maxiter;  ///< int or None, default None: The most cycles, or iterations of accel. None: 100.
+    std::optional<Value> cycle;  ///< str, default 'V': How often each level visits the next: 'V' once, 'W' twice, 'F' once by an F cycle and once by a V one. 'V' and 'W' are symmetric for a symmetric matrix and like smoothers; 'F' is not.
+    std::optional<Value> accel;  ///< str or None, default None: The Krylov method that runs with the cycle as its preconditioner: 'cg' and 'minres' for a symmetric cycle, 'gmres' and 'bicgstab' for any.
+    std::optional<Value> method;  ///< str, default 'smoothed_aggregation': Which hierarchy is made of A where none is given, with that solver's defaults.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<multigrid_solve_params>(*this, false, {{"tol", &multigrid_solve_params::tol}, {"maxiter", &multigrid_solve_params::maxiter}, {"cycle", &multigrid_solve_params::cycle}, {"accel", &multigrid_solve_params::accel}, {"method", &multigrid_solve_params::method}, {"device", &multigrid_solve_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. Example: multigrid_solve(None, [3, 0], A=[[2, -1], [-1, 2]]) has x = [2, 1].
+/// Python: multigrid_solve(hierarchy=None, b, x0=None, tol=1e-05, maxiter=None, cycle='V', accel=None, *, A=None, method='smoothed_aggregation', device=None). Returns the outputs by name: x (data), info (data), residuals (data, when given).
+/// Arrays:
+/// - hierarchy: The hierarchy, or None to make one of A.
+/// - b: The right side, (N,) or (N, 1).
+/// - x0: The start, (N,) or (N, 1); None is zero.
+/// - A: The matrix of the system, sparse or dense; None: the one the hierarchy was made of.
+/// Outputs:
+/// - x: The solution, (N,).
+/// - info: 0: converged; more than 0: not converged, the number of cycles made.
+/// - residuals: Without accel: the residual's norm before the first cycle and after each.
+inline Outputs multigrid_solve(const Input &hierarchy = Input(), const Input &b = Input(), const Input &x0 = Input(), const Input &A = Input(), const multigrid_solve_params &params = multigrid_solve_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("sparse.linalg.multigrid_solve"); return table.run({"hierarchy", "b", "x0", "A"}, {hierarchy, b, x0, A}, detail::with(params.pack(), keywords)); }
 
 /// The parameters of operator_identity (Python's names); a field left unset is not sent: the core's default applies.
 struct operator_identity_params {

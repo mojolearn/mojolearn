@@ -7462,7 +7462,7 @@ Classical orbital elements to position and velocity (Vallado's COE2RV).
 - `raan`: an array (F32). The right ascension of the ascending node, in any shape; a single value is used for every point.
 - `argp`: an array (F32). The argument of periapsis, in any shape; a single value is used for every point.
 - `nu`: an array (F32). The true anomaly, in any shape; a single value is used for every point.
-- `mu` (default `398600441800000.0`): The gravitational parameter (m^3 / s^2), positive.
+- `mu`: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH.
 - `deg` (default `false`): Angles in degrees.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -7472,7 +7472,7 @@ Returns its output, or a NamedTuple of its outputs by name (r, v).
 - returns `r`: Position (m), (items, 3).
 - returns `v`: Velocity (m / s), (items, 3).
 """
-kepler_to_state(a, ecc, inc, raan, argp, nu; mu = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_kepler_to_state, (a = a, ecc = ecc, inc = inc, raan = raan, argp = argp, nu = nu), (mu = mu, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+kepler_to_state(a, ecc, inc, raan, argp, nu; mu = nothing, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_kepler_to_state, (a = a, ecc = ecc, inc = inc, raan = raan, argp = argp, nu = nu, mu = mu), (deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     state_to_kepler(r, v; mu, deg, numeric_mode, device, kwargs...)
@@ -7481,7 +7481,7 @@ Position and velocity to classical orbital elements (poliastro's rv2coe).
 
 - `r`: an array (F32). The positions (m), one or (items, 3).
 - `v`: an array (F32). The velocities (m / s), one or (items, 3).
-- `mu` (default `398600441800000.0`): The gravitational parameter (m^3 / s^2), positive.
+- `mu`: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (what depends on it is NaN for an orbit whose own is not above 0). The default is the Earth's, GM_EARTH.
 - `deg` (default `false`): Angles in degrees.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -7495,7 +7495,7 @@ Returns its output, or a NamedTuple of its outputs by name (a, ecc, inc, raan, a
 - returns `argp`: Argument of periapsis, [0, 2 pi).
 - returns `nu`: True anomaly, [-pi, pi).
 """
-state_to_kepler(r, v; mu = Mojolearn._UNSET, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_state_to_kepler, (r = r, v = v), (mu = mu, deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
+state_to_kepler(r, v; mu = nothing, deg = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_state_to_kepler, (r = r, v = v, mu = mu), (deg = deg, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     kepler_propagate(r0, v0, t; mu, newton_iterations, numeric_mode, device, kwargs...)
@@ -7505,7 +7505,7 @@ Two-body propagation in closed form: Kepler's equation by Newton's method, the s
 - `r0`: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 - `v0`: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 - `t`: an array (F32). The times after the start at which the state is given (s).
-- `mu` (default `398600441800000.0`): The gravitational parameter (m^3 / s^2), positive.
+- `mu`: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH.
 - `newton_iterations` (default `12`): Newton steps on Kepler's equation, 1 to 1000.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -7515,7 +7515,7 @@ Returns its output, or a NamedTuple of its outputs by name (r, v).
 - returns `r`: Positions, (bodies, T, 3).
 - returns `v`: Velocities, (bodies, T, 3).
 """
-kepler_propagate(r0, v0, t; mu = Mojolearn._UNSET, newton_iterations = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_kepler_propagate, (r0 = r0, v0 = v0, t = t), (mu = mu, newton_iterations = newton_iterations, numeric_mode = numeric_mode, device = device), kwargs)
+kepler_propagate(r0, v0, t; mu = nothing, newton_iterations = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_kepler_propagate, (r0 = r0, v0 = v0, t = t, mu = mu), (newton_iterations = newton_iterations, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     propagate_orbits(r0, v0, t_eval; method, force_model, t0, dt, rtol, atol, max_step, first_step, max_steps, mu, j2, r_eq, ballistic_coefficient, rho0, h0, scale_height, omega, numeric_mode, device, kwargs...)
@@ -7525,6 +7525,14 @@ Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's
 - `r0`: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 - `v0`: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 - `t_eval`: an array (F32). The times at which the state is given (s), increasing.
+- `mu`: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). The default is the Earth's, GM_EARTH.
+- `j2`: an array (F32), optional. The second zonal harmonic; J2_EARTH by default.
+- `r_eq`: an array (F32), optional. The equatorial radius (m), positive; R_EARTH by default.
+- `ballistic_coefficient`: an array (F32), optional. Cd A / m (m^2 / kg) of the drag models, non-negative.
+- `rho0`: an array (F32), optional. The density at h0 (kg / m^3).
+- `h0`: an array (F32), optional. The reference height of the atmosphere (m).
+- `scale_height`: an array (F32), optional. The atmosphere's scale height (m), positive.
+- `omega`: an array (F32), optional. The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default.
 - `method` (default `"RK45"`): The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt.
 - `force_model` (default `"two_body"`): The force model: 'two_body', 'j2', 'drag' or 'j2_drag'.
 - `t0` (default `0.0`): The time of r0, v0 (s).
@@ -7534,14 +7542,6 @@ Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's
 - `max_step` (default `Inf`): The largest step (s) of solve_ivp's methods, positive.
 - `first_step` (default `nothing`): The first step (s) of solve_ivp's methods, positive; None: SciPy's choice.
 - `max_steps` (default `100000`): The most steps of one body, at least 1.
-- `mu` (default `398600441800000.0`): The gravitational parameter (m^3 / s^2), positive.
-- `j2` (default `0.00108262668`): The second zonal harmonic.
-- `r_eq` (default `6378137.0`): The equatorial radius (m), positive.
-- `ballistic_coefficient` (default `0.0`): Cd A / m (m^2 / kg) of the drag models, non-negative.
-- `rho0` (default `1.225`): The density at h0 (kg / m^3).
-- `h0` (default `0.0`): The reference height of the atmosphere (m).
-- `scale_height` (default `8500.0`): The atmosphere's scale height (m), positive.
-- `omega` (default `7.292115e-05`): The atmosphere's rotation rate (rad / s).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -7550,7 +7550,7 @@ Returns its output, or a NamedTuple of its outputs by name (r, v).
 - returns `r`: Positions, (bodies, T, 3).
 - returns `v`: Velocities, (bodies, T, 3).
 """
-propagate_orbits(r0, v0, t_eval; method = Mojolearn._UNSET, force_model = Mojolearn._UNSET, t0 = Mojolearn._UNSET, dt = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, mu = Mojolearn._UNSET, j2 = Mojolearn._UNSET, r_eq = Mojolearn._UNSET, ballistic_coefficient = Mojolearn._UNSET, rho0 = Mojolearn._UNSET, h0 = Mojolearn._UNSET, scale_height = Mojolearn._UNSET, omega = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_propagate_orbits, (r0 = r0, v0 = v0, t_eval = t_eval), (method = method, force_model = force_model, t0 = t0, dt = dt, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, max_steps = max_steps, mu = mu, j2 = j2, r_eq = r_eq, ballistic_coefficient = ballistic_coefficient, rho0 = rho0, h0 = h0, scale_height = scale_height, omega = omega, numeric_mode = numeric_mode, device = device), kwargs)
+propagate_orbits(r0, v0, t_eval; method = Mojolearn._UNSET, force_model = Mojolearn._UNSET, t0 = Mojolearn._UNSET, dt = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, mu = nothing, j2 = nothing, r_eq = nothing, ballistic_coefficient = nothing, rho0 = nothing, h0 = nothing, scale_height = nothing, omega = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_propagate_orbits, (r0 = r0, v0 = v0, t_eval = t_eval, mu = mu, j2 = j2, r_eq = r_eq, ballistic_coefficient = ballistic_coefficient, rho0 = rho0, h0 = h0, scale_height = scale_height, omega = omega), (method = method, force_model = force_model, t0 = t0, dt = dt, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, max_steps = max_steps, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     ballistic_trajectory(r0, v0, t_eval; method, t0, dt, rtol, atol, max_step, first_step, max_steps, g, ballistic_coefficient, rho0, h0, scale_height, numeric_mode, device, kwargs...)
@@ -7560,6 +7560,11 @@ A projectile over a flat Earth: uniform gravity and drag in an exponential atmos
 - `r0`: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 - `v0`: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 - `t_eval`: an array (F32). The times at which the state is given (s), increasing.
+- `g`: an array (F32), optional. Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN).
+- `ballistic_coefficient`: an array (F32), optional. Cd A / m (m^2 / kg), non-negative; 0: no drag.
+- `rho0`: an array (F32), optional. The density at h0 (kg / m^3).
+- `h0`: an array (F32), optional. The reference height of the atmosphere (m).
+- `scale_height`: an array (F32), optional. The atmosphere's scale height (m), positive.
 - `method` (default `"RK45"`): The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt.
 - `t0` (default `0.0`): The time of r0, v0 (s).
 - `dt` (default `nothing`): The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for the other methods.
@@ -7568,11 +7573,6 @@ A projectile over a flat Earth: uniform gravity and drag in an exponential atmos
 - `max_step` (default `Inf`): The largest step (s) of solve_ivp's methods, positive.
 - `first_step` (default `nothing`): The first step (s) of solve_ivp's methods, positive; None: SciPy's choice.
 - `max_steps` (default `100000`): The most steps of one body, at least 1.
-- `g` (default `9.80665`): Uniform gravity along -z (m / s^2).
-- `ballistic_coefficient` (default `0.0`): Cd A / m (m^2 / kg), non-negative; 0: no drag.
-- `rho0` (default `1.225`): The density at h0 (kg / m^3).
-- `h0` (default `0.0`): The reference height of the atmosphere (m).
-- `scale_height` (default `8500.0`): The atmosphere's scale height (m), positive.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -7581,7 +7581,7 @@ Returns its output, or a NamedTuple of its outputs by name (r, v).
 - returns `r`: Positions, (bodies, T, 3).
 - returns `v`: Velocities, (bodies, T, 3).
 """
-ballistic_trajectory(r0, v0, t_eval; method = Mojolearn._UNSET, t0 = Mojolearn._UNSET, dt = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, g = Mojolearn._UNSET, ballistic_coefficient = Mojolearn._UNSET, rho0 = Mojolearn._UNSET, h0 = Mojolearn._UNSET, scale_height = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ballistic_trajectory, (r0 = r0, v0 = v0, t_eval = t_eval), (method = method, t0 = t0, dt = dt, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, max_steps = max_steps, g = g, ballistic_coefficient = ballistic_coefficient, rho0 = rho0, h0 = h0, scale_height = scale_height, numeric_mode = numeric_mode, device = device), kwargs)
+ballistic_trajectory(r0, v0, t_eval; method = Mojolearn._UNSET, t0 = Mojolearn._UNSET, dt = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, g = nothing, ballistic_coefficient = nothing, rho0 = nothing, h0 = nothing, scale_height = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ballistic_trajectory, (r0 = r0, v0 = v0, t_eval = t_eval, g = g, ballistic_coefficient = ballistic_coefficient, rho0 = rho0, h0 = h0, scale_height = scale_height), (method = method, t0 = t0, dt = dt, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, max_steps = max_steps, numeric_mode = numeric_mode, device = device), kwargs)
 
 end # @eval Astro
 
@@ -20578,7 +20578,7 @@ Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooth
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
-- `sigma` (required): The standard deviation of the Gaussian, above 0.
+- `sigma` (required): The standard deviation of the Gaussian, above 0. In a session it may be a tensor of one number that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma.
 - `axis` (default `-1`): The axis to filter along.
 - `order` (default `0`): 0 for the Gaussian, k for its k-th derivative.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -20600,7 +20600,7 @@ Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian l
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
-- `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis.
+- `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis. In a session it may be a tensor that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma.
 - `order` (default `0`): 0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
@@ -20716,7 +20716,7 @@ Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace)
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
-- `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis.
+- `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis. In a session it may be a tensor that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `axes` (default `nothing`): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
@@ -20756,7 +20756,7 @@ Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_ma
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
-- `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis.
+- `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis. In a session it may be a tensor that requires a gradient, which is taken at the radius the call has; give radius to keep it from changing with sigma.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `axes` (default `nothing`): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
@@ -21100,7 +21100,7 @@ Multiply a transform by the Fourier transform of a Gaussian (scipy.ndimage.fouri
 
 - `input`: an array (F32/C64). The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
 - `output`: an array (F32/F64/C64/C128), optional. An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
-- `sigma` (required): The Gaussian's standard deviation, one value or one for each axis.
+- `sigma` (required): The Gaussian's standard deviation, one value or one for each axis. In a session it may be a tensor that requires a gradient.
 - `n` (default `-1`): Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform.
 - `axis` (default `-1`): The axis of the real transform.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -26452,7 +26452,7 @@ Smooth a signal by Whittaker's method (scipy.signal.whittaker_henderson; of orde
 
 - `signal`: an array (F32/F64). The signal, 1-D.
 - `weights`: an array (F32/F64), optional. A weight per sample; None is 1.
-- `lamb` (default `"reml"`): The penalty, or 'reml'.
+- `lamb` (default `"reml"`): The penalty, or 'reml'. In a session a penalty may be a tensor of one number that requires a gradient; the one 'reml' chooses has none.
 - `order` (default `2`): The order of the differences, at least 1.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved.
 
@@ -28109,7 +28109,7 @@ The frequency response of an analog filter b / a (scipy.signal.freqs): the angul
 
 - `b`: an array (F64/C128). The numerator's coefficients, real or complex, 1-D.
 - `a`: an array (F64/C128). The denominator's coefficients, real or complex, highest power first, 1-D.
-- `worN` (default `200`): The number of frequencies, or the frequencies in rad/s.
+- `worN` (default `200`): The number of frequencies, or the frequencies in rad/s. In a session the frequencies may be a 1-D tensor that requires a gradient.
 - `plot` (default `nothing`): SciPy's callback: only None is taken; the answer is returned.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -28128,7 +28128,7 @@ The frequency response of an analog filter given by zeros, poles and gain (scipy
 - `z`: an array (F64/C128). The zeros, complex or real, 1-D.
 - `p`: an array (F64/C128). The poles, complex or real, 1-D.
 - `k` (required): The gain.
-- `worN` (default `200`): The number of frequencies, or the frequencies in rad/s.
+- `worN` (default `200`): The number of frequencies, or the frequencies in rad/s. In a session the frequencies may be a 1-D tensor that requires a gradient.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (w, h).
@@ -30080,6 +30080,30 @@ Returns its output, or a NamedTuple of its outputs by name (Ap).
 - returns `Ap`: A to the power, a CSR matrix.
 """
 matrix_power(A; power, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_matrix_power, (A = A,), (power = power, device = device), kwargs)
+
+"""
+    multigrid_solve(b; hierarchy, x0, tol, maxiter, cycle, accel, A, method, device, kwargs...)
+
+Solve A x = b by multigrid cycles, what MultilevelSolver.solve(b) answers: x += the cycle of the residual, the residual and x kept in float64 beside float32 cycles, so x has float32's precision however A is conditioned. Returns (x, info, residuals): x (N,) float32; info 0 when norm(b - A @ x) reached tol * norm(b), else the number of cycles made; residuals the norm before the first cycle and after each. With accel the solve is sparse.linalg's cg, bicgstab, gmres or minres with the cycle as its preconditioner, and returns (x, info). hierarchy is what ruge_stuben_solver or smoothed_aggregation_solver answers; A, given beside it, is solved in place of the matrix the hierarchy was made of, for a matrix near it. With hierarchy None a hierarchy of A is made by method. In a recording mojolearn.ops Session x carries gradients with respect to b and, where A is given, to A's stored values: the exact derivative of the solution, by one solve with the transpose. The making of a hierarchy has no gradient, and the solution does not depend on it. A recorded call keeps a hierarchy given to it as text, about eleven characters for each of its numbers, written and read once a recording: for a large system give A, whose arrays stay tensors, and hierarchy None. Example: multigrid_solve(None, [3, 0], A=[[2, -1], [-1, 2]]) has x = [2, 1].
+
+- `hierarchy`: an array (U32), optional. The hierarchy, or None to make one of A.
+- `b`: an array (F32). The right side, (N,) or (N, 1).
+- `x0`: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
+- `A`: an array (F32/U32), optional. The matrix of the system, sparse or dense; None: the one the hierarchy was made of.
+- `tol` (default `1e-05`): The residual's norm to reach, as a share of b's (of 1 where b is zero), at least 0 and below 1.
+- `maxiter` (default `nothing`): The most cycles, or iterations of accel. None: 100.
+- `cycle` (default `"V"`): How often each level visits the next: 'V' once, 'W' twice, 'F' once by an F cycle and once by a V one. 'V' and 'W' are symmetric for a symmetric matrix and like smoothers; 'F' is not.
+- `accel` (default `nothing`): The Krylov method that runs with the cycle as its preconditioner: 'cg' and 'minres' for a symmetric cycle, 'gmres' and 'bicgstab' for any.
+- `method` (default `"smoothed_aggregation"`): Which hierarchy is made of A where none is given, with that solver's defaults.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (x, info, residuals).
+
+- returns `x`: The solution, (N,).
+- returns `info`: 0: converged; more than 0: not converged, the number of cycles made.
+- returns `residuals`: Without accel: the residual's norm before the first cycle and after each.
+"""
+multigrid_solve(b; hierarchy = nothing, x0 = nothing, tol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, cycle = Mojolearn._UNSET, accel = Mojolearn._UNSET, A = nothing, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_multigrid_solve, (hierarchy = hierarchy, b = b, x0 = x0, A = A), (tol = tol, maxiter = maxiter, cycle = cycle, accel = accel, method = method, device = device), kwargs)
 
 """
     operator_identity(; n, device, kwargs...)

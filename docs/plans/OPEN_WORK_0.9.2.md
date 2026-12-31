@@ -206,8 +206,8 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 
 ## C. Fault coverage and verify (in progress: lane w598)
 
-SWEPT 2026-12-28. 1 DONE but for the five rows, which go when the first fault run reads their twins CAUGHT. 2, 3, 8 DONE (written;
-run on the CPU in r51); judged by method since: 7,365 endpoints, none owed. 4 and 7 WAIT for that fault run (the release's). 5 DONE (lanes w1084a
+SWEPT 2026-12-28. 1 DONE. 2, 3, 8 DONE (written;
+run on the CPU in r51); judged by method since: 7,365 endpoints, none owed. 4 and 7 WAIT for the first fault run (the release's). 5 DONE (lanes w1084a
 to w1084f, w1085). 6 DECIDED (stays). 9 DONE in the sources; the waiting rows of w902 and w904 are merged; the arms have never been
 run whole.
 
@@ -215,11 +215,10 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1
 1. T0 DONE (lane w598, merged 2026-12-22): every fault arm names only real verify tests (570 named an unknown
    one, now 0; 1,990 of 1,998 reach a test); the apply check fails on an unknown name; the runner refuses before any
    build. The 8 arms that reached no test (2026-12-25, lanes w900, w900a and w908; written, not run):
-   - `nn_composed_group_state` cpu / gpu, `stream_fit_val_ahead` cpu / gpu and `scaler_fit_impl`: the same five patches
-     have a judged test now, in the rows `w900-group-state-cpu` / `-gpu`, `w900-stream-val-ahead-cpu` / `-gpu` and
-     `w900-float16-first-plus-one`. When those five rows read CAUGHT, delete the five
-     rows without a test (`coverage-autograd-nn_composed_group_state_*`, `coverage-sequence-stream_fit_val_ahead_*`,
-     `coverage-core-scaler_fit_impl`).
+   - `nn_composed_group_state` cpu / gpu, `stream_fit_val_ahead` cpu / gpu and `scaler_fit_impl`: each has a judged test
+     now (lane w900's: `identity.judged.param-groups-state-restored`, `.rnn-stream-validation`, `.median-float16`), named
+     in its own row. The five `w900-*` rows that gave the same five patches a second time are removed (lane w1226): one
+     row a patch, one build a fault.
    - `sequential_inputs_impl`: DELETED with the code it faulted (lane w908). No public call reached the two-byte store.
    - `native-sequence-release`: the body runs, and no public answer reads whether the pool's slot closed, so no verify
      test can judge it. The native check `src/checks/native_tests/seq_tensor_free_check.mojo` does (lane w921; written, not
@@ -2350,10 +2349,11 @@ settings that the rules of OTHER families still take as numbers, each a row of w
 
 | Function | Setting | What the rule needs |
 |---|---|---|
-| `astro.propagate_orbits`, `kepler_propagate`, `kepler_to_state` and its inverse | `mu`, `j2`, the drag's numbers | the sensitivity equations' (or the closed form's) derivative in the constants (`src/astro/rules_orbits.mojo`) |
-| `signal.whittaker_henderson` | `lamb` | the implicit rule of its solve in the penalty: -x' P x's derivative, one more solve (`src/signal/rules_systems.mojo`); 'reml' chooses its own |
-| `ndimage` Gaussian filters | `sigma` | the kernel's derivative in its width, for a held truncation (`src/image/rules_ndimage.mojo`) |
-| `signal.freqs`, `freqs_zpk` | `worN` given as frequencies | the rational function's derivative in the frequency (`src/signal/rules_systems.mojo`) |
+| `astro.propagate_orbits`, `kepler_propagate`, `kepler_to_state` and its inverse | `mu`, `j2`, the drag's numbers | WRITTEN by lane w1227 (2026-12-31; not compiled, not run), with `r_eq` and `ballistic_trajectory`'s `g` and drag: each one number or one a body, read where it lies; DECIDED BY the tests `identity.w1227.*` and `astro_check` (docs/families/astro.md) |
+
+Written by lane w1228 (2026-12-31; not compiled, not run): `signal.whittaker_henderson`'s `lamb`, `signal.freqs` and
+`freqs_zpk`'s `worN` (and the gain `k`), `sigma` of `ndimage`'s four Gaussian filters (docs/families/signal.md "Gradients in a
+setting"). Its audit w1228a added `ndimage.fourier_gaussian`'s `sigma`.
 
 ### The order, and when finite elements are decided (Andrew, 2026-12-30: "add to plan the order and to do it when those other things are in place")
 
@@ -2377,7 +2377,7 @@ Andrew: "we are also doing all of this ... right? and added into our plan if not
 | 4 | Matrix multiplication + bias + activation fusion | high | WRITTEN, not compiled, not run (lane w1200b; audited by w1218), behind `-D MOJOLEARN_GRAPH_FUSE_LINEAR`, CUT TO WHAT IS PROVED: the product the add's first operand, a (1, N) bias parameter, an input the description fixes as a matrix (not a program input), off every gradient's way. Not written: a layer that reads a program input (the rank-N routes read against LINEAR's matrix view) and a layer on a gradient's way (bits change). DECIDED BY: autograd_fuse_linear with the define (the words equal the eager session's), then the A/B on NVIDIA | B |
 | 5 | Fuse elementwise operations into reductions | high | WRITTEN, not compiled, not run (lane w1199; audited by w1218), behind `-D MOJOLEARN_GRAPH_CHAIN_FOLD` (needs the chain's define; refused at compile time without it): a chain that ends in a sum or a mean is the fold's own launches where no gradient flows; on a gradient's way the chain's launch runs and the tape reduces it. DECIDED BY: autograd_chain_fold and autograd_chain_fusion (step cases 1 and 3: 2 and 3 operations) built with the defines, then the A/B on NVIDIA | A |
 | 6 | Constant folding with correct invalidation | high | THE PART THAT NEEDS NO INVALIDATION IS WRITTEN, not compiled, not run (lane w1200b; audited by w1218), behind `-D MOJOLEARN_GRAPH_CONSTANT_FOLD`: the constants of ONE FIT (nothing survives the fit). Tests for every writer inside a fit: the update, the schedule, declared state, an in-place write by the program. NOT WRITTEN: the fold of a program's default run ACROSS CALLS. It needs a proof that every writer of a parameter's words is known (the update of every fit, Session.step, load_weights / set_params, a loaded state, a session edit, an in-place write, a device move), a bump at each and a test per way; lane w1218 found no one place every write passes and wrote no code without that proof (the sites read and the two designs that would be right: ~/mojolearn-evidence/w1218/next/fold_across_calls.md). DECIDED BY: autograd_constant_fold with and without the define, then the A/B on NVIDIA | B |
-| 7 | Optimize composed scientific solver gradients | high | PDE adjoints with checkpointing written (lane w1187); the shared stepper and SDE adjoint in flight (lane w1189); one treatment across integrate / pde / sde / optimize is not written | E |
+| 7 | Optimize composed scientific solver gradients | high | WRITTEN, not compiled, not run (lane w1224): ONE treatment, `src/autograd/solver_node.mojo`: a solve inside a step is a node of the step record, and what its backward keeps of its states and makes again is one statement (the families' rows, the one stride rule, which is the fit's own count rule, the kept and remade counts and their peak) that pde's and sde's backward are sized by and the planner reads in one place (`solver_node_of`; the record's three lists and their fill are for_the_merge parts A and B). `sde.sdeint` / `sdeint_vjp` take `checkpoint_every` (every k-th state of a path kept, the rest made again on the same Brownian path; every state by default). The asked gradient decides the work, ON by default with `-D MOJOLEARN_GRAPH_SOLVER_ASKED_OFF`: pde's backward keeps no state where no coefficient's gradient is asked (`u0_only`), and the continuous adjoint carries [y, a] alone where args' gradient is not asked (bits change for that gradient). Not gated, by reading: sde's, dae's and dde's backward add args' part in the reverse sweep the state's part needs (k additions a stage, no state kept for it). Owed: the schema rows of the two parameters (for_the_merge parts C and D), the runs of `~/mojolearn-evidence/w1224/needs.txt` | E |
 | 8 | Additional fast-mode arithmetic transformations | medium-high | two fast-only passes written (lane w1176), A/B owed; wider folds, mixed precision: track D's row to state. TRACK A'S PART (lane w1199; audited by w1218): FMA in a chain is WRITTEN, not compiled, not run, `fast` only, in the marked fast-only module src/autograd/chain_ops_fast.mojo behind `-D MOJOLEARN_GRAPH_FAST_FMA_CHAIN` (refused in an `identical` build); DECIDED BY autograd_chain_fma_fast in a `fast` build, then its A/B | A (FMA), D |
 | 9 | Activation checkpointing and selective recomputation | medium-high | WRITTEN, not compiled, not run (lane w1200b; the checkpoint door's part applied by lane w1218), behind `-D MOJOLEARN_GRAPH_STEP_CHECKPOINT`: rows of a fit's step chosen from the step record by a count rule become checkpoint nodes whose shapes are the run's, recomputed in the backward; a step with a random operation and a chain node are left alone. A caller's stride for Program.fit (`checkpoint_every`) is a new public parameter: Andrew's (~/mojolearn-evidence/w1200/for_andrew.txt). DECIDED BY: autograd_step_checkpoint with and without the define (segments and weights by hand), then the A/B on NVIDIA (fit ms and peak_retained_bytes) | B |
 | 10 | Broader higher-order differentiation optimization | medium | not written | C |
@@ -2464,7 +2464,7 @@ it the discovery that exists.
 | One command line, native | `mojolearn` as a native executable over the C interface, shipped with every language's package, needing no Python; the Python `python -m mojolearn` prints the same lines | w1216 | WRITTEN, audited and joined (w1222); not compiled, not run |
 | One skill, every language | `skills/mojolearn/SKILL.md` + references; `languages/<language>.md` GENERATED from the same views, so a new language gets its page | w1215 (hand pages), w1217 (generated pages) | WRITTEN, audited and joined (w1222); not compiled, not run |
 | Portability, machine-queryable | Which transitions of a saved model, program and training checkpoint are supported (language to language, device to device, vendor to vendor, version to version), as catalog data and `catalog.portability`, so an agent knows before trying | w1217 (data), w1211 (function) | WRITTEN, audited and joined (w1222); not compiled, not run |
-| A new language is five things | A small native runtime; a language description; a syntax renderer; a package description; adapter tests. Everything else generated. Factor what the nine templates (2,200 to 5,100 lines each) repeat into `plan.py`'s common form, incrementally | after w1211, w1214 and w1217 leave `gen_adapters.py` and the templates (they own those files now); w1217 lists the duplication it meets | owed, starts when those three are merged |
+| A new language is five things | A small native runtime; a language description; a syntax renderer; a package description; adapter tests. Everything else generated. What the nine templates repeated (the 20 pieces w1217 listed) is in one place each: `plan.py`, `names.py`, `forms_expect.py`, `cross_language.py`, `unread.py`; docs/plans/ADAPTER_GENERATOR.md "Adding a language" has the five things and the fields of a language description | w1230 | WRITTEN; not run (the generator's `--check` and the template tests decide it) |
 
 Independence kept (each lane's brief carries it): adding a language touches its runtime, renderer, package and
 tests; changing one language's syntax rebuilds that language's generation and tests only; agent documentation

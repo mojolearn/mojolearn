@@ -4,7 +4,7 @@ function varargout = state_to_kepler(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     r: an array (F32). The positions (m), one or (items, 3).
 %     v: an array (F32). The velocities (m / s), one or (items, 3).
-%     mu: The gravitational parameter (m^3 / s^2), positive (float, default 398600441800000.0).
+%     mu: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (what depends on it is NaN for an orbit whose own is not above 0). The default is the Earth's, GM_EARTH.
 %     deg: Angles in degrees (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

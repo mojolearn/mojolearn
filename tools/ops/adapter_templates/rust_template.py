@@ -68,21 +68,13 @@ from pathlib import Path
 from adapter_templates import plan
 from adapter_templates import forms_expect
 from adapter_templates import cross_language
+from adapter_templates import unread
 from adapter_templates import views
 # THE ONE NAME RULE (lane adapter-names): every Rust identifier of a manifest name goes through name_rule.ident("rust",
 # ...) by rust_ident / type_ident / camel / the constant name below (imported under this name: `names` is the local
 # Names table of many functions here)
 from adapter_templates import names as name_rule
 
-
-def _plans_of(x):
-    """The plans: `x` itself, or the plans of a manifest (a test hands the helpers a manifest)."""
-    return x if "words" in x else plan.build_plans(x)
-
-
-def _method_of(m):
-    """A method plan, or the plan of a manifest method (a test hands one over)."""
-    return m if "call_form_known" in m else plan.method_plan(m)
 
 LANG = "rust"
 REPO = Path(__file__).resolve().parents[3]
@@ -101,11 +93,8 @@ class TemplateError(ValueError):
     """An item the Rust template cannot express (rule zero: refused in words, never dropped)."""
 
 
-class NameClash(RuntimeError):
-    """A core name meets a runtime helper's name (RUNTIME_HELPERS, MODEL_FILE_HELPERS, BUILDER_HELPERS): generation
-    FAILS, naming both sides (orchestrator's decision, audit left-rust, 2026-12-10). Never a silent rename, never a
-    LEFT line: the runtime helper is renamed (it is the adapter's own word), the core keeps its name. Not a
-    TemplateError, so no caller turns it into a LEFT line."""
+#: a core name that meets a runtime helper's (RUNTIME_HELPERS, MODEL_FILE_HELPERS, BUILDER_HELPERS)
+NameClash = name_rule.NameClash
 
 
 # ---- Rust's words ----------------------------------------------------------------------------------------------
@@ -273,31 +262,13 @@ def renamed_doc(core, emitted, pad, name=None):
     """The doc lines of a definition whose Rust name is not its name (`name`, default `core`) in lower case (a dot, a
     keyword, any other rename of the name rule): names.renamed_doc of `core` (its full path), so the generated docs
     give its core name. [] otherwise."""
-    if emitted == str(core if name is None else name).lower():
-        return []
-    return ["%s///" % pad, "%s/// %s" % (pad, name_rule.renamed_doc(core, emitted))]
+    note = name_rule.renamed_note(str(core if name is None else name).lower(), emitted, core)
+    return ["%s///" % pad, "%s///%s" % (pad, note)] if note else []
 
 
 def rust_str(text):
     """A Rust string literal (valid UTF-8 kept as it is; control characters escaped)."""
-    out = ['"']
-    for ch in str(text):
-        if ch == "\\":
-            out.append("\\\\")
-        elif ch == '"':
-            out.append('\\"')
-        elif ch == "\n":
-            out.append("\\n")
-        elif ch == "\r":
-            out.append("\\r")
-        elif ch == "\t":
-            out.append("\\t")
-        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
-            out.append("\\u{%x}" % ord(ch))
-        else:
-            out.append(ch)
-    out.append('"')
-    return "".join(out)
+    return plan.quoted(str(text), "\\u{%x}")
 
 
 def c_lit(text, where="a C string"):
@@ -882,7 +853,7 @@ def method_kind(m):
     and the NAMES form; exog / lengths / classes (offer.KEYWORD_INPUTS) travel by name in `Options`."""
     if m.get("c_pending"):
         return None, None, "C path: %s" % m["c_pending"]
-    m = _method_of(m)
+    m = plan.method_of(m)
     if m["call_form"] == "admit":
         # lane wire-gen (C59): Estimator::call_admit (the array block, a dst per tensor / int / state output, a RESULT)
         reason = plan.method_left_reason(m, RUST_RULES)
@@ -1079,40 +1050,35 @@ def rust_estimator_reason(e):
 def rust_offered(plans):
     """Each offered estimator with its Rust (method, kind, detail) and (attribute, type) offers: (estimators, left).
     The shared estimator rules (the plan's reason), the method forms of this template (method_kind)."""
-    out, left = [], []
-    for e in plans["estimators"]:
+    left = []
+
+    def reason_of(e):
         reason = rust_estimator_reason(e)
-        if reason:
-            left.append((e["name"], None, reason))
-            continue
-        if e["constructs"]:
-            out.append(dict(e, rust_methods=[], rust_attributes=[]))  # lane wire-gen (C56): estimators_text
-            continue
+        if reason or e["constructs"]:
+            return reason
         # lane FIX-TEMPLATES: an estimator the naming rule cannot name is LEFT with its reason, never a raise
         try:
             rs_name = rust_type(e["name"], "estimator %s" % e["name"])  # (lane left-rust: make_scorer is MakeScorer)
         except TemplateError as why:
-            left.append((e["name"], None, "Rust: %s" % why))
-            continue
+            return "Rust: %s" % why
         if rs_name in RUNTIME_NAMES or (rs_name + "Builder") in RUNTIME_NAMES:
-            left.append((e["name"], None, "Rust: it takes a name the runtime exports at the crate root"))
-            continue
-        methods = []
-        for m in e["methods"]:
-            kind, detail, reason = method_kind(m)
-            if kind is None:
-                left.append((e["name"], m["name"], "Rust: " + reason))
-            else:
-                methods.append((m, kind, detail))
-        attrs = []
-        for a in e.get("attributes", []):
-            typed, reason = attribute_type(a)
-            if typed is None:
-                left.append((e["name"], a["name"], reason))
-            else:
-                attrs.append((a, typed))
-        out.append(dict(e, rust_methods=methods, rust_attributes=attrs))
-    return out, left
+            return "Rust: it takes a name the runtime exports at the crate root"
+        return None
+
+    def method(m):
+        kind, detail, reason = method_kind(m)
+        return (m, kind, detail), "Rust: " + reason if kind is None else None
+
+    def attribute(a):
+        typed, reason = attribute_type(a)
+        return (a, typed), reason if typed is None else None
+
+    def made(e):
+        if e["constructs"]:
+            return dict(e, rust_methods=[], rust_attributes=[])  # lane wire-gen (C56): estimators_text
+        return dict(e, rust_methods=plan.offer_parts(e, e["methods"], method, left),
+                    rust_attributes=plan.offer_parts(e, e["attributes"], attribute, left))
+    return plan.offer(plans["estimators"], reason_of, made, left), left
 
 
 # ---- parameters as Rust types -------------------------------------------------------------------------------------
@@ -1224,7 +1190,7 @@ class Names:
         runtime's own members in the scope (rule 2): a core name meeting one fails generation (NameClash)."""
         self.where = where
         self.helpers = set(helpers)
-        self.used = set(reserved) | self.helpers
+        self.used = dict.fromkeys(self.helpers.union(reserved), "the scope")  # {name: what has it}
 
     def take(self, name, what, python=None, core=None):
         """`python`: the Python name `name` was made from by lower-casing it. NAMING RULE (the orchestrator's kpss_test
@@ -1243,15 +1209,11 @@ class Names:
             raise NameClash("%s: %s (core name %s) gives the Rust name %s, which is the runtime's own member %s "
                             "(rust/mojolearn/src/runtime.rs): rename the runtime's member, the core keeps its name "
                             "(rust_template RUNTIME_HELPERS)" % (self.where, what, core or python or name, name, name))
-        if name in self.used and core is not None:
-            for alt in (rust_ident(core, self.where), name + "_"):
-                if alt not in self.used:
-                    name = alt
-                    break
-        if name in self.used:
-            raise TemplateError("%s: %s gives the Rust name %s, which is taken (the naming rule refuses a collision)"
-                                % (self.where, what, name))
-        self.used.add(name)
+        others = (rust_ident(core, self.where), name + "_") if name in self.used and core is not None else ()
+        wanted = name
+        name = name_rule.take(self.used, wanted, what, lambda _other: TemplateError(
+            "%s: %s gives the Rust name %s, which is taken (the naming rule refuses a collision)"
+            % (self.where, what, wanted)), others)
         record(self.where, what, python, name)
         return name
 
@@ -1313,7 +1275,7 @@ def identifiers(plans):
     scope is the Rust namespace: "est:<Struct>" (an impl), "est:<Struct>Builder", "est:crate" (the structs),
     "fn:functions.<module>", "fn:<CallBuilder>" (its arguments), "const:constants.<module>"."""
     global _RECORD
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     rows = []
     _RECORD = rows
     try:
@@ -1562,6 +1524,15 @@ def md_text(text):
             .replace("<", "\\<"))
 
 
+#: what a method also takes, a doc line each (plan.method_notes)
+METHOD_NOTES = {
+    "x_rank4": "    /// X may be rank 4 (n x c x h x w, a CNN's images): give it as [`View::images`] (n rows of c*h*w "
+               "values in C order, MOJOLEARN_INPUT_X4).",
+    "fit_keywords_of": "    /// [`Options::keyword`] passes a fit keyword of the estimator given as `%s` (Python's "
+                       "**fit_params): the core forwards it and refuses an unknown name in that estimator's words.",
+}
+
+
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing. First the method's own text (the schema's method "doc", 2026-12-16)
@@ -1579,32 +1550,20 @@ def method_forms_doc(m):
         out.append("    ///")
     # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
     # in the type's doc, no longer on each method)
-    if m.get("x_rank4"):
-        # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word
-        out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): give it as [`View::images`] (n rows of c*h*w "
-                   "values in C order, MOJOLEARN_INPUT_X4).")
-    if m.get("fit_keywords_of"):
-        out.append("    /// [`Options::keyword`] passes a fit keyword of the estimator given as `%s` (Python's "
-                   "**fit_params): the core forwards it and refuses an unknown name in that estimator's words."
-                   % m["fit_keywords_of"])
-    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
-    return out
+    return out + plan.method_notes(m, METHOD_NOTES)
 
 
 def iterated_rs(e, m):
     """(window method's Rust name, total method's Rust name, its count output, chunk) of a method answered lazily
     (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as python_template.py's
     generator), or None (no "iterated", or its window / total method not offered in Rust)."""
-    it = m.get("iterated")
-    if not isinstance(it, dict) or not it.get("window") or not it.get("total"):
+    it = plan.iterated_of(m, {x["name"]: x for x, _k, _d in e.get("rust_methods") or []})
+    if it is None:
         return None
-    offered = {x["name"]: x for x, _k, _d in e.get("rust_methods") or []}
-    window, total = offered.get(it["window"]), offered.get(it["total"])
-    if window is None or total is None:
-        return None
+    window, total, chunk = it
     count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
     ident = lambda x: rust_ident(str(x["public"]), "%s.%s" % (e["name"], x["public"]))  # noqa: E731
-    return ident(window), ident(total), count, int(it.get("chunk") or 1)
+    return ident(window), ident(total), count, chunk
 
 
 def lazy_rs(m, lazy, names):
@@ -2516,7 +2475,7 @@ def session_methods_rs(estimators):
 
 
 def estimators_text(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, left = rust_offered(plans)
     words = plans["words"]
     out = ["// SPDX-License-Identifier: Apache-2.0",
@@ -2632,7 +2591,7 @@ def estimators_text(plans):
         # being a Rust error; its runtime helpers stay helpers (rule 2: a constructor meeting one fails generation);
         # one meeting another core member takes rule 3. Sequential.load is `load` beside the model file's load_bytes)
         struct_names = STRUCT_NAMES[cls]
-        names = Names("%s (constructors)" % structs[cls], struct_names.used - struct_names.helpers,
+        names = Names("%s (constructors)" % structs[cls], set(struct_names.used) - struct_names.helpers,
                       struct_names.helpers)
         for e, method in items:
             wanted = rust_ident(method, e["name"])
@@ -2899,10 +2858,10 @@ def one_state_type(f):
     """audit w632a: the type a function's `call` answers when its one output is ONE new state (kind "state"): its
     declared class's struct (`crate::estimators::SingleCellData`, when estimators_text wrote it: STATE_TYPES), else
     `crate::runtime::Estimator`; None for any other function (it answers its Outputs)."""
-    outs = f.get("outputs") or []
-    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+    one = plan.one_state(f)
+    if one is None:
         return None
-    cls = outs[0].get("kind_name") or ""
+    cls = one.get("kind_name") or ""
     return "crate::estimators::%s" % STATE_TYPES[cls] if cls in STATE_TYPES else "crate::runtime::Estimator"
 
 
@@ -3001,9 +2960,9 @@ def frozen_rs(module, fs, ind, names, law=None):
     holds = plan.frozen_modules(fs)[module][0]
     first = FORMS["functions"][fs[0]["path"]]
     required = [r for r in first["required"] if r[2] in holds]
-    for f in fs:
+    for f, leading, _trailing in plan.frozen_methods(fs):
         rec = FORMS["functions"][f["path"]]
-        if [r[2] for r in rec["required"]] != [s["name"] for s in plan.frozen_own(f)[0]] + [r[2] for r in required] \
+        if [r[2] for r in rec["required"]] != leading + [r[2] for r in required] \
                 or {n for n in rec["setters"] if n in holds} != {n for n in first["setters"] if n in holds}:
             raise TemplateError("%s: its functions do not take the same held arguments" % module)
     ctor = names.take("frozen", "the frozen form of %s" % module)
@@ -3086,11 +3045,6 @@ def objects_rs(rows, ind, names, where):
             else "RuleValue::Count(%d)" % r["value"] if isinstance(r["value"], int)
             else "RuleValue::Word(%s)" % rust_str(r["value"]),
             "Some((%s, %s))" % (c_lit(r["when"][0]), rust_str(r["when"][1])) if r["when"] else "None") for r in items)
-
-    def split(f, taken):
-        arrays = {a["name"] for a in f["arrays"]}
-        order = [s["name"] for s in f["signature"] if s["name"] in taken]
-        return words([n for n in order if n in arrays]), words([n for n in order if n not in arrays])
     out = ["%s/// The objects of this module that hold a fit, by the reference's names." % ind, "%spub mod objects {" % ind,
            "%s#[allow(unused_imports)]" % pad,
            "%suse crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, "
@@ -3101,15 +3055,12 @@ def objects_rs(rows, ind, names, where):
     out.append("")
     for o in rows:
         cells[o["name"]] = inner.take(object_row(o["name"]), "the row of %s" % o["name"])
-        fit = split(o["fit"], set(o["fit_takes"])) if o["fit"] else ("&[]", "&[]")
-        values = [s["name"] for s in o["signature"] if not plan.object_spec(o, s["name"])[0]]
         out.append("%spub(super) static %s: ObjectRow = ObjectRow { %s };" % (pad, cells[o["name"]], ", ".join([
             "name: %s" % rust_str("%s.%s" % (o["module"], o["name"])),
             "fit: %s" % ("Some(%s)" % cell(o["fit"]) if o["fit"] else "None"),
-            "fit_arrays: %s" % fit[0], "fit_values: %s" % fit[1],
-            "keeps: %s" % words([k for k, _ in o["keeps"]]),
-            "numbers: %s" % words([k for k, value in o["keeps"] if value]),
-            "takes: %s" % words(values), "holds: %s" % words(o["holds"]), "defaults: %s" % rules(o["defaults"])])))
+            "fit_arrays: %s" % words(o["fit_given"][0]), "fit_values: %s" % words(o["fit_given"][1]),
+            "keeps: %s" % words(o["kept"]), "numbers: %s" % words(o["numbers"]),
+            "takes: %s" % words(plan.object_values(o)), "holds: %s" % words(o["holds"]), "defaults: %s" % rules(o["defaults"])])))
     out.append("")
     types = {o["name"]: type_ident(o["name"], where) if o["name"][:1].isupper() else camel(o["name"], where) for o in rows}
     for o in rows:
@@ -3141,7 +3092,7 @@ def objects_rs(rows, ind, names, where):
             else:
                 formals.append("%s: impl Into<ArrayRef<'a>>" % arg)
                 lends.append("%s        builder = builder.lend(%s, %s.into());" % (pad, c_lit(s["name"]), arg))
-        values = [s["name"] for s in o["signature"] if not plan.object_spec(o, s["name"])[0]]
+        values = plan.object_values(o)
         kind = types[o["makes"]]
         out += doc("Its construction: the arrays here, %s by name with [`ObjectBuilder::with`], then "
                    "[`ObjectBuilder::build`]." % ", ".join("`%s`" % v for v in values), pad + "    ")
@@ -3156,16 +3107,13 @@ def objects_rs(rows, ind, names, where):
                 ident = "at" if m["name"] == "__call__" else rust_ident(m["name"], where)
                 const = inner.take("M_%s_%s" % (name_rule.plain("rust", o["name"]).upper(), ident.upper()),
                                    "%s's %s" % (o["name"], m["name"]))
-                own_values = [a for a in m["own"] if not a["array"]]
-                got = split(f, set(m["held"]) | {a["argument"] for a in m["own"]})
+                own_values, got = m["own_values"], [words(x) for x in m["given"]]
                 methods.append("%sstatic %s: ObjectMethod = ObjectMethod { %s };" % (pad, const, ", ".join([
                     "name: %s" % rust_str(ident), "cell: %s" % cell(f), "arrays: %s" % got[0], "values: %s" % got[1],
                     "own: &[%s]" % ", ".join("OwnValue { name: %s, target: %s, falls: %s }" % (
                         c_lit(a["name"]), c_lit(a["argument"]), "true" if a["held"] else "false") for a in own_values),
                     "answers: %s" % ("true" if m["answers"] else "false"), "sets: %s" % rules(m["sets"]),
-                    "keeps: %s" % words([k for k, _ in m["keeps"]]),
-                    "numbers: %s" % words([k for k, value in m["keeps"] if value]),
-                    "replaces: %s" % words([a["argument"] for a in m["own"] if a["replaces"]]),
+                    "keeps: %s" % words(m["kept"]), "numbers: %s" % words(m["numbers"]), "replaces: %s" % words(m["replaced"]),
                     "drops: %s" % words(m["drops"])])))
                 answer = "%s<'a>" % types[m["answers"]] if m["answers"] else "Outputs"
                 out += [""] + doc("%s With what the object holds%s%s: run it with `.call()`." % (
@@ -3174,7 +3122,7 @@ def objects_rs(rows, ind, names, where):
                     "; it answers another [`%s`]%s" % (types[m["answers"]], ", the changed one: this one stays as it is"
                                                        if m["in_place"] else "") if m["answers"] else ""), pad + "    ")
                 several = {a["name"] for a in f["arrays"] if a.get("or_array")}  # (one array, or `Coordinates`)
-                own = [(rust_ident(a["name"], where), a["argument"]) for a in m["own"] if a["array"]]
+                own = [(rust_ident(a["name"], where), a["argument"]) for a in m["own_arrays"]]
                 out += ["%s    pub fn %s(%s) -> MethodCall<'a, %s> {" % (pad, ident, ", ".join(
                             ["&self"] + ["%s: impl %s" % (arg, "crate::objects::Points<'a>" if target in several else
                                                           "Into<ArrayRef<'a>>") for arg, target in own]), answer),
@@ -3232,7 +3180,7 @@ SESSION = []
 
 
 def functions_text(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     functions, left = rust_functions(plans)
     SESSION[:] = next(([type_ident(e["name"], "estimator"), rust_ident(m["public"], "method")]
                        for e in plans["estimators"] for m in e["methods"] if m["calls_functions"]), [])
@@ -3488,7 +3436,7 @@ def constants_text(plans):
 
 
 #: what the forms test's typed cases call, recorded as the wrappers are written (estimator_rs, function_rs)
-FORMS = {"functions": {}, "estimators": {}, "cells": {}}  # ("cells": every function's static by path, a body's too)
+FORMS = forms_expect.Written("cells")  # ("cells": every function's static by path, a body's too)
 
 #: where the forms test's typed entries go
 FORMS_OUT = "rust/mojolearn/tests/stub_forms_typed.rs"
@@ -3526,15 +3474,9 @@ def forms_typed_rs(plans):
     generated builder per distinct signature shape (plan.forms_cases, of what this template wrote: FORMS), each called
     with plain values over the stub library and its record (stub.last) checked. One test, the cases in order (the
     stub's record is one per process)."""
-    cases = plan.forms_cases(plans, lambda c: c["path"] in FORMS["functions"],
-                             lambda c: c["name"] in FORMS["estimators"], language=LANG)
+    cases = plan.forms_cases(FORMS["functions"], FORMS["estimators"], LANG)
     state = FORMS["estimators"].get(plan.FORMS_STATE_CLASS)
-    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//",
-           "// THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
-           "// builder per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
-           "// called with plain values over the stub library, which answers these functions by their real paths and",
-           "// computes nothing; its record of the call (stub.last) shows the name, the arrays in order with their ranks,",
-           "// shapes and sums, and each value's kind and value.",
+    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//"] + forms_expect.notice("// ", "builder") + [
            "//", '//     RUSTFLAGS="--cfg mojolearn_stub_forms" cargo test --test stub_forms_typed',
            "#![allow(unexpected_cfgs)]", "#![cfg(mojolearn_stub_forms)]", "#![allow(unused_imports)]", "",
            "use mojolearn::{call_function, ArrayRef, FunctionOutput, Value};", "",
@@ -3543,7 +3485,7 @@ def forms_typed_rs(plans):
            "        Some(FunctionOutput::Text(t)) => t.clone(),",
            '        other => panic!("stub.last answered {other:?}"),', "    }", "}", "",
            "fn check(name: &str, record: &str, expect: &[(&str, &[&str])]) {",
-           "    // every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+           "    // " + forms_expect.BY_HEAD,
            "    let lines: Vec<&str> = record.lines().collect();",
            "    for (head, parts) in expect {",
            "        let at = lines.iter().position(|l| l == head || l.starts_with(&format!(\"{head} \")))",
@@ -3554,8 +3496,7 @@ def forms_typed_rs(plans):
            "#[test]", "fn stub_forms_typed_entries() {"]
 
     def expect_rs(expect):
-        return "&[%s]" % ", ".join("(%s, &[%s] as &[&str])" % (rust_str(h), ", ".join(rust_str(p) for p in parts))
-                                   for h, parts in expect)
+        return forms_expect.expected(expect, rust_str, "&[%s]", "(%s, &[%s] as &[&str])")
 
     if state is not None:
         out.append("    let state = mojolearn::%s::builder().build().unwrap();" % state["type"])
@@ -4003,11 +3944,8 @@ def cross_language_rs(plans):
     digest)."""
     cases = cross_language.cases(plans)
     # lane w682b: the arrays each function writes (the manifest's "inplace"), lent mutably below
-    written = {f["path"]: {a["name"] for a in f["arrays"] if a.get("inplace")} for f in _plans_of(plans)["functions"]}
-    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//"] + cross_language.notice("//") + [
-        "//", "// The Rust case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
-        "// every case of tools/ops/cross_language_cases.txt through the installed crates; one line per digest.",
-        "// Serial by nature: one case after another over one library load."]
+    written = {f["path"]: {a["name"] for a in f["arrays"] if a.get("inplace")} for f in plan.plans_of(plans)["functions"]}
+    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//"] + cross_language.heading("//", "Rust", "crates")
     out += CROSS_LANGUAGE_RS.split("\n")
     for k, c in enumerate(cases):
         if c["kind"] in ("estimator", "attribute"):
@@ -4016,16 +3954,14 @@ def cross_language_rs(plans):
             body += ["        p.set(%s, %s);" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
             body.append("        let x: [f32; %d] = [%s];" % (len(xdata), ", ".join(_rs_number(v, "F32") for v in xdata)))
             labels, targets = "None", "None"
-            if c["y"] is not None:
-                form, data = c["y"]
-                dtype = "I32" if form == "labels" else "F32"
+            if c["y_array"] is not None:
+                dtype, _shape, data = c["y_array"]
                 body.append("        let y: [%s; %d] = [%s];" % (RS_ELEM[dtype], len(data),
                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
-                labels, targets = ("Some(&y[..])", "None") if form == "labels" else ("None", "Some(&y[..])")
+                labels, targets = ("Some(&y[..])", "None") if dtype == "I32" else ("None", "Some(&y[..])")
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): `attribute` above, (field, part, declared dtype) per field
-                fields = ", ".join("(%s, %s, %s)" % (rust_str(f), rust_str(cross_language.attribute_part(
-                    c["attribute"], f)), rust_str(d)) for f, d in zip(c["attribute_fields"], c["attribute_dtypes"]))
+                fields = ", ".join("(%s)" % ", ".join(map(rust_str, row)) for row in c["attribute_rows"])
                 body.append("        attribute(&mut run, %s, %s, p, &x, %d, %d, %d, %s, %s, %s, &[%s]);" % (
                     rust_str(c["case"]), rust_str(c["estimator"]), rows, cols, c.get("x_steps", 0), labels, targets,
                     rust_str(c["attribute"]), fields))
@@ -4221,9 +4157,7 @@ def render(manifest, conformance, function_conformance=None):
     is read once (plan.build_plans); everything below renders plans."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    FORMS["functions"].clear()
-    FORMS["cells"].clear()
-    FORMS["estimators"].clear()
+    FORMS.start()
     out = {SYS_OUT: sys_text(plans["words"]),
            EST_OUT: estimators_text(plans),
            FN_OUT: functions_text(plans),
@@ -4266,8 +4200,7 @@ _VIEW_FN = r"^ *pub fn (\w+)(?:<[^\n(]*>)?\("
 def view_entries(plans):
     """The catalog entries this crate offers (views.entries). The two whole files are written first, once: the crate's
     names (the `_upper` and trailing `_` of a taken one) are given in the files' order, and FORMS holds them."""
-    for table in FORMS.values():
-        table.clear()
+    FORMS.start()
     estimators, left = rust_offered(plans)
     functions, functions_left = rust_functions(plans)
     texts = {"estimators": estimators_text(plans), "functions": functions_text(plans)}
@@ -4396,11 +4329,8 @@ def describe_view(entry):
                       {core: ident for core, ident in setters.items() if ident != core}, missing)
 
 
-class UnusedParameter(Exception):
-    """A generated Rust function names a parameter its body never reads (audit fix-cpp-args, 2026-12-10: the conformal
-    fit took x_train and y_train and sent only fit_params_arrays). rustc only WARNS of an unused variable and a default
-    cargo build does not fail on a warning, so generation FAILS here, naming the function and the parameter. A
-    parameter named `_x` is Rust's own "unused on purpose" and is not reported. Not a Refused (nothing catches it)."""
+#: a parameter that a body never reads (unread.py; rustc only warns of one). One named `_x` is Rust's own "unused on purpose"
+UnusedParameter = unread.UnusedParameter
 
 
 #: a Rust string literal (b"", c"" prefixes stay outside it, as identifiers' letters) or a char / byte literal of ONE
@@ -4414,61 +4344,16 @@ _RS_FN_HEAD = re.compile(r"\s*(?:pub(?:\([^)]*\))?\s+)?(?:(?:const|async|unsafe|
 
 
 def _rs_code_only(line):
-    """`line` as code: its literals emptied (a format capture inside one kept as a use), its // and one-line /* */
-    comments removed. One scan from the left."""
-    out, k, n = [], 0, len(line)
-    while k < n:
-        two = line[k:k + 2]
-        if two == "//":
-            break
-        if two == "/*":
-            end = line.find("*/", k + 2)
-            out.append(" ")
-            k = n if end < 0 else end + 2
-            continue
-        if line[k] in "\"'":
-            lit = _RS_LITERAL.match(line, k)
-            if lit:
-                caps = _RS_CAPTURE.findall(lit.group(0)) if line[k] == '"' else []
-                out.append(line[k] * 2 + "".join(" %s " % c for c in caps))
-                k = lit.end()
-                continue
-        out.append(line[k])
-        k += 1
-    return "".join(out)
-
-
-def _rs_closing(text, start, opening, closing):
-    """The index of the bracket closing the one at text[start], or -1 when it does not close in `text`."""
-    depth = 0
-    for k in range(start, len(text)):
-        if text[k] == opening:
-            depth += 1
-        elif text[k] == closing:
-            depth -= 1
-            if depth == 0:
-                return k
-    return -1
+    """`line` as code (unread.code_only), a format capture inside a string literal kept as a use."""
+    return unread.code_only(line, _RS_LITERAL, lambda text: "".join(
+        " %s " % c for c in _RS_CAPTURE.findall(text)) if text[0] == '"' else "")
 
 
 def _rs_parameter_names(params):
     """The named parameters of a Rust parameter list's text (code only): `self` in any form, a pattern that is not a
     plain name and a `_name` give none; `mut x: T` gives x."""
-    flat = params.replace("->", "  ").replace("::", "  ")
-    parts, depth, cur = [], 0, ""
-    for ch in flat:
-        if ch in "([{<":
-            depth += 1
-        elif ch in ")]}>":
-            depth -= 1
-        if ch == "," and depth == 0:
-            parts.append(cur)
-            cur = ""
-        else:
-            cur += ch
-    parts.append(cur)
     names = []
-    for part in parts:
+    for part in unread.pieces(params.replace("->", "  ").replace("::", "  "), "([{<", ")]}>"):
         if ":" not in part:
             continue  # (the receiver: self, &self, &mut self, mut self, &'a self)
         found = re.fullmatch(r"\s*(?:mut\s+)?([A-Za-z_]\w*)\s*", part.split(":", 1)[0])
@@ -4477,16 +4362,12 @@ def _rs_parameter_names(params):
     return names
 
 
-def unused_parameters(text):
-    """Every (line number, function, parameter) of `text`'s function definitions whose body never names a parameter
-    of its own, read from the emitted text itself: a definition is one line holding `fn`, its name and its whole
-    parameter list (a head whose list does not close on its line FAILS: the scan must see every function); its body
-    runs from the `{` after the list to its matching `}`. Literals and comments are not uses (a format capture is)."""
-    lines = text.split("\n")
+def _rs_functions(lines):
+    """The function definitions of the emitted lines (unread.unused): a definition is one line holding `fn`, its name and its
+    whole parameter list (a head whose list does not close on its line FAILS: the scan must see every function); its body
+    runs from the `{` after the list to its matching `}`."""
     code = [_rs_code_only(line) for line in lines]
-    found = []
     i = 0
-    # (one pass over the emitted lines, at generation: a body found is skipped whole, so the scan is serial by nature)
     while i < len(lines):
         line = code[i]
         head = _RS_FN_HEAD.match(line)
@@ -4496,12 +4377,12 @@ def unused_parameters(text):
         k = head.end()
         if line[k:k + 1] == "<":
             # (the generics: <'a>, <T: Into<Value>>; "->" is no closing bracket)
-            k = _rs_closing(line.replace("->", "  "), k, "<", ">") + 1
+            k = unread.closing(line.replace("->", "  "), k, "<", ">") + 1
             k = line.find("(", k) if k > 0 else -1
         if k < 0 or line[k:k + 1] != "(":
             raise UnusedParameter("rust_template: line %d: cannot read the parameter list of fn %s" % (
                 i + 1, head.group(1)))
-        close = _rs_closing(line, k, "(", ")")
+        close = unread.closing(line, k)
         if close < 0:
             raise UnusedParameter("rust_template: line %d: fn %s's parameter list does not close on its line; the "
                                   "unused-parameter scan reads one-line heads only" % (i + 1, head.group(1)))
@@ -4510,37 +4391,17 @@ def unused_parameters(text):
         if brace < 0 or ";" in rest[:brace]:
             i += 1  # (a declaration without a body: a trait's or an extern block's)
             continue
-        body, depth, j, segment = "", 0, i, rest[brace:]
-        while True:
-            for q, ch in enumerate(segment):
-                if ch == "{":
-                    depth += 1
-                elif ch == "}":
-                    depth -= 1
-                    if depth == 0:
-                        body += segment[:q + 1]
-                        break
-            else:
-                body += segment + "\n"
-                j += 1
-                if j >= len(lines):
-                    break
-                segment = code[j]
-                continue
-            break
-        for name in _rs_parameter_names(line[k + 1:close]):
-            if not re.search(r"\b%s\b" % re.escape(name), body):
-                found.append((i + 1, head.group(1), name))
+        body, j = unread.braced(code, i, rest[brace:])
+        yield i, head.group(1), line[k + 1:close], body
         i = j + 1
-    return found
+
+
+def unused_parameters(text):
+    """Every (line number, function, parameter) of `text` whose body never names it (unread.unused)."""
+    return unread.unused(text, _rs_functions, _rs_parameter_names)
 
 
 def no_unused_parameters(path, text):
-    """`text` when no function it defines names a parameter its body does not use; else generation FAILS
-    (UnusedParameter), naming each one."""
-    unused = unused_parameters(text)
-    if unused:
-        raise UnusedParameter("rust_template: %s: %d named parameter(s) the generated body never sends: %s. Send each "
-                              "under its core name, or name it `_x` with the reason Python ignores it" % (
-                                  path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
-    return text
+    """`text` when no function it defines names a parameter its body does not use; else generation FAILS (UnusedParameter)."""
+    return unread.none_unused("rust_template", path, text, unused_parameters(text), ". Send each under its core name, or name it "
+                              "`_x` with the reason Python ignores it")

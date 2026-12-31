@@ -28,7 +28,7 @@ THE REQUEST (descriptor; all words borrowed for the call):
     number (0), 35 shallow_water's dt given (1) or None (0) (the schema's `none_flag_word`),
     36 .. 38 the fields' dtypes, read for DEVICE_ARRAY_BIT alone (lane w912: a field a session lends on the device; the
     output fields then stay there); a backward's (lane w1187): 39 the incoming gradient's rank, 40..47 its extents, 48 its
-    dtype, 49 checkpoint_every (-1: None)
+    dtype, 49 checkpoint_every (-1: None), 35 u0_only (lane w1224; 1: the start fields' and the boundary value's gradients alone)
   field 2 of heat, advection and wave is their coefficient field; address 8 a backward's incoming gradient
   floats (PDE_FN_FLOATS): 0 diffusivity / speed / viscosity, 1 dt, 2 bc_value, 3 4 the per-axis numbers A and B, 5
     cfl, 6 dx, 7 dy, 8 grav, 9 t (spectral_heat), 10 length (Burgers)
@@ -53,6 +53,7 @@ from pde.pde_plan import (
     PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_STAYS, PDE_OP_HEAT_BACKWARD, PDE_OP_ADVECTION_BACKWARD,
     PDE_OP_WAVE_BACKWARD, PDE_COEFFICIENT_BIT, PDE_GRAD_BIT, PDE_ADV_UPWIND,
 )
+from autograd.solver_node import SOLVER_ASKS_STATE
 from pde.pde_run import (
     pde_where, pde_op_name, pde_finite, pde_positive, pde_nonnegative, pde_count, pde_bc_code, pde_sw_bc_code,
     pde_heat_scheme, pde_adv_scheme, pde_check_shape, pde_check_like, pde_planes, pde_heat_plan, pde_advection_plan,
@@ -72,6 +73,11 @@ comptime _I_GRAD_RANK = 39
 comptime _I_GRAD_EXTENTS = 40
 comptime _I_GRAD_DTYPE = 48
 comptime _I_EVERY = 49
+#: a backward's u0_only (lane w1224; 1: True). The word is shallow_water's `_I_DT_GIVEN`, which no backward's request takes.
+#: ZERO WHEN UNSET, by reading the request's one writer: the core packs it (core/function_call.mojo, "5. the request":
+#: `schema_words_staged_on`), from words it makes as zeros (core/member_schema.mojo `_layout`: fill=0.0) and with every
+#: parameter, given or default, packed; and the schema's row packs this word on every call (false: 0)
+comptime _I_STATE_ONLY = 35
 comptime _A_TABLE = 3
 comptime _A_TUPLE_A = 4
 comptime _A_TUPLE_B = 5
@@ -201,8 +207,14 @@ def _finished(var r: PdeRequest, operation: Int, a: F5IntPtr, q: F5IntPtr, shape
     pde_check_like(f5_rank_shape(q, _I_GRAD_RANK, _I_GRAD_EXTENTS), shape, "grad", fname)
     if on_device(q[unsafe_offset=_I_GRAD_DTYPE]):
         r.there |= PDE_STAYS | (1 << PDE_GRAD_BIT)
-    if q[unsafe_offset=_I_EVERY] != -1:  # (-1: None, the square root of the steps)
+    if q[unsafe_offset=_I_EVERY] != -1:  # (-1: None, the root rule of pde/pde_plan.mojo `PdeRequest.states`)
         r.every = pde_count(q[unsafe_offset=_I_EVERY], "checkpoint_every", fname, 1)
+    if q[unsafe_offset=_I_STATE_ONLY] == 1:
+        # lane w1224, u0_only=True: the gradients in the start fields and in the boundary value alone. They read no state
+        # of the forward (pde/device/pde_adjoint.mojo WHAT READS A STATE), so none is kept and no step is made again; the
+        # rates' gradient is answered as zeros. What the rule of heat, advection and wave asks where no coefficient's
+        # gradient is wanted (pde/rules_linear_steps.mojo `_by_rates`)
+        r.asks = SOLVER_ASKS_STATE
     var waves = operation == PDE_OP_WAVE_BACKWARD
     var by_axis: List[Int] = [len(shape)]
     for k in range(len(shape)):  # small-loop(the field's axes)
