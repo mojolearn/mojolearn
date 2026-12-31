@@ -16,14 +16,20 @@ BY HAND:
        (yes, R, no) = READ + REPEATABLE = 3;   (yes, 0, no) = 1 (a function that declares nothing is never merged);
        (yes, R + E, no) = 1 + 2 + 8 = 11;   (yes, E, no) = 1;   (yes, process state, no) = READ + WORLD = 5;
        (yes, R + process state, no) = 5;   (yes, R, yes) = 1 (a draw is never repeatable);   (no, R, no) = 1;
-       (yes, R + writes in place, no) = 1.
+       LANE w1263, the fourth fact (the CALL names an array its function writes; W = the function's description says
+       it writes an array, an optional out= too): (yes, R + E + W, no, no) = 11 (erf(x): the out= left out);
+       (yes, R + W, no, yes) = READ + WORLD = 5 (erf(x, out=y)); (no, W, yes, yes) = 5.
+     WHICH NAMES A FUNCTION MAY WRITE (`call_names_written`, from its signature): of "@x,>@out;;;" the name "out", so
+       {"x": ..} names none, {"x": .., "out": ..} names one with its "@inplace" mark and without it, and "output" is
+       another name; of "@a,n,(b:@lo:@hi,-@work,-m,*,>dst;;;" the names lo, hi, work and dst (a, n, m and b are not).
      A PROGRAM IS ELEMENTWISE (`program_elementwise`) when every node is: exp(x) + x is; exp(x) then a sum is not; a
        call is not where no stamp says so (this check asks no front: a call's stamp is READ alone here).
      THE MARKS: {"x": {"@input": 0}, "k": {"@value": 1}} reads alone; {"f": {"@make": "UserObjective"}}, {"@new": {}}
        and {"w": {"@input": 0, "@inplace": true}} do not; {} does.
      THE SEED'S WORDS: "a,b,*,random_state;.." and "x,qrng;.." take one; "a,ord,axis,keepdims;.." takes none.
   1  THE MERGE (`_merge_equal`, the stamps given). D: c1 = f(x), c2 = f(x), t = c1 + c2. Stamps 3, 3: the two calls are
-     one, 2 nodes left; stamps 1, 1 (a draw, or nothing known): 3 left. E: a1 = exp(x), g = f(x), a2 = exp(x),
+     one, 2 nodes left, in a build with -D MOJOLEARN_GRAPH_FUNCTION_MERGE=1 (lane w1263: the default build keeps the
+     two, 3 left, until the rows' declarations are run twice: autograd/program_calls.mojo); stamps 1, 1 (a draw, or nothing known): 3 left. E: a1 = exp(x), g = f(x), a2 = exp(x),
      t = a1 + a2. g stamped 5 (it reads or writes the process's state): nothing behind it is one before it, 4 left; g
      stamped 1: a2 is a1, 3 left. With the repeats' off switch no stamp is read: 3, 3, 3, 3.
   2  A STEP WITH A CALL ON A GRADIENT'S WAY (`step_record`, `program_step_placement`; w trained). A: m = x w,
@@ -41,6 +47,7 @@ BY HAND:
      C: e = exp(x), c = f(e), a = c + w, y = sum(a). x goes after exp (node 0); e is the call's operand: never; c goes
      after the addition (node 2), a after the sum (node 3); y is the output. By value reference (x 0, e 1, c 2, a 3):
      dies_at = (0, 1, 1, 2, 3), dies = (0, 2, 3).
+  5  A CALL THAT PASSES out= STAYS (lane w1263; `test_call_with_out` states it beside its statements).
 The fault arms (tools/identity_lanes/native_faults.checks): w1251-call-operand-handed-back (case 4 fails: e dies at the
 call), w1251-draw-stamped-repeatable (case 0), w1251-world-call-bars-nothing (case 1: E is left with 3 nodes).
 """
@@ -50,6 +57,7 @@ from autograd.op_declared import OPN_READ, OPN_REPEATABLE, OPN_WORLD, OPN_ELEMEN
 from autograd.program import OpsProgram
 from autograd.program_calls import GRAPH_FUNCTION_REPEATS, call_reads_alone, call_stamp_of, signature_takes_seed
 from autograd.program_calls import program_elementwise
+from autograd.program_calls import call_names_written, GRAPH_FUNCTION_MERGE  # lane w1263
 from autograd.program_optimize import (
     GRAPH_FUNCTION_DECLARED, GRAPH_FUNCTION_STEP, _merge_equal, program_placement, program_step_placement, step_record,
 )
@@ -105,24 +113,52 @@ def _with_weight(mut p: OpsProgram):
 
 def test_call_stamp() raises:
     # audit w1251a: the function's own declaration decides (R = its row says repeatable, E = elementwise)
-    require(call_stamp_of(True, _REPEATABLE, False) == OPN_READ + OPN_REPEATABLE,
+    require(call_stamp_of(True, _REPEATABLE, False, False) == OPN_READ + OPN_REPEATABLE,
             "function calls case 0: a call of a function that declares itself repeatable is not stamped so")
-    require(call_stamp_of(True, 0, False) == OPN_READ,
+    require(call_stamp_of(True, 0, False, False) == OPN_READ,
             "function calls case 0: a function that declares nothing is stamped repeatable (no fact is not a fact)")
-    require(call_stamp_of(True, _REPEATABLE + _ELEMENTWISE, False) == OPN_READ + OPN_REPEATABLE + OPN_ELEMENTWISE,
+    require(call_stamp_of(True, _REPEATABLE + _ELEMENTWISE, False, False) == OPN_READ + OPN_REPEATABLE + OPN_ELEMENTWISE,
             "function calls case 0: a function that declares itself elementwise is not stamped so")
-    require(call_stamp_of(True, _ELEMENTWISE, False) == OPN_READ,
+    require(call_stamp_of(True, _ELEMENTWISE, False, False) == OPN_READ,
             "function calls case 0: elementwise without repeatable is stamped")
-    require(call_stamp_of(True, _PROCESS_STATE, False) == OPN_READ + OPN_WORLD,
+    require(call_stamp_of(True, _PROCESS_STATE, False, False) == OPN_READ + OPN_WORLD,
             "function calls case 0: a function of the process's state is not stamped so")
-    require(call_stamp_of(True, _REPEATABLE + _PROCESS_STATE, False) == OPN_READ + OPN_WORLD,
+    require(call_stamp_of(True, _REPEATABLE + _PROCESS_STATE, False, False) == OPN_READ + OPN_WORLD,
             "function calls case 0: a function of the process's state is repeatable")
-    require(call_stamp_of(True, _REPEATABLE, True) == OPN_READ,
+    require(call_stamp_of(True, _REPEATABLE, True, False) == OPN_READ,
             "function calls case 0: a function that takes a seed is repeatable")
-    require(call_stamp_of(False, _REPEATABLE, False) == OPN_READ,
+    require(call_stamp_of(False, _REPEATABLE, False, False) == OPN_READ,
             "function calls case 0: a call that names an object is repeatable")
-    require(call_stamp_of(True, _REPEATABLE + _WRITES_IN_PLACE, False) == OPN_READ,
-            "function calls case 0: a function that writes in place is repeatable")
+    # lane w1263: the function has an out= (its description says it writes an array); the CALL decides
+    require(call_stamp_of(True, _REPEATABLE + _ELEMENTWISE + _WRITES_IN_PLACE, False, False)
+            == OPN_READ + OPN_REPEATABLE + OPN_ELEMENTWISE,
+            "function calls case 0: a call that leaves the function's out= out is not stamped as its row says")
+    require(call_stamp_of(True, _REPEATABLE + _WRITES_IN_PLACE, False, True) == OPN_READ + OPN_WORLD,
+            "function calls case 0: a call that names an array to write is repeatable, or bars nothing")
+    require(call_stamp_of(False, _WRITES_IN_PLACE, True, True) == OPN_READ + OPN_WORLD,
+            "function calls case 0: a call that names an array to write, of a function that declares nothing, bars nothing")
+    # the signature says which names a function may write: ">@out" (an out=), "-@work" (no argument of the reference's),
+    # an item of "(b:@lo:@hi"; a plain "@x" is never one, and a value's C name ("-n") is no array
+    var erf = String("@x,>@out;;;")
+    require(not call_names_written(String("{\"x\": {\"@input\": 0}}"), erf),
+            "function calls case 0: erf(x) names its out=")
+    require(call_names_written(String("{\"x\": {\"@input\": 0}, \"out\": {\"@input\": 1, \"@inplace\": true}}"), erf),
+            "function calls case 0: erf(x, out=y) does not name its out=")
+    require(call_names_written(String("{\"x\": {\"@input\": 0}, \"out\": {\"@input\": 1}}"), erf),
+            "function calls case 0: an out= named without its mark is not seen")
+    require(not call_names_written(String("{\"x\": {\"@input\": 0}, \"output\": 1}"), erf),
+            "function calls case 0: a longer name is read as the out=")
+    var hidden = String("@a,n,(b:@lo:@hi,-@work,-m,*,>dst;;;")
+    require(not call_names_written(String("{\"a\": {\"@input\": 0}, \"n\": 2, \"m\": 1, \"b\": 0}"), hidden),
+            "function calls case 0: a plain array, two values and an argument of items are read as written")
+    require(call_names_written(String("{\"a\": {\"@input\": 0}, \"hi\": {\"@input\": 1}}"), hidden),
+            "function calls case 0: an item that may be written is not fenced")
+    require(call_names_written(String("{\"a\": {\"@input\": 0}, \"work\": {\"@input\": 1}}"), hidden),
+            "function calls case 0: an array that is no argument of the reference's is not fenced")
+    require(call_names_written(String("{\"a\": {\"@input\": 0}, \"dst\": {\"@input\": 1}}"), hidden),
+            "function calls case 0: the dst of an output is not fenced")
+    require(not call_names_written(String("{\"a\": {\"@input\": 0}}"), String(";;;")),
+            "function calls case 0: a signature of no argument names something written")
     require(call_reads_alone(String("{\"x\": {\"@input\": 0}, \"k\": {\"@value\": 1}}")),
             "function calls case 0: a tensor and a value are not read as marks that read alone")
     require(call_reads_alone(String("{}")), "function calls case 0: a call without a mark")
@@ -181,7 +217,9 @@ def test_call_merge() raises:
     rule_output(d, rule_node(d, _ADD, [c1, c2], none, no_floats), ShapeN.matrix(1, 1))
     var pure: List[Int] = [OPN_READ + OPN_REPEATABLE, OPN_READ + OPN_REPEATABLE, 0]
     var drawn: List[Int] = [OPN_READ, OPN_READ, 0]
-    var want_pure = 2 if GRAPH_FUNCTION_REPEATS else 3
+    # (lane w1263: two calls are made one in a build with -D MOJOLEARN_GRAPH_FUNCTION_MERGE=1 alone; the default build
+    # makes the stamps and keeps the two: 3)
+    var want_pure = 2 if GRAPH_FUNCTION_MERGE else 3
     require(_left(d, pure) == want_pure, "function calls case 1: two equal calls of a pure function leave "
             + String(_left(d, pure)) + " nodes, " + String(want_pure) + " by hand")
     require(_left(d, drawn) == 3, "function calls case 1: two calls that are not stamped repeatable were made one")
@@ -200,6 +238,43 @@ def test_call_merge() raises:
             + String(_left(e, world)) + " nodes are left, " + String(want_world) + " by hand")
     require(_left(e, plain) == want_plain, "function calls case 1: around a call that bars nothing "
             + String(_left(e, plain)) + " nodes are left, " + String(want_plain) + " by hand")
+
+
+def _call_with_out() -> List[Int]:
+    """erf(x, out=y) as the session's binding writes it: the tensor to write carries "@inplace"."""
+    return fn_node_words(String("special.erf"),
+                         String("{\"x\": {\"@input\": 0}, \"out\": {\"@input\": 1, \"@inplace\": true}}"))
+
+
+def test_call_with_out() raises:
+    # case 5 (lane w1263): A CALL THAT PASSES out= STAYS, whatever stamp it is handed: its own words say that it writes
+    # (OPL_UNDECLARED), and nothing behind it is one before it. F: c1 = erf(x, out=y), c2 = erf(x, out=y), t = c1 + c2:
+    # 3 nodes left with the stamps of a repeatable function (3, 3) and with READ alone (1, 1). G: a1 = exp(x),
+    # g = erf(x, out=y), a2 = exp(x), t = a1 + a2: 4 left (a2 is not a1: y may be a view of x). The same counts with
+    # each off switch (a call that declares nothing bars every merge too).
+    var none = List[Int]()
+    var no_floats = List[Float32]()
+    var f = OpsProgram()
+    rule_input(f, ShapeN.matrix(1, 2), False)
+    rule_input(f, ShapeN.matrix(1, 2), False)
+    var c1 = rule_node(f, _FUNCTION, [0, 1], _call_with_out(), no_floats)
+    var c2 = rule_node(f, _FUNCTION, [0, 1], _call_with_out(), no_floats)
+    rule_output(f, rule_node(f, _ADD, [c1, c2], none, no_floats), ShapeN.matrix(1, 2))
+    var pure: List[Int] = [OPN_READ + OPN_REPEATABLE, OPN_READ + OPN_REPEATABLE, 0]
+    var unstamped: List[Int] = [OPN_READ, OPN_READ, 0]
+    require(_left(f, pure) == 3, "function calls case 5: two calls that pass out= were made one ("
+            + String(_left(f, pure)) + " nodes left, 3 by hand)")
+    require(_left(f, unstamped) == 3, "function calls case 5: two calls that pass out= were made one without a stamp")
+    var g = OpsProgram()
+    rule_input(g, ShapeN.matrix(1, 2), False)
+    rule_input(g, ShapeN.matrix(1, 2), False)
+    var a1 = rule_node(g, _EXP, [0], none, no_floats)
+    _ = rule_node(g, _FUNCTION, [0, 1], _call_with_out(), no_floats)
+    var a2 = rule_node(g, _EXP, [0], none, no_floats)
+    rule_output(g, rule_node(g, _ADD, [a1, a2], none, no_floats), ShapeN.matrix(1, 2))
+    var around: List[Int] = [0, OPN_READ, 0, 0]
+    require(_left(g, around) == 4, "function calls case 5: exp(x) on the two sides of a call that writes was made one ("
+            + String(_left(g, around)) + " nodes left, 4 by hand)")
 
 
 def test_call_in_a_step() raises:

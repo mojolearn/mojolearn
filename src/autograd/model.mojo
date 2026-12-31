@@ -300,7 +300,7 @@ comptime MODEL_CHAIN = CHAIN_KERNEL and not is_defined["MOJOLEARN_MODEL_CHAIN_FU
 # captured Program's chain records: autograd/chain_api.mojo `_chain_answer`), over its one operand, the value that
 # enters the group; its backward is one launch (autograd/chain_rule.mojo `chain_backward`: OP_CHN_VJP into that
 # operand), reached through the rule set a version-2 description's backward is handed: ModelRules answers every tag
-# it does not own with ImportRules, which holds the chain's rule (autograd/import_rules.mojo; 208 is no tag of
+# it does not own with ImportRules, which holds the chain's rule (autograd/import_rules.mojo; 212 is no tag of
 # ModelRules' own families: read against each `owns`). WHY THE GRADIENT IS THE LAYERS': the chain's backward walks the
 # steps last to first, g <- F(vjp_s(g, the forward's own words)), each step's VJP function the one the layer's own
 # backward launch calls, on the words it loads (~/mojolearn-evidence/w1199/proofs.md section 1: the rows of a tape map
@@ -5759,10 +5759,10 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     # buffer (every row of it is written by its chunk's copy)
     var whole = bs >= N
     var dout = dummy_ptr() if whole else ex.alloc_unfilled(N * O)
-    # lane w1218 (THE SEQUENTIAL'S CHAIN): the experiment's define in a build that does not hold the chain's kernels
-    # would be silently off (an A/B arm built so times the base twice). Lane w1251: the kernels are the build's own
-    # word now (autograd/chain_rule.mojo CHAIN_KERNEL), no longer the chain pass's define
-    comptime assert MODEL_CHAIN or not is_defined["MOJOLEARN_MODEL_CHAIN_FUSION"](), "MOJOLEARN_MODEL_CHAIN_FUSION needs a build that holds the chain's kernels (autograd/chain_rule.mojo CHAIN_KERNEL: an Apple GPU build takes them with -D MOJOLEARN_GRAPH_CHAIN_KERNEL=1)"
+    # (Removed, lane w1263: the compile-time refusal of -D MOJOLEARN_MODEL_CHAIN_FUSION in a build without the chain's
+    # kernels. The group is the default wherever the kernels are held and the old opt-in word changes nothing anywhere;
+    # refused, it failed every row and command line that still carried it on an Apple GPU build, for no A/B it could
+    # mislead: where the kernels are absent the layers run, the same words. MODEL_CHAIN says which build this is.)
     var tape = Tape()
     if _layers_write_whole(spec):
         tape.take_unfilled()

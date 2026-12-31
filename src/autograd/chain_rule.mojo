@@ -62,8 +62,17 @@ comptime CHAIN_KERNEL = ((not TARGET_HAS_APPLE_GPU or is_defined["MOJOLEARN_GRAP
 #: in the same order on both routes.
 comptime CHAIN_BACKWARD = CHAIN_KERNEL and not is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD_OFF"]()
 #: the custom tag of a recorded chain (autograd/import_rules.mojo hands it to `chain_backward`): above the import
-#: family's range (192 .. 207), below the state-space primitives' (240 ..); ~/mojolearn-evidence/w1199/numbers.txt
-comptime CHAIN_TAG = 208
+#: family's range (192 .. 207) AND the transformer primitives' four (208 .. 211: autograd/transformer_primitives.mojo
+#: GRAPH_RMS_NORM, GRAPH_ROTARY, GRAPH_TRANSFORMER_LINEAR, GRAPH_TRANSFORMER_SOFTMAX), below the state-space primitives'
+#: (240 ..); 212 .. 239 hold no other tag of a tape (read: every `comptime .. = 21x / 22x / 23x` of src/autograd).
+#: LANE w1263 (Fable, 2026-12-31, the third read): IT WAS 208, THE RMS NORM'S OWN TAG (lane w1199's numbers.txt read
+#: "192..207 are the import range's, 240.. the state-space primitives'" and missed the four between). ImportRules asks
+#: `tag == CHAIN_TAG` BEFORE it hands a tag to RankNRules, which holds the transformer primitives' rules: with the
+#: chain's backward on by default (CHAIN_BACKWARD below), every backward through an rms_norm (a Sequential's layer 35,
+#: the session's operation 77, on every rule set that ends in ImportRules) would have been answered by `chain_backward`
+#: on the norm's saved words: a wrong gradient on every target that holds the kernels, and the right one on an Apple
+#: GPU build alone. Nothing had been compiled or run with the switch on; found by reading the tags.
+comptime CHAIN_TAG = 212
 
 
 @always_inline
