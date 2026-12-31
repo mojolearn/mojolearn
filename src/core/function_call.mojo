@@ -3490,9 +3490,9 @@ def _value_view(plan: FunctionPlan, lent_at: Int, what: String, given: FunctionV
     if lay.value_there_count[lent_at] < 0 and view.count() != 1:
         raise Error("ValueError: " + what + " takes one number: a tensor given for it on a device holds one element (got "
             + String(view.count()) + ")")
-    if lay.value_there_count[lent_at] >= 0 and (view.rank > 1 or view.count() < 1):
-        raise Error("ValueError: " + what + " takes a number or a line of numbers: a tensor given for it on a device has "
-            + "no axis or one, and an element (got rank " + String(view.rank) + ", " + String(view.count())
+    if lay.value_there_count[lent_at] >= 0 and ((view.rank > 1 and view.count() != 1) or view.count() < 1):
+        raise Error("ValueError: " + what + " takes a number or a line of numbers: a tensor given for it on a device holds "
+            + "one element, or has one axis and an element (got rank " + String(view.rank) + ", " + String(view.count())
             + " elements)")
     return view
 
