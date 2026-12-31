@@ -179,6 +179,7 @@ def bo_head_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> BoHead:
     head.numbers = numbers^
     if head.words() != count:
         raise Error(refusal)
+    head.limits = bo_numbers(x.past(AH_LEN), 2 * head.whole(AH_M))  # (a function with one point more pending is made with them)
     return head^
 
 

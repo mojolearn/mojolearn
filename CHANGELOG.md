@@ -231,6 +231,17 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - A recorded `interp_decomp` has the gradient of `proj` in the matrix at the columns chosen; the reconstructions, the singular values
   and the norms have theirs, for real and complex matrices.
 
+### Bayesian optimization
+
+- **`bayesopt`** finds the best value of a function that is costly to evaluate, with BoTorch's names. `BayesOptimizer` is asked for
+  points and told their outcomes, for an experiment that runs anywhere; `bayes_opt` runs the loop on a saved program. Outcome
+  constraints, points that are still running and several points at a time are served.
+- **`bayesopt.SingleTaskGP`** is the process (Matérn 5/2 or RBF with a lengthscale a variable, one or several outcomes, noise
+  fitted or given), and `optimize_acqf` and `optimize_acqf_discrete` find the best points of `ExpectedImprovement`,
+  `LogExpectedImprovement`, `ProbabilityOfImprovement`, `UpperConfidenceBound`, `PosteriorMean`, the two constrained ones,
+  `KnowledgeGradient`, `qExpectedImprovement`, `qLogExpectedImprovement`, `qUpperConfidenceBound` and
+  `qNoisyExpectedImprovement`. A posterior and an acquisition function carry gradients in the points in a recording Session.
+
 ### Gradients through implicit solves
 
 - **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a

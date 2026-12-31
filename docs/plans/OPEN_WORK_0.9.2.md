@@ -2304,7 +2304,7 @@ Beyond SciPy:
 | Priority | Capability | Reference | Lane |
 |---|---|---|---|
 | Very high | Automatic vectorization (vmap) | JAX | Fable, when a Fable slot frees (w1301) |
-| Very high | Bayesian optimization | BoTorch | w1290 |
+| Very high | Bayesian optimization | BoTorch | w1290 (written on lane/w1290: `bayesopt`, unit bayesopt; not compiled, not run) |
 | Very high | Optimal transport and Sinkhorn algorithms | POT | w1291 |
 | Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292 |
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
