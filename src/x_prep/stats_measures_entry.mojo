@@ -70,7 +70,9 @@ from core.fn_words import fn_word_int
 # audit w656a: pearsonr's ConstantInputWarning category
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT, MEMBER_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT
 from core.env_switches import xprep_r3
-from core.d64_words import D64, D64_ZERO, D64_ONE, disnan, dlt, dgt, dv
+from core.d64_words import D64, D64_ZERO, D64_ONE, dfrom_int, dgt, disnan, dlt, dmul, dsqrt, dv
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_PHI
 from core.msel_split_words import StBootstrap, StResample
 from core.seam_split import seam_split_bootstrap_of_handle, seam_split_resample_of_handle
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA
@@ -1613,6 +1615,8 @@ def _table_stages(mut prog: EncProgram, xo: Int, dims: List[Int], correction: Bo
 comptime _TABLE_NOTHING = 0
 comptime _TABLE_ALL = 1
 comptime _TABLE_EXPECTED = 2
+#: contingency.association of a two-way table: this plus its method (0 'cramer', 1 'tschuprow', 2 'pearson')
+comptime _TABLE_PHI = 3
 
 
 def _contingency(mut lent: StatsLent, mut fields: FnResult, address: Int, given: List[Int], correction: Bool, lam: Float64, answers: Int,
@@ -1634,6 +1638,16 @@ def _contingency(mut lent: StatsLent, mut fields: FnResult, address: Int, given:
         lent.put(fields, 3, given, at.o_ex)
     elif answers == _TABLE_EXPECTED:
         lent.put(fields, 0, given, at.o_ex)
+    elif answers >= _TABLE_PHI:
+        var measure = answers - _TABLE_PHI
+        var by: List[D64] = [dfrom_int(min(dims[0], dims[1]) - 1)]
+        if measure == 1:
+            by[0] = dsqrt(dmul(dfrom_int(dims[0] - 1), dfrom_int(dims[1] - 1)))
+        var byw = _words(prog, by)
+        var o = prog.alloc(2)
+        prep_program_stage(prog.program, FI_BASE + FI_PHI, 1, at.o_stat, at.totw, byw, o, 1 if measure == 2 else 0)
+        var scalar = List[Int]()
+        lent.put(fields, 0, scalar, o)
     var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     var total = _w32(arena, at.totw)

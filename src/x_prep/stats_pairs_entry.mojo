@@ -25,7 +25,8 @@ functions at the same places):
     association: 0 'cramer', 1 'tschuprow', 2 'pearson'), 23 brunnermunzel's distribution (0 't', 1 'normal') or
     median_test's ties (0 'below', 1 'above', 2 'ignore'), 24 equal_var, 25 keepdims, 27 correction, 28 lambda_'s form,
     29 its name code (as the measures'), 32 axis's sequence count, 34 the third array's rank, 35 .. 42 its extents, then
-    the fourth's from 43, the fifth's from 52, the sixth's from 61
+    the fourth's from 43, the fifth's from 52, the sixth's from 61, 70 .. 75 the dtype words of the arrays at addresses 0 ..
+    5 (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay there)
   floats (SV_FN_FLOATS): 0 lambda_ (as the measures'), 1 quantile_test's q or theilslopes' alpha, 2 quantile_test's p
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
 
@@ -39,13 +40,15 @@ CARE: everything here runs once per call. No state: a second binary compiling th
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.d64_words import D64, D64_ONE, dw, dv, dadd, ddiv, dmul, dsqrt, dfrom_int, dfrom_f32
+from core.d64_words import D64, dw, dv
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.special_d64 import sd_ndtri
 from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _src_strides
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_UNLESS
+from x_prep.stats_lent import StatsLent
 from x_prep.order_quantile import ORDER_MEDIAN, ORDER_OMIT_NAN
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_scprep_run import sp_sorted_pairs
@@ -55,9 +58,9 @@ from x_prep.stats_ktests import SK_PLACE
 from x_prep.stats_ktests_entry import _fill, _group_starts, _nan64, _pool_size, _segments, _sizes_of, _two_fields
 from x_prep.stats_measures import SM_FLAG_INT_BELOW, SM_WIDEN
 from x_prep.stats_measures_entry import (
-    _axis_form, _contingency, _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _lambda_given, _mint, _read_d,
+    _axis_form, _contingency, _first_array, _flag_word, _fsum_tree, _laid, _lambda_given, _mint, _read_d,
     _sample_count, _samples_of, _second_array, _single_plan, _sorted_lines, _table_stages, _w32, _words, _NP_OMIT,
-    _NP_RAISE, _Request,
+    _NP_RAISE, _Request, _TABLE_EXPECTED, _TABLE_PHI,
 )
 from x_prep.stats_pairs import (
     SV_AB_AUTO, SV_AB_START, SV_AB_STEP, SV_ANSARI, SV_ANSARI_EXACT, SV_ANSARI_SUM, SV_BRUNNER, SV_COUNT_MISSING, SV_LINREGRESS, SV_MOOD, SV_MOOD_SUM,
@@ -88,7 +91,7 @@ comptime SV_FN_EXPECTED_FREQ = 11
 comptime SV_FN_OPERATION_COUNT = 12
 comptime SV_FN_OPERATIONS = "0 association lambda_;1 ttest_ind_from_stats -;2 quantile_test q;3 median_test lambda_;4 brunnermunzel -;5 mood -;6 ansari -;7 linregress -;8 pointbiserialr -;9 theilslopes alpha;10 siegelslopes -;11 expected_freq -"
 comptime SV_FN_ADDRESSES = 6
-comptime SV_FN_INTS = 70
+comptime SV_FN_INTS = 76
 comptime SV_FN_FLOATS = 3
 
 comptime _Q_ALT = 20
@@ -100,6 +103,8 @@ comptime _Q_KEEPDIMS = 25
 comptime _Q_CORRECTION = 27
 #: the third array's rank word; the fourth's, fifth's and sixth's 9 words on each
 comptime _Q_THIRD = 34
+#: the dtype words of the arrays at addresses 0 .. 5
+comptime _Q_DTYPES = 70
 comptime _F_LEVEL = 1
 comptime _F_PROB = 2
 
@@ -148,7 +153,7 @@ def _median_of(mut prog: EncProgram, seg: Int, n: Int, start: Int, d: Int) -> In
 # ---------------------------------------------------------------- t tests
 
 
-def _ttest_from_stats(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _ttest_from_stats(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.ttest_ind_from_stats(mean1, std1, nobs1, mean2, std2, nobs2, equal_var=True, alternative='two-sided'),
     the six arguments broadcast against each other."""
     var args = List[FnArray]()
@@ -187,9 +192,10 @@ def _ttest_from_stats(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         prep_program_stage(prog.program, SP_ORDER_GATHER, 2 * count, xo, dw_, words + 2 * count * k)
     var o = prog.alloc(4 * count)
     prep_program_stage(prog.program, SV_T_STATS, count, words, count, q[unsafe_offset=_Q_EQUAL_VAR], q[unsafe_offset=_Q_ALT], o, o + 2 * count)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    _copy_words(fields.alloc(0, shape), ran.address(), o, 2 * count)
-    _copy_words(fields.alloc(1, shape), ran.address(), o + 2 * count, 2 * count)
+    lent.put(fields, 0, shape, o)
+    lent.put(fields, 1, shape, o + 2 * count)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -198,7 +204,7 @@ def _ttest_from_stats(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- quantile_test, median_test
 
 
-def _quantile_test(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _quantile_test(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.quantile_test(x, *, q=0.0, p=0.5, alternative='two-sided', axis=0, keepdims=None): one q and one p for
     every slice; q is compared in float32, as the values are."""
     var xa = _first_array(a, q)
@@ -221,14 +227,15 @@ def _quantile_test(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var probw = _words(r.prog, prob)
     var o = r.prog.alloc(6 * d)
     prep_program_stage(r.prog.program, SV_QUANTILE, d, upto, below, r.nb, pl.n, probw, q[unsafe_offset=_Q_ALT], o, o + 2 * d, o + 4 * d)
-    var ran = r.run()
     for k in range(3):  # small-loop(the answer's fields)
-        _copy_words(fields.alloc(k, shape), ran.address(), o + 2 * d * k, 2 * d)
+        lent.put(fields, k, shape, o + 2 * d * k)
+    var ran = r.run(lent, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
 
-def _median_test(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _median_test(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.median_test(*samples, ties='below', correction=True, lambda_=1, nan_policy='propagate'): how many values
     of each sample lie above the grand median and below it, and chi2_contingency of that table."""
     var k = _sample_count(a)
@@ -265,13 +272,20 @@ def _median_test(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     prep_program_stage(prog.program, SV_TABLE, 3 * k, rec, segw, nseg, k, q[unsafe_offset=_Q_WORD], o, cells)
     var extents: List[Int] = [2, k]
     var at = _table_stages(prog, cells, extents, q[unsafe_offset=_Q_CORRECTION] != 0, _lambda_given(q, f))
-    var ran = fn_prog_run(fn_select_plan().route, prog, s.addrs)
-    var arena = ran.address()
-    var median = dv(_read_d(arena, o_median))
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
+    # the three numbers, NaN where 'propagate' meets a missing value (the counts of them are the table's third row)
+    var numbers = prog.alloc(6)
+    prep_program_stage(prog.program, FI_BASE + FI_UNLESS, 3, o + 4 * k, 0 if policy == _NP_OMIT else k, numbers, at.o_stat, at.o_p, o_median)
     var names: List[String] = [String("statistic"), String("pvalue"), String("median"), String("table")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_I64]
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
+    for j in range(3):  # small-loop(the three numbers)
+        lent.put(fields, j, scalar, numbers + 2 * j)
+    lent.put(fields, 3, extents, o)
+    var ran = lent.run(prog, s.addrs, fields)
+    var arena = ran.address()
+    var median = dv(_read_d(arena, o_median))
     var above = 0
     var below = 0
     var missing = 0
@@ -284,11 +298,14 @@ def _median_test(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         missing += Int(_read_d(arena, o + 2 * (2 * k + j)))
         if up + down == 0 and empty < 0:
             empty = j
-    var policy = q[unsafe_offset=_Q_NAN_POLICY]
     if missing > 0 and policy == _NP_RAISE:
         raise Error("ValueError: The input contains nan values")
     if missing > 0 and policy != _NP_OMIT:
-        _all_nan(fields, 3, scalar, 1, result)
+        lent.land(ran)
+        _ = fields.fields.pop()  # (no table where a NaN propagates: the last field made)
+        _ = ran^  # read above
+        _ = len(s.addrs)  # the caller's words, alive past the run
+        _mint(result, fields)
         return
     if above == 0:
         raise Error("ValueError: All values are below the grand median (" + String(median) + ").")
@@ -298,10 +315,7 @@ def _median_test(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         raise Error("ValueError: All values in sample " + String(empty + 1) + " are equal to the grand median ("
                     + String(median) + "), so they are ignored, resulting in an empty sample.")
     # (every row and column of the table counts something now: no expected count is 0)
-    _copy_words(fields.alloc(0, scalar), arena, at.o_stat, 2)
-    _copy_words(fields.alloc(1, scalar), arena, at.o_p, 2)
-    _copy_words(fields.alloc(2, scalar), arena, o_median, 2)
-    _copy_words(fields.alloc(3, extents), arena, o, 4 * k)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(s.addrs)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -310,7 +324,7 @@ def _median_test(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 # ---------------------------------------------------------------- the rank tests of two samples
 
 
-def _brunnermunzel(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _brunnermunzel(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.brunnermunzel(x, y, alternative='two-sided', distribution='t', nan_policy='propagate', *, axis=0,
     keepdims=False)."""
     var xa = _first_array(a, q)
@@ -351,7 +365,9 @@ def _brunnermunzel(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var undefined = _fsum_tree(prog, fl, d)
     var nanx = _flag_word(prog, start_x + 1, 2, nx, d, SM_FLAG_INT_BELOW)
     var nany = _flag_word(prog, start_y + 1, 2, ny, d, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, o)
+    lent.put(fields, 1, shape, o + 2 * d)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if policy == _NP_RAISE:
         _raise_nan(arena, nanx)
@@ -359,8 +375,7 @@ def _brunnermunzel(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if _w32(arena, undefined) > Float32(0):
         fields.notice(MEMBER_NOTICE_CATEGORY_RUNTIME, "p-value cannot be estimated with `distribution='t' because degrees "
                       + "of freedom parameter is undefined (0/0). Try using `distribution='normal'")
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
-    _copy_words(fields.alloc(1, shape), arena, o + 2 * d, 2 * d)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -386,7 +401,7 @@ def _ab_exact(mut prog: EncProgram, nx: Int, n: Int, sums: Int, every: Bool, d: 
             prep_program_stage(prog.program, SV_ANSARI_EXACT, d, null, i + 1, old, sums, alt, o_stat, o_p)
 
 
-def _rank_test(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _rank_test(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.mood(x, y, axis=0, alternative='two-sided', *, nan_policy='propagate', keepdims=False) and ansari(x, y,
     alternative='two-sided', *, axis=0, method='auto', nan_policy='propagate', keepdims=False): one pass over the pooled
     ranks of each test and a finish."""
@@ -469,15 +484,16 @@ def _rank_test(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var turned = 1 if q[unsafe_offset=_Q_ALT] == 2 else (2 if q[unsafe_offset=_Q_ALT] == 1 else 0)
         o_p = permuted_tail(prog, w, stat, turned, rs, False, "ansari").pvalue
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, o)
+    lent.put(fields, 1, shape, o_p)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if policy == _NP_RAISE:
         _raise_nan(arena, nanw)
     if handle != 0 and omit != 0 and _w32(arena, nanw) != Float32(0):
         raise Error("ValueError: ansari: a PermutationMethod splits samples of one size for every slice: leave the NaNs out of x and y "
                     + "before the call")
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
-    _copy_words(fields.alloc(1, shape), arena, o_p, 2 * d)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -486,7 +502,7 @@ def _rank_test(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- linregress, pointbiserialr
 
 
-def _regressions(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _regressions(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.linregress(x, y, alternative='two-sided', *, axis=0, nan_policy='propagate', keepdims=False) and
     pointbiserialr(x, y, *, axis=0, nan_policy='propagate', keepdims=False): the sums about the means of the pairs."""
     var line = operation == SV_FN_LINREGRESS
@@ -527,12 +543,12 @@ def _regressions(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     else:
         prep_program_stage(prog.program, SV_POINTBISERIAL, d, cross, nb, omit, o, o + 2 * d)
     var nanw = _flags_of(prog, rec, d * nb, SV_PAIR_REC, 1) if policy == _NP_RAISE else -1
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    if nanw >= 0:
-        _raise_nan(arena, nanw)
     for k in range(count):  # small-loop(the answer's fields)
-        _copy_words(fields.alloc(k, shape), arena, o + 2 * d * k, 2 * d)
+        lent.put(fields, k, shape, o + 2 * d * k)
+    var ran = lent.run(prog, owners, fields)
+    if nanw >= 0:
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -541,7 +557,7 @@ def _regressions(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- theilslopes, siegelslopes
 
 
-def _slopes(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _slopes(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.theilslopes(y, x=None, alpha=0.95, method='separate', *, axis=None, nan_policy='propagate',
     keepdims=False): the median of the slopes of all pairs of points, its interval, and the intercept; siegelslopes(y,
     x=None, method='hierarchical', *, axis=None, ...): the median over the points of the median slope to the others."""
@@ -621,12 +637,12 @@ def _slopes(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
             level = _residual_median(prog, x, y, n, d, slope)
         prep_program_stage(prog.program, SV_SIEGEL, d, slope, level, start_x, n, omit, o, o + 2 * d)
     var nanw = _flag_word(prog, start_x + 1, 2, n, d, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    if policy == _NP_RAISE:
-        _raise_nan(arena, nanw)
     for k in range(count):  # small-loop(the answer's fields)
-        _copy_words(fields.alloc(k, shape), arena, o + 2 * d * k, 2 * d)
+        lent.put(fields, k, shape, o + 2 * d * k)
+    var ran = lent.run(prog, owners, fields)
+    if policy == _NP_RAISE:
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -657,40 +673,27 @@ def _repeated_median(mut prog: EncProgram, x: Int, y: Int, n: Int, d: Int, inter
 # ---------------------------------------------------------------- contingency tables
 
 
-def _expected_freq(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _expected_freq(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.contingency.expected_freq(observed): chi2_contingency's expected counts, without its refusals."""
     var oa = _first_array(a, q)
-    var c = _contingency(a[unsafe_offset=0], oa.dims, False, 1.0, False)
     var names: List[String] = [String("result")]
     var fields = _fields_of(names^)
-    _copy_words(fields.alloc(0, oa.dims), c.ran.address(), c.at.o_ex, 2 * c.at.size)
-    _ = c^  # read above
+    var c = _contingency(lent, fields, a[unsafe_offset=0], oa.dims, False, 1.0, _TABLE_EXPECTED, False)
+    _ = c^
     _mint(result, fields)
 
 
-def _association(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _association(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.contingency.association(observed, method='cramer', correction=False, lambda_=None): from chi2_contingency's
-    statistic over the total, one scalar's arithmetic."""
+    statistic over the total, by the program's last stage (x_prep/stats_finish.mojo `fi_phi_unit`)."""
     var oa = _first_array(a, q)
     if len(oa.dims) != 2:
         raise Error("ValueError: method only accepts 2d arrays")
-    var c = _contingency(a[unsafe_offset=0], oa.dims, q[unsafe_offset=_Q_CORRECTION] != 0, _lambda_given(q, f))
-    var arena = c.ran.address()
-    var phi2 = ddiv(_read_d(arena, c.at.o_stat), dfrom_f32(_w32(arena, c.at.totw)))
-    _ = c^  # read above
-    var rows = oa.dims[0] - 1
-    var cols = oa.dims[1] - 1
-    var by: D64
-    if q[unsafe_offset=_Q_METHOD] == 0:
-        by = dfrom_int(min(rows, cols))
-    elif q[unsafe_offset=_Q_METHOD] == 1:
-        by = dsqrt(dmul(dfrom_int(rows), dfrom_int(cols)))
-    else:
-        by = dadd(D64_ONE, phi2)
     var names: List[String] = [String("result")]
     var fields = _fields_of(names^)
-    var scalar = List[Int]()
-    _fill(fields.alloc(0, scalar), 1, dv(dsqrt(ddiv(phi2, by))))
+    var c = _contingency(lent, fields, a[unsafe_offset=0], oa.dims, q[unsafe_offset=_Q_CORRECTION] != 0, _lambda_given(q, f),
+                         _TABLE_PHI + q[unsafe_offset=_Q_METHOD])
+    _ = c^
     _mint(result, fields)
 
 
@@ -705,29 +708,37 @@ def stats_pairs_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
                 or not result):
             raise Error("RuntimeError: stats pairs entry: the request layout differs")
         var r = _Request(aa, pp, ff)
-        var a = r.a
         var q = r.q
         var f = r.f
+        var lent = StatsLent()
+        if operation == SV_FN_MEDIAN_TEST:
+            lent.samples(r.a, SV_FN_ADDRESSES, 0)
+        else:
+            var stats = operation == SV_FN_T_STATS
+            for k in range(6 if stats else 2):  # small-loop(the call's arrays)
+                lent.array(r.a, q, SV_FN_ADDRESSES, k, 9 * k if k < 2 else _Q_THIRD + 9 * (k - 2), _Q_DTYPES + k, stats)
+        var a = lent.words(r.a)
         if operation == SV_FN_T_STATS:
-            _ttest_from_stats(a, q, result)
+            _ttest_from_stats(lent, a, q, result)
         elif operation == SV_FN_QUANTILE_TEST:
-            _quantile_test(a, q, f, result)
+            _quantile_test(lent, a, q, f, result)
         elif operation == SV_FN_MEDIAN_TEST:
-            _median_test(a, q, f, result)
+            _median_test(lent, a, q, f, result)
         elif operation == SV_FN_BRUNNERMUNZEL:
-            _brunnermunzel(a, q, result)
+            _brunnermunzel(lent, a, q, result)
         elif operation == SV_FN_MOOD or operation == SV_FN_ANSARI:
-            _rank_test(operation, a, q, result)
+            _rank_test(lent, operation, a, q, result)
         elif operation == SV_FN_LINREGRESS or operation == SV_FN_POINTBISERIALR:
-            _regressions(operation, a, q, result)
+            _regressions(lent, operation, a, q, result)
         elif operation == SV_FN_THEILSLOPES or operation == SV_FN_SIEGELSLOPES:
-            _slopes(operation, a, q, f, result)
+            _slopes(lent, operation, a, q, f, result)
         elif operation == SV_FN_EXPECTED_FREQ:
-            _expected_freq(a, q, result)
+            _expected_freq(lent, a, q, result)
         elif operation == SV_FN_ASSOCIATION:
-            _association(a, q, f, result)
+            _association(lent, a, q, f, result)
         else:
             raise Error("RuntimeError: unknown stats pairs function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

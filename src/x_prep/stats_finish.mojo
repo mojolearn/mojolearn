@@ -10,7 +10,7 @@ The tails are core/tails_d64.mojo's, the bodies core/tails64.mojo names for host
 downloaded statistics gave, on every column. A NaN answer is the one quiet NaN word. No state, no allocation, no launch."""
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfloor, dfrom_f32, dge, disnan, dle, dlt, dmul,
-    dneg, dsub, dto_int,
+    dneg, dsqrt, dsub, dto_int,
 )
 from core.prep_stage_words import FI_BASE, FI_KS_WORD, FI_WORDS
 from core.tails_d64 import D_TAIL_GREATER, D_TAIL_LESS, d_normal_p, d_stdtrit, d_student_p
@@ -24,7 +24,9 @@ comptime FI_SHARES = 3
 comptime FI_KS = FI_KS_WORD - FI_BASE
 comptime FI_COUNTS = 5
 comptime FI_WHOLE = 6
-comptime FI_N = 7
+comptime FI_PHI = 7
+comptime FI_UNLESS = 8
+comptime FI_N = 9
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -164,6 +166,23 @@ def fi_whole_unit(t: Int, f: FP, q: IP):
         sti(f, p(q, 3), 1 if whole else 0)
 
 
+def fi_phi_unit(t: Int, f: FP, q: IP):
+    """q = [STAT, TOTAL, BY, DST, OWN]; t = 0. contingency.association from a table's chi-square (binary64) and total (float32):
+    sqrt(phi^2 / by), phi^2 = STAT / TOTAL; by the binary64 word BY (Cramer's, Tschuprow's), or 1 + phi^2 (OWN 1: Pearson's)."""
+    var phi2 = ddiv(_get_d(f, p(q, 0)), _wide(f, p(q, 1)))
+    var by = dadd(D64_ONE, phi2) if p(q, 4) != 0 else _get_d(f, p(q, 2))
+    _put_d(f, p(q, 3), dsqrt(ddiv(phi2, by)))
+
+
+def fi_unless_unit(t: Int, f: FP, q: IP):
+    """q = [COUNTS, k, DST, SRC0, SRC1, ..]; t = which. Binary64 answer t, from its own word SRCt: NaN where one of the k 64-bit counts
+    (the missing values of each sample) is above 0."""
+    var any = False
+    for j in range(p(q, 1)):  # the samples
+        any = any or ldi(f, p(q, 0) + 2 * j) != 0 or ldi(f, p(q, 0) + 2 * j + 1) != 0
+    _put_d(f, p(q, 2) + 2 * t, D64_NAN if any else _get_d(f, p(q, 3 + t)))
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -182,3 +201,7 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_counts_unit(t, f, q)
     elif OP == FI_WHOLE:
         fi_whole_unit(t, f, q)
+    elif OP == FI_PHI:
+        fi_phi_unit(t, f, q)
+    elif OP == FI_UNLESS:
+        fi_unless_unit(t, f, q)
