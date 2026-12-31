@@ -67,6 +67,32 @@ struct OdrHost(OdrColumn):
 
         host_parallelize(task, tasks)
 
+    def load_words(mut self, at: Int, address: Int, lead: Int, n: Int, there: Bool) raises:
+        self._turned(at, address, lead, n, False)
+
+    def give_words(mut self, at: Int, lead: Int, n: Int, address: Int, there: Bool) raises:
+        self._turned(at, address, lead, n, True)
+
+    def _turned(mut self, at: Int, address: Int, lead: Int, n: Int, back: Bool) raises:
+        """The one body of the two: 64-bit words, (lead, n) at `address` and n rows of `lead` in the column."""
+        if lead * n < 1:
+            return
+        var words = Int(self.words.unsafe_ptr())
+        var tasks = max(host_predict_task_count_work(n, n * lead), 1)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def task(t: Int) {imm words, imm address, imm at, imm lead, imm n, imm chunk, imm back}:
+            var own = PW(unsafe_from_address=words).unsafe_offset(at)
+            var given = PW(unsafe_from_address=address)
+            for i in range(t * chunk, min((t + 1) * chunk, n)):  # native data loop (this task's observations)
+                for j in range(lead):  # its numbers
+                    if back:
+                        given[unsafe_offset=j * n + i] = own[unsafe_offset=i * lead + j]
+                    else:
+                        own[unsafe_offset=i * lead + j] = given[unsafe_offset=j * n + i]
+
+        host_parallelize(task, tasks)
+
     def run[CELL: Int](mut self, units: Int, slots: Int, singles: Int, work: Int, a: QuadArgs) raises:
         if units <= 0:
             return

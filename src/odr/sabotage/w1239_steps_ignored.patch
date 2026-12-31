@@ -1,0 +1,10 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -399,4 +399,4 @@
+-        var step_beta = not by_beta and len(self.g.step_beta) > 0
+-        var step_x = not by_x and self.g.step_delta != 0
++        var step_beta = False  # SABOTAGE (w1239-steps-ignored)
++        var step_x = False  # SABOTAGE (w1239-steps-ignored)
+         self.exact(c, not (by_beta or step_beta), not (by_x or step_x))
+         self.quotients(c, step_beta, step_x)

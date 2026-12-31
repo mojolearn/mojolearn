@@ -1,0 +1,8 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -524,3 +524,3 @@
+         c.put(self.beta, start^)
+-        if self.g.work_at != 0 and not self.g.ordinary:
++        if self.g.work_at != 0 and self.g.ordinary:  # SABOTAGE (w1239-corrections-forgotten)
+             c.load_words(self.delta, self.g.work_at, m, n, self.g.work_there)
