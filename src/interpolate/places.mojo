@@ -15,7 +15,7 @@ functions check before they run, on the host or lent on the device (core/device_
 An ordinary call pays one test an array and makes no list. No state."""
 from max.gpu.host import DeviceBuffer
 
-from core.d64_words import dv, dw
+from core.d64_words import D64_NAN, dv, dw
 from core.device_lent import LentAnswers, device_view
 from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_entry_kit import FN_F32, FN_F64, FnIntPtr, FnResult
@@ -139,7 +139,7 @@ def knots_laid[DEVICE: Bool](run: InterpRun[DEVICE], at: Int, n: Int, knots_at: 
     run.run[IC_KNOTS](knot_count(n, k, kind), 4 + 4 * k, InterpArgs(at, knots_at, at, at + n - 1, n, k, kind))
 
 
-struct Places(Movable):
+struct Places(Copyable, Movable):
     """One line of places (module note)."""
     #: a host array's numbers; empty for a lent one
     var words: List[Float64]
@@ -183,15 +183,31 @@ struct Places(Movable):
         self.low = self.words[first]
         self.high = self.words[self.n - 1 - first]
 
-    def __init__(out self, var words: List[Float64]):
+    def __init__(out self, var words: List[Float64], inside: Int = 0):
         """Numbers of the host's own."""
         self.address = 0
         self.n = len(words)
         self.lent = False
         self.state = ip_order(words)
-        self.low = words[0] if len(words) > 0 else 0.0
-        self.high = words[len(words) - 1] if len(words) > 0 else 0.0
+        var first = inside if inside > 0 and 2 * inside < len(words) else 0
+        self.low = words[first] if len(words) > 0 else 0.0
+        self.high = words[len(words) - 1 - first] if len(words) > 0 else 0.0
         self.words = words^
+
+    def inner(self, cut: Int) -> Places:
+        """They without the first and the last `cut` of them (`low` and `high` stay as they were)."""
+        var made = Places(List[Float64]())
+        made.n = self.n - 2 * cut
+        made.lent = self.lent
+        made.state = self.state
+        made.low = self.low
+        made.high = self.high
+        if self.lent:
+            made.address = self.address + 8 * cut
+            return made^
+        for i in range(cut, self.n - cut):  # PACK: the places
+            made.words.append(self.words[i])
+        return made^
 
     def array(self) raises -> InterpArray:
         """They as an array of the call, a lent one's where it lies; this value is named after the last read of it."""
@@ -242,6 +258,63 @@ struct Places(Movable):
             ip_line_there(kept.alloc(fields, which, ip_one(self.n)), 0, self)
         else:
             ip_write(fields, which, self.words, ip_one(self.n))
+
+
+def axes_lent(axes: List[Places]) -> Bool:
+    """Whether one of the axes' places lie on the device."""
+    for d in range(len(axes)):  # small-loop(the axes)
+        if axes[d].lent:
+            return True
+    return False
+
+
+def axes_words(axes: List[Places]) -> Int:
+    """How many places the axes have together."""
+    var total = 0
+    for d in range(len(axes)):  # small-loop(the axes)
+        total += axes[d].n
+    return total
+
+
+def lay_axes[DEVICE: Bool](mut run: InterpRun[DEVICE], at: Int, axes: List[Places]) raises:
+    """The axes' places, one axis behind the other, to the words from `at` on."""
+    if not axes_lent(axes):
+        var all = List[Float64](capacity=axes_words(axes))
+        for d in range(len(axes)):  # small-loop(the axes)
+            all.extend(axes[d].words.copy())
+        run.put(at, all^)
+        return
+    var next_at = at
+    for d in range(len(axes)):  # driver-loop: over the axes
+        if axes[d].lent:
+            run.load(next_at, axes[d].address, axes[d].n, True)
+        else:
+            run.put(next_at, axes[d].words.copy())
+        next_at += axes[d].n
+
+
+def write_axes(mut kept: LentAnswers, mut fields: FnResult, which: Int, axes: List[Places]) raises:
+    """Field `which`: the axes' places as one array, a row an axis, the shorter ones filled up with NaN. On the device where
+    one of them lies there: enqueued, and `axes` is named after the wait."""
+    var wide = 0
+    for d in range(len(axes)):  # small-loop(the axes)
+        wide = max(wide, axes[d].n)
+    var shape: List[Int] = [len(axes), wide]
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if kept.there and axes_lent(axes):
+            var dst = kept.alloc(fields, which, shape)
+            var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+            var whole = device_view[DType.uint64](ctx, dst, wide * len(axes))
+            ctx.enqueue_memset(whole, D64_NAN)
+            for d in range(len(axes)):  # driver-loop: over the axes
+                ip_line_there(dst, d * wide, axes[d])
+            _ = whole^  # a view: the answer keeps the words
+            return
+    var rows = List[Float64](length=wide * len(axes), fill=dv(D64_NAN))
+    for d in range(len(axes)):  # PACK: the axes' places
+        for i in range(axes[d].n):
+            rows[d * wide + i] = axes[d].words[i]
+    ip_write(fields, which, rows, shape)
 
 
 def ip_line_there(dst: Int, first: Int, places: Places) raises:

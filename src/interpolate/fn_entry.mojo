@@ -197,7 +197,7 @@ def _curves_and_surfaces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr,
     if operation == 74 or operation == 81:
         return fn_surface_residual[DEVICE](operation == 81, a, q)
     if operation == 75:
-        return fn_surface_knots(a, q)
+        return fn_surface_knots[DEVICE](a, q)
     if operation == 76:
         return fn_surface_coeffs[DEVICE](a, q)
     if operation == 77:

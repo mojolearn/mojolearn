@@ -5,7 +5,7 @@
 makes the knots of a spline through data on the device from places that lie there, and of the host lists of
 interpolate/spline_run.mojo (`not_a_knot`, `end_knots`, `circle_knots`). The others are what splines on lent knots ask of
 them: where a place falls, more knots put in, one B-spline alone, which intervals are empty. No allocation, no state."""
-from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dadd, dfrom_int, dle, dlt, dmul, dsub
+from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dadd, dfrom_int, disnan, dle, dlt, dmul, dsub
 from decomposition.structured_cells import StPtr
 from interpolate.words import InterpArgs, KNOTS_BETWEEN, KNOTS_ENDS, KNOTS_SITES
 
@@ -119,6 +119,15 @@ def ic_ends_part(u: Int, a: InterpArgs, w: StPtr):
     var periodic = a.i3 != 0
     w[unsafe_offset=a.i1 + u] = ends_part(at[unsafe_offset=0], at[unsafe_offset=a.i4], at[unsafe_offset=2 * a.i4] if periodic else D64_ZERO,
                                           at[unsafe_offset=3 * a.i4] if periodic else D64_ZERO, w[unsafe_offset=a.i2], periodic)
+
+
+@always_inline
+def ic_filled(u: Int, a: InterpArgs, w: StPtr):
+    """How many of the i4 words of row u at i0 stand before the NaN that fill its end, a float64 count at i1 + u."""
+    var length = a.i4
+    while length > 0 and disnan(w[unsafe_offset=a.i0 + u * a.i4 + length - 1]):  # small-loop(the filling)
+        length -= 1
+    w[unsafe_offset=a.i1 + u] = dfrom_int(length)
 
 
 @always_inline

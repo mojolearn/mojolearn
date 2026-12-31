@@ -137,6 +137,37 @@ def cubics_fit(c3: D64, c2: D64, c1: D64, a0: D64, d3: D64, d2: D64, d1: D64, b0
     return not third or dle(dabs(dsub(a3, b3)), size)
 
 
+def lent_twice_kernel(x: MutPointer[UInt64, MutAnyOrigin], flag: MutPointer[Int32, MutAnyOrigin], count: Int64,
+                      side_by_side: Int32):
+    """Whether node t is an earlier one again (side_by_side: and the one right before it is another), one thread a node."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < 1 or t >= Int(count):
+        return
+    var v = x.unsafe_load(t)
+    if side_by_side != 0 and deq(x.unsafe_load(t - 1), v):
+        return
+    for j in range(t):  # the nodes before it: a polynomial has some thousands at most
+        if deq(x.unsafe_load(j), v):
+            flag.unsafe_store(0, Int32(1))
+            return
+
+
+def lent_twice(address: Int, count: Int, side_by_side: Bool) raises -> Bool:
+    """`lent_twice_kernel` over the nodes at device `address`. Waits."""
+    var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+    var flag = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_memset(flag, Int32(0))
+    var x = device_view[DType.uint64](ctx, address, count)
+    ctx.enqueue_function[lent_twice_kernel](x.unsafe_ptr(), flag.unsafe_ptr(), Int64(count), Int32(1 if side_by_side else 0),
+                                            grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
+    var home = List[Int32](length=1, fill=Int32(0))
+    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flag)
+    ctx.synchronize()
+    _ = flag^  # written by the launch and read by the copy: named after the wait
+    _ = x^
+    return home[0] != 0
+
+
 def lent_repeats_kernel(x: MutPointer[UInt64, MutAnyOrigin], flag: MutPointer[Int32, MutAnyOrigin], count: Int64, first: Int64,
                         apart: Int64):
     """Whether one of the float64 numbers x[first + i] equals the one `apart` after it."""

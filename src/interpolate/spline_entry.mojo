@@ -232,22 +232,29 @@ def fn_spline_residual[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResul
     """spline_residual(x, y, t, c, k, w): the sum of (w (y - s(x)))^2 for one curve. Arrays t, c, x, y, w; 0 k."""
     var where = String("mojolearn.interpolate.spline_residual")
     var s = _spline(a, q, IP_P, where)
-    var total = _residual[DEVICE](s, InterpArray(a, q, 2), InterpArray(a, q, 3), InterpArray(a, q, 4), where)
+    var x = InterpArray(a, q, 2)
+    var y = InterpArray(a, q, 3)
+    var weights = InterpArray(a, q, 4)
     var fields = ip_field(String("residual"))
-    ip_write(fields, 0, total, List[Int]())
+    var kept = LentAnswers(s.lent() or x.lent or y.lent or weights.lent)
+    _residual[DEVICE](s, x, y, weights, where, kept, fields, 0)
+    kept.give(fields)
     return fields^
 
 
-def _residual[DEVICE: Bool](mut s: Spline, x: InterpArray, y: InterpArray, weights: InterpArray, where: String) raises -> List[Float64]:
-    """The one number of `fn_spline_residual`; the knots' last use."""
+def _residual[DEVICE: Bool](mut s: Spline, x: InterpArray, y: InterpArray, weights: InterpArray, where: String,
+                            mut kept: LentAnswers, mut fields: FnResult, which: Int) raises:
+    """The one number of `fn_spline_residual`, field `which`; the knots' last use."""
     ip_needed(x, where, String("x"))
     ip_needed(y, where, String("y"))
     var m = x.count()
     if len(s.c.dims) != 1 or len(x.dims) != 1 or y.dims != x.dims:
         raise Error("ValueError: " + where + ": x, y and c must be 1-dimensional, x and y of one length")
     _weights_checked(weights, m, where)
-    var total = List[Float64](length=1, fill=0.0)
-    if m > 0:
+    if m == 0:
+        ip_write(fields, which, List[Float64](length=1, fill=0.0), List[Int]())
+    else:
+        var dst = kept.alloc(fields, which, List[Int]())
         var c_at = s.t.n
         var x_at = c_at + s.n
         var y_at = x_at + m
@@ -264,8 +271,8 @@ def _residual[DEVICE: Bool](mut s: Spline, x: InterpArray, y: InterpArray, weigh
                                    InterpArgs(0, c_at, x_at, fit_at, s.n, s.k, 0, OUT_EXTEND, 1, 1, m, 1), s.k)
         run.run[IC_MISS](m, 4, InterpArgs(0, y_at, fit_at, w_at, parts_at))
         _constants(run, parts_at, parts_at + m, m, 1, False)
-        total = run.values(parts_at + m - 1, 1)
-    return total^
+        run.take(parts_at + m - 1, 1, dst, kept.there)
+        run.finish()
 
 
 def fn_bspline_basis_element[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -432,7 +439,7 @@ def fn_splev[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return fields^
 
 
-def check_differentiable(t: List[Float64], k: Int, n: Int, steps: Int) raises:
+def _check_differentiable(t: List[Float64], k: Int, n: Int, steps: Int) raises:
     """scipy's refusal of a derivative whose formula divides by a width of 0."""
     for j in range(steps):  # small-loop(the orders)
         for i in range(n - 1 - j):  # admission: the widths the formula divides by
@@ -444,11 +451,11 @@ def _not_differentiable(steps: Int) -> String:
     return "ValueError: The spline has internal repeated knots and is not differentiable " + String(steps) + " times"
 
 
-def _places_differentiable(t: Places, k: Int, n: Int, steps: Int) raises:
-    """`check_differentiable`, of lent knots where they lie. They ascend, so a width of 0 at any order is one at the last,
+def places_differentiable(t: Places, k: Int, n: Int, steps: Int) raises:
+    """`_check_differentiable`, of lent knots where they lie. They ascend, so a width of 0 at any order is one at the last,
     which reads the knots k + 1 - steps apart."""
     if not t.lent:
-        check_differentiable(t.words, k, n, steps)
+        _check_differentiable(t.words, k, n, steps)
         return
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if steps > 0 and lent_repeats(t.address, n - steps, steps, k + 1 - steps):
@@ -470,7 +477,7 @@ def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) rai
         raise Error("ValueError: Order of derivative (n = " + String(steps) + ") must be <= order of spline (k = " + String(k)
                     + ")")
     if not back:
-        _places_differentiable(s.t, k, n, steps)
+        places_differentiable(s.t, k, n, steps)
     # the knots with `steps` more at each end; a step reads them from its own place on
     var knots = s.t.n + 2 * steps if back else s.t.n
     var cut = 0 if back else steps
@@ -1435,11 +1442,10 @@ def _kept_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, where: String) raises -
     var fields = _spline_fields(names)
     var kept = LentAnswers(s.lent())
     s.t.write(kept, fields, 0)
-    var total = _residual[DEVICE](s, InterpArray(a, q, 0), InterpArray(a, q, 1), InterpArray(a, q, 2), where)
     var dst = kept.alloc(fields, 1, s.c.dims)
     axes_to_front[DEVICE](s.c.address, s.c.count(), s.c.dims[0], 1, dst, s.c.lent, kept.there)
     _put_int(fields, 2, s.k)
-    ip_write(fields, 3, total, List[Int]())
+    _residual[DEVICE](s, InterpArray(a, q, 0), InterpArray(a, q, 1), InterpArray(a, q, 2), where, kept, fields, 3)
     kept.give(fields)
     fields.notice(MEMBER_NOTICE_CATEGORY_USER, String("smoothing factor unchanged for LSQ spline with fixed knots"))
     return fields^

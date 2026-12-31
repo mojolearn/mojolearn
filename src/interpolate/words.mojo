@@ -200,6 +200,10 @@ comptime IC_KNOT_PUT = 165   # a knot after some more were put in at one place
 comptime IC_ELEMENT = 166    # a knot and a coefficient of one B-spline alone
 comptime IC_ENDS_PART = 167  # a curve's integral from its antiderivative at the ends
 comptime IC_GAP_KEY = 168    # whether an interval between two knots is empty
+comptime IC_FILLED = 169     # how many places a row holds before the NaN that fill its end
+comptime IC_PADE_ROW = 170   # the equations of a Pade denominator (interpolate/field_cells.mojo)
+comptime IC_PADE = 171       # the coefficients of the approximant
+comptime IC_RATIONAL_BACK = 172  # a node's weight at the node's own place
 
 # ---- the knots of a spline through data
 comptime KNOTS_BETWEEN = 0   # no condition at the ends: the places without the first and last few
