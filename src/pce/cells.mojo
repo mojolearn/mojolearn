@@ -47,7 +47,9 @@ comptime PC_MOMENT = 3  # plan; a the table, c the gradient (K, n) -> sums (P, K
 comptime PC_FOLD = 4  # the sums' width before and after; a -> d0
 comptime PC_FIT_BACK = 5  # plan; a the table, b G (P, K), c weights -> (n, K). KIND 1: c solves -> (n,); 2: a with slopes, c solves times weights -> (D, n)
 comptime PC_WEIGHED = 6  # K; a solves (n, K), b weights -> their products
-comptime PC_NODE = 7  # n, whether symmetric, the ends lo and hi, a_k (n), b_k (n) -> d0 node, d1 weight
+# n, whether symmetric, the ends lo and hi, a_k (n), b_k (n) -> d0 node, d1 weight. KIND 1: the most points Q of a variable, then such a
+# block of 4 + 2 Q numbers a variable -> (D, Q), 0 past a variable's own points
+comptime PC_NODE = 7
 comptime PC_GRID = 8  # D, N, then sizes, strides and offsets (D each); a the variables' nodes -> (D, N). KIND 1: a the weights -> (N,)
 comptime PC_CLENSHAW = 9  # n, lo, hi; b the density at the nodes -> d0 (n + 1). KIND 0: the nodes; 1: weight times density
 comptime PC_TRIPLE = 10  # D, N; a the products' table at the rule's points, b its weights (D, 2 N + 1) -> t (D, N + 1, N + 1, 2 N + 1)
@@ -579,7 +581,18 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
     elif CELL == PC_WEIGHED:
         d0[unsafe_offset=u] = dmul(a[unsafe_offset=u], b[unsafe_offset=u // _whole(p, 0)])
     elif CELL == PC_NODE:
-        _node(u, p, d0, d1)
+        comptime if KIND == 0:
+            _node(u, p, d0, d1)
+        else:
+            var most = _whole(p, 0)
+            var d = u // most
+            var own = p.unsafe_offset(1 + d * (4 + 2 * most))
+            var i = u - d * most
+            if i < _whole(own, 0):
+                _node(i, own, d0.unsafe_offset(d * most), d1.unsafe_offset(d * most))
+            else:  # (a law of fewer points)
+                d0[unsafe_offset=u] = D64_ZERO
+                d1[unsafe_offset=u] = D64_ZERO
     elif CELL == PC_GRID:
         var variables = _whole(p, 0)
         var n = _whole(p, 1)
