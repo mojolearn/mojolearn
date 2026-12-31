@@ -8382,10 +8382,18 @@ def error_identifier_rows(path=None, src=None):
     marks = re.findall(r'^\s+"([A-Z_]+)\|(-|[A-Z]\w*)\|(-|cpu|gpu)\|(-|[\w/.]+)\|([^|"]+)",$', text, re.M)
     if not marks or not any(r["kinds"] for r in rows.values()):
         raise SchemaError("core/error_identifiers.mojo: no marks or no class words were read")
-    for name, _kind, _supported, where, words in marks:
+    notices = re.findall(r'^\s+"([A-Z_]+)\|([\w/]+\.mojo)\|([^|"]+)",$', text, re.M)
+    written = len(re.findall(r'^\s+"[A-Z_]+\|', text, re.M))
+    if written != len(rows) + len(marks) + len(notices):
+        raise SchemaError("core/error_identifiers.mojo: %d rows are written and %d read: a row is not in its table's form"
+                          % (written, len(rows) + len(marks) + len(notices)))
+    texts = {"-": None}
+    for name, where, words in [(m[0], m[3], m[4]) for m in marks] + notices:
         if name not in rows:
             raise SchemaError("core/error_identifiers.mojo `error_marks`: %s is no identifier" % name)
-        if where != "-" and words not in (src / where).read_text():
+        if where not in texts:
+            texts[where] = (src / where).read_text()
+        if texts[where] is not None and words not in texts[where]:
             raise SchemaError("core/error_identifiers.mojo `error_marks`: %s no longer says %r; give the row the words "
                               "it says now" % (where, words))
     return rows
@@ -10547,8 +10555,8 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # text and the lane goes on (core VerifyCall.refusal, core/verify_run.mojo `_lane_call`): what a
                      # refusal leaves of a state, read by the calls after it. No "as", "also", "digest", "tamper" or
                      # "inout" beside it; a lane that ENDS in its refusal says "expect_refusal" instead. Either may state the
-                     # refusal by what it IS (lane w1212): words that begin "@error: " are looked for in the identity line
-                     # the C interface answers, "@error: NOT_FITTED @operation: Ridge.predict", its fields in the order
+                     # refusal by what it IS (lane w1212): words that begin "@error: " are the whole identity line the C
+                     # interface answers, "@error: NOT_FITTED @operation: Ridge.predict", its fields in the order
                      # error, operation, argument, supported, one with nothing to say left out (core/verify_error.mojo)
                      "refusal",
                      # lane w1031 (2026-12-29): "expect": this method or function call's OWN stated outputs, each by name

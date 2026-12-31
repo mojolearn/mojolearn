@@ -2,9 +2,9 @@
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A REFUSAL IS, FROM ITS WORDS (core/error_identifiers.mojo through core/refusal_result.mojo; lane w1212, 2026-12-31):
-one refusal of every identifier as its site words it, and the fields read from it. The verify's tests raise eight of the
-identifiers through the C interface (core/schema/verify_lanes.d/error_identifiers_w1212.json); the four a caller cannot make
-an identical library raise on purpose are held here alone: INTERNAL, IO_ERROR, WRONG_STATE, VERIFICATION_FAILED.
+one refusal of every identifier as its site words it, and the fields read from it. The verify's tests raise eleven of the
+identifiers through the C interface (core/schema/verify_lanes.d/error_identifiers_w1212.json); the two a caller cannot make
+a whole, installed library raise on purpose are held here alone: INTERNAL and LIBRARY_NOT_FOUND.
 
 Light: strings in memory; no fit, no device; nothing to split.
 """
@@ -12,7 +12,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.error_identifiers import error_identity, error_rows
 from core.refusal_fields import refusal_field
-from core.refusal_result import refusal_result_fields
+from core.refusal_result import refusal_result_fields, notice_result_fields
 from core.result_array import ResultArray
 
 
@@ -50,6 +50,7 @@ def test_every_identifier_has_a_refusal() raises:
         "IO_ERROR|FileNotFoundError: no file /tmp/a.onnx",
         "WRONG_STATE|RuntimeError: this Ridge has been closed",
         "VERIFICATION_FAILED|CrossVendorMismatch: worker 1 disagrees at step 3",
+        "LIBRARY_NOT_FOUND|RuntimeError: mojolearn core: the family unit 'image' of this library could not be loaded (/x/lib.so): no such file; it is installed beside the library",
     ]
     var rows = error_rows()
     require(len(said) == len(rows), "one refusal for each of the " + String(len(rows)) + " identifiers")
@@ -59,6 +60,50 @@ def test_every_identifier_has_a_refusal() raises:
         _is(String(parts[1]), String(parts[0]))
     _is(String("RuntimeError: mojolearn core: a dense matrix is shorter than its shape"), String("INTERNAL"))
     _is(String("a text of no class word"), String("INTERNAL"))
+
+
+def test_a_runtime_error_a_caller_can_act_on_is_not_internal() raises:
+    # (each identifier once per kind of site: a class word alone, RuntimeError or ValueError, would have said another)
+    _is(String("RuntimeError: structure and input must have equal rank"), String("INVALID_ARGUMENT"))
+    _is(String("RuntimeError: QH6214 qhull input error: not enough points to construct initial simplex"), String("INVALID_ARGUMENT"))
+    _is(String("RuntimeError: step() has already been called since the last update()."), String("WRONG_STATE"))
+    _is(String("ValueError: this session is closed"), String("WRONG_STATE"))
+    _is(String("RuntimeError: Root-finding calculation failed"), String("NOT_CONVERGED"))
+    _is(String("ValueError: mojolearn IVFIndex: call fit (or load) before extend"), String("NOT_FITTED"))
+    _is(String("RuntimeError: this build has no training device arrays (identical GPU builds only)"), String("NO_DEVICE_FORM"))
+    # and one part of the library contradicting another is internal, whatever class word it got
+    _is(String("ValueError: linalg native ABI: invalid gemm address count"), String("INTERNAL"))
+    _is(String("RuntimeError: geostat function entry: the request layout differs"), String("INTERNAL"))
+
+
+def _argument(reason: String, names: List[String]) raises -> String:
+    var e = error_identity("ValueError: " + reason, String("ValueError"), String("f"), names)
+    return e.argument.copy()
+
+
+def test_an_argument_is_named_only_where_the_words_are_about_it() raises:
+    var names: List[String] = ["a", "x", "y", "n", "axis"]
+    # the check that refused states it: the words begin with it, whatever they say after
+    require(_argument(String("x must be less than y, got 3"), names) == "x", "x before y")
+    require(_argument(String("mojolearn core C API: f: `axis` takes an int"), names) == "axis", "after two prefixes")
+    require(_argument(String("f() got multiple values for argument 'n'"), names) == "n", "Python's call error")
+    # the words hold exactly one name, as a whole word
+    require(_argument(String("the rows of y sum to 0"), names) == "y", "one name")
+    # they hold two: none is answered
+    require(_argument(String("the rows of x and of y differ in number"), names) == "", "two names")
+    # no name: "a" the article, a part of a word, what the caller gave
+    require(_argument(String("a singular matrix has no inverse; its axes differ"), names) == "", "no name")
+    require(_argument(String("give a float, got 'x'"), names) == "", "the caller's value")
+
+
+def test_what_a_warning_is() raises:
+    var fields = notice_result_fields(String("Maximum number of iterations 7 reached. Increase it to improve convergence."),
+                                      String("NMF"))
+    require(_value(fields, String("error")) == "NOT_CONVERGED" and _value(fields, String("operation")) == "NMF"
+            and _value(fields, String("see")) == "mojolearn describe NMF", "a fit that stopped early")
+    require(_value(fields, String("reason")).startswith("Maximum number of iterations 7 reached."), "its words")
+    var other = notice_result_fields(String("Gram matrix was provided but X was centered to fit intercept"), String(""))
+    require(_value(other, String("error")) == "" and _value(other, String("see")) == "", "a warning about something else")
 
 
 def test_an_argument_and_what_it_takes() raises:

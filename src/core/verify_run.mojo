@@ -2537,9 +2537,13 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
 def _refusal_judged(words: String, stated: String) raises -> String:
     """What a refusal the test states as `stated` is looked for in: the refusal's words, or, where it is stated by its
     identity ("@error: NOT_FITTED @operation: Ridge.predict"), the identity line of the refusal as the C interface answers
-    it (core/verify_error.mojo). Refusal path only."""
+    it (core/verify_error.mojo), which must be the stated one WHOLE: a field the test does not state is one the refusal must
+    not answer (an argument named wrongly is worse than none). Refusal path only."""
     if stated.startswith("@error: "):
-        return verify_error_line()
+        var line = verify_error_line()
+        if line != stated:  # (written so that the stated words are not found in it)
+            return line.replace("@", "@ ")
+        return line^
     return words.copy()
 
 

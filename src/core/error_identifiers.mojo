@@ -70,7 +70,8 @@ comptime ERROR_KINDS = (
     + " FileNotFoundError=IO_ERROR FileExistsError=IO_ERROR PermissionError=IO_ERROR IsADirectoryError=IO_ERROR"
     + " NotADirectoryError=IO_ERROR EOFError=IO_ERROR TimeoutError=IO_ERROR ConnectionError=IO_ERROR"
     + " ConnectionAbortedError=IO_ERROR ConnectionRefusedError=IO_ERROR ConnectionResetError=IO_ERROR"
-    + " BrokenPipeError=IO_ERROR "
+    + " BrokenPipeError=IO_ERROR EnvironmentError=IO_ERROR LibraryError=LIBRARY_NOT_FOUND"
+    + " RocmRuntimeConflict=LIBRARY_NOT_FOUND "
 )
 
 
@@ -118,6 +119,8 @@ def error_marks() -> List[String]:
         "NO_VERIFICATION_EVIDENCE|-|-|core/verify_documents.mojo|is a fast library, which makes no promise about bits",
         "NO_VERIFICATION_EVIDENCE|-|-|core/verify_data.mojo|this package's verify tables were not found",
         "NO_VERIFICATION_EVIDENCE|-|-|autograd/model_verify_entry.mojo|cannot read the expected report ",
+        "IO_ERROR|-|-|autograd/model_verify_entry.mojo|verify-model: no file ",
+        "VERIFICATION_FAILED|-|-|core/verify_documents.mojo|DIVERGENT pair: lane ",
         "OUT_OF_MEMORY|-|-|-|CUDA_ERROR_OUT_OF_MEMORY",
         "OUT_OF_MEMORY|-|-|-|cudaErrorMemoryAllocation",
         "OUT_OF_MEMORY|-|-|-|hipErrorOutOfMemory",
@@ -347,11 +350,15 @@ def _begins_with(text: String, name: String) -> Int:
 
 def _holds_word(text: String, name: String) -> Bool:
     """`text` holds `name` as a whole word: no part of a longer or a dotted name, no call ("fit("). "a" is a word of every
-    sentence: it counts in quotes or before "=" alone."""
+    sentence: it counts where no article stands, in quotes, in "f(a)", before "=", "and" or a comma."""
     if name.byte_length() == 0:
         return False
     if name == "a":
-        return text.find("'a'") >= 0 or text.find("`a`") >= 0 or text.find(" a=") >= 0
+        var forms: List[String] = ["'a'", "`a`", "(a)", " a=", " a and ", " a, "]
+        for i in range(len(forms)):  # small-loop(six forms)
+            if text.find(forms[i]) >= 0:
+                return True
+        return False
     var bytes = text.as_bytes()
     var at = text.find(name)
     while at >= 0:  # small-loop(the places of one word in one refusal)

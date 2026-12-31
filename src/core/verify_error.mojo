@@ -6,8 +6,8 @@ exported mojolearn_core_last_error_result, on one line:
 
     @error: UNSUPPORTED_GRADIENT @operation: special.gammainc @supported: x
 
-A field the refusal states nothing for is left out. A test's stated refusal that begins with "@error: " is looked for in this
-line instead of the words (core/verify_run.mojo `_refusal_judged`).
+A field the refusal states nothing for is left out. A test's stated refusal that begins with "@error: " is this whole line,
+instead of a part of the words (core/verify_run.mojo `_refusal_judged`).
 
 The C root publishes its entry's address here with the verify's other entries (capi/mojolearn_core_capi.mojo
 `verify_publish_c_entries`), one word per (vendor, mode) library. A table of its own, not a word of core/verify_c.mojo's:

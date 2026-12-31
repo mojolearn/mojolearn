@@ -1,7 +1,7 @@
 diff --git a/core/error_identifiers.mojo b/core/error_identifiers.mojo
 --- a/core/error_identifiers.mojo
 +++ b/core/error_identifiers.mojo
-@@ -263,7 +263,7 @@
+@@ -457,7 +457,7 @@
      var ends: List[String] = [" only", ";", ". ", "\n"]
      var at = reason.find(listed)
      if at >= 0:
