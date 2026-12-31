@@ -5,7 +5,7 @@
 rules_covariance.mojo, 21102; covariance/rules_empirical.mojo, 8965; covariance/rules_graphical_lasso.mojo, 21788), as autograd/rule_family.mojo asks a family for them.
 
 WHICH UNIT COMPILES IT: `stats`, the one that holds the table mojolearn.covariance.v1 (covariance/function_rows_covariance.mojo);
-graphical_lasso's table is mojolearn.estimator_forms.v1 (unit decomposition), and its rule is asked of this unit beside
+graphical_lasso's and fast_mcd's table is mojolearn.estimator_forms.v1 (unit decomposition), and their rule is asked of this unit beside
 covariance's others (capi/split/front/autograd/rule_rows.mojo `_beside`); the single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
@@ -15,7 +15,9 @@ from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from covariance.rules_graphical_lasso import GRAPHICAL_LASSO, graph_outputs, graph_state, graph_words
 from covariance.rules_empirical import EMPIRICAL_RULE, empirical_find, empirical_rule
-from covariance.rules_covariance import COVARIANCES_FIRST, covariances_find, covariances_state, covariances_words
+from covariance.rules_covariance import (
+    COVARIANCES_FIRST, covariances_find, covariances_outputs, covariances_state, covariances_words,
+)
 
 
 struct CovarianceRules(RuleFamily):
@@ -51,6 +53,8 @@ struct CovarianceRules(RuleFamily):
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
         if rule == GRAPHICAL_LASSO:
             graph_outputs(call, outputs, dims)
+        else:
+            covariances_outputs(call, outputs, dims)
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:

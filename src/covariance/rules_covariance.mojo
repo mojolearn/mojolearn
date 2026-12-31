@@ -6,17 +6,19 @@ function_rule_state.mojo), after scikit-learn's definitions.
 
   covariance.oas, ledoit_wolf, ledoit_wolf_shrinkage   the covariance shrunk towards the mean variance, or the share itself
   covariance.log_likelihood          (log det P - tr(S P) - p log 2 pi) / 2
+  covariance.fast_mcd                the mean and the covariance of the rows it kept, and every row's distance under them, the choice
+                                     of the rows standing
 
 CARE: once per node, output and set of shapes; no loop over rows. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_rows import _centred, _is_table
-from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_checked
 from autograd.function_rules_expr import rule_row
 
 comptime COVARIANCES_FIRST = 21102
 
 comptime COVARIANCE_NAMES: StaticString = """
-covariance.oas,covariance.ledoit_wolf,covariance.ledoit_wolf_shrinkage,covariance.log_likelihood
+covariance.oas,covariance.ledoit_wolf,covariance.ledoit_wolf_shrinkage,covariance.log_likelihood,covariance.fast_mcd
 """
 
 comptime _LOG_2PI = 1.8378770664093453
@@ -30,13 +32,48 @@ def covariances_find(name: String) raises -> Int:
 
 def covariances_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
+    if name == "covariance.fast_mcd":
+        return String(". Its rule serves X, for the location, the covariance and the distances of the rows it kept; which rows are kept "
+                      + "is a decision")
     return String(". Its rule serves dense real matrices") if covariances_find(name) >= 0 else String("")
+
+
+def covariances_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+    """The rows fast_mcd kept, a mark each, beside what it makes of them."""
+    var x = call.array("X")
+    if call.name == "covariance.fast_mcd" and x >= 0 and call.in_shapes[x].ndim == 2 and call.output != 2:
+        outputs = [STATED_WHOLE + 2]
+        dims = [[call.in_shapes[x].d[0]]]
+
+
+def _of_kept(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The mean m of the h rows kept, their covariance S = (1 / h) sum (x - m)(x - m)', and every row's (x - m)' S^-1 (x - m)."""
+    var x = s.arg(String("X"))
+    if not _is_table(s, x) or call.output > 3 or len(s.others) != 1:
+        return -1
+    var n = s.p.dim(x, 0)
+    var d = s.p.dim(x, 1)
+    var kept = s.p.reshape(s.others[0], [n, 1])
+    var many = s.p.sum(kept, [0])
+    var middle = s.p.div(s.p.sum(s.p.mul(x, kept), [0]), many)  # (1, d)
+    var made = middle
+    if call.output != 0:
+        var apart = s.p.sub(x, middle)
+        made = s.p.div(s.p.matmul(s.p.transpose(s.p.mul(apart, kept)), apart), many)
+        if call.output == 3:
+            var solved = s.call(String("linalg.solve"), [String("a"), String("b")], [made, s.p.transpose(apart)], [d, n])
+            made = s.p.sum(s.p.mul(s.p.transpose(solved), apart), [1])
+    made = s.p.line(made)
+    stated_checked(s, made, s.answer)
+    return made
 
 
 def covariances_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
     if call.complex:
         return -1
+    if call.name == "covariance.fast_mcd":
+        return _of_kept(call, s)
     if call.name == "covariance.log_likelihood":
         var emp = s.arg(String("emp_cov"))
         var precision = s.arg(String("precision"))

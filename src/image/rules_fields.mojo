@@ -14,8 +14,8 @@ AN AXIS' MAP IS ASKED OF THE FUNCTION ITSELF: the resize of the identity along i
 the call's own convention, order, boundary and smoothing. Nothing here knows a filter's taps.
 
 THE CHECK: where a formula does not give the function's own answer to 0.002 of the field's size, the backward is refused in words.
-REFUSED in words: a box or a reducing_gap, an axis above 4,096, labels. The registrations (register_rigid, register_affine,
-demons_registration) answer what their last iteration left: they have no equation the answer solves.
+REFUSED in words: a box or a reducing_gap, an axis above 4,096, labels. (The registrations, step by step:
+image/rules_registration.mojo.)
 
 CARE: once per node, output and set of shapes; the loops are over a call's axes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, rule_axes_text, RULE_EQ, RULE_GT, RULE_LT
@@ -41,9 +41,6 @@ def fields_find(name: String) raises -> Int:
 
 def fields_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
-    if name.startswith("medimg.register_") or name == "medimg.demons_registration":
-        return String(". It answers what its last iteration left, which solves no equation: differentiate the loss through warp at the "
-                      + "transform it found")
     if fields_find(name) < 0:
         return String("")
     if name.startswith("image."):

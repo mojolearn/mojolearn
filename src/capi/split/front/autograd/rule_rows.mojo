@@ -189,8 +189,8 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_SIGNAL  # (signal/rule_rows_signal.mojo)
     if table == SPLIT_UNIT_DECOMPOSITION and name.startswith("linalg."):
         return SPLIT_UNIT_LINALGFN  # (decomposition/rule_rows_linalg.mojo)
-    if table == SPLIT_UNIT_DECOMPOSITION and name == "covariance.graphical_lasso":
-        return SPLIT_UNIT_STATS  # (covariance/rules_graphical_lasso.mojo, beside covariance's others)
+    if table == SPLIT_UNIT_DECOMPOSITION and name.startswith("covariance."):
+        return SPLIT_UNIT_STATS  # (graphical_lasso, fast_mcd: covariance/rule_rows_covariance.mojo, beside covariance's others)
     if table == SPLIT_UNIT_LINALGFN and name.startswith("sparse."):
         return SPLIT_UNIT_SPECTRAL  # (spectral/rule_rows_sparse.mojo)
     if table == SPLIT_UNIT_OPERATORS:
