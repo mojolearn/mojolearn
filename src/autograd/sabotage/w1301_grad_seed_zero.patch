@@ -1,7 +1,7 @@
 diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
 --- a/autograd/program_derive.mojo
 +++ b/autograd/program_derive.mojo
-@@ -445,7 +445,7 @@
+@@ -462,7 +462,7 @@
          raise Error("ValueError: " + what + ": the program answers " + String(r.b.shape(r.answer).count()) + " numbers; "
                      + "a gradient is of one number (the derivative of every number is Program.jacrev or Program.jacfwd)")
      r.idle_but(asked)

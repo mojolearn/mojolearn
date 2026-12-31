@@ -312,17 +312,22 @@ struct SpecialRules(BackwardRules, ImplicitlyCopyable, Movable):
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],
     ) raises:
         if tag == SPF_TAG_UNARY:
+            if saved.i1 == SPF_TRIGAMMA:
+                # audit w1333: the trigamma node (a recorded backward of digamma alone makes one) has its VJP in a
+                # kernel of its own, so that the kernel below holds lgamma's and digamma's words alone. One compare a
+                # backward of a special unary node, before its launch. (Stated before the launch below, whose
+                # statements two fault patches read as they stand: autograd/checks/sabotage/coverage_special_digamma_*)
+                var third = Args()
+                third.p0 = inputs[0]
+                third.p2 = upstream
+                third.p3 = gradients[0]
+                ex.launch[OP_SPF_TRIGAMMA_VJP](third, saved.i0)
+                return
             var a = Args()
             a.p0 = inputs[0]
             a.p2 = upstream
             a.p3 = gradients[0]
             a.i1 = saved.i1
-            if saved.i1 == SPF_TRIGAMMA:
-                # audit w1333: the trigamma node (a recorded backward of digamma alone makes one) has its VJP in a
-                # kernel of its own, so that the kernel below holds lgamma's and digamma's words alone. One compare a
-                # backward of a special unary node, before its launch
-                ex.launch[OP_SPF_TRIGAMMA_VJP](a, saved.i0)
-                return
             ex.launch[OP_SPF_UNARY_VJP](a, saved.i0)
             return
         if tag == SPF_TAG_COUNT:

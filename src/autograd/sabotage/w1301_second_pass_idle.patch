@@ -1,7 +1,7 @@
 diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
 --- a/autograd/program_derive.mojo
 +++ b/autograd/program_derive.mojo
-@@ -531,7 +531,7 @@
+@@ -548,7 +548,7 @@
      var second = -1
      if total >= 0:
          r.absorb()
