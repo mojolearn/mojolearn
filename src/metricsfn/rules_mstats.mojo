@@ -11,7 +11,7 @@ guard refuses; where the function leaves NaNs out (nan_policy='omit', pointbiser
 
   moments          gmean, hmean, moment, skew, kurtosis, variation, tmean, tvar, tsem, sem, describe, zmap, zscore
   tests            t (three), Pearson's and the point biserial r, linregress, f_oneway, chi-square, skewness, kurtosis, normality,
-                   the comparison of two medians
+                   the comparison of two medians, the distance of a sample from a law (ks_1samp, kstest)
   order statistics tmin, tmax, the quantiles (interpolated, Harrell and Davis', and their standard errors), the ideal fourths, the
                    interval of the median, the slopes of Theil and Sen, by season too, and of Siegel. The sorted places are constant between ties;
                    which place is read depends on how many values count and is computed from it
@@ -30,7 +30,7 @@ from autograd.program import same_shape
 from autograd.rule_text import rule_row
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NUMBERS
 from metricsfn.rules_power_transform import lines_extent as _extent, lines_total as _total
-from metricsfn.rules_samples import _axes, _lines, _pair_answer, _shape_score, _still, _tail_of
+from metricsfn.rules_samples import _axes, _law_below, _lines, _pair_answer, _shape_score, _still, _tail_of
 
 comptime MSTATS_RULE = 21270
 
@@ -42,7 +42,7 @@ stats.mstats.tmin,stats.mstats.tmax
 stats.mstats.ttest_1samp,stats.mstats.ttest_onesamp,stats.mstats.ttest_rel,stats.mstats.ttest_ind
 stats.mstats.pearsonr,stats.mstats.pointbiserialr,stats.mstats.linregress,stats.mstats.theilslopes,stats.mstats.siegelslopes
 stats.mstats.f_oneway,stats.mstats.obrientransform,stats.mstats.argstoarray,stats.mstats.chisquare
-stats.mstats.skewtest,stats.mstats.kurtosistest,stats.mstats.normaltest
+stats.mstats.skewtest,stats.mstats.kurtosistest,stats.mstats.normaltest,stats.mstats.ks_1samp,stats.mstats.kstest
 stats.mstats.trim,stats.mstats.trima,stats.mstats.trimr,stats.mstats.trimboth,stats.mstats.trimtail,stats.mstats.winsorize
 stats.mstats.trimmed_mean,stats.mstats.trimmed_var,stats.mstats.trimmed_std,stats.mstats.trimmed_stde,stats.mstats.trimmed_mean_ci
 stats.mstats.mquantiles,stats.mstats.scoreatpercentile,stats.mstats.mjci,stats.mstats.mquantiles_cimj
@@ -70,9 +70,10 @@ def fn_mstats_words(name: String) raises -> String:
     if fn_mstats_find(name) < 0:
         if name == "stats.mstats.mode" or name == "stats.mstats.find_repeats" or name == "stats.mstats.count_tied_groups":
             return String(". It counts equal values: moving a value by any amount changes which are equal, so it has no derivative")
-        if name.startswith("stats.mstats.ks"):
-            return String(". The largest distance between two step functions and its p-value have no rule here: use the statistic's own samples")
         return String(". It is made of ranks and signs alone: it does not move with the values between ties and jumps at one")
+    if name == "stats.mstats.ks_1samp" or name == "stats.mstats.kstest":
+        return (String(". Its rule serves a sample against a law of stats by its name whose distribution function has a rule, args given as ")
+                + "numbers; the distance between two samples is made of ranks alone: it does not move with the values between ties")
     if name == "stats.mstats.ttest_ind":
         return String(". Its rule serves the p-value where its degrees of freedom are not made of the data (equal_var=True)")
     if name == "stats.mstats.winsorize":
@@ -188,6 +189,8 @@ def fn_mstats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return _samples(call, s, name)
     if name == "chisquare":
         return _frequencies(call, s)
+    if name == "ks_1samp" or name == "kstest":
+        return _distance_from_law(call, s, name)
     if name.endswith("test"):
         return _shape_tests(call, s, name)
     if name.startswith("trimmed_"):
@@ -534,6 +537,51 @@ def _shape_tests(call: RuleCall, mut s: RuleStatement, name: String) raises -> I
     var third = _shape_moment(s, h, middle, 3) if name != "kurtosistest" else -1
     var fourth = _shape_moment(s, h, middle, 4) if name != "skewtest" else -1
     return _shape_score(call, s, third, fourth, h.n)
+
+
+def _distance_from_law(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
+    """ks_1samp, and kstest against a named law: the largest distance between the law's distribution function F and the sample's steps,
+    max of (i + 1) / n - F(x_i) and F(x_i) - i / n over the n sorted values. Which step is the farthest is constant between ties, so the
+    statistic moves with that one value, by the law's density; its p-value moves with the statistic, and n is a count."""
+    var own = String("data1") if name == "kstest" else String("x")
+    var given = s.arg(own)
+    if given < 0 or call.output > 3:
+        return -1
+    if call.output == 3:
+        return _still(call, s)
+    var mask = s.arg(own + "_mask")
+    var h = _weighed(call, s, s.p.line(given), -1 if mask < 0 else s.p.line(mask), False)
+    var r = _sorted_rows(s, h)
+    # (a place without a value takes the first one's, where the law's function is defined; it is out of the largest below)
+    var first = s.hold(_at(s, r, s.p.number(r.n, Float32(0))))
+    var x = s.p.pick(r.w, r.x, first)
+    var below = _law_below(call, s, call.text(String("data2") if name == "kstest" else String("cdf"), String("")), x)
+    if below < 0:
+        return -1
+    var n = _extent(s, x)
+    var places = s.p.reshape(_counting(s.p, n), [1, n])
+    var side = call.text("alternative", String("two-sided"))
+    var names: List[String] = [String("w"), String("i"), String("n"), String("f")]
+    var values: List[Int] = [r.w, places, r.n, below]
+    var above = s.formula(String("w*((i+1)/n-f)-(1-w)"), names, values)
+    var under = s.formula(String("w*(f-i/n)-(1-w)"), names, values)
+    var each = above if side == "greater" else (under if side == "less" else s.p.join([above, under], 1))
+    var most = s.p.largest(each, [1])
+    if call.output == 2:
+        # the value the farthest step stands at
+        var there = s.p.compare(RULE_EQ, each, s.hold(most))
+        var where_from = x if side == "greater" or side == "less" else s.p.join([x, x], 1)
+        return _known(s, s.p.div(_total(s, s.p.mul(there, where_from)), _total(s, there)))
+    if call.output == 0:
+        return _known(s, most)
+    var method = call.text("method", String("auto"))
+    var one = side == "greater" or side == "less"
+    if method == "asymp" and not one:
+        var far = s.formula(String("d*sqrt(n)"), [String("d"), String("n")], [most, r.n])
+        return _known(s, s.call(String("stats.kstwobign.sf"), [String("x")], [far], s.p.dims(far)))
+    var law = String("stats.ksone.sf") if one or method == "approx" else String("stats.kstwo.sf")
+    var tail = s.call(law, [String("x"), String("n")], [most, r.n], s.p.dims(most))
+    return _known(s, tail if one or method != "approx" else s.p.scale(tail, Float32(2)))
 
 
 # ------------------------------------------------------------------------------------------------ trims
