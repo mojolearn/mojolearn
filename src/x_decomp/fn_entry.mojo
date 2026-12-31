@@ -91,7 +91,7 @@ from core.result_store import (
     ResultArray, result_mint, result_at, result_field, result_hold_device, result_device, result_release,
 )
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_LINALG
 from x_decomp.descriptor_schema import (
     RSVD_RANGE, XD_CAPABILITIES, XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_EYE, XD_DEV_FREE, XD_DEV_LU_SOLVE_T, XD_DEV_PART,
     XD_PART_DIAGONAL, XD_PART_LOWER, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER, XD_PART_TRIDIAGONAL, XD_PART_UPPER,
@@ -116,8 +116,9 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
 from x_decomp.matrix_norm_run import (
     NORM_ORD_NONE, NORM_ORD_NUMBER, norm_reduce_into, norm_svd_values, matrix_ord_ok, matrix_norms,
-    matrix_norms_there,
+    matrix_norms_there, norm_inf64,
 )
+from x_decomp.ill_conditioned import ill_conditioned_notice, ill_conditioned_words, stack_norms, stack_norms_there
 from x_decomp.norm_cell import NORM_MAXABS
 # lane w729: linalg.lu of a rectangular matrix, on this library's column
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -322,14 +323,14 @@ def _resident_x(kit: DKit, b_address: Int, b: _Rhs, n: Int, da: Int, dlu: Int, d
 
 
 def _singular_notice(mut fields: List[ResultArray], singular: Int):
-    """lane owed-py: a factor with an exactly zero diagonal leaves the RuntimeWarning the old package raised for
+    """lane owed-py: a factor with an exactly zero diagonal leaves the warning (SciPy's LinAlgWarning) the old package raised for
     lu_factor and solve (bindings/linalg_decomp_native_unpack.mojo `_singular_warning` at e8b04101e1^, scipy's words) on
     the RESULT, every adapter's warning (mojolearn_result_notice); was only the field "singular", which no adapter
     warned from. Nothing for a regular factor; once per call."""
     if singular == 0:
         return
     var texts: List[String] = [String("Diagonal number ") + String(singular) + " is exactly zero. Singular matrix."]
-    var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_RUNTIME]
+    var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_LINALG]
     result_notices_append(fields, texts, categories)
 
 
@@ -532,7 +533,7 @@ def _lu_factor_stack(a: _IntP, q: _IntP, shape: List[Int], n: Int, items: Int) r
                       src=_F32P(unsafe_from_address=a[unsafe_offset=_A_IN0]), count=items * cells)
         fields.append(_shaped(String("a"), MEMBER_F32, shape, a_words^))
     if len(notices) > 0:
-        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_RUNTIME)
+        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_LINALG)
         result_notices_append(fields, notices, categories)
     return result_mint(-1, fields^)
 
@@ -875,8 +876,30 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     _ = len(scratch)  # read through its address above
     if singular_slices.byte_length() > 0:
         raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
+    var told = List[String]()
+    if not structured:
+        var xd = _lin_entry(a, q)
+        var lin = _lin_table(a)
+        var an = stack_norms(xd, lin, a[unsafe_offset=_A_IN0], _count(a_batch), n, n, norm_inf64() if transposed else 1.0)
+        var bn = stack_norms(xd, lin, a[unsafe_offset=_A_IN1], _count(b_batch), n, nrhs, 1.0)
+        var xn = stack_norms(xd, lin, Int(x_words.unsafe_ptr()), items, n, nrhs, 1.0)
+        told = _ill_conditioned(an, bn, xn, out_batch, a_batch, b_batch)
     fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
+    ill_conditioned_notice(fields, told)
     return result_mint(-1, fields^)
+
+
+def _ill_conditioned(
+    an: List[Float32], bn: List[Float32], xn: List[Float32], out_batch: List[Int], a_batch: List[Int], b_batch: List[Int]
+) -> List[String]:
+    """What is said of the broadcast stack's ill-conditioned systems (x_decomp/ill_conditioned.mojo), from the norms of the
+    matrices, of the right-hand sides and of the answers. Once per call."""
+    var told = List[String]()
+    for m in range(len(xn)):  # small-loop(the stack's systems: one quotient each)
+        var words = ill_conditioned_words(m, an[_item_index(m, out_batch, a_batch)], bn[_item_index(m, out_batch, b_batch)], xn[m])
+        if words.byte_length() > 0:
+            told.append(words^)
+    return told^
 
 
 def _tridiagonal(src: Int, dst: _F32P, n: Int):
@@ -1660,8 +1683,16 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
         _ = len(scalars)
         if singular_slices.byte_length() > 0:
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
+    var told = List[String]()
+    if count > 0 and finite and (assume == _ASSUME_NONE or assume == _ASSUME_GENERAL):
+        var xd = _lin_entry(a, q)
+        var lin = _lin_table(a)
+        var batch = _batch_shape(shape)
+        told = _ill_conditioned(stack_norms(xd, lin, a[unsafe_offset=_A_IN0], items, n, n, 1.0), [Float32(1.0)],
+                                stack_norms(xd, lin, Int(out.unsafe_ptr()), items, n, n, 1.0), batch, batch, List[Int]())
     var fields = List[ResultArray]()
     fields.append(_shaped(String("ainv"), MEMBER_F32, shape, out^))
+    ill_conditioned_notice(fields, told)
     return result_mint(-1, fields^)
 
 
@@ -2208,7 +2239,7 @@ def _lu_factor_lent(
             kit.close()
     call.give(fields)
     if len(notices) > 0:
-        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_RUNTIME)
+        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_LINALG)
         result_notices_append(fields, notices, categories)
     return result_mint(-1, fields^)
 
@@ -2278,6 +2309,7 @@ def _solve_lent(
     """`_solve`'s systems. A one-element a is the one system a x = b with every word of b a right-hand side."""
     var fields = List[ResultArray]()
     var x_at = call.make(fields, String("x"), out_shape)
+    var told = List[String]()
     if not finite:
         lent_fill(x_at, total, bitcast[DType.float32](UInt32(0x7FC00000)))
     else:
@@ -2301,7 +2333,18 @@ def _solve_lent(
             if a_scalar:
                 raise Error("LinAlgError: A singular matrix detected.")
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular + "] are singular.")
+        if not a_scalar and (assume == _ASSUME_NONE or assume == _ASSUME_GENERAL):
+            var xd = _lin_entry(a, q)
+            var kit = LinKit(xd, _lin_capabilities(xd))
+            try:
+                var an = stack_norms_there(kit, a[unsafe_offset=_A_IN0], call.lies(0), _count(a_batch), n, n, norm_inf64() if transposed else 1.0)
+                var bn = stack_norms_there(kit, a[unsafe_offset=_A_IN1], call.lies(1), _count(b_batch), n, nrhs, 1.0)
+                var xn = stack_norms_there(kit, x_at, True, items, n, nrhs, 1.0)
+                told = _ill_conditioned(an, bn, xn, out_batch, a_batch, b_batch)
+            finally:
+                kit.close()
     call.give(fields)
+    ill_conditioned_notice(fields, told)
     return result_mint(-1, fields^)
 
 
@@ -2312,6 +2355,7 @@ def _inv_lent(
     """`_inv`'s matrices: each one's solve of the identity."""
     var fields = List[ResultArray]()
     var out_at = call.make(fields, String("ainv"), shape)
+    var told = List[String]()
     if not finite:
         lent_fill(out_at, count, bitcast[DType.float32](UInt32(0x7FC00000)))
     else:
@@ -2339,7 +2383,18 @@ def _inv_lent(
             holder.close()
         if singular.byte_length() > 0:
             raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular + "] are singular.")
+        if assume == _ASSUME_NONE or assume == _ASSUME_GENERAL:
+            var xd = _lin_entry(a, q)
+            var kit = LinKit(xd, _lin_capabilities(xd))
+            try:
+                var an = stack_norms_there(kit, a[unsafe_offset=_A_IN0], True, items, n, n, 1.0)
+                var xn = stack_norms_there(kit, out_at, True, items, n, n, 1.0)
+                var batch = _batch_shape(shape)
+                told = _ill_conditioned(an, [Float32(1.0)], xn, batch, batch, List[Int]())
+            finally:
+                kit.close()
     call.give(fields)
+    ill_conditioned_notice(fields, told)
     return result_mint(-1, fields^)
 
 

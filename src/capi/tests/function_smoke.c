@@ -626,12 +626,12 @@ static int64_t present_byte(int64_t function, int64_t result, const char *name) 
 /* The schema's "entry_omits" (src/core/schema/functions/decomposition.json lu_factor's a, signal.json lfilter's zf):
    an output the entry writes for some calls only is absent in "@present" when the entry's RESULT holds no such field
    (core/function_call.mojo FunctionOutputSpec.entry_may_omit), never a missing field read as absent by an adapter's
-   catch-all. And the singular factor's RuntimeWarning, a RESULT notice every adapter raises (x_decomp/fn_entry.mojo
+   catch-all. And the singular factor's LinAlgWarning, a RESULT notice every adapter raises (x_decomp/fn_entry.mojo
    `_singular_notice`; the old package's words, bindings/linalg_decomp_native_unpack.mojo `_singular_warning` at
    e8b04101e1^, scipy.linalg.lu_factor's). Expectations from scipy's definition, never from our output. */
 static void omits_case(void) {
     /* lu_factor([[1, 2], [2, 4]]): partial pivoting takes row 2 (2, 4); L21 = 0.5, U22 = 2 - 0.5 * 4 = 0 exactly: the
-       second diagonal is zero, "Diagonal number 2 is exactly zero. Singular matrix.", RuntimeWarning (category 2); a
+       second diagonal is zero, "Diagonal number 2 is exactly zero. Singular matrix.", LinAlgWarning (category 21); a
        singular factor is a plain pair (pair 0), so the float32 A is not kept: 'a' absent */
     static const char *const LU_KEYS[] = {"a"};
     static const int64_t LU_ROWS[] = {2};
@@ -663,8 +663,8 @@ static void omits_case(void) {
             char text[256] = "";
             int64_t category = -9, length = -9;
             OK(mojolearn_result_notice(result, 0, &category, text, (int64_t)sizeof text, &length));
-            CHECK(category == 2 && strcmp(text, "Diagonal number 2 is exactly zero. Singular matrix.") == 0,
-                  "lu_factor's singular warning: category %lld \"%s\", expected 2 (RuntimeWarning) \"Diagonal number 2 "
+            CHECK(category == 21 && strcmp(text, "Diagonal number 2 is exactly zero. Singular matrix.") == 0,
+                  "lu_factor's singular warning: category %lld \"%s\", expected 21 (LinAlgWarning) \"Diagonal number 2 "
                   "is exactly zero. Singular matrix.\"", (long long)category, text);
             OK(mojolearn_result_free(result));
         }

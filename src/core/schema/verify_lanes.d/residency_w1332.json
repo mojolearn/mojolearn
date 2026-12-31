@@ -1,0 +1,12 @@
+{"source": "lane w1332 (2026-12-31): a call refused after its run holds none of its answers on the device. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1332.refused-after-its-run", "profile": "identity",
+   "note": "stats.median_test of two samples of the session that are all 1: the counts that refuse the call are read after the run that wrote its four answers. The verify counts the device answers alive before and after a refused call of a session (core/verify_run.mojo `_lane_call`). The tamper moves the first sample's copy read back at the end, never the refused call's samples.",
+   "expect_source": "By hand: the grand median of 1, 1, 1, 1 is 1 and nothing lies above it. Fault arm w1332-refused-answers-kept on a GPU library: the four answers stay allocated: REFUSED.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}], "as": "$y"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [3.0, 5.0]}], "as": "$z"},
+             {"method": "function", "refusal": "All values are below the grand median (1.0)", "values": [{"key": "function", "kind": "str", "text": "stats.median_test"}, {"key": "arguments", "kind": "str", "text": "{\"samples\": {\"@input\": [0, 1]}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$y"}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$z"}], "expect": [{"name": "array", "values": [3.0, 5.0], "atol": 0}], "digest": true}]}
+ ]}

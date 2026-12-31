@@ -1,0 +1,10 @@
+diff --git a/x_decomp/ill_conditioned.mojo b/x_decomp/ill_conditioned.mojo
+--- a/x_decomp/ill_conditioned.mojo
++++ b/x_decomp/ill_conditioned.mojo
+@@ -45,5 +45,5 @@
+     """What is said of the system whose matrix, right-hand side and answer have these norms; nothing of a sound one."""
+     var size = Float64(a) * Float64(x)  # (of two float32: no overflow)
+-    if not (Float64(b) < _EPSILON * size):  # (a NaN, an answer that overflowed to one, says nothing)
++    if not (Float64(b) < Float64(0.0) * size):  # SABOTAGE (w1332-rcond-unsaid)
+         return String("")
+     return "slice " + String(item) + " has rcond = " + String(Float64(b) / size)
