@@ -14,15 +14,18 @@ numbers and its own arguments, so the gradient passes in both.
   short_time_istft            the slices' inverse transforms times the dual window, each sample the sum of the slices over it
 
 AN OBJECT'S SETTINGS (hop, fs, mfft, mode, scaling, phase) reach its methods as an array, whose numbers a rule does not see when it is
-bound: the slices' places, the frequencies and the padding are computed in the program from them.
+bound: the slices' places, the frequencies and the padding are computed in the program from them. That array holds whole numbers and
+codes beside fs: no gradient passes in it, and it is refused by its name.
 CARE: signal/rules_roots.mojo's; nothing loops over samples or slices. State: none. Unsafe memory operations: none."""
+from std.math import sqrt
 from autograd.function_rule_kit import RuleCall, RULE_EQ, rule_mark
-from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _add_at, _counting, _from_last, _index, _spread
 from autograd.rule_text import rule_cut, rule_row
 from signal.rules_forms import spiral
 from signal.rules_roots import (
-    Pair, given_setting, pair_answer, pair_div, pair_given, pair_held, pair_mul, pair_numbers, pair_sub, pair_times, setting,
+    Pair, given_setting, pair_answer, pair_div, pair_given, pair_held, pair_mul, pair_numbers, pair_sub, pair_times,
+    served_beside, setting,
 )
 from signal.rules_signal2 import _value_text
 from signal.rules_spectra import _as_lines, _axis_at, _from_lines, waves_over
@@ -80,7 +83,7 @@ def fn_objects_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         made = _slices(call, s, name == "short_time_spectrogram")
     else:
         made = _windows(call, s, name)
-    return -1 if made < 0 else _beside(s, made)
+    return -1 if made < 0 else served_beside(s, made, OBJECTS_SERVES, call.name)
 
 
 # ================================================================================================ the chirp transforms
@@ -272,7 +275,7 @@ def _windows(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
         win = pair_times(s, win, by)
         dual = pair_div(s, dual, Pair(1, by, s.constant(0.0)))
     elif how == "unitary" and equal:
-        var root = Float64(call.whole("mfft", win.n)) ** 0.5
+        var root = sqrt(Float64(call.whole("mfft", win.n)))
         win = pair_times(s, win, s.constant(1.0 / root))
         dual = pair_times(s, dual, s.constant(root))
     elif how != "":

@@ -1,7 +1,7 @@
 diff --git a/signal/rules_designs.mojo b/signal/rules_designs.mojo
 --- a/signal/rules_designs.mojo
 +++ b/signal/rules_designs.mojo
-@@ -234,2 +234,2 @@
+@@ -240,2 +240,2 @@
 -    y = s.p.div(y, order)
 +    y = s.p.div(s.hold(y), order)  # SABOTAGE w1246-ripple-held: the elliptic poles' place does not move with the losses
      var log_q = s.p.div(log_q1, order)

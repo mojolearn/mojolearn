@@ -41,16 +41,19 @@ THE STOP EDGES of iirdesign's bandstop: the pass edge of least order in the inte
 stop edges ask the same order, p0 p1 = s0 s1: p0* = max(p0, s0 s1 / p1), p1* = min(p1, s0 s1 / p0). (With p0 raised, the order falls while
 p0 p1 < s0 s1, where the upper stop edge asks more, and rises past it.)
 
-REFUSED IN WORDS: roots nearer than float32 tells apart, in the sections; order above ROOTS_MOST.
+REFUSED IN WORDS: roots nearer than float32 tells apart, in the sections; order above ROOTS_MOST; ws and gstop where they only choose the
+order (`_refuse_order_alone`); by its name, what DESIGN_SERVES does not list (kaiserord's width: the number of taps alone).
+A BAND'S DOUBLE ROOT. A real pole p with |p| bw / 2 = wo gives two equal roots (butter of order 1 between 1/4 and 3/4). Each has no
+derivative; b, a and the sections, which hold the two evenly, have one, and `_split` takes it from two roots a few thousandth parts beside it.
 CARE: signal/rules_roots.mojo's. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_GE, RULE_GT
-from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_beside as _beside
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE
 from autograd.function_rule_steps import _counting
 from autograd.rule_text import rule_cut, rule_row
 from signal.rules_roots import (
     Pair, ROOTS_MOST, moved_polynomial, moved_sections, one_of, pair_add, pair_answer, pair_choice, pair_div,
     pair_given, pair_held, pair_join, pair_mul, pair_number, pair_of_rows, pair_part, pair_repeated, pair_scale, pair_size2,
-    pair_sqrt, pair_sub, pair_times, sections_with_gain, setting,
+    pair_sqrt, pair_sub, pair_times, sections_with_gain, served_beside, setting,
 )
 from signal.rules_signal2 import _value_text
 
@@ -103,7 +106,7 @@ signal.iircomb|Q
 signal.gammatone|freq
 signal.kaiser_beta|a
 signal.kaiser_atten|width
-signal.buttord|wp, ws, gpass, gstop and fs, for wn
+signal.buttord|wp, ws, gpass and fs, for wn
 signal.cheb1ord|wp, ws and fs, for wn
 signal.cheb2ord|wp, ws, gpass, gstop and fs, for wn
 signal.ellipord|wp, ws and fs, for wn
@@ -137,6 +140,9 @@ def fn_designs_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[Li
         outputs.append(STATED_WHOLE)
         dims.append(List[Int]())
 
+
+comptime _EDGE_WORDS = "ws only chooses the order of a filter that is no bandstop one, a whole number: give ws without a gradient"
+comptime _LOSS_WORDS = "gstop only chooses the order of this type of filter, a whole number: give gstop without a gradient"
 comptime _NEAR_WORDS = "two roots of the filter are nearer than float32 tells apart, so which section holds which is not known"
 
 
@@ -366,11 +372,20 @@ def _gain_of(mut s: RuleStatement, kind: Int, points: _Points, index: Int, order
 # ================================================================================================ the change of band
 def _split(mut s: RuleStatement, r: Pair, wo: Int, known: Pair) raises -> Pair:
     """r + sqrt(r^2 - wo^2) of each r, then r - sqrt(..), as the function lists them. `known` (held; n 0: none): the 2 n answers, whose
-    first n say on which side of r each root was taken (a real r with |r| < wo has two of the same real part). The smaller of two far
-    apart is wo^2 over the other."""
+    first n say on which side of r each root was taken (a real r with |r| < wo has two of the same real part); n 0 also says that the
+    answer holds each pair evenly (module note A BAND'S DOUBLE ROOT). The smaller of two far apart is wo^2 over the other."""
     var square = s.p.mul(wo, wo)
     var inside = Pair(r.n, s.p.sub(s.p.sub(s.p.mul(r.re, r.re), s.p.mul(r.im, r.im)), square),
                       s.p.scale(s.p.mul(r.re, r.im), Float32(2)))
+    if known.n == 0:
+        # (the answer holds each pair evenly, so what it moves by is that of any two roots near them: r +- d for the double root r is
+        # off by d^2 / r^2 = 1e-5, where 1 / d of a d that is only rounding, or 0, is no slope)
+        var names: List[String] = [String("a"), String("b"), String("q")]
+        var held = pair_held(s, inside)
+        var args: List[Int] = [held.re, held.im, s.hold(square)]
+        var lift = s.hold(s.formula(String("where(le(sqrt(a*a+b*b),1e-5*q),1e-5*q-a,0)"), names, args))
+        var level = s.hold(s.formula(String("where(le(sqrt(a*a+b*b),1e-5*q),-b,0)"), names, args))
+        inside = Pair(r.n, s.p.add(inside.re, lift), s.p.add(inside.im, level))
     var root = pair_sqrt(s, inside)
     var up = pair_add(s, r, root)
     var down = pair_sub(s, r, root)
@@ -539,7 +554,7 @@ def fn_designs_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             return -1
         var pairing = call.text("pairing", String("minimal") if call.truth("analog", False) else String("nearest"))
         var made = _sections(call, s, z, p, k, pairing)
-        return -1 if made < 0 else _beside(s, made)
+        return -1 if made < 0 else served_beside(s, made, DESIGN_SERVES, call.name)
     var made = -1
     if name == "iirnotch" or name == "iirpeak":
         made = _notch(call, s, name == "iirpeak")
@@ -568,7 +583,7 @@ def fn_designs_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         made = _by_losses(call, s)
     else:
         made = _by_order(call, s, name)
-    return -1 if made < 0 else _beside(s, made)
+    return -1 if made < 0 else served_beside(s, made, DESIGN_SERVES, call.name)
 
 
 def _output_word(call: RuleCall, names: String) -> String:
@@ -684,6 +699,7 @@ def _by_losses(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var q = _warped(s, call, ws, analog, 1.0)
     # the band the edges say: known where neither is a tensor, else both are written out and the numbers choose
     var above = s.hold(s.p.compare(RULE_GE, s.p.narrow(wp, 0, 0, 1), s.p.narrow(ws, 0, 0, 1)))
+    _refuse_order_alone(s, kind, two, above)
     var order = _own_order(call, s, kind, wp, ws)
     var made = -1
     for side in range(2):  # small-loop(lowpass or bandstop, then highpass or bandpass)
@@ -693,6 +709,18 @@ def _by_losses(call: RuleCall, mut s: RuleStatement) raises -> Int:
             return -1
         made = one if made < 0 else s.p.pick(s.p.reshape(above, List[Int](length=s.p.rank(one), fill=1)), one, made)
     return made
+
+
+def _refuse_order_alone(mut s: RuleStatement, kind: Int, two: Bool, above: Int) raises:
+    """No gradient in what only chooses the order, a whole number: the stop edges of every filter but a bandstop one (whose pass edges
+    they move), and the stopband's loss of a Butterworth filter or of a Chebyshev one of type I. A 0 there would say that they do
+    nothing. `above`: the pass edge is not below the stop edge (of two: a bandpass filter)."""
+    if s.side == 0:
+        return
+    if s.wants(String("ws")):
+        s.refuse(above if two else s.constant(1.0), String(_EDGE_WORDS))
+    if s.wants(String("gstop")) and (kind == _BUTTER or kind == _CHEBY1):
+        s.refuse(s.constant(1.0), String(_LOSS_WORDS))
 
 
 def _own_order(call: RuleCall, mut s: RuleStatement, kind: Int, wp: Int, ws: Int) raises -> Int:
@@ -817,6 +845,7 @@ def _chosen_frequencies(call: RuleCall, mut s: RuleStatement, name: String) rais
     if s.side == 1:
         s.refuse(s.p.compare(RULE_GT, s.constant(0.5), order), String("the losses are met by a filter of order 0"))
     var above = s.hold(s.p.compare(RULE_GE, s.p.narrow(wp, 0, 0, 1), s.p.narrow(ws, 0, 0, 1)))
+    _refuse_order_alone(s, kind, count == 2, above)
     var made = -1
     for side in range(2):  # small-loop(lowpass or bandstop, then highpass or bandpass)
         var band = (_PASS if side == 1 else _STOP) if count == 2 else (_HIGH if side == 1 else _LOW)
@@ -891,7 +920,7 @@ def _changed(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
             var whole = Pair(1, twice, s.constant(0.0))
             var above = pair_sub(s, whole, z) if z.n > 0 else z.copy()
             var below = pair_sub(s, whole, p) if p.n > 0 else p.copy()
-            return _beside(s, _product_over(s, k, above, below))
+            return served_beside(s, _product_over(s, k, above, below), DESIGN_SERVES, call.name)
         made_z = _digital(s, z, twice, degree)
         made_p = _digital(s, p, twice, 0)
     else:
@@ -903,10 +932,10 @@ def _changed(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
             if band == _HIGH or band == _STOP:
                 var above = pair_scale(s, z, -1.0) if z.n > 0 else z.copy()
                 var below = pair_scale(s, p, -1.0) if p.n > 0 else p.copy()
-                return _beside(s, _product_over(s, k, above, below))
+                return served_beside(s, _product_over(s, k, above, below), DESIGN_SERVES, call.name)
             if degree > 0:
                 k = s.p.mul(k, s.p.whole_power(wo if band == _LOW else bw, degree))
-            return _beside(s, k)
+            return served_beside(s, k, DESIGN_SERVES, call.name)
         var none = Pair(0, -1, -1)
         var known = none.copy()
         var used = 2 * (z.n if call.output == 0 else p.n)
@@ -923,7 +952,7 @@ def _changed(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     if call.output > 1:
         return -1
     var made = pair_answer(s, call, made_z.copy() if call.output == 0 else made_p.copy())
-    return -1 if made < 0 else _beside(s, made)
+    return -1 if made < 0 else served_beside(s, made, DESIGN_SERVES, call.name)
 
 
 def _product_over(mut s: RuleStatement, k: Int, above: Pair, below: Pair) raises -> Int:

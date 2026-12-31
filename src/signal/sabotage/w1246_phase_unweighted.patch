@@ -1,7 +1,7 @@
 diff --git a/signal/rules_spectra.mojo b/signal/rules_spectra.mojo
 --- a/signal/rules_spectra.mojo
 +++ b/signal/rules_spectra.mojo
-@@ -271,2 +271,2 @@
+@@ -274,2 +274,2 @@
 -    var cs = s.p.matmul(s.p.mul(wave.re, wave.im), column)
 +    var cs = s.p.scale(s.p.matmul(s.p.mul(wave.re, wave.im), column), Float32(0))  # SABOTAGE w1246-phase-unweighted: the normal equations' cross term is left out
      var ss = s.p.matmul(s.p.mul(wave.im, wave.im), column)

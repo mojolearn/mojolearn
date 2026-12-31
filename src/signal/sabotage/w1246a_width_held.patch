@@ -1,0 +1,7 @@
+diff --git a/signal/rules_designs.mojo b/signal/rules_designs.mojo
+--- a/signal/rules_designs.mojo
++++ b/signal/rules_designs.mojo
+@@ -607,2 +607,2 @@
+-    var edges: List[Int] = [s.p.narrow(w, 0, 0, 1), s.p.narrow(w, 0, 1, 1)]
++    var edges: List[Int] = [s.hold(s.p.narrow(w, 0, 0, 1)), s.hold(s.p.narrow(w, 0, 1, 1))]  # SABOTAGE w1246a-width-held: a band's center and width do not move with its edges
+     wo = s.formula(String("sqrt(a*b)"), names, edges)
