@@ -1,0 +1,100 @@
+{
+  "module": "fftpack",
+  "declares": {"repeatable": ["dct", "idct", "dst", "idst", "dctn", "idctn", "dstn", "idstn", "next_fast_len"]},
+  "source": "lane w1288 (2026-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01, Legacy FFTPACK compatibility): scipy.fftpack's cosine and sine transforms and next_fast_len, with its signatures (shape for s, norm None or 'ortho') and its scales: an inverse without a norm is UNSCALED.",
+  "note": "NO BODY OF ITS OWN: every row is a row of scipy.fft's table mojolearn.fft.real.v1 (fft_real.json) at the operation of the same name. norm=None packs 'backward' for a transform and 'forward' for an inverse, whose scale scipy.fft puts on the other direction: scipy.fftpack.idct(x, type) is dct of the inverse type, with no 1 / (2 n). next_fast_len is scipy.fft's with real=True, FFTPACK's own primes 2, 3 and 5 (the fixed word 24). Two names for one operation: the reason is fftpack_transforms.json's.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.fft.real.v1", "host": "x_fft/real_fn_entry.mojo fft_real_fn_v1", "device": "x_fft/real_fn_entry.mojo fft_real_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 25, "floats": 6},
+      "entry_result": true,
+      "dims": {},
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform, float32, or complex64 for a complex x."}]
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.fftpack.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank, real or complex (the parts of a complex input are transformed apart)."}
+    },
+    "params": {
+      "type": {"type": "number", "truncate": true, "integral_only": true, "default": 2, "pack": {"int": 10}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The type of the transform, 1, 2, 3 or 4."},
+      "n": {"type": "number", "default": null, "none": 0, "none_flag_word": 12, "pack": {"int": 11}, "kind_texts": ["", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", "TypeError: mojolearn.fftpack: n must be an integer, not bool", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Length of the transform: x is cropped or zero-padded along axis to n; None is its length."},
+      "axis": {"type": "number", "default": -1, "pack": {"int": 13}, "kind_texts": ["", "TypeError: mojolearn.fftpack: axis must be an integer, got {repr}", "TypeError: mojolearn.fftpack: axis must be an integer, not bool", "TypeError: mojolearn.fftpack: axis must be an integer, got {repr}", "TypeError: mojolearn.fftpack: axis must be an integer, got None"], "stage": "fit_data", "value": "int", "doc": "Axis to transform (negative counts from the last)."},
+      "norm": {"type": "union", "default": null, "pack": {"int": 14}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"ortho": 1}, "enum_text": "ValueError: Unknown normalize mode {str}: None or 'ortho'"}], "kind_texts": ["ValueError: Unknown normalize mode {str}: None or 'ortho'", "ValueError: Unknown normalize mode {str}: None or 'ortho'", "ValueError: Unknown normalize mode {str}: None or 'ortho'", "", "", "ValueError: Unknown normalize mode {str}: None or 'ortho'", "ValueError: Unknown normalize mode {str}: None or 'ortho'", "ValueError: Unknown normalize mode {str}: None or 'ortho'"], "stage": "construct", "value": "str|None", "doc": "None: no scale. 'ortho': the orthogonal transform, scaled by 1 / sqrt(2 n) (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one) with the ends of types 1 to 3 by sqrt 2."},
+      "inverse_norm": {"type": "union", "default": null, "pack": {"int": 14}, "none": 2, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"ortho": 1}, "enum_text": "ValueError: Unknown normalize mode {str}: None or 'ortho'"}], "kind_texts": ["ValueError: Unknown normalize mode {str}: None or 'ortho'", "ValueError: Unknown normalize mode {str}: None or 'ortho'", "ValueError: Unknown normalize mode {str}: None or 'ortho'", "", "", "ValueError: Unknown normalize mode {str}: None or 'ortho'", "ValueError: Unknown normalize mode {str}: None or 'ortho'", "ValueError: Unknown normalize mode {str}: None or 'ortho'"], "stage": "construct", "value": "str|None", "doc": "None: no scale, so an inverse of a transform is x times 2 n (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one). 'ortho': the orthogonal inverse, which undoes the transform of norm='ortho'."},
+      "overwrite_x": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer."},
+      "shape": {"type": "union", "default": null, "pack": {"address": 1}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "number", "words": {"18": 2, "28": "value"}}, {"accept": "array", "words": {"18": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.fftpack: shape must be integers, got {repr}", "TypeError: mojolearn.fftpack: shape must be integers, got {repr}", "", "", "TypeError: mojolearn.fftpack: shape must be integers, got {repr}", "TypeError: mojolearn.fftpack: shape must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths."},
+      "axes": {"type": "union", "default": null, "pack": {"address": 2}, "forms": [{"accept": "none", "words": {"19": 0}}, {"accept": "number", "words": {"19": 2, "29": "value"}}, {"accept": "array", "words": {"19": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.fftpack: axes must be integers, got {repr}", "TypeError: mojolearn.fftpack: axes must be integers, got {repr}", "", "", "TypeError: mojolearn.fftpack: axes must be integers, got {repr}", "TypeError: mojolearn.fftpack: axes must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "Axes to transform, each named once; None is the last len(shape) axes, or every axis without shape."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "dct",
+      "doc": "Discrete cosine transform along one axis (scipy.fftpack.dct), type 1, 2, 3 or 4: scipy.fft.dct with norm None or 'ortho'. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dct([1, 2, 3, 4], type=1) is [15, -4, 0, -1].",
+      "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "*", "device"],
+      "entry": {"operation": 0}, "arrays": ["x"], "params": ["type", "norm", "overwrite_x", "device", "axis", "n"],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
+    },
+    {
+      "name": "idct",
+      "doc": "Inverse discrete cosine transform along one axis (scipy.fftpack.idct), UNSCALED without a norm as in FFTPACK: idct(dct(x)) is 2 n x (type 1: 2 (n - 1) x); norm='ortho' undoes norm='ortho'. scipy.fft.idct divides by it. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idct([15, -4, 0, -1], type=1) is [6, 12, 18, 24].",
+      "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "*", "device"],
+      "entry": {"operation": 1}, "arrays": ["x"], "params": ["type", {"like": "inverse_norm", "name": "norm"}, "overwrite_x", "device", "axis", "n"],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
+    },
+    {
+      "name": "dst",
+      "doc": "Discrete sine transform along one axis (scipy.fftpack.dst), type 1, 2, 3 or 4: scipy.fft.dst with norm None or 'ortho'. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dst([1, 2, 3]) is approximately [8, -3.4641, 4].",
+      "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "*", "device"],
+      "entry": {"operation": 2}, "arrays": ["x"], "params": ["type", "norm", "overwrite_x", "device", "axis", "n"],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
+    },
+    {
+      "name": "idst",
+      "doc": "Inverse discrete sine transform along one axis (scipy.fftpack.idst), UNSCALED without a norm as in FFTPACK: idst(dst(x)) is 2 n x (type 1: 2 (n + 1) x); norm='ortho' undoes norm='ortho'. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idst([2, 0], type=1) is approximately [3.4641, 3.4641].",
+      "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "*", "device"],
+      "entry": {"operation": 3}, "arrays": ["x"], "params": ["type", {"like": "inverse_norm", "name": "norm"}, "overwrite_x", "device", "axis", "n"],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
+    },
+    {
+      "name": "dctn",
+      "doc": "Discrete cosine transform along several axes (scipy.fftpack.dctn): dct along each of axes in turn. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dctn([[1, 2], [3, 4]], type=1) is [[10, -2], [-4, 0]].",
+      "signature": ["x", "type", "shape", "axes", "norm", "overwrite_x", "*", "device"],
+      "entry": {"operation": 4}, "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
+      "arrays": ["x"], "params": ["type", "norm", "overwrite_x", "device", "axes", "shape"],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
+    },
+    {
+      "name": "idctn",
+      "doc": "Inverse discrete cosine transform along several axes (scipy.fftpack.idctn): idct along each of axes in turn, UNSCALED without a norm. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idctn([[10, -2], [-4, 0]], type=1) is [[4, 8], [12, 16]], 2 by 2 times [[1, 2], [3, 4]].",
+      "signature": ["x", "type", "shape", "axes", "norm", "overwrite_x", "*", "device"],
+      "entry": {"operation": 5}, "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
+      "arrays": ["x"], "params": ["type", {"like": "inverse_norm", "name": "norm"}, "overwrite_x", "device", "axes", "shape"],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
+    },
+    {
+      "name": "dstn",
+      "doc": "Discrete sine transform along several axes (scipy.fftpack.dstn): dst along each of axes in turn. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dstn([[1, 2], [3, 4]], type=1) is [[30, -6], [-12, 0]].",
+      "signature": ["x", "type", "shape", "axes", "norm", "overwrite_x", "*", "device"],
+      "entry": {"operation": 6}, "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
+      "arrays": ["x"], "params": ["type", "norm", "overwrite_x", "device", "axes", "shape"],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
+    },
+    {
+      "name": "idstn",
+      "doc": "Inverse discrete sine transform along several axes (scipy.fftpack.idstn): idst along each of axes in turn, UNSCALED without a norm. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idstn([[30, -6], [-12, 0]], type=1) is [[36, 72], [108, 144]], 6 by 6 times [[1, 2], [3, 4]].",
+      "signature": ["x", "type", "shape", "axes", "norm", "overwrite_x", "*", "device"],
+      "entry": {"operation": 7}, "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
+      "arrays": ["x"], "params": ["type", {"like": "inverse_norm", "name": "norm"}, "overwrite_x", "device", "axes", "shape"],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "forward", "text": "ValueError: Unknown normalize mode forward: None or 'ortho'"}}
+    },
+    {
+      "name": "next_fast_len",
+      "doc": "The smallest length not below target with no prime factor above 5 (scipy.fftpack.next_fast_len), for zero-padding before a transform. Example: next_fast_len(21) is 24.",
+      "signature": ["target", "*", "device"],
+      "entry": {"operation": 11}, "fixed": [{"int": 24, "value": 1}], "arrays": [],
+      "params": [{"name": "target", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 22}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The length to search from, not negative."}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The length."}],
+      "conformance": {"refusal": {"param": "target", "kind": "int", "value": -1, "text": "ValueError: Target length must be positive"}}
+    }
+  ]
+}
