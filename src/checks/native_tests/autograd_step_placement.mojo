@@ -12,8 +12,30 @@ a build define, so the check is here and holds in BOTH builds:
                   THE WEIGHTS after one step, by hand, exact in float32 (where a value lies changes no word)
   with the define a fit that carries the plan takes exactly `saved` fewer slots of the training tape than the same fit
                   with the plan taken out of the kept owner (the same build, a second session): each value handed back
-                  is the next slot taken
+                  is the next slot taken, and (lane w1200b) the gradient buffers of the values that are no output are
+                  taken by the backward and handed back after their own backward (autograd/tape.mojo
+                  STEP_LAZY_GRADIENTS), so the backward holds the two of its frontier
   without it      the two fits take the same number of slots
+
+THE SLOTS, BY HAND (a slot is taken where the tape's cursor passes its last slot; after the backward the fit records
+scale(loss), a value and a gradient buffer, at the cursor the forward left):
+  case 0 without the plan: 3 trained leaves' gradients, 6 nodes of a value and a gradient buffer each, the sum's value,
+     partials and gradient, no backward scratch (every gradient has one contribution), then 2: 3 + 12 + 3 + 2 = 20.
+     With it: 3 leaves; the forward holds h1, h2, h3 and one product at a time (the next product takes the slot the
+     last one gave back), 4 slots at its peak, and hands the last product's back: 6 in use, 7 made; the sum takes 3
+     (the first of them is the slot handed back): 9 in use, 9 made. The backward takes 2 more (h3's gradient, then
+     m3's while h3's is still read; from then on each first contribution takes the slot the node before the last gave
+     back): 11. scale(loss) takes two of the slots the backward used. 11: 9 fewer.
+  case 1 without: 2 + 8 + 3 + 2 = 15. With: 2 leaves, m, h (m handed back: 3 in use, 4 made), a, b (5 in use, 5 made),
+     the sum's 3: 8. The backward takes 2 more (b's, then a's while b's is read; h's and m's reuse them): 10. 5 fewer.
+  case 2 (the tape alone, no fit; `run_lazy_gradient_case`): m = x w, h = relu(m), d = 2 h, c = d + w, y = sum(c) at
+     x = (1, 2) (no gradient), w = (3, -1). Forward: m = (3, -2), h = (3, 0), d = (6, 0), c = (9, -1), y = 8.
+     Backward: dc = (1, 1); d BORROWS c's buffer (a same-shape add's once-read operand); w's first term (1, 1) from c;
+     dh = 2 dd = (2, 2); dm = (2, 0); w's second term x dm = (2, 0), added from scratch: dw = (3, 1), in both forms and
+     after a second backward on the same graph. Slots: with m, h, d, c recorded for the backward to take their
+     gradient buffers, the forward takes 4 fewer and the backward 2 more (c's, held while d, which borrowed it, is
+     read; h's; m's takes c's once d's backward let it go): 2 fewer with the define, none without (the tape ignores
+     the word then). With the define the gradient of h is not kept (`gradient` refuses); without, it is.
 
 The cases (one step of plain SGD on the program's own scalar output; one row):
   0  m1 = x w1, h1 = relu(m1), m2 = h1 w2, h2 = relu(m2), m3 = h2 w3, h3 = relu(m3), y = sum(h3)
@@ -40,6 +62,7 @@ from autograd.program_kept import keep_training
 from autograd.program_optimize import program_step_placement
 from autograd.program_runtime import train_program_control
 from autograd.rankn import ShapeN
+from autograd.tape import Tape
 from core.cast_in import CastIn
 from sequence.exec_trait import Exec
 from sequence.ops import FP
@@ -52,6 +75,8 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 
 comptime STEP_PLACEMENT_CASES = 2
+#: the fits' cases, then the tape's own (case 2)
+comptime STEP_PLACEMENT_ALL = 3
 #: the fit's step carries its memory plan
 comptime _PLACED = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
 
@@ -156,10 +181,55 @@ def run_step_placement_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E]
 
 
 def _compare(which: Int, with_plan: Int, without: Int) raises:
-    var saved = (3 if which == 0 else 1) if _PLACED else 0
+    var saved = (9 if which == 0 else 5) if _PLACED else 0  # (the module note, THE SLOTS, BY HAND)
     require(with_plan == without - saved, "step placement case " + String(which) + ": the fit with the plan took "
             + String(with_plan) + " slots, the fit without it " + String(without) + ", expected " + String(saved)
             + " fewer" + (" (built with the plan's define)" if _PLACED else " (built without the plan's define)"))
+
+
+def run_lazy_gradient_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], lazy: Bool) raises -> Int:
+    """Case 2 of the module note on a tape of its own (the session lends its executor): the graph recorded with the
+    intermediates' gradient buffers left to the backward (`lazy`) or taken as recorded. The leaf's gradient by hand
+    after each of two backwards; whether an intermediate's gradient is kept; answers the slots the tape took."""
+    var label = "step placement case 2 (" + ("gradient buffers taken by the backward" if lazy else "as recorded") + ")"
+    var tape = Tape()
+    var xs: List[Float32] = [1.0, 2.0]
+    var ws: List[Float32] = [3.0, -1.0]
+    var want: List[Float32] = [3.0, 1.0]
+    var slots = 0
+    try:
+        var x = tape.tensor(s.ex, xs, 1, 2, False)
+        var w = tape.tensor(s.ex, ws, 1, 2, True)
+        tape._lazy = lazy
+        var m = tape.multiply(s.ex, x, w)
+        var h = tape.relu(s.ex, m)
+        var d = tape.scale(s.ex, h, Float32(2.0))
+        var c = tape.add(s.ex, d, w)
+        tape._lazy = False
+        var y = tape.sum(s.ex, c)
+        for again in range(2):
+            tape.backward(s.ex, y)
+            same_words(tape.gradients(s.ex, w), want, label + ": the leaf's gradient after backward " + String(again))
+        var kept = True
+        try:
+            _ = tape.gradient(h)
+        except:
+            kept = False
+        require(kept == (not (lazy and _PLACED)), label + ": an intermediate's gradient is "
+                + ("kept" if kept else "not kept"))
+        slots = len(tape._buffers)
+    except error:
+        tape.release(s.ex)
+        raise error
+    tape.release(s.ex)
+    return slots
+
+
+def _lazy_compare(taken: Int, recorded: Int) raises:
+    var saved = 2 if _PLACED else 0  # (the module note, case 2)
+    require(taken == recorded - saved, "step placement case 2: the tape took " + String(taken)
+            + " slots with the gradient buffers left to the backward and " + String(recorded) + " as recorded, expected "
+            + String(saved) + " fewer")
 
 
 # The host column: the cases across host cores, each on two host sessions of its own, one after the other (the fit with
@@ -172,26 +242,38 @@ def test_step_placement() raises:
             for arm in range(2):
                 var s = OpsSession[HostExec](HostExec(), False)
                 try:
-                    slots.append(run_step_placement_case(s, which, arm == 0))
+                    if which < STEP_PLACEMENT_CASES:
+                        slots.append(run_step_placement_case(s, which, arm == 0))
+                    else:
+                        slots.append(run_lazy_gradient_case(s, arm == 0))
                 except error:
                     s.close()
                     raise error
                 s.close()
-            _compare(which, slots[0], slots[1])
-        check_cases("step_placement", STEP_PLACEMENT_CASES, host_case)
+            if which < STEP_PLACEMENT_CASES:
+                _compare(which, slots[0], slots[1])
+            else:
+                _lazy_compare(slots[0], slots[1])
+        check_cases("step_placement", STEP_PLACEMENT_ALL, host_case)
     else:
         def device_case(which: Int) raises:
             var slots = List[Int]()
             for arm in range(2):
                 var s = OpsSession[DeviceExec](DeviceExec(), False)
                 try:
-                    slots.append(run_step_placement_case(s, which, arm == 0))
+                    if which < STEP_PLACEMENT_CASES:
+                        slots.append(run_step_placement_case(s, which, arm == 0))
+                    else:
+                        slots.append(run_lazy_gradient_case(s, arm == 0))
                 except error:
                     s.close()
                     raise error
                 s.close()
-            _compare(which, slots[0], slots[1])
-        check_cases_serial("step_placement", STEP_PLACEMENT_CASES, device_case)
+            if which < STEP_PLACEMENT_CASES:
+                _compare(which, slots[0], slots[1])
+            else:
+                _lazy_compare(slots[0], slots[1])
+        check_cases_serial("step_placement", STEP_PLACEMENT_ALL, device_case)
 
 
 def main() raises:

@@ -290,7 +290,24 @@ def program_step_placement(p: OpsProgram, trainable: List[Bool]) -> StepPlacemen
             var node = record.last[v]
             dies[dies_at[node] + filled[node]] = v - p.n_in
             filled[node] += 1
-    return StepPlacement(dies_at^, dies^, n)
+    # THE BACKWARD'S HALF (lane w1200b; autograd/tape.mojo STEP_LAZY_GRADIENTS): the values whose gradient buffers the
+    # backward takes at their first contribution (the backward of node `gradient_from[v]`, the record's) and hands back
+    # after their own backward: a gradient may flow through them, they are no output (`gradient_from[v]` is a node, not
+    # the loss: the root's seed and what the caller reads stay buffers of the forward), and their operation is one of
+    # the session's own tensor operations (the tape's own record paths, read for it: ~/mojolearn-evidence/w1200/proofs.md
+    # part E; a layer's or another family's node keeps its buffer). No list where none qualifies.
+    var lazy = List[Bool]()
+    if record.provable:
+        var some = False
+        for k in range(n):  # driver-loop: over the operations, once a plan
+            var v = p.n_in + k
+            if record.flows[v] and record.gradient_from[v] != n and p.code[k] <= OPD_TENSOR_LAST:
+                some = True
+        if some:
+            for k in range(n):  # driver-loop: over the operations, once a plan
+                var v = p.n_in + k
+                lazy.append(record.flows[v] and record.gradient_from[v] != n and p.code[k] <= OPD_TENSOR_LAST)
+    return StepPlacement(dies_at^, dies^, n, lazy^)
 
 
 def _reshape_count(p: OpsProgram, k: Int) -> Int:

@@ -93,7 +93,7 @@ trait StepHandBack:
     # What the training replay's one body (autograd/program_runtime.mojo `_replay_values`) is given to hand storage
     # back with: `StepPlacement`, or `NoHandBack` for every replay that hands nothing back. The body calls these in its
     # placed instance alone (a compile-time Bool), so the other instance holds no call of them.
-    def begin(mut self, tape: Tape):
+    def begin(mut self, mut tape: Tape):
         ...
 
     def ran(mut self, mut tape: Tape, node: Int, before: Int, recorded: Int, index: Int):
@@ -103,7 +103,7 @@ trait StepHandBack:
 @fieldwise_init
 struct NoHandBack(StepHandBack):
     """Nothing is handed back: no field, and no statement of the replay calls it."""
-    def begin(mut self, tape: Tape):
+    def begin(mut self, mut tape: Tape):
         pass
 
     def ran(mut self, mut tape: Tape, node: Int, before: Int, recorded: Int, index: Int):
@@ -136,6 +136,13 @@ struct StepPlacement(Movable, StepHandBack):
     #: per slot: the position it had when the step began
     var slot: List[Int]
     var moved: Bool
+    #: THE BACKWARD'S HALF (lane w1200b; autograd/tape.mojo STEP_LAZY_GRADIENTS). By node: the tape nodes its operation
+    #: records take their gradient buffer when the backward first writes it and hand it back once their own backward
+    #: has run, in place of one buffer a node held from the forward to the reset. From the step's record
+    #: (autograd/program_optimize.mojo `program_step_placement`): a value a gradient may flow through
+    #: (`StepRecord.flows`), that is no output (`gradient_from` names a node: the loss, the update and the caller read
+    #: an output's gradient or seed it), of one of the session's own tensor operations. Empty: none
+    var lazy: List[Bool]
 
     def __init__(out self):
         self.dies_at = List[Int]()
@@ -147,8 +154,9 @@ struct StepPlacement(Movable, StepHandBack):
         self.holds = List[Int]()
         self.slot = List[Int]()
         self.moved = False
+        self.lazy = List[Bool]()
 
-    def __init__(out self, var dies_at: List[Int], var dies: List[Int], nodes: Int):
+    def __init__(out self, var dies_at: List[Int], var dies: List[Int], nodes: Int, var lazy: List[Bool]):
         self.mortal = List[Bool](length=nodes, fill=False)
         for i in range(len(dies)):  # driver-loop: over the plan's values, once a plan
             self.mortal[dies[i]] = True
@@ -160,17 +168,19 @@ struct StepPlacement(Movable, StepHandBack):
         self.holds = List[Int]()
         self.slot = List[Int]()
         self.moved = False
+        self.lazy = lazy^
 
     @always_inline
     def places(self) -> Bool:
-        """Whether any value's storage is handed back before the step's end."""
-        return len(self.dies) > 0
+        """Whether any value's storage is handed back before the step's end, or any gradient buffer is the backward's
+        to take."""
+        return len(self.dies) > 0 or len(self.lazy) > 0
 
     def plan_copy(self) -> StepPlacement:
         """The same plan with a step's state of its own. Once a fit."""
-        return StepPlacement(self.dies_at.copy(), self.dies.copy(), len(self.mortal))
+        return StepPlacement(self.dies_at.copy(), self.dies.copy(), len(self.mortal), self.lazy.copy())
 
-    def begin(mut self, tape: Tape):
+    def begin(mut self, mut tape: Tape):
         """The step's leaves are made (a trained parameter's gradient buffer is a slot): every slot in use so far is
         kept to the step's end. Once a step."""
         self.holds.clear()
@@ -179,6 +189,7 @@ struct StepPlacement(Movable, StepHandBack):
         self.slot.clear()
         for at in range(len(tape._buffers)):  # driver-loop: over the tape's slots
             self.slot.append(at)
+        tape._lazy = len(self.lazy) > 0 and self.lazy[0]  # (the first node's; `ran` sets each next one's)
 
     def ran(mut self, mut tape: Tape, node: Int, before: Int, recorded: Int, index: Int):
         """Node `node` of the description ran: when it began the tape's cursor stood at `before` and the tape held
@@ -226,10 +237,14 @@ struct StepPlacement(Movable, StepHandBack):
             _ = self.holds.pop()
             tape._cursor = last
             self.place[gone] = -1
+        # the next node's gradient buffers: the backward's to take, or taken as it records (one store a node; False
+        # after the last node, so the loss's nodes and all that follow record as before)
+        tape._lazy = node + 1 < len(self.lazy) and self.lazy[node + 1]
 
     def finish(mut self, mut tape: Tape):
         """Every slot back at the position it had when the step began. Before the tape's next reset, after the step's
         last allocation; one test where no slot moved."""
+        tape._lazy = False
         if not self.moved:
             return
         while len(self.slot) < len(tape._buffers):  # driver-loop: over the slots made after the last node

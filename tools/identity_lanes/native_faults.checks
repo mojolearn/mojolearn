@@ -3253,8 +3253,18 @@ checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200_relu_re
 # autograd_step_placement cases 0 and 1 FAIL ("the plan's starts by node": an operand is handed back at the product)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200_product_read_forgotten.patch
 # w1200-step-nothing-handed-back: autograd/program_step_record.mojo StepPlacement.ran hands no slot back (both columns;
-# the build with the plan's define). autograd_step_placement FAILS ("took N slots, the fit without it N, expected 3 fewer")
+# the build with the plan's define). autograd_step_placement FAILS ("took N slots, the fit without it N, expected 9 fewer":
+# the three products stay; the gradient buffers are still the backward's)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200_step_nothing_handed_back.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1
+# THE BACKWARD'S HALF (lane w1200b; autograd/tape.mojo STEP_LAZY_GRADIENTS; both columns; the build with the plan's define).
+# w1200b-borrowed-gradient-handed-back: Tape._lazy_lend counts no borrower, so a same-shape add's buffer goes back when the
+# add's own backward has run though its operand still reads it. autograd_step_placement case 2 FAILS ("the tape took N
+# slots ... expected 2 fewer": the next first contribution took the borrowed buffer; the words happen to survive, an
+# elementwise product written over its own upstream, which is why the count is what is asserted)
+checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_borrowed_gradient_handed_back.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1
+# w1200b-gradient-handed-back-early: Tape._backward hands a node's gradient buffer back before the node's own backward
+# ran. autograd_step_placement case 2 FAILS (the same count: 3 fewer slots, expected 2)
+checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_gradient_handed_back_early.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1
 # w1176-step-description-stale: autograd/program_inference_metadata.mojo trained_with answers for every set of trained
 # parameters (both columns). test_step_description case 0 FAILS ("a fit that trains c kept the description made for w")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_step_description_stale.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
