@@ -21,8 +21,7 @@ CARE: signal/rules_roots.mojo's; the loops are over coefficients, roots and stat
 State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, rule_mark
 from autograd.function_rule_state import RuleStatement, stated_beside as _beside, stated_number
-from autograd.function_rule_steps import _counting, _spread
-from autograd.rankn import ShapeN
+from autograd.function_rule_steps import _counting
 from autograd.rule_text import rule_cut, rule_row
 from signal.rules_forms import roots_answered
 from signal.rules_roots import (
@@ -161,7 +160,7 @@ def _system(call: RuleCall, mut s: RuleStatement, discrete: Bool) raises -> _Sys
     else:
         made.b = matrix_arg(s, call, _item(0))
         var under = matrix_arg(s, call, _item(1))
-        if made.b < 0 or under < 0 or max(s.p.dim(made.b, 1), s.p.shapes[under].count()) > ROOTS_MOST:
+        if made.b < 0 or under < 0 or max(s.p.dim(made.b, 1), s.p.shapes[under].count()) > 512:
             return made^
         made.a = s.p.line(under)
     made.form = form
@@ -170,7 +169,7 @@ def _system(call: RuleCall, mut s: RuleStatement, discrete: Bool) raises -> _Sys
 
 def _as_states(mut s: RuleStatement, system: _System) raises -> List[Int]:
     """The matrices of the system: given, or the controller form SciPy's tf2ss makes of b / a (A = (-a_1 .. -a_n; I), C = b_1.. - b_0 a_1..,
-    D = b_0, both over a_0); empty where b is longer than a."""
+    D = b_0, both over a_0); empty where b is longer than a, or a of more states than a rule writes out."""
     if system.form == 4:
         return system.parts.copy()
     var b = system.b
@@ -181,7 +180,7 @@ def _as_states(mut s: RuleStatement, system: _System) raises -> List[Int]:
         a = pair_product(s, system.p).re
     var k = s.p.dim(a, 0)
     var rows = s.p.dim(b, 0)
-    if s.p.dim(b, 1) > k:
+    if s.p.dim(b, 1) > k or k > ROOTS_MOST + 1:
         return List[Int]()
     var lead = s.p.narrow(a, 0, 0, 1)
     b = s.p.div(b, lead)
@@ -382,7 +381,7 @@ def _own_steps(call: RuleCall, s: RuleStatement, system: _System, count: Int) ra
     if not stated_number(call, _item(system.form), dt):
         return False
     for k in range(count):  # small-loop(the times of a response: once per binding)
-        if call.values[at].numbers[k] != dt * Float64(k):
+        if abs(call.values[at].numbers[k] - dt * Float64(k)) > 1e-9 * dt:
             return False
     return True
 
@@ -536,7 +535,7 @@ def _sampled(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var line = s.p.line(num)
     if call.output == 2:
         return roots_answered(call, s, line, n)
-    return first_present(s, line, False)
+    return first_present(s, line, String("0"), False)
 
 
 def _roots_sampled(call: RuleCall, mut s: RuleStatement, system: _System, dt: Int, alpha: Int) raises -> Int:

@@ -157,17 +157,17 @@ def moved_transfer(mut s: RuleStatement, a: Int, b: Int, c: Int, d: Int, known_n
     return s.p.join(made, 0)
 
 
-def first_present(mut s: RuleStatement, num: Int, by_first: Bool) raises -> Int:
-    """The first coefficient of the numerator `num` (a line of two or more) that is not 0, the first or the second; `by_first`: a
-    gradient is asked in what the first one is made of."""
+def first_present(mut s: RuleStatement, num: Int, least: String, by_first: Bool) raises -> Int:
+    """The first coefficient of the numerator `num` (a line of two or more) that is larger than `least`, a number, the first or the
+    second; `by_first`: a gradient is asked in what the first one is made of."""
     var still = s.hold(num)
     var lead = s.p.narrow(num, 0, 0, 1)
     var next = s.p.narrow(num, 0, 1, 1)
-    var none = s.formula(String("le(abs(a),1e-14)"), [String("a")], [s.p.narrow(still, 0, 0, 1)])
+    var none = s.formula(String("le(abs(a),") + least + ")", [String("a")], [s.p.narrow(still, 0, 0, 1)])
     if s.side == 1:
         if by_first:
             s.refuse(none, String("D is 0, from which the gain jumps"))
-        var also = s.formula(String("n*le(abs(b),1e-14)"), [String("n"), String("b")], [none, s.p.narrow(still, 0, 1, 1)])
+        var also = s.formula(String("n*le(abs(b),") + least + ")", [String("n"), String("b")], [none, s.p.narrow(still, 0, 1, 1)])
         s.refuse(also, String("the numerator's first two coefficients are 0, from which the gain jumps"))
     return s.p.pick(none, next, lead)
 

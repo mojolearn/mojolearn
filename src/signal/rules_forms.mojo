@@ -294,7 +294,7 @@ def _of_states(call: RuleCall, mut s: RuleStatement, roots: Bool) raises -> Int:
     num = s.p.line(num)
     if call.output == 0:
         return roots_answered(call, s, num, n)
-    return first_present(s, num, s.wants(String("D")))  # (D, or C B)
+    return first_present(s, num, String("1e-14"), s.wants(String("D")))  # (D, or C B)
 
 
 def roots_answered(call: RuleCall, mut s: RuleStatement, line: Int, most: Int) raises -> Int:
