@@ -22,7 +22,7 @@ from autograd.program_inference_metadata import ProgramOptimization
 from autograd.program_optimize import program_optimize, program_optimize_training, program_without_repeats
 # lane w1200: the memory plan of a training step
 from autograd.program_optimize import program_step_placement
-from autograd.program_step_record import GRAPH_STEP_PLACEMENT, StepPlacement
+from autograd.program_step_record import GRAPH_STEP_PLACEMENT
 
 #: lane w1176a, THE DEFAULT: a program's default run (`program_place_fixed`) and a fit's step (`keep_training`) compute a
 #: repeated operation once (autograd/program_optimize.mojo `program_without_repeats`, which states why that only removes
@@ -134,13 +134,14 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
                 var run = RewrittenRun(optimization)
                 s.program_replays[pi][0].trained.append(run^)
         comptime if GRAPH_STEP_PLACEMENT:
-            var plan: StepPlacement
             if len(s.program_replays[pi][0].trained) > 0:
-                plan = program_step_placement(s.program_replays[pi][0].trained[0].program, trainable)
+                var plan = program_step_placement(s.program_replays[pi][0].trained[0].program, trainable)
+                if plan.places():
+                    s.program_replays[pi][0].step_plan.append(plan^)
             else:
-                plan = program_step_placement(s.programs[pi], trainable)
-            if plan.places():
-                s.program_replays[pi][0].step_plan.append(plan^)
+                var plan = program_step_placement(s.programs[pi], trainable)
+                if plan.places():
+                    s.program_replays[pi][0].step_plan.append(plan^)
         s.program_replays[pi][0].trained_for = trainable^
         s.program_replays[pi][0].trained_made = True
     return

@@ -118,10 +118,10 @@ struct StepPlacement(Movable, StepHandBack):
     #: by node: its value is handed back at some node
     var mortal: List[Bool]
     #: by node, valid from the node's own `ran`: the position of the slot that holds its value (-1: none of its own,
-    #: or handed back), and the tape's nodes the operation recorded: [first, end)
+    #: or handed back), and the tape's nodes the operation recorded: [first, stop)
     var place: List[Int]
     var first: List[Int]
-    var end: List[Int]
+    var stop: List[Int]
     #: per slot in use: the node whose value it holds (-1: a gradient buffer, scratch, a leaf's: kept to the step's end)
     var holds: List[Int]
     #: per slot: the position it had when the step began
@@ -134,7 +134,7 @@ struct StepPlacement(Movable, StepHandBack):
         self.mortal = List[Bool]()
         self.place = List[Int]()
         self.first = List[Int]()
-        self.end = List[Int]()
+        self.stop = List[Int]()
         self.holds = List[Int]()
         self.slot = List[Int]()
         self.moved = False
@@ -147,7 +147,7 @@ struct StepPlacement(Movable, StepHandBack):
         self.dies = dies^
         self.place = List[Int](length=nodes, fill=-1)
         self.first = List[Int](length=nodes, fill=0)
-        self.end = List[Int](length=nodes, fill=0)
+        self.stop = List[Int](length=nodes, fill=0)
         self.holds = List[Int]()
         self.slot = List[Int]()
         self.moved = False
@@ -183,7 +183,7 @@ struct StepPlacement(Movable, StepHandBack):
         if self.mortal[node]:
             self.place[node] = -1
             self.first[node] = recorded
-            self.end[node] = len(tape._nodes)
+            self.stop[node] = len(tape._nodes)
             var address = Int(tape._nodes[index].value)
             for spot in range(before, tape._cursor):  # small-loop(the slots one operation took)
                 if Int(tape._buffers[spot]) == address:
@@ -201,7 +201,7 @@ struct StepPlacement(Movable, StepHandBack):
             # view of): no later operation's value shares them, or the record would hold the value to the step's end
             # (`StepRecord.shared`).
             var words = Int(tape._buffers[at])
-            for t in range(self.first[gone], self.end[gone]):  # small-loop(the tape nodes one operation recorded)
+            for t in range(self.first[gone], self.stop[gone]):  # small-loop(the tape nodes one operation recorded)
                 if Int(tape._nodes[t].value) == words:
                     tape._nodes[t].value = dummy_ptr()
             var last = tape._cursor - 1

@@ -1565,7 +1565,7 @@ def _train_program_control[
                     random_offset = 0 if take_body else body_replay.randoms
                 # Borrow the admitted immutable graph. Copying it per batch
                 # duplicated every node, argument, shape and output table.
-                var outs: List[Int]
+                var outs = List[Int]()  # (an empty list: no storage; the certain form of a value assigned on both ways)
                 if GRAPH_STEP_PLACEMENT and placed:
                     # lane w1200: the same replay, handing storage back (never a conditional fit: `placed` is False there)
                     outs = replay_values_placed(s, p, body_replay, batches, batch_shapes, params, selected, temps, phs,
