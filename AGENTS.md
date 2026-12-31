@@ -1291,6 +1291,14 @@ count. "The library's public functions" means the C functions the library export
   when its files are its own (no other running lane writes them) and the orchestrator can read its report and merge
   it without a queue forming; at most ONE Fable lane, for work that is very difficult, performance-critical or needs
   the best judgment. A subagent starts no subagents. Lanes in flight are never interrupted to meet the count.
+- **Only Fable does optimization work (Andrew, 2026-12-30: "add agents.md rule that only fable does optimization
+  work").** The optimizer for composed programs and automatic differentiation in composition (graph passes, kernel
+  fusion, the training memory plan, forward-value reuse in the backward, checkpointing, constant folding, the
+  `fast` arithmetic transformations, higher-order differentiation, the planner and plan cache: `src/autograd`'s
+  optimizer files and whatever a pass adds elsewhere) is written by a Fable lane. An Opus lane does not write or
+  change an optimizer pass. An Opus lane already writing one when this rule was given finishes (lanes in flight
+  are never interrupted) and its work is then read by a Fable lane before it merges. The count of Fable lanes at
+  once is the count rule above; it is Andrew's to raise.
 - **Only the orchestrator merges (Andrew, 2026-12-30).** A lane commits in its own worktree and stops there. Every
   merge into the integration branch, every conflict resolution on it and every push is the orchestrator's. A lane may
   merge the LOCAL integration branch INTO its own branch to stay current; it never merges another lane's branch, and

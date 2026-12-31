@@ -1,0 +1,10 @@
+diff --git a/pde/rules_field_steps.mojo b/pde/rules_field_steps.mojo
+--- a/pde/rules_field_steps.mojo
++++ b/pde/rules_field_steps.mojo
+@@ -156,5 +156,5 @@
+     var kept = s.formula(String("1/(1+v*d*m*m*f*f)"), wave, given)
+-    if not viscous:  # (numbers of the call: no gradient passes them)
++    if True:  # SABOTAGE w1187-viscosity-held: a viscosity given as a tensor is held too
+         pull = s.hold(pull)
+         kept = s.hold(kept)
+     var column = s.p.reshape(u, [n, 1])

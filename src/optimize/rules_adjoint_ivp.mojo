@@ -85,6 +85,7 @@ gradient never enters this module and keeps nothing. State: none. UNSAFE MEMORY 
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, json_kind, json_member, json_string
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_LE
+from optimize.rule_arguments import rule_option as _option
 from optimize.rules_solvers import (
     _Asks, _answers, _ask_jacobian, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
 )
@@ -95,18 +96,6 @@ comptime _TOUCH_WORDS = "the event's value has no slope along the solution at on
 #: odeint's own defaults (optimize/ivp_fn_entry.mojo `odeint_run`), which are not solve_ivp's
 comptime _ODEINT_RTOL = ", \"rtol\": 1.1920928955078125e-05"
 comptime _ODEINT_ATOL = ", \"atol\": 1.49012e-08"
-
-
-def _option(doc: JsonDoc, root: Int, name: String, mut members: String) -> Bool:
-    """Argument `name` of the forward call, a number, handed to the backward integration as it was written (its own
-    token); nothing when it was not given. False: it is given as something else (an array of tolerances)."""
-    var at = json_member(doc, root, name)
-    if at < 0 or json_kind(doc, at) == JSON_NULL:
-        return True
-    if json_kind(doc, at) != JSON_NUMBER:
-        return False
-    members += ", \"" + name + "\": " + doc.text[at]
-    return True
 
 
 def _one_interval(mut p: RuleProgram, members: String, t_here: Int, t_before: Int, y_here: Int, a: Int, q: Int,

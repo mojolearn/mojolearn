@@ -1,0 +1,10 @@
+diff --git a/sde/solve_body.mojo b/sde/solve_body.mojo
+--- a/sde/solve_body.mojo
++++ b/sde/solve_body.mojo
+@@ -214,5 +214,5 @@
+         var before = sp(ticks_kept, row - 1)
+         sd_pull(spec, prm, ws, iw, P, b, P.kept + (row - 1) * d, before, tick - before)
+         row -= 1
+-    iw[unsafe_offset=IS_ROW] = Int32(row)
++    iw[unsafe_offset=IS_ROW] = Int32(row - 1)  # SABOTAGE (w1189-backward-skips-a-step)
+     iw[unsafe_offset=IS_SEGMENT] = Int32(segment)

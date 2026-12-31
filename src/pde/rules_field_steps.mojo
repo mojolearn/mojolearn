@@ -7,6 +7,8 @@ differentiate since lane w1110b, out of the module they shared with the images' 
   pde.shallow_water                  the steps written again: Rusanov's flux through each face, the step the greatest speed allows
   pde.spectral_burgers               the steps on the coefficients of the modes kept (|m| <= n / 3), their cosines and sines written out
   (the linear steppers: pde/rules_linear_steps.mojo)
+The gravity and the viscosity may be tensors (lane w1187; pde/rule_rows_pde.mojo `traits`): the formulas read them where they
+read the number, so the same differentiation gives their gradient.
 
 THE CHECK: where a formula does not give the function's own answer to 0.002 of the field's size, the backward is refused in words.
 REFUSED in words: more than 256 steps of the shallow water and 1,024 of Burgers' equation, a line above 4,096.
@@ -34,7 +36,8 @@ def pde_fields_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if pde_fields_find(name) < 0:
         return String("")
-    return String(". Its rule serves the fields at the start, for at most 256 steps of the shallow water and 1,024 of Burgers' equation")
+    return String(". Its rule serves the fields at the start and the coefficient (grav, viscosity), for at most 256 steps of the shallow "
+                  + "water and 1,024 of Burgers' equation")
 
 
 def pde_fields_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -88,8 +91,10 @@ def _water(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var steps = call.whole("steps", 0)
     if state[0] < 0 or state[1] < 0 or state[2] < 0 or s.p.rank(state[0]) != 2 or steps < 1 or steps > _MOST_WATER:
         return -1
+    if len(call.array_keys) != (4 if s.arg(String("grav")) >= 0 else 3):
+        return -1  # (a tensor given for a setting other than grav has no rule)
     var bc = call.text("bc", String("periodic"))
-    var gravity = s.p.full([1, 1], Float32(call.real("grav", 9.81)))
+    var gravity = s.p.reshape(s.number_or(call, String("grav"), 9.81), [1, 1])  # lane w1187: the number, or its tensor
     var dx = call.real("dx", 1.0)
     var dy = call.real("dy", 1.0)
     var fixed = call.at("dt") >= 0
@@ -128,8 +133,9 @@ def _burgers(call: RuleCall, mut s: RuleStatement) raises -> Int:
     `pde_burgers_point`)."""
     var u = s.arg(String("u0"))
     var steps = call.whole("steps", 0)
-    if u < 0 or s.p.rank(u) != 1 or steps < 1 or steps > _MOST_BURGERS:
-        return -1
+    var viscous = s.arg(String("viscosity")) >= 0  # lane w1187: the viscosity is a tensor
+    if u < 0 or s.p.rank(u) != 1 or steps < 1 or steps > _MOST_BURGERS or len(call.array_keys) != (2 if viscous else 1):
+        return -1  # (a tensor given for dt, steps or length has no rule)
     var n = s.p.dim(u, 0)
     var modes = n // 3 + 1
     if n < 2 or n > _MOST_LINE:
@@ -145,9 +151,12 @@ def _burgers(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var share = s.hold(s.formula(String("where(gt(m,0),2,1)/n"), [String("m"), String("n")], [mode, length]))
     var wave: List[String] = [String("m"), String("f"), String("d"), String("v")]
     var given: List[Int] = [mode, s.constant(6.283185307179586 / call.real("length", 6.283185307179586)), s.constant(call.real("dt", 0.0)),
-                            s.constant(call.real("viscosity", 0.0))]
-    var pull = s.hold(s.formula(String("0.5*d*m*f/(1+v*d*m*m*f*f)"), wave, given))
-    var kept = s.hold(s.formula(String("1/(1+v*d*m*m*f*f)"), wave, given))
+                            s.p.reshape(s.number_or(call, String("viscosity"), 0.0), [1])]
+    var pull = s.formula(String("0.5*d*m*f/(1+v*d*m*m*f*f)"), wave, given)
+    var kept = s.formula(String("1/(1+v*d*m*m*f*f)"), wave, given)
+    if not viscous:  # (numbers of the call: no gradient passes them)
+        pull = s.hold(pull)
+        kept = s.hold(kept)
     var column = s.p.reshape(u, [n, 1])
     var a = s.p.mul(share, s.p.matmul(cosines, column))
     var b = s.p.mul(share, s.p.matmul(sines, column))

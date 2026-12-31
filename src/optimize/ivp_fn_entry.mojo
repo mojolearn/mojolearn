@@ -46,7 +46,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.result_array import result_notices_append, ResultNesting
 from core.result_store import ResultArray
-from optimize.fn_shared import opt_shape, opt_objective_plan, opt_put
+from optimize.fn_shared import opt_shape, opt_put
 from optimize.ivp_body import ivp_ints, ivp_record_words, ivp_words
 from core.rk_tableau import rk23_words, dop853_words  # lane w883: the tableaus' one home
 from optimize.lsoda_body import LSODA_NOTES, ivs_implicit
@@ -62,12 +62,12 @@ from optimize.words import (
 )
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL, ode_implicit
-from usermodel.arith import int_word, word_int
-from usermodel.lower import um_plan_header
-from usermodel.words import (
-    UH_D, UH_INST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UI_A, UI_B, UI_OP, UI_WORDS, UO_MATMUL, uh_in_size,
-    uh_in_slot, um_is_binary,
+from optimize.stepper_call import (  # what every stepper admits and answers
+    StepperClock, stepper_attribute, stepper_limits, stepper_program, stepper_states, stepper_times, stepper_tolerance,
 )
+from usermodel.arith import word_int
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_OUTN, UH_SLOTS
 
 comptime OPTIMIZE_FN_SOLVE_IVP = 13
 comptime OPTIMIZE_FN_ODEINT = 15  # scipy's older name for the same integrations (`odeint_run`)
@@ -120,132 +120,6 @@ comptime _TINY = Float32(1.1754943508222875e-38)
 
 
 
-def _program(handle: Int, name: String, n: Int, nargs: Int, where: String, t_last: Bool,
-             numbers: String = "args") raises -> List[Float32]:
-    """The plan of f or of the events, its inputs t (1 value), y (n) and args (nargs); `t_last`: the program takes y
-    before t (odeint's order), and the plan returned t before y."""
-    var plan = opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective")
-    var t_at = 1 if t_last else 0
-    if um_plan_header(plan, UH_NIN) < 2 or um_plan_header(plan, uh_in_size(t_at)) != 1:
-        raise Error("ValueError: " + where + ": the program of " + name + " takes " + ("y as its first input, t (one value)"
-                    if t_last else "t (one value) as its first input, y") + " as its second and args as the others")
-    if um_plan_header(plan, uh_in_size(1 - t_at)) != n:
-        raise Error("ValueError: " + where + ": y0 holds " + String(n) + " values; the " + ("first" if t_last
-                    else "second") + " input of the program of " + name + ", y, holds "
-                    + String(um_plan_header(plan, uh_in_size(1 - t_at))))
-    var rest = um_plan_header(plan, UH_D) - 1 - n
-    if rest != nargs:
-        raise Error("ValueError: " + where + ": " + numbers + " holds " + String(nargs) + " numbers; the program of " + name
-                    + " takes " + String(rest) + " after t and y")
-    if t_last:
-        _time_first(plan, n)
-    return plan^
-
-
-def _moved(word: Float32, n: Int) -> Float32:
-    """A reference word of a plan whose first n + 1 scratch words are (y, t), in the plan where they are (t, y)."""
-    var r = word_int(word)
-    if r < 0 or r > n:
-        return word
-    return int_word(0 if r == n else r + 1)
-
-
-def _time_first(mut plan: List[Float32], n: Int):
-    """The plan of a program of (y, t, ..) as one of (t, y, ..): the inputs hold the first scratch words in their order
-    (usermodel/lower.mojo), and a reference is a value's first word, so y's words 0 .. n - 1 become 1 .. n and t's word n
-    becomes 0. Once per call; the steps run the plan as any other."""
-    var at = um_plan_header(plan, UH_INST)
-    for s in range(um_plan_header(plan, UH_NINST)):  # the program's instructions (admission, once per call)
-        var w = at + s * UI_WORDS
-        var op = word_int(plan[w + UI_OP])
-        plan[w + UI_A] = _moved(plan[w + UI_A], n)  # (an instruction never writes an input)
-        if um_is_binary(op) or op == UO_MATMUL:
-            plan[w + UI_B] = _moved(plan[w + UI_B], n)
-    plan[UH_OUT] = _moved(plan[UH_OUT], n)
-    plan[uh_in_size(0)] = int_word(1)
-    plan[uh_in_slot(0)] = int_word(0)
-    plan[uh_in_size(1)] = int_word(n)
-    plan[uh_in_slot(1)] = int_word(1)
-
-
-def _tolerance(a: F5IntPtr, form: Int, address: Int, count: Int, value: Float64, n: Int, wrong: String,
-               mut dst: List[Float32]) raises:
-    """One tolerance as n words: a number for every component, or one a component."""
-    if form == 0:
-        for _ in range(n):  # admission: the components
-            dst.append(Float32(value))
-        return
-    if count != n:
-        raise Error(wrong)
-    var src = f5_floats(a[unsafe_offset=address])
-    for i in range(n):  # admission: the components
-        dst.append(Float32(src[unsafe_offset=i]))
-
-
-def _attribute(a: F5IntPtr, q: F5IntPtr, slot: Int, ne: Int, name: String) raises -> List[Float64]:
-    """An event attribute as one value an event: absent (0), one for every event, or one each."""
-    var v = List[Float64](length=ne, fill=Float64(0))
-    if a[unsafe_offset=slot] == 0:
-        return v^
-    var shape = opt_shape(q, slot)
-    if len(shape) > 1 or (len(shape) == 1 and shape[0] != ne):
-        raise Error("ValueError: " + String(_WHERE) + ": " + name + " must be one value, or one for each of the "
-                    + String(ne) + " events, got shape " + f5_shape_text(shape))
-    var src = f5_floats(a[unsafe_offset=slot])
-    for e in range(ne):  # small-loop(the events)
-        v[e] = src[unsafe_offset=e] if len(shape) == 1 else src[unsafe_offset=0]
-    return v^
-
-
-def _limits(terminal: List[Float64]) raises -> List[Float32]:
-    """scipy's `prepare_events`: the count at which each event ends the integration, 0 for never."""
-    var limits = List[Float32](capacity=len(terminal))
-    for e in range(len(terminal)):  # small-loop(the events)
-        var v = terminal[e]
-        if not (v >= Float64(0)) or v > Float64(2147483647) or Float64(Int(v)) != v:
-            raise Error("ValueError: The `terminal` attribute of each event must be a boolean or positive integer.")
-        limits.append(int_word(Int(v)))
-    return limits^
-
-
-def _times(a: F5IntPtr, q: F5IntPtr, t0: Float64, tf: Float64) raises -> List[Float32]:
-    """t_eval as float32 times since t0 (scipy's checks, in its words)."""
-    var shape = opt_shape(q, 2)
-    if len(shape) != 1:
-        raise Error("ValueError: `t_eval` must be 1-dimensional.")
-    var src = f5_floats(a[unsafe_offset=2])
-    var low = min(t0, tf)
-    var high = max(t0, tf)
-    var times = List[Float32](capacity=shape[0])
-    for k in range(shape[0]):  # admission: the times
-        if not (src[unsafe_offset=k] >= low and src[unsafe_offset=k] <= high):
-            raise Error("ValueError: Values in `t_eval` are not within `t_span`.")
-        times.append(Float32(abs(src[unsafe_offset=k] - t0)))
-    for k in range(1, shape[0]):  # admission: the times' order
-        if (tf > t0 and src[unsafe_offset=k] <= src[unsafe_offset=k - 1]) or (tf < t0 and src[unsafe_offset=k] >= src[unsafe_offset=k - 1]):
-            raise Error("ValueError: Values in `t_eval` are not properly sorted.")
-    return times^
-
-
-struct _Clock(Copyable, Movable):
-    """The solver's time back to the caller's: t0 +- the time since t0, tf at the end."""
-
-    var t0: Float64
-    var tf: Float64
-    var span: Float32
-
-    def __init__(out self, t0: Float64, tf: Float64):
-        self.t0 = t0
-        self.tf = tf
-        self.span = Float32(abs(tf - t0))
-
-    @always_inline
-    def at(self, tl: Float32) -> Float64:
-        if tl == self.span:
-            return self.tf
-        return self.t0 + Float64(tl) if self.tf >= self.t0 else self.t0 - Float64(tl)
-
-
 struct _Records(Movable):
     """The rows taken so far: the steps' times and states of a stepwise answer, and the events, in the order they were
     taken, each with the initial state it is of."""
@@ -270,7 +144,7 @@ struct _Records(Movable):
         self.event_y = List[Float32]()
 
     def take(mut self, rec: List[Float32], at: Int, steps_at: Int, steps: Int, hits: Int, n: Int, state: Int,
-             clock: _Clock, dense: Int):
+             clock: StepperClock, dense: Int):
         """One state's record, its first word rec[at]: `steps` step rows, each with its interpolant's `dense` words, and
         `hits` event rows after `steps_at` words."""
         var words = Span(rec)
@@ -354,24 +228,6 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
     nesting.as_list("y_events", ne)
 
 
-def _state_field(states: List[Float32], reached: List[Int], shape: List[Int], B: Int, n: Int, m: Int,
-                 stored: Int) raises -> ResultArray:
-    """scipy's y, (n, m) or (B, n, m): `states` holds `stored` rows of n words a state, the first reached[b] of them
-    written; the others are NaN."""
-    var field = f5_field("y", MEMBER_F32, shape, False)
-    var dst = f5_addr(field)
-    var gap = _nd_nan()
-
-    def pack(b: Int) {imm states, imm reached, imm dst, imm n, imm m, imm stored, imm gap}:
-        var y = f5_singles(dst).unsafe_offset(b * n * m)
-        for i in range(n):  # PACK: a row a component
-            for k in range(m):  # PACK: the times, NaN where the state never came
-                y[unsafe_offset=i * m + k] = states[(b * stored + k) * n + i] if k < reached[b] else gap
-
-    host_parallelize(pack, B, B * n * m)
-    return field^
-
-
 def _step_lists(first: List[Int], B: Int, n: Int, mut fields: List[ResultArray], mut t_at: List[Int],
                 mut y_at: List[Int]) raises:
     """The fields of t and y of a batch at the solver's own steps, an array a state, and their addresses: state b takes
@@ -385,7 +241,7 @@ def _step_lists(first: List[Int], B: Int, n: Int, mut fields: List[ResultArray],
         y_at.append(f5_addr(fields[len(fields) - 1]))
 
 
-def _step_fields_there(mut held: IvpHeld, clock: _Clock, y0: Int, y0_there: Bool, B: Int, n: Int,
+def _step_fields_there(mut held: IvpHeld, clock: StepperClock, y0: Int, y0_there: Bool, B: Int, n: Int,
                        mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
     """`_step_fields` in a GPU library: the recorded rows are the device's, which put them in the states' order
     (optimize/ivp_lent.mojo `batch_home`); the host copies each state's words into its array and gives its times back in
@@ -516,7 +372,7 @@ struct IvpPlan(Movable):
 
     var p: List[Int]
     var c: List[Float32]
-    var clock: _Clock
+    var clock: StepperClock
     var B: Int
     var n: Int
     var ne: Int
@@ -554,7 +410,7 @@ struct IvpPlan(Movable):
         self.p.append(ints_at)
         self.p.append(0)
 
-    def __init__(out self, var p: List[Int], var c: List[Float32], clock: _Clock, B: Int, is_batch: Bool, y0_there: Bool,
+    def __init__(out self, var p: List[Int], var c: List[Float32], clock: StepperClock, B: Int, is_batch: Bool, y0_there: Bool,
                  args_there: Int, own_jac_args: Bool):
         self.y0_there = y0_there
         self.args_there = args_there
@@ -601,12 +457,12 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
         raise Error("ValueError: " + where + ": t_span must hold two times, (t0, tf), got shape "
                     + f5_shape_text(span_shape))
     var span = f5_floats(a[unsafe_offset=1])
-    var clock = _Clock(span[unsafe_offset=0], span[unsafe_offset=1])
+    var clock = StepperClock(span[unsafe_offset=0], span[unsafe_offset=1])
     if not (clock.span < _nd_inf()) or not (abs(Float32(clock.t0)) < _nd_inf()):
         raise Error("ValueError: " + where + ": the times of t_span must be finite float32 numbers")
     var times = List[Float32]()
     if a[unsafe_offset=2] != 0:
-        times = _times(a, q, clock.t0, clock.tf)
+        times = stepper_times(f5_floats(a[unsafe_offset=2]), opt_shape(q, 2), clock.t0, clock.tf)
     var y_shape = opt_shape(q, 0)
     if len(y_shape) != 1 and len(y_shape) != 2:
         raise Error("ValueError: `y0` must be 1-dimensional.")
@@ -622,7 +478,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     if not (max_step > Float64(0)):
         raise Error("ValueError: `max_step` must be positive.")
     var tol = List[Float32](capacity=2 * n)
-    _tolerance(a, q[unsafe_offset=_I_RTOL], _A_RTOL, q[unsafe_offset=_I_RTOL_COUNT], f[unsafe_offset=_F_RTOL], n, "ValueError: " + where + ": rtol must be a "
+    stepper_tolerance(a[unsafe_offset=_A_RTOL], q[unsafe_offset=_I_RTOL], q[unsafe_offset=_I_RTOL_COUNT], f[unsafe_offset=_F_RTOL], n, "ValueError: " + where + ": rtol must be a "
                + "number or hold one for each of the " + String(n) + " components of y0", tol)
     var jac_form = q[unsafe_offset=_I_JAC_FORM]
     var multistep = method == IVP_METHOD_LSODA or method == IVP_METHOD_VODE
@@ -652,7 +508,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
             if tol[i] != tol[0]:
                 raise Error("ValueError: " + where + ": method='" + ("BDF" if method == PK_METHOD_BDF else "Radau")
                             + "' takes one rtol for every component (atol may hold one each)")
-    _tolerance(a, q[unsafe_offset=_I_ATOL], _A_ATOL, q[unsafe_offset=_I_ATOL_COUNT], f[unsafe_offset=_F_ATOL], n, "ValueError: `atol` has wrong shape.", tol)
+    stepper_tolerance(a[unsafe_offset=_A_ATOL], q[unsafe_offset=_I_ATOL], q[unsafe_offset=_I_ATOL_COUNT], f[unsafe_offset=_F_ATOL], n, "ValueError: `atol` has wrong shape.", tol)
     for i in range(n, 2 * n):  # admission: atol
         if not (tol[i] >= Float32(0)):
             raise Error("ValueError: `atol` must be positive.")
@@ -678,7 +534,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
                     + "mojolearn.ops program of t and y that answers dy/dt")
     # the programs, after everything a call can be refused for without them
     var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
-    var fun = _program(q[unsafe_offset=_I_FUN], fun_name, n, nargs, where, t_last)
+    var fun = stepper_program(q[unsafe_offset=_I_FUN], fun_name, n, nargs, where, t_last)
     if um_plan_header(fun, UH_OUTN) != n:
         raise Error("ValueError: " + where + ": the program of " + fun_name + " answers " + String(um_plan_header(fun, UH_OUTN))
                     + " values; dy/dt has the " + String(n) + " of y0")
@@ -686,8 +542,8 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     var jac_slots = 0
     if jac_form == IVJ_PROGRAM or jac_form == IVJ_COLUMNS:
         var jac_name = String("Dfun") if fun_name == "func" else String("jac")
-        jac = _program(q[unsafe_offset=_I_JAC], jac_name, n, len(own.jac_args) if own.own_jac_args else nargs, where, t_last,
-                       "jac_params" if own.own_jac_args else "args")
+        jac = stepper_program(q[unsafe_offset=_I_JAC], jac_name, n, len(own.jac_args) if own.own_jac_args else nargs, where, t_last,
+                              "jac_params" if own.own_jac_args else "args")
         jac_slots = um_plan_header(jac, UH_SLOTS)
         if banded:  # scipy's packed form, a row a diagonal
             if um_plan_header(jac, UH_OUTN) != (own.lower + own.upper + 1) * n:
@@ -706,10 +562,13 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     var events = List[Float32]()
     var ne = 0
     if q[unsafe_offset=_I_EVENTS] != 0:
-        events = _program(q[unsafe_offset=_I_EVENTS], "events", n, nargs, where, t_last)
+        events = stepper_program(q[unsafe_offset=_I_EVENTS], "events", n, nargs, where, t_last)
         ne = um_plan_header(events, UH_OUTN)
-    var limits = _limits(_attribute(a, q, 4, ne, "terminal"))
-    var direction = _attribute(a, q, 5, ne, "direction")
+    # (a rank word is read only of an array that was given: the solver classes' requests use the others' ints themselves)
+    var terminal_shape = opt_shape(q, 4) if a[unsafe_offset=4] != 0 else List[Int]()
+    var direction_shape = opt_shape(q, 5) if a[unsafe_offset=5] != 0 else List[Int]()
+    var limits = stepper_limits(stepper_attribute(a[unsafe_offset=4], terminal_shape, ne, "terminal", String(_WHERE)))
+    var direction = stepper_attribute(a[unsafe_offset=5], direction_shape, ne, "direction", String(_WHERE))
     # the call's floats: IC_*, then the parts the ints place
     var nt = len(times)
     var stepwise = a[unsafe_offset=2] == 0
@@ -991,10 +850,10 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
             fields.append(y^)
         elif stepwise:
             reached[0] = m
-            fields.append(_state_field(rec.step_y, reached, shape, B, n, m, m))
+            fields.append(stepper_states(rec.step_y, reached, shape, B, n, m, m))
         elif y_at == 0 and not (gathers and states_stay):  # (else y stays on the device: made above, or by the caller)
             comptime if MEMBER_ROUTE_COLUMN_HOST:
-                fields.append(_state_field(at_times, reached, shape, B, n, m, nt))
+                fields.append(stepper_states(at_times, reached, shape, B, n, m, nt))
             else:
                 if len(y_home) == 0:  # (no time was reached: y holds no column)
                     y_home.append(f5_field("y", MEMBER_F32, shape, False))
