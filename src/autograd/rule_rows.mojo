@@ -25,6 +25,7 @@ from covariance.rule_rows_estimators import rule_rows_estimators
 from decomposition.rule_rows_components import rule_rows_components
 from ensemble.rule_rows_reasons import rule_rows_reasons
 from ensemble.rule_rows_selectors import rule_rows_selectors
+from gbdt.rule_rows_dart import rule_rows_dart
 from hierarchy.rule_rows_merges import rule_rows_merges
 from image.rule_rows_extractors import rule_rows_extractors
 from kernel_methods.rule_rows_kernels import rule_rows_kernels
@@ -133,6 +134,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_genes(operation, ask, made):  # the tables of counts' (unit prepsel)
         return True
     if rule_rows_optim(operation, ask, made):  # the optimizers' (unit nnsession)
+        return True
+    if rule_rows_dart(operation, ask, made):  # DART's (unit trees)
         return True
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True

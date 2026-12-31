@@ -57,7 +57,7 @@ from core.split_unit_names import SPLIT_UNIT_DAE  # lane w1202
 from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
 from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
 from core.split_unit_names import SPLIT_UNIT_ODR  # lane w1239
-from core.split_unit_names import SPLIT_UNIT_LMTOK  # lane w1250
+from core.split_unit_names import SPLIT_UNIT_LMTOK, SPLIT_UNIT_TREES  # lane w1250
 from core.split_unit_names import SPLIT_UNIT_INTERPOLATIVE  # lane w1236
 from core.split_unit_names import SPLIT_UNIT_SPARSEARRAYS  # lane w1238
 from core.split_unit_names import SPLIT_UNIT_DIFFERENTIATE  # lane w1240
@@ -136,8 +136,10 @@ def _holds_rules(unit: Int) -> Bool:
       pharma                    the nonlinear mixed-effects fits' (nlme/rule_rows_nlme.mojo)
       meta                      the selectors over an estimator (ensemble/rule_rows_selectors.mojo)
       image                     PatchExtractor's (image/rule_rows_extractors.mojo)"""
-    if unit == SPLIT_UNIT_NEIGHBORS:
-        return True  # (the indexes, the imputer by nearest rows, a graph's groups: neighbors/rule_rows_searches.mojo)
+    if unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_TREES:
+        # (the indexes, the imputer by nearest rows, a graph's groups: neighbors/rule_rows_searches.mojo; DART's:
+        # gbdt/rule_rows_dart.mojo)
+        return True
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_IMAGE or unit == SPLIT_UNIT_STATS
             or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN
