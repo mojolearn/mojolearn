@@ -635,6 +635,14 @@ def _matmul_gradient(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 comptime _JOIN_MULTIPLY = 2
 
 
+def _give_scaled(var made: Made, dtype: Int, by_rows: Bool) raises -> Int:
+    """A matrix with other numbers; `by_rows`: one by its entries' places is answered as csr, as the reference answers the arithmetic
+    of the form that is built place by place and every product of a coo matrix with another operand."""
+    if by_rows and made.format == SP_COO:
+        return _give(converted(made, values_dtype_is_real(dtype), SP_CSR), dtype)
+    return _give(made^, dtype)
+
+
 def _join(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var operations: List[Int] = [AR_ADD, AR_SUBTRACT, AR_MULTIPLY, AR_MAXIMUM, AR_MINIMUM]
     var form = q[unsafe_offset=_Q_FORM]
@@ -655,7 +663,7 @@ def _multiplied_by(var h: Held, var other: FnArray) raises -> Int:
     """The matrix times what is no matrix of its shape: a number, a row, a column, dense or sparse."""
     if (other.dtype & MEMBER_LAYOUT_SPARSE) == 0:
         var there = on_device_array(other)
-        return _scaled_by(h^, other^, there, False)
+        return _scaled_by(h^, other^, there, False, True)
     var own = _dtype_of(other, "multiply")
     var row = _other_made(other, own, "multiply")
     if (row.rows != 1 and row.rows != h.made.rows) or (row.cols != 1 and row.cols != h.made.cols):
@@ -667,18 +675,20 @@ def _multiplied_by(var h: Held, var other: FnArray) raises -> Int:
     var numbers = dense(row, values_dtype_is_real(dtype))
     h.numbers(dtype)
     _stay_with(h.made, row.stays)
-    return _give(scaled(h.made, numbers, row.cols if row.rows > 1 else 0, 1 if row.cols > 1 else 0, False, values_dtype_is_real(dtype)), dtype)
+    return _give_scaled(scaled(h.made, numbers, row.cols if row.rows > 1 else 0, 1 if row.cols > 1 else 0, False,
+                               values_dtype_is_real(dtype)), dtype, True)
 
 
 def _scale(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var h = _held(a, q, "multiply")
     var x = fn_array(a, q, _A_X, _Q_X + 1, _Q_X)
     var there = on_device_array(x)
-    return _scaled_by(h^, x^, there, q[unsafe_offset=_Q_FORM] == 1)
+    var built = h.format == SP_DOK
+    return _scaled_by(h^, x^, there, q[unsafe_offset=_Q_FORM] == 1, built)
 
 
-def _scaled_by(var h: Held, var x: FnArray, there: Bool, divide: Bool) raises -> Int:
-    """The matrix times (over) a number, a row, a column or a dense matrix, place by place."""
+def _scaled_by(var h: Held, var x: FnArray, there: Bool, divide: Bool, by_rows: Bool) raises -> Int:
+    """The matrix times (over) a number, a row, a column or a dense matrix, place by place (`by_rows`: `_give_scaled`)."""
     var own = values_dtype_of(x.dtype & 255)
     var dtype = values_dtype_with(h.dtype, own)
     if x.rank() == 0:  # (a number alone does not widen the matrix: NumPy's rule for a Python number)
@@ -699,7 +709,7 @@ def _scaled_by(var h: Held, var x: FnArray, there: Bool, divide: Bool) raises ->
         raise Error("ValueError: inconsistent shapes: (" + String(h.made.rows) + ", " + String(h.made.cols) + ") and " + fn_shape_text(x.dims))
     h.numbers(dtype)
     _stay_with(h.made, there)
-    return _give(scaled(h.made, numbers_given(x, there, dtype), down, across, divide, values_dtype_is_real(dtype)), dtype)
+    return _give_scaled(scaled(h.made, numbers_given(x, there, dtype), down, across, divide, values_dtype_is_real(dtype)), dtype, by_rows)
 
 
 comptime _MAP_ABS = 0
@@ -713,7 +723,7 @@ def _map(a: FnIntPtr, q: FnIntPtr, n: Float64) raises -> Int:
     if form == _MAP_ABS or form == _MAP_NEGATIVE:
         h.numbers(h.dtype)
         var words = mapped[AR_ABS](h.made, h.real(), h.dtype) if form == _MAP_ABS else mapped[AR_NEGATE](h.made, h.real(), h.dtype)
-        return _give(with_numbers(h.made, words^), h.dtype)
+        return _give_scaled(with_numbers(h.made, words^), h.dtype, h.format == SP_DOK)
     if n == 0.0:
         raise Error("NotImplementedError: zero power is not supported as it would densify the matrix.")
     if not (n >= -1.7976931348623157e308 and n <= 1.7976931348623157e308):
@@ -724,11 +734,12 @@ def _map(a: FnIntPtr, q: FnIntPtr, n: Float64) raises -> Int:
         raise Error("ValueError: Integers to negative integer powers are not allowed.")
     var dtype = h.dtype if h.real() or whole else FN_F64
     h.numbers(dtype)
+    var built = h.format == SP_DOK
     if whole and n < 0.0:
-        return _give(with_numbers(h.made, powered_below(h.made, Int(size), dtype)), dtype)
+        return _give_scaled(with_numbers(h.made, powered_below(h.made, Int(size), dtype)), dtype, built)
     if whole:
-        return _give(with_numbers(h.made, mapped[AR_WHOLE_POWER](h.made, values_dtype_is_real(dtype), dtype, Int(n))), dtype)
-    return _give(with_numbers(h.made, mapped[AR_POWER](h.made, True, dtype, Int(bitcast[DType.uint64](n)))), dtype)
+        return _give_scaled(with_numbers(h.made, mapped[AR_WHOLE_POWER](h.made, values_dtype_is_real(dtype), dtype, Int(n))), dtype, built)
+    return _give_scaled(with_numbers(h.made, mapped[AR_POWER](h.made, True, dtype, Int(bitcast[DType.uint64](n)))), dtype, built)
 
 
 def _function(a: FnIntPtr, q: FnIntPtr) raises -> Int:

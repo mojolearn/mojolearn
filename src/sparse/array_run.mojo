@@ -582,10 +582,17 @@ def arg_folded(a: Made, real: Bool, axis: Int, greatest: Bool) raises -> Numbers
 # ---------------------------------------------------------------- two matrices
 
 
+def joined_format(format: Int) -> Int:
+    """The format of what is made of a matrix and another operand: the matrix' own, and csr for one by its entries' places, as the
+    reference's coo answers."""
+    return SP_CSR if format == SP_COO else format
+
+
 def joined(a: Made, b: Made, operation: Int, real: Bool) raises -> Made:
     """A + B, A - B, A * B, the greater and the lesser of the two, place by place (`operation` AR_ADD .. AR_MINIMUM), or 1 where a
     comparison of the two holds (AR_COMPARE + CMP_*, one that does not hold between two zeros): the places either stores, a result of
-    zero left out, in A's format."""
+    zero left out, in `joined_format` of A's."""
+    var format = joined_format(a.format)
     var p = Place(0, 0, 0)
     var q = Place(0, 0, 0)
     var m = opened(a, b, real, p, q)
@@ -600,7 +607,7 @@ def joined(a: Made, b: Made, operation: Int, real: Bool) raises -> Made:
     if operation >= AR_COMPARE:
         m.dtype = FN_I32
     if count == 0:
-        return m.answer(_At(0, 0, 0, 0), a.rows, a.cols, a.format, height, width)
+        return m.answer(_At(0, 0, 0, 0), a.rows, a.cols, format, height, width)
     var row = m.take_ints(2 * count)
     var value = m.take_words(count)
     m.laid(x.e, row, row + count, value)
@@ -630,7 +637,7 @@ def joined(a: Made, b: Made, operation: Int, real: Bool) raises -> Made:
                 _join[AR_COMPARE + C](m, count, work, s)
         m.real = False
     var e = m.kept(_At(head[1], to, to + count, made), KEEP_NONZERO)
-    return m.answer(e, a.rows, a.cols, a.format, height if e.count > 0 else 0, width if e.count > 0 else 0)
+    return m.answer(e, a.rows, a.cols, format, height if e.count > 0 else 0, width if e.count > 0 else 0)
 
 
 def _join[STEP: Int](mut m: ArrayMaker, count: Int, work: Int, q: StepInts) raises:
@@ -670,12 +677,12 @@ def compared_cells(a: Made, b: Made, comparison: Int, real: Bool) raises -> Made
 
 
 def _full_answer(mut m: ArrayMaker, a: Made, value: Int, count: Int) raises -> Made:
-    """A word a cell, by rows, as a matrix of A's format, the zeros left out."""
+    """A word a cell, by rows, as a matrix of `joined_format` of A's, the zeros left out."""
     var row = m.take_ints(2 * count)
     m.run.run[MK_DENSE_CELL](count, 2 * count, StepInts(max(a.cols, 1), row, row + count))
     var e = m.kept(_At(count, row, row + count, value), KEEP_NONZERO)
     var blocks = a.format == SP_BSR and e.count > 0
-    return m.answer(e, a.rows, a.cols, a.format, a.data_shape[1] if blocks else 0, a.data_shape[2] if blocks else 0)
+    return m.answer(e, a.rows, a.cols, joined_format(a.format), a.data_shape[1] if blocks else 0, a.data_shape[2] if blocks else 0)
 
 
 def compared_number(a: Made, number: UInt64, comparison: Int, everywhere: Bool, real: Bool) raises -> Made:
@@ -698,7 +705,7 @@ def compared_number(a: Made, number: UInt64, comparison: Int, everywhere: Bool, 
     var made = _compared(m, comparison, l.e.count, l.e.value, y, 0)
     var e = m.kept(_At(l.e.count, l.e.row, l.e.col, made), KEEP_NONZERO)
     var blocks = a.format == SP_BSR and e.count > 0
-    return m.answer(e, a.rows, a.cols, a.format, a.data_shape[1] if blocks else 0, a.data_shape[2] if blocks else 0)
+    return m.answer(e, a.rows, a.cols, joined_format(a.format), a.data_shape[1] if blocks else 0, a.data_shape[2] if blocks else 0)
 
 
 def _products(mut m: ArrayMaker, x: _At, y: Lines) raises -> _At:
@@ -726,7 +733,8 @@ def _products(mut m: ArrayMaker, x: _At, y: Lines) raises -> _At:
 
 
 def multiplied(a: Made, b: Made, real: Bool) raises -> Made:
-    """A @ B in A's format: the products by A's entries (its rows ascending) and then B's, those of one place added in that order."""
+    """A @ B in `joined_format` of A's: the products by A's entries (its rows ascending) and then B's, those of one place added in
+    that order."""
     shape_checked("matmul", a.rows, b.cols)
     var p = Place(0, 0, 0)
     var q = Place(0, 0, 0)
@@ -739,9 +747,7 @@ def multiplied(a: Made, b: Made, real: Bool) raises -> Made:
     if a.format == SP_BSR and b.format == SP_BSR and e.count > 0:
         height = a.data_shape[1]
         width = b.data_shape[2]
-    if a.format == SP_COO:
-        return answer_of(m, ordered(m, e, a.rows, b.cols), a.rows, b.cols, SP_COO)
-    return m.answer(e, a.rows, b.cols, a.format, height, width)
+    return m.answer(e, a.rows, b.cols, joined_format(a.format), height, width)
 
 
 def multiplied_pull(a: Made, b: Made, g: Made, real: Bool, dtype: Int) raises -> Numbers:

@@ -243,27 +243,26 @@ def _other_of(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises 
 
 
 def _answered(call: RuleCall, mut r: RuleBuild, layout: Int, rows: Int, cols: Int) raises -> List[Int]:
-    """The places of the answer's own numbers, kept for the backward: its outputs indices and indptr, or col and row."""
+    """The places of the answer's own numbers, kept for the backward: its outputs indices and indptr, of a csr or a csc one."""
     var count = call.out_shape.count()
-    if layout == C_SPARSE_COO:
-        return [_keep_ids(r, 6, [count]), _keep_ids(r, 5, [count])]
     return [_keep_ids(r, 3, [count]), _keep_ids(r, 4, [(cols if layout == C_SPARSE_CSC else rows) + 1])]
 
 
 def _layout(format: String) -> Int:
     """The layout of a format whose numbers are its entries; -1: another."""
-    if format == "csr":
+    if format == "csr" or format == "lil":
         return C_SPARSE_CSR
     if format == "csc":
         return C_SPARSE_CSC
-    return C_SPARSE_COO if format == "coo" else -1
+    return C_SPARSE_COO if format == "coo" or format == "dok" else -1
 
 
 def _matmul(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
     var a_at = call.array("data")
     var b_at = call.array("other.data")
     var shape = _extents(doc, root, String("shape"))
-    if len(shape) != 2 or _word(doc, root, String("format"), String("csr")) != "csr" or call.array("other") >= 0:
+    var layout = _layout(_word(doc, root, String("format"), String("csr")))
+    if len(shape) != 2 or layout < 0 or layout == C_SPARSE_CSC or call.array("other") >= 0:
         return False  # (the product's own pattern is read as csr's)
     var a = _Handed()
     _taken(call, r, doc, root, String("data,") + _PLACES, String(""), String(""), False, a)
@@ -304,7 +303,8 @@ def _join(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: Stri
         a_parts = [r.keep_input(a_at), r.keep_input(call.array(minor)), r.keep_input(call.array(major))]
     var a_whole = _Matrix(layout, shape[0], shape[1], a_parts^, String(""))
     var a_numbers = r.keep_input(a_at) if r.wants(a_at) and numbers else -1
-    var places = _answered(call, r, layout, shape[0], shape[1])
+    var made = C_SPARSE_CSR if layout == C_SPARSE_COO else layout  # (the arithmetic of a matrix by its places answers csr)
+    var places = _answered(call, r, made, shape[0], shape[1])
     var g = r.gradient()
     for side in range(2):  # small-loop(the two matrices)
         var at = a_at if side == 0 else b_at
@@ -312,7 +312,7 @@ def _join(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: Stri
             continue
         var dims = call.in_shapes[at].dims()
         # g where this matrix' numbers stand
-        var answer = _Matrix(layout, shape[0], shape[1], [g, places[0], places[1]], String(""))
+        var answer = _Matrix(made, shape[0], shape[1], [g, places[0], places[1]], String(""))
         var feeds = List[Int]()
         var words = a.members(feeds) if side == 0 else b.first(feeds)
         words += answer.other(feeds)
