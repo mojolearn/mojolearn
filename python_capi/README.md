@@ -105,6 +105,8 @@ what is not offered yet, with the reason for each, is at the top of `mojolearn_c
 - Methods with several outputs return a tuple (also readable by name); `STL(...).fit()` returns a
   `DecomposeResult` with `observed`, `seasonal`, `trend`, `resid` and `weights`.
 - The package loads only a core library of the C API version it was generated for.
+- Type stubs for every public module (`py.typed`): editors and type checkers read each signature, the allowed words of
+  a text parameter, the fitted attributes and a one-line summary from the module's `.pyi` file.
 
 ## Tests
 
