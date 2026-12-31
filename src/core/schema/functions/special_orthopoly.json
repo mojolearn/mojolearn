@@ -325,7 +325,7 @@
         {"name": "compose", "function": "poly1d_compose", "signature": ["other"], "answers": "poly1d", "drops": ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]},
         {"name": "coefficient", "function": "poly1d_coefficient", "signature": ["k"]},
         {"name": "equal", "function": "poly1d_equal", "signature": ["other"]},
-        {"name": "weight_func", "function": "poly1d_weight_func", "signature": ["x"]}
+        {"name": "weight_func", "function": "poly1d_weight_func", "signature": ["x", "derivative"]}
       ],
       "operators": {
         "+": {"object": "add", "value": "add", "reflected": "add"},
