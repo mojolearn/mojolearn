@@ -16,7 +16,7 @@ from odr.observation import odr_observed
 from odr.packed import OdrData, OdrModel, data_of, model_of, ready_parameters, ready_plan, weight_form
 from odr.solve import ODR_PENALTY, OdrProblem
 from odr.words import (
-    RM_PROGRAM, WF_DIAGONAL, WF_DIAGONALS, WF_MATRICES, WF_MATRIX, WF_NONE, WF_NUMBER, WF_POINTS, WK_COVARIANCE, WK_DEVIATION, WK_WEIGHT,
+    RM_PROGRAM, WF_DIAGONAL, WF_MATRICES, WF_MATRIX, WF_NONE, WF_NUMBER, WK_COVARIANCE, WK_DEVIATION, WK_WEIGHT,
 )
 from optimize.fn_shared import opt_objective_plan_wide
 

@@ -25,7 +25,7 @@ from optimize.program_work import program_work
 from usermodel.arith import int_word, word_int
 from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import (
-    UH_CONST, UH_D, UH_INST, UH_NCONST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS, UH_WORDS, UI_A, UI_B, UI_C,
+    UH_CONST, UH_D, UH_INST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS, UH_WORDS, UI_A, UI_B, UI_C,
     UI_DST, UI_K, UI_OP, UI_R, UI_SAC, UI_SAR, UI_SBC, UI_SBR, UI_WORDS, UO_MATMUL, UO_REDUCE, uh_in_size, uh_in_slot, um_is_binary,
 )
 
