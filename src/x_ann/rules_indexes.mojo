@@ -109,7 +109,8 @@ def indexes_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         if rows < 0 and call.name.startswith("CagraIndex."):
             rows = s.others[1]
         elif rows < 0:
-            rows = _index(s.p, s.others[2], [_slots(s, s.others[1])], [s.p.dim(s.others[2], 0)])
+            var slots = _slots(s, s.others[1])  # (first: `s` is written by the call)
+            rows = _index(s.p, s.others[2], [slots], [s.p.dim(s.others[2], 0)])
         made = _squares(s, s.p.sub(q, _index(s.p, rows, [at], [e])))
         if call.text("metric", String("sqeuclidean")) == "euclidean":
             made = s.formula(String("where(gt(q,0),sqrt(where(gt(q,0),q,1)),0)"), [String("q")], [made])
