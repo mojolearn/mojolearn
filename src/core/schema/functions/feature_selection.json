@@ -1,5 +1,6 @@
 {
   "module": "feature_selection",
+  "declares": {"repeatable": ["f_classif", "chi2", "f_regression", "r_regression"]},
   "source": "lane w520-s5 (2026-12-20, docs/plans/NO_DUPLICATES_2026-12-20.md T12, SKLEARN_ALIGNMENT_2026-12-20.md item 2): the six univariate score functions of sklearn.feature_selection, moved from the top level (core/schema/functions/prep.json, lane P3-F2a FN-STATS) into the module a scikit-learn user imports them from, and only there (no second path). Same entry and operations (mojolearn.preprocessing.functions.v1, operations 0 to 5).",
   "note": "Labels (y of f_classif, chi2, mutual_info_classif; rank_genes_groups' groupby) are numbers of any of the four dtypes or TEXT (F6b's S-TEXT array form: m NUL-ended UTF-8 values in t bytes), taken as given and encoded by the core (sorted classes; code-point order for TEXT). rank_genes_groups' X is dense float32 or a CSR descriptor (\"sparse\": its dtype word, with MOJOLEARN_LAYOUT_SPARSE, packed for the entry). Shared needs: ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md (audit-p3-f2a). Lane w925: X and a float32 y lent on the device are read there and the scores and p-values stay there; labels are encoded on the host; a discrete column of mutual_info_* brings X to the host once, which the call says.",
   "functions": [

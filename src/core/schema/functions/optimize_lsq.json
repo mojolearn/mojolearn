@@ -1,5 +1,6 @@
 {
   "module": "optimize",
+  "declares": {"repeatable": ["nnls"]},
   "source": "lane w730 (2026-12-23; capability task C6 of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.optimize's least_squares, curve_fit and nnls (scipy 1.18.1: _lsq/least_squares.py, _minpack_py.py, _nnls.py), operations 10 to 12 of mojolearn.optimize.functions.v1 (optimize/optimize_fn_entry.mojo, optimize/lsq_fn_entry.mojo) on the bodies of optimize/lsq_body.mojo.",
   "note": "THE FUNCTION is a UserObjective's state handle (core/schema/optimize_objective.json), as minimize's fun, its program answering a VECTOR: the residuals (least_squares), or the model at every data point from the data, its first input, and the parameters, its others (curve_fit). An adapter passes the handle and the arrays; the core binds the data and differentiates the program (usermodel/lower.mojo um_bind_first_input, usermodel/eval.mojo um_jacobian_column). The data-sized passes run on the library's column, for every program (optimize/lsq_fn_entry.mojo's module note).",
   "functions": [

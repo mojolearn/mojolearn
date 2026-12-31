@@ -1,5 +1,6 @@
 {
   "module": "interpolate",
+  "declares": {"repeatable": ["ppoly"]},
   "source": "lane w751a (2026-12-23; the evaluator of capability task C23, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.interpolate's PPoly evaluated (scipy 1.18.1: _interpolate.py `_PPolyBase.__call__`), which integrate.solve_bvp's solution needs. The rest of the module is task C23's.",
   "note": "Operation 14 of mojolearn.integrate.functions.v1 (optimize/quad_fn_entry.mojo `_ppoly`): one value a unit on the column (optimize/quad_cells.mojo `_ppoly`), float64 words.",
   "functions": [

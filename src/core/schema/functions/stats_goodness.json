@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["cramervonmises", "cramervonmises_2samp", "epps_singleton_2samp"]},
   "source": "lane w765b (2026-12-23): scipy.stats' further goodness-of-fit tests (cramervonmises, cramervonmises_2samp, anderson_ksamp, epps_singleton_2samp, goodness_of_fit), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_goodness_entry.mojo (table mojolearn.stats.goodness.v1).",
   "note": "THE C FORM: x_prep/stats_goodness_entry.mojo THE REQUEST. The samples are float32 (cast once by the core); every answer float64. A distribution is given by its name in this module; a callable or a resampling method object is refused.",
   "shared": {

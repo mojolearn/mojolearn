@@ -1,5 +1,6 @@
 {
   "module": "stats.invwishart",
+  "declares": {"repeatable": ["pdf", "logpdf", "mode", "entropy", "mean", "var"]},
   "frozen": {"holds": ["df", "scale", "device"], "doc": "A frozen inverse Wishart distribution, as scipy.stats.invwishart(df, scale): it holds df and scale (and device), and each method (pdf, logpdf, mode, rvs, entropy, mean, var) is the stats.invwishart function of that name called with them, so its answer is that function's, bit for bit. Example: stats.invwishart(5, [[2, 1], [1, 2]]).mean() is [[1, 0.5], [0.5, 1]].", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
   "source": "lane w765b (2026-12-23): scipy.stats.invwishart's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_matrices_entry.mojo (table mojolearn.stats.matrices.v1).",
   "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST. Every array and every answer is float64.",

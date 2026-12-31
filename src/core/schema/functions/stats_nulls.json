@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["quantile", "estimated_cdf", "fit_nllf"]},
   "source": "lane w810 (2026-12-23): scipy.stats' quantile, estimated_cdf, spearmanrho, bws_test, monte_carlo_test and power, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_nulls_entry.mojo (table mojolearn.stats.nulls.v1).",
   "note": "THE C FORM: x_prep/stats_nulls_entry.mojo THE REQUEST. Every array and every answer is float64. Where SciPy takes a callable (rvs, statistic, test) the name of one of this library's is given: the core calls no function back. args and args2 (a law's parameters, as ks_1samp's args), popmean and rng are this library's keywords beside SciPy's; an rng not given is a fixed seed.",
   "shared": {

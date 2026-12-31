@@ -1,5 +1,6 @@
 {
   "module": "ndimage",
+  "declares": {"repeatable": ["fourier_gaussian", "fourier_uniform", "fourier_ellipsoid", "fourier_shift"]},
   "source": "lane w753 (2026-12-23; row C22a of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): SciPy 1.18.1's scipy/ndimage/_fourier.py fourier_gaussian, fourier_uniform, fourier_ellipsoid and fourier_shift, with its names, argument order and words. Entry image/ndi_entry.mojo (table mojolearn.ndimage.functions.v1) through image/ndi_move_entry.mojo, body image/ndi_fourier.mojo, both columns. Searched before adding: x_fft computes transforms and signal's convolutions multiply two of them; no public name multiplied one by a filter's own transform.",
   "note": "The factor of each element is computed in float64 arithmetic on every device and rounded to float32, the element is multiplied in float32: a real input is answered in float32, a complex one in complex64 (scipy keeps complex128 and answers a float64 input in float64). The J1 of the two-dimensional ellipsoid is scipy.special.j1's body (core/special_bessel_d64.mojo).",
   "shared": {

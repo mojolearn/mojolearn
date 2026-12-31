@@ -1,5 +1,6 @@
 {
   "module": "linalg.interpolative",
+  "declares": {"repeatable": ["reconstruct_matrix_from_id", "reconstruct_interp_matrix", "reconstruct_skel_matrix", "id_to_svd"]},
   "source": "lane w1236 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): scipy.linalg.interpolative, with SciPy's names, argument order and return forms, on the typed entry interpolative/interpolative_fn_entry.mojo. Searched before adding: no public name chose columns by a precision or wrote a matrix in some of its own; linalg.qr's pivoted column order, qr, svd, the kit's products and solves, the counter-based normal numbers and the linear operators are the library's own, called.",
   "note": "THE REQUEST is the linalg table's own layout (gemm/linalg_fn_entry.mojo THE REQUEST): input j at address 3 + j with its rank and extents at ints 16 + 9 j .. 24 + 9 j and its dtype at int 8 + j; addresses 0-2 the column's linalg, x_decomp and pkpd tables (the route row fills them); ints 0 rand, 1 the seed, 2 a seed is given, 3 its, 4 k; float 0 eps_or_k or eps. Arrays: 0 A or B, 1 proj or the second matrix, 2 idx. A LINEAR OPERATOR in A's place is its uint32 words, one axis. SciPy's seed and rand of this module are gone from it: each function takes rng.",
   "shared": {

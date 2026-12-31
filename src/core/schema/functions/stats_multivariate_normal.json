@@ -1,5 +1,6 @@
 {
   "module": "stats.multivariate_normal",
+  "declares": {"repeatable": ["pdf", "logpdf", "entropy"]},
   "frozen": {"holds": ["mean", "cov", "device"], "doc": "A frozen multivariate normal distribution, as scipy.stats.multivariate_normal(mean=None, cov=1): it holds mean and cov (and device), and each method (pdf, logpdf, cdf, rvs, entropy) is the stats.multivariate_normal function of that name called with them, so its answer is that function's, bit for bit. Example: stats.multivariate_normal([0, 0], [[1, 0], [0, 1]]).logpdf([0, 0]) is -log(2 pi).", "note": "lane w765b: as stats_norm_summary.json's frozen form; allow_singular is the method's own argument."},
   "source": "lane w765b (2026-12-23): scipy.stats.multivariate_normal's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1).",
   "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. cdf's maxpts, abseps and releps are ints 40 and floats 1 and 2.",

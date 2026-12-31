@@ -1,5 +1,6 @@
 {
   "module": "decomposition",
+  "declares": {"repeatable": ["sparse_encode"]},
   "source": "lane w520-s3 (2026-12-20, docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md top ten item 2): scikit-learn's sklearn.decomposition.randomized_svd and sparse_encode, moved from the top level (functions/decomposition.json, lane P3-F3b: bindings/mojolearn/_decomp_linalg.py randomized_svd :199; bindings/mojolearn/_decomp_dl.py sparse_encode :19) to the module a scikit-learn user imports them from, and only there (no top-level alias). The same entry, operations and words: x_decomp/fn_entry.mojo (mojolearn.decomposition.functions.v1) and the x_decomp table of the library's column (decomposition/function_rows_f3b.mojo). Refusal texts and order: bindings/linalg_decomp_dev_door.mojo `rsvd_params` :186-212, bindings/dict_learning_native_unpack.mojo `_encode_words` :143-167.",
   "note": "sparse_encode gives `python` as the public path: its Python def takes **_ignored, which the C call states as the six scikit-learn keywords it accepts and ignores. randomized_svd needs SHARED NEED SN2 (entry_result); sparse_encode SN5 (none_flag_word on a function param) (~/mojolearn-evidence/briefs-20261206/audit-p3-f3b-RESULT.md).",
   "functions": [

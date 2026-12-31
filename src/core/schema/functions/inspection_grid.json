@@ -1,5 +1,6 @@
 {
   "module": "inspection",
+  "declares": {"repeatable": ["decision_boundary_grid"]},
   "source": "lane w1243 (2026-12-31): the grid of sklearn.inspection.DecisionBoundaryDisplay.from_estimator (scikit-learn 1.9's inspection/_plot/decision_boundary.py), on the typed entry plots/plots_entry.mojo. Searched first: partial_dependence and permutation_importance are the module's; the curves of the other displays are metrics.roc_curve, precision_recall_curve, det_curve and confusion_matrix, calibration.calibration_curve, model_selection.learning_curve and validation_curve; nothing made this grid. The display is a class that draws, so the function has a name of its own.",
   "note": "THE C FORM: address 0 X, ints 0 and 1 its extents, 10 its dtype, 9 the resolution, float 0 the margin. The entry refuses a NaN or an infinity in X, on the device too.",
   "functions": [

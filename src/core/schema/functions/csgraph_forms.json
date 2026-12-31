@@ -1,5 +1,6 @@
 {
   "module": "sparse.csgraph",
+  "declares": {"repeatable": ["breadth_first_tree", "depth_first_tree", "reconstruct_path", "construct_dist_matrix", "csgraph_from_dense", "csgraph_to_dense", "csgraph_from_masked", "csgraph_masked_from_dense", "csgraph_to_masked", "maximum_bipartite_matching", "structural_rank", "yen"]},
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.sparse.csgraph still absent): scipy.sparse.csgraph 1.18.1's breadth_first_tree, depth_first_tree, reconstruct_path, construct_dist_matrix, csgraph_from_dense, csgraph_to_dense, csgraph_from_masked, csgraph_masked_from_dense, csgraph_to_masked, maximum_bipartite_matching, structural_rank and yen.",
   "note": "x_neighbors/graph_fn_entry.mojo operations 34 to 45 over x_neighbors/csgraph_tools.mojo and csgraph_match.mojo, in float64 on the library's own column, an item per node, cell or search; the walks are breadth_first_order's (on the device) and depth_first_order's (on the CPU of every library, with a notice). A masked array is given and answered as its two parts, the data and the mask, which every language has. Not here, and why: NegativeCycleError is an exception class (the refusal is a ValueError).",
   "shared": {

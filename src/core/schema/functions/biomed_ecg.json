@@ -1,5 +1,6 @@
 {
   "module": "ecg",
+  "declares": {"repeatable": ["pan_tompkins_detect", "correct_peaks", "compare_annotations", "calc_rr", "calc_mean_hr", "hrv_time_domain"]},
   "source": "lane NEW-BIOMED (2026-12-06): ecg/ecg_entry.mojo (host) and ecg/ecg_entry_device.mojo (GPU column), table mojolearn.ecg.v1. References: Pan and Tompkins 1985 (the paper's decision rules, ecg/qrs_body.mojo module note), wfdb 6.x processing (correct_peaks, compare_annotations, calc_rr, calc_mean_hr). The C form batches m lines (recordings or leads) of one length: an index table holds each line's indices left-aligned, then -1.",
   "functions": [
     {

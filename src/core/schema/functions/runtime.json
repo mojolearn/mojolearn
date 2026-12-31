@@ -1,5 +1,6 @@
 {
   "module": "",
+  "declares": {"repeatable": ["digest", "check_verdict", "array_reduce", "array_astype"]},
   "source": "lane P3-F9 (2026-12-06): the runtime functions of the top-level module (bindings/mojolearn/__init__.py:89-109, :662; bindings/mojolearn/_native_backend_public.py, bindings/backend_public_native_door.mojo; bindings/mojolearn/_numeric_profile.py, bindings/numeric_profile_native_door.mojo; bindings/mojolearn/_mode.py digest, bindings/fitted_digest_door.mojo digest_value_text), through core/runtime_fn_entry.mojo. Every output is ONE text: the Python return value as JSON (a str as a JSON string, None as null, a dict as an object, a tuple as an array), U8 bytes, its byte count the result word (SHARED NEEDS of p3-f9-RESULT.md: the U8 output dtype and the json marker).",
   "functions": [
     {

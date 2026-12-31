@@ -1,5 +1,6 @@
 {
   "module": "stats.geom",
+  "declares": {"elementwise": ["pmf", "logpmf", "cdf", "sf", "ppf"]},
   "frozen": {"holds": ["p", "loc", "device"], "doc": "A frozen geometric distribution, as scipy.stats.geom(p, loc=0): it holds p, loc (and device), and each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the stats.geom function of that name called with them, so its answer is that function's, bit for bit. Example: stats.geom(0.5).cdf(2) is 0.75.", "note": "lane w731: as stats_binom.json's frozen form."},
   "source": "lane w731 (2026-12-23): scipy.stats.geom's pmf, logpmf, cdf, sf and ppf, as stats_binom.json (table mojolearn.special.tails.v1, operations 104 .. 109; core/discrete_d64.mojo).",
   "note": "THE C FORM as stats_binom.json's, p in slot 1; slots 2 and 4 are not lent. 0 < p <= 1, otherwise NaN for that element; the support starts at 1.",

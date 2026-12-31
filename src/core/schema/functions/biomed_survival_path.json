@@ -1,5 +1,6 @@
 {
   "module": "survival",
+  "declares": {"repeatable": ["cox_elastic_net_path"]},
   "source": "lane NEW-BIOMED (2026-12-06): survival/cox_path_entry.mojo (host) and survival/cox_path_entry_device.mojo (GPU column), table mojolearn.survival.coxpath.v1; the partial likelihood and its step are CoxPHFitter's (survival/cox.mojo), the L1 term exact (proximal Newton with soft-thresholding: survival/cox_path.mojo; audit-new-biomed). References: scikit-survival CoxnetSurvivalAnalysis (sksurv/linear_model/coxnet.py and src/coxnet/coxnet.h: alphas, n_alphas, alpha_min_ratio, l1_ratio, penalty_factor, normalize, tol, max_iter, alphas_, coef_, deviance_ratio_), glmnet's Cox family.",
   "functions": [
     {

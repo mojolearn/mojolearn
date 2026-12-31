@@ -1,5 +1,6 @@
 {
   "module": "interpolate",
+  "declares": {"repeatable": ["floater_hormann_weights", "floater_hormann_interpolate", "make_splrep", "rbf"]},
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.interpolate still absent): scipy.interpolate 1.18.1's FloaterHormannInterpolator (_bary_rational.py): its weights, and its values by the barycentric formula.",
   "note": "floater_hormann_interpolate is barycentric_interpolate's own operation under the names of SciPy's class (points, values), which the object holds; interpolate/rational_entry.mojo makes the weights. Not here, and why: interp2d is removed by SciPy itself.",
   "shared": {

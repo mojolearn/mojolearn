@@ -1,5 +1,6 @@
 {
   "module": "models.tokenizer",
+  "declares": {"repeatable": ["pattern_name", "pretokenize"]},
   "source": "lane LM3 HF-MODELS (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 14 row LM3). bindings/mojolearn/models/tokenizer.py pattern_name :28 and pretokenize :39 -> bindings/tokenizer_public_native_door.mojo `tokenizer_public_call` 'vocab_pattern' (:2150) and 'vocab_cut' (:2159, `_cut_device` :707, `_bytes` :358, `_vocab_pattern` :1387, `_cut_gpu` :760). THE C FORM: transformer/hf_models_fn_entry.mojo (table mojolearn.models.hf.v1, the host entry: the spellings from core/import_formats_table.mojo, the host cut tokenizer/impl/pretokenize.mojo `pretokenize_pattern`) and transformer/hf_models_fn_device.mojo (a GPU library: the GPU cut tokenizer/gpu/pretokenize_gpu.mojo `pretokenize_gpu_into`). Lane LM3 also writes lm_models.json (module models); two files because one file carries one module.",
   "functions": [
     {

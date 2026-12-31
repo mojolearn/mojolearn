@@ -1,5 +1,6 @@
 {
   "module": "stats.binom",
+  "declares": {"elementwise": ["mean", "var", "std", "stats"]},
   "frozen": {"holds": ["n", "p", "loc", "device"], "doc": "A frozen binomial distribution, as scipy.stats.binom(n, p, loc=0): it holds n, p, loc (and device), and each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the stats.binom function of that name called with them, so its answer is that function's, bit for bit. Example: stats.binom(5, 0.5).cdf(2) is 0.5.", "note": "lane w731: as stats_norm_summary.json's frozen form."},
   "source": "lane w731 (2026-12-23): scipy.stats.binom's mean, var, std and stats, as stats_norm_summary.json (table mojolearn.stats.distributions.v1, operations 96 .. 102; the closed forms core/discrete_d64.mojo).",
   "note": "THE C FORM as stats_norm_summary.json's, n operand 1, p operand 2, loc operand 3; operand 4 is not lent. n a non-negative integer and p in [0, 1], otherwise NaN for that element.",

@@ -1,5 +1,7 @@
 {
   "module": "special",
+  "declares": {"elementwise": ["ber", "bei", "ker", "kei", "berp", "beip", "kerp", "keip", "kelvin", "itj0y0", "it2j0y0", "iti0k0", "it2i0k0", "itstruve0", "it2struve0", "itmodstruve0", "besselpoly"],
+    "repeatable": ["lqn", "jnjnp_zeros"]},
   "source": "lane w766a (2026-12-23; the rest of the Bessel rows of docs/plans/capability_audit_2026-12-21.tsv): scipy.special's Kelvin functions, the integrals of the Bessel and Struve functions of order 0, besselpoly, jnjnp_zeros and lqn, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_kelvin_d64.mojo's, special_bessel_more_d64.mojo's zeros and special_legendre_d64.mojo's. Searched first: none.",
   "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; out at address 3, ints 30 .. 39. lqn's degree is operand 0 and its argument operand 2.",
   "shared": {

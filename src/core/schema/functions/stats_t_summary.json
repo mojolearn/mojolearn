@@ -1,5 +1,6 @@
 {
   "module": "stats.t",
+  "declares": {"elementwise": ["mean", "var", "std", "median", "support", "stats", "entropy", "expect"], "repeatable": ["interval", "moment"]},
   "frozen": {"holds": ["df", "loc", "scale", "device"], "doc": "A frozen Student's t distribution, as scipy.stats.t(df, loc=0, scale=1): it holds df, loc, scale (and device), and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the stats.t function of that name called with them, so its answer is that function's, bit for bit. Example: stats.t(1.0).cdf(1.0) is 0.75.", "note": "lane w705b: as stats_norm_summary.json's frozen form."},
   "source": "lane w705b (2026-12-23): scipy.stats.t's mean, var, std, median, support, interval, stats, moment, entropy, expect and rvs, as stats_norm_summary.json (table mojolearn.stats.distributions.v1, operations 16 .. 26; the formulas core/stats_dist_eval.mojo).",
   "note": "THE C FORM as stats_norm_summary.json's, df operand 1. df > 0 (inf: the normal), otherwise NaN for that element.",

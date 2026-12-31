@@ -1,5 +1,6 @@
 {
   "module": "survival",
+  "declares": {"repeatable": ["to_long_format", "add_covariate_to_timeline", "schoenfeld_residuals", "proportional_hazard_test", "survival_along_path", "concordance_index_time_varying"]},
   "source": "lane NEW-BIOMED (2026-12-06): survival/cox_tv_entry.mojo (host) and survival/cox_tv_entry_device.mojo (GPU column), table mojolearn.survival.timevarying.v1. References: lifelines 0.30 utils.to_long_format / add_covariate_to_timeline, lifelines.statistics.proportional_hazard_test, R survival's residuals(type = 'schoenfeld'), survfit(coxph, id = ...) and concordance for counting-process data.",
   "functions": [
     {

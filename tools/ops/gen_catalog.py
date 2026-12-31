@@ -299,6 +299,8 @@ def lanes_read(path):
 
 class Facts:
     """What the facets and the entry are read from, of one operation."""
+    #: what a function's row declares to the planner; a class has no such row
+    declares = ()
 
     def __init__(self, **given):
         self.__dict__.update(given)
@@ -344,6 +346,13 @@ FACETS = (
     # capability_facts.py: the table src/core/schema/gradient_reasons.tsv, else the schema's kinds
     (16, "gradient_owed", "It has no gradient and nothing says that none is defined: its rule is not written.",
      lambda x: x.gradient_reason == capability_facts.OWED),
+    # the function's own row says so: its "repeatable" and "elementwise" (capability_facts.py `function_declares`)
+    (17, "repeatable", "Two calls with equal arguments, given no array to write, answer the same and do nothing else, so a Program "
+     "makes them one. Stated of functions only; unset: it draws, reads or keeps something, or nobody has declared it.",
+     lambda x: "repeatable" in x.declares),
+    (18, "elementwise", "Each element of its answer depends on the same element of its array arguments alone (they broadcast), so a "
+     "solver may evaluate many points in one call. Stated of functions only; unset: it is not so, or nobody has declared it.",
+     lambda x: "elementwise" in x.declares),
 )
 
 
@@ -616,7 +625,7 @@ class Source:
                       composable="node" if node else "no", stays_there=stays, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
                       batched=False, seeded=has_seed(f["params"]), capturable=node,
-                      declared=node and capability_facts.node_declares(path),
+                      declared=node and capability_facts.node_declares(path), declares=capability_facts.function_declares(f),
                       gradient_reason=self.gradient_reason(bool(within) or self.has_rule(path, words),
                                                            capability_facts.reason_of_function(answers(f), f["arrays"], f["params"]),
                                                            path),

@@ -1,5 +1,6 @@
 {
   "module": "stats.sampling",
+  "declares": {"repeatable": ["fast_generator_inversion", "discrete_alias_urn", "discrete_guide_table", "inverse_ppf", "inverse_cdf", "hat_ppf", "guide_ppf", "sampler_intervals", "inverse_midpoint_error", "hat_area", "squeeze_area", "squeeze_hat_ratio", "inverse_support", "sampler_ppf_vjp"]},
   "source": "lane w1237 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): scipy.stats.sampling. The classes, their parameters, methods and attributes are SciPy's; they are \"objects\" over the functions below, on the typed entry sampling/sampling_entry.mojo (table mojolearn.stats.sampling.v1).",
   "note": "SciPy's dist is an object with methods pdf, dpdf and cdf, which are called back. Here it is a distribution of mojolearn.stats, or those three are the arguments pdf, dpdf and cdf, each a UserObjective over a saved program of x and then args' numbers. A sampler holds one float64 array, its table (sampling/words.mojo), and nothing else of its setup. sampling_entry.mojo states the request. What the density itself makes impossible is refused under SciPy's class word UNURANError (stats.sampling.UNURANError in Python, a RuntimeError), a wrong argument as a ValueError.",
   "shared": {

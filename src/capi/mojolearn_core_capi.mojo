@@ -262,6 +262,7 @@ from core.function_route import (
 )
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FUNCTION_WRITES_IN_PLACE  # audit w682d: describe's *flags bit
+from core.function_call import FUNCTION_REPEATABLE, FUNCTION_ELEMENTWISE  # lane w1260: the function's own declarations
 from core.function_call import function_device_read  # lane w880: `_function_reads_inside`
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
@@ -11041,7 +11042,10 @@ def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
 #|  * MOJOLEARN_GIL_FREE when calls of it may run on several threads at once ("THREADS"). No function is traced for that
 #|  * yet: every function answers 0 today (one call of it at a time per process). *flags also carries
 #|  * MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix), and
-#|  * MOJOLEARN_FUNCTION_WRITES_IN_PLACE when it writes an array it is given (audit w682d). Every pointer may be NULL. */
+#|  * MOJOLEARN_FUNCTION_WRITES_IN_PLACE when it writes an array it is given (audit w682d). It carries
+#|  * MOJOLEARN_FUNCTION_REPEATABLE when two calls with equal arguments, given no array to write, answer equal words and do
+#|  * nothing else, and with it MOJOLEARN_FUNCTION_ELEMENTWISE when each element of its answers depends on the same element
+#|  * of its array arguments alone. Every pointer may be NULL. */
 #| int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
 #|                                     int64_t *devices, int64_t *modes, int64_t *flags);
 @export
@@ -11053,7 +11057,9 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
     no such bit), so every function answers 0 today: one call of it at a time per process. A function lane that
     traces its body adds the bit to its route row and this answer reads it. Lane fnfix: MOJOLEARN_FUNCTION_PROCESS_STATE
     (FUNCTION_PROCESS_STATE) when the function reads or writes process state (its schema's "process_state": two equal
-    calls may answer differently by design). Every pointer may be NULL."""
+    calls may answer differently by design). Lane w1260: MOJOLEARN_FUNCTION_REPEATABLE and
+    MOJOLEARN_FUNCTION_ELEMENTWISE (FUNCTION_REPEATABLE, FUNCTION_ELEMENTWISE) where its schema's row declares them; a
+    function that declares nothing answers neither. Every pointer may be NULL."""
     if flags != 0:
         _put(flags, 0)
     try:
@@ -11063,6 +11069,11 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
             var word: Int = 0
             if plan[].layout.process_state:
                 word = FUNCTION_PROCESS_STATE
+            # lane w1260: what the function's schema row declares of it (two field reads a describe)
+            if plan[].layout.repeatable:
+                word |= FUNCTION_REPEATABLE
+            if plan[].layout.elementwise:
+                word |= FUNCTION_ELEMENTWISE
             # audit w682d: MOJOLEARN_FUNCTION_WRITES_IN_PLACE when some array spec is "inplace" (one pass over the
             # function's few array specs per describe, which an adapter asks once per function per process)
             for a in range(len(plan[].layout.arrays)):  # small-loop(the function's array specs)

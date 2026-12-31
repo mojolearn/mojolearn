@@ -1,5 +1,6 @@
 {
   "module": "ndimage",
+  "declares": {"repeatable": ["shift", "rotate"]},
   "source": "lane w753 (2026-12-23; row C22a of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): SciPy 1.18.1's scipy.ndimage.shift and rotate (scipy/ndimage/_interpolation.py:659, :898), with its signatures. Entry image/ndi_entry.mojo (table mojolearn.ndimage.functions.v1) through image/ndi_move_entry.mojo; the spline prefilter, the boundary modes and the gather are zoom's and map_coordinates' own (image/resample_body.mojo img_gather_point, its MOVED form). zoom, map_coordinates, affine_transform, spline_filter and spline_filter1d are ndimage.json's.",
   "note": "As zoom: float32 arithmetic on every device, the result in the input's float dtype (float64 for a float64 input, the float32 words widened; else float32).",
   "shared": {

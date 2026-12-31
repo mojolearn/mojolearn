@@ -1,5 +1,6 @@
 {
   "module": "manifold",
+  "declares": {"repeatable": ["trustworthiness"]},
   "source": "lane P3-F7 FN-GRAPH (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F7 of 7.1: the 2 public functions of mojolearn.manifold (spectral_embedding, diffusion_pseudotime: bindings/mojolearn/_spectral_impl.py) and (lane w520-s3, 2026-12-20) trustworthiness, moved from functions/metrics.json (mojolearn.metrics) to mojolearn.manifold where scikit-learn has it (sklearn.manifold.trustworthiness), on its metrics entry (mojolearn.metrics.functions.v1 operation 21) unchanged, through the generic C function call, on the typed entry spectral/fn_entry.mojo.",
   "note": "spectral_embedding runs the SpectralEmbedding member (family SPECTRAL 30, kind 1) as the Python function does (old door member_spectral_boundary_door `se_public_function`); its parameter texts are the class's validator's (core/schema/spectral.json SpectralEmbedding, old door cfb_spectral_admit_unpack `_se_validate_options`). diffusion_pseudotime takes the fitted DiffusionMap as a C state handle (MOJOLEARN_VALUE_ESTIMATOR, spec 3.3) and runs where the map lives (this library).",
   "functions": [

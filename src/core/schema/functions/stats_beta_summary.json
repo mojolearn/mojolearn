@@ -1,5 +1,6 @@
 {
   "module": "stats.beta",
+  "declares": {"elementwise": ["mean", "var", "std", "median", "support", "stats", "entropy", "expect"], "repeatable": ["interval", "moment"]},
   "frozen": {"holds": ["a", "b", "loc", "scale", "device"], "doc": "A frozen beta distribution, as scipy.stats.beta(a, b, loc=0, scale=1): it holds a, b, loc, scale (and device), and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the stats.beta function of that name called with them, so its answer is that function's, bit for bit. Example: stats.beta(2.0, 2.0).cdf(0.5) is 0.5.", "note": "lane w705b: as stats_norm_summary.json's frozen form."},
   "source": "lane w705b (2026-12-23): scipy.stats.beta's mean, var, std, median, support, interval, stats, moment, entropy, expect and rvs, as stats_norm_summary.json (table mojolearn.stats.distributions.v1, operations 64 .. 74; the formulas core/stats_dist_eval.mojo).",
   "note": "THE C FORM as stats_norm_summary.json's, a operand 1, b operand 2. Both > 0 and finite, otherwise NaN for that element.",

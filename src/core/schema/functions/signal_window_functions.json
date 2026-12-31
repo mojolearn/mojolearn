@@ -1,5 +1,6 @@
 {
   "module": "signal.windows",
+  "declares": {"repeatable": ["boxcar", "triang", "parzen", "bohman", "blackman", "nuttall", "blackmanharris", "flattop", "bartlett", "hann", "barthann", "hamming", "cosine", "kaiser", "gaussian", "general_gaussian", "tukey", "exponential", "lanczos", "general_hamming", "general_cosine", "taylor", "chebwin", "kaiser_bessel_derived"]},
   "source": "lane w752b (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.signal.windows 1.18.1's functions beside dpss (signal_windows.json), with SciPy's names, argument order and defaults.",
   "note": "ONE ENTRY, signal/more_fn_entry.mojo signal_more_fn_v1 (table mojolearn.signal.more.v1): operations 31 .. 50 are the windows of two parameters, one cell over signal/design_words.mojo win_value_unit, the body get_window runs; 51 .. 54 the four that take a table (signal/table_windows.mojo). Words: 70 M, 71 sym, 72 center given or norm; floats 0 and 1 the parameters (words 100, 101).",
   "shared": {

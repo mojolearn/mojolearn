@@ -1,5 +1,6 @@
 {
   "module": "ndimage",
+  "declares": {"repeatable": ["binary_hit_or_miss", "binary_propagation", "generate_binary_structure", "iterate_structure"]},
   "source": "lane w753 (2026-12-23; row C22b of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): SciPy 1.18.1's scipy.ndimage.binary_hit_or_miss, binary_propagation, generate_binary_structure and iterate_structure (scipy/ndimage/_morphology.py), with its signatures. Entry image/ndi_entry.mojo (table mojolearn.ndimage.functions.v1) through image/ndi_binary_entry.mojo, which serves ndimage.json's binary_erosion, binary_dilation, binary_opening and binary_closing too. binary_fill_holes and label are ndimage.json's, on medimg's region labelling.",
   "note": "Every binary answer is bool. A binary image may be bool or numbers: a value that is not 0 is true.",
   "shared": {

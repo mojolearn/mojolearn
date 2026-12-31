@@ -1,5 +1,6 @@
 {
   "module": "stats.multinomial",
+  "declares": {"repeatable": ["pmf", "logpmf", "entropy", "mean", "cov"]},
   "frozen": {"holds": ["n", "p", "device"], "doc": "A frozen multinomial distribution, as scipy.stats.multinomial(n, p): it holds n and p (and device), and each method (pmf, logpmf, rvs, entropy, mean, cov) is the stats.multinomial function of that name called with them, so its answer is that function's, bit for bit. Example: stats.multinomial(2, [0.25, 0.75]).pmf([1, 1]) is 0.375.", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
   "source": "lane w765b (2026-12-23): scipy.stats.multinomial's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1).",
   "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. n is a number or an array and p a vector or several (lane w816).",

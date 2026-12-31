@@ -1,5 +1,6 @@
 {
   "module": "pde",
+  "declares": {"repeatable": ["heat_backward", "advection_backward", "wave_backward"]},
   "source": "lane w1187 (2026-12-30): the discrete adjoints of pde.heat, pde.advection and pde.wave (pde/pde_rates.mojo, pde/device/pde_adjoint.mojo, pde/host/pde_adjoint_host.mojo), named as neuralops' and interpolate's *_backward are. The derivative rules of the three functions call them (pde/rules_linear_steps.mojo). No reference library offers them: the names are the forward's, with grad and checkpoint_every beside them.",
   "note": "The request is core/schema/functions/pde.json's (THE C FORM), with the incoming gradient at address 8 (its rank 39, extents 40 .. 47, dtype 48) and checkpoint_every at int 49 (-1: None) and u0_only at int 35 (lane w1224: shallow_water's dt flag, which no backward's request takes; the core packs every parameter, given or default, into words it made as zeros: core/member_schema.mojo `_layout`, `schema_words_staged_on`). bc_value_grad is a float64 number of the kernel's float32, as shallow_water's t.",
   "shared": {

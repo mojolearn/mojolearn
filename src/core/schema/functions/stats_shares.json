@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["chisquare", "power_divergence", "combine_pvalues", "entropy", "differential_entropy", "wasserstein_distance", "wasserstein_distance_nd", "energy_distance", "percentileofscore", "tiecorrect"]},
   "source": "lane w765 (2026-12-23): scipy.stats' frequency, p-value, entropy and distance functions (chisquare, power_divergence, combine_pvalues, entropy, differential_entropy, wasserstein_distance, energy_distance, percentileofscore, tiecorrect), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_shares_entry.mojo (table mojolearn.stats.shares.v1). chi2_contingency, false_discovery_control and rankdata are stats.json's; metrics.entropy is the entropy of a labeling.",
   "note": "THE C FORM: x_prep/stats_shares_entry.mojo THE REQUEST. Frequencies, probabilities and p-values are float64 and kept; the samples that are sorted (differential_entropy, the distances, percentileofscore, tiecorrect) are float32, cast once by the core; every sum and answer float64.",
   "shared": {

@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["ttest_ind_from_stats", "quantile_test", "median_test", "brunnermunzel", "mood", "linregress", "pointbiserialr", "theilslopes", "siegelslopes"]},
   "source": "lane w765 (2026-12-23): scipy.stats' location, scale and slope tests (ttest_ind_from_stats, quantile_test, median_test, brunnermunzel, mood, ansari, linregress, pointbiserialr, theilslopes, siegelslopes), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_pairs_entry.mojo (table mojolearn.stats.pairs.v1). ttest_1samp, ttest_ind, ttest_rel, mannwhitneyu, wilcoxon, pearsonr, spearmanr and kendalltau are stats.json's; contingency.expected_freq and contingency.association stats_contingency.json's.",
   "note": "THE C FORM: x_prep/stats_pairs_entry.mojo THE REQUEST. The samples are float32 (cast once by the core), ttest_ind_from_stats' arguments float64; every sum and answer float64. axis, nan_policy and keepdims are those SciPy's _axis_nan_policy decorator gives each test.",
   "shared": {
