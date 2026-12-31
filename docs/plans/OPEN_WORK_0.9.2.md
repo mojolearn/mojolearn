@@ -2311,7 +2311,7 @@ Beyond SciPy:
 |---|---|---|---|
 | Very high | Automatic vectorization (vmap) | JAX | Fable, when a Fable slot frees (w1301) |
 | Very high | Bayesian optimization | BoTorch | w1290 (written on lane/w1290: `bayesopt`, unit bayesopt; not compiled, not run) |
-| Very high | Optimal transport and Sinkhorn algorithms | POT | w1291: WRITTEN 2026-12-31 (`src/ot`, unit `ot`, docs/families/ot.md), not generated, not compiled, not run; its audit-and-fix lane next. Refused in words: an exact plan's gradient in its cost (it has none between two jumps), `dense=False`, `armijo`, `isLazy`, a Python function as a metric, loss or regularizer, `method='sinkhorn_reg_scaling'` and `'sinkhorn_translation_invariant'` of the unbalanced functions, `'sinkhorn_stabilized'` of the barycenter |
+| Very high | Optimal transport and Sinkhorn algorithms | POT | w1291: WRITTEN 2026-12-31 (`src/ot`, unit `ot`, docs/families/ot.md), audited and extended by w1317 the same day, not generated, not compiled, not run. Refused in words: an exact plan's gradient in its cost (it has none between two jumps), the gradient of an iteration that did not end, `dense=False`, `isLazy`, a Python function as a metric, loss or regularizer, `method='sinkhorn_reg_scaling'` of the unbalanced functions |
 | Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292: WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sindy`, unit `sindy`, docs/families/sindy.md). Not offered: `WeakPDELibrary`, `MIOSR` (needs a mixed-integer quadratic solve), inequality constraints |
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
 | High | Global sensitivity analysis | SALib | w1294, audit w1307 (written, not compiled) |
