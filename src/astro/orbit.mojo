@@ -33,7 +33,7 @@ from astro.math import (
 from pkpd.bodies import pk_ulp_next
 from core.rk_tableau import rk45_a as _dp_a, rk45_b as _dp_b, rk45_e as _dp_e, rk45_p as _dp_p  # lane w883: their one home
 from astro.plan import (
-    W_STR, OW_DEG, OW_MAXIT, OW_T, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G,
+    W_N, W_STR, OW_DEG, OW_EACH, OW_GIVEN, OW_MAXIT, OW_T, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G,
     F_DT, F_RTOL, F_ATOL, F_MAXSTEP, F_FIRST, F_T0, ASTRO_WS, ASTRO_FORCE_J2, ASTRO_FORCE_DRAG, ASTRO_FORCE_J2_DRAG,
     ASTRO_FORCE_BALLISTIC,
 )
@@ -89,6 +89,60 @@ struct Forces(Copyable, Movable):
 def forces_of(iw: IPtr, fw: FPtr) -> Forces:
     return Forces(Int(iw[unsafe_offset=OW_FORCE]), fw[unsafe_offset=F_MU], fw[unsafe_offset=F_J2], fw[unsafe_offset=F_REQ], fw[unsafe_offset=F_BC], fw[unsafe_offset=F_RHO0], fw[unsafe_offset=F_H0], fw[unsafe_offset=F_HSCALE],
                   fw[unsafe_offset=F_OMEGA], fw[unsafe_offset=F_G])
+
+
+@always_inline
+def _constant_of(iw: IPtr, fw: FPtr, pc: FPtr, k: Int, i: Int, mut at: Int) -> Float32:
+    """Constant `k` (F_MU + k) of body `i`: its word in the constants' slot `pc`, whose next array starts at `at`, or the
+    call's float word where it is one number for all (astro/plan.mojo A FORCE'S CONSTANTS BODY BY BODY)."""
+    if (iw[unsafe_offset=OW_GIVEN] >> Int32(k)) & 1 == 0:
+        return fw[unsafe_offset=k]
+    var here = at
+    if (iw[unsafe_offset=OW_EACH] >> Int32(k)) & 1 != 0:
+        here += i
+        at += Int(iw[unsafe_offset=W_N])
+    else:
+        at += 1
+    return pc[unsafe_offset=here]
+
+
+@always_inline
+def forces_of_body(iw: IPtr, fw: FPtr, pc: FPtr, i: Int) -> Forces:
+    """`forces_of` for body `i` of a call that gives a constant body by body. Once a body."""
+    var at = 0
+    var mu = _constant_of(iw, fw, pc, F_MU, i, at)
+    var j2 = _constant_of(iw, fw, pc, F_J2, i, at)
+    var req = _constant_of(iw, fw, pc, F_REQ, i, at)
+    var bc = _constant_of(iw, fw, pc, F_BC, i, at)
+    var rho0 = _constant_of(iw, fw, pc, F_RHO0, i, at)
+    var h0 = _constant_of(iw, fw, pc, F_H0, i, at)
+    var hs = _constant_of(iw, fw, pc, F_HSCALE, i, at)
+    var omega = _constant_of(iw, fw, pc, F_OMEGA, i, at)
+    var g = _constant_of(iw, fw, pc, F_G, i, at)
+    return Forces(Int(iw[unsafe_offset=OW_FORCE]), mu, j2, req, bc, rho0, h0, hs, omega, g)
+
+
+@always_inline
+def forces_served(fc: Forces) -> Bool:
+    """What the entry refuses of a constant it is given as one number, asked of a body's own: every one finite, mu, r_eq and
+    the scale height above 0, the ballistic coefficient not below. A body that fails has rows of NaN."""
+    var fine = as_finite(fc.bc) and as_finite(fc.rho0) and as_finite(fc.h0) and as_finite(fc.hs)
+    fine = fine and fc.bc >= Float32(0) and fc.hs > Float32(0)
+    if fc.model == ASTRO_FORCE_BALLISTIC:
+        return fine and as_finite(fc.g)
+    fine = fine and as_finite(fc.mu) and as_finite(fc.j2) and as_finite(fc.req) and as_finite(fc.omega)
+    return fine and fc.mu > Float32(0) and fc.req > Float32(0)
+
+
+@always_inline
+def mu_of_body(iw: IPtr, fw: FPtr, pc: FPtr, i: Int) -> Float32:
+    """The gravitational parameter of orbit `i` of a Kepler operation: the call's, or its own (NaN where it is not finite and
+    above 0). One compare an orbit."""
+    if iw[unsafe_offset=OW_GIVEN] == 0:
+        return fw[unsafe_offset=F_PARAM]
+    var at = i if iw[unsafe_offset=OW_EACH] != 0 else 0
+    var mu = pc[unsafe_offset=at]
+    return mu if mu > Float32(0) and as_finite(mu) else as_nan()
 
 
 @always_inline
@@ -403,16 +457,22 @@ def _write_nan(ro: FPtr, vo: FPtr, base: Int, k0: Int, t_count: Int):
 
 
 @always_inline
-def propagate_item[METHOD: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr, ws: FPtr, iw: IPtr, fw: FPtr,
+def propagate_item[METHOD: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr, ws: FPtr, pc: FPtr, iw: IPtr, fw: FPtr,
                                 i: Int):
     """One body of the ensemble from (r0, v0) at t0 to every output time te[0..T) (non-decreasing, >= t0: the run
-    checked). METHOD 0 RK4, 1 RK45, 2 leapfrog, 3 Yoshida 4."""
+    checked). METHOD 0 RK4, 1 RK45, 2 leapfrog, 3 Yoshida 4. `pc`: the constants given body by body, read where there are
+    any (one compare a body)."""
     var fc = forces_of(iw, fw)
     var t_count = Int(iw[unsafe_offset=OW_T])
     var max_steps = Int(iw[unsafe_offset=OW_MAXIT])
     var wb = i * ASTRO_WS
     var y = wb + WS_Y
     var base = i * 3 * t_count
+    if iw[unsafe_offset=OW_GIVEN] != 0:
+        fc = forces_of_body(iw, fw, pc, i)
+        if not forces_served(fc):
+            _write_nan(ro, vo, base, 0, t_count)
+            return
     var rb = i * _st(iw, 0)
     var vbb = i * _st(iw, 1)
     for c in range(3):  # small-loop(three words)
@@ -585,7 +645,7 @@ def kepler_solve(m: Float32, e: Float32, iters: Int) -> Float32:
 
 
 @always_inline
-def kepler_to_state_item(pa: FPtr, pe: FPtr, pi_: FPtr, po: FPtr, pw: FPtr, pn: FPtr, ro: FPtr, vo: FPtr,
+def kepler_to_state_item(pa: FPtr, pe: FPtr, pi_: FPtr, po: FPtr, pw: FPtr, pn: FPtr, ro: FPtr, vo: FPtr, pc: FPtr,
                          iw: IPtr, fw: FPtr, i: Int):
     var deg = iw[unsafe_offset=OW_DEG] != 0
     var inc = pi_[unsafe_offset=i * _st(iw, 2)]
@@ -603,7 +663,7 @@ def kepler_to_state_item(pa: FPtr, pe: FPtr, pi_: FPtr, po: FPtr, pw: FPtr, pn: 
     var vx = Float32(0)
     var vy = Float32(0)
     var vz = Float32(0)
-    coe_to_rv(pa[unsafe_offset=i * _st(iw, 0)], pe[unsafe_offset=i * _st(iw, 1)], inc, raan, argp, nu, fw[unsafe_offset=F_PARAM], rx, ry, rz, vx, vy, vz)
+    coe_to_rv(pa[unsafe_offset=i * _st(iw, 0)], pe[unsafe_offset=i * _st(iw, 1)], inc, raan, argp, nu, mu_of_body(iw, fw, pc, i), rx, ry, rz, vx, vy, vz)
     ro[unsafe_offset=i * 3] = rx
     ro[unsafe_offset=i * 3 + 1] = ry
     ro[unsafe_offset=i * 3 + 2] = rz
@@ -613,7 +673,7 @@ def kepler_to_state_item(pa: FPtr, pe: FPtr, pi_: FPtr, po: FPtr, pw: FPtr, pn: 
 
 
 @always_inline
-def state_to_kepler_item(rr: FPtr, vv: FPtr, oa: FPtr, oe: FPtr, oi: FPtr, oo: FPtr, ow: FPtr, on: FPtr, iw: IPtr,
+def state_to_kepler_item(rr: FPtr, vv: FPtr, oa: FPtr, oe: FPtr, oi: FPtr, oo: FPtr, ow: FPtr, on: FPtr, pc: FPtr, iw: IPtr,
                          fw: FPtr, i: Int):
     var rb = i * _st(iw, 0)
     var vb = i * _st(iw, 1)
@@ -623,7 +683,7 @@ def state_to_kepler_item(rr: FPtr, vv: FPtr, oa: FPtr, oe: FPtr, oi: FPtr, oo: F
     var raan = Float32(0)
     var argp = Float32(0)
     var nu = Float32(0)
-    rv_to_coe(rr[unsafe_offset=rb], rr[unsafe_offset=rb + 1], rr[unsafe_offset=rb + 2], vv[unsafe_offset=vb], vv[unsafe_offset=vb + 1], vv[unsafe_offset=vb + 2], fw[unsafe_offset=F_PARAM], a, e, inc, raan, argp, nu)
+    rv_to_coe(rr[unsafe_offset=rb], rr[unsafe_offset=rb + 1], rr[unsafe_offset=rb + 2], vv[unsafe_offset=vb], vv[unsafe_offset=vb + 1], vv[unsafe_offset=vb + 2], mu_of_body(iw, fw, pc, i), a, e, inc, raan, argp, nu)
     if iw[unsafe_offset=OW_DEG] != 0:
         inc = as_m(inc, AS_RAD)
         raan = as_m(raan, AS_RAD)
@@ -638,10 +698,10 @@ def state_to_kepler_item(rr: FPtr, vv: FPtr, oa: FPtr, oe: FPtr, oi: FPtr, oo: F
 
 
 @always_inline
-def kepler_propagate_item(r0: FPtr, v0: FPtr, tt: FPtr, ro: FPtr, vo: FPtr, iw: IPtr, fw: FPtr, i: Int):
+def kepler_propagate_item(r0: FPtr, v0: FPtr, tt: FPtr, ro: FPtr, vo: FPtr, pc: FPtr, iw: IPtr, fw: FPtr, i: Int):
     """The two-body closed form: the elements of (r0, v0), the mean anomaly advanced by n t, Kepler's equation,
     the state. Elliptic orbits only (other bodies' rows are NaN)."""
-    var mu = fw[unsafe_offset=F_PARAM]
+    var mu = mu_of_body(iw, fw, pc, i)
     var t_count = Int(iw[unsafe_offset=OW_T])
     var iters = Int(iw[unsafe_offset=OW_MAXIT])
     var base = i * 3 * t_count

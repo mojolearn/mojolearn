@@ -474,8 +474,9 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             text += "R=sqrt(mu/p);X=-R*sn;Y=R*(ecc+cn);"
         text += "Gx*(X*(co*cw-so*sw*ci)-Y*(so*cw*ci+co*sw))+Gy*(X*(co*sw*ci+so*cw)+Y*(co*cw*ci-so*sw))+"
         text += "Gz*(X*sw*si+Y*cw*si)"
-        names.append(String("mu"))
-        values.append(r.backward.full([1], Float32(call.real("mu", 3.986004418e14))))
+        if call.array("mu") < 0:  # (an array, one number or one an orbit, stands among the arguments above and has its slope)
+            names.append(String("mu"))
+            values.append(r.backward.full([1], Float32(call.real("mu", 3.986004418e14))))
         r.refuse_answer(False, String("the elements give no finite state"))
         _give_formula(call, r, text, names, values, scale)
         return True
