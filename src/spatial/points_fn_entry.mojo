@@ -38,6 +38,7 @@ from core.atan_d64 import datan2_words
 from core.d64_words import dv, dw
 from core.device_lent import LentAnswers
 from core.device_write import on_device
+from core.lent_wide import LentWide
 from core.fn_entry_kit import (
     FN_F64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_i64, fn_array, fn_numbers, fn_shape_text, fn_text,
 )
@@ -598,8 +599,12 @@ def spatial_points_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             raise Error("RuntimeError: mojolearn.spatial points entry: the request layout differs")
         if operation < 0 or operation >= POINTS_FN_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.spatial points entry: unknown operation " + String(operation))
-        var made = _run(operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
+        var wide = LentWide(aa, na, pp, np)  # (float32 or int32 numbers on the device widened there)
+        for k in range(3):  # small-loop(the request's arrays)
+            wide.ranked(k, 43 + k, 9 * k)
+        var made = _run(operation, FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp),
                         FnF64Ptr(unsafe_from_address=ff))
+        wide.keep()
         FnIntPtr(unsafe_from_address=result)[] = made.mint()
         return 0
     except error:
