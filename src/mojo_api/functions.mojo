@@ -35,6 +35,7 @@ from std.ffi import _Global
 from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_I8, MEMBER_U32,
     MEMBER_BF16, MEMBER_F16, MEMBER_BOOL, MEMBER_ESTIMATOR, MEMBER_DATETIME_NS, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE,
     CAPI_DTYPE_TEXT, MEMBER_LAYOUT_SPARSE,
     mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
     mojolearn_function_array,
@@ -47,6 +48,7 @@ from mojo_api.capi_extern import CAPI_FUNCTION_WRITES_IN_PLACE
 from mojo_api.capi_extern import (
     mojolearn_dlpack_lend, ADMIT_STRIDED_WORDS, CAPI_LAYOUT_DLPACK, CAPI_DLPACK_VERSIONED, CAPI_DLPACK_READ_ONLY,
 )
+from mojo_api.functions_generated import number_arrays
 from mojo_api.values import SchemaValue, slot_lock, slot_unlock, slot_word, DLPackTensor, dtype_bytes
 from mojo_api.capi_pack import (
     c_named, c_text, text_of, capi_check, CArrays, result_has, result_size, result_f64, result_i64, result_text_bytes,
@@ -613,6 +615,9 @@ def function_id(path: String) raises -> Int:
     var out = Array[Int64, 1](fill=Int64(0))
     capi_check(mojolearn_function_find(Int(name.unsafe_ptr()), Int(out.unsafe_ptr())))
     _ = len(name)
+    var numbers = number_arrays(path)
+    if len(numbers) > 0:
+        _keep_numbers(Int(out[0]), numbers^)
     return Int(out[0])
 
 
@@ -628,11 +633,15 @@ struct _OutputsMeta(Movable):
     # audit w682d, lane w854: the arrays the function writes when they are given (mojolearn_function_array's *dtypes
     # carries MOJOLEARN_FUNCTION_WRITES_IN_PLACE; empty for most functions): only `function_call_in_place` takes one
     var written: List[String]
+    # the arrays that may be given as one named number (functions_generated.mojo `number_arrays`; empty for most functions)
+    var numbers: List[String]
 
-    def __init__(out self, var names: List[String], var kinds: List[Int], var written: List[String]):
+    def __init__(out self, var names: List[String], var kinds: List[Int], var written: List[String],
+                 var numbers: List[String]):
         self.names = names^
         self.kinds = kinds^
         self.written = written^
+        self.numbers = numbers^
 
 
 struct _FunctionMeta(Defaultable, Movable):
@@ -642,20 +651,56 @@ struct _FunctionMeta(Defaultable, Movable):
     var lock: List[Int64]
     var ids: List[Int]
     var metas: List[ArcPointer[_OutputsMeta]]
+    # the functions found that have an array which may be one named number (`numbered[k]`), and its names
+    var numbered: List[Int]
+    var numbers: List[List[String]]
 
     def __init__(out self):
         # side-effect free besides building the value (a std `_Global`'s first creation may run it twice)
         self.lock = List[Int64](length=1, fill=Int64(0))
         self.ids = List[Int]()
         self.metas = List[ArcPointer[_OutputsMeta]]()
+        self.numbered = List[Int]()
+        self.numbers = List[List[String]]()
 
 
 # lane mojo-link-c: a std `_Global` of this adapter (was core/shared_slot.mojo's SharedSlot; V3: the value is no longer
 # behind the SharedSlot layout word, so a process holding the old V2 slot never reads it as this one; V4, lane w854:
-# the kept value names the written arrays)
+# the kept value names the written arrays; V5: and the arrays that may be one named number)
 comptime _FUNCTION_META = _Global[
-    StorageType=_FunctionMeta, name="MojolearnMojoApiFunctionMetaV4", init_fn=_FunctionMeta.__init__
+    StorageType=_FunctionMeta, name="MojolearnMojoApiFunctionMetaV5", init_fn=_FunctionMeta.__init__
 ]
+
+
+def _keep_numbers(id: Int, var numbers: List[String]) raises:
+    """Function `id`'s arrays that may be one named number, kept when the function is found (`function_id`): its first call
+    puts them into its kept description (`_function_meta`)."""
+    var slot = _FUNCTION_META.get_or_create_ptr()
+    var word = slot_word(slot[].lock)
+    slot_lock(word)
+    var known = False
+    for k in range(len(slot[].numbered)):  # small-loop(such functions found by this process: a few)
+        if slot[].numbered[k] == id:
+            known = True
+            break
+    if not known:
+        slot[].numbered.append(id)
+        slot[].numbers.append(numbers^)
+    slot_unlock(word)
+
+
+def _kept_numbers(id: Int) raises -> List[String]:
+    """What `_keep_numbers` kept for function `id` (none: an empty list). Read once per id per process."""
+    var slot = _FUNCTION_META.get_or_create_ptr()
+    var word = slot_word(slot[].lock)
+    var found = List[String]()
+    slot_lock(word)
+    for k in range(len(slot[].numbered)):  # small-loop(as above)
+        if slot[].numbered[k] == id:
+            found = slot[].numbers[k].copy()
+            break
+    slot_unlock(word)
+    return found^
 
 
 #: the bytes of an array's name, its NUL included (an entry given a shorter buffer refuses)
@@ -721,7 +766,7 @@ def _function_meta(id: Int) raises -> ArcPointer[_OutputsMeta]:
     # (outside the lock: the entries take their own; a second reader repeats it)
     var read_written = List[String]()
     _read_meta(id, read_names, read_kinds, read_written)
-    var made = ArcPointer[_OutputsMeta](_OutputsMeta(read_names^, read_kinds^, read_written^))
+    var made = ArcPointer[_OutputsMeta](_OutputsMeta(read_names^, read_kinds^, read_written^, _kept_numbers(id)))
     var kept = _meta_kept(slot[], word, id, made^)
     return kept.take()
 
@@ -758,34 +803,86 @@ struct _ArrayWords(Movable):
         var n = len(arrays)
         self.block = CArrays(places=n, array_keys=array_keys)
         for i in range(n):  # small-loop(the call's arrays)
-            ref a = arrays[i]
-            # an EMPTY given array (an extent 0: image.resize's (0, 4) image) never goes as NULL data, which the C header
-            # reads as an absent optional array (the core refused "image must have 1 to 5 dimensions, got 0"): it goes
-            # with this block's own extents address, which the core reads no element of. No allocation.
-            var address = 0
-            if a.dtype == MEMBER_LAYOUT_SPARSE:
-                # (lane w791) the fifteen words over the array's own parts: a SparseInput's list never moves once made
-                self.sparse.append(SparseInput.counted(
-                    _SPARSE_CSR, a.rows, a.cols, len(a.i32s), Int(a.f64s.unsafe_ptr()), MEMBER_F64,
-                    Int(a.i32s.unsafe_ptr()), MEMBER_I32, Int(a.i64s.unsafe_ptr()), MEMBER_I64, 0, len(a.i64s),
-                    len(a.i32s), len(a.f64s)))
-                address = self.sparse[len(self.sparse) - 1].matrix().data
+            self._put(i, arrays[i])
+
+    def __init__(out self, arrays: List[FunctionArray], numbers: List[FunctionArray], array_keys: List[String]):
+        """The same of the caller's arrays, then of the named numbers that go among them (`_NumbersMoved`)."""
+        self.sparse = List[SparseInput]()
+        var n = len(arrays)
+        self.block = CArrays(places=n + len(numbers), array_keys=array_keys)
+        for i in range(n):  # small-loop(the call's arrays)
+            self._put(i, arrays[i])
+        for i in range(len(numbers)):  # small-loop(the call's named numbers)
+            self._put(n + i, numbers[i])
+
+    def _put(mut self, i: Int, a: FunctionArray):
+        """Array `a` as entry `i` of the block."""
+        # an EMPTY given array (an extent 0: image.resize's (0, 4) image) never goes as NULL data, which the C header
+        # reads as an absent optional array (the core refused "image must have 1 to 5 dimensions, got 0"): it goes
+        # with this block's own extents address, which the core reads no element of. No allocation.
+        var address = 0
+        if a.dtype == MEMBER_LAYOUT_SPARSE:
+            # (lane w791) the fifteen words over the array's own parts: a SparseInput's list never moves once made
+            self.sparse.append(SparseInput.counted(
+                _SPARSE_CSR, a.rows, a.cols, len(a.i32s), Int(a.f64s.unsafe_ptr()), MEMBER_F64,
+                Int(a.i32s.unsafe_ptr()), MEMBER_I32, Int(a.i64s.unsafe_ptr()), MEMBER_I64, 0, len(a.i64s),
+                len(a.i32s), len(a.f64s)))
+            address = self.sparse[len(self.sparse) - 1].matrix().data
+        else:
+            address = a.address()
+        var rank = 2
+        if a.rank0:
+            rank = 0  # (no extents read)
+        elif len(a.shape) > 0:
+            rank = len(a.shape)
+            for axis in range(rank):  # small-loop(the array's axes: at most 8)
+                self.block.put_extent(i, axis, a.shape[axis])
+        else:
+            self.block.put_extent(i, 0, Int64(a.rows))
+            if a.cols == 0 and a.dtype != MEMBER_LAYOUT_SPARSE:
+                rank = 1
             else:
-                address = a.address()
-            var rank = 2
-            if a.rank0:
-                rank = 0  # (no extents read)
-            elif len(a.shape) > 0:
-                rank = len(a.shape)
-                for axis in range(rank):  # small-loop(the array's axes: at most 8)
-                    self.block.put_extent(i, axis, a.shape[axis])
-            else:
-                self.block.put_extent(i, 0, Int64(a.rows))
-                if a.cols == 0 and a.dtype != MEMBER_LAYOUT_SPARSE:
-                    rank = 1
-                else:
-                    self.block.put_extent(i, 1, Int64(a.cols))
-            self.block.put(i, address if address != 0 else self.block.extents_at(i), rank, a.dtype)
+                self.block.put_extent(i, 1, Int64(a.cols))
+        self.block.put(i, address if address != 0 else self.block.extents_at(i), rank, a.dtype)
+
+
+struct _NumbersMoved(Movable):
+    """A call's named values and arrays with each named number of an array that may be one (`_OutputsMeta.numbers`: an orbit's
+    mu, one number or one for each body) among the arrays, as an array of rank 0; None is an array not given. `array_keys`
+    names the caller's arrays, then `numbers`."""
+
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var array_keys: List[String]
+    var numbers: List[FunctionArray]
+
+    def __init__(out self, named: List[String], keys: List[String], values: List[SchemaValue],
+                 array_keys: List[String]) raises:
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.array_keys = array_keys.copy()
+        self.numbers = List[FunctionArray]()
+        for k in range(len(keys)):  # small-loop(the call's named values)
+            var among = False
+            for j in range(len(named)):  # small-loop(the function's such arrays)
+                if named[j] == keys[k]:
+                    among = True
+                    break
+            if among and values[k].kind == SCHEMA_VALUE_NONE:
+                continue
+            if among and values[k].kind == SCHEMA_VALUE_FLOAT:
+                var one: List[Float64] = [values[k].number]
+                self.numbers.append(FunctionArray.f64(one^, 1, 0).with_shape(List[Int]()))
+                self.array_keys.append(keys[k].copy())
+                continue
+            if among and values[k].kind == SCHEMA_VALUE_INT:
+                var whole: List[Int64] = [values[k].integer]
+                self.numbers.append(FunctionArray.i64(whole^, 1, 0).with_shape(List[Int]()))
+                self.array_keys.append(keys[k].copy())
+                continue
+            # (a text given for one stays a value: the core refuses it in its words)
+            self.keys.append(keys[k].copy())
+            self.values.append(values[k].copy())
 
 
 def _push_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: String) raises:
@@ -858,9 +955,23 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
     var meta = _function_meta(id)
     if len(meta[].written) > 0:
         _refuse_written(meta[].written, array_keys)
+    if len(meta[].numbers) > 0:
+        return _function_call_numbers(id, meta, keys, values, array_keys, arrays, every_field)
     var block = _ArrayWords(arrays, array_keys)
     var answer = _function_call_block(id, meta, keys, values, block, len(arrays), every_field)
     _ = len(arrays)  # (read by the call through their addresses, AGENTS.md part 6)
+    return answer^
+
+
+def _function_call_numbers(id: Int, meta: ArcPointer[_OutputsMeta], keys: List[String], values: List[SchemaValue],
+                           array_keys: List[String], arrays: List[FunctionArray],
+                           every_field: Bool) raises -> FunctionOutputs:
+    """`function_call` of a function with an array that may be given as one named number (`_NumbersMoved`)."""
+    var moved = _NumbersMoved(meta[].numbers, keys, values, array_keys)
+    var block = _ArrayWords(arrays, moved.numbers, moved.array_keys)
+    var answer = _function_call_block(id, meta, moved.keys, moved.values, block, len(moved.array_keys), every_field)
+    _ = len(moved.numbers)  # (read by the call through their addresses, AGENTS.md part 6)
+    _ = len(arrays)
     return answer^
 
 

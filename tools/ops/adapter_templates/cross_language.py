@@ -409,8 +409,11 @@ def _function_case(name, target, plans):
     # must agree); the case's dtype is what a runner whose API holds a function's numbers as float64 (Mojo's
     # FunctionOutputs, R's doubles) retypes back to exactly, as it does for a schema-stated dtype.
     entry_dtype = out.get("dtype") == "entry"
-    if (out.get("dtype") not in DENSE and not entry_dtype) or out.get("conditional") or out.get("text") \
-            or out["nested"] or out["list"] or out.get("sparse"):
+    # (an output the entry itself leaves out of some calls, "entry_omits": cumsum's, whose answer is the caller's own
+    # array when out= is given, is there in every call whose case states it: the cases below)
+    omitted = bool(out.get("entry_omits"))
+    if (out.get("dtype") not in DENSE and not entry_dtype) or (out.get("conditional") and not omitted) \
+            or out.get("text") or out["nested"] or out["list"] or out.get("sparse"):
         return None, "%s's output %s is not one dense array" % (target, out["name"])
     # (lane w620b) the FIRST SUCCEEDING CASE THAT IS PLAIN: pde.heat's first case gives dx as a tuple and u0 of rank 3,
     # its second is plain (u0 = (0, 1, 0) as float64, D 1, dt 0.1, one step); a function none of whose succeeding
@@ -419,6 +422,8 @@ def _function_case(name, target, plans):
     for case in succeeding:
         values, arrays, why = _function_case_inputs(target, plan, case)
         dtype = out["dtype"]
+        if why is None and omitted and not any(x.get("name") == out["name"] for x in case.get("expect") or []):
+            why = "%s's output %s is not stated by its case, and the entry leaves it out of some calls" % (target, out["name"])
         if why is None and entry_dtype:
             dtype, why = _entry_dtype(target, out["name"], case)
         if why is None:
@@ -465,7 +470,8 @@ def _function_case_inputs(target, plan, case):
         # (mojolearn_function_call, FunctionTable, call_function, Runtime.function, function_call). Its literal is the
         # same bits in every language (`_value`: a finite float, never -0.0). The gap "a positional value" is gone.
         values.append((key, pv[0], pv[1]))
-    planned = {a["name"]: a for a in plan["arrays"]}
+    # (with an array that a typed language gives by name, plan.numbers_named: the same case is taken in every language)
+    planned = {a["name"]: a for a in plan["arrays"] + [p["array_form"] for p in plan["params"] if p.get("array_form")]}
     signature = [s["name"] for s in plan["signature"] if s.get("array")]
     arrays = []
     for a in case.get("arrays") or []:

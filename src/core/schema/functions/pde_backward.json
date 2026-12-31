@@ -11,7 +11,7 @@
     "arrays": {
       "u0": {"role": "field", "doc": "The field at the start, as the forward took it.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 36}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}},
       "v0": {"role": "field", "doc": "The field's rate of change at the start, as the forward took it; None is 0.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 37}, "rank_pack": {"int": 1}, "extents_pack": {"int": 11}},
-      "coefficient": {"role": "field", "doc": "The coefficient field, as the forward took it; None is 1 everywhere.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "device_read": ["F32"], "dtype_pack": {"int": 38}, "rank_pack": {"int": 2}, "extents_pack": {"int": 19}},
+      "coefficient": {"role": "field", "by_name": true,"doc": "The coefficient field, as the forward took it; None is 1 everywhere.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "device_read": ["F32"], "dtype_pack": {"int": 38}, "rank_pack": {"int": 2}, "extents_pack": {"int": 19}},
       "grad": {"role": "gradient", "doc": "The gradient of a number with respect to the forward's answer, in the shape of u0.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "device_read": ["F32"], "dtype_pack": {"int": 48}, "rank_pack": {"int": 39}, "extents_pack": {"int": 40}}
     },
     "params": {

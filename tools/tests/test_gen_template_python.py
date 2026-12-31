@@ -894,9 +894,12 @@ def test_an_optional_data_arrays_number_default_is_its_signature_default():
     # api-parity2-b row 14: mcrisk's delta(..., q=0.0); a default that is no number stays None
     f = function("delta", arrays=[{"name": "S", "optional": False},
                                   {"name": "q", "optional": True, "default_python": "0.0"},
-                                  {"name": "bounds", "optional": True, "default_python": "(0, None)"}])
+                                  {"name": "bounds", "optional": True, "default_python": "(0, None)"},
+                                  {"name": "mu", "optional": True, "default_python": "GM_EARTH"}])
     args, _arrays, _values = pt.function_signature(f)
-    assert args == ["S", "q=0.0", "bounds=None"]
+    assert args == ["S", "q=0.0", "bounds=None", "mu=GM_EARTH"]
+    # a public constant's name left as it is sends no array: the core's absent value is that constant
+    assert ("mu", "None if mu is GM_EARTH else mu") in _arrays
 
 
 def test_a_class_offering_forward_is_callable_as_it():
