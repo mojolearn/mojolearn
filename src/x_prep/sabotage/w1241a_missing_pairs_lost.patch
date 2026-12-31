@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -797,7 +797,7 @@
+     var i = t % n
+     var rank = _get_d(f, p(q, 0) + 2 * i)
+     var here = 0
+-    if dgt(rank, D64_ZERO):
++    if dlt(rank, D64_ZERO):  # SABOTAGE w1241a-missing-pairs-lost: no pair lies beside the mean rank
+         var middle = dmul(D64_HALF, dfrom_int(ldi(f, p(q, 3)) + 1))
+         here = _way(middle, rank) * _way(middle, _get_d(f, p(q, 1) + 2 * i))
+     _put_d(f, p(q, 4) + 2 * t, D64_ONE if here == (1 if t < n else -1) else D64_ZERO)

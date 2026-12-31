@@ -137,6 +137,8 @@ comptime SU_OMIT = 1
 comptime SU_BIASED = 2
 comptime SU_FISHER = 4
 comptime SU_NORMALIZED = 8
+#: skew's and kurtosis': the standardized moment of values that are all equal is 0 (scipy.stats.mstats), not NaN (scipy.stats)
+comptime SU_LEVEL = 32
 
 #: float64's machine epsilon (SciPy's finfo(m2.dtype).eps of the zero tests)
 comptime _EPS = UInt64(0x3CB0000000000000)
@@ -426,6 +428,11 @@ def _finish[FORM: Int](t: Int, f: FP, q: IP):
                         r = dadd(ddiv(a, dmul(dfrom_int(s.cnt - 2), dfrom_int(s.cnt - 3))), dfrom_int(3))
                     if (flags & SU_FISHER) != 0:
                         r = dsub(r, dfrom_int(3))
+            elif (flags & SU_LEVEL) != 0:  # (values that are all equal, in scipy.stats.mstats; read for such a line alone)
+                r = D64_ZERO
+                comptime if FORM == SUF_KURT:
+                    if (flags & SU_FISHER) != 0:
+                        r = dneg(dfrom_int(3))
         elif FORM == SUF_MOMENT:
             r = D64_ZERO if (flags & SU_ZERO) != 0 else ddiv(s.s1, nn)
         elif FORM == SUF_KSTAT2:

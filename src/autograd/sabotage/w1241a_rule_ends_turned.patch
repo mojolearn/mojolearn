@@ -1,0 +1,12 @@
+diff --git a/metricsfn/rules_mstats.mojo b/metricsfn/rules_mstats.mojo
+--- a/metricsfn/rules_mstats.mojo
++++ b/metricsfn/rules_mstats.mojo
+@@ -687,7 +687,7 @@
+         var left = _with(s, h.x, kept)
+         var free = s.p.sub(left.n, s.constant(1.0))
+         var times = s.hold(s.special(String("stdtrit"), [free, s.constant(1.0 - 0.5 * call.real("alpha", 0.05))]))
+-        var reach = s.p.mul(times, width)
++        var reach = s.p.mul(times, s.p.scale(width, Float32(-1)))  # SABOTAGE w1241a-rule-ends-turned: the upper end for the lower
+         var centre = _middle(s, left)
+         var count = s.p.shapes[centre].count()
+         return _known(s, s.p.join([s.p.reshape(s.p.sub(centre, reach), [1, count]), s.p.reshape(s.p.add(centre, reach), [1, count])], 0))

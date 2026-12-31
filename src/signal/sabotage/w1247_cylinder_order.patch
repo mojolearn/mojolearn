@@ -1,0 +1,8 @@
+diff --git a/signal/rules_orders.mojo b/signal/rules_orders.mojo
+--- a/signal/rules_orders.mojo
++++ b/signal/rules_orders.mojo
+@@ -151,3 +151,3 @@
+         var orders = s.p.reshape(_counting(s.p, call.out_shape.d[0]), [call.out_shape.d[0], 1])
+-        return s.formula(String("(0.25*z*z-n-0.5)*f"), [String("f"), String("z"), String("n")],
++        return s.formula(String("(0.25*z*z-n-1.5)*f"), [String("f"), String("z"), String("n")],
+                          [s.others[0], s.p.reshape(z, [1, 1]), orders])
