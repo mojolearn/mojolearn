@@ -180,8 +180,9 @@ struct _Solve(Movable):
             try:
                 self._asked[METHOD, DEVICE, INNER](r, asks[0], call.where)
             except problem:
-                if pushes == 0 or not String(problem).startswith(String(PRODUCT_REFUSED)):
-                    raise problem^
+                var words_said = String(problem)
+                if pushes == 0 or not words_said.startswith(String(PRODUCT_REFUSED)):
+                    raise Error(words_said)  # (the same words: any other failure is the caller's to read)
                 again = True
             if again:
                 self.whole = True

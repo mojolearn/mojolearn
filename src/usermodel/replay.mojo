@@ -715,6 +715,8 @@ struct ProgramReplay(Movable):
             with_gradients = want_grad
             if want_grad:
                 self._gradients_at(gradient, value)
+            else:
+                self._place(2 * count + 2, value, 0)  # (the one record of no element: a place the session never writes)
         var handle = 0
         if with_gradients:
             handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
