@@ -20,7 +20,9 @@ chain is driver code on the host, over n unknowns. What it asks of the DATA runs
         (optimize/lsq_body.mojo `LsqProblem`'s point form; optimize/lsq_device.mojo, and optimize/lsq_point.mojo, its
         host twin of the same words in the CPU library). A problem that has no point form (a program whose residuals
         are not one expression a data point; curve_fit's sigma given as a covariance matrix) asks the same two things
-        of optimize/lsq_whole.mojo, a thread a word of each instruction (lane w842).
+        of optimize/lsq_whole.mojo, a thread a word of each instruction (lane w842). A program that calls functions of
+        the library is replayed for both (optimize/lsq_asked.mojo, lane w1255): one replay a trial point, one pull a
+        residual for a model.
   nnls   a problem with more rows than columns is reduced by ONE QR factorization of [A | b] on the column's device
         (`_nnls_tall`, audit w749a) and the active set works on the n x n triangle; a problem with no more rows
         than columns keeps A on the device and asks it for the dual A^T (b - A x) and for each passive set's
@@ -52,6 +54,8 @@ from core.result_store import ResultArray
 from optimize.fn_shared import (
     I_ARGS, opt_args, opt_int, opt_objective_plan, opt_options, opt_shape, opt_where, opt_with_args,
 )
+from optimize.asked_run import AskedObjective, asked_objective_of
+from optimize.lsq_asked import LsqReplay  # lane w1255
 from optimize.lsq_whole import lsq_lower_factor  # lane w842
 from optimize.lsq_body import (
     LsqProblem, LsqAnswer, LsqSettings, lsq_lm, lsq_active,
@@ -64,6 +68,7 @@ from optimize.lent_parts import I_DTYPE
 from optimize.lsq_device import lsq_device_finite
 from optimize.lsq_lsmr_body import LsmrSettings, lsmr_defaults, lsq_dogbox_by, lsq_trf_by
 from optimize.lsq_cells import lsq_at, LSQ_EPS, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER
+from usermodel.jacobian import replayed_plan
 from usermodel.lower import um_plan_header, um_bind_first_input
 from usermodel.words import UH_D, UH_OUTN
 
@@ -255,6 +260,14 @@ def _put_int(name: String, v: Int) -> ResultArray:
     return field^
 
 
+def _asked_words(asked: AskedObjective) -> Int:
+    """The words of every input of a replayed program together."""
+    var total = 0
+    for k in range(len(asked.inputs)):  # small-loop(the program's inputs)
+        total += asked.inputs[k]
+    return total
+
+
 # ---------------------------------------------------------------- least_squares
 
 
@@ -303,8 +316,16 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if q[unsafe_offset=_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program that answers the residual vector")
-    var plan = opt_with_args(opt_objective_plan(q[unsafe_offset=_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective"),
-                             opt_args(a, q, f, I_ARGS), where)
+    # lane w1255: a program that calls the library has no plan; it is replayed (optimize/lsq_asked.mojo), and the header of its
+    # counts stands for the plan. Which of the two: read once a call
+    var asked = asked_objective_of(q[unsafe_offset=_I_FUN])
+    var args = opt_args(a, q, f, I_ARGS)
+    var plan = List[Float32]()
+    if asked.on:
+        plan = replayed_plan(_asked_words(asked) - len(args), asked.outputs)
+    else:
+        plan = opt_with_args(opt_objective_plan(q[unsafe_offset=_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective"),
+                             args, where)
     var lm = q[unsafe_offset=_I_METHOD] == _LM
     if lm and q[unsafe_offset=_I_LOSS] != LOSS_LINEAR:
         raise Error("ValueError: method='lm' supports only 'linear' loss function.")
@@ -358,15 +379,17 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         lsq_make_feasible(lsq_at(Int(x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
     var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE,
-                             inner.on and not lm)
+                             inner.on and not lm, asked.on)
     var ans = LsqAnswer(x^)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the result's own fun and jac come home once, after the solve, into the result's arrays
     var residuals = f5_field("fun", MEMBER_F32, _one(m), False)
     var jshape: List[Int] = [m, n]
     var jf = f5_field("jac", MEMBER_F32, jshape, False)
-    problem.open(o.loss, o.f_scale)
     try:
+        if asked.on:
+            problem.replays(LsqReplay(asked.path, where, n, m, 0, args^))
+        problem.open(o.loss, o.f_scale)
         if lm:
             lsq_lm(problem, ans, o, scale^, Float32(f[unsafe_offset=LSQ_F_FACTOR]) if f[unsafe_offset=LSQ_F_FACTOR] != 0.0 else Float32(100))
         elif dogbox:
@@ -375,6 +398,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             lsq_trf_by(problem, ans, o, inner, scale^, bounds, bounded)
         if ans.status != LSQ_BAD_START:
             problem.answer(ans.x, lsq_at(f5_addr(residuals)), lsq_at(f5_addr(jf)))
+        problem.count_crossed()
     finally:
         problem.close()
     if ans.status == LSQ_BAD_START:
@@ -467,7 +491,10 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if q[unsafe_offset=_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give f, a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program of the data and the parameters")
-    var whole = opt_objective_plan(q[unsafe_offset=_I_FUN], where, "f must be a mojolearn.optimize.UserObjective")
+    var asked = asked_objective_of(q[unsafe_offset=_I_FUN])  # lane w1255, as in `_least_squares`
+    var whole = List[Float32]()
+    if not asked.on:
+        whole = opt_objective_plan(q[unsafe_offset=_I_FUN], where, "f must be a mojolearn.optimize.UserObjective")
     if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0:
         raise Error("TypeError: " + where + ": xdata and ydata are required")
     var x_count = f5_count(opt_shape(q, 0))
@@ -497,7 +524,17 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             raise Error("ValueError: The input contains nan values")
         holes = _holes(data, ydata, used, where)
         _fill_holes(data, ydata, holes)
-    var plan = um_bind_first_input(whole, data, where + ": xdata", x_count if x_there else 0)
+    var plan = List[Float32]()
+    if asked.on:  # (its first input is the data, as a plan's: the words of `um_bind_first_input`)
+        if len(asked.inputs) < 2:
+            raise Error("ValueError: " + where + ": xdata: the program has one input; it needs the data as its first input "
+                        + "and the parameters as the others")
+        if asked.inputs[0] != x_count:
+            raise Error("ValueError: " + where + ": xdata: the program's first input holds " + String(asked.inputs[0])
+                        + " values, the data " + String(x_count))
+        plan = replayed_plan(_asked_words(asked) - x_count, asked.outputs)
+    else:
+        plan = um_bind_first_input(whole, data, where + ": xdata", x_count if x_there else 0)
     var n = um_plan_header(plan, UH_D)
     if um_plan_header(plan, UH_OUTN) != m:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(plan, UH_OUTN))
@@ -578,7 +615,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if bounded and not dogbox:
         lsq_make_feasible(lsq_at(Int(p.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
-    var problem = LsqProblem(plan^, ydata^, w^, weight)
+    var problem = LsqProblem(plan^, ydata^, w^, weight, False, asked.on)
     if x_there or y_there:
         problem.lend(a[unsafe_offset=0] if x_there else 0, x_count, a[unsafe_offset=1] if y_there else 0)
     var ans = LsqAnswer(p^)
@@ -588,8 +625,10 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var square: List[Int] = [n, n]
     var cov = f5_field("pcov", MEMBER_F32, square, False)
     var known = False
-    problem.open(o.loss, o.f_scale)
     try:
+        if asked.on:  # (data on the device is no word of `data`: `lsq_device_open` hands its address on)
+            problem.replays(LsqReplay(asked.path, where, n, m, 1, data^))
+        problem.open(o.loss, o.f_scale)
         if lm:
             lsq_lm(problem, ans, o, scale^, Float32(100))
         elif dogbox:
@@ -605,6 +644,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 # scipy's after least_squares; its lm answers inf
                 problem.pseudo_covariance(lsq_at(f5_addr(cov)))
                 known = True
+        problem.count_crossed()
     finally:
         problem.close()
     _ = len(bounds)

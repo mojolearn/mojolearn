@@ -7,17 +7,20 @@ optimize/ivp_body.mojo's; the caller's workspace is the states' own, so nothing 
 from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from optimize.host.host import _f, _words32, _tasks
-from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_problem
+from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_asked, stepper_problem
 from optimize.linalg_body import PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_RESUME,
     IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_METHOD_LSODA, IV_DENSE, IVP_METHOD_VODE,
-    IV_CONTROL, IV_PAIR,
+    IV_ASKS, IV_CONTROL, IV_PAIR, IV_RESUME_ROUND,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
 
 def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
+    if p[IV_ASKS] != 0:  # lane w1253: which evaluator, one test a call of the operation
+        ivp_run_host[M, ProgramStepper[M, OWN, True]](a, p, 4 * p[IV_FUN_SLOTS])  # (a run: one step, its state kept and put back)
+        return
     ivp_run_host[M, ProgramStepper[M, OWN]](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
 
 
@@ -29,7 +32,7 @@ def ivp_run_host[M: Int, S: IvpStepper](a: List[Int], p: List[Int], work: Int) r
     var count = p[IV_COUNT]
     var plan = _words32(p)
     var words = ivp_words(M, n, p[IV_NE], p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
-    var ints = ivp_ints(M, n, p[IV_NE])
+    var ints = ivp_ints[S.ASKS](M, n, p[IV_NE])
     var states = p[IV_NT] * (n + p[IV_NOTES])
     var rows = ivp_record_words(n, p[IV_NE], p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
     var begin = p[IV_RESUME] == 0
@@ -55,7 +58,20 @@ def ivp_run_host[M: Int, S: IvpStepper](a: List[Int], p: List[Int], work: Int) r
                 start = False
                 fresh = False
 
-    host_parallelize(task, tasks)
+    comptime if S.ASKS:
+        # lane w1253: a round: each state's run up to what its tape does not answer (optimize/asked_step_cells.mojo)
+        var record_taken = p[IV_RESUME] != IV_RESUME_ROUND
+
+        def asked(u: Int) {imm y0, imm prm, imm yev, imm rec, imm ws, imm iw, imm spec, imm wide, imm count, imm words,
+                           imm ints, imm states, imm rows, imm begin, imm chunk, imm record_taken}:
+            for t in range(u * chunk, min(count, (u + 1) * chunk)):  # native data loop (one host task's states)
+                stepper_asked[M, S](_f(y0).unsafe_offset(t * wide), _f(prm), PI(unsafe_from_address=spec), _f(ws).unsafe_offset(t * words),
+                                    PI(unsafe_from_address=iw).unsafe_offset(t * ints), _f(yev).unsafe_offset(t * states),
+                                    _f(rec).unsafe_offset(t * rows), t, begin, record_taken)
+
+        host_parallelize(asked, tasks)
+    else:
+        host_parallelize(task, tasks)
     _ = plan^
 
 

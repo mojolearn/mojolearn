@@ -12,12 +12,14 @@ from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8
 from core.session_context import sequence_ctx
 from core.transfer import transfer_upload_list
 from differentiate.call import JOB_CHECK, JOB_PULL, DqArray, DqCall
-from differentiate.exact_body import dq_ended, dq_pulled, dq_row, dq_summed
+from differentiate.exact_body import dq_ended, dq_pulled, dq_row, dq_row_ask, dq_row_take, dq_summed
+from differentiate.ladder_asked import LA_LEN, dl_ask, dl_publish, dl_take
 from differentiate.ladder_body import dq_third, dq_unit
 from differentiate.words import (
     DQ_COUNT, DQ_D, DQ_GIVES_X, DQ_OUT, DQ_POINTS, DQ_RUN, DQ_SLOTS, DQ_UNITS, DQ_WORDS, PB, PF, PI, PW, dq,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
+from optimize.points_asked_run import PointsDevice, points_span
 from optimize.words import opt_range
 
 comptime _TPB = 64
@@ -36,6 +38,46 @@ def dq_ladder_kernel[HESSIAN: Bool](prm: PW, spec: PI, x: PW, args: PW, step: PW
         return
     dq_unit[HESSIAN](Int(first) + t, prm, spec, x, args, step, side, df, error, status, nit, nfev, success, given_x,
                      ws.unsafe_offset(t * dq(spec, DQ_WORDS)))
+
+
+def dl_ask_kernel[HESSIAN: Bool](prm: PW, spec: PI, x: PW, args: PW, step: PW, side: PW, ws: PW, stride: Int64, first: Int64, count: Int64,
+                                 start: Int32):
+    """The asking pass of a round of a program that calls the library (differentiate/ladder_asked.mojo): unit first + t on thread t."""
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    dl_ask[HESSIAN](Int(first) + t, prm, spec, x, args, step, side, ws.unsafe_offset(t * Int(stride)), start != Int32(0))
+
+
+def dl_take_kernel[HESSIAN: Bool](prm: PW, spec: PI, step: PW, ws: PW, flag: PI, stride: Int64, first: Int64, count: Int64, round: Int32):
+    """And its second. `flag`: the number of the last round after which a unit asks on (every thread that writes it writes the same one)."""
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    if dl_take[HESSIAN](Int(first) + t, prm, spec, step, ws.unsafe_offset(t * Int(stride))):
+        flag[unsafe_offset=0] = round
+
+
+def dl_publish_kernel[HESSIAN: Bool](spec: PI, ws: PW, df: PW, error: PW, status: PI, nit: PI, nfev: PI, success: PB, given_x: PW,
+                                     stride: Int64, first: Int64, count: Int64):
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    dl_publish[HESSIAN](Int(first) + t, spec, ws.unsafe_offset(t * Int(stride)), df, error, status, nit, nfev, success, given_x)
+
+
+def dq_row_ask_kernel(prm: PW, spec: PI, x: PW, args: PW, ws: PW, first: Int64, count: Int64):
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    dq_row_ask(Int(first) + t, prm, spec, x, args, ws.unsafe_offset(t * dq(spec, DQ_SLOTS)))
+
+
+def dq_row_take_kernel(prm: PW, spec: PI, df: PW, exact: PW, apart: PW, agrees: PB, ws: PW, first: Int64, count: Int64):
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    dq_row_take(Int(first) + t, prm, spec, df, exact, apart, agrees, ws.unsafe_offset(t * dq(spec, DQ_SLOTS)))
 
 
 def dq_row_kernel(plan: PF, prm: PW, spec: PI, x: PW, args: PW, df: PW, exact: PW, apart: PW, agrees: PB, held: PW, ws: PF, first: Int64,
@@ -81,11 +123,15 @@ def _up(ctx: DeviceContext, a: DqArray) raises -> DeviceBuffer[DType.uint64]:
     return words_up[DType.uint64](ctx, a.at, a.words, a.lent, 0)
 
 
-def _ladders[HESSIAN: Bool](ctx: DeviceContext, call: DqCall, mut spec: DeviceBuffer[DType.int32], mut prm: DeviceBuffer[DType.uint64],
-                            mut x: DeviceBuffer[DType.uint64], mut args: DeviceBuffer[DType.uint64]) raises:
-    """Every unit of derivative, jacobian or (HESSIAN) hessian, and check_gradient's rows behind them."""
+def _ladders[HESSIAN: Bool, ASKS: Bool = False](
+    ctx: DeviceContext, call: DqCall, mut spec: DeviceBuffer[DType.int32], mut prm: DeviceBuffer[DType.uint64],
+    mut x: DeviceBuffer[DType.uint64], mut args: DeviceBuffer[DType.uint64]) raises:
+    """Every unit of derivative, jacobian or (HESSIAN) hessian, and check_gradient's rows behind them. ASKS: of a program that calls
+    functions of the library, an evaluation a unit a round (differentiate/ladder_asked.mojo)."""
     var units = call.p[DQ_UNITS]
     var words = call.p[DQ_WORDS]
+    comptime if ASKS:
+        words += LA_LEN
     var count = call.p[DQ_COUNT]
     var there = call.there
     var step = _up(ctx, call.step)
@@ -99,18 +145,34 @@ def _ladders[HESSIAN: Bool](ctx: DeviceContext, call: DqCall, mut spec: DeviceBu
     var x_count = count if call.p[DQ_GIVES_X] != 0 else 0
     var given_x = answer_words[DType.uint64](ctx, call.given_x, x_count, there)
     var most = opt_range(2 * words, units)
+    comptime if ASKS:
+        most = points_span(units, 1, most)
     var ws = ctx.enqueue_create_buffer[DType.uint64](most * words)
     var first = 0
-    while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
-        var part = min(most, units - first)
-        ctx.enqueue_function[dq_ladder_kernel[HESSIAN]](
-            prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), step.unsafe_ptr(), side.unsafe_ptr(), df.unsafe_ptr(),
-            error.unsafe_ptr(), status.unsafe_ptr(), nit.unsafe_ptr(), nfev.unsafe_ptr(), success.unsafe_ptr(), given_x.unsafe_ptr(),
-            ws.unsafe_ptr(), Int64(first), Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
-        first += part
-    comptime if not HESSIAN:
-        if call.job == JOB_CHECK:
-            _rows(ctx, call, spec, prm, x, args, df)
+    comptime if ASKS:
+        var replay = PointsDevice(call.asked[0].copy(), call.where, ctx)
+        while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
+            var part = min(most, units - first)
+            _rounds[HESSIAN](ctx, call, spec, prm, x, args, step, side, ws, words, first, part, replay)
+            ctx.enqueue_function[dl_publish_kernel[HESSIAN]](
+                spec.unsafe_ptr(), ws.unsafe_ptr(), df.unsafe_ptr(), error.unsafe_ptr(), status.unsafe_ptr(), nit.unsafe_ptr(),
+                nfev.unsafe_ptr(), success.unsafe_ptr(), given_x.unsafe_ptr(), Int64(words), Int64(first), Int64(part),
+                grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+            first += part
+        comptime if not HESSIAN:
+            if call.job == JOB_CHECK:
+                _rows_asked(ctx, call, spec, prm, x, args, df, replay)
+    else:
+        while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
+            var part = min(most, units - first)
+            ctx.enqueue_function[dq_ladder_kernel[HESSIAN]](
+                prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), step.unsafe_ptr(), side.unsafe_ptr(), df.unsafe_ptr(),
+                error.unsafe_ptr(), status.unsafe_ptr(), nit.unsafe_ptr(), nfev.unsafe_ptr(), success.unsafe_ptr(), given_x.unsafe_ptr(),
+                ws.unsafe_ptr(), Int64(first), Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+            first += part
+        comptime if not HESSIAN:
+            if call.job == JOB_CHECK:
+                _rows(ctx, call, spec, prm, x, args, df)
     answer_land[DType.uint64](ctx, df, call.df, count, there, MEMBER_F64)
     answer_land[DType.uint64](ctx, error, call.error, count, there, MEMBER_F64)
     answer_land[DType.int32](ctx, status, call.status, count, there, MEMBER_I32)
@@ -164,6 +226,64 @@ def _rows(ctx: DeviceContext, call: DqCall, mut spec: DeviceBuffer[DType.int32],
     _ = apart^
     _ = agrees^
     _ = held^
+    _ = ws^
+
+
+def _rounds[HESSIAN: Bool](
+    ctx: DeviceContext, call: DqCall, mut spec: DeviceBuffer[DType.int32], mut prm: DeviceBuffer[DType.uint64],
+    mut x: DeviceBuffer[DType.uint64], mut args: DeviceBuffer[DType.uint64], mut step: DeviceBuffer[DType.uint64],
+    mut side: DeviceBuffer[DType.uint64], mut ws: DeviceBuffer[DType.uint64], words: Int, first: Int, part: Int,
+    mut replay: PointsDevice) raises:
+    """The evaluations of units first .. first + part - 1, one a unit a round, until every unit has ended. One word is read a round."""
+    var home = List[Int32](length=1, fill=Int32(0))
+    var flag = transfer_upload_list[DType.int32](ctx, home, 1, 1)
+    var round = 0
+    while True:  # driver-loop: over the evaluations of a unit
+        round += 1
+        ctx.enqueue_function[dl_ask_kernel[HESSIAN]](
+            prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), step.unsafe_ptr(), side.unsafe_ptr(), ws.unsafe_ptr(),
+            Int64(words), Int64(first), Int64(part), Int32(1 if round == 1 else 0), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+        replay.answer[DType.uint64](ws, part, words)
+        ctx.enqueue_function[dl_take_kernel[HESSIAN]](
+            prm.unsafe_ptr(), spec.unsafe_ptr(), step.unsafe_ptr(), ws.unsafe_ptr(), flag.unsafe_ptr(), Int64(words), Int64(first),
+            Int64(part), Int32(round), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+        ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flag)
+        ctx.synchronize()
+        if Int(home[0]) != round:
+            break
+    _ = flag^
+
+
+def _rows_asked(ctx: DeviceContext, call: DqCall, mut spec: DeviceBuffer[DType.int32], mut prm: DeviceBuffer[DType.uint64],
+                mut x: DeviceBuffer[DType.uint64], mut args: DeviceBuffer[DType.uint64], mut df: DeviceBuffer[DType.uint64],
+                mut replay: PointsDevice) raises:
+    """`_rows` of a program that calls functions of the library: the one row a point is the replay's gradient."""
+    var units = call.p[DQ_POINTS]
+    var count = call.p[DQ_COUNT]
+    var slots = call.p[DQ_SLOTS]
+    var exact = answer_words[DType.uint64](ctx, call.exact, count, call.there)
+    var apart = answer_words[DType.uint64](ctx, call.apart, count, call.there)
+    var agrees = answer_words[DType.uint8](ctx, call.agrees, count, call.there)
+    var most = points_span(units, 1, opt_range(2 * slots, units))
+    var ws = ctx.enqueue_create_buffer[DType.uint64](most * slots)
+    var first = 0
+    while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
+        var part = min(most, units - first)
+        ctx.enqueue_function[dq_row_ask_kernel](
+            prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), ws.unsafe_ptr(), Int64(first), Int64(part),
+            grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+        replay.answer[DType.uint64](ws, part, slots, True)
+        ctx.enqueue_function[dq_row_take_kernel](
+            prm.unsafe_ptr(), spec.unsafe_ptr(), df.unsafe_ptr(), exact.unsafe_ptr(), apart.unsafe_ptr(), agrees.unsafe_ptr(), ws.unsafe_ptr(),
+            Int64(first), Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+        first += part
+    answer_land[DType.uint64](ctx, exact, call.exact, count, call.there, MEMBER_F64)
+    answer_land[DType.uint64](ctx, apart, call.apart, count, call.there, MEMBER_F64)
+    answer_land[DType.uint8](ctx, agrees, call.agrees, count, call.there, MEMBER_U8)
+    ctx.synchronize()
+    _ = exact^
+    _ = apart^
+    _ = agrees^
     _ = ws^
 
 
@@ -243,6 +363,11 @@ def dq_run_device(call: DqCall) raises:
     var args = _up(ctx, call.args)
     if call.job == JOB_PULL:
         _pull(ctx, call, spec, prm, x, args)
+    elif len(call.asked) > 0:
+        if call.hessian():
+            _ladders[True, True](ctx, call, spec, prm, x, args)
+        else:
+            _ladders[False, True](ctx, call, spec, prm, x, args)
     elif call.hessian():
         _ladders[True](ctx, call, spec, prm, x, args)
     else:

@@ -24,6 +24,9 @@ THE GRADIENTS (docs/families/optimize.md derives them). F(x, t) = 0 gives dx = -
 is 0 in x, so dx = -(f_xt / f_xx) dt, and the value itself moves by f_t dt. One reverse sweep of the program gives F_x and F_t;
 one product of its Hessian with the direction x gives f_xx and f_xt.
 
+A PROGRAM THAT CALLS THE LIBRARY (EV; optimize/points_asked_cells.mojo): `ew_run` and `ew_slope` are run twice, an evaluation at a
+time: the first pass leaves the abscissa asked and stops, the second takes the answer and moves the state.
+
 No launch, no allocation, no state of the module. Unsafe memory operations: pointer offsets inside an element's own words."""
 from std.memory import bitcast
 from core.d64_words import dfrom_f32
@@ -38,8 +41,9 @@ from optimize.elementwise_words import (
     SE_Q0, SE_SIDE, SE_STEP, SE_X1, SE_X2, SE_X3, SS_F, SS_FIXED, SS_LAST, SS_LAST_F, SS_LEN, SS_LIMIT, SS_STEP, SS_X, ew_own,
     ew_points,
 )
+from optimize.points_asked_cells import EV_ASK, EV_PLAN, pa_begin, pa_forward, pa_gradient
 from usermodel.arith import uadd, udiv, umul, usqrt, usub
-from usermodel.eval import um_forward, um_header, um_hessian_product, um_ref, um_value_grad
+from usermodel.eval import um_header, um_hessian_product, um_ref, um_value_grad
 from usermodel.words import UH_D, UH_OUT, UH_SLOTS
 
 comptime EIPtr = MutPointer[Int32, MutAnyOrigin]
@@ -542,13 +546,15 @@ def _open[KIND: Int, W: DType](inp: MutPointer[Scalar[W], MutAnyOrigin], st: Mut
 
 
 @always_inline
-def ew_run[KIND: Int, W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], prm: MutPointer[Scalar[W], MutAnyOrigin],
-                                inp: MutPointer[Scalar[W], MutAnyOrigin], st: MutPointer[Scalar[W], MutAnyOrigin], iw: EIPtr,
-                                scr: MutPointer[Scalar[W], MutAnyOrigin], args: Int, given: Int, limit: Int, turns: Int,
-                                start: Bool) -> Int:
+def ew_run[KIND: Int, W: DType, EV: Int = EV_PLAN](
+    plan: MutPointer[Scalar[W], MutAnyOrigin], prm: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
+    st: MutPointer[Scalar[W], MutAnyOrigin], iw: EIPtr, scr: MutPointer[Scalar[W], MutAnyOrigin], args: Int, given: Int, limit: Int,
+    turns: Int, start: Bool) -> Int:
     """At most `turns` evaluations of one element, from its start or from where it stopped: its state then. The program's
     inputs hold the first words of its scratch in order (usermodel/lower.mojo), and no instruction writes them: args'
-    numbers are loaded once."""
+    numbers are loaded once. (EV_ASK and EV_TAKE: one evaluation, `turns` 1; the element's start is the asking pass's.)"""
+    comptime if EV == EV_ASK:
+        pa_begin[W](plan, scr, 1)
     if start:
         _open[KIND, W](inp, st, iw, given)
     if Int(iw[unsafe_offset=IE_STATE]) != EW_GOES:
@@ -560,7 +566,9 @@ def ew_run[KIND: Int, W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], prm: 
     for _ in range(turns):  # driver-loop: over the element's evaluations
         var x = st[unsafe_offset=SE_ASK]
         scr[unsafe_offset=0] = x
-        um_forward[W](plan, scr)
+        pa_forward[EV, W](plan, scr, 0)
+        comptime if EV == EV_ASK:
+            break
         var f = uflush(y[unsafe_offset=0])
         iw[unsafe_offset=IE_NFEV] += Int32(1)
         comptime if KIND == EW_ROOT:
@@ -640,8 +648,8 @@ def ew_pull_words(slots: Int, unknowns: Int) -> Int:
 
 
 @always_inline
-def ew_slope[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
-                       ws: MutPointer[Scalar[W], MutAnyOrigin], args: Int):
+def ew_slope[W: DType, EV: Int = EV_PLAN](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
+                                          ws: MutPointer[Scalar[W], MutAnyOrigin], args: Int):
     """The first half of one element's gradient: the program's own gradient at (x, args), kept in the element's words with
     the evaluation it came from. The element's inputs are x, the gradient given in x, the one given in f(x), then args'
     numbers. A launch of its own: beside the Hessian's product the kernel would hold every sweep of the evaluator."""
@@ -649,7 +657,17 @@ def ew_slope[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointe
     at[unsafe_offset=0] = inp[unsafe_offset=0]
     for k in range(args):  # small-loop(the program's inputs after x)
         at[unsafe_offset=1 + k] = inp[unsafe_offset=3 + k]
-    _ = um_value_grad[W](plan, ws, at, at.unsafe_offset(um_header[W](plan, UH_D)))
+    comptime if EV == EV_PLAN:
+        _ = um_value_grad[W](plan, ws, at, at.unsafe_offset(um_header[W](plan, UH_D)))
+    elif EV == EV_ASK:
+        pa_begin[W](plan, ws, 1)
+        for k in range(1 + args):  # small-loop(the program's inputs)
+            ws[unsafe_offset=k] = at[unsafe_offset=k]
+        pa_forward[EV, W](plan, ws, 0)
+    else:
+        var slope = pa_gradient[W](plan, ws, 0)
+        for k in range(1 + args):  # small-loop(the program's inputs)
+            at[unsafe_offset=1 + args + k] = slope[unsafe_offset=k]
 
 
 @always_inline

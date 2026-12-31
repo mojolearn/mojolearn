@@ -1,0 +1,8 @@
+diff --git a/differentiate/ladder_asked.mojo b/differentiate/ladder_asked.mojo
+--- a/differentiate/ladder_asked.mojo
++++ b/differentiate/ladder_asked.mojo
+@@ -121,3 +121,3 @@
+             var moved = dq_moved(prm, spec, _count(ws, dq(spec, DQ_AT_SIDE) + k), g, ws[unsafe_offset=dq(spec, DQ_AT_STEP) + k])
+-            ws[unsafe_offset=first + k] = dadd(base[unsafe_offset=first + k], moved)
++            ws[unsafe_offset=first + k] = dadd(base[unsafe_offset=first + k], dsub(moved, moved))  # SABOTAGE (w1256-stencil-unmoved)
+     pa_forward[EV_ASK, DType.uint64](plan, ws, 0)
