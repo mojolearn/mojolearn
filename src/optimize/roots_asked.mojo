@@ -101,6 +101,7 @@ struct RootAsks(Movable):
         var program = ProgramDerivatives(asked.path, where, self.n)
         try:
             self._rounds[OP, DEVICE](r, asked, where, program)
+            program.count_crossed()
         except problem:
             program.close()
             raise problem^

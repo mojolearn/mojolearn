@@ -1,0 +1,9 @@
+diff --git a/usermodel/jacobian.mojo b/usermodel/jacobian.mojo
+--- a/usermodel/jacobian.mojo
++++ b/usermodel/jacobian.mojo
+@@ -99,4 +99,4 @@
+         """J at `rows`: row e, n words, begins e `stride` words on; the output at `value`."""
+         var args = self.args
+-        var units = Lent(self.window.base, self.window.at + self.m)  # (row 0's; each next one a word before it)
++        var units = Lent(self.window.base, self.window.at + self.m - 1)  # SABOTAGE (w1255-unit-row-late): each pull reads the next row's cotangent
+         self.replay.pull_slots(point, args, value, units, rows, -1, stride, self.m)

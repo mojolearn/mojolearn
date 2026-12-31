@@ -398,6 +398,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             lsq_trf_by(problem, ans, o, inner, scale^, bounds, bounded)
         if ans.status != LSQ_BAD_START:
             problem.answer(ans.x, lsq_at(f5_addr(residuals)), lsq_at(f5_addr(jf)))
+        problem.count_crossed()
     finally:
         problem.close()
     if ans.status == LSQ_BAD_START:
@@ -643,6 +644,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 # scipy's after least_squares; its lm answers inf
                 problem.pseudo_covariance(lsq_at(f5_addr(cov)))
                 known = True
+        problem.count_crossed()
     finally:
         problem.close()
     _ = len(bounds)

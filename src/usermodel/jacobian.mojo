@@ -20,6 +20,8 @@ WHAT A FAMILY KEEPS ALIVE: what the replay's contract says, and the window and t
 
 CARE: once a solve: the session, the program, the window's upload (the family's). Once a value, a pull or a Jacobian: one
 call of the replay's door (`evaluate_slots`, `pull_slots`). State: none beyond the replay's own. UNSAFE MEMORY OPERATIONS: none (the addresses are the family's words)."""
+from core.device_lent import lent_home_counted
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from usermodel.arith import int_word
 from usermodel.replay import Lent, ProgramReplay
 from usermodel.words import (
@@ -100,6 +102,14 @@ struct ProgramDerivatives(Movable):
         var args = self.args
         var units = Lent(self.window.base, self.window.at + self.m)  # (row 0's; each next one a word before it)
         self.replay.pull_slots(point, args, value, units, rows, -1, stride, self.m)
+
+    def count_crossed(self) raises:
+        """Once a solve, after its last evaluation: what the program's own function nodes moved between the host and the
+        device at a replay is noted on the process's hand-off counter, which the record of a session that runs the solve
+        as a node reads (as optimize/asked_run.mojo THE COUNT). Nothing in a CPU library."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            for _ in range(self.replay.crossed()):  # small-loop(the transfers of one replay's function nodes)
+                lent_home_counted()
 
     def close(mut self):
         """The program and its session freed; never raises."""
