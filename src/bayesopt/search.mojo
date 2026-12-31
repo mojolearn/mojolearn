@@ -18,7 +18,7 @@ from optimize.words import (
     MW_METHOD, MW_N, MW_OBJECTIVE, MW_SA, MW_SB, MW_SX0,
 )
 from usermodel.asked import ask_state_words, ask_tape_begin, ask_tape_words
-from bayesopt.column import BoColumn
+from optimize.word_column import WordColumn
 from bayesopt.words import BC_DESCEND
 
 comptime _MAXCOR = 10
@@ -28,7 +28,7 @@ comptime _MOST_ROUNDS = 1 << 22
 
 
 trait BoAnswers:
-    def evaluate[C: BoColumn](mut self, mut c: C, a: QuadArgs) raises:
+    def evaluate[C: WordColumn](mut self, mut c: C, a: QuadArgs) raises:
         """Answers every search that asks: a's words are `BoSearch.places`."""
         ...
 
@@ -69,7 +69,7 @@ struct BoSearch(Copyable, Movable):
         """The tapes, the words of one, the states, the words of one, the variables."""
         return QuadArgs(self.tapes, self.tape_words, self.states, self.state_words, self.n)
 
-    def run[C: BoColumn, E: BoAnswers](self, mut c: C, mut e: E, var bounds: List[Float32], maxiter: Int, gtol: Float32, ftol: Float32,
+    def run[C: WordColumn, E: BoAnswers](self, mut c: C, mut e: E, var bounds: List[Float32], maxiter: Int, gtol: Float32, ftol: Float32,
                                        where: String) raises -> List[Float32]:
         """Every search to its end from the starts that stand at `starts`; the info rows. `bounds`: n lower ones, then n upper ones."""
         var first = ask_tape_begin(self.n, 1, 1 + self.n, _MAXLS)

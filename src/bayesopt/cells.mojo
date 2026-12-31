@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""ONE UNIT OF A LAUNCH of mojolearn.bayesopt: `bo_cell` is what a turn of a host task and a device thread run (bayesopt/host_run.mojo, device.mojo);
+"""ONE UNIT OF A LAUNCH of mojolearn.bayesopt: `bo_cell` is what a turn of a host task and a device thread run (bayesopt/column.mojo);
 the launch is chosen at compile time, so a kernel holds one of these bodies. BC_DESCEND is one run of the library's bounded L-BFGS-B
 (optimize/min_body.mojo) in its asking form: the search goes on from its last saved iteration and stops at the first point it has no answer for
 (usermodel/asked.mojo), which the launches after it evaluate, all searches in one. No allocation, no state."""

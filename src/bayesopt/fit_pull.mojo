@@ -15,7 +15,7 @@ solves H, at most (d + 2) square. State: none."""
 from cholesky.chol_cell import chol_factor64, chol_solve64
 from core.d64_words import D64_ZERO, dexp, dlog, dv, dw  # (the owned exponential and logarithm, on the host's few numbers too)
 from optimize.quad_words import QuadArgs
-from bayesopt.column import BoColumn
+from optimize.word_column import WordColumn
 from bayesopt.fit import BoFit, BoFrame, BoGiven, BoLikelihood, bo_fit_bounds, bo_fit_free, bo_fit_given, bo_fit_rooms
 from bayesopt.fit_pull_cells import fp_row_words
 from bayesopt.words import (
@@ -27,7 +27,7 @@ from bayesopt.words import (
 comptime _STEP = 0.000244140625  # 2^-12, in a logarithm
 
 
-def _evaluated[C: BoColumn](mut c: C, mut f: BoFrame, n: Int, d: Int, m: Int, starts: Int, numbers: List[Float64],
+def _evaluated[C: WordColumn](mut c: C, mut f: BoFrame, n: Int, d: Int, m: Int, starts: Int, numbers: List[Float64],
                             settled: Bool) raises -> List[Float64]:
     """f's gradients of `starts` problems an output at `numbers` (d + 2 each); the sums of their rows."""
     var problems = m * starts
@@ -77,7 +77,7 @@ def _slope_at(g: BoFit, sums: List[Float64], numbers: List[Float64], p: Int, k: 
     return own + _prior_slope(g, k, dv(dlog(dw(numbers[at])))) / Float64(g.n)
 
 
-def bo_fit_pull_on[C: BoColumn](g: BoFit, sought: Bool, model: BoGiven, bar: BoGiven, to_x: BoGiven, to_y: BoGiven, to_noise: BoGiven,
+def bo_fit_pull_on[C: WordColumn](g: BoFit, sought: Bool, model: BoGiven, bar: BoGiven, to_x: BoGiven, to_y: BoGiven, to_noise: BoGiven,
                                 to_lengths: BoGiven, lengths: Int, where: String) raises:
     """The gradients in the points, the outcomes, their given variances and the `lengths` lengthscales that were held (address 0: not asked), of
     the gradient `bar` in the model that g was fitted to (`sought`) or made of the numbers held."""
