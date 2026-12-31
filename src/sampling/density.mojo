@@ -29,7 +29,7 @@ from max.gpu.host import DeviceContext
 from optimize.fn_shared import opt_objective_plan_wide
 from sampling.body import SamplingBody
 from sampling.real import Real, larger, real
-from sampling.words import S_PROGRAM
+from sampling.words import S_PROGRAM, S_TANGENTS
 from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
 
@@ -200,12 +200,12 @@ struct Density(Movable):
         self.law_at = len(words)
         words.extend(self.law.copy())
         self.program_at = List[Int](length=_PROGRAMS, fill=len(words))
-        if not self.is_law():
+        if len(self.programs) > 0:  # (a list of probabilities has neither)
             words.extend(self.programs[what].words.copy())
 
     def scratch(self, what: Int, count: Int, sweeps: Int = 1) -> Int:
         """The words `ask` of `what` at `count` points needs for itself (`sweeps` 2: with derivatives)."""
-        if self.is_law():
+        if self.is_law() or len(self.programs) == 0:
             return 0
         var each = self.programs[what].slots * sweeps
         return each * self.together(what, count, sweeps)
@@ -242,6 +242,43 @@ struct Density(Movable):
             answer = steps.hold(count)
             steps.cell(DLC_EXP, count, d, answer)
         steps.answer(answer, place_of(run, y), count)
+        comptime if ON_DEVICE:
+            steps.out_word = FN_F64 | DEVICE_ARRAY_BIT
+        steps.run(self.compute[0])
+
+    def tangents(self, mut run: Run, x: Int, count: Int, y: Int, scratch: Int) raises:
+        """The derivatives of the program pdf in args' numbers at `count` points, one behind another from `y`."""
+        ref program = self.programs[ASK_PDF]
+        var numbers = len(self.args)
+        var together = self.together(ASK_PDF, count, 2)
+        var first = 0
+        while first < count:  # driver-loop: over the parts whose scratch is held (one unless they are many)
+            var now = min(together, count - first)
+            run.run[S_TANGENTS](now, now * 8 * program.slots * (1 + 2 * numbers), StepInts(
+                a0=x + first, a1=y + first * numbers, a2=self.program_at[ASK_PDF], a3=self.args_at, a4=numbers, a5=scratch,
+                a6=program.slots))
+            first += now
+
+    def replaced(self, mut run: Run) raises:
+        """The law's words as they are now, in the place `put` gave them."""
+        comptime if ON_DEVICE:
+            var part = run.on_u[0].create_sub_buffer[DType.uint64](self.law_at, len(self.law))
+            run.ctx[0].enqueue_copy(dst_buf=part, src_ptr=self.law.unsafe_ptr())
+            run.ctx[0].synchronize()
+            _ = part^
+        else:
+            for k in range(len(self.law)):  # small-loop(a law's words)
+                run.u[self.law_at + k] = self.law[k]
+
+    def quantiles_in(self, mut run: Run, p: Int, count: Int, x: Int) raises:
+        """The law's own quantiles of the `count` probabilities from `p`, into the words from `x`."""
+        var steps = LawRun()
+        var law = self._parsed()
+        law.place = steps.array(place_of(run, self.law_at), law.words, ON_DEVICE)
+        var at = steps.array(place_of(run, p), count, ON_DEVICE)
+        var size: List[Int] = [count]
+        var answer = law_quantile(steps, law, Spread(1, size^), at, GIVEN_LOWER)
+        steps.answer(answer, place_of(run, x), count)
         comptime if ON_DEVICE:
             steps.out_word = FN_F64 | DEVICE_ARRAY_BIT
         steps.run(self.compute[0])
