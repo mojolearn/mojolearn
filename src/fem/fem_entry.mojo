@@ -826,7 +826,14 @@ def _assemble_operator(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 
 
 def _bar(mut r: FemRun, mut fields: FnResult, mut answers: LentAnswers, which: Int, shape: List[Int], part: FemPart) raises:
-    """A gradient the size of what was given; of what was not given, one zero."""
+    """A gradient the size of what was given; of what was not given, one zero.
+
+    That zero is one word of host memory whatever the call was lent (lane w1278's doubt, settled by reading): it stands
+    for the gradient of an argument the call did not have, which the rule's program sends to no tensor, so no node
+    reads it; and a host field moves nothing until an operation reads it (a session counts the upload at that read:
+    autograd/ops_api.mojo `function_records`, the lazy leaves). The row of fem.assemble_vjp in a session's record is
+    therefore the same with it as without: nothing to place on the device, and no launch made to write a word nobody
+    reads."""
     if part.count > 0:
         _put(r, fields, answers, which, shape, part, MEMBER_F32)
         return
