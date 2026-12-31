@@ -514,7 +514,13 @@ comptime IV_CONTROL = 28   # RK45 and DOP853 for an ode object (lane w819): 1: t
                            # tableau (pkpd/ode_bodies.mojo)
 comptime IV_STOP_ROW = 29  # LSODA for odeint: 1: a step that fails gives the row of the time it went toward the state and the notes there
 comptime IV_PAIR = 30      # 1: a start is y0 and the slope there, 2 n words (a differential-algebraic system's: dae/stepper.mojo)
-comptime IV_LEN = 31
+comptime IV_ASKS = 31      # lane w1253: the programs call the library (0: none does): where the states' tapes begin in the float block
+comptime IV_ASK_ROWS = 32    # the rows a state's tape has room for (optimize/asked_step_cells.mojo)
+comptime IV_ASK_ROOM = 33    # the answer words of one of them
+comptime IV_ASK_LAST = 34    # 1: the programs take y before t, and a row's point stands so (odeint)
+comptime IV_LEN = 35
+#: IV_RESUME of a round after the first (lane w1253): the states go on, and the record is not taken yet
+comptime IV_RESUME_ROUND = 2
 comptime IVJ_EXACT = 0     # f's own program, differentiated
 comptime IVJ_PROGRAM = 1   # a program of (t, y, *args)
 comptime IVJ_CONSTANT = 2  # the same matrix everywhere

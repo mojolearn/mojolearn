@@ -39,18 +39,17 @@ from core.fn_f5_shared import (
 from core.member_abi import MEMBER_F32, MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.native_descriptor_call import native_descriptor_call
 from core.result_array import ResultArray, result_notices_append
 from optimize.fn_shared import opt_put, opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T, _FS_T_OLD
 from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, _band, ivp_lent_bits, ivp_plan
-from optimize.stepper_answer import IvpPlan
+from optimize.stepper_answer import IvpPlan, stepper_operation
 from optimize.lsoda_body import _LS_METH, _LS_NQ, _LS_NQU, ivs_layout
 from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions
 from optimize.vode_body import VO_NEWQ, VO_NQ
 from optimize.words import (
     IN_LEN, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_STATE, IN_STEPS, IN_TIMES, IV_COUNT, IV_METHOD, IV_NT, IV_RECORD,
-    IV_RESUME, IV_STEPS, IV_TIMES, IVP_FAILED, IVP_FINISHED, IVP_METHOD_LSODA, IVP_METHOD_VODE, OPT_OP_IVP,
+    IV_RESUME, IV_STEPS, IV_TIMES, IVP_FAILED, IVP_FINISHED, IVP_METHOD_LSODA, IVP_METHOD_VODE,
 )
 
 comptime OPTIMIZE_FN_ODE_START = 19
@@ -148,8 +147,7 @@ def _steps(table: NativeDescriptorCall, mut plan: IvpPlan, y: Int, states_at: In
     plan.p[IV_RECORD] = 1  # a full record is what ends the call after its step
     plan.p[IV_RESUME] = 1 if resume else 0
     plan.p[IV_COUNT] = 1
-    _ = native_descriptor_call(table, OPT_OP_IVP,
-        [y, Int(plan.c.unsafe_ptr()), states_at, record_at, words_at, Int(counts.unsafe_ptr())], plan.p, List[Float64]())
+    stepper_operation(table, [y, Int(plan.c.unsafe_ptr()), states_at, record_at, words_at, Int(counts.unsafe_ptr())], plan)
     _ = len(plan.c) + len(counts)
 
 

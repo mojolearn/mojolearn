@@ -39,14 +39,18 @@ from core.result_store import ResultArray
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from optimize.fn_shared import opt_shape
 from optimize.program_work import program_work
+from optimize.asked_programs import asked_calls  # lane w1253: programs that call the library
+from optimize.asked_step_cells import STEP_ASK_FUN, STEP_ASK_SPREAD, step_scratch_words
+from optimize.asked_stepper import AskedSteps
 from optimize.stepper_call import stepper_program
+from sde.asked_run import sde_run_asked
 from sde.brownian import BM_TICKS, bm_table
 from sde.call import SdeCall
 from sde.run_device import bm_run_device, sde_run_device
 from sde.run_host import bm_run_host, sde_run_host
 from sde.tableaus import SDE_EULER, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, STAGE_F, sde_table, stage_words
 from sde.words import (
-    PC_ATOL, PC_HEAD, PC_POWER, PC_RTOL, PC_T0, PC_TICK, SD_LAUNCH, SP_ADAPT, SP_AREAS, SP_ARGS, SP_BRIDGE, SP_D,
+    PC_ATOL, PC_HEAD, PC_POWER, PC_RTOL, PC_T0, PC_TICK, SD_LAUNCH, SP_ADAPT, SP_AREAS, SP_ARGS, SP_ASK_ROOM, SP_BRIDGE, SP_D,
     SP_DIAGONAL, SP_F, SP_FIRST, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_HEAD, SP_ITO, SP_K, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_LEVY,
     SP_M, SP_MILSTEIN, SP_NT, SP_PATHS, SP_SEED_HI, SP_SEED_LO, SP_STAGES, SP_STRIDE, SP_TAB,
 )
@@ -235,6 +239,7 @@ struct _Admitted(Movable):
     var adaptive: Bool
     var batch: Bool      # y0 is (paths, d)
     var lent: Bool
+    var asked: AskedSteps  # lane w1253: f and g where one of them calls the library (off: neither does)
 
     def __init__(out self, var call: SdeCall, work: Int, steps: Int, adaptive: Bool, batch: Bool, lent: Bool):
         self.call = call^
@@ -243,6 +248,7 @@ struct _Admitted(Movable):
         self.steps = steps
         self.adaptive = adaptive
         self.batch = batch
+        self.asked = AskedSteps()
 
     def answer_shape(self) -> List[Int]:
         var shape: List[Int] = [self.call.p[SP_NT]]
@@ -250,6 +256,14 @@ struct _Admitted(Movable):
             shape.append(self.call.p[SP_PATHS])
         shape.append(self.call.p[SP_D])
         return shape^
+
+
+def _program(mut asked: AskedSteps, kind: Int, handle: Int, name: String, d: Int, k: Int, where: String) raises -> List[Float32]:
+    """f or g as the kernels run it, or, where the call's programs are replayed (lane w1253), the header that stands in its
+    place. Once a program."""
+    if asked.on:
+        return asked.admit(kind, handle, name, d, k, "args")
+    return stepper_program(handle, name, d, k, where, False)
 
 
 def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Admitted:
@@ -299,11 +313,30 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
         raise Error("TypeError: " + where + ": give f and g, each a mojolearn.optimize.UserObjective over a saved mojolearn.ops program "
                     + "of t and y: the drift and the diffusion")
     var k = f5_count(opt_shape(q, _A_ARGS)) if a[unsafe_offset=_A_ARGS] != 0 else 0
-    var drift = stepper_program(q[unsafe_offset=_I_F], "f", d, k, where, False)
+    var asked = AskedSteps()
+    if asked_calls(q[unsafe_offset=_I_F]) or asked_calls(q[unsafe_offset=_I_G]):
+        # lane w1253: once a call. Where one of the two calls the library both are replayed (sde/asked_run.mojo), given
+        # args there: args lent on the device are read where they lie
+        if method == SDE_MILSTEIN and noise != NOISE_ADDITIVE:
+            raise Error("ValueError: " + where + ": method='milstein' reads the derivative of g along g, and a program of this "
+                        + "call calls functions of the library (Session.function), which is evaluated and not differentiated "
+                        + "inside a step: use " + ("'euler'" if ito else "'midpoint', 'heun' or 'euler_heun'")
+                        + (", or 'srk' for diagonal or scalar noise" if ito else ""))
+        if noise == NOISE_ADDITIVE:
+            raise Error("ValueError: " + where + ": noise_type='additive' is for a g that does not depend on y, which is read "
+                        + "from its program; a program of this call calls functions of the library (Session.function): give "
+                        + "noise_type='general', or 'diagonal' for a g of d values")
+        asked.on = True
+        asked.where = where.copy()
+        if k > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS]):
+            asked.args_there = a[unsafe_offset=_A_ARGS]
+        elif k > 0:
+            asked.args.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=k))
+    var drift = _program(asked, STEP_ASK_FUN, q[unsafe_offset=_I_F], "f", d, k, where)
     if um_plan_header(drift, UH_OUTN) != d:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(drift, UH_OUTN))
                     + " values; the drift has the " + String(d) + " of a state")
-    var spread = stepper_program(q[unsafe_offset=_I_G], "g", d, k, where, False)
+    var spread = _program(asked, STEP_ASK_SPREAD, q[unsafe_offset=_I_G], "g", d, k, where)
     var answered = um_plan_header(spread, UH_OUTN)
     var diagonal = noise == NOISE_DIAGONAL
     var m = d
@@ -340,6 +373,9 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
     p[SP_LEVY] = levy
     p[SP_F_SLOTS] = um_plan_header(drift, UH_SLOTS)
     p[SP_G_SLOTS] = um_plan_header(spread, UH_SLOTS)
+    if asked.on:  # (one scratch for both, whose tape has their answers; the tapes' place is set a round)
+        p[SP_ASK_ROOM] = asked.room()
+        p[SP_F_SLOTS] = step_scratch_words(1 + d, p[SP_ASK_ROOM], 0)
     var drift_work = program_work(drift)
     var spread_work = program_work(spread)
     p[SP_F] = len(c)
@@ -376,9 +412,10 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
     p[SP_FIRST] = max(clock.count(dt), 2)
     p[SP_LEAST] = max(clock.count(f[unsafe_offset=3]), 2) if adaptive else 1
     # args last: where they lie on the device their place is behind the host's words
-    var args_there = k > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS])
+    var args_lent = k > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS])
+    var args_there = args_lent and not asked.on
     p[SP_ARGS] = len(c)
-    if k > 0 and not args_there:
+    if k > 0 and not args_lent:
         c.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=k))
     # one path's operations: the stages' evaluations and their shares of the later states, Milstein's tangent sweeps (each about
     # two evaluations), and the splits of the path, two normals of about 50 each a channel
@@ -396,11 +433,16 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
     var work = expected * (evaluations + 100 * splits * m * max(levy, 1))
     var y0_there = on_device(q[unsafe_offset=_I_DTYPE + _A_Y0])
     var call = SdeCall(p^, c^, a[unsafe_offset=_A_Y0], y0_there, a[unsafe_offset=_A_ARGS] if args_there else 0)
-    return _Admitted(call^, work, steps, adaptive, batch, y0_there or args_there)
+    var admitted = _Admitted(call^, work, steps, adaptive, batch, y0_there or args_lent)
+    swap(admitted.asked, asked)
+    return admitted^
 
 
 def _run(mut admitted: _Admitted, pulls: Bool) raises:
     """The call on this library's column."""
+    if admitted.asked.on:  # lane w1253: one test a call (sdeint alone: `_vjp` refuses such a call)
+        sde_run_asked(admitted.call, admitted.asked, admitted.work)
+        return
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         sde_run_host(admitted.call, admitted.work * (3 if pulls else 1), pulls)
     else:
@@ -473,6 +515,10 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.sde.sdeint_vjp")
     var every = _every(q, where)
     var admitted = _admit(a, q, f, where)
+    if admitted.asked.on:
+        raise Error("ValueError: " + where + ": a program of this call calls functions of the library (Session.function): sdeint "
+                    + "takes such a program, its gradient does not: it runs the programs' reverse sweeps inside each step, "
+                    + "and a function call has none there")
     if a[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": grad_ys is required")
     var shape = admitted.answer_shape()

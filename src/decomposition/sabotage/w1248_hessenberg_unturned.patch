@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -698,3 +698,3 @@
+         return s.p.add(s.hold(s.answer), s.p.matmul(q, turn))
+-    var move = s.p.add(m, s.p.sub(s.p.matmul(h, turn), s.p.matmul(turn, h)))
++    var move = m  # SABOTAGE w1248-hessenberg-unturned: H does not see Q turn
+     var kept = s.p.pad(s.p.pad(s.p.pattern(n + 1, RULE_LE), 0, 0, -1), 1, -1, 0)  # (row <= column + 1)

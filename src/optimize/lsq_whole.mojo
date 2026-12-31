@@ -380,6 +380,16 @@ def whole_device_terms(
 ) raises:
     """The m terms of the cost at x. Enqueued only."""
     _values_device(ctx, plan, x, ws, units, n)
+    whole_terms_behind(ctx, plan, y, w, ws, terms, m, rho_at, flags, loss, f_scale)
+
+
+def whole_terms_behind(
+    ctx: DeviceContext, mut plan: DeviceBuffer[DType.float32], mut y: DeviceBuffer[DType.float32],
+    mut w: DeviceBuffer[DType.float32], mut ws: DeviceBuffer[DType.float32], mut terms: DeviceBuffer[DType.float32], m: Int,
+    rho_at: Int, flags: Int, loss: Int, f_scale: Float32,
+) raises:
+    """`whole_device_terms` behind the program's values, which stand in `ws` (lane w1255: or were left there by a replay,
+    optimize/lsq_asked.mojo). Enqueued only."""
     ctx.enqueue_function[whole_residual_kernel](
         plan.unsafe_ptr(), ws.unsafe_ptr(), y.unsafe_ptr(), w.unsafe_ptr(), terms.unsafe_ptr(), Int64(m), Int64(1), Int64(0),
         Int32(flags), grid_dim=_grid(m), block_dim=WHOLE_TPB)
@@ -413,6 +423,16 @@ def whole_device_rows(
         ctx.enqueue_function[whole_column_kernel](
             plan.unsafe_ptr(), ws.unsafe_ptr(), w.unsafe_ptr(), rows.unsafe_ptr(), Int64(m), Int64(wide), Int64(first),
             Int64(cols), Int32(flags), grid_dim=_grid(m * cols), block_dim=WHOLE_TPB)
+    whole_rows_behind(ctx, w, ws, rows, m, n, rho_at, flags, loss, f_scale)
+
+
+def whole_rows_behind(
+    ctx: DeviceContext, mut w: DeviceBuffer[DType.float32], mut ws: DeviceBuffer[DType.float32],
+    mut rows: DeviceBuffer[DType.float32], m: Int, n: Int, rho_at: Int, flags: Int, loss: Int, f_scale: Float32,
+) raises:
+    """`whole_device_rows` behind the rows [J | r] weighted by the points' factors: the covariance's triangle, the loss.
+    Enqueued only."""
+    var wide = n + 1
     if (flags & LSQ_LOWER) != 0:
         tri_solve_device[TRI_LOWER](ctx, w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                                     rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), m, m, wide)
@@ -463,6 +483,16 @@ def whole_host_terms(plan: List[Float32], x_at: Int, m: Int, y_at: Int, w_at: In
     var t_at = Int(terms.unsafe_ptr())
     var s_at = Int(scratch.unsafe_ptr())
     um_outputs(lsq_at(Int(plan.unsafe_ptr())), lsq_at(s_at), lsq_at(x_at), lsq_at(t_at))
+    whole_host_terms_behind(slots, m, y_at, w_at, flags, loss, f_scale, t_at, s_at)
+    _ = len(plan)
+    _ = len(terms)
+    _ = len(scratch)
+
+
+def whole_host_terms_behind(slots: Int, m: Int, y_at: Int, w_at: Int, flags: Int, loss: Int, f_scale: Float32, t_at: Int,
+                            s_at: Int):
+    """`whole_host_terms` behind the program's words, which stand at t_at (lane w1255: or were left there by a replay); the
+    caller names the lists of t_at and s_at again after it."""
 
     def residual(e: Int) {imm t_at, imm y_at, imm w_at, imm flags}:
         lsq_at(t_at)[unsafe_offset=e] = whole_residual_cell(lsq_at(t_at)[unsafe_offset=e], e, lsq_at(y_at), lsq_at(w_at), flags)
@@ -475,9 +505,6 @@ def whole_host_terms(plan: List[Float32], x_at: Int, m: Int, y_at: Int, w_at: In
         lsq_at(t_at)[unsafe_offset=e] = lsq_term_of(lsq_at(t_at)[unsafe_offset=e], loss, f_scale, lsq_at(s_at).unsafe_offset(2 * slots).unsafe_offset(3 * e))
 
     host_items(term, m, 8 * m)
-    _ = len(plan)
-    _ = len(terms)
-    _ = len(scratch)
 
 
 def whole_host_rows(plan: List[Float32], x_at: Int, m: Int, n: Int, y_at: Int, w_at: Int, flags: Int, loss: Int,
@@ -509,6 +536,16 @@ def whole_host_rows(plan: List[Float32], x_at: Int, m: Int, n: Int, y_at: Int, w
                 lsq_at(r_at)[unsafe_offset=e * wide + k] = _nd_mul(lsq_at(w_at)[unsafe_offset=e], col[unsafe_offset=e]) if (flags & LSQ_HAS_W) != 0 else col[unsafe_offset=e]
 
     host_parallelize(task, tasks)
+    whole_host_rows_behind(slots, m, n, w_at, flags, loss, f_scale, r_at, s_at)
+    _ = len(plan)
+    _ = len(rows)
+    _ = len(scratch)
+
+
+def whole_host_rows_behind(slots: Int, m: Int, n: Int, w_at: Int, flags: Int, loss: Int, f_scale: Float32, r_at: Int,
+                           s_at: Int):
+    """`whole_rows_behind` in a CPU library, the rows at r_at; the caller names the lists of r_at and s_at after it."""
+    var wide = n + 1
     if (flags & LSQ_LOWER) != 0:
         tri_solve_host[TRI_LOWER](w_at, r_at, m, m, wide)
 
@@ -517,9 +554,6 @@ def whole_host_rows(plan: List[Float32], x_at: Int, m: Int, n: Int, y_at: Int, w
                        (flags & LSQ_SCALED_R) != 0)
 
     host_items(scaled, m, m * wide)
-    _ = len(plan)
-    _ = len(rows)
-    _ = len(scratch)
 
 
 # ---------------------------------------------------------------- the covariance's factor

@@ -1,0 +1,7 @@
+--- a/interpolate/rules_fits.mojo
++++ b/interpolate/rules_fits.mojo
+@@ -555,3 +555,3 @@
+     var off = s.p.sub(target, s.p.matmul(system, known))
+-    var move = s.p.matmul(inverse, s.p.sub(off, s.hold(off)))
++    var move = s.p.matmul(inverse, s.p.sub(s.hold(off), off))  # SABOTAGE w1248-weights-other-way
+     return s.shaped(s.p.add(known, s.p.mul(move, here)), call.out_shape)
