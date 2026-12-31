@@ -502,9 +502,23 @@ def imp_pad[E: Exec](
         var v = List[Int]()
         v.append(nd)
         v.append(0)
+        # lane w1301c: the pads as numbers of the host too (the descriptor holds them on the device alone), for the
+        # recorded backward (autograd/higher_import.mojo: a pad's VJP is the pad of the opposite signs): axis k's two
+        # pads in saved.i1 .. i8, the one before in the low 32 bits and the one after above them. A recording session's
+        # pad alone: eight stores a node; no launch reads them (the rule's launch binds its own slots)
+        var both = Array[Int, RN_MAX_RANK](fill=0)
         for k in range(nd):  # small-loop(ndim <= 8: tensor rank, shape metadata)
             _push(v, sx.d[k], pads[k], orm[k], so.d[k])
+            both[k] = (pads[k] & 0xFFFFFFFF) | ((pads[nd + k] & 0xFFFFFFFF) << 32)
         saved.p11 = tape.descriptor(ex, v)
+        saved.i1 = both[0]
+        saved.i2 = both[1]
+        saved.i3 = both[2]
+        saved.i4 = both[3]
+        saved.i5 = both[4]
+        saved.i6 = both[5]
+        saved.i7 = both[6]
+        saved.i8 = both[7]
     return tape.custom_nd(ex, [x], output, so, IMP_TAG_PAD, saved)
 
 

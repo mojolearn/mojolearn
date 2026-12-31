@@ -46,6 +46,7 @@ from autograd.asked_gradients import AskedOnly
 from autograd.control_replay_metadata import ControlReplay
 from autograd.higher import lower_vjp
 from autograd.higher_import import import_recorded  # lane w1301
+from autograd.higher_rankn import rankn_recorded  # lane w1301c
 from autograd.higher_ops import higher_refusal
 from autograd.import_rules import ImportRules
 from autograd.layers import LAYER_NORM
@@ -134,7 +135,8 @@ def _pull_recorded[E: Exec & Movable & Deinitable](
         var kind = s.tape._nodes[i].op
         if kind >= CUSTOM and kind != CUSTOM + NN_CBW_TAG and kind != CUSTOM + LAYER_NORM:
             # lane w1301: an import-family elementwise node with a recorded form goes to `lower_vjp` as a tape kind does
-            if not import_recorded(kind, s.tape._nodes[i].saved):
+            # (lane w1301c: and so does a node of the rank-N family, autograd/higher_rankn.mojo)
+            if not import_recorded(kind, s.tape._nodes[i].saved) and not rankn_recorded(kind):
                 raise Error(higher_refusal(kind))
     var grad_node = List[Int](length=len(s.tape._nodes), fill=-1)
     grad_node[root] = s_at

@@ -490,18 +490,21 @@ def recorded(name):
     code = constant("autograd.function_rules_expr", "_session_code")(name)
     # lane w1301: the import family's elementwise operations whose recorded backward is written (autograd/higher_import.mojo
     # `import_recorded`, WHAT IS SERVED): erf 48, softplus 50, abs 57, floor 58, sin 61, cos 62, sign 63 of the names a formula
-    # may hold (autograd/ops_api.mojo OPS_*). lgamma and digamma (240, 241) are the special family's own nodes: not recorded
+    # may hold (autograd/ops_api.mojo OPS_*). Lane w1301c: lgamma and digamma (240, 241), the special family's own nodes, are
+    # recorded too (lgamma's VJP a digamma node, digamma's a trigamma node)
     return None if code < 0 else code < constant("autograd.ops_api", "OPS_IMP_FIRST") or code in RECORDED_IMPORT
 
 
 #: the session operations from OPS_IMP_FIRST on that the recorded backward differentiates (`recorded`)
 RECORDED_IMPORT = (48, 50, 57, 58, 61, 62, 63,
                    # lane w1301b (`_activation_slope`): silu 51, leaky_relu 52, elu 53, hard_sigmoid 54, hard_swish 55, clip 56
-                   # (gelu 49 is left out: its tanh form has no recorded slope, and a name does not say the form)
-                   51, 52, 53, 54, 55, 56)
+                   51, 52, 53, 54, 55, 56,
+                   # lane w1301c: gelu 49 in both forms, reciprocal 64, pow 65, minimum 66, maximum 67, lgamma 240, digamma 241
+                   49, 64, 65, 66, 67, 240, 241)
 #: what a formula writes that is no function and no session operation of one tensor, and that the recorded backward differentiates
-#: too (lane w1301, autograd/higher_import.mojo): `where` and the comparisons (autograd/function_rules_expr.mojo `_compare_kind`)
-RECORDED_FORMS = ("where", "eq", "gt", "lt", "ge", "le")
+#: too (lane w1301, autograd/higher_import.mojo): `where` and the comparisons (autograd/function_rules_expr.mojo `_compare_kind`);
+#: lane w1301c: `pow` of two expressions (`g.pair(_OPS_POW, ..)`: the import family's pow of two tensors)
+RECORDED_FORMS = ("where", "eq", "gt", "lt", "ge", "le", "pow")
 
 
 @functools.lru_cache(maxsize=None)
