@@ -1936,8 +1936,14 @@ def check_declared(gen, f, where):
     for o in outputs:
         if o.get("kind") == "state" or "state_family" in o or "handle_of" in o:
             gen.problem(where, "repeatable: the output %s is an object the caller owns: two calls make two" % o.get("name"))
-    if "elementwise" in f and (not arrays or not any(o.get("kind") != "state" for o in outputs)):
-        gen.problem(where, "elementwise: the function takes no array, or answers none")
+    if "elementwise" in f:
+        # (a map of elements takes and answers arrays of ANY shape: what a solver relies on when it gives many points a
+        # leading axis; an array of a stated rank, a list of named axes, is no such thing)
+        if not arrays or not outputs:
+            gen.problem(where, "elementwise: the function takes no array, or answers nothing")
+        for x in arrays + [o for o in outputs if not o.get("hidden")]:
+            if x.get("shape") != "[...]":
+                gen.problem(where, "elementwise: %s has the shape %s, not [...]" % (x.get("name"), x.get("shape")))
 
 
 class Request:

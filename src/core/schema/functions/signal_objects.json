@@ -1,5 +1,6 @@
 {
   "module": "signal",
+  "declares": {"repeatable": ["czt_apply", "zoom_fft_apply", "czt_apply_points", "zoom_fft_apply_points"]},
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's CZT and ZoomFFT (_czt.py), the transforms as objects of a fixed length.",
   "note": "The two functions are czt's and zoom_fft's own operations (signal/more_fn_entry.mojo 18 and 19) with the object's length n checked (int 74); each call makes its chirps, so ask for many signals in one call. The points are signal/extra_fn_entry.mojo's (operations 43 and 44 since lane w823's merge: lane w813's short-time operations hold 27 to 42), beside czt_points, over the same words.",
   "shared": {

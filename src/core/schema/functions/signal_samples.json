@@ -1,5 +1,7 @@
 {
   "module": "signal",
+  "declares": {"elementwise": ["chirp", "gausspulse", "sawtooth", "square", "sweep_poly"],
+    "repeatable": ["freqz", "freqz_sos", "sosfreqz", "freqz_zpk", "freqs", "freqs_zpk", "group_delay", "convolve2d", "correlate2d", "correlation_lags", "order_filter", "medfilt", "medfilt2d", "savgol_coeffs", "savgol_filter"]},
   "source": "lane w752 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.signal 1.18.1's frequency responses (freqz, freqz_sos and its older name sosfreqz, freqz_zpk, freqs, freqs_zpk, group_delay), 2-D convolution and correlation (convolve2d, correlate2d) and correlation_lags, smoothers (order_filter, medfilt, medfilt2d, savgol_coeffs, savgol_filter) and waveforms (chirp, gausspulse, sawtooth, square, sweep_poly), with SciPy's names, argument order, defaults and return forms.",
   "note": "ONE ENTRY for every row, signal/samples_fn_entry.mojo signal_samples_fn_v1 (table mojolearn.signal.samples.v1), one instance per column: one element of an answer is one unit of signal/samples_cells.mojo, on the host's cores or one GPU thread each. The request: array k at address k with its rank at int 9 k, its extents at ints 9 k + 1 .. 9 k + 8 and its dtype at int 27 + k; the lists of numbers at addresses 3 and 4 with their counts at ints 30 and 31; the operation's words at ints 32 .. 39 and floats 0 .. 5 (words 40 .. 45). A number that may be complex, or one a sample, is an optional array (fillvalue, width, duty).",
   "shared": {
