@@ -78,7 +78,9 @@ mojolearn verify --help          # the options of one command
 
 It uses the library the packages choose (above) and reads the same variables. When no library is beside the program
 or on the loader's path, `MOJOLEARN_LIB` names a library file. With `--json`, a refused command also prints the refusal
-as a JSON object on standard output. `python -m mojolearn` prints the same answers.
+as a JSON object on standard output, and `mojolearn --help` lists the exit statuses. A value that begins with a dash is
+written after `--` or as `--option=value`. `python -m mojolearn` prints the same answers. `mojolearn doctor`,
+`mojolearn bug-report` and `mojolearn unpack` inspect a Python installation and come with the Python package only.
 
 ## The same model in every language
 

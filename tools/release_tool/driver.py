@@ -224,7 +224,7 @@ def preflight(version, fast_pass=False, crates=False):
                 if sys.platform != "darwin":
                     return False, "the Apple libraries are built on this Mac only (%s is not macOS)" % sys.platform
                 missing = need([APPLE_BUILD, "tools/ops/native_archive.py", "tools/ops/capi_wheel.py",
-                                "tools/ops/cli_program.py"])
+                                "tools/ops/package_parts.py", "tools/ops/cli_program.py"])
                 return not missing, ("missing %s" % ", ".join(missing)) if missing else \
                     "%s in the background (its own worktree, its unit store)" % APPLE_BUILD
             if step == "audit":

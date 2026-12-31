@@ -3268,3 +3268,9 @@ checks/native_tests/fast_graph_transforms.mojo	autograd/sabotage/w1195_fold_drop
 # reduction reads is marked (both columns: the plan); a program's passes in a fast library built with
 # MOJOLEARN_GRAPH_FAST_PRECISION. Caught by fast_graph_transforms test_marks in every build. C smoke: none
 checks/native_tests/fast_graph_transforms.mojo	autograd/sabotage/w1195_half_read_by_a_sum.patch
+# w1216-negative-is-an-option: cli/cli_args.mojo _is_option takes -3 for an option; the native command line's `--repeats -3`.
+# Caught by cli_args_check test_a_number_below_zero_and_a_text_are_values. C smoke: none (no library reads src/cli/)
+checks/native_tests/cli_args_check.mojo	cli/sabotage/w1216_negative_is_an_option.patch
+# w1216-dashes-end-nothing: cli/cli_args.mojo _holds looks past `--`, so a value after it is taken for --help, --json or a
+# form's flag. Caught by cli_args_check test_after_two_dashes_no_word_is_an_option. C smoke: none
+checks/native_tests/cli_args_check.mojo	cli/sabotage/w1216_dashes_end_nothing.patch
