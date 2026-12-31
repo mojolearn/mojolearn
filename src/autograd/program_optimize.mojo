@@ -1756,19 +1756,22 @@ def graph_pass_name(which: Int) -> String:
 
 def graph_pass_on(which: Int) -> Bool:
     """Whether this build runs pass `which` (`graph_pass_name`'s numbering) when the graph passes run: True for the
-    five that have no switch of their own; the pass's own compile-time switch for the others."""
-    if which == 2:
-        comptime if FAST_BUILD:
-            from autograd.program_optimize_fast import GRAPH_FAST_SCALE_FOLD
+    five that have no switch of their own; the pass's own compile-time switch for the others.
+
+    Lane w1223: the two `fast` passes' switches are in the marked fast-only module. Its import stands directly under
+    this function's `comptime if` (an import under a run-time `if` is refused by the parser: AGENTS.md part 6), which
+    is False in every `identical` build; what is left in shared code is the dispatch."""
+    comptime if FAST_BUILD:
+        from autograd.program_optimize_fast import GRAPH_FAST_SCALE_FOLD, GRAPH_FAST_PRECISION
+        if which == 2:
             return GRAPH_FAST_SCALE_FOLD
-        return False
+        if which == 7:
+            return GRAPH_FAST_PRECISION
+    else:
+        if which == 2 or which == 7:
+            return False
     if which == 6:
         return GRAPH_FUSE_LINEAR
-    if which == 7:
-        comptime if FAST_BUILD:
-            from autograd.program_optimize_fast import GRAPH_FAST_PRECISION
-            return GRAPH_FAST_PRECISION
-        return False
     if which == 8:
         return GRAPH_CHAIN_FUSION
     return which >= 0 and which < GRAPH_PASS_COUNT
