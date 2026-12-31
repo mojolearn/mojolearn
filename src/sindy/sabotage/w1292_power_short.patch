@@ -1,7 +1,7 @@
 diff --git a/sindy/cells.mojo b/sindy/cells.mojo
 --- a/sindy/cells.mojo
 +++ b/sindy/cells.mojo
-@@ -86,4 +86,4 @@
+@@ -84,4 +84,4 @@
      var x = z[unsafe_offset=_int(f, 1)]
      if code == FA_POWER:
 -        return _power(x, _int(f, 2))

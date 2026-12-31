@@ -1,0 +1,8 @@
+diff --git a/sindy/rules_sindy.mojo b/sindy/rules_sindy.mojo
+--- a/sindy/rules_sindy.mojo
++++ b/sindy/rules_sindy.mojo
+@@ -369,3 +369,3 @@
+             var by_slope = p.div(p.narrow(q, 0, u.count, u.count), step)
+-            _more(p, u_bars, i, by_slope)
++            _more(p, u_bars, i - 1, by_slope)  # SABOTAGE (w1315-control-slope-lost)
+             var by_value = p.sub(p.narrow(q, 0, 0, u.count), by_slope)

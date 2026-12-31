@@ -206,7 +206,7 @@ def simulated[C: SindyColumn](lib: SindyLibrary, table: SindyTable, coef: Int, c
 
 def mapped[C: SindyColumn](lib: SindyLibrary, mut table: SindyTable, coef: Int, coef_there: Bool, x0: Int, x0_there: Bool, steps: Int, u: Int,
                            u_there: Bool, dst: Int, there: Bool) raises:
-    """The first `steps` states, x0 the first, of a discrete-time model, (steps, states) at `dst`; the controls a row a step."""
+    """The first `steps` states, x0 the first, of a discrete-time model, (steps, states) at `dst`; the controls a row a step, steps - 1 of them."""
     var d = lib.states
     var p = table.features
     var table_at = 1
@@ -220,7 +220,7 @@ def mapped[C: SindyColumn](lib: SindyLibrary, mut table: SindyTable, coef: Int, 
     c.load(coef_at, coef, d * p, False, coef_there)
     c.load(out_at, x0, d, False, x0_there)
     if lib.controls > 0:
-        c.load(u_at, u, steps * lib.controls, False, u_there)
+        c.load(u_at, u, (steps - 1) * lib.controls, False, u_there)
     c.run[SC_MAP](1, lib.inputs() + p + table.outputs + table.slots, steps * (table.work + 2 * d * p),
                   QuadArgs(table_at, coef_at, out_at, steps, d, u_at, lib.controls))
     c.give(out_at, steps * d, dst, there)

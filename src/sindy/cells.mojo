@@ -12,18 +12,17 @@ A DERIVATIVE ALONG AN AXIS is a band: every sample has a window and its weights,
 the transposed product of either are one pair of bodies.
 
 float64 words in one fixed order (core/d64_words.mojo). No allocation, no state. `scr`: the unit's own words."""
-from cholesky.chol_cell import chol_backward_d64, chol_factor_d64, chol_forward_d64
+from std.atomic import Atomic
 from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dfma, dfrom_int, dlt, dmul, dneg, dsub,
 )
-from core.special_elem_d64 import sx_sincos
 from optimize.quad_words import QuadArgs
 from randstreams.stream import rs_integer_at, rs_permutation_at, rs_stream
 from sindy.words import (
     FA_POWER, FA_PROGRAM, FA_UNARY, FT_FACTOR, FT_FACTOR_AT, FT_FEATURES, FT_INPUTS, FT_LEN, FT_OUTPUTS, FT_PROGRAMS, FT_PROGRAM_AT,
-    PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SC_APPLY, SC_APPLY_BACK, SC_BAND, SC_CENTRE, SC_COLUMN, SC_DRAW,
-    SC_FEATURES, SC_FEATURE_PULL, SC_FINITE, SC_FOURIER, SC_GRAM, SC_GRAM_SUM, SC_KEEP, SC_MAP, SC_NEXT, SC_PLACES, SC_TURN, SC_PRODUCT, SC_PULL_ROWS, SC_ROUND,
-    SC_SCORE, SC_SCORE_END, SC_SCORE_PULL, WN_BOUNDARY, WN_COUNT, WN_FIRST, WN_LEN, WN_LOW, WN_SIZE, sindy_run_length,
+    PR_COUNT, PR_FIRST, PR_INPUTS, PR_INPUTS_AT, PR_LEN, PR_PLAN, SC_APPLY, SC_APPLY_BACK, SC_BAND, SC_CENTRE, SC_COLUMN, SC_COUNT, SC_DRAW,
+    SC_FEATURES, SC_FEATURE_PULL, SC_FINITE, SC_GRAM, SC_GRAM_SUM, SC_KEEP, SC_MAP, SC_NEXT, SC_PLACES, SC_TURN, SC_PRODUCT, SC_PULL_ROWS,
+    SC_SCORE, SC_SCORE_END, SC_SCORE_PULL, SC_SHARE, WN_BOUNDARY, WN_COUNT, WN_FIRST, WN_LEN, WN_LOW, WN_SIZE, sindy_run_length,
 )
 from usermodel.eval import um_backward, um_forward, um_header, um_ref, um_unary, um_unary_slope
 from usermodel.words import UH_NIN, UH_OUT, UH_SLOTS, uh_in_size, uh_in_slot
@@ -31,7 +30,6 @@ from usermodel.words import UH_NIN, UH_OUT, UH_SLOTS, uh_in_size, uh_in_slot
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
 
 comptime _INF_BITS = UInt64(0x7FF0000000000000)
-comptime _TWO_PI = UInt64(0x401921FB54442D18)
 
 
 @always_inline
@@ -150,9 +148,11 @@ def _map(a: QuadArgs, plan: PW, w: PW, scr: PW):
 
 @always_inline
 def _turned(u: Int, a: QuadArgs, w: PW):
-    """SC_TURN. Number u of the table of i2 columns at i1, the transposed one of the i2 rows at i0 of i3 columns each."""
-    var line = u // a.i2
-    w[unsafe_offset=a.i1 + u] = w[unsafe_offset=a.i0 + (u - line * a.i2) * a.i3 + line]
+    """SC_TURN. Number u of the table of i2 columns at i1, the transposed one of the i2 rows at i0 of i3 columns each; and so for each
+    further table of i2 i3 numbers behind it."""
+    var table = u - u % (a.i2 * a.i3)
+    var line = (u - table) // a.i2
+    w[unsafe_offset=a.i1 + u] = w[unsafe_offset=a.i0 + table + (u - table - line * a.i2) * a.i3 + line]
 
 
 @always_inline
@@ -233,8 +233,9 @@ def _band(u: Int, a: QuadArgs, w: PW, scr: PW):
     """SC_BAND. Sample u of the axis: its window (WN_*) at i3 and i8 weights at i2. i0 the places along the axis, i1 the
     trajectories. i9 0: the finite difference of order i6 over i4 places around the sample, or, where they do not fit, over
     the first or the last i5 of the trajectory (i7: the axis is a circle instead, the step across its seam that of its
-    start); the weights by B. Fornberg's recurrence (Math. Comp. 51, 1988, 699-706), for any spacing. i9 1: the value of the
-    least squares polynomial of degree i5 over i4 samples (A. Savitzky and M. Golay, 1964), the samples counted alike."""
+    start); the weights by B. Fornberg's recurrence (Math. Comp. 51, 1988, 699-706), for any spacing; NaN for a sample whose
+    next one is not later, so times that do not rise are never fitted. i9 1: the smoothing window of i4 samples, its weights the row
+    of the table at i5 (sindy/asked.mojo `savgol_table`) of the sample's place in it."""
     var low = 0
     var high = 0
     _span(u, w.unsafe_offset(a.i1), low, high)
@@ -256,33 +257,16 @@ def _band(u: Int, a: QuadArgs, w: PW, scr: PW):
     for k in range(a.i8):  # the weights
         dst[unsafe_offset=k] = D64_ZERO
     if a.i9 != 0:
-        # the value at the sample of sum z_r t^r, t = (sample - u) / size: weights sum z_r t^r with (T' T) z = e_0
-        var terms = a.i5 + 1
-        var steps = scr.unsafe_offset(terms * terms + terms)
-        for r in range(terms * terms + terms):  # the matrix and the right side
-            scr[unsafe_offset=r] = D64_ZERO
-        scr[unsafe_offset=terms * terms] = D64_ONE
+        var own = w.unsafe_offset(a.i5 + (u - low - first) * size)
         for k in range(size):  # the window
-            var t = ddiv(dfrom_int(first + k - (u - low)), dfrom_int(size))
-            var v = D64_ONE
-            for r in range(terms):  # the powers
-                steps[unsafe_offset=r] = v
-                v = dmul(v, t)
-            for r in range(terms):  # the matrix' lower triangle
-                for c in range(r + 1):
-                    scr[unsafe_offset=r * terms + c] = dfma(steps[unsafe_offset=r], steps[unsafe_offset=c], scr[unsafe_offset=r * terms + c])
-        _ = chol_factor_d64(scr, 0, 0, terms)
-        chol_forward_d64(scr, 0, terms, scr, terms * terms, 1, terms * terms, 1)
-        chol_backward_d64(scr, 0, terms, scr, terms * terms, 1, terms * terms, 1)
-        for k in range(size):  # the window
-            var t = ddiv(dfrom_int(first + k - (u - low)), dfrom_int(size))
-            var v = scr[unsafe_offset=terms * terms + terms - 1]
-            for r in range(terms - 1):  # Horner's rule
-                v = dadd(dmul(v, t), scr[unsafe_offset=terms * terms + terms - 2 - r])
-            dst[unsafe_offset=k] = v
+            dst[unsafe_offset=k] = own[unsafe_offset=k]
         return
     var places = w.unsafe_offset(a.i0)
     var here = places[unsafe_offset=u]
+    if u + 1 < high and not dlt(here, places[unsafe_offset=u + 1]):
+        for k in range(size):  # the weights
+            dst[unsafe_offset=k] = D64_NAN
+        return
     var around = D64_ZERO
     if a.i7 != 0:
         around = dadd(dsub(places[unsafe_offset=high - 1], places[unsafe_offset=low]),
@@ -329,28 +313,6 @@ def _band(u: Int, a: QuadArgs, w: PW, scr: PW):
 
 
 @always_inline
-def _fourier(u: Int, a: QuadArgs, w: PW):
-    """SC_FOURIER. Lag u of i1 samples of a period, into i0: the kernel of the derivative of order i2 of the trigonometric
-    interpolant, (1 / n) sum over the frequencies k of (i k omega)^i2 e^(2 pi i k u / n), omega at i3. Of an even n the
-    frequency n / 2 counts for an even order and is 0 for an odd one, as in a discrete transform's."""
-    var n = a.i1
-    var turn = a.i2 % 4
-    var s = D64_ZERO
-    for k in range(1, n // 2 + 1):  # the frequencies
-        var last = 2 * k == n
-        if last and a.i2 % 2 == 1:
-            continue
-        var both = sx_sincos(ddiv(dmul(_TWO_PI, dfrom_int((k * u) % n)), dfrom_int(n)))
-        var part = both[0] if a.i2 % 2 == 1 else both[1]
-        var scale = _power(dmul(dfrom_int(k), w[unsafe_offset=a.i3]), a.i2)
-        var term = dmul(scale, part)
-        if turn == 1 or turn == 2:
-            term = dneg(term)
-        s = dadd(s, dmul(D64_HALF, term) if last else term)
-    w[unsafe_offset=a.i0 + u] = ddiv(dmul(D64_TWO, s), dfrom_int(n))
-
-
-@always_inline
 def _apply(u: Int, a: QuadArgs, w: PW):
     """SC_APPLY. Number u of a field whose axis has i5 samples and i6 numbers behind each: i0 the field, i1 the answer, i2 the
     weights, i4 a window's words of them, i3 the windows."""
@@ -392,23 +354,6 @@ def _apply_back(u: Int, a: QuadArgs, w: PW):
             k += count
         if k >= 0 and k < _int(row, WN_SIZE):
             s = dfma(w[unsafe_offset=a.i2 + (low + i) * a.i4 + k], w[unsafe_offset=a.i0 + base + (low + i) * a.i6], s)
-    w[unsafe_offset=a.i1 + u] = s
-
-
-@always_inline
-def _round(u: Int, a: QuadArgs, w: PW):
-    """SC_ROUND. Number u of a field through the lags at i2 (i7 0) or through the transposed product (1); i0, i1, i5 and i6 as
-    `_apply`'s."""
-    var r = u % a.i6
-    var line = u // a.i6
-    var i = line % a.i5
-    var base = (line - i) * a.i6 + r
-    var s = D64_ZERO
-    for j in range(a.i5):  # the samples of the period
-        var lag = j - i if a.i7 != 0 else i - j
-        if lag < 0:
-            lag += a.i5
-        s = dfma(w[unsafe_offset=a.i2 + lag], w[unsafe_offset=a.i0 + base + j * a.i6], s)
     w[unsafe_offset=a.i1 + u] = s
 
 
@@ -469,6 +414,19 @@ def _draw(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
+def _counted(u: Int, a: QuadArgs, w: PW):
+    """SC_COUNT. i3 0: sample u's count at i1 cleared. i3 1: the sample at place u of a model's own (i0) counted once more, unless the word of
+    it at i2 (0: none) says it does not count. Whole numbers, so the order the units come in does not matter; a count is the low half of
+    its word."""
+    if a.i3 == 0:
+        w[unsafe_offset=a.i1 + u] = UInt64(0)
+        return
+    var i = _int(w, a.i0 + u)
+    if a.i2 == 0 or w[unsafe_offset=a.i2 + i] != UInt64(0):
+        _ = Atomic.fetch_add(w.unsafe_offset(a.i1 + i).unsafe_bitcast[Int32](), Int32(1))
+
+
+@always_inline
 def _gram(u: Int, a: QuadArgs, w: PW):
     """SC_GRAM. Row r of run g (u = g (i3 + i4) + r) of Z' Z, its lower triangle: Z the i3 features at i0 and the i4 targets at i1,
     side by side. i5 samples; i6: a word a sample, 0 where it does not count (0: all do); i7: the samples' numbers (0: their own)."""
@@ -518,12 +476,14 @@ def _product(u: Int, a: QuadArgs, w: PW):
 def _pull_rows(u: Int, a: QuadArgs, w: PW):
     """SC_PULL_ROWS. With l the adjoint unknowns (i2) and c the coefficients they belong to (i3), a row a target of i6 numbers:
     the gradient in sample u's targets, x l (i5), and in its features, (y - x c) l - (x l) c over the i7 targets (i4). i0 the
-    features, i1 the targets, i8 the samples that count."""
+    features, i1 the targets, i8 how often each sample counts (0: once each). i9 (0: none): a row a target of what each feature's number
+    is multiplied by besides, where the regression read the features' lengths."""
     var x = w.unsafe_offset(a.i0 + u * a.i6)
     var dst = w.unsafe_offset(a.i4 + u * a.i6)
     for k in range(a.i6):  # the features
         dst[unsafe_offset=k] = D64_ZERO
-    var counts = a.i8 == 0 or w[unsafe_offset=a.i8 + u] != UInt64(0)
+    var times = 1 if a.i8 == 0 else _int(w, a.i8 + u)
+    var counts = times != 0
     for j in range(a.i7):  # the targets
         var l = w.unsafe_offset(a.i2 + j * a.i6)
         var c = w.unsafe_offset(a.i3 + j * a.i6)
@@ -541,6 +501,15 @@ def _pull_rows(u: Int, a: QuadArgs, w: PW):
         for k in range(a.i6):  # the features
             var part = dsub(dmul(rest, l[unsafe_offset=k]), dmul(along, c[unsafe_offset=k]))
             dst[unsafe_offset=k] = dadd(dst[unsafe_offset=k], part)
+        if a.i9 != 0:
+            var own = w.unsafe_offset(a.i9 + j * a.i6)
+            for k in range(a.i6):  # the features
+                dst[unsafe_offset=k] = dfma(x[unsafe_offset=k], own[unsafe_offset=k], dst[unsafe_offset=k])
+        if times > 1:
+            w[unsafe_offset=a.i5 + u * a.i7 + j] = dmul(dfrom_int(times), along)
+    if times > 1:
+        for k in range(a.i6):  # the features
+            dst[unsafe_offset=k] = dmul(dfrom_int(times), dst[unsafe_offset=k])
 
 
 @always_inline
@@ -641,6 +610,31 @@ def _centre(u: Int, a: QuadArgs, w: PW, scr: PW):
 
 
 @always_inline
+def _shared(u: Int, a: QuadArgs, w: PW):
+    """SC_SHARE. The gradient at i1 in coefficient u of `_centre`'s answer, handed to the i3 models of i4 numbers each whose coefficients are at
+    i0, into i2: of the mean (i5) an equal part to each; of the median all of it to the model in the middle, or half to each of the
+    two, in the order `_centre` puts them (of equals the earlier model first)."""
+    var given = w[unsafe_offset=a.i1 + u]
+    var middle = a.i3 // 2
+    for m in range(a.i3):  # the models
+        var part = D64_ZERO
+        if a.i5 != 0:
+            part = ddiv(given, dfrom_int(a.i3))
+        else:
+            var v = w[unsafe_offset=a.i0 + m * a.i4 + u]
+            var place = 0
+            for o in range(a.i3):  # those before it
+                var other = w[unsafe_offset=a.i0 + o * a.i4 + u]
+                if dlt(other, v) or (o < m and not dlt(v, other)):
+                    place += 1
+            if place == middle:
+                part = given if a.i3 % 2 == 1 else dmul(D64_HALF, given)
+            elif place == middle - 1 and a.i3 % 2 == 0:
+                part = dmul(D64_HALF, given)
+        w[unsafe_offset=a.i2 + m * a.i4 + u] = part
+
+
+@always_inline
 def _finite(u: Int, a: QuadArgs, w: PW):
     """SC_FINITE. Run u of i1 words at i0, into i2: how many are not finite numbers, or (i3) how many are not 0."""
     var each = sindy_run_length(a.i1)
@@ -661,14 +655,14 @@ def sindy_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
         _feature_pull(u, a, plan, w, scr)
     elif CELL == SC_BAND:
         _band(u, a, w, scr)
-    elif CELL == SC_FOURIER:
-        _fourier(u, a, w)
+    elif CELL == SC_COUNT:
+        _counted(u, a, w)
+    elif CELL == SC_SHARE:
+        _shared(u, a, w)
     elif CELL == SC_APPLY:
         _apply(u, a, w)
     elif CELL == SC_APPLY_BACK:
         _apply_back(u, a, w)
-    elif CELL == SC_ROUND:
-        _round(u, a, w)
     elif CELL == SC_COLUMN:
         _column(u, a, w)
     elif CELL == SC_NEXT:
