@@ -332,7 +332,8 @@ def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
             # return_counts False: the request still counts the pairs (the door's `counts` array, not returned)
             own_counts = List[Int64](length=max(cells, 1), fill=Int64(0))
             counts = Int(own_counts.unsafe_ptr())
-    var req = VarioRequest(n, d, rows.address(), a[unsafe_offset=1], nb, edges_at, groups, iso, dirs_at, geo_vario_cos_tol(tol), bw2, use_bw, q[unsafe_offset=7], gamma, mean_at, counts)
+    var req = VarioRequest(n, d, rows.address(), a[unsafe_offset=1], nb, edges_at, groups, iso, dirs_at,
+                           geo_vario_cos_tol(tol), bw2, use_bw, q[unsafe_offset=7], gamma, mean_at, counts)
     var words = req.write()
     _lent_word(words, lent)
     _run(device, words)
